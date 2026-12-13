@@ -791,7 +791,7 @@ async function showPlan(page: Page) {
 }
 
 async function planningSwitch(page: Page) {
-  const toggle = page.getByRole("switch", { name: "Planning only" });
+  const toggle = page.getByRole("menuitemcheckbox", { name: "Planning only" });
   if (!(await toggle.isVisible())) {
     await page.getByRole("button", { name: "More task actions" }).click();
   }
@@ -1720,15 +1720,17 @@ test("a failed save says so and keeps the form", async ({ page }) => {
   await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
 });
 
-test("a phone wraps the tool buttons so none is cut off", async ({ page }) => {
+test("a phone opens every tool from one header button", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
-  const row = page.locator('[data-ui-region="tool-buttons"]');
-  await expect(row.getByRole("button")).toHaveCount(5);
-  const rights = await row.getByRole("button").evaluateAll((buttons) =>
-    buttons.map((button) => Math.round(button.getBoundingClientRect().right))
-  );
-  expect(Math.max(...rights)).toBeLessThanOrEqual(390);
+  const tools = page.locator('[data-ui-region="tool-buttons"]');
+  await expect(tools).toHaveAccessibleName("Tools");
+  const box = await tools.boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  await tools.click();
+  await expect(
+    page.locator('[data-ui-region="tool-panel"]').getByRole("tab"),
+  ).toHaveCount(5);
 });
 
 test("a phone shows the whole title and one line of where it lives", async ({ page }) => {
@@ -1776,7 +1778,9 @@ test("a phone shows the whole title and one line of where it lives", async ({ pa
       }),
   );
   await open(page, world({ task: { ...baseTask, title } }));
-  const heading = page.locator(".ui-task-detail__main > header h1");
+  const heading = page.locator(
+    '[data-ui-region="task-conversation"] > header h1',
+  );
   await expect(heading).toHaveText(title);
   expect(
     await heading.evaluate((element) =>
@@ -1786,7 +1790,7 @@ test("a phone shows the whole title and one line of where it lives", async ({ pa
         element.closest("header")!.getBoundingClientRect().bottom + 1
     ),
   ).toBe(true);
-  const where = page.locator(".ui-task-detail__subtitle");
+  const where = page.locator('[data-slot="task-subtitle"]');
   const context = where.locator("span");
   await expect(context).toHaveAttribute(
     "title",
@@ -3018,50 +3022,33 @@ test(
       page.getByRole("button", { name: "Reject", exact: true }),
       page.getByRole("button", { name: "Send answer" }),
     ]);
-    // The switch's touch target is its label (Switch.tsx makes the label the
-    // frame), not the 16px input inside it: measure the label, and prove it by
-    // tapping its edge.
     const planning = await planningSwitch(page);
-    const frame = planning.locator("xpath=ancestor::label[1]");
-    await frame.scrollIntoViewIfNeeded();
-    const frameBox = await frame.boundingBox();
-    expect(frameBox, "the switch's label has a box").not.toBeNull();
-    expect(frameBox!.height).toBeGreaterThanOrEqual(44);
-    expect(frameBox!.width).toBeGreaterThanOrEqual(44);
+    await check([planning]);
     const before = await planning.isChecked();
-    await frame.click({
-      position: { x: frameBox!.width - 2, y: frameBox!.height / 2 },
+    const planningBox = await planning.boundingBox();
+    await planning.click({
+      position: { x: planningBox!.width - 4, y: planningBox!.height / 2 },
     });
     await expect(planning).toBeChecked({ checked: !before });
   },
 );
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`the planning-only switch shows a visible track in ${scheme}`, async ({ page }) => {
+  test(`the planning-only item shows its check mark in ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await open(page);
     const toggle = await planningSwitch(page);
-    const track = () =>
-      toggle.evaluate((element) => {
-        const style = getComputedStyle(element, "::before");
-        return {
-          appearance: getComputedStyle(element).appearance,
-          background: style.backgroundColor,
-          width: style.width,
-        };
-      });
-    const off = await track();
-    expect(off.appearance).toBe("none");
-    expect(off.width).toBe("32px");
+    const mark = toggle.locator(
+      '[data-slot="dropdown-menu-checkbox-item-indicator"] svg',
+    );
+    await expect(mark).toHaveCount(0);
     const directory = process.env.BAKERY_FS26_SHOTS;
     const area = page.locator('[data-ui-region="planning-only"]');
     if (directory) {
       await area.screenshot({ path: `${directory}/switch-${scheme}-off.png` });
     }
     await toggle.check({ force: true });
-    await expect.poll(async () => (await track()).background).not.toBe(
-      off.background,
-    );
+    await expect(mark).toBeVisible();
     if (directory) {
       await area.screenshot({ path: `${directory}/switch-${scheme}-on.png` });
     }
@@ -5480,23 +5467,18 @@ test("when the server fails while giving access, nothing is lost and the button 
   ).toBeVisible();
   await expect(box).toHaveValue("Hi @Sam Patel ");
   if ((page.viewportSize()?.width ?? 1440) >= 744) {
-    // The long retry button does not squeeze the help: it keeps two lines and
-    // the button drops to its own line, as on the phone.
-    const hint = page.locator(".ui-message-composer__hint");
-    const lines = await hint.evaluate((element) =>
-      element.getBoundingClientRect().height /
-      parseFloat(getComputedStyle(element).lineHeight)
-    );
-    expect(lines).toBeLessThanOrEqual(2.1);
-    const hintBox = await hint.boundingBox();
+    const modes = await page.getByRole("group", { name: "Message intent" })
+      .boundingBox();
     const retry = await page.getByRole("button", {
       name: "Try again: give access and send",
     }).boundingBox();
-    if (hintBox === null || retry === null) throw new Error("no boxes");
-    expect(
-      retry.y >= hintBox.y + hintBox.height - 1 ||
-        retry.x >= hintBox.x + hintBox.width - 1,
-    ).toBe(true);
+    const form = await page.locator('[data-ui-region="composer"]')
+      .boundingBox();
+    if (modes === null || retry === null || form === null) {
+      throw new Error("no boxes");
+    }
+    expect(retry.x).toBeGreaterThanOrEqual(modes.x + modes.width);
+    expect(retry.x + retry.width).toBeLessThanOrEqual(form.x + form.width + 1);
   }
   await page.mouse.move(700, 100);
   await still(page, "mentions-failed");
@@ -7196,8 +7178,9 @@ test.describe("a written content task", () => {
     }
     await expect(conversation(page)).toContainText(contentTask.description);
     await expect(planCard(page)).toHaveCount(0);
-    await expect(page.getByRole("switch", { name: "Planning only" }))
-      .toHaveCount(0);
+    await expect(
+      page.getByRole("menuitemcheckbox", { name: "Planning only" }),
+    ).toHaveCount(0);
     await still(page, "content-task-draft");
   });
 

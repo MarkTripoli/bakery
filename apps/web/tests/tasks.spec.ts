@@ -1941,16 +1941,14 @@ test(
     ) {
       await expect(raw).not.toHaveAttribute("open", "");
     }
-    // The run notice replaces the mode hint inside the box on a wide screen; a
-    // phone has no hint, so its notice keeps the line above the box.
     const composer = page.locator('[data-ui-region="composer"]');
     await expect(composer.getByText(/^A run is in progress\./)).toBeVisible();
     if (testInfo.project.name === "desktop") {
-      await expect(composer.locator(".ui-message-composer__hint"))
+      await expect(composer.locator('[data-slot="composer-note"]'))
         .toContainText(
           "A run is in progress.",
         );
-      await expect(composer.locator(".ui-inline-notice")).toHaveCount(0);
+      await expect(composer.locator('[data-slot="alert"]')).toHaveCount(0);
       // The page's own Implementing pill is gone: the stage strip marks the stage.
       await expect(page.getByText("Implementing", { exact: true })).toHaveCount(
         0,

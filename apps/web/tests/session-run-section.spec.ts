@@ -681,7 +681,7 @@ test(
     await page.goto(`/tasks/${taskId}`);
     await expect(thread(page)).toBeVisible({ timeout: 20_000 });
     const line = page.locator(
-      '.ui-task-detail__composer [data-ui-component="sessionNowLine"]',
+      '[data-slot="task-composer"] [data-ui-component="sessionNowLine"]',
     );
     await expect(line).toHaveCount(1);
     await expect(line).toContainText("Running run_tests…");

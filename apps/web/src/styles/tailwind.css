@@ -33,6 +33,10 @@
 
 @source "../components";
 @source "../fixtures/ComponentGallery.tsx";
+@source "../pages/task-conversation";
+@source "../pages/task-tools";
+@source "../pages/session-now.tsx";
+@source "../pages/session-thread.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

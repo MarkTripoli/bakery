@@ -1,4 +1,3 @@
-import type * as UI from "@bakery/ui";
 import type { RunResponse, TaskResponse } from "../../api/client.ts";
 import type { StageEnding, StageHold } from "./model.ts";
 
@@ -15,19 +14,26 @@ export type TaskStatusWord =
   | "queued"
   | "open";
 
-const BADGE = {
+export type TaskStatusTone =
+  | "active"
+  | "attention"
+  | "done"
+  | "failed"
+  | "quiet";
+
+const TONE = {
   working: "active",
-  needsYou: "needsInput",
-  paused: "degraded",
-  blocked: "degraded",
-  done: "healthy",
+  needsYou: "attention",
+  paused: "attention",
+  blocked: "attention",
+  done: "done",
   failed: "failed",
-  stopped: "disabled",
-  canceled: "disabled",
-  draft: "queued",
-  queued: "queued",
-  open: "queued",
-} as const satisfies Record<TaskStatusWord, UI.StatusBadgeProps["status"]>;
+  stopped: "quiet",
+  canceled: "quiet",
+  draft: "quiet",
+  queued: "quiet",
+  open: "quiet",
+} as const satisfies Record<TaskStatusWord, TaskStatusTone>;
 
 const WITH_STAGE: ReadonlySet<TaskStatusWord> = new Set([
   "working",
@@ -71,10 +77,8 @@ export function taskStatusOf(input: TaskStatusInput): TaskStatusWord {
   return "open";
 }
 
-export function taskStatusBadge(
-  word: TaskStatusWord,
-): UI.StatusBadgeProps["status"] {
-  return BADGE[word];
+export function taskStatusTone(word: TaskStatusWord): TaskStatusTone {
+  return TONE[word];
 }
 
 export function statusShowsStage(word: TaskStatusWord): boolean {

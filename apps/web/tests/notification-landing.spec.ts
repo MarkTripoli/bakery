@@ -362,7 +362,7 @@ test.describe("Opening a notification", () => {
     // Room above the thread: its Step label is on screen, not under the header.
     const selector = await page.getByRole("combobox", { name: "Step" })
       .boundingBox();
-    const scroller = await page.locator(".ui-task-detail__transcript")
+    const scroller = await page.locator('[data-slot="task-transcript"]')
       .boundingBox();
     expect(selector!.y - scroller!.y).toBeGreaterThanOrEqual(32);
     await shellLeavesLandingFocus(page);

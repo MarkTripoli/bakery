@@ -12,7 +12,23 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import {
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronUpIcon,
+  ListChecksIcon,
+  LoaderCircleIcon,
+} from "lucide-react";
 import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { TaskResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -33,7 +49,6 @@ import {
 import { useLiveEvents } from "../../api/use-live-events.ts";
 import { useConnectivity } from "../../app/connectivity.ts";
 import { useShellViewport } from "../../app/responsive.ts";
-import { RouterLink } from "../../app/router-link.tsx";
 import { WORK_HOME } from "../../shell/breadcrumb-paths.ts";
 import { ShellFlushMain, ShellSlot } from "../../shell/shell-slots.tsx";
 import { NowLineOutlet, NowLineProvider } from "../now-line-slot.tsx";
@@ -99,9 +114,13 @@ import { rereadRequests } from "../task-requests/reread.ts";
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
 import {
   statusShowsStage,
-  taskStatusBadge,
   taskStatusOf,
+  taskStatusTone,
 } from "./task-status.ts";
+import { TaskStatusBadge } from "./TaskStatusBadge.tsx";
+import { TaskFrame, type TaskFrameState } from "./TaskFrame.tsx";
+import { Notice } from "./Notice.tsx";
+import { TranscriptMessage } from "./TranscriptMessage.tsx";
 import { TaskCoordinationPage } from "../task-coordination/TaskCoordinationPage.tsx";
 import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
 import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
@@ -157,7 +176,7 @@ export function TaskConversation(
     questionDefaults?: Readonly<Record<string, string>>;
     /** Task reference text by id; a design fixture supplies Paper's keys. */
     references?: Readonly<Record<string, string>>;
-    state?: UI.TaskDetailProps["state"];
+    state?: TaskFrameState;
     task: TaskResponse;
   },
 ) {
@@ -487,7 +506,9 @@ export function TaskConversation(
   );
 
   // ---- planning only -----------------------------------------------------
-  const phone = useShellViewport() === "phone";
+  const viewport = useShellViewport();
+  const phone = viewport === "phone";
+  const desktop = viewport === "desktop";
   const [planKey, setPlanKey] = useState(0);
   const [planToggle, setPlanToggle] = useState<boolean | null>(null);
   const [tool, setTool] = useState<TaskTool | null>(null);
@@ -781,70 +802,62 @@ export function TaskConversation(
     setWantedQuestion(questionId);
   };
   const placedMessageIds = new Set(transcript.map((message) => message.id));
+  const sectionRetry = () =>
+    void Promise.all(sectionReads.map((read) => read.refetch()));
   const paneContent = (
     <>
       {sectionsLoading && (
-        <UI.PaneSection data-ui-region="sections-loading">
+        <div data-ui-region="sections-loading">
           <LoadingArea>
-            <UI.Stack
+            <div
               aria-busy="true"
               aria-label={t("tasks.conversation.sections.loading")}
-              gap="compact"
               role="status"
+              className="flex flex-col gap-2"
             >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
           </LoadingArea>
-        </UI.PaneSection>
+        </div>
       )}
       {sectionForbidden && (
-        <UI.PaneSection data-ui-region="sections-forbidden">
-          <UI.InlineNotice tone="error">
-            {t("tasks.conversation.sections.forbidden")}
-          </UI.InlineNotice>
-        </UI.PaneSection>
+        <Notice tone="error" data-ui-region="sections-forbidden">
+          {t("tasks.conversation.sections.forbidden")}
+        </Notice>
       )}
       {sectionError && (
-        <UI.PaneSection data-ui-region="sections-error">
-          <UI.InlineNotice tone="warning">
-            <UI.Stack gap="compact">
-              <UI.Text>{t("tasks.conversation.sections.error")}</UI.Text>
-              <UI.Inline gap="compact">
-                <UI.Button
-                  variant="outline"
-                  onClick={() =>
-                    void Promise.all(
-                      sectionReads.map((read) => read.refetch()),
-                    )}
-                >
-                  {t("tasks.conversation.retry")}
-                </UI.Button>
-              </UI.Inline>
-            </UI.Stack>
-          </UI.InlineNotice>
-        </UI.PaneSection>
+        <Notice
+          tone="warning"
+          data-ui-region="sections-error"
+          action={
+            <Button variant="outline" size="xs" onClick={sectionRetry}>
+              {t("tasks.conversation.retry")}
+            </Button>
+          }
+        >
+          {t("tasks.conversation.sections.error")}
+        </Notice>
       )}
       {shownQuestions.map((question) => (
-        <UI.PaneSection key={question.id}>
-          <QuestionAnswer
-            id={question.id}
-            prompt={question.prompt}
-            status={question.status}
-            options={questionOptions(question)}
-            allowFreeText={question.allowFreeText ?? false}
-            answered={answerText(question)}
-            answeredBy={question.answeredBy != null &&
-                question.answeredBy !== principalId
-              ? nameOf(question.answeredBy)
-              : null}
-            phase={answers[question.id] ?? "idle"}
-            defaultOptionId={questionDefaults?.[question.id]}
-            offline={!online}
-            onAnswer={(input) => void answer(question.id, input)}
-            onRetry={() => retryAnswer(question.id)}
-          />
-        </UI.PaneSection>
+        <QuestionAnswer
+          key={question.id}
+          id={question.id}
+          prompt={question.prompt}
+          status={question.status}
+          options={questionOptions(question)}
+          allowFreeText={question.allowFreeText ?? false}
+          answered={answerText(question)}
+          answeredBy={question.answeredBy != null &&
+              question.answeredBy !== principalId
+            ? nameOf(question.answeredBy)
+            : null}
+          phase={answers[question.id] ?? "idle"}
+          defaultOptionId={questionDefaults?.[question.id]}
+          offline={!online}
+          onAnswer={(input) => void answer(question.id, input)}
+          onRetry={() => retryAnswer(question.id)}
+        />
       ))}
       <UnplacedProposals
         offlineLineShown={offline && sectionsLoading}
@@ -853,6 +866,140 @@ export function TaskConversation(
       {plan?.body}
     </>
   );
+  const toolContent = (id: TaskTool) =>
+    id === "artifacts"
+      ? (
+        <TaskArtifactsTool
+          taskId={task.id}
+          openId={artifactAt}
+          openVersion={artifactVersion}
+          onOpen={showArtifact}
+        />
+      )
+      : id === "chat"
+      ? (
+        <TaskChatTool
+          taskId={task.id}
+          taskTitle={task.title}
+          sendState={sendToTaskState}
+          onSendToTask={addToMessage}
+        />
+      )
+      : id === "preview"
+      ? (
+        <TaskPreviewTool
+          taskId={task.id}
+          taskTitle={task.title}
+          repositoryId={task.repositoryId}
+          repository={repository.data}
+        />
+      )
+      : id === "simulator"
+      ? <TaskSimulatorTool taskId={task.id} />
+      : (
+        <ToolContent
+          tool={id}
+          patch={patch}
+          at={changesAt}
+          running={runActive}
+        />
+      );
+  const toolPanel = (
+    <ToolPanel
+      tool={tool}
+      onTool={setTool}
+      onClose={closeTool}
+      content={toolContent}
+    />
+  );
+  const planShownOpen = planToggle ?? (planLatched || planAutoOpen);
+  const transcriptBody = loading
+    ? (
+      <LoadingArea>
+        <div
+          aria-busy="true"
+          aria-label={t("tasks.conversation.loading")}
+          data-testid="conversation-loading"
+          role="status"
+          className="flex flex-col gap-3"
+        >
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="ml-auto h-10 w-1/2 rounded-2xl" />
+          <Skeleton className="h-4 w-3/4" />
+        </div>
+      </LoadingArea>
+    )
+    : failed
+    ? <Notice tone="error">{t("tasks.conversation.forbidden")}</Notice>
+    : hardError
+    ? (
+      <Notice
+        tone="warning"
+        action={
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={() => void messages.refetch()}
+          >
+            {t("tasks.conversation.retry")}
+          </Button>
+        }
+      >
+        {t("tasks.conversation.error")}
+      </Notice>
+    )
+    : transcript.length === 0 && !messages.hasNextPage
+    ? (
+      <p
+        data-ui-region="conversation-empty"
+        className="py-6 text-center text-sm text-muted-foreground"
+      >
+        {t(
+          isContentTask(task)
+            ? "tasks.conversation.empty.content"
+            : "tasks.conversation.empty",
+        )}
+      </p>
+    )
+    : (
+      <div
+        role="log"
+        aria-label={t("tasks.conversation.transcript")}
+        className="flex flex-col gap-6"
+      >
+        {messages.hasNextPage && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="self-center text-muted-foreground"
+            disabled={messages.isFetchingNextPage || !online}
+            aria-busy={messages.isFetchingNextPage || undefined}
+            onClick={() => void messages.fetchNextPage()}
+          >
+            {messages.isFetchingNextPage
+              ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+              : <ChevronUpIcon aria-hidden="true" />}
+            {t("tasks.conversation.loadEarlier")}
+          </Button>
+        )}
+        {transcript.map((message) => (
+          <Fragment key={message.id}>
+            <TranscriptMessage
+              id={message.id}
+              author={author(message)}
+              time={time(message.createdAt)}
+              dateTime={message.createdAt}
+              variant={variant(message)}
+              mine={message.messageType === "user" &&
+                message.authorId === principalId}
+            >
+              {message.body}
+            </TranscriptMessage>
+            <MessageProposals messageId={message.id} />
+          </Fragment>
+        ))}
+      </div>
+    );
   return (
     <ProposalsProvider
       conversationId={conversationId}
@@ -883,97 +1030,60 @@ export function TaskConversation(
               />
             </ShellSlot>
           )}
-          <ToolPanel
-            tool={tool}
-            onTool={setTool}
-            onClose={closeTool}
-            content={(id) =>
-              id === "artifacts"
-                ? (
-                  <TaskArtifactsTool
-                    taskId={task.id}
-                    openId={artifactAt}
-                    openVersion={artifactVersion}
-                    onOpen={showArtifact}
-                  />
-                )
-                : id === "chat"
-                ? (
-                  <TaskChatTool
-                    taskId={task.id}
-                    taskTitle={task.title}
-                    sendState={sendToTaskState}
-                    onSendToTask={addToMessage}
-                  />
-                )
-                : id === "preview"
-                ? (
-                  <TaskPreviewTool
-                    taskId={task.id}
-                    taskTitle={task.title}
-                    repositoryId={task.repositoryId}
-                    repository={repository.data}
-                  />
-                )
-                : id === "simulator"
-                ? <TaskSimulatorTool taskId={task.id} />
-                : (
-                  <ToolContent
-                    tool={id}
-                    patch={patch}
-                    at={changesAt}
-                    running={runActive}
-                  />
-                )}
-          />
+          {desktop ? null : toolPanel}
           {coordinationLink && (
-            <UI.Sheet
-              open={coordinationOpen}
-              onOpenChange={setCoordinationOpen}
-              title={t("tasks.conversation.coordination.link")}
-              dismissLabel={t("tasks.tools.close")}
-              variant="side"
-              data-ui-region="coordination-sheet"
-            >
-              {coordinationOpen && (
-                <TaskCoordinationPage taskId={task.id} embedded />
-              )}
-            </UI.Sheet>
+            <Sheet open={coordinationOpen} onOpenChange={setCoordinationOpen}>
+              <SheetContent
+                side="right"
+                aria-describedby={undefined}
+                data-ui-region="coordination-sheet"
+                className="w-full gap-0 font-sans sm:max-w-2xl"
+              >
+                <SheetHeader className="border-b">
+                  <SheetTitle>
+                    {t("tasks.conversation.coordination.link")}
+                  </SheetTitle>
+                </SheetHeader>
+                <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                  {coordinationOpen && (
+                    <TaskCoordinationPage taskId={task.id} embedded />
+                  )}
+                </div>
+              </SheetContent>
+            </Sheet>
           )}
-          <UI.TaskDetail
-            layout="conversation"
-            variant={phone ? "sheet" : "rail"}
-            title={task.title}
-            subtitle={subtitle && (
-              <UI.DataText fit truncate={phone} title={subtitle}>
-                {phone ? compactSubtitle : subtitle}
-              </UI.DataText>
-            )}
+          <TaskFrame
+            label={t("tasks.conversation.heading")}
+            phone={phone}
+            busy={state === "loading" || state === "reconnecting"}
+            panel={desktop && tool !== null ? toolPanel : null}
             leading={phone
               ? (
-                <RouterLink
-                  to="/tasks"
-                  variant="icon"
-                  aria-label={t("tasks.live.back")}
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="icon-sm"
+                  className="-ml-1 pointer-coarse:size-11"
                 >
-                  <UI.IconGlyph name="chevron-left" />
-                </RouterLink>
+                  <Link to="/tasks" aria-label={t("tasks.live.back")}>
+                    <ChevronLeftIcon aria-hidden="true" />
+                  </Link>
+                </Button>
               )
               : undefined}
-            state={state}
+            title={task.title}
             status={
-              <UI.StatusBadge
-                status={taskStatusBadge(statusWord)}
-                data-ui-region="task-status"
-                data-status={statusWord}
+              <TaskStatusBadge
+                tone={taskStatusTone(statusWord)}
+                word={statusWord}
               >
                 {statusLabel}
-              </UI.StatusBadge>
+              </TaskStatusBadge>
             }
             trailing={
-              <UI.Inline gap="compact">
+              <>
                 {phone ? null : <Participants people={people} />}
-                {phone ? null : <ToolButtons tool={tool} onTool={setTool} />}
+                <ToolButtons tool={tool} onTool={setTool} />
                 <TaskMenu
                   taskId={task.id}
                   reference={reference}
@@ -989,12 +1099,26 @@ export function TaskConversation(
                     onChange: (value) => void setPlanningOnly(value),
                   }}
                 />
-              </UI.Inline>
+              </>
             }
-            meta={
-              <>
+            context={
+              <div
+                data-slot="task-context"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground empty:hidden"
+              >
+                {subtitle
+                  ? (
+                    <p
+                      data-slot="task-subtitle"
+                      className="min-w-0 max-w-full truncate"
+                    >
+                      <span title={subtitle}>
+                        {phone ? compactSubtitle : subtitle}
+                      </span>
+                    </p>
+                  )
+                  : null}
                 {phone ? <Participants people={people} /> : null}
-                {phone ? <ToolButtons tool={tool} onTool={setTool} /> : null}
                 <TaskFromIssue taskId={task.id} />
                 {task.currentRunId !== null && (
                   <StartedByAgent
@@ -1002,38 +1126,64 @@ export function TaskConversation(
                     runId={task.currentRunId}
                   />
                 )}
+              </div>
+            }
+            notices={
+              <>
+                {content && !stagesUnknown && (
+                  <StageStrip
+                    compact={phone}
+                    stages={stagesOf(
+                      task,
+                      videoRead.data !== undefined || videoUnreadable,
+                    )}
+                    current={stage}
+                    stopped={recutStopped}
+                    hold={hold}
+                    wait={(id) => stageWait(task, id)}
+                  />
+                )}
+                {planningFailed && (
+                  <Notice tone="warning">
+                    {t("tasks.conversation.stage.planningOnlyFailed")}
+                  </Notice>
+                )}
+                {banner}
+                {connectivity === "offline" && (
+                  <Notice tone="warning">
+                    {t("tasks.conversation.offline")}
+                  </Notice>
+                )}
+                {connectivity === "reconnecting" && (
+                  <Notice tone="warning">
+                    {t("tasks.conversation.reconnecting")}
+                  </Notice>
+                )}
+                {live === "lost" && online && (
+                  <Notice tone="warning" data-ui-region="live-lost">
+                    {t("tasks.conversation.live.lost")}
+                  </Notice>
+                )}
+                {stale && (
+                  <Notice
+                    tone="warning"
+                    action={
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        onClick={() => void messages.refetch()}
+                      >
+                        {t("tasks.conversation.refresh")}
+                      </Button>
+                    }
+                  >
+                    {t("tasks.conversation.stale")}
+                  </Notice>
+                )}
               </>
             }
-            data-ui-region="task-conversation"
-            aria-label={t("tasks.conversation.heading")}
-            role="region"
-            stages={(content && !stagesUnknown) || planningFailed || banner
-              ? (
-                <>
-                  {content && !stagesUnknown && (
-                    <StageStrip
-                      compact={phone}
-                      stages={stagesOf(
-                        task,
-                        videoRead.data !== undefined || videoUnreadable,
-                      )}
-                      current={stage}
-                      stopped={recutStopped}
-                      hold={hold}
-                      wait={(id) => stageWait(task, id)}
-                    />
-                  )}
-                  {planningFailed && (
-                    <UI.InlineNotice tone="warning">
-                      {t("tasks.conversation.stage.planningOnlyFailed")}
-                    </UI.InlineNotice>
-                  )}
-                  {banner}
-                </>
-              )
-              : undefined}
             composer={
-              <>
+              <div data-slot="task-composer" className="flex flex-col gap-2">
                 <NowLineOutlet />
                 {liveTurn && (
                   <TurnStatus
@@ -1053,28 +1203,23 @@ export function TaskConversation(
                       />
                     )
                     : (
-                      <UI.InlineNotice layout="bar" tone="error">
+                      <Notice tone="error">
                         {t("tasks.conversation.turn.failed", {
                           detail: lastTurn.failure?.detail ??
                             lastTurn.failure?.title ?? "",
                         })}
-                      </UI.InlineNotice>
+                      </Notice>
                     )
                 )}
                 {!liveTurn && lastTurn?.status === "canceled" && (
-                  <UI.InlineNotice layout="bar" tone="neutral">
+                  <Notice tone="neutral">
                     {t("tasks.conversation.turn.canceled")}
-                  </UI.InlineNotice>
+                  </Notice>
                 )}
                 {conflictNotice && (
-                  <UI.InlineNotice
-                    layout="bar"
-                    icon="refresh"
-                    tone="warning"
-                    data-ui-region="conflict"
-                  >
+                  <Notice tone="warning" data-ui-region="conflict">
                     {t("tasks.conversation.conflict")}
-                  </UI.InlineNotice>
+                  </Notice>
                 )}
                 <Composer
                   body={draft.body}
@@ -1087,22 +1232,26 @@ export function TaskConversation(
                   mentionField={mentionField}
                   onIntent={(intent: DraftIntent) =>
                     setDraft({ ...draft, intent })}
-                  onSend={() => void send()}
-                  onRetry={() => void send()}
+                  onSend={() =>
+                    void send()}
+                  onRetry={() =>
+                    void send()}
                 />
                 {canShare
                   ? (
                     <>
                       {(added.data?.length ?? 0) > 0 || addedOpen
                         ? (
-                          <UI.Button
+                          <Button
+                            variant="link"
+                            size="xs"
+                            className="self-start px-1 text-muted-foreground"
                             onClick={() => setAddedOpen(true)}
-                            variant="text"
                           >
                             {t("mentions.added.link", {
                               count: added.data?.length ?? 0,
                             })}
-                          </UI.Button>
+                          </Button>
                         )
                         : null}
                       <PeopleAddedDialog
@@ -1113,42 +1262,10 @@ export function TaskConversation(
                     </>
                   )
                   : null}
-              </>
+              </div>
             }
           >
-            {connectivity === "offline" && (
-              <UI.InlineNotice tone="warning">
-                {t("tasks.conversation.offline")}
-              </UI.InlineNotice>
-            )}
-            {connectivity === "reconnecting" && (
-              <UI.InlineNotice tone="warning">
-                {t("tasks.conversation.reconnecting")}
-              </UI.InlineNotice>
-            )}
-            {live === "lost" && online && (
-              <UI.InlineNotice tone="warning" data-ui-region="live-lost">
-                {t("tasks.conversation.live.lost")}
-              </UI.InlineNotice>
-            )}
-            {stale && (
-              <UI.InlineNotice tone="warning">
-                <UI.Stack gap="compact">
-                  <UI.Text>{t("tasks.conversation.stale")}</UI.Text>
-                  <UI.Button
-                    variant="outline"
-                    onClick={() => void messages.refetch()}
-                  >
-                    {t("tasks.conversation.refresh")}
-                  </UI.Button>
-                </UI.Stack>
-              </UI.InlineNotice>
-            )}
-            <UI.VisuallyHidden as="div">
-              <UI.Heading rank={2}>
-                {t("tasks.conversation.heading")}
-              </UI.Heading>
-            </UI.VisuallyHidden>
+            <h2 className="sr-only">{t("tasks.conversation.heading")}</h2>
             <RequestsForYou
               currentRunId={task.currentRunId}
               online={online}
@@ -1167,121 +1284,61 @@ export function TaskConversation(
               task={task}
             />
             {content && !planHasContent ? null : (
-              <UI.Disclosure
+              <details
                 key={planKey}
                 data-ui-region="plan-card"
-                open={planToggle ?? (planLatched || planAutoOpen)}
-                onOpenChange={setPlanToggle}
-                summary={revision
-                  ? t("tasks.conversation.plan.revision", {
-                    revision: String(revision.revision),
-                  })
-                  : paneHeading}
+                data-state={planShownOpen ? "open" : "closed"}
+                open={planShownOpen}
+                onToggle={(event) => setPlanToggle(event.currentTarget.open)}
+                className="group/plan rounded-xl border bg-card text-card-foreground"
               >
-                <UI.Stack gap="standard">
-                  {planHasContent
-                    ? paneContent
-                    : (
-                      <UI.Text variant="muted" data-ui-region="plan-empty">
-                        {t("tasks.conversation.plan.none")}
-                      </UI.Text>
-                    )}
-                  {plan?.footer && (
-                    <UI.Inline variant="actions">{plan.footer}</UI.Inline>
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium outline-none select-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                  <ListChecksIcon
+                    aria-hidden="true"
+                    className="size-4 text-muted-foreground"
+                  />
+                  <span className="min-w-0 flex-1 truncate">
+                    {revision
+                      ? t("tasks.conversation.plan.revision", {
+                        revision: String(revision.revision),
+                      })
+                      : paneHeading}
+                  </span>
+                  <ChevronDownIcon
+                    aria-hidden="true"
+                    className="size-4 text-muted-foreground transition-transform group-open/plan:rotate-180"
+                  />
+                </summary>
+                <div className="flex flex-col gap-4 border-t px-4 pt-3 pb-4">
+                  {planHasContent ? paneContent : (
+                    <p
+                      data-ui-region="plan-empty"
+                      className="text-sm text-muted-foreground"
+                    >
+                      {t("tasks.conversation.plan.none")}
+                    </p>
                   )}
-                </UI.Stack>
-              </UI.Disclosure>
+                  {plan?.footer && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {plan.footer}
+                    </div>
+                  )}
+                </div>
+              </details>
             )}
             {renderStepReview?.()}
             <TaskChanges patch={patch} onReview={reviewChanges} />
-            {taskContent === undefined
-              ? null
-              : (
-                <UI.Stack gap="standard" data-ui-region="task-content">
-                  {taskContent}
-                </UI.Stack>
-              )}
-            {loading
-              ? (
-                <LoadingArea>
-                  <UI.Stack
-                    aria-busy="true"
-                    aria-label={t("tasks.conversation.loading")}
-                    data-testid="conversation-loading"
-                    gap="compact"
-                    role="status"
-                  >
-                    <UI.Skeleton shape="row" />
-                    <UI.Skeleton shape="row" />
-                    <UI.Skeleton shape="row" />
-                  </UI.Stack>
-                </LoadingArea>
-              )
-              : failed
-              ? (
-                <UI.InlineNotice tone="error">
-                  {t("tasks.conversation.forbidden")}
-                </UI.InlineNotice>
-              )
-              : hardError
-              ? (
-                <UI.InlineNotice tone="warning">
-                  <UI.Stack gap="compact">
-                    <UI.Text>{t("tasks.conversation.error")}</UI.Text>
-                    <UI.Inline gap="compact">
-                      <UI.Button
-                        variant="outline"
-                        onClick={() => void messages.refetch()}
-                      >
-                        {t("tasks.conversation.retry")}
-                      </UI.Button>
-                    </UI.Inline>
-                  </UI.Stack>
-                </UI.InlineNotice>
-              )
-              : transcript.length === 0 && !messages.hasNextPage
-              ? (
-                <UI.Text variant="muted" data-ui-region="conversation-empty">
-                  {t(
-                    isContentTask(task)
-                      ? "tasks.conversation.empty.content"
-                      : "tasks.conversation.empty",
-                  )}
-                </UI.Text>
-              )
-              : (
-                <UI.Stack
-                  gap="standard"
-                  role="log"
-                  aria-label={t("tasks.conversation.transcript")}
-                >
-                  {messages.hasNextPage && (
-                    <UI.Button
-                      variant="outline"
-                      disabled={messages.isFetchingNextPage || !online}
-                      loading={messages.isFetchingNextPage}
-                      onClick={() => void messages.fetchNextPage()}
-                    >
-                      {t("tasks.conversation.loadEarlier")}
-                    </UI.Button>
-                  )}
-                  {transcript.map((message) => (
-                    <Fragment key={message.id}>
-                      <UI.ConversationMessage
-                        author={author(message)}
-                        timestamp={time(message.createdAt)}
-                        variant={variant(message)}
-                        data-message-id={message.id}
-                      >
-                        {message.body}
-                      </UI.ConversationMessage>
-                      <MessageProposals messageId={message.id} />
-                    </Fragment>
-                  ))}
-                </UI.Stack>
-              )}
+            {taskContent === undefined ? null : (
+              <div
+                data-ui-region="task-content"
+                className="flex flex-col gap-4"
+              >
+                {taskContent}
+              </div>
+            )}
+            {transcriptBody}
             {extras}
-          </UI.TaskDetail>
+          </TaskFrame>
         </OpenArtifactInPanel.Provider>
       </NowLineProvider>
     </ProposalsProvider>

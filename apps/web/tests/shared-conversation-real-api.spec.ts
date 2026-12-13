@@ -50,8 +50,13 @@ const send = (page: Page) =>
 const log = (page: Page) => page.getByRole("log");
 const approve = (page: Page, n: number) =>
   page.getByRole("button", { name: `Approve plan, version ${n}`, exact: true });
-const planningOnly = (page: Page) =>
-  page.getByRole("switch", { name: "Planning only" });
+async function planningOnly(page: Page) {
+  const toggle = page.getByRole("menuitemcheckbox", { name: "Planning only" });
+  if (!(await toggle.isVisible())) {
+    await page.getByRole("button", { name: "More task actions" }).click();
+  }
+  return toggle;
+}
 
 async function say(page: Page, intent: "Discuss" | "Ask agent", body: string) {
   await page.getByLabel(intent, { exact: true }).check({ force: true });
@@ -310,44 +315,44 @@ test(
     await expect(approve(b, 1)).toBeEnabled();
 
     // Planning-only is shared state: set by A, seen live by B.
-    await planningOnly(a).check({ force: true });
-    await expect(planningOnly(a)).toBeChecked();
-    await expect(planningOnly(b)).toBeChecked({ timeout: 30_000 });
+    await (await planningOnly(a)).check({ force: true });
+    await expect(await planningOnly(a)).toBeChecked();
+    await expect(await planningOnly(b)).toBeChecked({ timeout: 30_000 });
 
     // The second participant flips it too: A sees each change live.
-    await planningOnly(b).uncheck({ force: true });
-    await expect(planningOnly(b)).not.toBeChecked();
-    await expect(planningOnly(a)).not.toBeChecked({ timeout: 30_000 });
-    await planningOnly(b).check({ force: true });
-    await expect(planningOnly(a)).toBeChecked({ timeout: 30_000 });
+    await (await planningOnly(b)).uncheck({ force: true });
+    await expect(await planningOnly(b)).not.toBeChecked();
+    await expect(await planningOnly(a)).not.toBeChecked({ timeout: 30_000 });
+    await (await planningOnly(b)).check({ force: true });
+    await expect(await planningOnly(a)).toBeChecked({ timeout: 30_000 });
 
     // A goes offline: it says so, keeps the page, and catches up on return.
     // B turns planning-only off meanwhile; A's return re-reads it, then B
     // turns it on again before deciding.
     await contextA.setOffline(true);
     await expect(a.getByText("You are offline.").first()).toBeVisible();
-    await planningOnly(b).uncheck({ force: true });
-    await expect(planningOnly(b)).not.toBeChecked();
+    await (await planningOnly(b)).uncheck({ force: true });
+    await expect(await planningOnly(b)).not.toBeChecked();
     await say(b, "Discuss", "Sent while the admin was offline.");
     await contextA.setOffline(false);
     await expect(log(a).getByText("Sent while the admin was offline."))
       .toBeVisible({ timeout: 45_000 });
-    await expect(planningOnly(a)).not.toBeChecked({ timeout: 45_000 });
-    await planningOnly(b).check({ force: true });
-    await expect(planningOnly(a)).toBeChecked({ timeout: 30_000 });
+    await expect(await planningOnly(a)).not.toBeChecked({ timeout: 45_000 });
+    await (await planningOnly(b)).check({ force: true });
+    await expect(await planningOnly(a)).toBeChecked({ timeout: 30_000 });
     await approve(b, 1).click();
     await expect(b.getByText("You approved plan, version 1")).toBeVisible();
     await expect(a.getByText(`${teammateName} approved plan, version 1`))
       .toBeVisible({ timeout: 45_000 });
     await expect(approve(a, 1)).toHaveCount(0);
-    await expect(planningOnly(a)).toBeChecked();
+    await expect(await planningOnly(a)).toBeChecked();
     await shot(a, "04-reconnected-decision");
 
     // The planning-only intent and the explicit decision survive reload and a
     // second participant: both are server records, not page state.
     for (const page of [a, b]) {
       await page.reload();
-      await expect(planningOnly(page)).toBeChecked();
+      await expect(await planningOnly(page)).toBeChecked();
       await expect(
         page.getByText(
           page === b

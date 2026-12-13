@@ -838,8 +838,10 @@
   }
 }
 
-/* Task conversation: one quiet header line, a centred reading column that
-   scrolls, and the composer pinned under it in the same column. */
+/* Paper p-18-0 shared conversation (frames 2IBL-0..2IW7-0): a full-height
+   work column of title block, ruled stage strip, scrolling transcript and a
+   pinned composer. Title block 24/32 inset, transcript 24/32 inset with a
+   20px message rhythm, composer 24px from the bottom. */
 .bakery-app-shell__main .ui-task-detail--conversation {
   block-size: calc(100dvb - var(--layout-header));
 }
@@ -863,54 +865,29 @@
   flex-wrap: nowrap;
   gap: var(--space-1);
   justify-content: flex-start;
-  padding: var(--space-4) var(--space-6) var(--space-3);
+  padding: var(--space-6) var(--space-8) var(--space-4);
 }
 .ui-task-detail--conversation h1 {
-  font: var(--text-title);
-  letter-spacing: var(--space-0);
+  font: var(--text-heading);
+  letter-spacing: var(--tracking-heading-page);
   margin: var(--space-0);
-  min-inline-size: 0;
   overflow-wrap: anywhere;
-}
-.ui-task-detail__title-row {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2-5);
-  min-inline-size: 0;
-}
-.ui-task-detail__status {
-  display: inline-flex;
-  flex: none;
-}
-.ui-task-detail__context {
-  align-items: center;
-  color: var(--ink-secondary);
-  column-gap: var(--space-3);
-  display: flex;
-  flex-wrap: wrap;
-  font: var(--text-small);
-  min-inline-size: 0;
-  row-gap: var(--space-1);
 }
 .ui-task-detail__subtitle {
   color: var(--ink-secondary);
   font: var(--text-small);
   margin: var(--space-0);
-  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+/* Conversation layout: a muted row of linked context under the header, on the page's side padding. */
 .ui-task-detail__linked {
-  align-items: center;
   color: var(--ink-secondary);
-  column-gap: var(--space-3);
-  display: flex;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
   font: var(--text-small);
-  min-inline-size: 0;
+  padding: var(--space-0) var(--space-8) var(--space-3);
 }
-.ui-task-detail__linked:empty {
-  display: none;
+.ui-task-detail--conversation.ui-task-detail--sheet .ui-task-detail__linked {
+  padding: var(--space-2) var(--space-4) var(--space-0);
 }
 /* The issue a task came from (#69): the link and "View on GitHub" wrap without a row gap. */
 [data-ui-region="issue-line"] {
@@ -934,19 +911,9 @@
   align-self: flex-start;
 }
 .ui-task-detail__stages {
-  display: flex;
+  border-block-end: var(--border-default) solid var(--border-hairline);
   flex: 0 0 auto;
-  flex-direction: column;
-  padding: var(--space-0) var(--space-6);
-}
-.ui-task-detail__stages:empty {
-  display: none;
-}
-.ui-task-detail__stages > * {
-  align-self: center;
-  box-sizing: border-box;
-  inline-size: 100%;
-  max-inline-size: var(--layout-content);
+  padding: var(--space-0) var(--space-8) var(--space-4);
 }
 /* A notice under the stages (a notification's part is gone) gets the page's normal gap above it. */
 .ui-task-detail__stages > .ui-inline-notice {
@@ -956,35 +923,23 @@
   /* intentional: the transcript scrolls while the composer stays pinned */
   overflow-y: auto;
   min-block-size: 0;
-  padding: var(--space-4) var(--space-6) var(--space-8);
-  --ui-scroll-pad-block-end: var(--space-8);
-  --ui-scroll-pad-inline: var(--space-6);
-  gap: var(--space-6);
+  padding: var(--space-6) var(--space-8);
+  --ui-scroll-pad-block-end: var(--space-6);
+  --ui-scroll-pad-inline: var(--space-8);
+  gap: var(--space-5);
   /* The containing block of anything positioned inside it (the visually hidden
      text), so it is clipped by this scroller and never makes the page scroll. */
   position: relative;
 }
 .ui-task-detail--conversation .ui-task-detail__composer {
+  /* The message area is the lower part of the column, a line under the
+     scrolling conversation; nothing of the conversation passes under it. */
+  border-block-start: var(--border-default) solid var(--border-hairline);
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-6) var(--space-5);
-}
-.ui-task-detail--conversation
-  :is(.ui-task-detail__transcript, .ui-task-detail__composer)
-  > :not(.bakery-visually-hidden) {
-  align-self: center;
-  box-sizing: border-box;
-  inline-size: 100%;
-  max-inline-size: var(--layout-content);
-}
-.ui-task-detail--conversation .ui-message-composer__box {
-  background: var(--card);
-  border-color: var(--border);
-  border-radius: var(--radius-sheet);
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-8) var(--space-6);
 }
 .ui-task-detail--conversation .ui-conversation-message {
   background: transparent;
@@ -992,29 +947,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  max-inline-size: calc(var(--layout-message) + var(--space-5));
   padding: var(--space-0);
-}
-.ui-task-detail--conversation
-  .ui-task-detail__transcript
-  > div[data-ui-region="task-brief"] {
-  align-self: flex-end;
-  background: var(--bg-subtle);
-  border-radius: var(--radius-sheet);
-  inline-size: auto;
-  margin-inline-end: max(
-    var(--space-0),
-    calc((100% - var(--layout-content)) / 2)
-  );
-  max-inline-size: min(100%, var(--layout-message));
-  padding: var(--space-2-5) var(--space-3-5);
-}
-.ui-task-detail--conversation .ui-conversation-message--person {
-  align-self: flex-end;
-  background: var(--bg-subtle);
-  border-radius: var(--radius-sheet);
-  box-sizing: border-box;
-  max-inline-size: min(100%, var(--layout-message));
-  padding: var(--space-2-5) var(--space-3-5);
 }
 .ui-task-detail--conversation .ui-conversation-message header {
   align-items: baseline;
@@ -1023,11 +957,10 @@
   justify-content: flex-start;
 }
 .ui-task-detail--conversation .ui-conversation-message strong {
-  color: var(--ink-secondary);
-  font: var(--text-small-medium);
+  font: var(--text-list);
+  font-weight: var(--weight-semibold);
 }
 .ui-task-detail--conversation .ui-conversation-message time {
-  color: var(--ink-muted);
   font: var(--text-small);
 }
 .ui-task-detail--conversation .ui-conversation-message__body {
@@ -1562,15 +1495,11 @@
 }
 
 .ui-task-detail--conversation .ui-task-detail__titles {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-inline-size: 0;
+  display: contents;
 }
 .ui-task-detail--conversation:not(.ui-task-detail--sheet)
   .ui-task-detail__main
   > header:has(> .ui-task-detail__trailing) {
-  align-items: start;
   column-gap: var(--space-4);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1585,7 +1514,7 @@
   > header > .ui-task-detail__trailing {
   align-self: start;
   grid-column: 2;
-  grid-row: 1;
+  grid-row: 1 / span 3;
 }
 .ui-task-detail--conversation.ui-task-detail--sheet .ui-task-detail__trailing {
   flex: none;
@@ -1606,6 +1535,7 @@
   > header {
   align-items: center;
   min-block-size: calc(var(--space-12) + var(--space-1));
+  border-block-end: var(--border-default) solid var(--border-hairline);
   box-sizing: border-box;
   flex-direction: row;
   gap: var(--space-2);
@@ -1615,12 +1545,7 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: var(--space-0-5);
   min-inline-size: 0;
-}
-.ui-task-detail--conversation.ui-task-detail--sheet .ui-task-detail__context {
-  flex-wrap: nowrap;
-  overflow: hidden;
 }
 .ui-task-detail--conversation.ui-task-detail--sheet h1 {
   font: var(--text-title);
@@ -1634,7 +1559,7 @@
   white-space: nowrap;
 }
 .ui-task-detail--conversation.ui-task-detail--sheet .ui-task-detail__stages {
-  padding: var(--space-0) var(--space-4);
+  padding: var(--space-3) var(--space-4);
 }
 .ui-task-detail--conversation.ui-task-detail--sheet
   .ui-task-detail__transcript {
@@ -1647,6 +1572,7 @@
   gap: var(--space-0-5);
 }
 .ui-task-detail--conversation.ui-task-detail--sheet .ui-task-detail__composer {
+  border-block-start: var(--border-default) solid var(--border-hairline);
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4) var(--space-6);
 }

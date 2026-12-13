@@ -1,12 +1,14 @@
 import { useId } from "react";
-import * as UI from "@bakery/ui";
-import { useShellViewport } from "../../app/responsive.ts";
+import { ArrowUpIcon, LoaderCircleIcon, RotateCwIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { MentionField } from "../../mentions/useMentionField.tsx";
 import type { DraftIntent } from "./draft.ts";
+import { Notice } from "./Notice.tsx";
 
 export const MESSAGE_MAX = 20_000;
-/** The message field's id, so the delivery section can focus it. */
 export const MESSAGE_FIELD_ID = "task-message-field";
 
 export type ComposerProps = Readonly<{
@@ -14,24 +16,15 @@ export type ComposerProps = Readonly<{
   intent: DraftIntent;
   phase: "idle" | "sending" | "unknown" | "forbidden" | "error";
   offline: boolean;
-  /** A run is in progress: messages are saved and routed by run capabilities. */
   runActive: boolean;
-  /** The run is paused: nothing runs until it is resumed, so the note says when the message is read. */
   runPaused?: boolean;
-  /** The run waits for another task: the notice says so instead. */
   runBlocked?: boolean;
-  /** The mention field: the textarea's props, the picker, the chips and what the server refused. */
   mentionField: MentionField;
   onIntent: (value: DraftIntent) => void;
   onSend: () => void;
   onRetry: () => void;
 }>;
 
-/**
- * Message composer. The draft is private to this browser and only leaves it
- * when Send is pressed; the intent chooses between team discussion and an
- * agent turn.
- */
 export function Composer(
   {
     body,
@@ -48,13 +41,11 @@ export function Composer(
   }: ComposerProps,
 ) {
   const { translate: t } = useI18n();
-  const phone = useShellViewport() === "phone";
   const id = useId();
   const tooLong = body.length > MESSAGE_MAX;
   const locked = phase === "sending" || phase === "unknown";
   const canSend = !locked && !offline && body.trim() !== "" && !tooLong &&
     phase !== "forbidden" && !mentionField.refused && !mentionField.blocked;
-  // A send that was giving access failed on the server: nothing was given.
   const failedOffer = phase === "error" ? mentionField.failed : null;
   const reasonId = `${id}-reason`;
   const notice = phase === "unknown"
@@ -75,51 +66,46 @@ export function Composer(
     : phase === "error"
     ? { tone: "error" as const, text: t("tasks.conversation.composer.failed") }
     : null;
+  const steering = runActive
+    ? t(
+      runPaused
+        ? "tasks.conversation.steering.paused"
+        : "tasks.conversation.steering.saved",
+    )
+    : null;
   return (
-    <UI.MessageComposer
+    <form
       data-ui-region="composer"
       aria-label={t("tasks.conversation.composer.label")}
-      state={phase === "sending" ? "sending" : "default"}
+      aria-busy={phase === "sending" || undefined}
+      data-state={phase === "sending" ? "sending" : "default"}
+      className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (canSend) onSend();
       }}
-      notices={
-        <>
-          {mentionField.notice !== null && (
-            <UI.InlineNotice layout="bar" role="alert" tone="error">
-              {mentionField.notice}
-            </UI.InlineNotice>
-          )}
-          {runActive && phone && (
-            // A phone draws no mode hint, so the run notice has no hint to
-            // replace there: it stays one line above the box.
-            <UI.InlineNotice layout="bar" tone="information">
-              {t(
-                runPaused
-                  ? "tasks.conversation.steering.paused"
-                  : "tasks.conversation.steering.saved",
-              )}
-            </UI.InlineNotice>
-          )}
-          {runBlocked && (
-            <UI.InlineNotice layout="bar" tone="warning">
-              {t("tasks.conversation.steering.blocked")}
-            </UI.InlineNotice>
-          )}
-          <div aria-atomic="true" aria-live="polite" role="status">
-            {notice && (
-              <UI.InlineNotice layout="bar" role="none" tone={notice.tone}>
-                {notice.text}
-              </UI.InlineNotice>
-            )}
-          </div>
-        </>
-      }
-      picker={mentionField.picker}
-      mentions={mentionField.row}
-      field={
-        <textarea
+    >
+      {mentionField.notice !== null && (
+        <Notice role="alert" tone="error">{mentionField.notice}</Notice>
+      )}
+      {runBlocked && (
+        <Notice tone="warning">
+          {t("tasks.conversation.steering.blocked")}
+        </Notice>
+      )}
+      <div aria-atomic="true" aria-live="polite" role="status">
+        {notice && <Notice role="none" tone={notice.tone}>{notice.text}
+        </Notice>}
+      </div>
+      <div className="relative rounded-2xl border bg-card shadow-xs transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
+        {mentionField.picker
+          ? (
+            <div className="absolute inset-x-0 bottom-full z-50 mb-1">
+              {mentionField.picker}
+            </div>
+          )
+          : null}
+        <Textarea
           {...mentionField.fieldProps}
           id={MESSAGE_FIELD_ID}
           name="message"
@@ -133,6 +119,7 @@ export function Composer(
           readOnly={locked}
           aria-invalid={tooLong || undefined}
           aria-describedby={tooLong ? `${id}-error` : `${id}-draft`}
+          className="max-h-60 min-h-14 resize-none rounded-2xl border-0 bg-transparent px-4 pt-3 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
           onKeyDown={(event) => {
             mentionField.fieldProps.onKeyDown(event);
             if (event.defaultPrevented) return;
@@ -145,78 +132,121 @@ export function Composer(
             }
           }}
         />
-      }
-      modes={
-        <UI.SegmentedControl
-          aria-label={t("tasks.conversation.intent.label")}
-          name={`${id}-intent`}
-          variant="inline"
-          value={intent}
-          onChange={(value) => onIntent(value === "ask" ? "ask" : "discuss")}
-          options={[
-            { value: "discuss", label: t("tasks.conversation.intent.discuss") },
-            { value: "ask", label: t("tasks.conversation.intent.ask") },
-          ]}
-        />
-      }
-      hint={runActive && !phone
-        ? t(
-          runPaused
-            ? "tasks.conversation.steering.paused"
-            : "tasks.conversation.steering.saved",
-        )
-        : undefined}
-      send={phase === "unknown"
-        ? (
-          <UI.Button onClick={onRetry} disabled={offline}>
-            {t("tasks.conversation.composer.retry")}
-          </UI.Button>
-        )
-        : (
-          <UI.Button
-            type="submit"
-            aria-describedby={mentionField.sendReason !== null
-              ? reasonId
-              : undefined}
-            disabled={!canSend}
-            loading={phase === "sending"}
+        {mentionField.row
+          ? (
+            <div className="flex flex-col gap-2 px-4 pb-2 text-sm">
+              {mentionField.row}
+            </div>
+          )
+          : null}
+        <div className="flex items-center gap-2 px-2 pb-2">
+          <ToggleGroup
+            type="single"
+            size="sm"
+            spacing={0}
+            variant="outline"
+            aria-label={t("tasks.conversation.intent.label")}
+            className="*:pointer-coarse:h-11"
+            value={intent}
+            onValueChange={(value) => {
+              if (value === "ask" || value === "discuss") onIntent(value);
+            }}
           >
-            <UI.IconGlyph name="arrow" size="small" />
-            {phase === "sending"
-              ? mentionField.sendLabel !== null
-                ? t("mentions.offer.sending")
-                : t("tasks.conversation.composer.sending")
-              : failedOffer !== null
-              ? t("mentions.failed.retry")
-              : mentionField.sendLabel ?? t("tasks.conversation.composer.send")}
-          </UI.Button>
-        )}
-      footnote={
-        <>
-          {mentionField.sendReason !== null
+            <ToggleGroupItem
+              value="discuss"
+              aria-label={t("tasks.conversation.intent.discuss")}
+              title={t("tasks.conversation.intent.discussHint")}
+            >
+              {t("tasks.conversation.intent.discuss")}
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="ask"
+              aria-label={t("tasks.conversation.intent.ask")}
+              title={t("tasks.conversation.intent.askHint")}
+            >
+              {t("tasks.conversation.intent.ask")}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <span className="ml-auto" />
+          {phase === "unknown"
             ? (
-              <>
-                <span id={reasonId} role="status">
+              <Button
+                type="button"
+                size="sm"
+                className="pointer-coarse:h-11 pointer-coarse:px-4"
+                onClick={onRetry}
+                disabled={offline}
+              >
+                <RotateCwIcon aria-hidden="true" />
+                {t("tasks.conversation.composer.retry")}
+              </Button>
+            )
+            : (
+              <Button
+                type="submit"
+                size="sm"
+                className="pointer-coarse:h-11 pointer-coarse:px-4"
+                aria-describedby={mentionField.sendReason !== null
+                  ? reasonId
+                  : undefined}
+                disabled={!canSend}
+                aria-busy={phase === "sending" || undefined}
+              >
+                {phase === "sending"
+                  ? (
+                    <LoaderCircleIcon
+                      aria-hidden="true"
+                      className="animate-spin"
+                    />
+                  )
+                  : <ArrowUpIcon aria-hidden="true" />}
+                {phase === "sending"
+                  ? mentionField.sendLabel !== null
+                    ? t("mentions.offer.sending")
+                    : t("tasks.conversation.composer.sending")
+                  : failedOffer !== null
+                  ? t("mentions.failed.retry")
+                  : mentionField.sendLabel ??
+                    t("tasks.conversation.composer.send")}
+              </Button>
+            )}
+        </div>
+      </div>
+      {steering !== null || mentionField.sendReason !== null || tooLong
+        ? (
+          <p
+            data-slot="composer-note"
+            className="px-1 text-xs leading-relaxed text-muted-foreground"
+          >
+            {mentionField.sendReason !== null
+              ? (
+                <span id={reasonId} role="status" className="block">
                   {mentionField.sendReason}
                 </span>
-                <br />
-              </>
-            )
-            : null}
-          {tooLong
-            ? (
-              <span id={`${id}-error`} role="alert">
-                {t("tasks.conversation.composer.tooLong", {
-                  max: String(MESSAGE_MAX),
-                })}
-              </span>
-            )
-            : null}
-          <span id={`${id}-draft`} hidden>
-            {t("tasks.conversation.composer.draft")}
-          </span>
-        </>
-      }
-    />
+              )
+              : null}
+            {tooLong
+              ? (
+                <span
+                  id={`${id}-error`}
+                  role="alert"
+                  className="block text-destructive"
+                >
+                  {t("tasks.conversation.composer.tooLong", {
+                    max: String(MESSAGE_MAX),
+                  })}
+                </span>
+              )
+              : null}
+            {steering !== null
+              ? <span className="block">{steering}</span>
+              : null}
+          </p>
+        )
+        : null}
+      <span id={`${id}-draft`} hidden>
+        {t("tasks.conversation.composer.draft")}
+      </span>
+    </form>
   );
 }
