@@ -73,11 +73,17 @@ export function browserCommands(lane, selection, shard = null) {
         })),
       ];
     }
+    case "reachability":
+      return [{
+        packageDir: "apps/web",
+        mode: "reachability",
+        requireCore: false,
+      }];
     case "storybook":
       return selection.storybook
         ? [{ packageDir: "packages/ui", mode: "full", requireCore: false }]
         : [];
     default:
-      throw new Error("Expected web or storybook browser lane");
+      throw new Error("Expected web, storybook or reachability browser lane");
   }
 }

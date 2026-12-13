@@ -11,7 +11,7 @@ import { laneBudgetMs } from "./tests/helpers/lane-budget.ts";
 const mode = process.env.BAKERY_BROWSER_MODE ?? "full";
 const requireCore = mode === "core" ||
   process.env.BAKERY_BROWSER_REQUIRE_CORE === "1";
-if (!["full", "core", "affected"].includes(mode)) {
+if (!["full", "core", "affected", "reachability"].includes(mode)) {
   throw new Error("Unknown BAKERY_BROWSER_MODE");
 }
 const selectedSpecs: unknown = JSON.parse(
@@ -67,6 +67,7 @@ const webServerCommand = useBuiltPreview
     `pnpm exec vite preview --outDir ${quotedOutDir} --host 127.0.0.1 --port ${webPort} --strictPort`
   : `pnpm dev --host 127.0.0.1 --port ${webPort}`;
 const authSpec = "**/auth-journey.spec.ts";
+const reachabilitySpec = "**/reachability.spec.ts";
 
 /**
  * Specs that sign in as the one bootstrap admin or run `web-auth-seed`. They
@@ -169,7 +170,7 @@ export const REAL_MACHINE_TABS_SPECS: readonly string[] = [
   "**/machine-tabs-real-api.spec.ts",
 ];
 
-export default defineConfig({
+const fullConfig = defineConfig({
   testDir: "./tests",
   ...(mode === "affected"
     ? { testMatch: selectedSpecs.map((spec) => `**/${spec}`) }
@@ -367,3 +368,24 @@ export default defineConfig({
     },
   ],
 });
+
+const withoutSweep = defineConfig({
+  ...fullConfig,
+  projects: fullConfig.projects?.map((project) => ({
+    ...project,
+    testIgnore: [[project.testIgnore ?? []].flat(), reachabilitySpec].flat(),
+  })),
+});
+
+const sweepOnly = defineConfig({
+  ...fullConfig,
+  workers: process.env.CI ? 4 : fullConfig.workers,
+  globalSetup: undefined,
+  projects: [{
+    name: "reachability",
+    use: { ...devices["Desktop Chrome"] },
+    testMatch: [reachabilitySpec],
+  }],
+});
+
+export default mode === "reachability" ? sweepOnly : withoutSweep;
