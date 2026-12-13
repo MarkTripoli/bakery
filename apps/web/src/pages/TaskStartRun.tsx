@@ -180,6 +180,14 @@ export function TaskStartRun(
           ?.defaultBudgetLimitUsd ?? ""
     );
   }, [preselectOffered]);
+  const preselected = preselectOffered !== undefined &&
+    presetId === preselectOffered;
+  useEffect(() => {
+    if (!preselected) return;
+    document.querySelector<HTMLElement>(
+      '[data-ui-region="start-run"] [data-start-run="submit"]',
+    )?.scrollIntoView({ block: "nearest" });
+  }, [preselected]);
   // A task whose plan stage waits for a human starts only from the approved,
   // unconsumed approval of its newest plan revision; the server decides.
   const gated = planPolicy(task) === "human_approval";
@@ -497,6 +505,7 @@ export function TaskStartRun(
                 : preset === undefined
                 ? pickHintId
                 : undefined}
+              data-start-run="submit"
               disabled={phase === "submitting" || spendPending ||
                 preset === undefined}
               loading={phase === "submitting"}
