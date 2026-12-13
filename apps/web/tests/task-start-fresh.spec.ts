@@ -531,13 +531,18 @@ test("a plain Start a new run does not ask for a fresh start", async ({ page }) 
 });
 
 test("Start a new run brings the whole form into view, Start run included", async ({ page }) => {
+  const projectWindow = page.viewportSize();
   await page.setViewportSize({ width: 1440, height: 640 });
   await open(page, failedRun(COMMITTED), RUN_WRITE);
   await page.getByRole("button", { name: "Start a new run" }).click();
   await expect(page.getByRole("heading", { name: "Start a run" }))
     .toBeFocused();
-  await expect(page.getByRole("button", { name: "Start run", exact: true }))
-    .toBeInViewport();
+  const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  await expect(startRun).toBeInViewport();
+  if (projectWindow !== null) await page.setViewportSize(projectWindow);
+  await still(page, "start-run-form-in-view", undefined, {
+    scrollTo: startRun,
+  });
 });
 
 test("a refused clear says why and the offer comes back", async ({ page }) => {

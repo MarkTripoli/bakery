@@ -3715,6 +3715,16 @@ test("a completed run with no checks or pull request says it finished without on
   await still(page, "delivery-completed-no-pull-request");
 });
 
+test("a finished run that ran no checks says none ran", async ({ page }) => {
+  await mockRun(page, { status: "completed" });
+  await mockDelivery(page, { ...CLEAN, checks: [] });
+  await page.goto(`/tasks/${id}`);
+  await expect(page.getByTestId("delivery-settled-checks")).toHaveText(
+    "No checks ran",
+  );
+  await still(page, "delivery-no-checks-ran");
+});
+
 const FIXED_AFTER_REVIEW: Scenario = {
   checks: [{ name: "tests", head: NEW, result: "pending", minute: 3 }],
   review: {
