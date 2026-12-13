@@ -55,7 +55,7 @@ function mineOf(
 
 function usesHostLogin(row: AgentRow): boolean {
   return row.detected !== null && !row.detected.signInUnknown &&
-    row.state === "ready";
+    row.state === "ready" && !row.binding?.enabled;
 }
 
 function statusOf(row: AgentRow, account: AccountFacts | null): AccountStatus {

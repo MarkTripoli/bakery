@@ -159,7 +159,7 @@ test.describe("machines list states", () => {
       await expect(row).toContainText("No coding agents found");
       await expect(row).toContainText("Linux · Free");
       await expect(row).toContainText("Checks and software");
-      await expect(row.getByRole("link").first()).toHaveAttribute(
+      await expect(row).toHaveAttribute(
         "href",
         /\/machines\/[^/]+\/checks$/,
       );

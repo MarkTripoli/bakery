@@ -110,7 +110,8 @@ export function MachineAccounts(
     lines.find((line) => line.agent === chosen?.agent && line.isDefault)
       ?.account?.displayIdentity ?? "";
   const pendingStep = (line: AccountLine) =>
-    line.isDefault && signIn.pending?.agent === line.agent
+    (line.isDefault || line.account === null) &&
+      signIn.pending?.agent === line.agent
       ? signIn.pending.step
       : null;
   const statusOf = (line: AccountLine): AccountStatus =>
