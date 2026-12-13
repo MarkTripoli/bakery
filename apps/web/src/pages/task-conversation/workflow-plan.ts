@@ -80,7 +80,9 @@ export function workflowPlanPhases(text: string): WorkflowPlanPhase[] {
     const at = lines.findIndex((line) =>
       Number(PHASE_HEADING.exec(line)?.[1]) === phase.number
     );
-    const detail = lines.slice(at + 1).find((line) => line.trim() !== "");
+    const detail = at < 0
+      ? undefined
+      : lines.slice(at + 1).find((line) => line.trim() !== "");
     const firstLine = detail === undefined || /^#/.test(detail)
       ? undefined
       : detail.trim().replace(/^[-*+][ \t]+/, "");

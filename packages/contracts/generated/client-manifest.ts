@@ -47666,6 +47666,11 @@ export const clientManifest = {
                   "no_machine_online",
                   "no_permitted_account"
                 ]
+              },
+              "workflowName": {
+                "description": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "maxLength": 65536
               }
             },
             "required": [
@@ -72350,6 +72355,11 @@ export const clientManifest = {
             "no_machine_online",
             "no_permitted_account"
           ]
+        },
+        "workflowName": {
+          "description": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "maxLength": 65536
         }
       },
       "required": [

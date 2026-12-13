@@ -57,6 +57,7 @@ export function WorkflowPlan(
     phone,
     online,
     planSignoff,
+    workflowName,
     onReview,
   }: {
     taskId: string;
@@ -66,6 +67,7 @@ export function WorkflowPlan(
     phone: boolean;
     online: boolean;
     planSignoff: "needed" | "approved" | undefined;
+    workflowName: string | undefined;
     onReview: (ask: PlanReviewAsk) => void;
   },
 ) {
@@ -130,6 +132,9 @@ export function WorkflowPlan(
     </UI.Button>
   );
   const buttons = failed ? reviewButton : decisionButtons;
+  const source = workflowName === undefined
+    ? t("tasks.conversation.workflowPlan.sourcePlain")
+    : t("tasks.conversation.workflowPlan.source", { workflow: workflowName });
   return (
     <UI.Stack
       gap="standard"
@@ -142,11 +147,23 @@ export function WorkflowPlan(
         title={labelled
           ? t("tasks.conversation.workflowPlan.label")
           : t("tasks.conversation.plan.heading")}
-        revision={t("tasks.conversation.workflowPlan.source")}
-        status={status === null ? { label: "", tone: "neutral" } : {
-          label: t(`tasks.conversation.plan.status.${status}`),
-          tone: STATUS_TONE[status],
-        }}
+        revision={
+          <>
+            {`${source} · `}
+            <UI.Link
+              variant="quiet"
+              href={`/tasks/${taskId}/artifacts/${document.artifactId}?version=${document.versionId}`}
+            >
+              {t("tasks.conversation.workflowPlan.open")}
+            </UI.Link>
+          </>
+        }
+        {...(status === null ? {} : {
+          status: {
+            label: t(`tasks.conversation.plan.status.${status}`),
+            tone: STATUS_TONE[status],
+          },
+        })}
         stepsLabel={t("tasks.conversation.workflowPlan.phases")}
         steps={shown}
       />
@@ -164,18 +181,18 @@ export function WorkflowPlan(
         </UI.Stack>
       )}
       {failed && (
-        <UI.InlineNotice
-          tone="error"
-          action={
-            <UI.Button
-              variant="outline"
-              onClick={() => void text.refetch()}
-            >
-              {t("tasks.conversation.workflowPlan.retry")}
-            </UI.Button>
-          }
-        >
-          {t("tasks.conversation.workflowPlan.failed")}
+        <UI.InlineNotice tone="error">
+          <UI.Stack gap="compact">
+            <UI.Text>{t("tasks.conversation.workflowPlan.failed")}</UI.Text>
+            <UI.Inline gap="compact">
+              <UI.Button
+                variant="outline"
+                onClick={() => void text.refetch()}
+              >
+                {t("tasks.conversation.workflowPlan.retry")}
+              </UI.Button>
+            </UI.Inline>
+          </UI.Stack>
         </UI.InlineNotice>
       )}
       {!allShown && phases.length > SHOWN_PHASES && (
@@ -187,14 +204,6 @@ export function WorkflowPlan(
           </UI.Button>
         </UI.Inline>
       )}
-      <UI.Inline gap="compact">
-        <UI.Link
-          variant="quiet"
-          href={`/tasks/${taskId}/artifacts/${document.artifactId}?version=${document.versionId}`}
-        >
-          {t("tasks.conversation.workflowPlan.open")}
-        </UI.Link>
-      </UI.Inline>
       {waiting && (
         <UI.Stack gap="compact" data-ui-region="workflow-plan-decision">
           <UI.Text>
@@ -202,7 +211,7 @@ export function WorkflowPlan(
           </UI.Text>
           {mine && (phone
             ? <UI.Stack gap="compact">{buttons}</UI.Stack>
-            : <UI.Inline variant="actions">{buttons}</UI.Inline>)}
+            : <UI.Inline gap="compact">{buttons}</UI.Inline>)}
         </UI.Stack>
       )}
       {!waiting && decision !== null && (

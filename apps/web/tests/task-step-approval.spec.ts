@@ -1948,39 +1948,79 @@ function planRows(waitingStatus: string) {
 
 async function workflowPlan(
   page: Page,
-  extract: (route: Route) => Promise<void> = (r) =>
-    r.fulfill({
-      json: {
-        versionId: planVersionId,
-        sha256: "a".repeat(64),
-        mediaType: "text/markdown",
-        startByte: 0,
-        endByteExclusive: PLAN_TEXT.length,
-        text: PLAN_TEXT,
-        hasMore: false,
-      },
-    }),
+  extract: (route: Route) => Promise<void> = fulfilPlan,
+  options: { signoff?: "none"; chatPlan?: boolean } = {},
 ) {
   return await open(page, {
     teamRows: planRows,
     prepare: async (p, state) => {
+      if (options.signoff === "none") state.approvals = [];
+      if (options.chatPlan) {
+        await p.route(
+          "**/v1/plan-revisions*",
+          (r) => r.fulfill({ json: list([chatPlanRevision]) }),
+        );
+      }
       await p.route(
         `**/v1/runs/${runId}`,
-        (r) =>
-          r.fulfill({
+        (r) => {
+          const needed = state.approvals[0]?.status === "open";
+          return r.fulfill({
             json: {
               ...run,
               status: state.runStatus,
-              planSignoff: state.approvals[0]?.status === "open"
-                ? "needed"
-                : "approved",
+              workflowName: "Deliver: small change",
+              stage: needed || options.signoff === "none"
+                ? "plan"
+                : "implement",
+              ...(options.signoff === "none"
+                ? {}
+                : { planSignoff: needed ? "needed" : "approved" }),
             },
-          }),
+          });
+        },
       );
       await p.route(
         `**/v1/artifact-versions/${planVersionId}/extract*`,
         extract,
       );
+    },
+  });
+}
+
+const chatPlanRevision = {
+  id: uuid(90),
+  taskId: id,
+  conversationId: uuid(6),
+  revision: 1,
+  body: {
+    title: "Invoice export from the chat",
+    steps: [{
+      id: "s1",
+      title: "Agree the CSV columns",
+      detail: "Pick the columns with finance.",
+    }],
+    repositoryId: uuid(5),
+  },
+  digest: "1".repeat(64),
+  status: "approved",
+  proposedByTurnId: null,
+  supersedesRevision: null,
+  createdAt: "2026-01-01T00:00:10.000Z",
+  updatedAt: "2026-01-01T00:00:10.000Z",
+  version: 1,
+};
+
+function fulfilPlan(route: Route) {
+  return route.fulfill({
+    json: {
+      versionId: planVersionId,
+      sha256: "a".repeat(64),
+      mediaType: "text/markdown",
+      startByte: 0,
+      endByteExclusive: PLAN_TEXT.length,
+      text: PLAN_TEXT,
+      hasMore: false,
     },
   });
 }
@@ -1993,7 +2033,9 @@ test("the plan step's plan shows in Plan with its phases and the decision", asyn
   const section = planSection(page);
   await expect(section).toBeVisible();
   await expect(section).toContainText("Awaiting your decision");
-  await expect(section).toContainText("From the plan step");
+  await expect(section).toContainText(
+    "From the plan step · Deliver: small change",
+  );
   await expect(section.locator("li")).toHaveCount(5);
   await expect(section).toContainText("Do part 1.");
   await section.getByRole("button", { name: "Show all 6 phases" }).click();
@@ -2047,4 +2089,65 @@ test("a plan that fails to load still offers the review", async ({ page }) => {
   await expect(section).toContainText("Bakery could not load the plan.");
   await section.getByRole("button", { name: "Review the plan" }).click();
   await expect(pane(page).first()).toBeVisible();
+});
+
+test("the stage chip opens a closed Plan and lands on the decision", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the phone stage strip shows stage names only");
+  await workflowPlan(page);
+  await expect(planSection(page)).toBeVisible();
+  await page.locator('[data-ui-region="plan-card"] summary').first().click();
+  await expect(planSection(page)).toBeHidden();
+  await page.locator('[data-ui-region="stage-strip"] a[href="#workflow-plan"]')
+    .click();
+  await expect(planSection(page)).toBeVisible();
+  await expect(page.locator("#workflow-plan")).toBeInViewport();
+});
+
+test("the decision buttons stack full width on a phone and sit content-width on a desktop", async ({ page, isMobile }) => {
+  await workflowPlan(page);
+  const decision = page.locator('[data-ui-region="workflow-plan-decision"]');
+  const names = ["Approve", "Request changes", "Reject"];
+  const boxes = await Promise.all(
+    names.map(async (name) =>
+      (await decision.getByRole("button", { name, exact: true })
+        .boundingBox())!
+    ),
+  );
+  if (isMobile) {
+    expect(boxes[0].y).toBeLessThan(boxes[1].y);
+    expect(boxes[1].y).toBeLessThan(boxes[2].y);
+    for (const box of boxes) {
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(Math.round(box.width)).toBe(Math.round(boxes[0].width));
+    }
+  } else {
+    expect(boxes[0].x).toBeLessThan(boxes[1].x);
+    expect(boxes[1].x).toBeLessThan(boxes[2].x);
+    expect(boxes[0].width).toBeLessThan(300);
+  }
+});
+
+test("a plan with no sign-off ahead shows no status badge", async ({ page }) => {
+  await workflowPlan(page, fulfilPlan, { signoff: "none" });
+  const section = planSection(page);
+  await expect(section).toContainText("Do part 1.");
+  await expect(section.locator(".ui-plan-revision__status")).toHaveCount(0);
+  await expect(section.locator('[data-ui-region="workflow-plan-decision"]'))
+    .toHaveCount(0);
+});
+
+test("with a chat plan too, the workflow plan leads and the chat plan stays collapsed", async ({ page }) => {
+  await workflowPlan(page, fulfilPlan, { chatPlan: true });
+  const section = planSection(page);
+  await expect(section.getByRole("heading", { name: "Workflow plan" }))
+    .toBeVisible();
+  const chat = page.locator('[data-ui-region="chat-plan"]');
+  await expect(chat).toContainText("Chat plan");
+  await expect(chat).not.toHaveAttribute("open");
+  await expect(page.getByText("Agree the CSV columns")).toBeHidden();
+  const [plan, chatBox] = [
+    await section.boundingBox(),
+    await chat.boundingBox(),
+  ];
+  expect(plan!.y).toBeLessThan(chatBox!.y);
 });

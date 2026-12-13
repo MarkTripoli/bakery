@@ -626,6 +626,17 @@ export function TaskConversation(
   const planAutoOpen = planKey > 0 || runActive || planOpen ||
     planNeedsAttention || taskRun?.planSignoff === "needed";
   const [planLatched, setPlanLatched] = useState(false);
+  const [planReveal, setPlanReveal] = useState(0);
+  const openWorkflowPlan = useCallback(() => {
+    setPlanToggle(true);
+    setPlanReveal((count) => count + 1);
+  }, []);
+  useEffect(() => {
+    if (planReveal === 0) return;
+    const target = document.getElementById(WORKFLOW_PLAN_ID);
+    target?.scrollIntoView({ block: "start" });
+    target?.focus({ preventScroll: true });
+  }, [planReveal]);
   useEffect(() => {
     if (planAutoOpen) setPlanLatched(true);
   }, [planAutoOpen]);
@@ -976,6 +987,7 @@ export function TaskConversation(
                     approvalHref={planDocument === null
                       ? undefined
                       : `#${WORKFLOW_PLAN_ID}`}
+                    onApproval={openWorkflowPlan}
                     hold={stageHold(
                       task,
                       questions.data?.items ?? [],
@@ -1181,6 +1193,7 @@ export function TaskConversation(
                       phone={phone}
                       online={online}
                       planSignoff={taskRun?.planSignoff}
+                      workflowName={taskRun?.workflowName}
                       onReview={(ask) => onReviewPlan?.(ask)}
                     />
                   )}

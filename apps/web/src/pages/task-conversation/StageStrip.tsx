@@ -19,6 +19,7 @@ export type StageStripProps = Readonly<{
   people?: readonly Person[];
   planning?: PlanningOnlyControl;
   approvalHref?: string;
+  onApproval?: () => void;
 }>;
 
 export type PlanningOnlyControl = Readonly<{
@@ -70,6 +71,7 @@ export function StageStrip(
     wait,
     planning,
     approvalHref,
+    onApproval,
   }: StageStripProps,
 ) {
   const { translate: t } = useI18n();
@@ -145,7 +147,10 @@ export function StageStrip(
             detail: detail(stage),
             ...(approvalHref !== undefined &&
                 wait(stage) === "needs_approval"
-              ? { href: approvalHref }
+              ? {
+                href: approvalHref,
+                ...(onApproval === undefined ? {} : { onSelect: onApproval }),
+              }
               : {}),
             current: stage === current,
           };

@@ -26652,7 +26652,8 @@ const transportSchemas = {
         "planSignoff",
         "workflowStop",
         "parentRun",
-        "placementReason"
+        "placementReason",
+        "workflowName"
       ],
       "fieldTypes": {
         "stage": "enum(plan|implement|review)",
@@ -26694,7 +26695,8 @@ const transportSchemas = {
         "agentWaitAgentKey": "string|null",
         "agentWaitMachines": "AgentWaitMachine[]",
         "parentRun": "RunParentRun|null",
-        "placementReason": "enum(no_machine_online|no_permitted_account)"
+        "placementReason": "enum(no_machine_online|no_permitted_account)",
+        "workflowName": "string"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
       "nullableFields": [
@@ -26739,7 +26741,8 @@ const transportSchemas = {
         "planSignoff",
         "workflowStop",
         "parentRun",
-        "placementReason"
+        "placementReason",
+        "workflowName"
       ],
       "computedFields": {
         "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
@@ -26757,7 +26760,8 @@ const transportSchemas = {
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read.",
         "seatWait": "The team limit a waiting_capacity run waits on, with its maximum and how much is in use now; null otherwise. Served on the run read.",
         "parentRun": "The run whose team seat started this run, read from workflow_runs.parent_step_id through run_steps; null when no seat started it. Served on the run read.",
-        "placementReason": "Why a queued job on this run cannot currently be claimed: no connected machine is online, or no online machine has a permitted account for the job. Absent when the run has no queued job or a machine can claim it. Served by runs.get."
+        "placementReason": "Why a queued job on this run cannot currently be claimed: no connected machine is online, or no online machine has a permitted account for the job. Absent when the run has no queued job or a machine can claim it. Served by runs.get.",
+        "workflowName": "Name of the workflow definition the run's version belongs to, read through workflow_versions. Served on the run read."
       },
       "fieldDescriptions": {
         "placementReason": "Why a queued job of this run cannot be claimed now: no machine is online, or no online machine has an account allowed to run it. Absent otherwise. Served by runs.get.",
@@ -26799,7 +26803,8 @@ const transportSchemas = {
         "agentWaitReason": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
         "agentWaitAgentKey": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise.",
         "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
-        "parentRun": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
+        "parentRun": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses.",
+        "workflowName": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses."
       },
       "fieldBounds": {
         "blockingTasks": {
