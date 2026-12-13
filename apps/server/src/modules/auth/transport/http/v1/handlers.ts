@@ -585,6 +585,15 @@ export async function installationStatus(
   };
 }
 
+export function installationPublicAddress(
+  publicBaseUrl: string | undefined,
+): z.output<typeof contractSchemas.InstallationPublicAddress> {
+  if (publicBaseUrl === undefined) {
+    throw new StandardError({ code: "INTERNAL" });
+  }
+  return { address: new URL(publicBaseUrl).origin };
+}
+
 /** Better Auth's provider user id for the authorized principal, read live. */
 async function resolveProviderUserId(
   authorized: AuthorizedActionContext,

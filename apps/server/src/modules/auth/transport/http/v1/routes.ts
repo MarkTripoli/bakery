@@ -95,6 +95,7 @@ import {
   connectedClientsRevoke,
   desktopHandoffsCreate,
   identityGet,
+  installationPublicAddress,
   installationStatus,
   organizationEffectiveAccess,
   organizationGet,
@@ -861,6 +862,17 @@ export function createAuthActionRegistry(
         options.database,
         options.release ?? "unknown",
       ),
+  }).register({
+    name: AuthImplementedAction.InstallationPublicAddress,
+    method: HttpMethod.Get,
+    path: "/v1/installation/public-address",
+    input: contractSchemas.Empty,
+    output: contractSchemas.InstallationPublicAddress,
+    policy: {
+      type: ActionKind.Query,
+      access: ActionAccess.Public,
+    },
+    handler: () => installationPublicAddress(options.publicBaseUrl),
   }).register({
     name: AuthImplementedAction.OrganizationInvitationPreview,
     method: HttpMethod.Get,

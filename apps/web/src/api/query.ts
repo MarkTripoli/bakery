@@ -74,6 +74,7 @@ import type {
   GroupsResponse,
   HandoffManifestResponse,
   InstallationCapabilities,
+  InstallationPublicAddress,
   InstallationRestore,
   InstallationSettings,
   InstallationStatus,
@@ -2398,6 +2399,18 @@ export function installationStatusQueryOptions(
     // Stops once bootstrapped, since nothing un-bootstraps an installation.
     refetchInterval: (query) =>
       query.state.data?.bootstrapped === true ? false : 5000,
+  });
+}
+
+export function installationPublicAddressQueryOptions(
+  client: Pick<BakeryApiClient, "installationPublicAddress">,
+) {
+  return queryOptions<InstallationPublicAddress, ApiFailure>({
+    queryKey: ["public", "installation", "public-address"] as const,
+    queryFn: async ({ signal }) =>
+      unwrap(await client.installationPublicAddress(signal)),
+    retry: retryNetworkOnce,
+    staleTime: Infinity,
   });
 }
 

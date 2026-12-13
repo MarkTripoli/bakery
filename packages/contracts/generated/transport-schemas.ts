@@ -31294,6 +31294,18 @@ const transportSchemas = {
         "release": "The release id this server is running, the same value the health check reports as its version; a page that sees it change knows the server was updated or went back."
       }
     },
+    "InstallationPublicAddress": {
+      "fields": [
+        "address"
+      ],
+      "fieldTypes": {
+        "address": "string"
+      },
+      "description": "The one public address this installation is set up to accept sign-in at, so a sign-in page opened at another address can send the person there; carries nothing else.",
+      "fieldDescriptions": {
+        "address": "The configured public origin of this installation, such as https://bakery.example, with no path; the only address browsers may sign in from."
+      }
+    },
     "BrowserSession": {
       "fields": [
         "id",
