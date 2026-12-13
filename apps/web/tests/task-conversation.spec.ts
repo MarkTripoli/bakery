@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { shot } from "./helpers/real-api.ts";
 import { fitWindow, still, wideWindow, windowStill } from "./helpers/stills.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
+import { laneBudgetMs } from "./helpers/lane-budget.ts";
 
 const UNEXPLAINED =
   "This step failed. Bakery couldn't tell why. Open the step to see its last output.";
@@ -4207,7 +4208,7 @@ for (
 test("still: the task page at the window top and the very bottom", async ({ page }) => {
   const directory = process.env.BAKERY_STILLS_DIR;
   test.skip(!directory, "BAKERY_STILLS_DIR is not set");
-  test.setTimeout(120_000);
+  test.setTimeout(laneBudgetMs(120_000));
   await openRun(page, "failed");
   await expect(page.getByText("candidate.patch").first()).toBeVisible();
   for (const scheme of ["light", "dark"] as const) {
