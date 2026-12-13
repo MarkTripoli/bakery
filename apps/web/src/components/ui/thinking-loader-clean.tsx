@@ -162,9 +162,16 @@ export function ThinkingLoader({
   useEffect(() => {
     const parent = root.current?.parentElement;
     if (still || !parent || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => fit.current());
+    const refit = () => fit.current();
+    const ro = new ResizeObserver(refit);
     ro.observe(parent);
-    return () => ro.disconnect();
+    const fonts = globalThis.document?.fonts;
+    fonts?.addEventListener("loadingdone", refit);
+    fonts?.ready.then(refit);
+    return () => {
+      ro.disconnect();
+      fonts?.removeEventListener("loadingdone", refit);
+    };
   }, [still]);
 
   return (
