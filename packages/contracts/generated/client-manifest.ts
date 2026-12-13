@@ -47682,6 +47682,20 @@ export const clientManifest = {
                   "no_machine_online",
                   "no_permitted_account"
                 ]
+              },
+              "presetId": {
+                "description": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
+                "type": "string",
+                "enum": [
+                  "fixed-coding",
+                  "fixed-coding-reviewed",
+                  "deliver-oneshot",
+                  "deliver-lean",
+                  "deliver-full",
+                  "deliver-prd",
+                  "content-factory",
+                  "video-factory"
+                ]
               }
             },
             "required": [
@@ -48163,7 +48177,7 @@ export const clientManifest = {
                         "description": "JSON object value."
                       }
                     ],
-                    "description": "Failure details associated with the record."
+                    "description": "Why a failed step failed; null otherwise. A worker fault carries code, detail and, when the worker classified the failure, failureKind (skill_cache or skill_cache_integrity); engine, child-run and budget failures carry code and message instead."
                   },
                   {
                     "type": "null",
@@ -67882,7 +67896,7 @@ export const clientManifest = {
                   "description": "JSON object value."
                 }
               ],
-              "description": "Failure details associated with the record."
+              "description": "Why a failed step failed; null otherwise. A worker fault carries code, detail and, when the worker classified the failure, failureKind (skill_cache or skill_cache_integrity); engine, child-run and budget failures carry code and message instead."
             },
             {
               "type": "null",
@@ -72365,6 +72379,20 @@ export const clientManifest = {
           "enum": [
             "no_machine_online",
             "no_permitted_account"
+          ]
+        },
+        "presetId": {
+          "description": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
+          "type": "string",
+          "enum": [
+            "fixed-coding",
+            "fixed-coding-reviewed",
+            "deliver-oneshot",
+            "deliver-lean",
+            "deliver-full",
+            "deliver-prd",
+            "content-factory",
+            "video-factory"
           ]
         }
       },

@@ -11,9 +11,11 @@ import {
 import {
   keepPreviousData,
   useInfiniteQuery,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { formatList } from "@bakery/i18n";
 import { useNavigate } from "@tanstack/react-router";
 import { RouterLink } from "../app/router-link.tsx";
 import { problemReason } from "../app/async-state.ts";
@@ -35,6 +37,7 @@ import {
   externalTicketsPagesQueryOptions,
   repositoriesListQueryOptions,
   repositoryBranchesQueryOptions,
+  workerProviderBindingsListQueryOptions,
   workersListQueryOptions,
   workflowPresetsQueryOptions,
   uploadLimitsQueryOptions,
@@ -90,7 +93,8 @@ import { chooseFiles } from "./files/choose-files.ts";
 import type { Uploads } from "./files/uploads.ts";
 import { useComposerFiles } from "./task-attachments/use-composer-files.tsx";
 import { useWindowFileDrop } from "./task-attachments/use-window-file-drop.ts";
-import { formatMachineDate, machineBadge } from "./machine-state.ts";
+import { formatMachineDay, machineBadge } from "./machine-state.ts";
+import { agentOfKey, signedInAgentsOf } from "./machine-agents.ts";
 import { derivedTitle } from "./task-composer-title.ts";
 import {
   composerPrompt,
@@ -342,6 +346,24 @@ export function NewTaskComposer(
     ...workersListQueryOptions(api, scope, { limit: 100 }),
     enabled: organizationId !== null,
   });
+  const reachableMachineIds = (machines.data?.items ?? []).filter((machine) =>
+    !UNREACHABLE_MACHINES.has(machineBadge(machine))
+  ).map((machine) => machine.id);
+  const [machineMenuOpened, setMachineMenuOpened] = useState(false);
+  const bindingReads = useQueries({
+    queries: reachableMachineIds.map((machineId) => ({
+      ...workerProviderBindingsListQueryOptions(api, scope, machineId),
+      enabled: organizationId !== null && machineMenuOpened,
+    })),
+  });
+  const signedInAgents = new Map(
+    reachableMachineIds.flatMap((machineId, index) => {
+      const read = bindingReads[index]?.data;
+      return read === undefined
+        ? []
+        : [[machineId, signedInAgentsOf(read.items)] as const];
+    }),
+  );
   const branches = useQuery({
     ...repositoryBranchesQueryOptions(api, scope, values.repositoryId),
     enabled: organizationId !== null && values.repositoryId !== "",
@@ -1021,24 +1043,50 @@ export function NewTaskComposer(
   const startableMachines = (machines.data?.items ?? []).filter((machine) =>
     machineBadge(machine) !== "retired"
   );
+  const chosenAgent = (agentOptions.data?.items ?? []).find((agent) =>
+    agent.agentId === agentChoice
+  );
+  const chosenCodingAgent = chosenAgent === undefined
+    ? null
+    : agentOfKey(chosenAgent.model ?? "") ?? agentOfKey(chosenAgent.name);
   const machineChoices: UI.TaskComposerOption[] = [
     { value: "", label: t("tasks.composer.machine.any") },
     ...startableMachines.map((machine) => {
       const unreachable = UNREACHABLE_MACHINES.has(machineBadge(machine));
+      const signedIn = signedInAgents.get(machine.id);
+      const agents = signedIn === undefined || chosenCodingAgent === null
+        ? signedIn
+        : signedIn.filter((agent) => agent === chosenCodingAgent);
+      const noSignIn = !unreachable && agents !== undefined &&
+        agents.length === 0;
       return {
         value: machine.id,
-        disabled: unreachable,
-        label: !unreachable
-          ? machine.name
+        disabled: unreachable || noSignIn,
+        label: noSignIn
+          ? chosenCodingAgent === null
+            ? t("tasks.composer.machine.noSignIn", { name: machine.name })
+            : t("tasks.composer.machine.noAgentSignIn", {
+              name: machine.name,
+              agent: t(`machines.agent.${chosenCodingAgent}`),
+            })
+          : !unreachable
+          ? agents === undefined
+            ? machine.name
+            : t("tasks.composer.machine.signedIn", {
+              name: machine.name,
+              agents: formatList(
+                agents.map((agent) => t(`machines.agent.${agent}`)),
+                locale,
+              ),
+            })
           : machine.lastHeartbeatAt === null
           ? t("tasks.composer.machine.offline", { name: machine.name })
           : t("tasks.composer.machine.offlineSince", {
             name: machine.name,
-            time: formatMachineDate(
+            time: formatMachineDay(
               machine.lastHeartbeatAt,
               locale,
               timeZone,
-              "",
             ),
           }),
       };
@@ -1096,6 +1144,11 @@ export function NewTaskComposer(
       )
     : values.repositoryId === ""
     ? noRepository ? undefined : t("tasks.composer.note.chooseRepository")
+    : machinePick !== ""
+    ? t("tasks.composer.note.onMachine", {
+      machine: startableMachines.find((machine) => machine.id === machinePick)
+        ?.name ?? "",
+    })
     : onlineMachines === 0
     ? withLink(
       t("tasks.composer.note.noMachine", { machines: LINK_SLOT }),
@@ -1397,12 +1450,7 @@ export function NewTaskComposer(
             options: machineChoices,
             value: machinePick,
             onChange: setMachineChoice,
-            hint: withLink(
-              t("tasks.composer.machine.hint", { link: LINK_SLOT }),
-              <RouterLink to="/machines" variant="sentence">
-                {t("tasks.composer.machine.manage")}
-              </RouterLink>,
-            ),
+            onOpen: () => setMachineMenuOpened(true),
           }
           : undefined}
         repositoryFree={repositoryFree && !planning}

@@ -596,6 +596,7 @@ export function PromptEditor(
   const listId = useId();
   const [hosts, setHosts] = useState<readonly HTMLElement[]>([]);
   const [open, setOpen] = useState<OpenMenu | null>(null);
+  const dismissed = useRef<{ node: Text; start: number } | null>(null);
   const [active, setActive] = useState(0);
   const [card, setCard] = useState<OpenCard | null>(null);
   const [empty, setEmpty] = useState(value === "");
@@ -655,9 +656,16 @@ export function PromptEditor(
     if (
       found === null || trigger === undefined || !triggers.includes(trigger)
     ) {
+      dismissed.current = null;
       return setOpen(null);
     }
     const start = range.startOffset - found[3].length - 1;
+    if (
+      dismissed.current?.node === node && dismissed.current.start === start
+    ) {
+      return setOpen(null);
+    }
+    dismissed.current = null;
     const mark = globalThis.document.createRange();
     mark.setStart(node, start);
     mark.setEnd(node, start + 1);
@@ -832,6 +840,7 @@ export function PromptEditor(
       }
       if (event.key === "Escape") {
         event.preventDefault();
+        dismissed.current = { node: open.node, start: open.start };
         setOpen(null);
         return;
       }

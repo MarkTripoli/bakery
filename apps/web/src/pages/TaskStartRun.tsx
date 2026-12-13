@@ -54,6 +54,10 @@ type Phase =
   | "error"
   | "unlisted";
 type RunSubmission = Readonly<{ run: RunCreate }>;
+export type RestartSettings = Readonly<{
+  presetId: string | undefined;
+  budgetLimitUsd: string;
+}>;
 
 const EXPLAINED_REFUSALS = {
   source_policy_changed: "tasks.startRun.refused.sourcePolicyChanged",
@@ -84,10 +88,11 @@ function isListed<Table extends object>(
  * a retry after an unknown outcome replays the same key and body.
  */
 export function TaskStartRun(
-  { task, previousRun = false, startFresh, onCancel }: {
+  { task, previousRun = false, startFresh, restart, onCancel }: {
     task: TaskResponse;
     previousRun?: boolean;
     startFresh?: { branch: string | undefined };
+    restart?: RestartSettings;
     onCancel?: () => void;
   },
 ) {
@@ -141,9 +146,12 @@ export function TaskStartRun(
     isRepositoryFreePreset(item.id) === repositoryFree
   );
   const { limited: spendLimited, pending: spendPending } = useSpendLimits();
-  const [presetId, setPresetId] = useState("");
-  const [budget, setBudget] = useState("");
-  const [budgetTyped, setBudgetTyped] = useState(false);
+  const [presetId, setPresetId] = useState(restart?.presetId ?? "");
+  const [budget, setBudget] = useState(restart?.budgetLimitUsd ?? "");
+  const [budgetTyped, setBudgetTyped] = useState(restart !== undefined);
+  const [restartPrefilled, setRestartPrefilled] = useState(false);
+  const [restartHadPreset, setRestartHadPreset] = useState(false);
+  const restartTried = useRef(false);
   const preset = offered?.find((item) => item.id === presetId);
   const [chooseAsked, setChooseAsked] = useState(false);
   const [budgetAsked, setBudgetAsked] = useState(false);
@@ -261,7 +269,9 @@ export function TaskStartRun(
       ...(profileId === null
         ? { executionMode: "cloud_only" }
         : { repositoryProfileId: profileId, executionMode: "repository" }),
-      ...(spendLimited ? { budgetLimitUsd: budget.trim() } : {}),
+      ...(spendLimited || restart !== undefined
+        ? { budgetLimitUsd: budget.trim() }
+        : {}),
       ...(approvalId === undefined ? {} : { approvalId }),
       ...(startFresh === undefined || profileId === null
         ? {}
@@ -301,6 +311,20 @@ export function TaskStartRun(
     }
     start();
   };
+
+  const restartReady = restart !== undefined && offered !== undefined &&
+    !spendPending && (!gated || (!plans.isPending && !approvals.isPending));
+  useEffect(() => {
+    if (!restartReady || restartTried.current) return;
+    restartTried.current = true;
+    setRestartHadPreset(preset !== undefined);
+    const sameSettings = preset !== undefined && !blocked && key !== null &&
+      phase === "idle" && (!gated || approvalId !== undefined);
+    if (sameSettings) start();
+    else setRestartPrefilled(true);
+  }, [restartReady]);
+  const restartRefused = restart !== undefined && (restartPrefilled ||
+    phase === "conflict" || phase === "error" || phase === "forbidden");
 
   const briefWritten = refusal?.reason === "brief_required" &&
     task.description.trim() !== "";
@@ -346,10 +370,32 @@ export function TaskStartRun(
     : profileMissing
     ? { tone: "information" as const, text: t("tasks.startRun.noProfile") }
     : null;
-  return (
+  if (restart !== undefined && !restartRefused && phase !== "unknown") {
+    return (
+      <UI.Stack data-ui-region="start-run" gap="compact">
+        <UI.Text data-restart="starting" role="status">
+          {t("tasks.startRun.restarting")}
+        </UI.Text>
+      </UI.Stack>
+    );
+  }
+  const form = (
     <UI.Stack data-ui-region="start-run" gap="compact">
       <UI.Heading level="section">{t("tasks.startRun.heading")}</UI.Heading>
       {intro === null ? null : <UI.Text>{t(intro)}</UI.Text>}
+      {restartRefused
+        ? (
+          <UI.InlineNotice
+            data-restart="prefilled"
+            role="status"
+            tone="information"
+          >
+            {!restartHadPreset
+              ? t("tasks.startRun.restartChooseWorkflow")
+              : t("tasks.startRun.restartPrefilled")}
+          </UI.InlineNotice>
+        )
+        : null}
       {startFresh === undefined ? null : (
         <UI.Text variant="muted">
           {startFresh.branch === undefined
@@ -499,4 +545,12 @@ export function TaskStartRun(
         )}
     </UI.Stack>
   );
+  return restartRefused
+    ? (
+      <UI.Stack gap="spacious">
+        <UI.Divider />
+        {form}
+      </UI.Stack>
+    )
+    : form;
 }
