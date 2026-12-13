@@ -476,7 +476,7 @@ test("a branch or tag the Git server does not have fails at once as not found", 
         }),
       "SOURCE_UNAVAILABLE",
     );
-    const refusing = serveRefusingGit();
+    const refusing = await serveRefusingGit();
     try {
       await expectSourceError(
         () =>

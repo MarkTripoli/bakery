@@ -7057,7 +7057,7 @@ test("a connected repository the size of Bakery finishes its readiness check and
   const gitRoot = await Deno.makeTempDir({ prefix: "connected-large-git-" });
   const token = "ghs_connected_large_token";
   const authorization = `Basic ${btoa(`x-access-token:${token}`)}`;
-  const served = serveGitRepositories(gitRoot, authorization);
+  const served = await serveGitRepositories(gitRoot, authorization);
   try {
     const harness = await openRepositoryInspectionHarness(
       fixture,
@@ -7140,7 +7140,7 @@ test("a repository connected through GitHub runs the readiness check on its defa
   const gitRoot = await Deno.makeTempDir({ prefix: "connected-check-git-" });
   const token = "ghs_connected_check_token";
   const authorization = `Basic ${btoa(`x-access-token:${token}`)}`;
-  const served = serveGitRepositories(gitRoot, authorization);
+  const served = await serveGitRepositories(gitRoot, authorization);
   const tokenRequests: string[] = [];
   try {
     const harness = await openRepositoryInspectionHarness(
@@ -7367,7 +7367,7 @@ test("a start branch is inspected on its own, kept off the active profile and pi
   const fixture = await migrateTestDatabase();
   const gitRoot = await Deno.makeTempDir({ prefix: "branch-start-git-" });
   const token = "ghs_branch_start_token";
-  const served = serveGitRepositories(
+  const served = await serveGitRepositories(
     gitRoot,
     `Basic ${btoa(`x-access-token:${token}`)}`,
   );
