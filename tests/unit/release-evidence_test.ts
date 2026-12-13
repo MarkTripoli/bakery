@@ -46,7 +46,8 @@ import {
   chmod,
   mkdtemp,
 } from "node:fs/promises";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -1499,23 +1500,35 @@ test("an unzip that ignores SIGTERM is still stopped when the listing breaks a l
     ].join("\n"),
   );
   await chmod(`${bin}/unzip`, 0o755);
-  const child = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--allow-all",
+  const child = spawn(
+    process.execPath,
+    [
+      ...nodeScriptArgs(),
       new URL("./release-evidence-sigterm.child.ts", import.meta.url).pathname,
       `${root}/archive.zip`,
       JSON.stringify(manifest),
       root,
     ],
-    env: { PATH: `${bin}:${process.env.PATH ?? ""}`, SCRATCH_DIR: root },
-    stdout: "piped",
-    stderr: "null",
-    signal: AbortSignal.timeout(60_000),
-  });
+    {
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        SCRATCH_DIR: root,
+      },
+      stdio: ["inherit", "pipe", "ignore"],
+      signal: AbortSignal.timeout(60_000),
+    },
+  );
   try {
-    const result = await child.output();
-    const said = new TextDecoder().decode(result.stdout).trim();
+    const said = await new Promise<string>((resolve, reject) => {
+      let text = "";
+      child.stdout.setEncoding("utf8");
+      child.stdout.on("data", (chunk: string) => {
+        text += chunk;
+      });
+      child.on("error", reject);
+      child.on("close", () => resolve(text.trim()));
+    });
     assertStringIncludes(said, "REJECTED");
     assertStringIncludes(said, "too many archive entries");
   } finally {

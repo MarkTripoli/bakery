@@ -18,6 +18,7 @@ import {
   forgetSandboxPreflight,
 } from "../../apps/server/src/modules/knowledge/probe.ts";
 import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 
 /**
  * A database with no stored probe, that records what a write would have said.
@@ -142,7 +143,7 @@ test("bytes above the probe limit are refused without being read", async () => {
 });
 
 test("a spool directory that cannot be used is unavailable, not a crash", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-spool-config-" });
+  const root = await makeTempDir({ prefix: "bakery-spool-config-" });
   try {
     const db = memoryProbeDatabase();
     const result = await probeBlob(

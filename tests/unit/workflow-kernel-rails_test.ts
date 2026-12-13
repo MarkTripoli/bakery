@@ -10,6 +10,7 @@ import {
   WORKFLOW_PRESETS,
 } from "../../packages/contracts/src/workflow-presets.ts";
 import { readdir, readFile, writeFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 
 // #396, chapter 25 section 2 (O1, O2, O12): one interpreter decides what runs
 // next, the flat preset executor is frozen, and the engine names no template.
@@ -302,7 +303,7 @@ test("ticket admission names no preset beyond the listed ones", async () => {
 // --- the scanners themselves bite
 
 test("the preset scanner finds a slug, an import and a preset name", async () => {
-  const dir = await Deno.makeTempDir({ prefix: "kernel-rails-" });
+  const dir = await makeTempDir({ prefix: "kernel-rails-" });
   try {
     await writeFile(
       join(dir, "probe.ts"),

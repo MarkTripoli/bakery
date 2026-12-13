@@ -449,6 +449,8 @@ const MAY_READ_ENVIRONMENT: Record<string, string> = {
     "saves, sets and restores only the named variables the case passes it; it never reads HOME or copies the environment",
   "tests/unit/worker-config_test.ts":
     "saves, sets and restores only the named variables the case passes it; it never reads HOME or copies the environment",
+  "tests/unit/rpi-design-host-capability_test.ts":
+    "saves, sets and restores only the named variables the case passes it; it never reads HOME or copies the environment",
   "tests/helpers/deterministic-checks/runner-cases.ts":
     "runs the worker's main() with the harness enabled, but sets BAKERY_CODEX_AUTH_SOURCE_DIR to syntheticAuthSource(), so main() never falls back to $HOME/.codex",
   "tests/e2e/implement-independent-review-and-bounded-repair-loops.child.ts":
