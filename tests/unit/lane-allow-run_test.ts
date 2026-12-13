@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
-  allowRunFlags,
   allowRunFor,
+  describeAllowRun,
   REFUSED_BASENAMES,
 } from "../../scripts/ci/lane-allow-run.ts";
 
@@ -11,11 +11,11 @@ import {
 // account. These pin each lane's exact grant, so any addition is a reviewed
 // change here, and refuse the programs that run arbitrary commands.
 
-const EXEC = "/opt/deno/bin/deno";
+const DENO = "/opt/deno/bin/deno";
 const launcher = (name: string) => `/repo/infra/server-exec/${name}`;
 const TSC = "/repo/node_modules/.pnpm/typescript/lib/tsc";
 const context = {
-  execPath: EXEC,
+  denoBinary: DENO,
   serverLauncher: launcher,
   typescriptCompiler: TSC,
   workerLaunchers: [
@@ -71,7 +71,7 @@ test("each lane's --allow-run is pinned exactly", () => {
       TSC,
       "/repo/apps/worker/scripts/run-worker.sh",
       "/repo/infra/exec-boundary/launch.sh",
-      EXEC,
+      DENO,
     ],
   });
   assertEquals(grant("provider"), {
@@ -109,8 +109,7 @@ test("no lane's list names a shell, env, deno or systemd-run", () => {
     const result = grant(lane);
     if (result.kind !== "list") continue;
     for (const entry of result.entries) {
-      // The lane's own Deno binary is pinned by the test above, not by name.
-      if (entry === EXEC) continue;
+      if (entry === DENO) continue;
       const base = entry.split("/").at(-1) ?? entry;
       assert(
         !(REFUSED_BASENAMES as readonly string[]).includes(base),
@@ -126,14 +125,44 @@ test("the refused names include the programs the issue lists", () => {
   }
 });
 
-test("the flag is a bare grant, a pinned list, or none", () => {
-  const flags = (lane: string) =>
-    allowRunFlags(lane, { ...context, providerRealCli: false });
-  assertEquals(flags("rails"), ["--allow-run"]);
-  assertEquals(flags("r2"), []);
-  assertEquals(flags("contract"), ["--allow-run=node"]);
+test("the lane's grant is described as all, a pinned list, or none", () => {
+  const spelled = (lane: string) => describeAllowRun(grant(lane));
+  assertEquals(spelled("rails"), "(all)");
+  assertEquals(spelled("native"), "(all)");
+  assertEquals(spelled("r2"), "(none)");
+  assertEquals(spelled("contract"), "node");
   assertEquals(
-    flags("provider"),
-    ["--allow-run=git,/usr/bin/git,/usr/bin/setsid,/usr/bin/kill,/usr/bin/flock"],
+    spelled("provider"),
+    "git,/usr/bin/git,/usr/bin/setsid,/usr/bin/kill,/usr/bin/flock",
   );
+  assertEquals(
+    spelled("unit"),
+    [
+      "zip",
+      "unzip",
+      "node",
+      "git",
+      "/usr/bin/git",
+      "/usr/bin/stat",
+      "/usr/bin/prlimit",
+      "/usr/bin/setsid",
+      "/usr/bin/kill",
+      "/usr/bin/flock",
+      "/repo/infra/server-exec/git.mjs",
+      "/repo/infra/server-exec/draft-systemd.mjs",
+      "/repo/infra/server-exec/dispatch.sh",
+      TSC,
+      "/repo/apps/worker/scripts/run-worker.sh",
+      "/repo/infra/exec-boundary/launch.sh",
+      DENO,
+    ].join(","),
+  );
+});
+
+test("only the unit lane is granted the host deno, which the deno.check.v1 inspection probes", () => {
+  const granting = LANES.filter((lane) => {
+    const result = grant(lane);
+    return result.kind === "list" && result.entries.includes(DENO);
+  });
+  assertEquals(granting, ["unit"]);
 });

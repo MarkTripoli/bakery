@@ -219,7 +219,6 @@ test("the module and browser caches are pinned from the variable, else from wher
         PLAYWRIGHT_BROWSERS_PATH: "/ops/browsers",
         HOME: "/home/operator",
       },
-      denoInfoDir: "/from/deno/info",
     }),
     {
       DENO_DIR: "/ops/deno",
@@ -227,14 +226,11 @@ test("the module and browser caches are pinned from the variable, else from wher
       ...miseUnder("/home/operator"),
     },
   );
-  // Neither set: what `deno info` says, and the default under the operator's HOME.
   assertEquals(
     pinnedCaches({
       environment: { HOME: "/home/operator" },
-      denoInfoDir: "/from/deno/info",
     }),
     {
-      DENO_DIR: "/from/deno/info",
       PLAYWRIGHT_BROWSERS_PATH: "/home/operator/.cache/ms-playwright",
       ...miseUnder("/home/operator"),
     },
@@ -247,28 +243,24 @@ test("the module and browser caches are pinned from the variable, else from wher
         PLAYWRIGHT_BROWSERS_PATH: "",
         HOME: "/home/operator",
       },
-      denoInfoDir: "/from/deno/info",
     }),
     {
-      DENO_DIR: "/from/deno/info",
       PLAYWRIGHT_BROWSERS_PATH: "/home/operator/.cache/ms-playwright",
       ...miseUnder("/home/operator"),
     },
   );
   // A cache that cannot be found is left out; the lane then finds its own.
   assertEquals(
-    pinnedCaches({ environment: {}, denoInfoDir: undefined }),
+    pinnedCaches({ environment: {} }),
     {},
   );
   assertEquals(
-    pinnedCaches({ environment: { HOME: "" }, denoInfoDir: "" }),
+    pinnedCaches({ environment: { HOME: "" } }),
     {},
   );
-  // Only the variable and `deno info` decide DENO_DIR; HOME alone does not.
   assertEquals(
     pinnedCaches({
       environment: { HOME: "/home/operator" },
-      denoInfoDir: undefined,
     }),
     {
       PLAYWRIGHT_BROWSERS_PATH: "/home/operator/.cache/ms-playwright",
@@ -290,7 +282,6 @@ test("each mise directory is pinned from its variable, else from XDG, else from 
         MISE_DATA_DIR: "/ops/mise-data",
         MISE_STATE_DIR: "/ops/mise-state",
       },
-      denoInfoDir: undefined,
     }),
     {
       PLAYWRIGHT_BROWSERS_PATH: "/home/operator/.cache/ms-playwright",
@@ -309,7 +300,6 @@ test("each mise directory is pinned from its variable, else from XDG, else from 
         XDG_CACHE_HOME: "/xdg/cache",
         XDG_STATE_HOME: "/xdg/state",
       },
-      denoInfoDir: undefined,
     }),
     {
       PLAYWRIGHT_BROWSERS_PATH: "/home/operator/.cache/ms-playwright",
@@ -323,7 +313,6 @@ test("each mise directory is pinned from its variable, else from XDG, else from 
   assertEquals(
     pinnedCaches({
       environment: { MISE_DATA_DIR: "", MISE_CONFIG_DIR: "" },
-      denoInfoDir: undefined,
     }),
     {},
   );
@@ -331,7 +320,6 @@ test("each mise directory is pinned from its variable, else from XDG, else from 
   assertEquals(
     pinnedCaches({
       environment: { XDG_STATE_HOME: "/xdg/state" },
-      denoInfoDir: undefined,
     }),
     { MISE_STATE_DIR: "/xdg/state/mise" },
   );
@@ -342,7 +330,7 @@ test("the mise directories reach the lane as the operator's own, outside the lan
     lane: "e2e",
     environment: operator,
     root,
-    pinned: pinnedCaches({ environment: operator, denoInfoDir: undefined }),
+    pinned: pinnedCaches({ environment: operator }),
   })!;
   const paths = laneEnvPaths(root);
   // The lane's own HOME and XDG are empty, and mise still finds the operator's.

@@ -9,9 +9,8 @@ import { readFile } from "node:fs/promises";
 import { availableParallelism, constants as osConstants } from "node:os";
 import { dirname } from "node:path";
 import process from "node:process";
-import { allowRunFlags } from "./ci/lane-allow-run.ts";
+import { allowRunFor, describeAllowRun } from "./ci/lane-allow-run.ts";
 import { resolveOnPath } from "./node-test/spawn-allow.mjs";
-import { installedDenoCacheDirectory } from "./ci/deno-cache-directory.ts";
 import {
   ISOLATED_HOME_LANES,
   isolatedLaneEnvironment,
@@ -92,8 +91,8 @@ function serverLauncher(name: string): string {
 }
 const providerRealCli =
   (process.env.BAKERY_PROVIDER_REAL_CLI ?? "").trim().length > 0;
-const runFlags = lane === "native" ? ["--allow-run"] : allowRunFlags(lane, {
-  execPath: denoBinary(),
+const laneAllowRun = describeAllowRun(allowRunFor(lane, {
+  denoBinary: denoBinary(),
   serverLauncher,
   workerLaunchers: [
     new URL("../apps/worker/scripts/run-worker.sh", import.meta.url).pathname,
@@ -101,7 +100,7 @@ const runFlags = lane === "native" ? ["--allow-run"] : allowRunFlags(lane, {
   ],
   typescriptCompiler: installedTypescriptCompiler(),
   providerRealCli,
-});
+}));
 
 // Test temp dirs (#242). On the rig host /tmp is RAM-backed, and suites that
 // leaked `bakery-*` dirs filled it. Every lane preloads a wrapper that removes
@@ -212,13 +211,7 @@ if (ISOLATED_HOME_LANES.includes(lane)) {
   for (const [name, value] of Object.entries(process.env)) {
     if (value !== undefined) operator[name] = value;
   }
-  const askDeno = (operator.DENO_DIR ?? "").length === 0;
-  const pinned = pinnedCaches({
-    environment: operator,
-    denoInfoDir: askDeno
-      ? installedDenoCacheDirectory(process.env.PATH ?? "")
-      : undefined,
-  });
+  const pinned = pinnedCaches({ environment: operator });
   isolatedEnv = isolatedLaneEnvironment({
     lane,
     environment: operator,
@@ -226,18 +219,6 @@ if (ISOLATED_HOME_LANES.includes(lane)) {
     pinned,
   }) ?? undefined;
 }
-
-// #229: the lane's --allow-run is resolved against the PATH this process
-// started with, and a bare `git` against the PATH of the moment it is spawned.
-// A refused spawn reports both, so the test process is told what they were.
-const allowRunFlag = runFlags.find((flag) =>
-  flag === "--allow-run" || flag.startsWith("--allow-run=")
-);
-const laneAllowRun = allowRunFlag === undefined
-  ? "(none)"
-  : allowRunFlag === "--allow-run"
-  ? "(all)"
-  : allowRunFlag.slice("--allow-run=".length);
 
 const NET_GUARDED_LANES = ["provider", "rails", "unit"];
 const laneAllowNet = NET_GUARDED_LANES.includes(lane) &&
@@ -250,7 +231,6 @@ const TEMP_CLEANUP_PRELOAD = "tests/helpers/temp-cleanup-preload.ts";
 const nodeRunnerFiles = paths.map((path) =>
   path === root ? `${root}/**/*_test.ts` : path
 );
-const program = process.versions.deno === undefined ? process.execPath : "node";
 const programArguments = [
   "scripts/node-test/run.mjs",
   `--concurrency=${lane === "unit" ? availableParallelism() : 1}`,
@@ -301,7 +281,7 @@ if (received !== undefined) {
   // Terminated before the tests started: they do not, and the roots go.
   code = received === "SIGINT" ? 130 : 143;
 } else {
-  testProcess = spawn(program, programArguments, {
+  testProcess = spawn(process.execPath, programArguments, {
     env: childEnvironment,
     stdio: "inherit",
   });
