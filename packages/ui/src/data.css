@@ -1020,10 +1020,6 @@
   background: var(--status-red);
 }
 
-/* Paper E-0 Work queue (paper-source/5J-0.jsx desktop, E8-0.jsx phone).
-   Desktop columns are Task (fill), Application 128, Stage 134, Harness 88,
-   Age 48 with 12px gaps and 12px row inset; widths below include the
-   leading gap so the fixed table matches the flex row. */
 /* A total row: the line a table adds up to, marked by the row rather than by
    the table, so a table with no total is unchanged. */
 .ui-data-table tbody tr[data-total="true"] td {
@@ -2670,11 +2666,6 @@
     grid-row: 2;
   }
 }
-
-/* The 360px panel under the bell: capped to the viewport so the list scrolls
-   inside it and the footer stays reachable. */
-/* The action keeps its whole label on one line while the panel has room; in a
-   pane narrower than the label it breaks between words instead of overflowing. */
 
 /* The page header: the title and the one page-level action, spread apart. */
 .ui-notification-page-header {

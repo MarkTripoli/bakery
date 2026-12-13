@@ -204,13 +204,6 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-/* Paper E-0 Work queue page body (paper-source/5J-0.jsx): header 24/24/12,
-   count tabs, 16px filter bar, queue inset 24px; inspector column 320px.
-   Inputs and links keep the 44px task-surface target; fine-pointer buttons
-   and tabs use Paper's 36px control height. */
-/* An applied search on a phone (Search: term, then Clear): one row, always. The
-   button takes the space that is left and the term ends in an ellipsis. */
-/* Only the Search button gives way: Clear keeps its whole touch target. */
 .ui-popover__trigger--toolbar .ui-data-text {
   color: inherit;
   font: inherit;
@@ -228,11 +221,6 @@
     white-space: nowrap;
   }
 }
-/* Phones: the top bar carries the page title (E8-0), so the page heading
-   stays in the outline but is not drawn twice. */
-
-/* Inspector body (5J-0 right column): 20px rhythm between blocks. */
-
 /* Inline question (5J-0 inspector): title 14/500, hint, choice cards. */
 .ui-question-card--inline {
   border: var(--border-none);
@@ -2670,8 +2658,6 @@ button.ui-activity-line__row:hover {
 .ui-document-editor[data-state="readOnly"] {
   background: var(--bg-subtle);
 }
-
-/* Rows kept on screen while a filter or page change loads. */
 
 /* Mentions (design-ux #73): a list hung above the box from its start edge, then
    the people the message will notify, between the field and the toolbar. */

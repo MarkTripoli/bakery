@@ -32,7 +32,7 @@
     "packages/ui/src/prompt-editor.css": 7,
     "packages/ui/src/run-view.css": 6,
     "packages/ui/src/run.css": 6,
-    "packages/ui/src/steps.css": 34,
+    "packages/ui/src/steps.css": 32,
     "packages/ui/src/templates/installation-settings.css": 2,
     "packages/ui/src/templates/worker-catalog.css": 9,
     "packages/ui/src/templates/worker-detail.css": 11,
