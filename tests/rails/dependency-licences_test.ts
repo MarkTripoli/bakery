@@ -11,7 +11,6 @@ import {
   loadPolicy,
   loadReport,
   type Locked,
-  parseDenoLock,
   parsePnpmLock,
   type Policy,
   type Report,
@@ -29,7 +28,6 @@ const basePolicy: Policy = {
   pendingOwnerDecision: [],
   families: [],
   npmOverrides: [],
-  jsrOverrides: [],
 };
 
 const entry = (
@@ -50,7 +48,6 @@ const reportOf = (entries: Entry[]): Report => ({
   format: "bakery-dependency-licences/1",
   lockfileSha256: {
     "pnpm-lock.yaml": "0".repeat(64),
-    "deno.lock": "0".repeat(64),
   },
   summary: summarize(entries),
   entries,
@@ -69,10 +66,9 @@ const gate = (entries: Entry[], policy: Policy, extra: Locked[] = []) =>
 
 test("committed report passes the offline gate (set parity and policy)", async () => {
   const lockText = await readFile(`${root}pnpm-lock.yaml`, "utf8");
-  const denoText = await readFile(`${root}deno.lock`, "utf8");
   const result = checkReport({
     report: await loadReport(),
-    locked: [...parsePnpmLock(lockText), ...parseDenoLock(denoText)],
+    locked: parsePnpmLock(lockText),
     policy: await loadPolicy(),
     rescan: null,
   });

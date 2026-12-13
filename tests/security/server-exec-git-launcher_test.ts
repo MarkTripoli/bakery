@@ -120,7 +120,7 @@ async function bareRepository() {
 }
 
 test("a refused ref and an unreachable server both fail the fetch, and only the refusal names the ref", async () => {
-  const refusing = serveRefusingGit();
+  const refusing = await serveRefusingGit();
   const repo = await bareRepository();
   try {
     const refusingHost = new URL(refusing.url).host;
@@ -175,7 +175,7 @@ async function objectFiles(gitDirectory: string) {
 
 test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byte more", async () => {
   const root = await makeTempDir({ prefix: "bakery-git-blob-limit-" });
-  const served = serveGitRepositories(`${root}/served`, null);
+  const served = await serveGitRepositories(`${root}/served`, null);
   try {
     await mkdir(`${root}/w`);
     await mkdir(`${root}/served`);
@@ -217,7 +217,7 @@ test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byte mor
 
 test("a snapshot fetch leaves its objects in place: git does not repack them in the background", async () => {
   const root = await makeTempDir({ prefix: "bakery-git-maintenance-" });
-  const served = serveGitRepositories(`${root}/served`, null);
+  const served = await serveGitRepositories(`${root}/served`, null);
   try {
     await mkdir(`${root}/w`);
     await mkdir(`${root}/served`);

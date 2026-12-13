@@ -1,5 +1,6 @@
 import { rm, writeFile } from "node:fs/promises";
 import { makeTempDir } from "./temp.ts";
+import { serveFetch } from "./fetch-server.ts";
 import { assertEquals } from "@std/assert";
 import {
   DatabaseSkillObjectStore,
@@ -186,16 +187,15 @@ export async function pointStorage(
 }
 
 /** A loopback HTTP server that plays the S3 API and records each request. */
-export function startFakeS3(
+export async function startFakeS3(
   respond: (request: Request) => Response | Promise<Response> = () =>
     s3Error(404, "NoSuchKey"),
 ) {
   const seen: { method: string; path: string; accessKeyId: string | null }[] =
     [];
-  const server = Deno.serve({
+  const server = await serveFetch({
     hostname: "127.0.0.1",
     port: 0,
-    onListen: () => {},
   }, async (request) => {
     const authorization = request.headers.get("authorization") ?? "";
     seen.push({
@@ -207,7 +207,7 @@ export function startFakeS3(
     return await respond(request);
   });
   return {
-    endpoint: `http://127.0.0.1:${(server.addr as Deno.NetAddr).port}`,
+    endpoint: `http://127.0.0.1:${server.port}`,
     seen,
     close: () => server.shutdown(),
   };

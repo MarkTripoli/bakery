@@ -15,6 +15,7 @@
  * the way it always did.
  */
 import { statSync } from "node:fs";
+import process from "node:process";
 import { basename, isAbsolute } from "node:path";
 
 /** Where a program is found along a PATH string, in order, as absolute paths. */
@@ -54,6 +55,17 @@ function onDisk(candidate: string): boolean {
   }
 }
 
+const PATH_VARIABLES: Readonly<Record<string, () => string | undefined>> = {
+  BAKERY_TEST_STARTUP_PATH: () => process.env.BAKERY_TEST_STARTUP_PATH,
+  PATH: () => process.env.PATH,
+};
+
+function readPathVariable(name: string): string | undefined {
+  return Object.hasOwn(PATH_VARIABLES, name)
+    ? PATH_VARIABLES[name]!()
+    : undefined;
+}
+
 /** What each (startup PATH, program) pair resolved to, per isolate. */
 const resolved = new Map<string, string>();
 
@@ -65,7 +77,7 @@ const resolved = new Map<string, string>();
  */
 export function startupProgram(
   program: string,
-  read: (name: string) => string | undefined = (name) => Deno.env.get(name),
+  read: (name: string) => string | undefined = readPathVariable,
 ): string {
   const path = read("BAKERY_TEST_STARTUP_PATH") ?? read("PATH");
   const key = `${path ?? ""}\u0000${program}`;

@@ -1,10 +1,12 @@
+import { serveFetch } from "./fetch-server.ts";
+
 function pktLine(text: string): string {
   return (text.length + 4).toString(16).padStart(4, "0") + text;
 }
 
-export function serveRefusingGit() {
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => undefined },
+export async function serveRefusingGit() {
+  const server = await serveFetch(
+    {},
     (request) => {
       const url = new URL(request.url);
       if (url.pathname.endsWith("/info/refs")) {
@@ -28,7 +30,7 @@ export function serveRefusingGit() {
     },
   );
   return {
-    url: `http://127.0.0.1:${server.addr.port}/repository.git`,
+    url: `http://127.0.0.1:${server.port}/repository.git`,
     close: () => server.shutdown(),
   };
 }

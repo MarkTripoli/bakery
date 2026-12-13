@@ -1,5 +1,5 @@
 /**
- * Offline dependency-licence audit for the pnpm + Deno workspace.
+ * Offline dependency-licence audit for the pnpm workspace.
  *
  *   --write  scan installed packages, classify, write the sanitized report.
  *   --check  no network, no write: prove the report still covers the lockfiles
@@ -14,7 +14,7 @@ import process from "node:process";
 import { z } from "zod";
 import { runCommand } from "../ci/run-command.ts";
 
-export type Ecosystem = "pnpm" | "deno-npm" | "jsr";
+export type Ecosystem = "pnpm";
 export type Status =
   | "allowed"
   | "exception"
@@ -22,7 +22,7 @@ export type Status =
   | "unresolved";
 export type Resolution = "package.json" | "override" | "family";
 
-const ECOSYSTEMS: readonly Ecosystem[] = ["pnpm", "deno-npm", "jsr"];
+const ECOSYSTEMS: readonly Ecosystem[] = ["pnpm"];
 const STATUSES: readonly Status[] = [
   "allowed",
   "exception",
@@ -110,29 +110,13 @@ export const PolicySchema = z.object({
   ).describe(
     "Reviewed licences for npm packages that are neither installed nor cached on the scan host.",
   ),
-  jsrOverrides: z.array(
-    z.object({
-      name: z.string().min(1).describe("JSR package name including scope."),
-      version: z.string().min(1).describe(
-        "Exact JSR version the override covers.",
-      ),
-      licence: z.string().min(1).describe(
-        "SPDX licence expression published by the package.",
-      ),
-      source: z.string().url().describe(
-        "Public URL of the upstream licence declaration that was reviewed.",
-      ),
-    }).describe("Reviewed licence for one JSR package version."),
-  ).describe(
-    "Reviewed licences for JSR packages; JSR has no offline licence metadata in the Deno cache.",
-  ),
 }).describe(
   "Dependency licence policy: allow list, owner buckets, family mappings and reviewed overrides.",
 );
 export type Policy = z.infer<typeof PolicySchema>;
 
 const EntrySchema = z.object({
-  ecosystem: z.enum(["pnpm", "deno-npm", "jsr"]).describe(
+  ecosystem: z.enum(["pnpm"]).describe(
     "Which lockfile the package comes from.",
   ),
   name: z.string().min(1).describe("Package name including scope."),
@@ -164,9 +148,6 @@ export const ReportSchema = z.object({
   lockfileSha256: z.object({
     "pnpm-lock.yaml": z.string().regex(/^[0-9a-f]{64}$/).describe(
       "sha256 of pnpm-lock.yaml when the report was built. Informational; never compared.",
-    ),
-    "deno.lock": z.string().regex(/^[0-9a-f]{64}$/).describe(
-      "sha256 of deno.lock when the report was built. Informational; never compared.",
     ),
   }).describe(
     "Lockfile digests the report was built from. Informational only.",
@@ -245,40 +226,6 @@ export const parsePnpmLock = (text: string): Locked[] => {
     throw new Error("pnpm-lock.yaml: no packages section");
   }
   if (found.size === 0) throw new Error("pnpm-lock.yaml: no packages parsed");
-  return [...found.values()];
-};
-
-/** npm and jsr name@version pairs from a deno.lock v5 file. */
-export const parseDenoLock = (text: string): Locked[] => {
-  const lock = JSON.parse(text) as {
-    version?: string;
-    npm?: Record<string, unknown>;
-    jsr?: Record<string, unknown>;
-  };
-  if (lock.version !== "5") {
-    throw new Error(`deno.lock: unsupported version ${lock.version}`);
-  }
-  const found = new Map<string, Locked>();
-  for (const key of Object.keys(lock.npm ?? {})) {
-    const match = /^(@?[^@]+)@([^_]+)/.exec(key);
-    if (!match) throw new Error(`deno.lock: unparsable npm key ${key}`);
-    const item: Locked = {
-      ecosystem: "deno-npm",
-      name: match[1],
-      version: match[2],
-    };
-    found.set(entryKey(item), item);
-  }
-  for (const key of Object.keys(lock.jsr ?? {})) {
-    const match = /^(@?[^@]+)@(.+)$/.exec(key);
-    if (!match) throw new Error(`deno.lock: unparsable jsr key ${key}`);
-    const item: Locked = {
-      ecosystem: "jsr",
-      name: match[1],
-      version: match[2],
-    };
-    found.set(entryKey(item), item);
-  }
   return [...found.values()];
 };
 
@@ -586,27 +533,6 @@ const sanitizeLicence = (value: unknown): string => {
   return text;
 };
 
-const readDenoCachedLicence = async (
-  npmCache: string,
-  name: string,
-  version: string,
-): Promise<string | null> => {
-  try {
-    const manifest = JSON.parse(
-      await readFile(
-        `${npmCache}/registry.npmjs.org/${name}/${version}/package.json`,
-        "utf8",
-      ),
-    ) as { license?: unknown; licenses?: unknown };
-    if (manifest.license !== undefined) {
-      return sanitizeLicence(manifest.license);
-    }
-    return "UNKNOWN";
-  } catch {
-    return null;
-  }
-};
-
 const readInstalledLicence = async (
   name: string,
   version: string,
@@ -635,29 +561,13 @@ const readInstalledLicence = async (
   }
 };
 
-const denoNpmCache = async (): Promise<string | null> => {
-  try {
-    const result = await run("deno", ["info", "--json"]);
-    if (!result.ok) return null;
-    const info = JSON.parse(result.stdout) as { npmCache?: string };
-    return typeof info.npmCache === "string" ? info.npmCache : null;
-  } catch {
-    return null;
-  }
-};
-
 export const buildReport = async (input: {
   pnpmLockText: string;
-  denoLockText: string;
   policy: Policy;
   pnpmScan: ReadonlyMap<string, string> | null;
-  npmCache: string | null;
 }): Promise<Report> => {
-  const { policy, pnpmScan, npmCache } = input;
-  const locked = [
-    ...parsePnpmLock(input.pnpmLockText),
-    ...parseDenoLock(input.denoLockText),
-  ];
+  const { policy, pnpmScan } = input;
+  const locked = parsePnpmLock(input.pnpmLockText);
   const resolved = new Map<
     string,
     { licence: string; resolution: Resolution }
@@ -672,50 +582,24 @@ export const buildReport = async (input: {
     }
   };
 
-  // 1. Installed package metadata (pnpm) and the Deno npm cache, exact versions.
-  const cacheMemo = new Map<string, string | null>();
   for (const item of locked) {
-    if (item.ecosystem === "jsr") continue;
     const scanned = pnpmScan?.get(pairKey(item.name, item.version));
     if (scanned !== undefined) {
       remember(item, sanitizeLicence(scanned), "package.json");
       continue;
     }
-    if (npmCache !== null) {
-      const memoKey = pairKey(item.name, item.version);
-      if (!cacheMemo.has(memoKey)) {
-        cacheMemo.set(
-          memoKey,
-          await readDenoCachedLicence(npmCache, item.name, item.version),
-        );
-      }
-      const cached = cacheMemo.get(memoKey);
-      if (cached !== null && cached !== undefined) {
-        remember(item, cached, "package.json");
-        continue;
-      }
-    }
     const installed = await readInstalledLicence(item.name, item.version);
     if (installed !== null) remember(item, installed, "package.json");
   }
-  // 2. Reviewed overrides.
   for (const item of locked) {
     if (resolved.has(entryKey(item))) continue;
-    if (item.ecosystem === "jsr") {
-      const override = policy.jsrOverrides.find((o) =>
-        o.name === item.name && o.version === item.version
-      );
-      if (override) remember(item, override.licence, "override");
-    } else {
-      const override = policy.npmOverrides.find((o) =>
-        o.name === item.name && o.versions.includes(item.version)
-      );
-      if (override) remember(item, override.licence, "override");
-    }
+    const override = policy.npmOverrides.find((o) =>
+      o.name === item.name && o.versions.includes(item.version)
+    );
+    if (override) remember(item, override.licence, "override");
   }
-  // 3. Family mappings, reusing the single licence of a scanned reference.
   for (const item of locked) {
-    if (resolved.has(entryKey(item)) || item.ecosystem === "jsr") continue;
+    if (resolved.has(entryKey(item))) continue;
     const family = policy.families.find((f) => item.name.startsWith(f.prefix));
     const licences = family ? byName.get(family.reference) : undefined;
     if (licences && licences.size === 1) {
@@ -745,14 +629,11 @@ export const buildReport = async (input: {
     format: "bakery-dependency-licences/1",
     lockfileSha256: {
       "pnpm-lock.yaml": await sha256(input.pnpmLockText),
-      "deno.lock": await sha256(input.denoLockText),
     },
     summary: summarize(sorted),
     entries: sorted,
   };
 };
-
-// -------------------------------------------------------------------- CLI
 
 const repoRoot = decodeURIComponent(
   new URL("../../", import.meta.url).pathname,
@@ -761,7 +642,6 @@ export const paths = {
   policy: `${repoRoot}scripts/licences/policy.json`,
   report: `${repoRoot}scripts/licences/dependency-licences.json`,
   pnpmLock: `${repoRoot}pnpm-lock.yaml`,
-  denoLock: `${repoRoot}deno.lock`,
 };
 
 export const loadPolicy = async (path = paths.policy): Promise<Policy> =>
@@ -769,23 +649,17 @@ export const loadPolicy = async (path = paths.policy): Promise<Policy> =>
 export const loadReport = async (path = paths.report): Promise<Report> =>
   ReportSchema.parse(JSON.parse(await readFile(path, "utf8")));
 
-/** Reads the repo files and runs the gate. `withRescan` also re-runs pnpm. */
 export const checkRepository = async (options: {
   withRescan: boolean;
   pnpmLockPath?: string;
-  denoLockPath?: string;
 }): Promise<CheckResult> => {
   const pnpmLockText = await readFile(
     options.pnpmLockPath ?? paths.pnpmLock,
     "utf8",
   );
-  const denoLockText = await readFile(
-    options.denoLockPath ?? paths.denoLock,
-    "utf8",
-  );
   return checkReport({
     report: await loadReport(),
-    locked: [...parsePnpmLock(pnpmLockText), ...parseDenoLock(denoLockText)],
+    locked: parsePnpmLock(pnpmLockText),
     policy: await loadPolicy(),
     rescan: options.withRescan ? await scanPnpm() : null,
   });
@@ -810,10 +684,8 @@ const main = async (): Promise<number> => {
     }
     const report = await buildReport({
       pnpmLockText: await readFile(paths.pnpmLock, "utf8"),
-      denoLockText: await readFile(paths.denoLock, "utf8"),
       policy,
       pnpmScan,
-      npmCache: await denoNpmCache(),
     });
     await writeFile(
       paths.report,
@@ -842,7 +714,6 @@ const main = async (): Promise<number> => {
     const result = await checkRepository({
       withRescan: true,
       pnpmLockPath: optionValue(args, "--pnpm-lock"),
-      denoLockPath: optionValue(args, "--deno-lock"),
     });
     for (const line of result.pending) console.log(line);
     for (const note of result.notes) console.log(`note: ${note}`);
@@ -851,7 +722,7 @@ const main = async (): Promise<number> => {
     return result.ok ? 0 : 1;
   }
   console.error(
-    "usage: audit.ts --write | --check [--pnpm-lock=path] [--deno-lock=path]",
+    "usage: audit.ts --write | --check [--pnpm-lock=path]",
   );
   return 2;
 };

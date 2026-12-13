@@ -88,7 +88,7 @@ const standardSet = (root: string, name: string, seed = 1) =>
 
 test("a set uploads under <prefix><name>/, data first and the checksum list last, and every object is verified", async () => {
   await withTemp(async (root) => {
-    const receiver = startS3Receiver();
+    const receiver = await startS3Receiver();
     try {
       const artifact = await standardSet(root, N3);
       const done: number[] = [];
@@ -125,7 +125,7 @@ test("a set uploads under <prefix><name>/, data first and the checksum list last
 
 test("a file larger than one part goes up as a multipart upload and arrives byte for byte", async () => {
   await withTemp(async (root) => {
-    const receiver = startS3Receiver();
+    const receiver = await startS3Receiver();
     try {
       const artifact = await makeArtifact(root, N3, {
         "bakery.dump.age": bytes(2500, 7),
@@ -163,7 +163,7 @@ test("a file larger than one part goes up as a multipart upload and arrives byte
 
 test("an object the destination holds at another size is not claimed as off-site", async () => {
   await withTemp(async (root) => {
-    const receiver = startS3Receiver({ headSizeDelta: -1 });
+    const receiver = await startS3Receiver({ headSizeDelta: -1 });
     try {
       const error = await assertRejects(
         async () =>
@@ -184,7 +184,7 @@ test("an object the destination holds at another size is not claimed as off-site
 
 test("a destination that answers 403 is destination_refused and the key never appears", async () => {
   await withTemp(async (root) => {
-    const receiver = startS3Receiver({ rejectKey: KEY_ID });
+    const receiver = await startS3Receiver({ rejectKey: KEY_ID });
     try {
       const error = await assertRejects(
         async () =>
@@ -207,7 +207,7 @@ test("a destination that answers 403 is destination_refused and the key never ap
 
 test("a destination that cannot be reached is destination_unreachable", async () => {
   await withTemp(async (root) => {
-    const receiver = startS3Receiver();
+    const receiver = await startS3Receiver();
     const endpoint = receiver.endpoint;
     await receiver.stop();
     const error = await assertRejects(
@@ -331,7 +331,7 @@ test("a name that cannot be resolved is destination_unreachable", async () => {
 
 test("off-site retention removes expired sets and nothing else, and never the newest or the one just taken", async () => {
   await withTemp(async (root) => {
-    const receiver = startS3Receiver();
+    const receiver = await startS3Receiver();
     try {
       const offsite = offsiteFor(receiver.endpoint);
       for (const [n, name] of [N1, N2, N3].entries()) {
