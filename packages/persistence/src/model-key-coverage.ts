@@ -179,6 +179,15 @@ export function meteredModelWorkOnly(
 
 export const SIGNED_OUT_PROBLEM = "signed_out_on_request";
 
+export const HOLDS_BAKERY_SIGN_IN_SQL = `(
+  binding.model_provider_account_id is not null
+  or exists (
+    select 1 from bakery.worker_provider_auth_attempts attempt
+    where attempt.worker_provider_binding_id = binding.id
+      and attempt.state in ('pending', 'challenge_issued')
+  )
+)`;
+
 export type AccountPlacementChoice =
   | Readonly<{ ok: true; placementId: string | null }>
   | Readonly<{ ok: false; reason: "no_permitted_account" }>;
@@ -214,6 +223,7 @@ export async function permittedAccountPlacement(
       where binding.organization_id = $1
         and binding.worker_host_id = $2
         and binding.component_key = $3
+        and ${HOLDS_BAKERY_SIGN_IN_SQL}
       order by permitted desc, binding.id asc
       limit 1`,
     [

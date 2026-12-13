@@ -18,6 +18,7 @@ import {
   type WorkerScope,
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import { permittedAccountPlacement } from "../../packages/persistence/src/model-key-coverage.ts";
 import { seedEligibleJob } from "../helpers/worker-execution.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
 import { claimAssignment } from "../helpers/worker-execution/scenarios.ts";
@@ -1305,8 +1306,8 @@ async function readPlacements(
 
 test("a machine reads only its own placements, each named by its agent", () =>
   withWorkerFixture(async (fixture) => {
-    const mine = await signInReadyWorker(fixture, "issue1137-placements-mine");
-    const theirs = await signInReadyWorker(
+    const mine = await signedInPlacement(fixture, "issue1137-placements-mine");
+    const theirs = await signedInPlacement(
       fixture,
       "issue1137-placements-theirs",
     );
@@ -1320,6 +1321,44 @@ test("a machine reads only its own placements, each named by its agent", () =>
     assertEquals(body.placements[0]!.agentKey, "claude_code");
     assertEquals(body.placements[0]!.signedOut, false);
     assert(!JSON.stringify(body).includes(theirs.binding.id));
+  }));
+
+test("a placement nobody signed in to through Bakery leaves the machine on its own login", () =>
+  withWorkerFixture(async (fixture) => {
+    const ready = await signInReadyWorker(fixture, "host-login-placement");
+    const listedIds = async () =>
+      ((await (await readPlacements(fixture, ready.worker.credential))
+        .json()) as PlacementListBody).placements.map((row) => row.id);
+    assertEquals(await listedIds(), []);
+    const job = {
+      harness: "claude_code",
+      provider: "anthropic",
+      billingRoute: "subscription",
+      applicationId: null,
+      requestedBy: fixture.principalId,
+      requesterActive: true,
+    };
+    assertEquals(
+      await permittedAccountPlacement(
+        fixture.pgDatabase,
+        fixture.organizationId,
+        ready.hostId,
+        job,
+      ),
+      { ok: true, placementId: null },
+    );
+
+    await createAttempt(fixture, ready.hostId, ready.binding.id);
+    assertEquals(await listedIds(), [ready.binding.id]);
+    assertEquals(
+      await permittedAccountPlacement(
+        fixture.pgDatabase,
+        fixture.organizationId,
+        ready.hostId,
+        job,
+      ),
+      { ok: false, reason: "no_permitted_account" },
+    );
   }));
 
 test("a placement reads signedOut after Sign out until someone asks to sign in again", () =>
