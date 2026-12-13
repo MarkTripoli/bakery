@@ -974,7 +974,7 @@ test("the agent and the machine chosen on the form are sent with the run", async
     LISTED_SELECT_STYLE,
   );
   await page.mouse.move(5, 5);
-  await still(page, "task-composer-machine-menu", machineList);
+  await still(page, "task-composer-machine-menu", form(page));
   await machineList.evaluate((select: HTMLSelectElement) => {
     select.size = 0;
     select.removeAttribute("style");

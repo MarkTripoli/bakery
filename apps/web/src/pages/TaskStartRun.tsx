@@ -377,7 +377,7 @@ export function TaskStartRun(
       </UI.Stack>
     );
   }
-  return (
+  const form = (
     <UI.Stack data-ui-region="start-run" gap="compact">
       <UI.Heading level="section">{t("tasks.startRun.heading")}</UI.Heading>
       {intro === null ? null : <UI.Text>{t(intro)}</UI.Text>}
@@ -388,7 +388,9 @@ export function TaskStartRun(
             role="status"
             tone="information"
           >
-            {t("tasks.startRun.restartPrefilled")}
+            {preset === undefined
+              ? t("tasks.startRun.restartChooseWorkflow")
+              : t("tasks.startRun.restartPrefilled")}
           </UI.InlineNotice>
         )
         : null}
@@ -541,4 +543,12 @@ export function TaskStartRun(
         )}
     </UI.Stack>
   );
+  return restartRefused
+    ? (
+      <UI.Stack gap="spacious">
+        <UI.Divider />
+        {form}
+      </UI.Stack>
+    )
+    : form;
 }

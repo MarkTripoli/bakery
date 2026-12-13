@@ -210,6 +210,18 @@ export function formatMachineDate(
   }).format(new Date(value));
 }
 
+export function formatMachineDay(
+  value: string,
+  locale: string,
+  timeZone: string,
+): string {
+  return new Intl.DateTimeFormat(locale, {
+    month: "short",
+    day: "numeric",
+    timeZone,
+  }).format(new Date(value));
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RELATIVE_WINDOW_DAYS = 7;
 

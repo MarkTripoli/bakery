@@ -446,10 +446,10 @@ test("a queued run says why it waits and what to do", async ({ page }) => {
   await expect(page.getByText("Waiting for a machine to pick it up."))
     .toBeVisible();
   await still(page, "run-wait-queued");
-  await page.clock.fastForward(120_000);
+  await page.clock.fastForward(134_000);
   await expect(
     page.getByText(
-      /^No machine has picked this up in \d+ min\. Bakery may be stuck\.$/,
+      "No machine has picked this up in 3 min. Bakery may be stuck.",
     ),
   ).toBeVisible();
   await expect(page.getByText("Stalled", { exact: true })).toBeVisible();
@@ -658,7 +658,7 @@ test("Cancel and start again cancels the stalled run and starts a new run with t
   await still(page, "run-restart-new-run");
 });
 
-test("Cancel and start again fills in the form and says so when the run has no preset to repeat", async ({ page }) => {
+test("Cancel and start again asks for a workflow when the run has no preset to repeat", async ({ page }) => {
   const world = await openStalledRun(page, undefined);
   await page.getByRole("button", { name: "Cancel and start again" }).click();
   await page.getByRole("alertdialog").getByRole("button", {
@@ -667,7 +667,7 @@ test("Cancel and start again fills in the form and says so when the run has no p
   await expect(page.getByRole("heading", { name: "Start a run" }))
     .toBeVisible();
   await expect(page.locator('[data-restart="prefilled"]')).toHaveText(
-    "Bakery couldn't start the new run with the same settings, so they are filled in below. Check them, then start the run.",
+    "Bakery couldn't tell which workflow the last run used. Choose a workflow below, then start the run.",
   );
   expect(world.controlPosts).toEqual([{ action: "cancel" }]);
   expect(world.runPosts).toEqual([]);

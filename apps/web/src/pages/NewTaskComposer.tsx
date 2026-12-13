@@ -93,7 +93,7 @@ import { chooseFiles } from "./files/choose-files.ts";
 import type { Uploads } from "./files/uploads.ts";
 import { useComposerFiles } from "./task-attachments/use-composer-files.tsx";
 import { useWindowFileDrop } from "./task-attachments/use-window-file-drop.ts";
-import { formatMachineDate, machineBadge } from "./machine-state.ts";
+import { formatMachineDay, machineBadge } from "./machine-state.ts";
 import { agentOfKey, signedInAgentsOf } from "./machine-agents.ts";
 import { derivedTitle } from "./task-composer-title.ts";
 import {
@@ -1083,11 +1083,10 @@ export function NewTaskComposer(
           ? t("tasks.composer.machine.offline", { name: machine.name })
           : t("tasks.composer.machine.offlineSince", {
             name: machine.name,
-            time: formatMachineDate(
+            time: formatMachineDay(
               machine.lastHeartbeatAt,
               locale,
               timeZone,
-              "",
             ),
           }),
       };
