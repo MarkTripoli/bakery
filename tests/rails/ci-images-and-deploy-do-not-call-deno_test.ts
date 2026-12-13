@@ -26,7 +26,7 @@ const denoAllowedUntilRemoved: Record<string, string> = {
   "apps/worker/Dockerfile":
     "the worker runs deno check on customer repositories; owner decision pending, it stays",
   "scripts/deploy/bootstrap-host.sh":
-    "host bootstrap still installs Deno until the deploy scripts move to Node in #1449",
+    "the native worker on the host runs deno check on customer repositories; owner decision pending, it stays",
 };
 
 const denoUse = /\bdeno\b|denoland|\bDENO_[A-Z_]+/i;
