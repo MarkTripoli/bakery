@@ -7,6 +7,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { still as takeStill } from "./helpers/stills.ts";
 import { pressEscapeRepeatedly } from "./helpers/press-escape.ts";
 import { expectScene } from "./helpers/scene.ts";
+import { expectAdministratorsOnly } from "./helpers/administrators-only.ts";
 
 registerPageHealth(test);
 
@@ -1016,6 +1017,12 @@ for (
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Back up now" }))
         .toHaveCount(0);
+      await expectAdministratorsOnly(page, {
+        title: "Backups are for administrators",
+        body: "Only an installation administrator can see backups.",
+        pageName: "Backups",
+        phone: viewport.name !== "desktop",
+      });
       await accessible(page);
       await still(page, "backups-forbidden");
     });

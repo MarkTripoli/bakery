@@ -15,6 +15,7 @@ import type {
   BackupStatus,
 } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { AdministratorsOnly } from "./AdministratorsOnly.tsx";
 import {
   BACKUPS_GUIDE_HREF,
   BACKUPS_RUNNER_GUIDE_HREF,
@@ -192,19 +193,11 @@ export function InstallationBackupsSettingsScreen(
   );
   if (state === "notFound") {
     return (
-      <UI.SettingsContent
-        data-page="installation-backups-settings"
-        variant="wide"
-      >
-        <UI.EmptyState
-          headingLevel={1}
-          description={translate("installation.backups.notFound.body")}
-          layout="centered"
-          title={translate("installation.backups.notFound.title")}
-          titleStyle="heading"
-          variant="filtered"
-        />
-      </UI.SettingsContent>
+      <AdministratorsOnly
+        body="installation.backups.notFound.body"
+        page="installation-backups-settings"
+        title="installation.backups.notFound.title"
+      />
     );
   }
   return (

@@ -8,6 +8,7 @@ import {
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import { expectAdministratorsOnly } from "./helpers/administrators-only.ts";
 import { expectScene } from "./helpers/scene.ts";
 
 registerPageHealth(test);
@@ -875,7 +876,7 @@ for (
       await updatesFixture(page, { statusCode: 403 });
       await page.goto("/installation/updates");
       await expect(
-        page.getByRole("heading", { name: "This page was not found" }),
+        page.getByRole("heading", { name: "Updates are for administrators" }),
       )
         .toBeVisible();
       // The no-access title reads as a title, as on Usage.
@@ -898,15 +899,20 @@ for (
       );
       expect(Math.abs(
         await textCentre(
-          page.getByRole("heading", { name: "This page was not found" }),
+          page.getByRole("heading", { name: "Updates are for administrators" }),
         ) - middle,
       )).toBeLessThan(2);
       expect(Math.abs(
         await textCentre(
-          page.getByText("It may not exist, or you may not have access to it."),
+          page.getByText("Only an installation administrator can see updates."),
         ) - middle,
       )).toBeLessThan(2);
-      await expect(page.getByRole("link", { name: "Updates" })).toHaveCount(0);
+      await expectAdministratorsOnly(page, {
+        title: "Updates are for administrators",
+        body: "Only an installation administrator can see updates.",
+        pageName: "Updates",
+        phone: viewport.name === "phone",
+      });
       await page.mouse.move(5, 5);
       await still(page, "updates-forbidden");
     });

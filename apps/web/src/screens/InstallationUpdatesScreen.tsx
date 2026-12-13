@@ -7,6 +7,7 @@ import type {
 import { ReferenceLink } from "../app/ReferenceLink.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { AdministratorsOnly } from "./AdministratorsOnly.tsx";
 import {
   failureNotice,
   joinPunctuation,
@@ -138,16 +139,11 @@ export function InstallationUpdatesScreen(
 
   if (state === "notFound") {
     return (
-      <UI.SettingsContent data-page="installation-updates" variant="wide">
-        <UI.EmptyState
-          headingLevel={1}
-          description={translate("installation.updates.notFound.body")}
-          layout="centered"
-          title={translate("installation.updates.notFound.title")}
-          titleStyle="heading"
-          variant="filtered"
-        />
-      </UI.SettingsContent>
+      <AdministratorsOnly
+        body="installation.updates.notFound.body"
+        page="installation-updates"
+        title="installation.updates.notFound.title"
+      />
     );
   }
 

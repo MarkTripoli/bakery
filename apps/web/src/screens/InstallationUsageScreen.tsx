@@ -4,6 +4,7 @@ import { formatDate } from "@bakery/i18n";
 import type { UsageSummary } from "../api/client.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { AdministratorsOnly } from "./AdministratorsOnly.tsx";
 import { usd } from "./usage/usage-money.ts";
 import {
   billingKey,
@@ -80,16 +81,11 @@ export function InstallationUsageScreen(
 
   if (state === "notFound") {
     return (
-      <UI.SettingsContent data-page="installation-usage">
-        <UI.EmptyState
-          headingLevel={1}
-          description={translate("installation.usage.notFound.body")}
-          layout="centered"
-          title={translate("installation.usage.notFound.title")}
-          titleStyle="heading"
-          variant="filtered"
-        />
-      </UI.SettingsContent>
+      <AdministratorsOnly
+        body="installation.usage.notFound.body"
+        page="installation-usage"
+        title="installation.usage.notFound.title"
+      />
     );
   }
 

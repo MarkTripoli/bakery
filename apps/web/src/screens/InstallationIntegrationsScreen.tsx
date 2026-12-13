@@ -381,7 +381,10 @@ export function InstallationIntegrationsScreen(
     </form>
   );
   return (
-    <UI.SettingsContent data-testid="installation-integrations">
+    <UI.SettingsContent
+      data-page="installation-integrations"
+      data-testid="installation-integrations"
+    >
       <UI.IntegrationAppRegistration
         description={translate("settings.integrations.description")}
         notices={
