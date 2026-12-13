@@ -892,11 +892,12 @@ export class SkillCache {
     for (const stage of stages) {
       if (!SAFE_ID.test(stage)) continue;
       const stagePath = join(keyObjectRoot, stage);
-      const info = await lstat(stagePath).catch(() => null);
+      const info = await lstat(stagePath).catch((error) => {
+        if (isNotFound(error)) return null;
+        throw error;
+      });
       if (!info?.isDirectory()) continue;
-      await rm(stagePath, { recursive: true, force: true }).catch(
-        () => undefined,
-      );
+      await rm(stagePath, { recursive: true, force: true });
     }
   }
 

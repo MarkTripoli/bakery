@@ -643,6 +643,35 @@ for (
   });
 }
 
+test("retiring a stale entry surfaces a stage cleanup failure instead of hiding it", async () => {
+  const stateDir = await makeTempDir({ prefix: "bakery-skill-retire-fail-" });
+  let lockedTree: string | undefined;
+  try {
+    const fixture = await createFakeSkillFixture();
+    const cache = new SkillCache(stateDir);
+    const materializer = new SkillMaterializer(cache, fixture.client);
+    const first = await materializer.prepare(
+      fixture.request,
+      new AbortController().signal,
+    );
+    await first.release();
+    lockedTree = await committedTree(cache);
+    const [keyHash] = readdirSync(join(cache.rootPath, "commits"));
+    await writeFile(join(cache.rootPath, "commits", keyHash), "{not json");
+    await chmod(lockedTree, 0o500);
+
+    const failure = await materializer.prepare(
+      successorRequest(fixture),
+      new AbortController().signal,
+    ).then(() => undefined, (error: unknown) => error);
+    assertEquals((failure as { code?: string } | undefined)?.code, "EACCES");
+    assertEquals(await exists(lockedTree), true);
+  } finally {
+    if (lockedTree) await chmod(lockedTree, 0o700).catch(() => undefined);
+    await rm(stateDir, { recursive: true, force: true });
+  }
+});
+
 test("executor faults name the skill cache failure kind the server can show", () => {
   assertEquals(
     executorFailureKind(new SkillCacheError("SKILL_CACHE_COMMIT_INVALID")),
