@@ -26,16 +26,15 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const trail = (page: Page) =>
   page.getByRole("navigation", { name: "Breadcrumb" });
 
-test("Machines: Settings leads to the Settings page, the last crumb is the current page", async ({ page }) => {
+test("Machines: the trail starts at Machines, the current page", async ({ page }) => {
   await adminMachinesFixture(page);
   await page.goto("/machines");
   await expect(trail(page).getByText("Machines")).toHaveAttribute(
     "aria-current",
     "page",
   );
-  await expect(trail(page).getByRole("link")).toHaveText(["Settings"]);
-  await expect(trail(page).getByRole("link", { name: "Settings" }))
-    .toHaveAttribute("href", "/settings");
+  await expect(trail(page).getByRole("link")).toHaveCount(0);
+  await expect(trail(page)).not.toContainText("Settings");
   await page.mouse.move(900, 600);
   await shot(page, "breadcrumbs-machines", [], {
     windowOnly: true,
@@ -43,18 +42,18 @@ test("Machines: Settings leads to the Settings page, the last crumb is the curre
   });
 });
 
-test("a machine's page links to Settings and Machines, and a click moves without a page load", async ({ page }) => {
+test("a machine's page links to Machines, and a click moves without a page load", async ({ page }) => {
   await adminMachinesFixture(page);
   await page.goto(`/machines/${MACHINE_ID}`);
   const links = trail(page).getByRole("link");
-  await expect(links).toHaveText(["Settings", "Machines"]);
-  await expect(links.nth(1)).toHaveAttribute("href", "/machines");
+  await expect(links).toHaveText(["Machines"]);
+  await expect(links.nth(0)).toHaveAttribute("href", "/machines");
   await expect(trail(page).locator("[aria-current=page]")).toHaveCount(1);
   // A page load would drop this marker.
   await page.evaluate(() => {
     (globalThis as unknown as { __kept: number }).__kept = 1;
   });
-  await links.nth(1).click();
+  await links.nth(0).click();
   await expect(page).toHaveURL(/\/machines$/);
   expect(
     await page.evaluate(() =>

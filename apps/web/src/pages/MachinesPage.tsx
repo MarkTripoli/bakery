@@ -20,7 +20,6 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { usePagedFocus } from "../app/focus.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { settingsCrumb } from "../shell/settings-crumb.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { FinishingSetup } from "./FinishingSetup.tsx";
 import { type FoundAgents, MachineList } from "./MachineList.tsx";
@@ -183,10 +182,7 @@ export function MachinesPage() {
       <ShellSlot name="breadcrumbs">
         <UI.Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
-          items={[
-            settingsCrumb(translate("shell.states.settingsTitle")),
-            { label: translate("shell.navigation.machines") },
-          ]}
+          items={[{ label: translate("shell.navigation.machines") }]}
         />
       </ShellSlot>
       <UI.SettingsContent data-testid="machines-page" variant="wide">

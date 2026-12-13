@@ -440,12 +440,8 @@ function ShellFrame() {
   const navigationPath = fixture ? workHref : pathname;
   const pageTitle = usePageTitle(pathname);
   const creatingTask = pathname === "/tasks/new" || pathname === "/tasks/new/";
-  const selectedId = creatingTask
-    ? "new-task"
-    : activeId === "machines"
-    ? "settings"
-    : activeId ??
-      (isSettingsAreaPath(navigationPath) ? "settings" : undefined);
+  const selectedId = creatingTask ? "new-task" : activeId ??
+    (isSettingsAreaPath(navigationPath) ? "settings" : undefined);
   // Says when Bakery is about to be, is being, or was updated (#59).
   const update = useUpdateWatch();
   const onNavigate = (

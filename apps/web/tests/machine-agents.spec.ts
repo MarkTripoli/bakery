@@ -1301,8 +1301,15 @@ test.describe("the sign-in dialog", () => {
     const line = page.getByTestId("account-claude");
     await expect(line).toContainText("Signing in");
     await expect(line).toContainText(
-      "Waiting for you to finish signing in in the browser.",
+      "Waiting for you to finish in the browser.",
     );
+    await expect(header(page).getByText("Signing in", { exact: true }))
+      .toBeVisible();
+    await expect(header(page).getByText("Needs attention")).toHaveCount(0);
+    await expect(page.getByTestId("agent-banner")).toContainText(
+      "A Claude Code sign-in is in progress.",
+    );
+    await still(page, "accounts-signing-in");
     expect(w.cancels).toEqual([]);
     await expect(dialog(page)).toHaveCount(0);
     await line.getByRole("button", { name: "Show sign-in" }).click();
@@ -1721,6 +1728,26 @@ test.describe("the Accounts tab", () => {
       .toBeVisible();
     await expect(sectionEntry(page, "Accounts")).toBeAttached();
     await still(page, "machine-accounts-not-signed-in");
+  });
+
+  test("an agent using the machine's own login says when that login was found", async ({ page }) => {
+    const w = world({
+      reports: {
+        "harness.claude": {
+          signIn: "signed_in",
+          observedAt: new Date().toISOString(),
+        },
+      },
+    });
+    await open(page, w, accountsPath);
+    const line = accountRow(page, "claude");
+    await expect(line.getByText("Uses this machine's sign-in", { exact: true }))
+      .toBeVisible();
+    await expect(line).toContainText(/Found /);
+    await expect(line).not.toContainText("Not checked yet");
+    await expect(line.getByRole("button", { name: "Use my own sign-in" }))
+      .toBeVisible();
+    await still(page, "accounts-host-login");
   });
 
   test("on another tab the banner points to Accounts; on Accounts it stays and the button goes", async ({ page }) => {

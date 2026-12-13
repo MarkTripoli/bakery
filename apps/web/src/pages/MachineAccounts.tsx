@@ -15,7 +15,7 @@ import {
 } from "./machine-accounts.ts";
 import type { AccountActions } from "./machine-account-actions.ts";
 import type { AgentSignIn } from "./CodingAgents.tsx";
-import { formatMachineDate } from "./machine-state.ts";
+import { formatMachineDate, machineLastSeen } from "./machine-state.ts";
 import { AccountMenu } from "./AccountMenu.tsx";
 import { MachineEveryone } from "./MachineEveryone.tsx";
 import { MachineLoading } from "./MachineLoading.tsx";
@@ -56,6 +56,22 @@ export function MachineAccounts(
     translate(key as MessageKey, values);
   const time = (value: string | null) =>
     formatMachineDate(value, locale, timeZone, say("machines.never"));
+  const foundText = (line: AccountLine) =>
+    line.status === "hostLogin" && line.row.detected !== null
+      ? say("machines.accounts.found", {
+        time: machineLastSeen(
+          line.row.detected.observedAt,
+          locale,
+          timeZone,
+          Date.now(),
+        ).label,
+      })
+      : null;
+  const checkedText = (line: AccountLine) =>
+    foundText(line) ??
+      (line.checkedAt === null
+        ? say("machines.accounts.neverChecked")
+        : time(line.checkedAt));
 
   const inPanel = (children: ReactNode, testId?: string) => (
     <MachinePanel title={say("machines.tabs.accounts")} testId={testId}>
@@ -189,15 +205,15 @@ export function MachineAccounts(
     pendingStep(line) !== null
       ? (
         <UI.Inline gap="compact">
+          <UI.Button variant="secondary" onClick={signIn.resume}>
+            {say("machines.accounts.showSignIn")}
+          </UI.Button>
           <UI.Button
-            variant="secondary"
+            variant="quiet"
             data-agent-signin-cancel={line.agent}
             onClick={signIn.cancel}
           >
             {say("machines.signIn.cancel")}
-          </UI.Button>
-          <UI.Button variant="quiet" onClick={signIn.resume}>
-            {say("machines.accounts.showSignIn")}
           </UI.Button>
         </UI.Inline>
       )
@@ -226,6 +242,7 @@ export function MachineAccounts(
   };
 
   const everyone = isAdmin && view === "everyone";
+  const anySigningIn = lines.some((line) => pendingStep(line) !== null);
   return (
     <MachinePanel
       title={say("machines.tabs.accounts")}
@@ -331,7 +348,9 @@ export function MachineAccounts(
                     ? null
                     : <UI.Text variant="caption">{accountDetail(line)}
                     </UI.Text>}
-                  {line.checkedAt
+                  {foundText(line) !== null
+                    ? <UI.Text variant="caption">{foundText(line)}</UI.Text>
+                    : line.checkedAt
                     ? (
                       <UI.Text variant="caption">
                         {say("machines.accounts.checked", {
@@ -364,7 +383,7 @@ export function MachineAccounts(
             columns={[
               {
                 id: "agent",
-                width: "20%",
+                width: anySigningIn ? "16%" : "20%",
                 header: say("machines.accounts.col.agent"),
                 cell: (line) => (
                   <UI.Text variant="strong">{nameOf(line)}</UI.Text>
@@ -390,22 +409,19 @@ export function MachineAccounts(
               },
               {
                 id: "status",
-                width: "16%",
+                width: anySigningIn ? "14%" : "16%",
                 header: say("machines.accounts.col.status"),
                 cell: badge,
               },
               {
                 id: "checked",
-                width: "18%",
+                width: anySigningIn ? "14%" : "18%",
                 header: say("machines.accounts.col.checked"),
-                cell: (line) =>
-                  line.checkedAt === null
-                    ? say("machines.accounts.neverChecked")
-                    : time(line.checkedAt),
+                cell: checkedText,
               },
               {
                 id: "action",
-                width: "16%",
+                width: anySigningIn ? "30%" : "16%",
                 align: "end" as const,
                 header: say("machines.accounts.col.action"),
                 cell: actionCell,

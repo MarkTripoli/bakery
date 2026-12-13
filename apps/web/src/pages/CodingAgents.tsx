@@ -632,7 +632,7 @@ export function useAgentSignIn(options: {
           {!ended
             ? (
               <UI.Text variant="muted">
-                {message(translate, "machines.signIn.closeCancels")}
+                {message(translate, "machines.signIn.closeKeepsGoing")}
               </UI.Text>
             )
             : null}
@@ -722,10 +722,11 @@ function CopyBlock(
 }
 
 export function CodingAgentBanner(
-  { row, translate, onGoToAccounts, otherAgentReady }: {
+  { row, translate, onGoToAccounts, otherAgentReady, signingInStep }: {
     row: AgentRow;
     translate: Translator;
     onGoToAccounts: (() => void) | null;
+    signingInStep: string | null;
     /** Another coding agent on the machine is Ready: only then does the banner say other work continues. */
     otherAgentReady: boolean;
   },
@@ -733,6 +734,20 @@ export function CodingAgentBanner(
   const name = agentName(translate, row.agent);
   const kind = row.state === "signedOut" ? "signedOut" : "notSignedIn";
   const canSignIn = row.binding !== null || row.componentKey !== null;
+  if (signingInStep !== null) {
+    return (
+      <UI.AlertBanner tone="information" data-testid="agent-banner">
+        <UI.Stack gap="compact">
+          <UI.Text variant="strong">
+            {message(translate, "machines.agents.banner.signingIn.title", {
+              agent: name,
+            })}
+          </UI.Text>
+          <UI.Text>{signingInStep}</UI.Text>
+        </UI.Stack>
+      </UI.AlertBanner>
+    );
+  }
   return (
     <UI.AlertBanner
       tone="warning"

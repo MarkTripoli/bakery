@@ -37,7 +37,6 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { settingsCrumb } from "../shell/settings-crumb.tsx";
 import { MACHINES_HOME } from "../shell/breadcrumb-paths.ts";
 import { formatMachineDate } from "./MachinesPage.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
@@ -534,6 +533,12 @@ export function MachineDetailPage(
   const agentBannerRow = (!reason && bannerAgent) || signInBanner
     ? (signInBanner ?? bannerAgent!)
     : null;
+  const signingInStep = signIn.pending !== null &&
+      agentBannerRow?.agent === signIn.pending.agent
+    ? signIn.pending.step
+    : null;
+  const signingInBadge = signingInStep !== null &&
+    headerBadge === "needsAttention";
   const wantedFix: BannerFix | null = reason ? bannerFix(reason) : null;
   // A system with no set-up steps cannot be set up again, so it is not offered, and no setup code is made.
   const canSetUpAgain = workerData ? hasSetupSteps(workerData.os) : true;
@@ -671,7 +676,6 @@ export function MachineDetailPage(
         <UI.Breadcrumbs
           aria-label={message(translate, "shell.navigation.breadcrumb")}
           items={[
-            settingsCrumb(message(translate, "shell.states.settingsTitle")),
             {
               href: MACHINES_HOME,
               label: message(translate, "shell.navigation.machines"),
@@ -711,12 +715,16 @@ export function MachineDetailPage(
             summary={workerData
               ? (
                 <UI.Badge
-                  tone={updating ? "neutral" : machineBadgeTone(headerBadge)}
+                  tone={updating || signingInBadge
+                    ? "neutral"
+                    : machineBadgeTone(headerBadge)}
                 >
                   {message(
                     translate,
                     updating
                       ? "machines.badge.updating"
+                      : signingInBadge
+                      ? "machines.badge.signingIn"
                       : `machines.badge.${headerBadge}`,
                   )}
                 </UI.Badge>
@@ -888,6 +896,7 @@ export function MachineDetailPage(
                           params: { machineId },
                           search: {},
                         })}
+                    signingInStep={signingInStep}
                     otherAgentReady={agents.some((entry) =>
                       entry.agent !== (signInBanner ?? bannerAgent!).agent &&
                       canTakeWork(entry)

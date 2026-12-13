@@ -4,6 +4,7 @@ import type { WorkerResponse } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   type CodingAgent,
+  codingAgents,
   machineBadge,
   machineLastSeen,
   type MachineReason,
@@ -25,6 +26,22 @@ export function noAgentsFound(
     machineReason(row) === null && machineBadge(row) !== "retired";
 }
 
+export function shownAgents(
+  row: MachineRow,
+  found: readonly CodingAgent[] | undefined,
+): readonly CodingAgent[] {
+  return found ?? codingAgents(row.capabilities);
+}
+
+function slotText(row: MachineRow, translate: Translator): string {
+  return row.activeAttemptCount === 0
+    ? translate("machines.row.free" as never)
+    : translate("machines.row.running" as never, {
+      running: row.activeAttemptCount,
+      slots: row.slots,
+    });
+}
+
 export function machineLine(
   row: MachineRow,
   translate: Translator,
@@ -32,18 +49,13 @@ export function machineLine(
 ): string {
   const reason = machineReason(row);
   if (reason !== null) return reasonText(reason, translate);
-  const agents = (found ?? []).map((agent) =>
+  const agents = shownAgents(row, found).map((agent) =>
     translate(`machines.agent.${agent}` as never)
   );
   return [
     translate(`machines.os.${row.os}` as never),
     ...(agents.length > 0 ? [agents.join(", ")] : []),
-    row.activeAttemptCount === 0
-      ? translate("machines.row.free" as never)
-      : translate("machines.row.running" as never, {
-        running: row.activeAttemptCount,
-        slots: row.slots,
-      }),
+    ...(noAgentsFound(row, found) ? [] : [slotText(row, translate)]),
   ].join(" · ");
 }
 

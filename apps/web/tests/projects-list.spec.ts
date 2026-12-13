@@ -57,6 +57,48 @@ for (
     const section = (page: Page, name: string) =>
       page.locator(`[data-application-id]`).filter({ hasText: name }).first();
 
+    test("Settings counts the repositories that need attention, and says All ready when none do", async ({ page }) => {
+      await projectsFixture(page, WORLD);
+      await page.goto("/settings");
+      const repositories = page.getByRole("link", { name: /^Repositories/ });
+      await expect(repositories).toContainText("1 of 3 needs attention");
+      await still(page, "settings-landing-attention");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await projectsFixture(page, {
+        ...WORLD,
+        repositories: WORLD.repositories!.map((repo) =>
+          repo.activeProfileId === null && repo.archivedAt === null
+            ? {
+              ...repo,
+              activeProfileId: "00000000-0000-4000-8000-000000000997",
+            }
+            : repo
+        ),
+      });
+      await page.reload();
+      await expect(repositories).toContainText("All ready");
+      await expect(repositories).not.toContainText("attention");
+      await still(page, "settings-landing-all-ready");
+    });
+
+    test("the last row of the list clears the bottom bar when scrolled to the end", async ({ page }) => {
+      await open(page);
+      const archived = page.getByText("Show archived", { exact: true });
+      await expect(archived).toBeVisible();
+      await archived.scrollIntoViewIfNeeded();
+      await page.evaluate(() => {
+        for (const element of document.querySelectorAll("*")) {
+          element.scrollTop = element.scrollHeight;
+        }
+      });
+      const bar = page.locator(".bakery-bottom-nav");
+      if (await bar.count() === 0 || !(await bar.isVisible())) return;
+      const barTop = (await bar.boundingBox())!.y;
+      const end = (await archived.boundingBox())!;
+      expect(end.y + end.height).toBeLessThanOrEqual(barTop);
+      await still(page, "repositories-end");
+    });
+
     test("groups repositories under their application, each a row that opens it with its status in words", async ({ page }) => {
       await open(page);
       await expect(

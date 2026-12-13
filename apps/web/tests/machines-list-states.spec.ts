@@ -87,6 +87,7 @@ async function open(
     enrollments?: unknown[];
     /** Answers the workers list itself (for paging): used instead of the fixed list. */
     workersRoute?: (route: Route) => Promise<void> | void;
+    components?: "hang" | "fail";
   } = {},
 ) {
   await mockAuthenticatedSession(page);
@@ -124,6 +125,10 @@ async function open(
   await page.route(
     (url) => /^\/v1\/workers\/[^/]+\/components$/.test(url.pathname),
     (route) => {
+      if (options.components === "hang") return;
+      if (options.components === "fail") {
+        return route.fulfill(json({ title: "x", status: 500 }, 500));
+      }
       const workers = Array.isArray(options.workers) ? options.workers : FLEET;
       return route.fulfill(
         json(
@@ -149,15 +154,63 @@ const rowOf = (page: Page, name: string) =>
   page.locator("[data-machine-id]").filter({ hasText: name }).first();
 
 test.describe("machines list states", () => {
+  for (const components of ["hang", "fail"] as const) {
+    test(
+      `while the components read ${
+        components === "hang" ? "is pending" : "has failed"
+      }, a row shows the agents the machine advertises`,
+      async ({ page }) => {
+        await open(page, {
+          workers: [
+            machine("build-linux-01"),
+            machine("bare-linux-09", { capabilities: ["git"] }),
+          ],
+          components,
+        });
+        const row = rowOf(page, "build-linux-01");
+        await expect(row).toContainText("Linux · Claude Code, Codex · Free");
+        await expect(row).toContainText("Ready");
+        const bare = rowOf(page, "bare-linux-09");
+        await expect(bare).toContainText("Linux · Free");
+        await expect(bare).not.toContainText("No coding agents found");
+        await expect(page.locator("[data-agents-found=none]")).toHaveCount(0);
+      },
+    );
+  }
+
+  test("an old Settings machines link opens Machines, with Machines selected", async ({ page }) => {
+    await open(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/settings/machines");
+    await expect(page).toHaveURL(/\/machines$/);
+    await expect(page.getByTestId("machines-page")).toBeVisible();
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(crumbs).not.toContainText("Settings");
+    await expect(crumbs).toContainText("Machines");
+    await expect(
+      page.locator(".bakery-sidebar").getByRole("link", {
+        name: "Machines",
+        exact: true,
+      }),
+    ).toHaveAttribute("aria-current", "page");
+    await still(page, "machines-from-settings-link");
+  });
+
   test(
     "a machine with no coding agent found says so and links to Checks and software",
     async ({ page }) => {
       await open(page, {
-        workers: [machine("bare-linux-09", { capabilities: ["git", "model"] })],
+        workers: [
+          machine("build-linux-01"),
+          machine("build-mac-01", { os: "macos", capabilities: ["claude"] }),
+          machine("bare-linux-09", { capabilities: ["git", "model"] }),
+        ],
       });
       const row = rowOf(page, "bare-linux-09");
       await expect(row).toContainText("No coding agents found");
-      await expect(row).toContainText("Linux · Free");
+      await expect(row).toContainText("Linux");
+      await expect(row).not.toContainText("Free");
+      await still(page, "machines-list-no-agents");
       await expect(row).toContainText("Checks and software");
       await expect(row).toHaveAttribute(
         "href",
