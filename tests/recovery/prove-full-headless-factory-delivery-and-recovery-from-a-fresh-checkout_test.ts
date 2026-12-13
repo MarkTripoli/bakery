@@ -175,11 +175,11 @@ test("a broken release with the API down is rolled back by the independent launc
       ),
     ];
     try {
-      let health: ReturnType<typeof startPointerHealth> | undefined;
+      let health: Awaited<ReturnType<typeof startPointerHealth>> | undefined;
       await withLauncherSandbox(
         { healthUrl: "http://127.0.0.1:9/health/ready" },
         async (sandbox) => {
-          health = startPointerHealth(sandbox.target, new Set([SHA_BAD]));
+          health = await startPointerHealth(sandbox.target, new Set([SHA_BAD]));
           await deployGoodThenBad(database, world, sandbox.target);
           const env = { BAKERY_RECOVERY_HEALTH_URL: health.url };
           const before = await effectRows(database, effects);
@@ -288,11 +288,11 @@ test("a rollback whose API start fails still verifies and keeps a record, and re
       taskId: loop.taskId,
     } satisfies Ledger & { runId: string; taskId: string };
     try {
-      let health: ReturnType<typeof startPointerHealth> | undefined;
+      let health: Awaited<ReturnType<typeof startPointerHealth>> | undefined;
       await withLauncherSandbox(
         { healthUrl: "http://127.0.0.1:9/health/ready", runtimeExit: 1 },
         async (sandbox) => {
-          health = startPointerHealth(sandbox.target, new Set([SHA_BAD]));
+          health = await startPointerHealth(sandbox.target, new Set([SHA_BAD]));
           await deployGoodThenBad(database, world, sandbox.target);
           const recovered = await sandbox.run(
             ["rollback", "--environment", "staging", "--confirm", SHA_GOOD],
@@ -352,7 +352,7 @@ test("a restore through the launcher is verified only while the restore fence ho
     );
     const setName = "20261122T000000Z-recovery-launcher";
     try {
-      let health: ReturnType<typeof startPointerHealth> | undefined;
+      let health: Awaited<ReturnType<typeof startPointerHealth>> | undefined;
       const fence = `node --experimental-transform-types --no-warnings ${
         JSON.stringify(join(REPO, "tests/helpers/recovery-launcher-fence.ts"))
       } ${JSON.stringify(adminDatabaseUrl())} ${setName} > /dev/null`;
@@ -363,7 +363,7 @@ test("a restore through the launcher is verified only while the restore fence ho
           restoreScript: `${fence}\necho RESTORE_COMPLETED_HELD`,
         },
         async (sandbox) => {
-          health = startPointerHealth(sandbox.target, new Set());
+          health = await startPointerHealth(sandbox.target, new Set());
           await writeFile(
             join(sandbox.target, "current.json"),
             JSON.stringify({

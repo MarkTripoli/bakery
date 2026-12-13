@@ -1,3 +1,7 @@
+import { createServer } from "node:net";
+import type { AddressInfo } from "node:net";
+import { serveFetch } from "../fetch-server.ts";
+
 /** Unpadded base64url, as JWS segments use. */
 function encodeBase64Url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(
@@ -98,8 +102,8 @@ export async function startOidcIssuer(
     return parts.join(".");
   };
 
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port, onListen() {} },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1", port },
     async (request) => {
       const url = new URL(request.url);
       const json = (value: unknown) =>
@@ -199,10 +203,13 @@ export async function startOidcIssuer(
   } as OidcIssuer;
 }
 
-/** Reserves an ephemeral localhost port by binding and releasing it. */
-export function reservePort(): number {
-  const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-  const port = (listener.addr as Deno.NetAddr).port;
-  listener.close();
-  return port;
+export function reservePort(): Promise<number> {
+  const listener = createServer();
+  return new Promise((resolve, reject) => {
+    listener.once("error", reject);
+    listener.listen(0, "127.0.0.1", () => {
+      const { port } = listener.address() as AddressInfo;
+      listener.close(() => resolve(port));
+    });
+  });
 }
