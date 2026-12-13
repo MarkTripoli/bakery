@@ -3237,6 +3237,7 @@ async function stubSidePanel(page: Page) {
       "**/v1/questions*",
       "**/v1/coordination-plans*",
       "**/v1/runs?*",
+      `**/v1/tasks/${id}/runs*`,
     ]
   ) await page.route(pattern, empty);
   await page.route(
