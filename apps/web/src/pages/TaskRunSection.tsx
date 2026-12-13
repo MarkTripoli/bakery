@@ -618,9 +618,10 @@ export function TaskRunSection(
     () => setOutputStepId(runningStepId),
     [runningStepId],
   );
+  const runPaused = run.data?.status === "paused";
   const nowLine = useMemo(
     () =>
-      runningSource
+      runningSource && !runPaused
         ? (
           <SessionRunNow
             source={runningSource}
@@ -629,7 +630,7 @@ export function TaskRunSection(
           />
         )
         : null,
-    [runningSource, otherRunning, runningStepName, selectRunning],
+    [runningSource, runPaused, otherRunning, runningStepName, selectRunning],
   );
   const nowLinePublished = usePublishNowLine(nowLine);
   const usageAuthority = `${authority}:${selectedStepId}`;
@@ -1226,6 +1227,7 @@ export function TaskRunSection(
               fixesSetup,
               saidAbove: saidUnderHeading,
               stopSaysNothing: timeStop !== null,
+              runPaused: run.data.status === "paused",
             },
           ).map(withPhaseTitle).map(withReview).map(withSeatMemory).map(
             withChildRun,
