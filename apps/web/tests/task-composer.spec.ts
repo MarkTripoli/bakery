@@ -930,7 +930,9 @@ test("the agent and the machine chosen on the form are sent with the run", async
     .toBeDisabled();
   const machine = page.getByRole("combobox", { name: "Machine" });
   await expect(machine).toBeVisible();
-  await expect(page.getByText("Plan first, workflow")).toBeVisible();
+  await expect(page.locator(".ui-task-composer__summary")).toHaveText(
+    "Plan first, workflow",
+  );
   await expect(machine).toHaveValue("");
   await page.mouse.move(5, 5);
   await still(page, "task-composer-agent-and-machine-default");

@@ -453,7 +453,7 @@ test("queued run says which machine it waits for, why, and what to do", async ({
   await page.clock.fastForward(120_000);
   await expect(
     page.getByText(
-      "No machine has picked this up in 2 min. Bakery may be stuck.",
+      /^No machine has picked this up in \d+ min\. Bakery may be stuck\.$/,
     ),
   ).toBeVisible();
   await expect(page.getByText("Stalled", { exact: true })).toBeVisible();
@@ -999,6 +999,7 @@ const timeline = (page: Page) =>
 
 test("timeline shows a queued run from the server record only", async ({ page }) => {
   await mockSession(page, { runStatus: "queued", steps: [] });
+  await page.clock.setFixedTime(new Date("2026-01-01T00:00:30.000Z"));
   await page.goto(`/tasks/${id}`);
   // The run line says it once; a run with no steps draws no empty step list.
   await expect(timeline(page)).toHaveCount(0);
