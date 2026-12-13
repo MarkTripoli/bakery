@@ -794,10 +794,12 @@ test("controls are capability gated, keyboard operable, and offline safe", async
   expect(posts).toBe(0);
   await context.setOffline(false);
   await expect(resume).toBeEnabled();
+  await still(page, "run-controls-before-request");
   await resume.focus();
   await resume.press("Enter");
   await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request admitted.");
+  await still(page, "run-controls-after-request");
   expect(posts).toBe(1);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
     "Current run: Running",
