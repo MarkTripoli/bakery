@@ -15,7 +15,7 @@ import {
 } from "./machine-accounts.ts";
 import type { AccountActions } from "./machine-account-actions.ts";
 import type { AgentSignIn } from "./CodingAgents.tsx";
-import { formatMachineDate } from "./machine-state.ts";
+import { formatMachineDate, machineLastSeen } from "./machine-state.ts";
 import { AccountMenu } from "./AccountMenu.tsx";
 import { MachineEveryone } from "./MachineEveryone.tsx";
 import { MachineLoading } from "./MachineLoading.tsx";
@@ -56,6 +56,22 @@ export function MachineAccounts(
     translate(key as MessageKey, values);
   const time = (value: string | null) =>
     formatMachineDate(value, locale, timeZone, say("machines.never"));
+  const foundText = (line: AccountLine) =>
+    line.status === "hostLogin" && line.row.detected !== null
+      ? say("machines.accounts.found", {
+        time: machineLastSeen(
+          line.row.detected.observedAt,
+          locale,
+          timeZone,
+          Date.now(),
+        ).label,
+      })
+      : null;
+  const checkedText = (line: AccountLine) =>
+    foundText(line) ??
+      (line.checkedAt === null
+        ? say("machines.accounts.neverChecked")
+        : time(line.checkedAt));
 
   const inPanel = (children: ReactNode, testId?: string) => (
     <MachinePanel title={say("machines.tabs.accounts")} testId={testId}>
@@ -109,8 +125,14 @@ export function MachineAccounts(
   const chosenAccount =
     lines.find((line) => line.agent === chosen?.agent && line.isDefault)
       ?.account?.displayIdentity ?? "";
+  const pendingStep = (line: AccountLine) =>
+    (line.isDefault || line.account === null) &&
+      signIn.pending?.agent === line.agent
+      ? signIn.pending.step
+      : null;
   const statusOf = (line: AccountLine): AccountStatus =>
-    actions.checkingId !== null && actions.checkingId === line.row.binding?.id
+    pendingStep(line) !== null ? "signingIn" : actions.checkingId !== null &&
+        actions.checkingId === line.row.binding?.id
       ? "checking"
       : line.status;
   const badge = (line: AccountLine) => (
@@ -164,32 +186,55 @@ export function MachineAccounts(
     [line.account?.plan, defaultTag(line)].filter((part) => Boolean(part))
       .join(" · ");
   const accountText = (line: AccountLine) =>
-    line.account === null
-      ? say("machines.accounts.waits", { agent: nameOf(line) })
-      : line.account.displayIdentity;
+    pendingStep(line) ??
+      (line.account !== null
+        ? line.account.displayIdentity
+        : line.status === "hostLogin"
+        ? say("machines.accounts.hostLogin", {
+          agent: nameOf(line),
+          machine: machineName,
+        })
+        : say("machines.accounts.waits", { agent: nameOf(line) }));
+  const signInLabel = (line: AccountLine) =>
+    line.status === "signedOut"
+      ? "machines.agents.signInAgain"
+      : line.status === "hostLogin"
+      ? "machines.accounts.useOwnSignIn"
+      : "machines.agents.signIn";
   const action = (line: AccountLine) =>
-    canSignIn && !offline && line.canSignIn
+    pendingStep(line) !== null
+      ? (
+        <UI.Inline gap="compact">
+          <UI.Button variant="secondary" onClick={signIn.resume}>
+            {say("machines.accounts.showSignIn")}
+          </UI.Button>
+          <UI.Button
+            variant="quiet"
+            data-agent-signin-cancel={line.agent}
+            onClick={signIn.cancel}
+          >
+            {say("machines.signIn.cancel")}
+          </UI.Button>
+        </UI.Inline>
+      )
+      : canSignIn && !offline && line.canSignIn
       ? (
         <UI.Button
           variant="primary"
           data-agent-signin={line.agent}
           onClick={() => signIn.signIn(line.row)}
         >
-          {say(
-            line.status === "signedOut"
-              ? "machines.agents.signInAgain"
-              : "machines.agents.signIn",
-          )}
+          {say(signInLabel(line))}
         </UI.Button>
       )
       : null;
 
-  const actionCell = (line: AccountLine) => {
+  const actionCell = (line: AccountLine, atEnd = false) => {
     const button = action(line);
     const more = menu(line);
     if (button === null && more === null) return null;
     return (
-      <UI.Inline gap="compact">
+      <UI.Inline gap="compact" variant={atEnd ? "end" : undefined}>
         {button}
         {more}
       </UI.Inline>
@@ -197,6 +242,7 @@ export function MachineAccounts(
   };
 
   const everyone = isAdmin && view === "everyone";
+  const anySigningIn = lines.some((line) => pendingStep(line) !== null);
   return (
     <MachinePanel
       title={say("machines.tabs.accounts")}
@@ -294,14 +340,17 @@ export function MachineAccounts(
                   title={nameOf(line)}
                   status={badge(line)}
                 >
-                  {line.account === null
+                  {line.account === null && line.status !== "hostLogin" &&
+                      pendingStep(line) === null
                     ? null
                     : <UI.Text variant="caption">{accountText(line)}</UI.Text>}
                   {accountDetail(line) === ""
                     ? null
                     : <UI.Text variant="caption">{accountDetail(line)}
                     </UI.Text>}
-                  {line.checkedAt
+                  {foundText(line) !== null
+                    ? <UI.Text variant="caption">{foundText(line)}</UI.Text>
+                    : line.checkedAt
                     ? (
                       <UI.Text variant="caption">
                         {say("machines.accounts.checked", {
@@ -334,7 +383,7 @@ export function MachineAccounts(
             columns={[
               {
                 id: "agent",
-                width: "20%",
+                width: anySigningIn ? "14%" : "16%",
                 header: say("machines.accounts.col.agent"),
                 cell: (line) => (
                   <UI.Text variant="strong">{nameOf(line)}</UI.Text>
@@ -360,25 +409,22 @@ export function MachineAccounts(
               },
               {
                 id: "status",
-                width: "16%",
+                width: anySigningIn ? "18%" : "22%",
                 header: say("machines.accounts.col.status"),
                 cell: badge,
               },
               {
                 id: "checked",
-                width: "18%",
+                width: anySigningIn ? "14%" : "16%",
                 header: say("machines.accounts.col.checked"),
-                cell: (line) =>
-                  line.checkedAt === null
-                    ? say("machines.accounts.neverChecked")
-                    : time(line.checkedAt),
+                cell: checkedText,
               },
               {
                 id: "action",
-                width: "16%",
+                width: anySigningIn ? "28%" : "16%",
                 align: "end" as const,
                 header: say("machines.accounts.col.action"),
-                cell: actionCell,
+                cell: (line) => actionCell(line, true),
               },
             ]}
           />

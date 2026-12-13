@@ -202,6 +202,12 @@ export function usePrimaryDestinations(
         "/library",
         "library",
       ),
+      link(
+        "machines",
+        translate("shell.navigation.machines"),
+        "/machines",
+        "server",
+      ),
       ...pluginItems,
     ],
     secondary: [settings],
@@ -211,12 +217,6 @@ export function usePrimaryDestinations(
         translate("shell.navigation.projects"),
         "/projects",
         "repository",
-      ),
-      link(
-        "machines",
-        translate("shell.navigation.machines"),
-        "/machines",
-        "server",
       ),
       link(
         "organization-settings",

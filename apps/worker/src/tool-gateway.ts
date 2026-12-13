@@ -33,7 +33,19 @@ import type { JobAssignment } from "./types.ts";
  */
 
 export const TOOL_GATEWAY_SERVER_NAME = "bakery";
-const PROTOCOL_VERSION = "2026-07-28";
+const SUPPORTED_PROTOCOL_VERSIONS = [
+  "2025-11-25",
+  "2025-06-18",
+  "2025-03-26",
+] as const;
+
+function negotiatedProtocolVersion(params: unknown): string {
+  const asked = params !== null && typeof params === "object"
+    ? (params as { protocolVersion?: unknown }).protocolVersion
+    : undefined;
+  return SUPPORTED_PROTOCOL_VERSIONS.find((version) => version === asked) ??
+    SUPPORTED_PROTOCOL_VERSIONS[0];
+}
 const MAX_BODY_BYTES = 1024 * 1024;
 
 export const GatewayToolSchema = z.object({
@@ -139,7 +151,7 @@ export async function answerGatewayMessage(
   switch (message.method) {
     case "initialize":
       return reply({
-        protocolVersion: PROTOCOL_VERSION,
+        protocolVersion: negotiatedProtocolVersion(message.params),
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: TOOL_GATEWAY_SERVER_NAME, version: "1" },
       });

@@ -51,6 +51,10 @@ import {
 } from "@bakery/persistence/model-key-coverage";
 import { claimableRunStepSql, requiresModel } from "@bakery/persistence/claims";
 import { connectivityState } from "@bakery/persistence/machine-readiness";
+import {
+  workflowPresetById,
+  type WorkflowPresetDefinition,
+} from "@bakery/contracts/workflow-presets";
 
 const RUN_ORDERING = "createdAt:desc,id:desc";
 const RUN_STEP_ORDERING = "position:asc,iteration:asc,id:asc";
@@ -74,6 +78,27 @@ async function readWorkflowName(
     [organizationId, runId],
   )).rows[0];
   return row === undefined ? {} : { workflowName: row.name };
+}
+
+export async function readRunPresetId(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  workflowVersionId: string | null,
+): Promise<WorkflowPresetDefinition["id"] | undefined> {
+  if (workflowVersionId === null) return undefined;
+  const result = await transaction.query<{ catalogKey: string | null }>(
+    `select definition.origin_catalog_key as "catalogKey"
+       from bakery.workflow_versions version
+       join bakery.workflow_definitions definition
+         on definition.organization_id = version.organization_id
+        and definition.id = version.workflow_id
+      where version.organization_id = $1
+        and version.id = $2
+        and definition.origin_kind = 'catalog'`,
+    [organizationId, workflowVersionId],
+  );
+  const catalogKey = result.rows[0]?.catalogKey;
+  return catalogKey ? workflowPresetById(catalogKey)?.id : undefined;
 }
 
 export async function readRunPlacementReason(
@@ -672,6 +697,11 @@ export function createRunQueryHandlers(secret: string) {
         organizationId,
         run.id,
       );
+      const presetId = await readRunPresetId(
+        transaction,
+        organizationId,
+        run.workflow_version_id,
+      );
       return {
         ...toRun(
           run,
@@ -682,6 +712,7 @@ export function createRunQueryHandlers(secret: string) {
           }),
         ),
         ...(placementReason ? { placementReason } : {}),
+        ...(presetId ? { presetId } : {}),
         ...await readRunBlocking(transaction, organizationId, run),
         waitingOnModel: (await readRunsWaitingOnModel(
           transaction,

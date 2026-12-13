@@ -16,6 +16,7 @@ import {
   CONNECTED_CLIENTS_PATH,
   REVOKE_CLIENT_PATH,
 } from "./app/auth-paths.ts";
+import { machinesPathOf } from "./app/machines-path.ts";
 import {
   ProtectedRouteError,
   requireSession,
@@ -1284,6 +1285,18 @@ export const routeCoverage = [
   {
     id: "clients-redirect",
     path: "/settings/clients",
+    classification: "production",
+    states: ["redirect"],
+  },
+  {
+    id: "settings-machines-redirect",
+    path: "/settings/machines",
+    classification: "production",
+    states: ["redirect"],
+  },
+  {
+    id: "settings-machines-redirect-deep",
+    path: "/settings/machines/$",
     classification: "production",
     states: ["redirect"],
   },
@@ -3187,6 +3200,35 @@ const clientsRedirectRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+function redirectSettingsMachines(
+  context: { session: Parameters<typeof requireSession>[0] },
+  location: Parameters<typeof requireSession>[1] & {
+    pathname: string;
+    searchStr: string;
+  },
+): never {
+  requireSession(context.session, location);
+  throw redirect({
+    href: machinesPathOf(location.pathname, location.searchStr),
+  });
+}
+
+const settingsMachinesRedirectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/machines",
+  beforeLoad: ({ context, location }) =>
+    redirectSettingsMachines(context, location),
+  errorComponent: ProtectedRouteError,
+});
+
+const settingsMachinesDeepRedirectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/machines/$",
+  beforeLoad: ({ context, location }) =>
+    redirectSettingsMachines(context, location),
+  errorComponent: ProtectedRouteError,
+});
+
 function redirectIssuesToTasks(
   context: { session: Parameters<typeof requireSession>[0] },
   location: Parameters<typeof requireSession>[1] & {
@@ -3684,6 +3726,8 @@ const routeTree = rootRoute.addChildren([
   passkeyAddRoute,
   reauthRoute,
   clientsRedirectRoute,
+  settingsMachinesRedirectRoute,
+  settingsMachinesDeepRedirectRoute,
   notificationsRoute,
   clientsRoute,
   revokeClientRoute,

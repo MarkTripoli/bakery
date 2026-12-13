@@ -12,7 +12,10 @@ import {
 import { useBakeryApi } from "../api/context.tsx";
 import { leaveDeadEnd } from "../app/dead-end.ts";
 import { formatWait } from "../app/retry-wait.ts";
-import { invitationPreviewQueryOptions } from "../api/query.ts";
+import {
+  installationPublicAddressQueryOptions,
+  invitationPreviewQueryOptions,
+} from "../api/query.ts";
 import {
   focusFirstInvalidField,
   looksLikeEmail,
@@ -97,13 +100,13 @@ function failureMessage(
       };
     case "NETWORK":
       return {
-        key: "auth.signIn.offlineNotice",
+        key: "auth.signIn.unreachable",
         tone: "warning",
         waitSeconds: null,
       };
     default:
       return {
-        key: "auth.signIn.unreachable",
+        key: "auth.signIn.tryAgainLater",
         tone: "warning",
         waitSeconds: null,
       };
@@ -263,8 +266,13 @@ export function SignInPage(
   const navigateForAuthStatus = async (
     status: AuthContinuationStatus,
     signal: AbortSignal,
+    keepFailure = false,
   ): Promise<void> => {
     if (signal.aborted) return;
+    if (status === "anonymous" && keepFailure) {
+      setPassword("");
+      return;
+    }
     // Reconciliation can discover any auth status after the provider response
     // was indeterminate. Preserve the invitation before handing off to the
     // status-specific route, without retaining the submitted credentials.
@@ -302,6 +310,10 @@ export function SignInPage(
     ...invitationPreviewQueryOptions(api, invitation ?? ""),
     enabled: invitation !== null,
   });
+  const publicAddress = useQuery({
+    ...installationPublicAddressQueryOptions(api),
+    enabled: failureCode === "CROSS_ORIGIN_BLOCKED",
+  });
   const invited = invitation === null ? null : preview.data ?? null;
   const invitedEmail = invited?.email ?? null;
   const invitationSignIn = useInvitationSignInProps({
@@ -312,6 +324,7 @@ export function SignInPage(
   const continueWithSession = async (
     result: SessionContinuationResult,
     signal: AbortSignal,
+    keepFailure = false,
   ): Promise<void> => {
     if (signal.aborted) return;
     if (result.freshness !== "fresh") {
@@ -324,7 +337,7 @@ export function SignInPage(
       return;
     }
     if (snapshot.status !== "authenticated") {
-      await navigateForAuthStatus(snapshot.status, signal);
+      await navigateForAuthStatus(snapshot.status, signal, keepFailure);
       return;
     }
     if (invitation) {
@@ -456,23 +469,20 @@ export function SignInPage(
           );
           return;
         }
-        // An outcome we cannot tell (no answer, no server) is reconciled below
-        // before anything is said; the message waits under the form in case
-        // the person is still signed out afterwards.
-        if (code === "NETWORK" || code === "UNAVAILABLE") setFailureCode(code);
+        setFailureCode(code === "NETWORK" ? "NETWORK" : "UNAVAILABLE");
 
         setPassword("");
         try {
           const reconciled = await session.refreshForContinuation(signal);
           if (signal.aborted) return;
-          await continueWithSession(reconciled, signal);
+          await continueWithSession(reconciled, signal, true);
         } catch (reconciliationError) {
           if (signal.aborted) return;
           const status = authContinuationStatusForCode(
             authProblemCode(reconciliationError),
           );
           if (status !== null) {
-            await navigateForAuthStatus(status, signal);
+            await navigateForAuthStatus(status, signal, true);
             return;
           }
           setPostAuthenticationFailure(true);
@@ -538,14 +548,32 @@ export function SignInPage(
     );
   }
 
-  const failureText = failureMessage(failureCode, retryAfterSeconds) ??
-    (offline
-      ? {
-        key: "auth.signIn.offlineNotice" as const,
-        tone: "warning" as const,
-        waitSeconds: null,
-      }
-      : null);
+  const refusedAddressLink = failureCode === "CROSS_ORIGIN_BLOCKED" &&
+      publicAddress.data !== undefined
+    ? {
+      text: publicAddress.data.address,
+      href: new URL(
+        window.location.pathname + window.location.search,
+        publicAddress.data.address,
+      ).href,
+    }
+    : undefined;
+  const failureText = refusedAddressLink !== undefined
+    ? {
+      key: "auth.signIn.crossOriginAddress" as const,
+      tone: "error" as const,
+      waitSeconds: null,
+    }
+    : failureCode === "CROSS_ORIGIN_BLOCKED" && publicAddress.isPending
+    ? null
+    : failureMessage(failureCode, retryAfterSeconds) ??
+      (offline
+        ? {
+          key: "auth.signIn.offlineNotice" as const,
+          tone: "warning" as const,
+          waitSeconds: null,
+        }
+        : null);
   const passkeyFailureKey = passkeyFailure === null
     ? null
     : passkeyFailure === "unsupported"
@@ -599,6 +627,9 @@ export function SignInPage(
         ? undefined
         : { wait: formatWait(failureText.waitSeconds, locale) }}
       failureTone={failureText?.tone ?? "error"}
+      {...(refusedAddressLink === undefined
+        ? {}
+        : { failureLink: refusedAddressLink })}
       focusRecoveryHeading
       onForgotPassword={onForgotPassword}
       returnKept={peekReturnTo() !== null}

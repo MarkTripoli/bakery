@@ -96,6 +96,11 @@ export const repositoryBody = (repo: Repo) => ({
   defaultBranch: repo.defaultBranch,
   activeProfileId: repo.activeProfileId,
   archivedAt: repo.archivedAt,
+  standing: repo.archivedAt !== null
+    ? "archived"
+    : repo.activeProfileId === null
+    ? "not_set_up"
+    : "ready",
   createdAt: STAMP,
   updatedAt: STAMP,
   version: 1,

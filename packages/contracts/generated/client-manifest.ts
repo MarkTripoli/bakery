@@ -5022,6 +5022,24 @@ export const clientManifest = {
     {
       "group": "Access",
       "method": "GET",
+      "path": "/v1/installation/public-address",
+      "action": "installation.publicAddress",
+      "access": "Public",
+      "permission": null,
+      "input": "Empty",
+      "output": "InstallationPublicAddress",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "INTERNAL"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Access",
+      "method": "GET",
       "path": "/v1/installation/capabilities",
       "action": "installation.capabilities",
       "access": "Public",
@@ -18365,7 +18383,7 @@ export const clientManifest = {
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "artifactType": {
-          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, video, patch, attachment, bakery-decisions for a run's decisions ledger, or other); omit to return every type the caller can see.",
+          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, attachment, or other); omit to return every type the caller can see.",
           "type": "string",
           "enum": [
             "research",
@@ -18375,10 +18393,8 @@ export const clientManifest = {
             "review",
             "log",
             "image",
-            "video",
             "patch",
             "attachment",
-            "bakery-decisions",
             "other"
           ]
         },
@@ -23269,6 +23285,7 @@ export const clientManifest = {
             "profile.get",
             "profile.update",
             "installation.status",
+            "installation.publicAddress",
             "installation.capabilities",
             "installationSettings.get",
             "installationSettings.update",
@@ -45507,7 +45524,6 @@ export const clientManifest = {
                   "video",
                   "patch",
                   "attachment",
-                  "bakery-decisions",
                   "other"
                 ],
                 "description": "Classification of artifact content."
@@ -47667,10 +47683,19 @@ export const clientManifest = {
                   "no_permitted_account"
                 ]
               },
-              "workflowName": {
-                "description": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
+              "presetId": {
+                "description": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
                 "type": "string",
-                "maxLength": 65536
+                "enum": [
+                  "fixed-coding",
+                  "fixed-coding-reviewed",
+                  "deliver-oneshot",
+                  "deliver-lean",
+                  "deliver-full",
+                  "deliver-prd",
+                  "content-factory",
+                  "video-factory"
+                ]
               }
             },
             "required": [
@@ -48152,7 +48177,7 @@ export const clientManifest = {
                         "description": "JSON object value."
                       }
                     ],
-                    "description": "Failure details associated with the record."
+                    "description": "Why a failed step failed; null otherwise. A worker fault carries code, detail and, when the worker classified the failure, failureKind (skill_cache or skill_cache_integrity); engine, child-run and budget failures carry code and message instead."
                   },
                   {
                     "type": "null",
@@ -57596,6 +57621,7 @@ export const clientManifest = {
                   "profile.get",
                   "profile.update",
                   "installation.status",
+                  "installation.publicAddress",
                   "installation.capabilities",
                   "installationSettings.get",
                   "installationSettings.update",
@@ -66475,7 +66501,6 @@ export const clientManifest = {
             "video",
             "patch",
             "attachment",
-            "bakery-decisions",
             "other"
           ],
           "description": "Classification of artifact content."
@@ -67871,7 +67896,7 @@ export const clientManifest = {
                   "description": "JSON object value."
                 }
               ],
-              "description": "Failure details associated with the record."
+              "description": "Why a failed step failed; null otherwise. A worker fault carries code, detail and, when the worker classified the failure, failureKind (skill_cache or skill_cache_integrity); engine, child-run and budget failures carry code and message instead."
             },
             {
               "type": "null",
@@ -72356,10 +72381,19 @@ export const clientManifest = {
             "no_permitted_account"
           ]
         },
-        "workflowName": {
-          "description": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses.",
+        "presetId": {
+          "description": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
           "type": "string",
-          "maxLength": 65536
+          "enum": [
+            "fixed-coding",
+            "fixed-coding-reviewed",
+            "deliver-oneshot",
+            "deliver-lean",
+            "deliver-full",
+            "deliver-prd",
+            "content-factory",
+            "video-factory"
+          ]
         }
       },
       "required": [
@@ -85875,6 +85909,7 @@ export const clientManifest = {
             "profile.get",
             "profile.update",
             "installation.status",
+            "installation.publicAddress",
             "installation.capabilities",
             "installationSettings.get",
             "installationSettings.update",
@@ -94775,6 +94810,22 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Whether a first installation administrator already exists, whether a restore holds the installation, whether an update has paused work, and which release this server runs; carries no identity."
+    },
+    "InstallationPublicAddress": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The configured public origin of this installation, such as https://bakery.example, with no path; the only address browsers may sign in from."
+        }
+      },
+      "required": [
+        "address"
+      ],
+      "additionalProperties": false,
+      "description": "The one public address this installation is set up to accept sign-in at, so a sign-in page opened at another address can send the person there; carries nothing else."
     },
     "BrowserSessionList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

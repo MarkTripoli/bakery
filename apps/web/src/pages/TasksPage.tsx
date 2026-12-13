@@ -518,12 +518,13 @@ function TaskLiveReads(
       <TaskRunSection
         key={runId}
         content={isContentTask(task)}
-        startRun={(onCancel) => (
+        startRun={(onCancel, restart) => (
           <TaskStartRun
-            key={task.id}
+            key={restart === undefined ? task.id : `${task.id}:restart`}
             task={task}
             previousRun
             onCancel={onCancel}
+            {...(restart === undefined ? {} : { restart })}
           />
         )}
         startFresh={task.repositoryId === null ? undefined : {

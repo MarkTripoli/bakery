@@ -53,7 +53,6 @@ export function WorkflowPlan(
     taskId,
     runId,
     document,
-    labelled,
     online,
     planSignoff,
     workflowName,
@@ -62,7 +61,6 @@ export function WorkflowPlan(
     taskId: string;
     runId: string;
     document: Readonly<{ artifactId: string; versionId: string }>;
-    labelled: boolean;
     online: boolean;
     planSignoff: "needed" | "approved" | undefined;
     workflowName: string | undefined;
@@ -142,9 +140,6 @@ export function WorkflowPlan(
       data-status={status ?? undefined}
     >
       <UI.PlanRevisionSummary
-        title={labelled
-          ? t("tasks.conversation.workflowPlan.label")
-          : t("tasks.conversation.plan.heading")}
         revision={
           <>
             {`${source} · `}

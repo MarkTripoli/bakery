@@ -76,6 +76,119 @@ test("the server's INVALID_EMAIL shows the same field error and keeps the passwo
   await expect(page.getByTestId("sign-in-failure")).toHaveCount(0);
 });
 
+const REFUSED_ORIGIN = { code: "INVALID_ORIGIN", message: "Invalid origin" };
+
+async function submitSignIn(page: import("@playwright/test").Page) {
+  await page.getByLabel("Email").fill("a@b.co");
+  await page.getByLabel("Password", { exact: true }).fill("a-long-password-1");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+async function refuseSignIn(page: import("@playwright/test").Page) {
+  await page.route("**/api/auth/sign-in/email", (route) =>
+    route.fulfill({
+      status: 403,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(REFUSED_ORIGIN),
+    }));
+}
+
+test("a refused address names the address that accepts sign-in and links to it on the same path", async ({ page }) => {
+  await anonymous(page);
+  await refuseSignIn(page);
+  await page.route(
+    "**/v1/installation/public-address",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address: "https://bakery.example.test" }),
+      }),
+  );
+  await page.goto("/sign-in");
+  await submitSignIn(page);
+  const failure = page.getByTestId("sign-in-failure");
+  await expect(failure).toHaveText(
+    "Bakery only accepts sign-in at https://bakery.example.test. Open https://bakery.example.test and sign in there.",
+  );
+  const links = failure.getByRole("link", {
+    name: "https://bakery.example.test",
+  });
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).toHaveAttribute(
+    "href",
+    "https://bakery.example.test/sign-in",
+  );
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue(
+    "a-long-password-1",
+  );
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("a refused address says to use the address from the admin when the public address cannot be read", async ({ page }) => {
+  await anonymous(page);
+  await refuseSignIn(page);
+  await page.route(
+    "**/v1/installation/public-address",
+    (route) =>
+      route.fulfill({
+        status: 500,
+        headers: { "content-type": "application/problem+json" },
+        body: JSON.stringify({ code: "INTERNAL", status: 500 }),
+      }),
+  );
+  await page.goto("/sign-in");
+  await submitSignIn(page);
+  await expect(page.getByTestId("sign-in-failure")).toHaveText(
+    "Bakery does not accept sign-in at this address. Open the address your admin gave you, then sign in there.",
+  );
+  await expect(page.getByLabel("Email")).toBeVisible();
+});
+
+for (
+  const [name, answer, message] of [
+    [
+      "an unknown server failure",
+      "unknown",
+      "Bakery could not sign you in just now. Try again in a moment. If it keeps happening, ask your admin.",
+    ],
+    [
+      "no answer from the server",
+      "network",
+      "Bakery could not be reached. Try again.",
+    ],
+  ] as const
+) {
+  test(`${name} on sign-in keeps a plain message under the form`, async ({ page }) => {
+    await anonymous(page);
+    await page.route(
+      "**/api/auth/sign-in/email",
+      (route) =>
+        answer === "network"
+          ? route.abort("connectionrefused")
+          : route.fulfill({
+            status: 502,
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              code: "SOMETHING_UNMAPPED",
+              message: "Bad gateway",
+            }),
+          }),
+    );
+    await page.goto("/sign-in");
+    let sessionReads = 0;
+    await page.route("**/v1/me*", (route) => {
+      sessionReads += 1;
+      return route.fallback();
+    });
+    await submitSignIn(page);
+    await expect.poll(() => sessionReads).toBeGreaterThan(0);
+    await expect(page.getByTestId("sign-in-failure")).toHaveText(message);
+    await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
+    await expect(page).toHaveURL(/\/sign-in$/);
+  });
+}
+
 test("a password over the limit names the limit, keeps the password and focuses it", async ({ page }) => {
   await anonymous(page);
   await page.route("**/api/auth/sign-in/email", (route) =>
@@ -306,7 +419,10 @@ for (
       "This account is locked for now. Try again later, or ask an administrator of your organization.",
     ],
     ["offline", "You are offline. Reconnect, then sign in."],
-    ["unavailable", "Bakery could not be reached. Try again."],
+    [
+      "unavailable",
+      "Bakery could not sign you in just now. Try again in a moment. If it keeps happening, ask your admin.",
+    ],
   ] as const
 ) {
   test(`a failed sign-in (${state}) says one plain thing under the form`, async ({ page }) => {

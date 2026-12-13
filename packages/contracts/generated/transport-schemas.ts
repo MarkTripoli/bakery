@@ -1075,13 +1075,11 @@ const transportSchemas = {
             "review",
             "log",
             "image",
-            "video",
             "patch",
             "attachment",
-            "bakery-decisions",
             "other"
           ],
-          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, video, patch, attachment, bakery-decisions for a run's decisions ledger, or other); omit to return every type the caller can see."
+          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, attachment, or other); omit to return every type the caller can see."
         },
         {
           "name": "cursor",
@@ -20118,7 +20116,7 @@ const transportSchemas = {
       "fieldTypes": {
         "id": "uuid",
         "taskId": "uuid",
-        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|attachment|bakery-decisions|other)",
+        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|attachment|other)",
         "name": "string",
         "currentVersionId": "uuid|null",
         "createdAt": "timestamp",
@@ -24215,7 +24213,7 @@ const transportSchemas = {
         "id": "uuid",
         "taskTitle": "string|null",
         "taskId": "uuid",
-        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|attachment|bakery-decisions|other)",
+        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|attachment|other)",
         "name": "string",
         "currentVersionId": "uuid|null",
         "createdAt": "timestamp",
@@ -24874,7 +24872,7 @@ const transportSchemas = {
         "status": "Current lifecycle status of the record.",
         "input": "Input payload supplied to the record.",
         "output": "Output payload produced by the record.",
-        "error": "Failure details associated with the record.",
+        "error": "Why a failed step failed; null otherwise. A worker fault carries code, detail and, when the worker classified the failure, failureKind (skill_cache or skill_cache_integrity); engine, child-run and budget failures carry code and message instead.",
         "startedAt": "UTC timestamp when processing started.",
         "finishedAt": "UTC timestamp when processing finished.",
         "createdAt": "UTC timestamp when the record was created.",
@@ -26653,7 +26651,7 @@ const transportSchemas = {
         "workflowStop",
         "parentRun",
         "placementReason",
-        "workflowName"
+        "presetId"
       ],
       "fieldTypes": {
         "stage": "enum(plan|implement|review)",
@@ -26696,7 +26694,7 @@ const transportSchemas = {
         "agentWaitMachines": "AgentWaitMachine[]",
         "parentRun": "RunParentRun|null",
         "placementReason": "enum(no_machine_online|no_permitted_account)",
-        "workflowName": "string"
+        "presetId": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
       "nullableFields": [
@@ -26742,7 +26740,7 @@ const transportSchemas = {
         "workflowStop",
         "parentRun",
         "placementReason",
-        "workflowName"
+        "presetId"
       ],
       "computedFields": {
         "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
@@ -26761,9 +26759,10 @@ const transportSchemas = {
         "seatWait": "The team limit a waiting_capacity run waits on, with its maximum and how much is in use now; null otherwise. Served on the run read.",
         "parentRun": "The run whose team seat started this run, read from workflow_runs.parent_step_id through run_steps; null when no seat started it. Served on the run read.",
         "placementReason": "Why a queued job on this run cannot currently be claimed: no connected machine is online, or no online machine has a permitted account for the job. Absent when the run has no queued job or a machine can claim it. Served by runs.get.",
-        "workflowName": "Name of the workflow definition the run's version belongs to, read through workflow_versions. Served on the run read."
+        "presetId": "origin_catalog_key of the workflow definition that owns the run's workflow version, when that definition is a code-owned preset (origin_kind catalog) and the key names a known preset. Served by runs.get."
       },
       "fieldDescriptions": {
+        "presetId": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
         "placementReason": "Why a queued job of this run cannot be claimed now: no machine is online, or no online machine has an account allowed to run it. Absent otherwise. Served by runs.get.",
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
@@ -26803,8 +26802,7 @@ const transportSchemas = {
         "agentWaitReason": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
         "agentWaitAgentKey": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise.",
         "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
-        "parentRun": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses.",
-        "workflowName": "Display name of the workflow the run runs, so a person can recognise it. Served by runs.get; omitted by other run responses."
+        "parentRun": "The run whose team seat started this run as a child; null when no team seat started it. Served by runs.get; omitted by other run responses."
       },
       "fieldBounds": {
         "blockingTasks": {
@@ -31299,6 +31297,18 @@ const transportSchemas = {
         "restoreHeld": "Whether a restore holds the installation right now, so new work is refused until an administrator finishes it; every page can show this before a refused action.",
         "updatePaused": "Whether the launcher has paused work for an update right now, so new work waits and retries on its own until the update finishes; false once the pause is released or its time limit passes.",
         "release": "The release id this server is running, the same value the health check reports as its version; a page that sees it change knows the server was updated or went back."
+      }
+    },
+    "InstallationPublicAddress": {
+      "fields": [
+        "address"
+      ],
+      "fieldTypes": {
+        "address": "string"
+      },
+      "description": "The one public address this installation is set up to accept sign-in at, so a sign-in page opened at another address can send the person there; carries nothing else.",
+      "fieldDescriptions": {
+        "address": "The configured public origin of this installation, such as https://bakery.example, with no path; the only address browsers may sign in from."
       }
     },
     "BrowserSession": {

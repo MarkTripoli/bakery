@@ -53,7 +53,7 @@ export const loginSpecimens: Readonly<Record<string, () => JSX.Element>> = {
     offline: true,
   }),
   unavailable: specimen({
-    failure: "auth.signIn.unreachable",
+    failure: "auth.signIn.tryAgainLater",
     failureTone: "warning",
   }),
 };

@@ -4,6 +4,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { componentsRouteFor } from "./helpers/machine-components.ts";
 
 const LONG_NAME = "build-claude-worker-with-a-long-hostname";
 
@@ -100,7 +101,16 @@ async function machinesFixture(page: Page) {
   );
   await page.route(
     (url) => url.pathname.startsWith("/v1/workers/"),
-    (route) => route.fulfill(json({ items: [], nextCursor: null })),
+    (route) =>
+      route.fulfill(
+        json(
+          componentsRouteFor(
+            WORKERS,
+            new URL(route.request().url()).pathname,
+          ) ??
+            { items: [], nextCursor: null },
+        ),
+      ),
   );
   await page.route(
     (url) => url.pathname === "/v1/worker-enrollments",

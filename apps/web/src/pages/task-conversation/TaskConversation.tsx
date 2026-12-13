@@ -1201,7 +1201,6 @@ export function TaskConversation(
                       taskId={task.id}
                       runId={task.currentRunId}
                       document={planDocument}
-                      labelled={revision != null}
                       online={online}
                       planSignoff={planSignoff}
                       workflowName={taskRun?.workflowName === undefined

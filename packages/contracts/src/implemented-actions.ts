@@ -26,6 +26,7 @@ export const AuthImplementedAction = Object.freeze(
     OrganizationInvitationsCreate: "organizationInvitations.create",
     OrganizationInvitationsCancel: "organizationInvitations.cancel",
     InstallationStatus: "installation.status",
+    InstallationPublicAddress: "installation.publicAddress",
     BrowserSessionsList: "browserSessions.list",
     BrowserSessionsRevoke: "browserSessions.revoke",
     BrowserSessionsRevokeOthers: "browserSessions.revokeOthers",

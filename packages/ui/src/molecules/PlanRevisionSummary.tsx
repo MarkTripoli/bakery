@@ -22,7 +22,7 @@ export type PlanRevisionSummaryProps =
       label: string;
       tone: "warning" | "neutral" | "success" | "destructive";
     };
-    title: ReactNode;
+    title?: ReactNode;
     /** `muted` quiets an obsolete revision's steps. */
     state?: "current" | "muted";
   };
@@ -44,7 +44,7 @@ export function PlanRevisionSummary(
       data-variant="default"
     >
       <header className="ui-plan-revision__header">
-        <h3>{title}</h3>
+        {title === undefined ? null : <h3>{title}</h3>}
         <div className="ui-plan-revision__meta">
           <span>{revision}</span>
           {status === undefined ? null : (

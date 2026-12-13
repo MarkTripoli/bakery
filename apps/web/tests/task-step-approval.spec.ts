@@ -2166,8 +2166,10 @@ test("a plan with no sign-off ahead shows no status badge", async ({ page }) => 
 test("with a chat plan too, the workflow plan leads and the chat plan stays collapsed", async ({ page }) => {
   await workflowPlan(page, fulfilPlan, { chatPlan: true });
   const section = planSection(page);
-  await expect(section.getByRole("heading", { name: "Workflow plan" }))
-    .toBeVisible();
+  await expect(section).toBeVisible();
+  await expect(section.getByRole("heading")).toHaveCount(0);
+  await expect(page.locator('[data-ui-region="plan-card"] summary').first())
+    .toHaveText("Plan");
   const chat = page.locator('[data-ui-region="chat-plan"]');
   await expect(chat).toContainText("Chat plan");
   await expect(chat).not.toHaveAttribute("open");
