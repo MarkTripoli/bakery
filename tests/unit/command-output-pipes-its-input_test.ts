@@ -1,29 +1,45 @@
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { commandOutput } from "../helpers/command-output.ts";
 
-test("commandOutput pipes a string input to the child's stdin", async () => {
-  const result = await commandOutput("cat", { input: "hello\n" });
+function gitBlobId(bytes: Uint8Array): string {
+  return createHash("sha1")
+    .update(`blob ${bytes.length}\0`)
+    .update(bytes)
+    .digest("hex");
+}
+
+async function hashedStdin(input?: Uint8Array | string): Promise<string> {
+  const result = await commandOutput("git", {
+    args: ["hash-object", "--stdin"],
+    ...(input === undefined ? {} : { input }),
+  });
   assertEquals(result.success, true);
-  assertEquals(new TextDecoder().decode(result.stdout), "hello\n");
+  return new TextDecoder().decode(result.stdout).trim();
+}
+
+test("commandOutput pipes a string input to the child's stdin", async () => {
+  assertEquals(
+    await hashedStdin("hello\n"),
+    gitBlobId(new TextEncoder().encode("hello\n")),
+  );
 });
 
 test("commandOutput pipes byte input unchanged", async () => {
   const bytes = new Uint8Array([0, 1, 254, 255]);
-  const result = await commandOutput("cat", { input: bytes });
-  assertEquals([...result.stdout], [...bytes]);
+  assertEquals(await hashedStdin(bytes), gitBlobId(bytes));
 });
 
 test("commandOutput gives the child an empty stdin without input", async () => {
-  const result = await commandOutput("cat");
-  assertEquals(result.success, true);
-  assertEquals(result.stdout.length, 0);
+  assertEquals(await hashedStdin(), gitBlobId(new Uint8Array()));
 });
 
 test("commandOutput reports a child that exits before reading its input", async () => {
-  const result = await commandOutput("sh", {
-    args: ["-c", "exit 3"],
+  const result = await commandOutput("git", {
+    args: ["--no-such-option"],
     input: "x".repeat(1 << 20),
   });
-  assertEquals(result.code, 3);
+  assertEquals(result.success, false);
+  assertEquals(result.code, 129);
 });
