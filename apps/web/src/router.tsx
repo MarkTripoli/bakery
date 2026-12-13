@@ -3,6 +3,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Navigate,
   redirect,
   useLocation,
@@ -1555,6 +1556,12 @@ export const routeCoverage = [
     path: "/__fixtures__/cache-scope",
     classification: "fixture",
     states: ["cache-scope"],
+  },
+  {
+    id: "fixture-components",
+    path: "/__fixtures__/components",
+    classification: "fixture",
+    states: ["default"],
   },
   {
     id: "fixture-work-queue",
@@ -3448,6 +3455,15 @@ const cacheScopeRoute = createRoute({
   component: CacheScopeFixture,
 });
 
+const componentGalleryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/__fixtures__/components",
+  component: lazyRouteComponent(
+    () => import("./fixtures/ComponentGallery.tsx"),
+    "ComponentGallery",
+  ),
+});
+
 const shellStateRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/__fixtures__/shell/$state",
@@ -3585,6 +3601,7 @@ const developmentRoutes = [
   artifactFixtureRoute,
   apiBoundaryRoute,
   cacheScopeRoute,
+  componentGalleryRoute,
   shellStateRoute,
   authStateRoute,
   installationSettingsFixtureRoute,

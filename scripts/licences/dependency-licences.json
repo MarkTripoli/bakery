@@ -1,22 +1,22 @@
 {
   "format": "bakery-dependency-licences/1",
   "lockfileSha256": {
-    "pnpm-lock.yaml": "27261af015b99175bf176b26205605b86a8d28c5e999bdaa5d83f66ea2cf2ad1"
+    "pnpm-lock.yaml": "38bd9233b951123ecaa3536f995dba24e1ad728bebf74aafebfc5e7947d5a84b"
   },
   "summary": {
-    "total": 837,
+    "total": 933,
     "byEcosystem": {
-      "pnpm": 837
+      "pnpm": 933
     },
     "byStatus": {
-      "allowed": 811,
+      "allowed": 907,
       "exception": 0,
       "pendingOwnerDecision": 26,
       "unresolved": 0
     },
     "byEcosystemStatus": {
       "pnpm": {
-        "allowed": 811,
+        "allowed": 907,
         "exception": 0,
         "pendingOwnerDecision": 26,
         "unresolved": 0
@@ -1077,6 +1077,38 @@
       "name": "@eslint/plugin-kit",
       "version": "0.7.3",
       "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@floating-ui/core",
+      "version": "1.8.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@floating-ui/dom",
+      "version": "1.8.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@floating-ui/react-dom",
+      "version": "2.1.9",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@floating-ui/utils",
+      "version": "0.2.12",
+      "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
     },
@@ -2746,6 +2778,462 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "@radix-ui/react-accessible-icon",
+      "version": "1.2.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-accordion",
+      "version": "1.3.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-alert-dialog",
+      "version": "1.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-arrow",
+      "version": "1.1.20",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-aspect-ratio",
+      "version": "1.2.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-avatar",
+      "version": "1.3.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-checkbox",
+      "version": "1.4.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-collapsible",
+      "version": "1.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-collection",
+      "version": "1.2.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-compose-refs",
+      "version": "1.1.7",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-context",
+      "version": "1.3.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-context-menu",
+      "version": "2.4.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-dialog",
+      "version": "1.3.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-direction",
+      "version": "1.2.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-dismissable-layer",
+      "version": "1.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-dropdown-menu",
+      "version": "2.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-focus-guards",
+      "version": "1.2.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-focus-scope",
+      "version": "1.3.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-form",
+      "version": "0.3.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-hover-card",
+      "version": "1.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-id",
+      "version": "1.1.6",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-label",
+      "version": "2.1.20",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-menu",
+      "version": "2.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-menubar",
+      "version": "1.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-navigation-menu",
+      "version": "1.4.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-one-time-password-field",
+      "version": "0.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-password-toggle-field",
+      "version": "0.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-popover",
+      "version": "1.3.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-popper",
+      "version": "1.4.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-portal",
+      "version": "1.2.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-presence",
+      "version": "1.1.13",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-primitive",
+      "version": "2.2.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-progress",
+      "version": "1.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-radio-group",
+      "version": "1.5.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-roving-focus",
+      "version": "1.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-scroll-area",
+      "version": "1.4.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-select",
+      "version": "2.4.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-separator",
+      "version": "1.2.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-slider",
+      "version": "1.6.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-slot",
+      "version": "1.5.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-switch",
+      "version": "1.4.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-tabs",
+      "version": "1.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-toast",
+      "version": "1.3.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-toggle",
+      "version": "1.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-toggle-group",
+      "version": "1.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-toolbar",
+      "version": "1.2.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-tooltip",
+      "version": "1.4.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-use-callback-ref",
+      "version": "1.1.7",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-use-controllable-state",
+      "version": "1.3.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-use-effect-event",
+      "version": "0.0.7",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-use-escape-keydown",
+      "version": "1.1.8",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-use-is-hydrated",
+      "version": "0.1.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-use-layout-effect",
+      "version": "1.1.6",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-use-previous",
+      "version": "1.1.6",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-use-size",
+      "version": "1.1.7",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/react-visually-hidden",
+      "version": "1.2.16",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@radix-ui/utils",
+      "version": "0.0.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "@rolldown/binding-android-arm-eabi",
       "version": "1.3.4",
       "licence": "MIT",
@@ -3212,6 +3700,126 @@
       "ecosystem": "pnpm",
       "name": "@storybook/react-vite",
       "version": "10.6.9",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/node",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-android-arm64",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-darwin-arm64",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-darwin-x64",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-freebsd-x64",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-linux-arm-gnueabihf",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-linux-arm64-gnu",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-linux-arm64-musl",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-linux-x64-gnu",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-linux-x64-musl",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-wasm32-wasi",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-win32-arm64-msvc",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/oxide-win32-x64-msvc",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "family",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@tailwindcss/vite",
+      "version": "4.3.5",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -4210,6 +4818,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "class-variance-authority",
+      "version": "0.7.1",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "classcat",
       "version": "5.0.5",
       "licence": "MIT",
@@ -4229,6 +4845,22 @@
       "name": "cliui",
       "version": "8.0.1",
       "licence": "ISC",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "clsx",
+      "version": "2.1.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "cn",
+      "version": "0.5.2",
+      "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
     },
@@ -4466,6 +5098,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "detect-node-es",
+      "version": "1.1.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "dijkstrajs",
       "version": "1.0.3",
       "licence": "MIT",
@@ -4556,6 +5196,14 @@
       "ecosystem": "pnpm",
       "name": "empathic",
       "version": "2.0.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "enhanced-resolve",
+      "version": "5.27.2",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -4874,6 +5522,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "get-nonce",
+      "version": "1.0.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "glob",
       "version": "14.0.6",
       "licence": "BlueOak-1.0.0",
@@ -4893,6 +5549,14 @@
       "name": "google-logging-utils",
       "version": "1.1.3",
       "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "graceful-fs",
+      "version": "4.2.12",
+      "licence": "BlueOak-1.0.0",
       "resolution": "package.json",
       "status": "allowed"
     },
@@ -5117,6 +5781,14 @@
       "name": "isexe",
       "version": "2.0.0",
       "licence": "ISC",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "jiti",
+      "version": "2.7.0",
+      "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
     },
@@ -5388,6 +6060,14 @@
       "ecosystem": "pnpm",
       "name": "lru-cache",
       "version": "5.1.1",
+      "licence": "ISC",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "lucide-react",
+      "version": "1.91.0",
       "licence": "ISC",
       "resolution": "package.json",
       "status": "allowed"
@@ -5930,6 +6610,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "radix-ui",
+      "version": "1.8.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "railway",
       "version": "3.19.1",
       "licence": "MIT",
@@ -5980,6 +6668,38 @@
       "ecosystem": "pnpm",
       "name": "react-is",
       "version": "17.0.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "react-remove-scroll",
+      "version": "2.7.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "react-remove-scroll-bar",
+      "version": "2.3.9",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "react-resizable-panels",
+      "version": "4.27.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "react-style-singleton",
+      "version": "2.2.3",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -6162,6 +6882,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "sonner",
+      "version": "2.0.8",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "source-map",
       "version": "0.6.1",
       "licence": "BSD-3-Clause",
@@ -6260,6 +6988,22 @@
       "ecosystem": "pnpm",
       "name": "systeminformation",
       "version": "5.33.28",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "tailwindcss",
+      "version": "4.3.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "tapable",
+      "version": "2.3.6",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -6402,6 +7146,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "tw-animate-css",
+      "version": "1.4.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "type-check",
       "version": "0.4.0",
       "licence": "MIT",
@@ -6461,6 +7213,22 @@
       "name": "uri-js",
       "version": "4.4.1",
       "licence": "BSD-2-Clause",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "use-callback-ref",
+      "version": "1.3.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "use-sidecar",
+      "version": "1.1.3",
+      "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
     },

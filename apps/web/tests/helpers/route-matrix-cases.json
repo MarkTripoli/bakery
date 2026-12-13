@@ -1448,6 +1448,10 @@
     "path": "/__fixtures__/cache-scope"
   },
   {
+    "id": "fixture-components",
+    "path": "/__fixtures__/components"
+  },
+  {
     "id": "fixture-work-queue",
     "path": "/__fixtures__/work/queue"
   },

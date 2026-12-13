@@ -81,6 +81,14 @@ const ROUTE_REFERENCE_MANIFEST_PATHS = {
 };
 const GUARDRAIL_BASELINE_PATH = `${BASELINE_DIRECTORY}/guardrail-baseline.json`;
 const APP_SOURCE_PREFIX = "apps/web/src/";
+const SHADCN_LIBRARY_PATH = "apps/web/src/components/ui";
+const SHADCN_REPLACEMENTS = new Map([
+  ["button", ["Button", "button"]],
+  ["dialog", ["Dialog", "dialog"]],
+  ["hr", ["Separator", "separator"]],
+  ["input", ["Input", "input"]],
+  ["textarea", ["Textarea", "textarea"]],
+]);
 const REMOVAL_LEDGER_PATH = `${BASELINE_DIRECTORY}/coverage-removals.json`;
 const REMOVAL_KINDS = [
   "catalog-id",
@@ -615,6 +623,8 @@ export function discoverUiIdentities(
   }
   const uiSrcDir = join(uiPackageDir, "src");
   const uiRootFile = resolveRelative(join(uiSrcDir, "index"));
+  const shadcnLibraryDir = join(root, SHADCN_LIBRARY_PATH);
+  const tailwindModules = new Map();
   const sectionNavigationSource = resolveRelative(
     join(uiSrcDir, "organisms/SectionNavigation"),
   );
@@ -682,6 +692,29 @@ export function discoverUiIdentities(
       if (underPath(file, dir)) return dir;
     }
     return null;
+  }
+
+  function inShadcnLibrary(file) {
+    return Boolean(underPath(file, shadcnLibraryDir));
+  }
+
+  function isTailwindModule(source, file) {
+    if (!tailwindModules.has(file)) {
+      tailwindModules.set(
+        file,
+        !inShadcnLibrary(file) &&
+          moduleTargets(source).some(({ specifier }) => {
+            const resolved = resolver.resolveModule(file, specifier);
+            return Boolean(resolved?.path && inShadcnLibrary(resolved.path));
+          }),
+      );
+    }
+    return tailwindModules.get(file);
+  }
+
+  function shadcnReplacement(element) {
+    const found = shadcnComponentFor(element, { root });
+    return found && `${found.component} from ${found.module}`;
   }
 
   function markConsumer(file) {
@@ -785,6 +818,15 @@ export function discoverUiIdentities(
       }
       if (!resolved?.path) continue;
       if (!underPath(resolved.path, uiSrcDir)) continue;
+      if (inShadcnLibrary(file)) {
+        report(
+          file,
+          node,
+          "ui/shadcn-imports-bakery-ui",
+          `${specifier} is @bakery/ui; the shadcn/ui components in ${SHADCN_LIBRARY_PATH} build only on Radix and Tailwind`,
+        );
+        continue;
+      }
       if (insideUi) {
         const declarations = importedDeclarations(node, resolved.path);
         const levels = declarations.length
@@ -926,8 +968,9 @@ export function discoverUiIdentities(
   }
 
   function analyzeJsx(source, file) {
-    if (underPath(file, uiPackageDir)) return;
+    if (underPath(file, uiPackageDir) || inShadcnLibrary(file)) return;
     const program = project.program(file);
+    const tailwind = isTailwindModule(source, file);
 
     function visit(node) {
       node.forEachChild((child) => {
@@ -935,9 +978,24 @@ export function discoverUiIdentities(
           ts.isJsxOpeningElement(child) || ts.isJsxSelfClosingElement(child)
         ) {
           const element = child.parent;
+          const declarations = resolveJsxTag(file, child.tagName);
+          const bakeryUiTarget = declarations.length > 0 &&
+            Boolean(underPath(declarations[0].file, uiSrcDir));
+          const tailwindTarget = tailwind && !bakeryUiTarget;
           for (const attribute of child.attributes.properties) {
             if (ts.isJsxAttribute(attribute)) {
               const name = attribute.name.text;
+              if (tailwindTarget) {
+                if (name === "style") {
+                  report(
+                    file,
+                    attribute,
+                    "ui/no-style-escape",
+                    "style is unsupported; use Tailwind utilities from the shadcn/ui theme",
+                  );
+                }
+                continue;
+              }
               if (STYLE_PROPS.has(name)) {
                 report(
                   file,
@@ -946,7 +1004,7 @@ export function discoverUiIdentities(
                   `${name} is unsupported; use an @bakery/ui semantic variant or slot`,
                 );
               }
-            } else if (ts.isJsxSpreadAttribute(attribute)) {
+            } else if (ts.isJsxSpreadAttribute(attribute) && !tailwindTarget) {
               const escape = spreadStyleEscape(file, attribute.expression);
               if (escape) {
                 report(
@@ -962,10 +1020,7 @@ export function discoverUiIdentities(
               }
             }
           }
-          const declarations = resolveJsxTag(file, child.tagName);
-          if (
-            declarations.length && underPath(declarations[0].file, uiSrcDir)
-          ) {
+          if (bakeryUiTarget) {
             if (
               declarations.some((declaration) =>
                 declaration.file === sectionNavigationSource &&
@@ -1001,10 +1056,11 @@ export function discoverUiIdentities(
    * resolves to. Rules run after every module has been visited.
    */
   function collectCompositionFacts(source, file) {
-    if (underPath(file, uiPackageDir)) return;
+    if (underPath(file, uiPackageDir) || inShadcnLibrary(file)) return;
     const relativeFile = relative(root, file).split(sep).join("/");
     const rawScope = relativeFile.startsWith(APP_SOURCE_PREFIX) &&
       !isAppTestPath(relativeFile);
+    const tailwind = isTailwindModule(source, file);
     const references = new Map();
     function visit(node) {
       node.forEachChild((child) => {
@@ -1013,9 +1069,13 @@ export function discoverUiIdentities(
         ) {
           const tagName = child.tagName;
           if (ts.isIdentifier(tagName) && /^[a-z]/.test(tagName.text)) {
-            if (rawScope && entriesByElement.has(tagName.text)) {
+            const shadcn = tailwind ? shadcnReplacement(tagName.text) : null;
+            if (
+              rawScope &&
+              (tailwind ? shadcn : entriesByElement.has(tagName.text))
+            ) {
               const hits = rawElementHits.get(file) ?? [];
-              hits.push({ node: tagName, element: tagName.text });
+              hits.push({ node: tagName, element: tagName.text, shadcn });
               rawElementHits.set(file, hits);
             }
           } else {
@@ -1066,9 +1126,11 @@ export function discoverUiIdentities(
           file,
           subject: hit.element,
           node: hit.node,
-          message: `<${hit.element}> is raw markup; use ${
-            describeCatalogComponents(entriesByElement.get(hit.element))
-          } from @bakery/ui`,
+          message: hit.shadcn
+            ? `<${hit.element}> is raw markup; use ${hit.shadcn}`
+            : `<${hit.element}> is raw markup; use ${
+              describeCatalogComponents(entriesByElement.get(hit.element))
+            } from @bakery/ui`,
         });
       }
     }
@@ -1083,6 +1145,7 @@ export function discoverUiIdentities(
         else globs.push(globToRegExp(target));
       }
       for (const [file, references] of uiReferences) {
+        if (tailwindModules.get(file)) continue;
         const relativeFile = relative(root, file).split(sep).join("/");
         const applies = globs.some((glob) => glob.test(relativeFile)) ||
           componentIds.some((id) => firstReference(references, id));
@@ -2197,6 +2260,14 @@ function analysisOf(root) {
  * `NotAnalyzedModuleError` for a directory, non-source file or file outside
  * the analyzed packages, so "no diagnostics" never means "not looked at".
  */
+export function shadcnComponentFor(element, { root = ROOT } = {}) {
+  const replacement = SHADCN_REPLACEMENTS.get(element);
+  if (!replacement) return null;
+  const [component, module] = replacement;
+  if (!resolveRelative(join(root, SHADCN_LIBRARY_PATH, module))) return null;
+  return { component, module: `@/components/ui/${module}` };
+}
+
 export function describeFile(path, { root = ROOT } = {}) {
   const relativePath = relativeInside(root, path);
   const { diagnostics, appliedCompositions, files } = analysisOf(root);

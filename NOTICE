@@ -27,3 +27,10 @@ Third-party software shipped with Bakery's web app
   it is used under GPL-3.0-or-later; under a commercial license it is used under
   EPL-2.0. It lays out the workflow canvas in a browser worker. Source and
   licence: https://github.com/kieler/elkjs
+- shadcn/ui, MIT licence, Copyright (c) 2023 shadcn. Its components are copied
+  into apps/web/src/components/ui, each with the notice in its header.
+  https://github.com/shadcn-ui/ui
+- affectUI, MIT licence, Copyright (c) 2026 Florian Höller (adfects). Its free
+  tool call card, thinking loader and message actions are copied into
+  apps/web/src/components/ui, each with the notice in its header.
+  https://github.com/flohoeller/affectui

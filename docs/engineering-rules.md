@@ -34,15 +34,21 @@ settings or Personal settings area. Organization owns members, invitations, role
 changes, shared settings. Settings shows only signed-in user's effective access,
 read-only. Use shared UI primitives/semantic tokens; no feature-local shells.
 
-## React UI follows Atomic Design
+## React UI: shadcn/ui for new work, @bakery/ui until migrated
 
-Shared React components live in `packages/ui` and consumers import semantic
-names from `@bakery/ui`. Each public component has exactly one entry and one
-Atomic Design level in `docs/technical-design/ui-baselines/components.json`.
-Atoms, molecules, organisms and templates compose toward lower levels; raw
-tokens, theming, fonts, focus and responsive rules are foundations. Product
-pages in `apps/web` own routing, queries and mutations. Do not add pass-through
-wrappers just to fill a level, or introduce a parallel component inventory.
+New UI is built from shadcn/ui on Tailwind CSS v4 and Radix. Its components are
+copied into `apps/web/src/components/ui` with their MIT notice, read only the
+`--shadcn-` theme variables in `apps/web/src/styles/tailwind.css`, and never
+import `@bakery/ui`. A module that imports one may style intrinsic elements and
+shadcn components with Tailwind classes, and `ui:architecture:check` names the
+shadcn component for a raw `<button>`, `<input>`, `<textarea>`, `<hr>` or
+`<dialog>` there. Tailwind runs without its preflight reset and scans only the
+shadcn code, so existing screens render as before.
+
+Existing screens keep `@bakery/ui` from `packages/ui` and its Atomic Design
+catalog in `docs/technical-design/ui-baselines/components.json` until they are
+migrated; it takes no new components. Product pages in `apps/web` own routing,
+queries and mutations.
 
 Run the gallery browser checks when revising shared UI. Every catalog entry must
 have a real rendered specimen, and its screenshot is a baseline for iteration
