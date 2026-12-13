@@ -26650,7 +26650,8 @@ const transportSchemas = {
         "planSignoff",
         "workflowStop",
         "parentRun",
-        "placementReason"
+        "placementReason",
+        "presetId"
       ],
       "fieldTypes": {
         "stage": "enum(plan|implement|review)",
@@ -26692,7 +26693,8 @@ const transportSchemas = {
         "agentWaitAgentKey": "string|null",
         "agentWaitMachines": "AgentWaitMachine[]",
         "parentRun": "RunParentRun|null",
-        "placementReason": "enum(no_machine_online|no_permitted_account)"
+        "placementReason": "enum(no_machine_online|no_permitted_account)",
+        "presetId": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
       "nullableFields": [
@@ -26737,7 +26739,8 @@ const transportSchemas = {
         "planSignoff",
         "workflowStop",
         "parentRun",
-        "placementReason"
+        "placementReason",
+        "presetId"
       ],
       "computedFields": {
         "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
@@ -26755,9 +26758,11 @@ const transportSchemas = {
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read.",
         "seatWait": "The team limit a waiting_capacity run waits on, with its maximum and how much is in use now; null otherwise. Served on the run read.",
         "parentRun": "The run whose team seat started this run, read from workflow_runs.parent_step_id through run_steps; null when no seat started it. Served on the run read.",
-        "placementReason": "Why a queued job on this run cannot currently be claimed: no connected machine is online, or no online machine has a permitted account for the job. Absent when the run has no queued job or a machine can claim it. Served by runs.get."
+        "placementReason": "Why a queued job on this run cannot currently be claimed: no connected machine is online, or no online machine has a permitted account for the job. Absent when the run has no queued job or a machine can claim it. Served by runs.get.",
+        "presetId": "origin_catalog_key of the workflow definition that owns the run's workflow version, when that definition is a code-owned preset (origin_kind catalog) and the key names a known preset. Served by runs.get."
       },
       "fieldDescriptions": {
+        "presetId": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
         "placementReason": "Why a queued job of this run cannot be claimed now: no machine is online, or no online machine has an account allowed to run it. Absent otherwise. Served by runs.get.",
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",

@@ -349,10 +349,11 @@ export function NewTaskComposer(
   const reachableMachineIds = (machines.data?.items ?? []).filter((machine) =>
     !UNREACHABLE_MACHINES.has(machineBadge(machine))
   ).map((machine) => machine.id);
+  const [machineMenuOpened, setMachineMenuOpened] = useState(false);
   const bindingReads = useQueries({
     queries: reachableMachineIds.map((machineId) => ({
       ...workerProviderBindingsListQueryOptions(api, scope, machineId),
-      enabled: organizationId !== null,
+      enabled: organizationId !== null && machineMenuOpened,
     })),
   });
   const signedInAgents = new Map(
@@ -1450,6 +1451,7 @@ export function NewTaskComposer(
             options: machineChoices,
             value: machinePick,
             onChange: setMachineChoice,
+            onOpen: () => setMachineMenuOpened(true),
           }
           : undefined}
         repositoryFree={repositoryFree && !planning}

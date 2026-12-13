@@ -68,6 +68,7 @@ export type TaskComposerChoice = {
   options: readonly TaskComposerOption[];
   value: string;
   onChange: (value: string) => void;
+  onOpen?: () => void;
 };
 
 export type TaskComposerValues = {
@@ -818,6 +819,8 @@ export function TaskComposerForm(
                 label={machine.label}
                 leading={<IconGlyph name="server" size="small" />}
                 onChange={(event) => machine.onChange(event.target.value)}
+                onFocus={machine.onOpen}
+                onPointerDown={machine.onOpen}
                 options={[...machine.options]}
                 value={machine.value}
               />

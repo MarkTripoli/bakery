@@ -30,6 +30,7 @@ import {
 } from "./task-run-wait/run-wait.ts";
 import { useNow } from "./task-run-wait/use-now.ts";
 import { WaitLine } from "./task-run-wait/WaitLine.tsx";
+import type { RestartSettings } from "./TaskStartRun.tsx";
 import { SessionRunNow, SessionStepThread } from "./SessionStepThread.tsx";
 import { useSessionThread } from "./useSessionThread.ts";
 import { useStepTranscripts } from "./useStepTranscripts.ts";
@@ -337,7 +338,7 @@ export function TaskRunSection(
     startFresh,
   }: {
     content?: boolean;
-    startRun?: (cancel: () => void) => ReactNode;
+    startRun?: (cancel: () => void, restart?: RestartSettings) => ReactNode;
     startFresh?: {
       branch: string | undefined;
       loading: boolean;
@@ -380,8 +381,10 @@ export function TaskRunSection(
   const fixesSetup = mayStartRuns &&
     access.data?.capabilities.includes("workflow:manage") === true;
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
-  const [opened, setOpened] = useState<"new" | "fresh" | null>(null);
-  const openForm = (kind: "new" | "fresh") => {
+  const [opened, setOpened] = useState<"new" | "fresh" | "restart" | null>(
+    null,
+  );
+  const openForm = (kind: "new" | "fresh" | "restart") => {
     setOpened(kind);
     focusAfterPaint(() =>
       document.querySelector<HTMLElement>('[data-ui-region="start-run"] h2')
@@ -789,6 +792,12 @@ export function TaskRunSection(
           )
           : null}
         {opened === "new" ? startRun(() => closeForm("new")) : null}
+        {opened === "restart" && run.data !== undefined
+          ? startRun(() => closeForm("new"), {
+            presetId: run.data.presetId,
+            budgetLimitUsd: run.data.budgetLimitUsd,
+          })
+          : null}
         {opened === "fresh" && startFresh !== undefined
           ? startFresh.form(() => closeForm("fresh"))
           : null}
@@ -803,7 +812,7 @@ export function TaskRunSection(
   };
   const startAgain = startRun === undefined || !mayStartRuns
     ? null
-    : () => openForm("new");
+    : () => openForm("restart");
   const controlsShown = validRun && run.data !== undefined &&
     run.data.status !== "blocked" && outcome === null;
   const runLine = (() => {

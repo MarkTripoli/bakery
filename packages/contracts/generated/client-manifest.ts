@@ -47663,6 +47663,20 @@ export const clientManifest = {
                   "no_machine_online",
                   "no_permitted_account"
                 ]
+              },
+              "presetId": {
+                "description": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
+                "type": "string",
+                "enum": [
+                  "fixed-coding",
+                  "fixed-coding-reviewed",
+                  "deliver-oneshot",
+                  "deliver-lean",
+                  "deliver-full",
+                  "deliver-prd",
+                  "content-factory",
+                  "video-factory"
+                ]
               }
             },
             "required": [
@@ -72345,6 +72359,20 @@ export const clientManifest = {
           "enum": [
             "no_machine_online",
             "no_permitted_account"
+          ]
+        },
+        "presetId": {
+          "description": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
+          "type": "string",
+          "enum": [
+            "fixed-coding",
+            "fixed-coding-reviewed",
+            "deliver-oneshot",
+            "deliver-lean",
+            "deliver-full",
+            "deliver-prd",
+            "content-factory",
+            "video-factory"
           ]
         }
       },

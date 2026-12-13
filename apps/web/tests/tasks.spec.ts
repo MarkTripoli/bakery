@@ -13,6 +13,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
 import { still, windowStill } from "./helpers/stills.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
+import { presetRead } from "./helpers/preset-read.ts";
 import {
   cancelRun,
   chooseRunAction,
@@ -457,31 +458,64 @@ test("a queued run says why it waits and what to do", async ({ page }) => {
   await still(page, "run-wait-stalled");
 });
 
-test("Cancel and start again cancels the stalled run and opens a new run on the same task", async ({ page }) => {
+const restartedRunId = "00000000-0000-4000-8000-000000000025";
+
+async function openStalledRun(
+  page: Page,
+  presetId: string | undefined,
+) {
   let status = "queued";
-  const posts: unknown[] = [];
+  let currentRunId = runId;
+  const controlPosts: unknown[] = [];
+  const runPosts: unknown[] = [];
   await mockControlReads(page, () => status);
   await page.route(`**/v1/runs/${runId}`, (route) =>
     route.fulfill({
       json: {
         ...run,
+        ...(presetId === undefined ? {} : { presetId }),
+        repositoryProfileId: "00000000-0000-4000-8000-000000000007",
         status,
         startedAt: null,
         finishedAt: status === "canceled" ? "2026-01-01T00:03:10.000Z" : null,
       },
     }));
-  await page.route(
-    `**/v1/runs/${runId}/steps*`,
-    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
-  );
+  await page.route(`**/v1/runs/${restartedRunId}`, (route) =>
+    route.fulfill({
+      json: {
+        ...run,
+        id: restartedRunId,
+        ...(presetId === undefined ? {} : { presetId }),
+        repositoryProfileId: "00000000-0000-4000-8000-000000000007",
+        status: "queued",
+        startedAt: null,
+        finishedAt: null,
+        createdAt: "2026-01-01T00:03:20.000Z",
+        budgetSummary: {
+          ...run.budgetSummary,
+          run: { ...run.budgetSummary.run, runId: restartedRunId },
+        },
+      },
+    }));
+  for (const each of [runId, restartedRunId]) {
+    await page.route(
+      `**/v1/runs/${each}/steps*`,
+      (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+    );
+  }
   await page.route(`**/v1/runs/${runId}/controls`, (route) => {
     if (route.request().method() === "GET") {
       return route.fulfill({ json: controlSnapshot(status === "canceled") });
     }
-    posts.push(route.request().postDataJSON());
+    controlPosts.push(route.request().postDataJSON());
     status = "canceled";
     return route.fulfill({ json: { ...run, status: "running" } });
   });
+  await page.route(
+    `**/v1/runs/${restartedRunId}/controls`,
+    (route) =>
+      route.fulfill({ json: { ...controlSnapshot(), runId: restartedRunId } }),
+  );
   await quietTaskReads(page);
   await page.route(
     `**/v1/tasks/${id}`,
@@ -489,7 +523,7 @@ test("Cancel and start again cancels the stalled run and opens a new run on the 
       route.fulfill({
         json: {
           ...task,
-          currentRunId: runId,
+          currentRunId,
           repositoryProfileId: "00000000-0000-4000-8000-000000000007",
           repositoryProfileRevision: 1,
           repositoryProfileDigest: "c".repeat(64),
@@ -497,10 +531,45 @@ test("Cancel and start again cancels the stalled run and opens a new run on the 
         },
       }),
   );
+  await page.route(`**/v1/tasks/${id}/runs*`, (route) => {
+    if (route.request().method() !== "POST") {
+      return route.fulfill({ json: { items: [], nextCursor: null } });
+    }
+    runPosts.push(route.request().postDataJSON());
+    currentRunId = restartedRunId;
+    return route.fulfill({
+      status: 201,
+      json: {
+        ...run,
+        id: restartedRunId,
+        repositoryProfileId: "00000000-0000-4000-8000-000000000007",
+        status: "queued",
+      },
+    });
+  });
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: {
+        items: [presetRead({
+          id: "fixed-coding",
+          revision: 2,
+          digest: "a".repeat(64),
+          nameKey: "workflowPresets.fixedCoding.name",
+          steps: [{ id: "implement", uses: "harness.implement" }],
+          defaultBudgetLimitUsd: "5.00",
+          availability: {
+            minimumBudgetLimitUsd: null,
+            status: "ready",
+            reasons: [],
+          },
+        })],
+        nextCursor: null,
+      },
+    }));
   for (
     const pattern of [
-      `**/v1/runs/${runId}/activity*`,
-      `**/v1/runs/${runId}/route-continuations*`,
+      `**/v1/runs/*/activity*`,
+      `**/v1/runs/*/route-continuations*`,
       "**/v1/sessions?*",
       "**/v1/output-streams?*",
       "**/v1/coordination-plans*",
@@ -511,12 +580,18 @@ test("Cancel and start again cancels the stalled run and opens a new run on the 
       (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
     );
   }
-  await page.route(`**/v1/runs/${runId}/delivery`, (route) =>
-    route.fulfill({
+  await page.route(`**/v1/runs/*/delivery`, (route) => {
+    const deliveryRunId = new URL(route.request().url()).pathname.split("/")
+      .at(-2) ?? runId;
+    return route.fulfill({
       json: {
-        runId,
+        runId: deliveryRunId,
         issue: null,
-        run: { id: runId, taskId: id, status },
+        run: {
+          id: deliveryRunId,
+          taskId: id,
+          status: deliveryRunId === runId ? status : "queued",
+        },
         candidate: null,
         checks: [],
         review: null,
@@ -529,12 +604,14 @@ test("Cancel and start again cancels the stalled run and opens a new run on the 
         pendingApproval: null,
         allowedActions: [],
       },
-    }));
+    });
+  });
   const failedReads: string[] = [];
   page.on("response", (response) => {
     const url = response.url();
     if (
-      response.status() >= 400 && url.includes(runId) &&
+      response.status() >= 400 &&
+      (url.includes(runId) || url.includes(restartedRunId)) &&
       !url.endsWith("/target")
     ) {
       failedReads.push(url);
@@ -543,17 +620,55 @@ test("Cancel and start again cancels the stalled run and opens a new run on the 
   await page.clock.install({ time: new Date("2026-01-01T00:03:00.000Z") });
   await page.goto(`/tasks/${id}`);
   await expect(page.getByText("Stalled", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Cancel and start again" }).click();
+  return { controlPosts, runPosts, failedReads };
+}
+
+test("Cancel and start again cancels the stalled run and starts a new run with the same workflow and settings", async ({ page }) => {
+  const world = await openStalledRun(page, "fixed-coding");
+  await still(page, "run-restart-stalled");
+  await openRunActions(page);
+  await expect(runAction(page, "Cancel and start again")).toBeVisible();
+  await still(page, "run-restart-menu");
+  await runAction(page, "Cancel and start again").click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Cancel and start again?");
+  await expect(dialog).toContainText(
+    "This run stops, and a new run of this task starts with the same workflow and settings.",
+  );
   await still(page, "run-restart-confirm");
   await dialog.getByRole("button", { name: "Cancel and start again" }).click();
+  await expect.poll(() => world.runPosts.length).toBe(1);
+  expect(world.controlPosts).toEqual([{ action: "cancel" }]);
+  expect(world.runPosts[0]).toEqual({
+    presetId: "fixed-coding",
+    repositoryProfileId: "00000000-0000-4000-8000-000000000007",
+    executionMode: "repository",
+    budgetLimitUsd: "10.00",
+  });
+  await expect(page.getByText("Waiting for a machine to pick it up."))
+    .toBeVisible();
+  await expect(page.getByText("Queued", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start a run" }))
+    .toHaveCount(0);
+  await expect(page.getByText(/Server refresh failed/)).toHaveCount(0);
+  expect(world.failedReads).toEqual([]);
+  await still(page, "run-restart-new-run");
+});
+
+test("Cancel and start again fills in the form and says so when the run has no preset to repeat", async ({ page }) => {
+  const world = await openStalledRun(page, undefined);
+  await page.getByRole("button", { name: "Cancel and start again" }).click();
+  await page.getByRole("alertdialog").getByRole("button", {
+    name: "Cancel and start again",
+  }).click();
   await expect(page.getByRole("heading", { name: "Start a run" }))
     .toBeVisible();
-  expect(posts).toEqual([{ action: "cancel" }]);
-  await expect(page.getByText(/Server refresh failed/)).toHaveCount(0);
-  expect(failedReads).toEqual([]);
-  await still(page, "run-restart-new-run");
+  await expect(page.locator('[data-restart="prefilled"]')).toHaveText(
+    "Bakery couldn't start the new run with the same settings, so they are filled in below. Check them, then start the run.",
+  );
+  expect(world.controlPosts).toEqual([{ action: "cancel" }]);
+  expect(world.runPosts).toEqual([]);
+  await still(page, "run-restart-prefilled");
 });
 
 test("Cancel and start again says so when the cancel outcome is unknown", async ({ page }) => {

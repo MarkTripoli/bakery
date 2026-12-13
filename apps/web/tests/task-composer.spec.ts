@@ -903,10 +903,12 @@ test("the agent and the machine chosen on the form are sent with the run", async
         nextCursor: null,
       },
     }));
+  const bindingReads: string[] = [];
   await page.route(
     `**/v1/workers/${worker().id}/provider-bindings*`,
-    (route) =>
-      route.fulfill({
+    (route) => {
+      bindingReads.push(route.request().url());
+      return route.fulfill({
         json: {
           items: [{
             id: "00000000-0000-4000-8000-000000000413",
@@ -925,7 +927,8 @@ test("the agent and the machine chosen on the form are sent with the run", async
           }],
           nextCursor: null,
         },
-      }),
+      });
+    },
   );
   await page.goto("/tasks/new");
   await fill(page);
@@ -943,7 +946,10 @@ test("the agent and the machine chosen on the form are sent with the run", async
   await expect(machine).toHaveValue("");
   await page.mouse.move(5, 5);
   await still(page, "task-composer-agent-and-machine-default");
+  expect(bindingReads).toEqual([]);
   await agent.selectOption(writer);
+  await machine.focus();
+  await expect.poll(() => bindingReads.length).toBe(1);
   await expect(machine.getByRole("option", { name: "Any free machine" }))
     .toBeAttached();
   await expect(
@@ -958,13 +964,20 @@ test("the agent and the machine chosen on the form are sent with the run", async
   const machineList = page.locator(
     'select:has(option:text-is("Any free machine"))',
   );
-  await machineList.evaluate((select: HTMLSelectElement) => {
-    select.size = select.options.length;
-  });
+  await machineList.evaluate(
+    (select: HTMLSelectElement, style) => {
+      select.size = select.options.length;
+      for (const [property, value] of style) {
+        select.style.setProperty(property, value, "important");
+      }
+    },
+    LISTED_SELECT_STYLE,
+  );
   await page.mouse.move(5, 5);
-  await still(page, "task-composer-machine-menu");
+  await still(page, "task-composer-machine-menu", machineList);
   await machineList.evaluate((select: HTMLSelectElement) => {
     select.size = 0;
+    select.removeAttribute("style");
   });
   await agent.selectOption(claudeWriter);
   await machine.selectOption({
@@ -3412,6 +3425,15 @@ async function startSkillPrompt(page: Page) {
   await field.description(page).click();
   return seen;
 }
+
+const LISTED_SELECT_STYLE = [
+  ["height", "auto"],
+  ["block-size", "auto"],
+  ["max-block-size", "none"],
+  ["width", "max-content"],
+  ["max-width", "none"],
+  ["padding-block", "8px"],
+] as const;
 
 const skillMenu = (page: Page) => page.getByRole("listbox", { name: "Skills" });
 
