@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
+import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
   TASK_ACTION,
@@ -118,7 +119,7 @@ function EditableTask(
   const focusId = focus === null ? null : ids[focus.field];
   useEffect(() => {
     if (focusId === null) return;
-    globalThis.document.getElementById(focusId)?.focus();
+    focusAfterPaint(() => globalThis.document.getElementById(focusId));
   }, [focusId, focus?.request]);
   const type = (field: "prompt" | "turns" | "cost", value: string) => {
     setDraft((held) => ({ ...held, [field]: value }));

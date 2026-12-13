@@ -127,9 +127,11 @@ function EditableApproval(
   }
   useEffect(() => {
     if (focus === null) return;
-    globalThis.document.getElementById(
-      focus.field === "prompt" ? promptId : audienceId,
-    )?.focus();
+    focusAfterPaint(() =>
+      globalThis.document.getElementById(
+        focus.field === "prompt" ? promptId : audienceId,
+      )
+    );
   }, [focus, promptId, audienceId]);
   const type = (field: TextField, value: string, max: number) => {
     const next = value.slice(0, max);

@@ -272,9 +272,10 @@ test("at 430 wide the step opens from a bar under the list instead of squeezing 
   await page.setViewportSize({ width: 430, height: 844 });
   await editor(page, [...STEPS, { id: "ask", uses: "human.approval" }]);
   await block(page, "ask").click();
-  const card = (await page.locator("[data-card='ask']").boundingBox())!;
   const bar = page.getByTestId("editor-step-bar");
   await expect(bar).toHaveText("Step · Ask a person");
+  await page.mouse.wheel(0, 4000);
+  const card = (await page.locator("[data-card='ask']").boundingBox())!;
   const barBox = (await bar.boundingBox())!;
   expect(card.width).toBeGreaterThan(300);
   expect(barBox.y).toBeGreaterThan(card.y + card.height);
