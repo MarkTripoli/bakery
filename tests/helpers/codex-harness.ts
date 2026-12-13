@@ -40,7 +40,7 @@ type CodexProbe = (
   env: Record<string, string>,
 ) => Promise<string | true>;
 
-const processEnv: EnvReader = (name) => Deno.env.get(name);
+const processEnv: EnvReader = (name) => process.env[name];
 
 function realPathOrResolved(path: string): string {
   try {

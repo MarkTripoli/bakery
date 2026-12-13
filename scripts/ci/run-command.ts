@@ -14,6 +14,7 @@ export type CommandOptions = Readonly<{
   env?: Record<string, string>;
   cwd?: string | URL;
   stderr?: "pipe" | "inherit";
+  input?: Uint8Array;
 }>;
 
 export function runCommand(
@@ -25,8 +26,14 @@ export function runCommand(
     const child = spawn(command, [...args], {
       env: options.env,
       cwd: options.cwd,
-      stdio: ["ignore", "pipe", options.stderr ?? "pipe"],
+      stdio: [
+        options.input === undefined ? "ignore" : "pipe",
+        "pipe",
+        options.stderr ?? "pipe",
+      ],
     });
+    child.stdin?.on("error", () => undefined);
+    child.stdin?.end(options.input);
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
     child.stdout?.on("data", (chunk: Buffer) => stdout.push(chunk));

@@ -1,5 +1,6 @@
 import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { makeTempDir } from "./temp.ts";
+import { commandOutput } from "./command-output.ts";
 import { assert, assertEquals, assertFalse } from "@std/assert";
 import { join } from "node:path";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
@@ -176,12 +177,9 @@ export function publishFor(count: PublishRecord) {
 export async function killLeftoverHeartbeat(markers: string): Promise<void> {
   try {
     const pgid = (await readFile(join(markers, "beat.pgid"), "utf8")).trim();
-    await new Deno.Command("/usr/bin/kill", {
+    await commandOutput("/usr/bin/kill", {
       args: ["-s", "KILL", "--", `-${pgid}`],
-      stdin: "null",
-      stdout: "null",
-      stderr: "null",
-    }).output();
+    });
   } catch {
     // Already gone or never started.
   }
@@ -782,13 +780,10 @@ async function patchBytes(
   baseSha: string,
   headSha: string,
 ): Promise<Uint8Array> {
-  const output = await new Deno.Command("git", {
+  const output = await commandOutput("git", {
     args: ["diff", "--binary", `${baseSha}..${headSha}`],
     cwd: repository,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   assertEquals(output.code, 0);
   return output.stdout;
 }

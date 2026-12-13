@@ -1,5 +1,6 @@
 import type { Stats } from "node:fs";
 import { isNotFound } from "../fs-errors.ts";
+import { commandOutput } from "../command-output.ts";
 import { chmod, lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { makeTempDir } from "../temp.ts";
 import { assertEquals } from "../assert.ts";
@@ -440,12 +441,7 @@ export async function exists(path: string): Promise<boolean> {
 
 /** True while the process exists (`kill -0`, which needs no /proc access). */
 export async function processAlive(pid: string): Promise<boolean> {
-  const result = await new Deno.Command("/usr/bin/kill", {
-    args: ["-0", pid],
-    stdin: "null",
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  const result = await commandOutput("/usr/bin/kill", { args: ["-0", pid] });
   return result.success;
 }
 

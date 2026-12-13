@@ -7,6 +7,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { makeTempDir } from "../temp.ts";
+import { commandOutput } from "../command-output.ts";
 import { test } from "node:test";
 import {
   assert,
@@ -334,17 +335,7 @@ export function registerWorkerCheckoutCases(): void {
     args: string[],
     input: Uint8Array,
   ): Promise<string> => {
-    const child = new Deno.Command("git", {
-      args,
-      cwd,
-      stdin: "piped",
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
-    const writer = child.stdin.getWriter();
-    await writer.write(input);
-    await writer.close();
-    const output = await child.output();
+    const output = await commandOutput("git", { args, cwd, input });
     if (output.code !== 0) {
       throw new Error(
         `SCRATCH_GIT_FAILED:${new TextDecoder().decode(output.stderr)}`,
