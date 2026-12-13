@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import { join } from "node:path";
+import { readdir, readFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   committedScratch,
@@ -55,7 +56,7 @@ function alive(pid: number): boolean {
 
 async function pidOf(file: string): Promise<number> {
   for (let attempt = 0; attempt < 100; attempt++) {
-    const text = await Deno.readTextFile(file).catch(() => "");
+    const text = await readFile(file, "utf8").catch(() => "");
     if (text !== "") return Number(text);
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
@@ -349,9 +350,7 @@ test("no port within the limit fails the preview and ends the command", async ()
   assertEquals(recorded.progress.at(-1)!.failureCode, "port_not_found");
   assertEquals(recorded.events, []);
   assertEquals(alive(await pidOf(pidFile)), false);
-  const homes = await Array.fromAsync(
-    Deno.readDir(join(state.stateDir, "preview-homes")),
-  );
+  const homes = await readdir(join(state.stateDir, "preview-homes"));
   assertEquals(homes.length, 0);
 });
 

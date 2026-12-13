@@ -20,6 +20,7 @@ import {
   mkdtemp,
 } from "node:fs/promises";
 import process from "node:process";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -207,11 +208,17 @@ test("df output is read as available kibibytes, and anything else is refused", (
   );
 });
 
+function mayStart(program: string): boolean {
+  try {
+    spawnSync(program, ["-Pk", "--", process.cwd()], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 test("df is read when it may run, and an unavailable df makes the check unknown rather than throwing", async () => {
-  const mayRun = Deno.permissions.querySync({
-    name: "run",
-    command: "/usr/bin/df",
-  }).state === "granted";
+  const mayRun = mayStart("/usr/bin/df");
   const free = await dfFreeBytes(process.cwd());
   if (mayRun) {
     // Lanes that may spawn it read the host's real free space.

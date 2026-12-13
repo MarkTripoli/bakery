@@ -26582,7 +26582,7 @@ const transportSchemas = {
       "fieldTypes": {
         "action": "enum(pause|resume|cancel|interrupt)",
         "canRequest": "boolean",
-        "reason": "enum(allowed|no_active_attempt|already_terminal|authority_unavailable|unsupported)"
+        "reason": "enum(allowed|no_active_attempt|already_terminal|already_paused|authority_unavailable|unsupported)"
       },
       "nullableFields": [],
       "description": "One bounded control request-admission result in a read-only capability snapshot.",

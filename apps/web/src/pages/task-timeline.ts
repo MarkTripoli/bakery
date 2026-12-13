@@ -580,6 +580,7 @@ export function stepTimelineEvents(
     fixesSetup?: boolean;
     saidAbove?: string;
     stopSaysNothing?: boolean;
+    runPaused?: boolean;
   }> = {},
 ): TimelineRow[] {
   const rowWords = (step: RunStep) => {
@@ -590,6 +591,7 @@ export function stepTimelineEvents(
   return steps.map((step) => {
     const fileLine = fileCheckLine(step);
     const waitingText = waiting.get(step.id);
+    const pausedHere = viewer.runPaused === true && step.status === "running";
     const stoppedTheRun = step.id === stoppedStepId;
     const stuck = stuckTurnOf(t, step);
     const badgeSays = stuck.badge !== undefined ||
@@ -600,6 +602,8 @@ export function stepTimelineEvents(
       description: waitingText ??
         (stoppedTheRun
           ? viewer.stopSaysNothing ? "" : t("tasks.run.stopped.step")
+          : pausedHere
+          ? t("tasks.run.status.paused")
           : badgeSays
           ? ""
           : t(`tasks.run.step.${step.status}`)),
@@ -627,6 +631,8 @@ export function stepTimelineEvents(
         : stoppedTheRun || stuck.badge !== undefined &&
             stuck.failure === undefined
         ? "blocked"
+        : pausedHere
+        ? "queued"
         : STEP_STATUS[step.status],
     };
   });

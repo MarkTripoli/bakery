@@ -7,7 +7,8 @@ import {
   readWorkerLaunchPermissions,
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
 } from "../../apps/worker/src/config.ts";
-import { denoCacheDirectory } from "../helpers/deno-cache-directory.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
+import { spawnSync } from "node:child_process";
 import { writeFileSync, chmodSync, rmSync, mkdtempSync } from "node:fs";
 import process from "node:process";
 import { tmpdir } from "node:os";
@@ -141,7 +142,7 @@ test("a file that cannot run is not an installed agent", () => {
   }
 });
 
-test("a worker reading its own process environment finds installed agents", async () => {
+test("a worker reading its own process environment finds installed agents", () => {
   const bin = binDirectoryWith(["claude", "codex"]);
   const script = join(bin, "read-own-environment.ts");
   const module = new URL("../../apps/worker/src/config.ts", import.meta.url);
@@ -154,28 +155,14 @@ console.log(JSON.stringify(
 `,
   );
   const environment = linkedWorker(bin);
-  environment.DENO_DIR = await denoCacheDirectory();
   try {
-    const output = await new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "--no-prompt",
-        "--no-lock",
-        "--allow-env",
-        "--allow-read",
-        "--config",
-        new URL("../../deno.json", import.meta.url).pathname,
-        script,
-      ],
-      clearEnv: true,
-      env: environment,
-    }).output();
-    assertEquals(
-      output.code,
-      0,
-      new TextDecoder().decode(output.stderr),
+    const output = spawnSync(
+      process.execPath,
+      [...nodeScriptArgs(), script],
+      { env: environment, encoding: "utf8" },
     );
-    assertEquals(JSON.parse(new TextDecoder().decode(output.stdout)), [
+    assertEquals(output.status, 0, output.stderr);
+    assertEquals(JSON.parse(output.stdout), [
       "claude",
       "codex",
     ]);

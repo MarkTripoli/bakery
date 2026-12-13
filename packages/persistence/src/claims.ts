@@ -96,7 +96,7 @@ export function claimableRunStepSql(jobAlias: string): string {
      where candidate_step.organization_id = ${jobAlias}.organization_id
        and candidate_step.id = ${jobAlias}.run_step_id
        and candidate_run.status not in
-         ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
+         ('completed', 'failed', 'canceled', 'blocked', 'needs_human', 'paused')
        and candidate_step.status not in
          ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
        and candidate_task.status not in ('completed', 'failed', 'canceled')

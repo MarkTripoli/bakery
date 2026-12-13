@@ -71466,6 +71466,7 @@ export const clientManifest = {
                   "allowed",
                   "no_active_attempt",
                   "already_terminal",
+                  "already_paused",
                   "authority_unavailable",
                   "unsupported"
                 ],

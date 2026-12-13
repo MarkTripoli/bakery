@@ -377,7 +377,7 @@ async function blocked(page, input) {
 }
 
 /** Case 7: pause and resume follow `controlCapabilities` exactly. */
-async function pauseResume(page, input) {
+async function pauseResume(page, input, context) {
   const get = api(input);
   await page.goto(`${input.baseUrl}/tasks/${input.taskId}`, {
     waitUntil: "domcontentloaded",
@@ -433,23 +433,30 @@ async function pauseResume(page, input) {
     await menuItem(page, "Pause run").click();
     await settle();
     paused = true;
+    assert.equal((await get(`/v1/runs/${input.runId}`)).status, "paused");
+    await expect(control(page, "Resume run")).toBeVisible();
+    const stills = RECORD_DIR
+      ? captureStills(context.browser(), input)
+      : undefined;
     const during = await assertCapabilities();
-    if (during.actions.find((item) => item.action === "resume")?.canRequest) {
-      const admitted = await page.request.post(
-        `${input.baseUrl}/v1/runs/${input.runId}/controls`,
-        {
-          headers: {
-            cookie: input.sessionCookie,
-            "Bakery-Organization-Id": input.organizationId,
-            "Idempotency-Key": crypto.randomUUID(),
-            origin: input.baseUrl,
-          },
-          data: { action: "resume" },
-        },
-      );
-      assert.equal(admitted.status(), 201);
-      resumed = true;
-    }
+    assert.equal(
+      during.actions.find((item) => item.action === "resume")?.canRequest,
+      true,
+    );
+    await stills;
+    await page.keyboard.press("Escape");
+    await control(page, "Resume run").hover();
+    await page.waitForTimeout(600);
+    await control(page, "Resume run").click();
+    await expect(control(page, "Resume run")).toHaveCount(0, {
+      timeout: 60_000,
+    });
+    await expectRunMatchesApi(page, get, input.runId);
+    assert.equal((await get(`/v1/runs/${input.runId}`)).status, "running");
+    await assertCapabilities();
+    await page.keyboard.press("Escape");
+    await expect(runActions(page)).toHaveAttribute("aria-expanded", "false");
+    resumed = true;
   }
   return { observed, paused, resumed };
 }
@@ -570,6 +577,66 @@ async function capture(page, input, name, { caption = true } = {}) {
   }
 }
 
+const STILL_VIEWPORTS = [
+  ["desktop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+];
+const STILL_SCHEMES = ["light", "dark"];
+
+async function stillPage(browser, input, size, scheme) {
+  const context = await browser.newContext({
+    viewport: size,
+    colorScheme: scheme,
+  });
+  await authenticate(context, input);
+  if (CAPTION_TEXT) await context.addInitScript(captionScript, CAPTION_TEXT);
+  const page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  await page.goto(`${input.baseUrl}/tasks/${input.taskId}`, {
+    waitUntil: "domcontentloaded",
+  });
+  return page;
+}
+
+async function captureStills(browser, input) {
+  const dir = join(RECORD_DIR, "screenshots");
+  await mkdir(dir, { recursive: true });
+  const [desktop, phone] = STILL_VIEWPORTS.map(([, size]) => size);
+  await Promise.all(
+    [["desktop", desktop], ["phone", phone]].flatMap(([label, size]) =>
+      STILL_SCHEMES.map(async (scheme) => {
+        const still = await stillPage(browser, input, size, scheme);
+        try {
+          await expect(control(still, "Resume run")).toBeVisible();
+          const resume = control(still, "Resume run");
+          const atStart = () =>
+            resume.evaluate((element) =>
+              element.scrollIntoView({ block: "start" })
+            );
+          await atStart();
+          await still.mouse.move(size.width / 2, size.height / 3);
+          await still.mouse.wheel(0, -56);
+          await still.waitForTimeout(1_000);
+          await still.screenshot({
+            path: join(dir, `paused-${label}-${scheme}.png`),
+          });
+          if (label === "desktop") {
+            await openMenu(still);
+            await expect(menuItem(still, "Cancel run")).toBeEnabled();
+            await expect(menuItem(still, "Pause run")).toHaveCount(0);
+            await still.waitForTimeout(500);
+            await still.screenshot({
+              path: join(dir, `paused-menu-${label}-${scheme}.png`),
+            });
+          }
+        } finally {
+          await still.context().close();
+        }
+      })
+    ),
+  );
+}
+
 async function showQueue(page, input) {
   await page.goto(`${input.baseUrl}/tasks`, { waitUntil: "domcontentloaded" });
   await expect(newTaskAction(page, input)).toBeVisible();
@@ -608,6 +675,23 @@ const PHASES = {
   phoneReload,
 };
 
+async function authenticate(context, input) {
+  await context.addCookies([{
+    name: "better-auth.session_token",
+    value: input.sessionCookie.split("=", 2)[1],
+    domain: "127.0.0.1",
+    path: "/",
+    httpOnly: true,
+    sameSite: "Lax",
+  }]);
+  await context.addInitScript((selectedOrganizationId) => {
+    localStorage.setItem(
+      "bakery.organization.lastSelected.v1",
+      selectedOrganizationId,
+    );
+  }, input.organizationId);
+}
+
 async function main() {
   const input = await readInput();
   const phase = PHASES[input.phase];
@@ -626,20 +710,7 @@ async function main() {
       ...(videoDir ? { recordVideo: { dir: videoDir, size: viewport } } : {}),
     });
     try {
-      await context.addCookies([{
-        name: "better-auth.session_token",
-        value: input.sessionCookie.split("=", 2)[1],
-        domain: "127.0.0.1",
-        path: "/",
-        httpOnly: true,
-        sameSite: "Lax",
-      }]);
-      await context.addInitScript((selectedOrganizationId) => {
-        localStorage.setItem(
-          "bakery.organization.lastSelected.v1",
-          selectedOrganizationId,
-        );
-      }, input.organizationId);
+      await authenticate(context, input);
       if (RECORD_DIR && CAPTION_TEXT) {
         await context.addInitScript(captionScript, CAPTION_TEXT);
       }

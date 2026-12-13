@@ -55,7 +55,10 @@ import {
   link,
   rename,
   rmdir,
+  mkdtemp,
 } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 
 test("Bakery migrations follow the globally unique migration sequence", async () => {
   const current = [
@@ -771,7 +774,7 @@ function storeKey(sha256: string): string {
 
 test("local skill file store handles same-key retries, mismatch, and concurrent writers", async () => {
   if (process.platform !== "linux") return;
-  const root = await Deno.makeTempDir({ prefix: "bakery-skill-store-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-skill-store-"));
   const store = new SkillFileStore(root);
   const content = new TextEncoder().encode("immutable");
   const fileSha256 = await digest(content);
@@ -807,7 +810,7 @@ test("local skill file store handles same-key retries, mismatch, and concurrent 
 
 test("local skill file store rejects symlinks, non-files, unsafe modes, owners, and hard links", async () => {
   if (process.platform !== "linux") return;
-  const root = await Deno.makeTempDir({ prefix: "bakery-skill-store-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-skill-store-"));
   const store = new SkillFileStore(root);
   const content = new TextEncoder().encode("immutable");
   const fileSha256 = await digest(content);
@@ -860,9 +863,9 @@ test("local skill file store rejects unsafe fan-out and sampled parent replaceme
   const fileSha256 = await digest(content);
   const key = storeKey(fileSha256);
 
-  const symlinkRoot = await Deno.makeTempDir({
-    prefix: "bakery-skill-store-symlink-",
-  });
+  const symlinkRoot = await mkdtemp(
+    join(tmpdir(), "bakery-skill-store-symlink-"),
+  );
   try {
     await symlink("/tmp", `${symlinkRoot}/organizations`);
     await assertRejects(
@@ -879,9 +882,9 @@ test("local skill file store rejects unsafe fan-out and sampled parent replaceme
     await rm(symlinkRoot, { recursive: true });
   }
 
-  const changedRoot = await Deno.makeTempDir({
-    prefix: "bakery-skill-store-parent-",
-  });
+  const changedRoot = await mkdtemp(
+    join(tmpdir(), "bakery-skill-store-parent-"),
+  );
   let movedParent: string | undefined;
   try {
     const store = new SkillFileStore(changedRoot, process.getuid?.() ?? 0, {
@@ -906,7 +909,7 @@ test("local skill file store rejects unsafe fan-out and sampled parent replaceme
 
 test("local skill file store fails closed on unsafe roots and unsupported platforms", async () => {
   if (process.platform !== "linux") return;
-  const root = await Deno.makeTempDir({ prefix: "bakery-skill-store-root-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-skill-store-root-"));
   try {
     await chmod(root, 0o755);
     await assertRejects(

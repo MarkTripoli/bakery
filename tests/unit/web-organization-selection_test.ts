@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
 import "../helpers/private-local-storage.ts";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type {
@@ -752,8 +753,9 @@ test("restore: remembered organization wins over choosing", async () => {
 });
 
 test("the app remembers an emailed link's organization before it renders or picks one", async () => {
-  const main = await Deno.readTextFile(
+  const main = await readFile(
     new URL("../../apps/web/src/main.tsx", import.meta.url),
+    "utf8",
   );
   const call = main.indexOf(
     "\nrememberLinkedOrganization(globalThis.location.search);",

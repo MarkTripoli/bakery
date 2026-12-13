@@ -118,6 +118,55 @@ type RunControlCapabilitiesOutput = z.output<
 type RunControlCapabilityReason =
   RunControlCapabilitiesOutput["actions"][number]["reason"];
 
+const PAUSABLE_RUN_STATUSES = ["queued", "running"];
+
+type ControlTargetRow = {
+  id: string;
+  workerHostId: string;
+  adapterCapabilities: unknown;
+};
+
+async function pausedHostTargets(
+  transaction: PgTransactionClient,
+  input: {
+    organizationId: string;
+    runId: string;
+    coveredHostIds: readonly string[];
+  },
+): Promise<ControlTargetRow[]> {
+  const result = await transaction.query<ControlTargetRow>(
+    `select distinct on (attempt.worker_host_id)
+            attempt.id, attempt.worker_host_id as "workerHostId",
+            host.adapter_capabilities as "adapterCapabilities"
+       from bakery.worker_commands as command
+       join bakery.job_attempts as attempt
+         on attempt.organization_id = command.organization_id
+        and attempt.id = command.attempt_id
+       join bakery.jobs as job
+         on job.organization_id = attempt.organization_id
+        and job.id = attempt.job_id
+       join bakery.run_steps as step
+         on step.organization_id = job.organization_id
+        and step.id = job.run_step_id
+       join bakery.worker_hosts as host
+         on host.organization_id = attempt.organization_id
+        and host.id = attempt.worker_host_id
+      where command.organization_id = $1
+        and step.run_id = $2
+        and command.payload ->> 'controlAction' = 'pause'
+        and host.worker_session_id is not null
+        and not (attempt.worker_host_id = any($3::uuid[]))
+      order by attempt.worker_host_id, command.created_at desc, command.id desc`,
+    [input.organizationId, input.runId, input.coveredHostIds],
+  );
+  return result.rows.filter((row) =>
+    adapterSupportsControl(
+      "resume",
+      readAdapterCapabilities(row.adapterCapabilities),
+    )
+  );
+}
+
 const RUN_CONTROL_ACTIONS = [
   "pause",
   "resume",
@@ -186,6 +235,28 @@ export function evaluateRunControlCapabilities(
   ].includes(
     runStatus,
   );
+  const settle = (
+    actions: RunControlCapabilitiesOutput["actions"],
+  ): RunControlCapabilitiesOutput => ({
+    runId,
+    actions: runStatus === "paused"
+      ? actions.map((entry) =>
+        entry.action === "resume"
+          ? {
+            action: entry.action,
+            canRequest: true,
+            reason: "allowed" as const,
+          }
+          : entry.action === "pause" || entry.action === "interrupt"
+          ? {
+            action: entry.action,
+            canRequest: false,
+            reason: "already_paused" as const,
+          }
+          : entry
+      )
+      : actions,
+  });
   if (live.length === 0) {
     const reason: RunControlCapabilityReason = terminalRun
       ? "already_terminal"
@@ -197,7 +268,7 @@ export function evaluateRunControlCapabilities(
         ? { action, canRequest: true, reason: "allowed" as const }
         : { action, canRequest: false, reason }
     );
-    return { runId, actions };
+    return settle(actions);
   }
   const perAttempt = live.map((attempt) =>
     RUN_CONTROL_ACTIONS.map((action) => {
@@ -236,7 +307,7 @@ export function evaluateRunControlCapabilities(
       !entry.canRequest
     ) ?? first
   );
-  return { runId, actions };
+  return settle(actions);
 }
 
 export async function readRunControlCapabilities(
@@ -393,11 +464,9 @@ export async function runControlAction(
     throw new Error("WORKFLOW_RUN_OWNER_INVALID");
   }
 
-  const attemptResult = await transaction.query<{
-    id: string;
-    adapterCapabilities: unknown;
-  }>(
-    `select attempt.id, host.adapter_capabilities as "adapterCapabilities"
+  const attemptResult = await transaction.query<ControlTargetRow>(
+    `select attempt.id, attempt.worker_host_id as "workerHostId",
+            host.adapter_capabilities as "adapterCapabilities"
        from bakery.workflow_runs as run
        join bakery.run_steps as step
          on step.organization_id = run.organization_id
@@ -422,6 +491,9 @@ export async function runControlAction(
   // A run may have several live attempts (the lanes of a parallel group): a
   // control reaches every one of them, not only the first.
   const attempts = attemptResult.rows;
+  const resumesPausedRun = input.action === "resume" &&
+    run.status === "paused";
+  let commandTargets: readonly ControlTargetRow[] = attempts;
   if (attempts.length === 0) {
     if (
       ["completed", "failed", "canceled", "blocked", "needs_human"].includes(
@@ -430,41 +502,71 @@ export async function runControlAction(
     ) {
       throw new StandardError({ code: "ALREADY_TERMINAL" });
     }
-    // A run waiting for a retry or for admission has no worker to command.
-    if (input.action !== "cancel") {
+    if (input.action === "cancel") {
+      await cancelRunWithoutAttempt(transaction, {
+        organizationId,
+        runId,
+        traceId: context.traceId,
+      });
+    } else if (resumesPausedRun) {
+      commandTargets = await pausedHostTargets(transaction, {
+        organizationId,
+        runId,
+        coveredHostIds: [],
+      });
+    } else {
       throw new StandardError({ code: "STATE_CONFLICT" });
     }
-    await cancelRunWithoutAttempt(transaction, {
-      organizationId,
-      runId,
-      traceId: context.traceId,
-    });
   } else {
-    // Every worker must be able to take the command before any is given it:
-    // no command row, run revision or event if one never advertised it.
-    for (const attempt of attempts) {
-      if (
-        !adapterSupportsControl(
-          input.action,
-          readAdapterCapabilities(attempt.adapterCapabilities),
-        )
-      ) {
-        throw new StandardError({
-          code: "STATE_CONFLICT",
-          params: { reason: "unsupported", action: input.action },
-        });
+    if (
+      input.action === "pause" && !PAUSABLE_RUN_STATUSES.includes(run.status)
+    ) {
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "run_not_pausable" },
+      });
+    }
+    if (resumesPausedRun) {
+      commandTargets = [
+        ...attempts.filter((attempt) =>
+          adapterSupportsControl(
+            "resume",
+            readAdapterCapabilities(attempt.adapterCapabilities),
+          )
+        ),
+        ...await pausedHostTargets(transaction, {
+          organizationId,
+          runId,
+          coveredHostIds: attempts.map((attempt) => attempt.workerHostId),
+        }),
+      ];
+    } else {
+      for (const attempt of attempts) {
+        if (
+          !adapterSupportsControl(
+            input.action,
+            readAdapterCapabilities(attempt.adapterCapabilities),
+          )
+        ) {
+          throw new StandardError({
+            code: "STATE_CONFLICT",
+            params: { reason: "unsupported", action: input.action },
+          });
+        }
       }
     }
+  }
+  if (commandTargets.length > 0) {
     const metadata = requireCommandMetadata(context);
     const requestDigest = await sha256Hex(canonicalJson({
       runId,
       action: input.action,
       ...(input.reason === undefined ? {} : { reason: input.reason }),
     }));
-    for (const attempt of attempts) {
+    for (const target of commandTargets) {
       await enqueueWorkerControlCommand(transaction, {
         organizationId,
-        attemptId: attempt.id,
+        attemptId: target.id,
         action: input.action,
         ...(input.reason === undefined ? {} : { reason: input.reason }),
         idempotencyKey: metadata.idempotencyKey,
@@ -472,24 +574,40 @@ export async function runControlAction(
         traceId: context.traceId,
       });
     }
-    if (input.action === "cancel") {
-      // Whatever no worker holds ends with the run: jobs still queued.
-      await cancelQueuedJobsOfRun(transaction, {
-        organizationId,
-        runId,
-        traceId: context.traceId,
-      });
-    }
   }
-  // Each admitted request is its own run revision. A second request on the
-  // same run (pause, then resume) would otherwise repeat the aggregate version
-  // and violate `domain_events_aggregate_unique`.
-  await transaction.query(
+  if (input.action === "cancel" && attempts.length > 0) {
+    await cancelQueuedJobsOfRun(transaction, {
+      organizationId,
+      runId,
+      traceId: context.traceId,
+    });
+  }
+  const nextStatus = input.action === "pause"
+    ? "paused"
+    : resumesPausedRun
+    ? "running"
+    : null;
+  const bumped = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs
-        set version = version + 1, updated_at = current_timestamp
-      where organization_id = $1 and id = $2`,
-    [organizationId, runId],
+        set status = coalesce($3::text, status),
+            version = version + 1,
+            updated_at = current_timestamp
+      where organization_id = $1 and id = $2
+        and ($3::text is null or status = any($4::text[]))
+      returning version`,
+    [
+      organizationId,
+      runId,
+      nextStatus,
+      input.action === "pause" ? PAUSABLE_RUN_STATUSES : ["paused"],
+    ],
   );
+  if (bumped.rows.length === 0) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "run_status_changed" },
+    });
+  }
   const updatedResult = await transaction.query<RunControlRow>(
     `select ${RUN_COLUMNS},
             task.application_id,
@@ -554,6 +672,35 @@ export async function runControlAction(
     payload: { runId, action: input.action },
     traceId: context.traceId,
   });
+  if (nextStatus !== null) {
+    await appendDomainEvent(transaction, {
+      organizationId,
+      applicationId: updated.application_id,
+      repositoryId: updated.repository_id,
+      taskId: updated.task_id,
+      conversationId: updated.conversation_id,
+      eventType: "run.updated",
+      aggregateId: runId,
+      aggregateVersion: updated.version,
+      payload: { runId, version: updated.version },
+      traceId: context.traceId,
+    });
+  }
+  if (resumesPausedRun) {
+    await appendDomainEvent(transaction, {
+      organizationId,
+      applicationId: updated.application_id,
+      repositoryId: updated.repository_id,
+      taskId: updated.task_id,
+      conversationId: updated.conversation_id,
+      eventType: "run.requested",
+      aggregateId: runId,
+      aggregateVersion: updated.version,
+      payload: { runId },
+      traceId: context.traceId,
+      outboxDeliveryKey: `run:${runId}:resume:${updated.version}`,
+    });
+  }
   return toRun(
     updated,
     await readRunBudgetSummary(transaction, {

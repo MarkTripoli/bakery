@@ -22,6 +22,7 @@ import {
 } from "../../apps/web/tests/helpers/m1-stack-env.ts";
 import { writeFile, rm, readFile } from "node:fs/promises";
 import { readdirSync } from "node:fs";
+import { makeTempDir } from "../helpers/temp.ts";
 
 const OWNER_PASSWORD = "owner-pw-0123456789";
 const AUTH_SECRET = "auth-secret-secret-secret-0123456789";
@@ -68,7 +69,7 @@ async function withControls(
   fakeRun: (call: Call) => Promise<{ stdout: string; stderr: string }>,
   work: (state: string, calls: Call[]) => Promise<void>,
 ) {
-  const state = await Deno.makeTempDir({ prefix: "m1-control-" });
+  const state = await makeTempDir({ prefix: "m1-control-" });
   const original = { ...runtime };
   const calls: Call[] = [];
   try {

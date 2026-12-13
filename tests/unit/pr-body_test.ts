@@ -18,6 +18,8 @@ import { writeFile, chmod, readFile, rm, mkdtemp } from "node:fs/promises";
 import process from "node:process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 
 const items = Object.keys(verifyItems) as VerifyItem[];
 const spec = (change: Partial<PrBodySpec> = {}): PrBodySpec => ({
@@ -243,23 +245,23 @@ async function publishWithFakeGh(spec: unknown, ...args: string[]) {
     );
     await chmod(dir + "/gh", 0o755);
     await writeFile(dir + "/spec.json", JSON.stringify(spec));
-    const out = await new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "-A",
+    const out = spawnSync(
+      process.execPath,
+      [
+        ...nodeScriptArgs(),
         "scripts/authoring/pr-body.ts",
         "publish",
         dir + "/spec.json",
         ...args,
       ],
-      env: { PATH: dir + ":" + process.env.PATH },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+      {
+        env: { ...process.env, PATH: dir + ":" + process.env.PATH },
+        encoding: "utf8",
+      },
+    );
     return {
-      code: out.code,
-      text: new TextDecoder().decode(out.stderr) +
-        new TextDecoder().decode(out.stdout),
+      code: out.status,
+      text: out.stderr + out.stdout,
       calls: await readFile(calls, "utf8").catch(() => ""),
     };
   } finally {

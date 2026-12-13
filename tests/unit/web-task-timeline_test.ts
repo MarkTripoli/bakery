@@ -94,6 +94,38 @@ test("without a formatter a row shows the record's own time", () => {
   assertEquals(row.timeLabel, row.time);
 });
 
+test("a running step reads as paused, and quiet, while its run is paused", () => {
+  const running = step("a", { status: "running", finishedAt: null });
+  const live = stepTimelineEvents([running], t)[0];
+  assertEquals([live.status, live.description], [
+    "active",
+    "tasks.run.step.running",
+  ]);
+  const paused = stepTimelineEvents(
+    [running],
+    t,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { runPaused: true },
+  )[0];
+  assertEquals([paused.status, paused.description], [
+    "queued",
+    "tasks.run.status.paused",
+  ]);
+  const done = stepTimelineEvents(
+    [step("b")],
+    t,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { runPaused: true },
+  )[0];
+  assertEquals(done.description, "tasks.run.step.completed");
+});
+
 test("the list holds the steps and nothing about the run itself", () => {
   // The run line says queued, completed, failed or blocked once; no step list
   // row repeats it, so a run with no steps has no rows at all.

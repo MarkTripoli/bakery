@@ -18,7 +18,8 @@ import {
   writeChecksums,
 } from "../../scripts/deploy/backup-runner/manifest.ts";
 import type { Cutoff } from "../../apps/server/src/modules/backups/cutoff-rules.ts";
-import { writeFile, readFile, rm, readdir } from "node:fs/promises";
+import { writeFile, readFile, rm, readdir, mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
 
 /**
  * #64 slice A: the completeness manifest. A backup set is complete only when
@@ -34,7 +35,7 @@ const KEY_BYTES = "unit-test-secret-key-bytes-0123456789";
 async function makeSet(
   skip: readonly string[] = [],
 ): Promise<string> {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-manifest-test-" });
+  const directory = await mkdtemp(join(tmpdir(), "bakery-manifest-test-"));
   for (const store of STORES) {
     if (store.file === null || skip.includes(store.file)) continue;
     const body = store.file === "release.json"
@@ -486,10 +487,12 @@ test("a set that declares itself incomplete is refused first, and no flag excuse
     await writeFile(join(directory, INCOMPLETE_FILE), "{broken");
     const broken = await verifyBackupDirectory(directory);
     assertEquals(broken.problems.map((p) => p.kind), ["declared_incomplete"]);
-    assertEquals(
-      await isDeclaredIncomplete(await Deno.makeTempDir()),
-      false,
-    );
+    const unmarked = await mkdtemp(join(tmpdir(), "tmp-"));
+    try {
+      assertEquals(await isDeclaredIncomplete(unmarked), false);
+    } finally {
+      await rm(unmarked, { recursive: true });
+    }
   } finally {
     await rm(directory, { recursive: true });
   }

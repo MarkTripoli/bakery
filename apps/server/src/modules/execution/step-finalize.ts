@@ -139,11 +139,11 @@ async function waitForProbe(
   if (!row) throw new StandardError({ code: "STATE_CONFLICT" });
   const run = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs
-        set status = 'running',
+        set status = case when status = 'paused' then status else 'running' end,
             started_at = coalesce(started_at, current_timestamp),
             updated_at = current_timestamp, version = version + 1
       where organization_id = $1 and id = $2
-        and status in ('queued', 'running')
+        and status in ('queued', 'running', 'paused')
       returning version`,
     [organizationId, row.run_id],
   );
