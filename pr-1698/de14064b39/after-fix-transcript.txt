@@ -1,0 +1,10 @@
+Script started on 2026-12-13 06:03:04-05:00 [COMMAND="'/tmp/claude-1000/s/949101931985/scratchpad/gw1698'/repro.sh '/home/marktripoli/Development/bakery-wt/rig-mcp-protocol'" <not executed on terminal>]
+head: 062f4e2c54
+2.1.341 (Claude Code)
++ /home/marktripoli/.local/share/mise/installs/claude/2.1.341/claude -p --output-format stream-json --verbose --debug mcp --mcp-config /tmp/claude-1000/s/949101931985/scratchpad/gw1698/mcp.json --strict-mcp-config --allowedTools mcp__bakery --tools Read -- 'Call the bakery whoami tool and print its raw result. If the bakery server is unavailable, say exactly why.'
++ grep -o -E '"mcp_servers":\[[^]]*\]|"result":"[^"]*"'
+"mcp_servers":[{"name":"bakery","status":"connected","source":"dynamic"}]
+"result":"Raw result from `mcp__bakery__whoami`:\n\n```\ngateway-whoami-ok\n```\n\nThe bakery server was available and the call succeeded."
+--- claude debug lines about the bakery server:
+
+Script done on 2026-12-13 06:03:09-05:00 [COMMAND_EXIT_CODE="0"]
