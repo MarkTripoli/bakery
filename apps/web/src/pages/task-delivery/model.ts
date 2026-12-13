@@ -421,7 +421,7 @@ export type DeliveryInput = Readonly<{
    * first). Choosing this run's one is the model's job, not the read's.
    */
   pullRequests: readonly DeliveryPullRequest[];
-  pullRequestsKnown?: boolean;
+  runPullRequests?: readonly DeliveryPullRequest[] | null;
   /** The chosen pull request's merge attempts, newest first. */
   mergeAttempts: readonly DeliveryMergeAttempt[];
   /** The chosen pull request's queued merges, in any order. */
@@ -1227,11 +1227,7 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
             outOfDate,
           }),
           input.runEnded,
-          input.pullRequestsKnown === false
-            ? "unknown"
-            : choosePullRequest(input.pullRequests, input.runId) === undefined
-            ? "none"
-            : "opened",
+          runPullRequestOf(input),
         ),
         merge,
         input.paused,
@@ -1386,6 +1382,17 @@ export const stoppedAtLimit = (stop: DeliveryInput["limitStop"]): boolean =>
 export const namesNextStep = (now: NowCard): boolean =>
   now.kind === "stopped" || now.kind === "limit" ||
   now.kind === "checksFailed" || now.kind === "ended";
+
+function runPullRequestOf(
+  input: DeliveryInput,
+): "opened" | "none" | "unknown" {
+  if (input.runPullRequests === null) return "unknown";
+  return (input.runPullRequests ?? input.pullRequests).some((entry) =>
+      entry.runId === input.runId
+    )
+    ? "opened"
+    : "none";
+}
 
 function whenRunEnded(
   now: NowCard,

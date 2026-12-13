@@ -20,7 +20,7 @@ import { fitWindow, still, wideWindow, windowStill } from "./helpers/stills.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 
 const UNEXPLAINED =
-  "This step failed, and Bakery couldn't tell why. Open Raw output to see what it recorded, or start a new run.";
+  "This step failed. Bakery couldn't tell why. Open the step to see its last output.";
 
 registerPageHealth(test);
 
@@ -3819,6 +3819,10 @@ async function openRun(
     (route) => route.fulfill({ json: page_([patchArtifact, notesArtifact]) }),
   );
   await page.route(
+    "**/v1/pull-requests?*",
+    (route) => route.fulfill({ json: page_([]) }),
+  );
+  await page.route(
     `**/v1/artifacts/${patchArtifact.id}/versions*`,
     (route) =>
       route.fulfill({
@@ -7543,7 +7547,7 @@ test.describe("a written content task", () => {
       "failed",
     );
     await expect(page.locator('[data-placement="line"]')).toHaveText(
-      "This step failed, and Bakery couldn't tell why. Open the failed step below to see what it wrote.",
+      "This step failed. Bakery couldn't tell why. Open the failed step below to see its last output.",
     );
     await expect(page.getByText("Raw output", { exact: true }).first())
       .toBeVisible();
@@ -7561,7 +7565,7 @@ test.describe("a written content task", () => {
       "failed",
     );
     await expect(page.locator('[data-placement="line"]')).toHaveText(
-      "This step failed, and Bakery couldn't tell why. Ask the task's owner to look at it.",
+      "This step failed. Bakery couldn't tell why. Ask the task's owner to look at it.",
     );
     await expect(page.getByText("fatal: boom")).toHaveCount(0);
     await still(page, "content-task-failed-no-output");
@@ -9203,7 +9207,7 @@ test("a guest sent no Raw output is told to ask the task's owner why a step fail
   );
   await page.reload();
   await expect(page.locator('[data-placement="line"]')).toHaveText(
-    "This step failed, and Bakery couldn't tell why. Ask the task's owner to look at it.",
+    "This step failed. Bakery couldn't tell why. Ask the task's owner to look at it.",
   );
   await expect(page.getByText("Raw output", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Start a new run" }))

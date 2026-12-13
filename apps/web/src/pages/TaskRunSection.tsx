@@ -16,8 +16,8 @@ import {
   artifactsListQueryOptions,
   effectiveAccessQueryOptions,
   outputStreamsQueryOptions,
-  pullRequestsQueryOptions,
   runControlCapabilitiesQueryOptions,
+  runPullRequestsQueryOptions,
   runQueryOptions,
   runStepsListQueryOptions,
 } from "../api/query.ts";
@@ -685,7 +685,7 @@ export function TaskRunSection(
   let seatWaitSentence: ReactNode = null;
   let saidUnderHeading: string | undefined;
   const finishedPullRequests = useQuery({
-    ...pullRequestsQueryOptions(api, scope, taskId),
+    ...runPullRequestsQueryOptions(api, scope, taskId, runId),
     enabled: activeRun && run.data?.status === "completed",
   });
   const endedWithoutPullRequest = !finishedPullRequests.isError &&
@@ -695,20 +695,23 @@ export function TaskRunSection(
       runId,
     );
   const openChanges = useOpenChangesInPanel();
-  const finishedDelivers = runDelivers(steps.data?.items ?? []);
+  const finishedDelivers = runDelivers(run.data?.presetId);
   const finishedPreselect = finishedDelivers ? undefined : deliverPresetId;
-  const finishedOffer: FinishedOffer | null = endedWithoutPullRequest
-    ? {
-      delivers: finishedDelivers,
-      workflow: finishedPreselect === undefined
-        ? null
-        : presetCopy(t, finishedPreselect).title,
-      onStartRun: mayStartRuns && startRun !== undefined
-        ? () => openForm("new")
-        : null,
-      onOpenChanges: openChanges,
-    }
-    : null;
+  const finishedKnown = run.data !== undefined && steps.data !== undefined &&
+    !steps.isError;
+  const finishedOffer: FinishedOffer | null =
+    endedWithoutPullRequest && finishedKnown
+      ? {
+        delivers: finishedDelivers,
+        workflow: finishedPreselect === undefined
+          ? null
+          : presetCopy(t, finishedPreselect).title,
+        onStartRun: mayStartRuns && startRun !== undefined
+          ? () => openForm("new")
+          : null,
+        onOpenChanges: openChanges,
+      }
+      : null;
   const pullRequestsUnread = activeRun && run.data?.status === "completed" &&
     finishedPullRequests.isError;
   const offersFresh = startFresh !== undefined && mayStartRuns &&
@@ -1028,7 +1031,7 @@ export function TaskRunSection(
         }
         if (!endedWithoutPullRequest || !mayStartRuns) return finishedLine;
         return (
-          <UI.Stack gap="compact">
+          <UI.Stack gap={opened === null ? "compact" : "standard"}>
             {finishedLine}
             {activeRun && !outputsRefused && runWithoutCardStep !== runId &&
                 opened === null

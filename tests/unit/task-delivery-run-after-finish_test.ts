@@ -56,13 +56,18 @@ test("the new run preselects the small Deliver workflow first", () => {
   assertEquals(preferredDeliverPreset(["fixed-coding"]), undefined);
 });
 
-test("a run with a Deliver step delivers and a fixed coding run does not", () => {
-  assertEquals(
-    runDelivers([{ stepKey: "brief" }, { stepKey: "plan_size" }]),
-    true,
-  );
-  assertEquals(
-    runDelivers([{ stepKey: "brief" }, { stepKey: "implement" }]),
-    false,
-  );
+test("a run started from a Deliver preset delivers and any other run does not", () => {
+  for (
+    const id of [
+      "deliver-oneshot",
+      "deliver-lean",
+      "deliver-full",
+      "deliver-prd",
+    ]
+  ) {
+    assertEquals(runDelivers(id), true);
+  }
+  for (const id of ["fixed-coding", "fixed-coding-reviewed", null, undefined]) {
+    assertEquals(runDelivers(id), false);
+  }
 });

@@ -1,4 +1,3 @@
-import type { FinishedOffer } from "./run-after-finish.ts";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDate } from "@bakery/i18n";
@@ -20,6 +19,7 @@ import {
   runDeliveryQueryOptions,
   runDeploymentsQueryOptions,
   runOutputStepIdsQueryOptions,
+  runPullRequestsQueryOptions,
   runQueryOptions,
   runReviewsQueryOptions,
   taskQueryOptions,
@@ -37,6 +37,7 @@ import {
   type RunEnding,
 } from "./model.ts";
 import { checkHostsPendingOf } from "./check-hosts-pending.ts";
+import type { FinishedOffer } from "./run-after-finish.ts";
 import { useMerge } from "./use-merge.ts";
 import { useApprovalDecision } from "./use-approval-decision.ts";
 import { useGoBack } from "./use-go-back.ts";
@@ -212,6 +213,11 @@ export function DeliverySection(
     refetchInterval: 5000,
   });
 
+  const runPullRequests = useQuery({
+    ...runPullRequestsQueryOptions(api, scope, taskId, runId),
+    enabled: enabled && runEnded === "completed",
+  });
+
   // The chosen pull request's merge attempts, newest first. Like the pull
   // requests read it never blocks the section: without it nothing about merging
   // is offered, and an unknown outcome is only ever read from here.
@@ -276,7 +282,9 @@ export function DeliverySection(
       decisions: decisions.data?.items ?? [],
       approvals: approvalsForRun(approvals.data?.items ?? [], runId),
       pullRequests: pullRequests.data?.items ?? [],
-      pullRequestsKnown: pullRequests.data !== undefined,
+      runPullRequests: runPullRequests.isError
+        ? null
+        : runPullRequests.data?.items ?? null,
       // A pull request whose attempts or queued merges could not be read offers
       // no merge: an unknown outcome or a merge under way might be hidden there.
       mergeAttempts: mergeAttempts.isError ? [] : mergeAttempts.data?.items ??

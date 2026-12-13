@@ -423,7 +423,7 @@ async function pauseResume(page, input, context) {
   // Admission is not a worker effect: the receipt says admitted, and the run
   // state shown must equal whatever the server reads back.
   const settle = async () => {
-    await expect(receipt).toContainText("Request admitted", {
+    await expect(receipt).toContainText("Bakery sent your request", {
       timeout: 60_000,
     });
     await expectRunMatchesApi(page, get, input.runId);

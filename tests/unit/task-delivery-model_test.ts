@@ -1586,7 +1586,7 @@ test("a completed run with no checks, review or pull request says it finished wi
 
 test("a completed run whose pull requests are still loading keeps its card", () => {
   assertEquals(
-    deliveryModel(input({ runEnded: "completed", pullRequestsKnown: false }))
+    deliveryModel(input({ runEnded: "completed", runPullRequests: null }))
       .now,
     deliveryModel(input()).now,
   );
@@ -1601,6 +1601,24 @@ test("a completed run that opened a pull request keeps its card", () => {
   assertEquals(
     deliveryModel(input({ ...opened, runEnded: "completed" })).now,
     deliveryModel(input(opened)).now,
+  );
+});
+
+test("a completed run whose task has only an earlier run's pull request finished without one", () => {
+  const earlier = pullRequest({
+    providerNumber: 6,
+    runId: "earlier-run",
+    status: "open",
+  });
+  assertEquals(
+    deliveryModel(
+      input({
+        pullRequests: [earlier],
+        runPullRequests: [],
+        runEnded: "completed",
+      }),
+    ).now,
+    { kind: "ended", ending: "completed", fix: null },
   );
 });
 

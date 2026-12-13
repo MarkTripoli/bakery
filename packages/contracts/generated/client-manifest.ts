@@ -47370,6 +47370,20 @@ export const clientManifest = {
                   "unknown"
                 ]
               },
+              "presetId": {
+                "description": "Run.presetId may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The built-in workflow preset this run was started from, such as deliver-lean or fixed-coding; null when the run's workflow is not a built-in preset. Served by runs.get; omitted by other run responses."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
               "limitStop": {
                 "description": "Run.limitStop may be null in this transport value.",
                 "anyOf": [
@@ -72051,6 +72065,20 @@ export const clientManifest = {
             "yes",
             "no",
             "unknown"
+          ]
+        },
+        "presetId": {
+          "description": "Run.presetId may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The built-in workflow preset this run was started from, such as deliver-lean or fixed-coding; null when the run's workflow is not a built-in preset. Served by runs.get; omitted by other run responses."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
           ]
         },
         "limitStop": {

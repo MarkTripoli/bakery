@@ -3752,6 +3752,7 @@ test("a completed run with no checks or pull request says it finished without on
   await expect(now.getByRole("button", { name: "Open Changes" }))
     .toBeVisible();
   await still(page, "delivery-completed-no-pull-request");
+  await now.scrollIntoViewIfNeeded();
   await now.getByRole("button", {
     name: "Start a new run with Deliver: small change",
   }).click();
@@ -3776,12 +3777,7 @@ test("Open Changes on a run that finished without a pull request opens the Chang
 });
 
 test("a Deliver run that ended before its pull request says it stopped early", async ({ page }) => {
-  await mockRun(page, { status: "completed" });
-  await page.route(
-    `**/v1/runs/${runId}/steps*`,
-    (route) =>
-      route.fulfill({ json: page_([{ ...step, stepKey: "plan_size" }]) }),
-  );
+  await mockRun(page, { status: "completed", presetId: "deliver-lean" });
   await mockDelivery(page, CHECKING);
   await stubSidePanel(page);
   await offerDeliverPreset(page);
@@ -3796,6 +3792,21 @@ test("a Deliver run that ended before its pull request says it stopped early", a
   await expect(now.getByRole("button", { name: "Start a new run" }))
     .toBeVisible();
   await still(page, "delivery-deliver-stopped-before-pull-request");
+});
+
+test("a fixed run whose step shares a Deliver step name still finished without a pull request", async ({ page }) => {
+  await mockRun(page, { status: "completed", presetId: "fixed-coding" });
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) =>
+      route.fulfill({ json: page_([{ ...step, stepKey: "plan_size" }]) }),
+  );
+  await mockDelivery(page, CHECKING);
+  await stubSidePanel(page);
+  await offerDeliverPreset(page);
+  await page.goto(`/tasks/${id}`);
+  await expect(page.getByTestId("delivery-now").getByRole("heading"))
+    .toHaveText("Finished without a pull request");
 });
 
 test("a finished run that ran no checks says none ran", async ({ page }) => {

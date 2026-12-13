@@ -1,4 +1,4 @@
-import { choosePullRequest, type DeliveryPullRequest } from "./model.ts";
+import type { DeliveryPullRequest } from "./model.ts";
 
 const DELIVER_PRESET_ORDER = Object.freeze(
   [
@@ -8,17 +8,6 @@ const DELIVER_PRESET_ORDER = Object.freeze(
     "deliver-prd",
   ] as const,
 );
-
-const DELIVER_STEP_KEYS: ReadonlySet<string> = new Set([
-  "plan",
-  "plan_size",
-  "questions",
-  "research",
-  "outline",
-  "phases",
-  "push_run_branch",
-  "open_pull_request",
-]);
 
 export type FinishedOffer = Readonly<{
   delivers: boolean;
@@ -33,13 +22,11 @@ export function finishedWithoutPullRequest(
   runId: string,
 ): boolean {
   return status === "completed" && pullRequests !== undefined &&
-    choosePullRequest(pullRequests, runId) === undefined;
+    !pullRequests.some((entry) => entry.runId === runId);
 }
 
-export function runDelivers(
-  steps: readonly Readonly<{ stepKey: string }>[],
-): boolean {
-  return steps.some((step) => DELIVER_STEP_KEYS.has(step.stepKey));
+export function runDelivers(presetId: string | null | undefined): boolean {
+  return DELIVER_PRESET_ORDER.some((id) => id === presetId);
 }
 
 export function preferredDeliverPreset(

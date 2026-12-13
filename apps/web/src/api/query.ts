@@ -5047,6 +5047,28 @@ export function pullRequestsQueryOptions(
   });
 }
 
+export function runPullRequestsQueryOptions(
+  client: Pick<BakeryApiClient, "listPullRequests">,
+  scope: ApiScope,
+  taskId: string,
+  runId: string,
+) {
+  return queryOptions<PullRequestListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "pullRequests.list", { taskId, runId }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listPullRequests({
+          organizationId: requireOrganization(scope),
+          taskId,
+          runId,
+          limit: 25,
+          signal,
+        }),
+      ),
+    retry: retryNetworkOnce,
+  });
+}
+
 export function questionsQueryOptions(
   client: Pick<BakeryApiClient, "listQuestions">,
   scope: ApiScope,
