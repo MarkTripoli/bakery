@@ -500,13 +500,14 @@ function TaskLiveReads(
         key={runId}
         content={isContentTask(task)}
         deliverPresetId={deliverPresetId}
-        startRun={(onCancel, preselect) => (
+        startRun={(onCancel, preselect, restart) => (
           <TaskStartRun
-            key={task.id}
+            key={restart === undefined ? task.id : `${task.id}:restart`}
             task={task}
             previousRun
             preselectPresetId={preselect}
             onCancel={onCancel}
+            {...(restart === undefined ? {} : { restart })}
           />
         )}
         startFresh={task.repositoryId === null ? undefined : {

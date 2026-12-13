@@ -179,7 +179,6 @@
   "auth.signIn.submit": "⟦Sign in — ŧëšŧ çôþÿ⟧",
   "auth.signIn.unavailable": "⟦Your account details have not been submitted. Try again when the connection is restored. — ŧëšŧ çôþÿ⟧",
   "auth.signIn.offline": "⟦You appear to be offline. Check your connection and try again. — ŧëšŧ çôþÿ⟧",
-  "auth.signIn.crossOrigin": "⟦Unable to complete sign-in from this page. Please sign in again. — ŧëšŧ çôþÿ⟧",
   "auth.signUp.title": "⟦Create your account — ŧëšŧ çôþÿ⟧",
   "auth.signUp.name": "⟦Full name — ŧëšŧ çôþÿ⟧",
   "auth.signUp.password": "⟦Password — ŧëšŧ çôþÿ⟧",
@@ -767,7 +766,6 @@
   "tasks.delivery.now.ended.fixing.title": "⟦Šŧôþþëð ðûŕïñĝ ƒïẋ ŧŕÿ {attempt} ôƒ {max} ŧëšŧ çôþÿ ŧë⟧",
   "tasks.fileViewer.tooLarge": "⟦Ŧĥïš ƒïļë ïš ôṽëŕ 8 ṀïƁ, ŧôô ļàŕĝë ŧô ðôŵñļôàð ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.composer.intro": "⟦Ðëšçŕïƀë ŧĥë çĥàñĝë ïñ þļàïñ ŵôŕðš. Àðð šçŕëëñšĥôŧš ôŕ ļôĝš ïƒ ŧĥëÿ ĥëļþ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
-  "tasks.composer.moreSummary": "⟦Þļàñ ƒïŕšŧ, ŵôŕķƒļôŵ ŧëšŧ⟧",
   "tasks.fileViewer.diff.binaryHint": "⟦Ŧĥëŕë àŕë ñô ļïñëš ŧô šĥôŵ. ŧëšŧ çô⟧",
   "tasks.composer.prompt.nameMcpServer": "⟦ṀÇÞ šëŕṽëŕ {title} ŧëš⟧"
 }

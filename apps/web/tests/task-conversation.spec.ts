@@ -7503,7 +7503,7 @@ test.describe("a written content task", () => {
           status: 502,
           detail:
             `${recorded} api_retry_events=[{"attempt":1,"error":"overloaded"}]`,
-          code: "CLAUDE_HARNESS_EXIT_NONZERO",
+          code: "GIT_PUSH_REJECTED",
           requestId: "00000000-0000-4000-8000-000000000442",
           retryable: false,
         }],

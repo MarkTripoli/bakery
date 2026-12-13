@@ -383,6 +383,23 @@
 .ui-data-table button.ui-button--secondary {
   color: var(--ink-strong);
 }
+.ui-data-table button.ui-button--quiet {
+  background: transparent;
+  color: var(--ink-secondary);
+}
+.ui-data-table button.ui-button--quiet:first-child {
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+.ui-data-table
+  button.ui-button--quiet:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--accent-wash);
+  color: var(--ink-primary);
+}
+.ui-data-table td .ui-badge {
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
 .ui-data-table td .ui-inline--end {
   flex-wrap: nowrap;
 }

@@ -7,6 +7,7 @@ import {
   deriveSlug,
   hasArchived,
   matching,
+  repositoryAttention,
   repositoryBadge,
   repositoryName,
   sections,
@@ -77,6 +78,28 @@ test("the badge says Not set up without working settings, Archived when archived
     "archived",
   );
   assertEquals(repositoryName({ owner: "acme", name: "web" }), "acme/web");
+});
+
+test("a repository row reads the server's standing, the same status Settings counts", () => {
+  const live = { activeProfileId: "p", archivedAt: null };
+  assertEquals(
+    repositoryBadge({ ...live, standing: "check_failed" }),
+    "checkFailed",
+  );
+  assertEquals(
+    repositoryBadge({ ...live, standing: "check_needed" }),
+    "checkNeeded",
+  );
+  assertEquals(repositoryBadge({ ...live, standing: "ready" }), null);
+  assertEquals(
+    repositoryAttention([
+      { ...live, standing: "ready" },
+      { ...live, standing: "check_failed" },
+      { ...live, archivedAt: "2026-01-01T00:00:00Z", standing: "archived" },
+    ]),
+    { waiting: 1, total: 2 },
+  );
+  assertEquals(repositoryAttention([live]), null);
 });
 
 test("a short name comes from a name: lowercase, one dash between words, trimmed, never ending in a dash", () => {

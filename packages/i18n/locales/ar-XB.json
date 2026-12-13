@@ -260,6 +260,5 @@
   "tasks.delivery.now.ended.fixing.title": "⟪Stopped during fix try {attempt} of {max}⟫",
   "tasks.fileViewer.tooLarge": "⟪This file is over 8 MiB, too large to download here.⟫",
   "tasks.composer.intro": "⟪Describe the change in plain words. Add screenshots or logs if they help.⟫",
-  "tasks.composer.moreSummary": "⟪Plan first, workflow⟫",
   "tasks.fileViewer.diff.binaryHint": "⟪There are no lines to show.⟫"
 }

@@ -3764,6 +3764,20 @@
       "frames": []
     },
     {
+      "routeId": "settings-machines-redirect",
+      "path": "/settings/machines",
+      "status": "no-mock",
+      "rationale": "Redirect to the same address under /machines, kept so an old Settings machine link or bookmark does not dead-end (#1423). It renders no UI of its own, so there is no artboard to match.",
+      "frames": []
+    },
+    {
+      "routeId": "settings-machines-redirect-deep",
+      "path": "/settings/machines/$",
+      "status": "no-mock",
+      "rationale": "Redirect to the same address under /machines, kept so an old Settings machine link or bookmark does not dead-end (#1423). It renders no UI of its own, so there is no artboard to match.",
+      "frames": []
+    },
+    {
       "routeId": "settings-organization-integrations-clients",
       "path": "/settings/organization/integrations/clients",
       "status": "baselined",

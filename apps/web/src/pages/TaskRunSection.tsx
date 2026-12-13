@@ -21,6 +21,17 @@ import {
   runQueryOptions,
   runStepsListQueryOptions,
 } from "../api/query.ts";
+import {
+  failureKindOf,
+  hasStartedStep,
+  type RunWait,
+  runWaitOf,
+  type StepFault,
+  stepFaultOf,
+} from "./task-run-wait/run-wait.ts";
+import { useNow } from "./task-run-wait/use-now.ts";
+import { WaitLine } from "./task-run-wait/WaitLine.tsx";
+import type { RestartSettings } from "./TaskStartRun.tsx";
 import { SessionRunNow, SessionStepThread } from "./SessionStepThread.tsx";
 import { useSessionThread } from "./useSessionThread.ts";
 import { useStepTranscripts } from "./useStepTranscripts.ts";
@@ -151,13 +162,8 @@ function resolveOutputStepId(
   return (started.at(-1) ?? items[0]).id;
 }
 
-/** Reads only the string `code` of a recorded step fault; never free text. */
 function stepFaultCode(error: unknown): string | null {
-  if (typeof error !== "object" || error === null || Array.isArray(error)) {
-    return null;
-  }
-  const code = (error as { code?: unknown }).code;
-  return typeof code === "string" ? code : null;
+  return stepFaultOf(error).code;
 }
 
 /** The tone of the one status badge beside the "Current run" heading. */
@@ -271,6 +277,50 @@ function PlacementNotice(
   );
 }
 
+function FailureDetails(
+  { fault, onShow }: {
+    readonly fault: StepFault;
+    readonly onShow: () => void;
+  },
+) {
+  const { translate: t } = useI18n();
+  const [shown, setShown] = useState(false);
+  return (
+    <UI.Stack data-failure="details" gap="compact">
+      <UI.Inline>
+        <UI.Button
+          aria-expanded={shown}
+          onClick={() => {
+            if (!shown) onShow();
+            setShown(!shown);
+          }}
+          variant="text"
+        >
+          {t(
+            shown
+              ? "tasks.run.action.hideDetails"
+              : "tasks.run.action.showDetails",
+          )}
+        </UI.Button>
+      </UI.Inline>
+      {shown
+        ? (
+          <UI.Stack data-failure="fault" gap="compact">
+            <UI.Text variant="muted">
+              {t("tasks.run.failure.code", {
+                code: fault.code ?? t("tasks.run.failure.noCode"),
+              })}
+            </UI.Text>
+            <UI.Text>
+              {fault.message ?? t("tasks.run.failure.noMessage")}
+            </UI.Text>
+          </UI.Stack>
+        )
+        : null}
+    </UI.Stack>
+  );
+}
+
 export function TaskRunSection(
   {
     taskId,
@@ -286,7 +336,11 @@ export function TaskRunSection(
     deliverPresetId,
   }: {
     content?: boolean;
-    startRun?: (cancel: () => void, preselect: string | undefined) => ReactNode;
+    startRun?: (
+      cancel: () => void,
+      preselect: string | undefined,
+      restart?: RestartSettings,
+    ) => ReactNode;
     deliverPresetId?: string;
     startFresh?: {
       branch: string | undefined;
@@ -330,8 +384,10 @@ export function TaskRunSection(
   const fixesSetup = mayStartRuns &&
     access.data?.capabilities.includes("workflow:manage") === true;
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
-  const [opened, setOpened] = useState<"new" | "fresh" | null>(null);
-  const openForm = (kind: "new" | "fresh") => {
+  const [opened, setOpened] = useState<"new" | "fresh" | "restart" | null>(
+    null,
+  );
+  const openForm = (kind: "new" | "fresh" | "restart") => {
     setOpened(kind);
     focusAfterPaint(() => {
       const form = document.querySelector<HTMLElement>(
@@ -398,7 +454,21 @@ export function TaskRunSection(
     }),
     enabled: activeRun,
   });
-  // The steps waiting on a model, once each has waited a minute (#70).
+  const liveRun = run.data?.status === "queued" ||
+    run.data?.status === "running";
+  const now = useNow(liveRun ? 15_000 : null);
+  const wait: RunWait | null = validRun && run.data
+    ? runWaitOf({
+      status: run.data.status,
+      placementReason: run.data.placementReason,
+      queuedAt: run.data.createdAt,
+      now,
+      stepStarted: steps.data === undefined
+        ? run.data.status === "running"
+        : hasStartedStep(steps.data.items),
+    })
+    : null;
+  const [restartAsk, setRestartAsk] = useState(0);
   const waiting = useWaitingOffers({
     runId,
     enabled: activeRun,
@@ -765,11 +835,29 @@ export function TaskRunSection(
             endedWithoutPullRequest ? finishedPreselect : undefined,
           )
           : null}
+        {opened === "restart" && run.data !== undefined
+          ? startRun(() => closeForm("new"), undefined, {
+            presetId: run.data.presetId,
+            budgetLimitUsd: run.data.budgetLimitUsd,
+          })
+          : null}
         {opened === "fresh" && startFresh !== undefined
           ? startFresh.form(() => closeForm("fresh"))
           : null}
       </>
     );
+  const showStep = (stepId: string) => {
+    setOutputStepId(stepId);
+    requestAnimationFrame(() =>
+      document.querySelector(`[data-landing-step="${stepId}"]`)
+        ?.scrollIntoView({ block: "start" })
+    );
+  };
+  const startAgain = startRun === undefined || !mayStartRuns
+    ? null
+    : () => openForm("restart");
+  const controlsShown = validRun && run.data !== undefined &&
+    run.data.status !== "blocked" && outcome === null;
   const runLine = (() => {
     if (!validRun || !run.data) return null;
     const current = run.data;
@@ -885,6 +973,16 @@ export function TaskRunSection(
         <UI.Text data-placement="line">{t("tasks.controls.offline")}</UI.Text>
       );
     }
+    if (wait !== null) {
+      return (
+        <WaitLine
+          onStartAgain={startAgain === null || !controlsShown
+            ? null
+            : () => setRestartAsk((count) => count + 1)}
+          wait={wait}
+        />
+      );
+    }
     switch (current.status) {
       case "queued":
         return (
@@ -941,6 +1039,15 @@ export function TaskRunSection(
             ) ||
             (activeRun && !outputsRefused && runWithoutCardStep !== runId));
         const offersNewRun = restartOffer !== null && mayStartRuns;
+        const failedStep = (steps.data?.items ?? []).find((step) =>
+          step.status === "failed"
+        );
+        const failedFault = failedStep === undefined
+          ? null
+          : stepFaultOf(failedStep.error);
+        const failedKind = current.status === "failed" && failedFault !== null
+          ? failureKindOf(failedFault)
+          : null;
         const line = ended.kind === "canceled"
           ? t("tasks.run.line.canceled", {
             time: timeOf(current.finishedAt ?? current.updatedAt),
@@ -953,6 +1060,10 @@ export function TaskRunSection(
           ? t(ended.line.key, ended.line.values)
           : ended.kind === "reason"
           ? ended.text
+          : ended.kind === "unexplained" && failedKind !== null
+          ? t("tasks.run.line.failedWhile", {
+            kind: t(`tasks.run.failureKind.${failedKind}`),
+          })
           : ended.kind === "unexplained" && !failedOutput.isLoading
           ? t(unexplainedFailureKey({
             readsOutput: !guest,
@@ -974,6 +1085,16 @@ export function TaskRunSection(
               ? null
               : <UI.Text data-placement="line">{line}</UI.Text>}
             {offersNewRun ? restartOffer : null}
+            {line !== undefined && failedKind !== null &&
+                ended.kind === "unexplained" && failedStep !== undefined &&
+                failedFault !== null
+              ? (
+                <FailureDetails
+                  fault={failedFault}
+                  onShow={() => showStep(failedStep.id)}
+                />
+              )
+              : null}
           </UI.Stack>
         );
       }
@@ -1354,6 +1475,10 @@ export function TaskRunSection(
                     : agentWait !== null || waitingOnModel ||
                         (waitingOnYou && slowCut === null)
                     ? "warning"
+                    : wait?.kind === "stalled" || wait?.kind === "noSignIn"
+                    ? "warning"
+                    : wait !== null
+                    ? RUN_TONES.queued
                     : RUN_TONES[run.data.status]}
                 >
                   {recutStopped
@@ -1368,18 +1493,25 @@ export function TaskRunSection(
                     ? t("tasks.agentWait.badge")
                     : waitingOnModel
                     ? t("tasks.waiting.badge")
+                    : wait?.kind === "stalled"
+                    ? t("tasks.run.status.stalled")
+                    : wait?.kind === "noSignIn"
+                    ? t("tasks.run.status.waitingSignIn")
+                    : wait !== null
+                    ? t("tasks.run.status.queued")
                     : t(`tasks.run.status.${run.data.status}`)}
                 </UI.Badge>
               )
               : null}
-            {validRun && run.data?.placementReason
+            {validRun && wait === null && run.data?.placementReason
               ? <PlacementNotice reason={run.data.placementReason} />
               : null}
             {seatWaitSentence}
-            {validRun && run.data && run.data.status !== "blocked" &&
-                outcome === null
+            {controlsShown && run.data
               ? (
                 <TaskRunControls
+                  onStartAgain={startAgain ?? undefined}
+                  restartAsk={restartAsk}
                   key={`${scope.sessionGeneration}:${scope.organizationId}:${taskId}:${runId}`}
                   taskId={taskId}
                   runId={runId}

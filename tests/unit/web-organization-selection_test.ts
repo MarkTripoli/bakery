@@ -60,6 +60,7 @@ function fakeApi(
     readiness: rejecting,
     identity: rejecting,
     installationStatus: rejecting,
+    installationPublicAddress: rejecting,
     taskTargets: { read: rejecting, save: rejecting },
     listTaskReferences: rejecting,
     listOrganizations(cursor) {

@@ -13,6 +13,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
 import { still, windowStill } from "./helpers/stills.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
+import { presetRead } from "./helpers/preset-read.ts";
 import {
   cancelRun,
   chooseRunAction,
@@ -444,7 +445,7 @@ test("intercepted run view renders server current run and survives reload", asyn
   await expect(runStep(page, "Publish")).toBeVisible();
 });
 
-test("queued run placement notices link to Machines and clear when placement is available", async ({ page }) => {
+test("a queued run says why it waits and what to do", async ({ page }) => {
   let placementReason:
     | "no_machine_online"
     | "no_permitted_account"
@@ -455,31 +456,303 @@ test("queued run placement notices link to Machines and clear when placement is 
       json: {
         ...run,
         status: "queued",
+        startedAt: null,
+        finishedAt: null,
         ...(placementReason ? { placementReason } : {}),
       },
     }));
-  await page.clock.install();
+  await quietTaskReads(page);
+  await page.clock.install({ time: new Date("2026-01-01T00:00:30.000Z") });
   await page.goto(`/tasks/${id}`);
 
-  const accountNotice = page.getByText(
-    "No machine has an account that can run this. Sign in on Machines > your machine > Accounts.",
-  );
-  await expect(accountNotice).toBeVisible();
-  await expect(accountNotice.getByRole("link", { name: "Machines" }))
-    .toHaveAttribute("href", "/machines");
+  await expect(
+    page.getByText(
+      "No online machine has a sign-in for this task's coding agent.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("Waiting", { exact: true })).toBeVisible();
+  await still(page, "run-wait-no-sign-in");
+  await page.getByRole("button", { name: "Sign in on a machine" }).click();
+  await expect(page).toHaveURL(/\/machines$/);
 
   placementReason = "no_machine_online";
-  await page.reload();
-  const onlineNotice = page.getByText(
-    "No machine is online. Start one or add one under Machines.",
-  );
-  await expect(onlineNotice).toBeVisible();
-  await expect(onlineNotice.getByRole("link", { name: "Machines" }))
-    .toHaveAttribute("href", "/machines");
+  await page.goto(`/tasks/${id}`);
+  await expect(
+    page.getByText("No machine that can run this task's agent is online."),
+  ).toBeVisible();
+  await still(page, "run-wait-no-machine");
+  await expect(page.getByRole("button", { name: "Open Machines" }))
+    .toBeVisible();
 
   placementReason = undefined;
   await page.clock.fastForward(16_000);
-  await expect(page.getByText(/No machine (has an account|is online)/))
+  await expect(page.getByText("Waiting for a machine to pick it up."))
+    .toBeVisible();
+  await still(page, "run-wait-queued");
+  await page.clock.fastForward(134_000);
+  await expect(
+    page.getByText(
+      "No machine has picked this up in 3 min. Bakery may be stuck.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("Stalled", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel and start again" }))
+    .toBeVisible();
+  await still(page, "run-wait-stalled");
+});
+
+const restartedRunId = "00000000-0000-4000-8000-000000000025";
+
+async function openStalledRun(
+  page: Page,
+  presetId: string | undefined,
+) {
+  let status = "queued";
+  let currentRunId = runId;
+  const controlPosts: unknown[] = [];
+  const runPosts: unknown[] = [];
+  await mockControlReads(page, () => status);
+  await page.route(`**/v1/runs/${runId}`, (route) =>
+    route.fulfill({
+      json: {
+        ...run,
+        ...(presetId === undefined ? {} : { presetId }),
+        repositoryProfileId: "00000000-0000-4000-8000-000000000007",
+        status,
+        startedAt: null,
+        finishedAt: status === "canceled" ? "2026-01-01T00:03:10.000Z" : null,
+      },
+    }));
+  await page.route(`**/v1/runs/${restartedRunId}`, (route) =>
+    route.fulfill({
+      json: {
+        ...run,
+        id: restartedRunId,
+        ...(presetId === undefined ? {} : { presetId }),
+        repositoryProfileId: "00000000-0000-4000-8000-000000000007",
+        status: "queued",
+        startedAt: null,
+        finishedAt: null,
+        createdAt: "2026-01-01T00:03:20.000Z",
+        budgetSummary: {
+          ...run.budgetSummary,
+          run: { ...run.budgetSummary.run, runId: restartedRunId },
+        },
+      },
+    }));
+  for (const each of [runId, restartedRunId]) {
+    await page.route(
+      `**/v1/runs/${each}/steps*`,
+      (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+    );
+  }
+  await page.route(`**/v1/runs/${runId}/controls`, (route) => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({ json: controlSnapshot(status === "canceled") });
+    }
+    controlPosts.push(route.request().postDataJSON());
+    status = "canceled";
+    return route.fulfill({ json: { ...run, status: "running" } });
+  });
+  await page.route(
+    `**/v1/runs/${restartedRunId}/controls`,
+    (route) =>
+      route.fulfill({ json: { ...controlSnapshot(), runId: restartedRunId } }),
+  );
+  await quietTaskReads(page);
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...task,
+          currentRunId,
+          repositoryProfileId: "00000000-0000-4000-8000-000000000007",
+          repositoryProfileRevision: 1,
+          repositoryProfileDigest: "c".repeat(64),
+          baseSha: "a".repeat(40),
+        },
+      }),
+  );
+  await page.route(`**/v1/tasks/${id}/runs*`, (route) => {
+    if (route.request().method() !== "POST") {
+      return route.fulfill({ json: { items: [], nextCursor: null } });
+    }
+    runPosts.push(route.request().postDataJSON());
+    currentRunId = restartedRunId;
+    return route.fulfill({
+      status: 201,
+      json: {
+        ...run,
+        id: restartedRunId,
+        repositoryProfileId: "00000000-0000-4000-8000-000000000007",
+        status: "queued",
+      },
+    });
+  });
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: {
+        items: [presetRead({
+          id: "fixed-coding",
+          revision: 2,
+          digest: "a".repeat(64),
+          nameKey: "workflowPresets.fixedCoding.name",
+          steps: [{ id: "implement", uses: "harness.implement" }],
+          defaultBudgetLimitUsd: "5.00",
+          availability: {
+            minimumBudgetLimitUsd: null,
+            status: "ready",
+            reasons: [],
+          },
+        })],
+        nextCursor: null,
+      },
+    }));
+  for (
+    const pattern of [
+      `**/v1/runs/*/activity*`,
+      `**/v1/runs/*/route-continuations*`,
+      "**/v1/sessions?*",
+      "**/v1/output-streams?*",
+      "**/v1/coordination-plans*",
+    ]
+  ) {
+    await page.route(
+      pattern,
+      (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+    );
+  }
+  await page.route(`**/v1/runs/*/delivery`, (route) => {
+    const deliveryRunId = new URL(route.request().url()).pathname.split("/")
+      .at(-2) ?? runId;
+    return route.fulfill({
+      json: {
+        runId: deliveryRunId,
+        issue: null,
+        run: {
+          id: deliveryRunId,
+          taskId: id,
+          status: deliveryRunId === runId ? status : "queued",
+        },
+        candidate: null,
+        checks: [],
+        review: null,
+        repairs: { tries: 0, remaining: 3, exhausted: false },
+        mergeBlocked: false,
+        missingEvidence: [],
+        pullRequest: null,
+        merge: { state: "none", mergedSha: null, attemptId: null },
+        deployment: null,
+        pendingApproval: null,
+        allowedActions: [],
+      },
+    });
+  });
+  const failedReads: string[] = [];
+  page.on("response", (response) => {
+    const url = response.url();
+    if (
+      response.status() >= 400 &&
+      (url.includes(runId) || url.includes(restartedRunId)) &&
+      !url.endsWith("/target")
+    ) {
+      failedReads.push(url);
+    }
+  });
+  await page.clock.install({ time: new Date("2026-01-01T00:03:00.000Z") });
+  await page.goto(`/tasks/${id}`);
+  await expect(page.getByText("Stalled", { exact: true })).toBeVisible();
+  return { controlPosts, runPosts, failedReads };
+}
+
+test("Cancel and start again cancels the stalled run and starts a new run with the same workflow and settings", async ({ page }) => {
+  const world = await openStalledRun(page, "fixed-coding");
+  await still(page, "run-restart-stalled");
+  await openRunActions(page);
+  await expect(runAction(page, "Cancel and start again")).toBeVisible();
+  await still(page, "run-restart-menu");
+  await runAction(page, "Cancel and start again").click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Cancel and start again?");
+  await expect(dialog).toContainText(
+    "This run stops, and a new run of this task starts with the same workflow and settings.",
+  );
+  await still(page, "run-restart-confirm");
+  await dialog.getByRole("button", { name: "Cancel and start again" }).click();
+  await expect(page.locator('[data-restart="starting"]')).toHaveText(
+    "Starting a new run with the same workflow and settings…",
+  );
+  await expect.poll(() => world.runPosts.length).toBe(1);
+  expect(world.controlPosts).toEqual([{ action: "cancel" }]);
+  expect(world.runPosts[0]).toEqual({
+    presetId: "fixed-coding",
+    repositoryProfileId: "00000000-0000-4000-8000-000000000007",
+    executionMode: "repository",
+    budgetLimitUsd: "10.00",
+  });
+  await expect(page.getByText("Waiting for a machine to pick it up."))
+    .toBeVisible();
+  await expect(page.getByText("Queued", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start a run" }))
+    .toHaveCount(0);
+  await expect(page.getByText(/Server refresh failed/)).toHaveCount(0);
+  expect(world.failedReads).toEqual([]);
+  await still(page, "run-restart-new-run");
+});
+
+test("Cancel and start again asks for a workflow when the run has no preset to repeat", async ({ page }) => {
+  const world = await openStalledRun(page, undefined);
+  await page.getByRole("button", { name: "Cancel and start again" }).click();
+  await page.getByRole("alertdialog").getByRole("button", {
+    name: "Cancel and start again",
+  }).click();
+  await expect(page.getByRole("heading", { name: "Start a run" }))
+    .toBeVisible();
+  await expect(page.locator('[data-restart="prefilled"]')).toHaveText(
+    "Bakery couldn't tell which workflow the last run used. Choose a workflow below, then start the run.",
+  );
+  expect(world.controlPosts).toEqual([{ action: "cancel" }]);
+  expect(world.runPosts).toEqual([]);
+  await still(page, "run-restart-prefilled");
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await expect(page.locator('[data-restart="prefilled"]')).toHaveText(
+    "Bakery couldn't tell which workflow the last run used. Choose a workflow below, then start the run.",
+  );
+});
+
+test("Cancel and start again says so when the cancel outcome is unknown", async ({ page }) => {
+  await mockControlReads(page, () => "queued");
+  await page.route(`**/v1/runs/${runId}`, (route) =>
+    route.fulfill({
+      json: { ...run, status: "queued", startedAt: null, finishedAt: null },
+    }));
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/controls`,
+    (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ json: controlSnapshot() })
+        : route.abort("failed"),
+  );
+  await quietTaskReads(page);
+  await page.clock.install({ time: new Date("2026-01-01T00:03:00.000Z") });
+  await page.goto(`/tasks/${id}`);
+  await page.getByRole("button", { name: "Cancel and start again" }).click();
+  await page.getByRole("alertdialog").getByRole("button", {
+    name: "Cancel and start again",
+  }).click();
+  await expect(
+    page.getByText(
+      "Bakery couldn't confirm the run stopped. Check the run before you start a new one.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start a run" }))
     .toHaveCount(0);
 });
 
@@ -1025,6 +1298,7 @@ const timeline = (page: Page) =>
 
 test("timeline shows a queued run from the server record only", async ({ page }) => {
   await mockSession(page, { runStatus: "queued", steps: [] });
+  await page.clock.setFixedTime(new Date("2026-01-01T00:00:30.000Z"));
   await page.goto(`/tasks/${id}`);
   // The run line says it once; a run with no steps draws no empty step list.
   await expect(timeline(page)).toHaveCount(0);
@@ -1597,7 +1871,72 @@ test("still: the run line while it works, with the Run actions menu open", async
   await expect(runAction(page, "Interrupt the agent")).toBeVisible();
   await expect(runAction(page, "Cancel run")).toBeVisible();
   await expect(runAction(page, "Resume run")).toHaveCount(0);
+  const menuRows = await page.locator(".ui-popover__content")
+    .getByRole("button").allTextContents();
+  expect(menuRows[0]).toBe("Cancel and start again");
+  expect(menuRows.at(-1)).toBe("Cancel run");
   await still(page, "run-line-running-menu");
+});
+
+test("still: a failed step of a known kind says what Bakery was doing and shows the error", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [
+      stepOf("brief", "completed"),
+      stepOf("implement", "failed", {
+        error: {
+          code: "SKILL_CACHE_COMMIT_INVALID",
+          failureKind: "skill_cache",
+          detail: "The skill cache entry's commit record is invalid.",
+        },
+      }),
+    ],
+  });
+  await quietTaskReads(page);
+  await page.goto(`/tasks/${id}`);
+  await expect(
+    page.getByText("This step failed while preparing skills."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
+  await still(page, "run-failed-known-kind");
+  await page.getByRole("combobox", { name: "Step" }).selectOption({
+    label: "Write task brief",
+  });
+  const details = page.getByRole("button", { name: "Show details" });
+  await expect(details).toBeVisible();
+  await details.click();
+  const fault = page.locator('[data-failure="fault"]');
+  await expect(fault).toContainText("Error code: SKILL_CACHE_COMMIT_INVALID");
+  await expect(fault).toContainText(
+    "The skill cache entry's commit record is invalid.",
+  );
+  await expect(page.getByRole("combobox", { name: "Step" })).toHaveValue(
+    "00000000-0000-4000-8000-000000000102",
+  );
+  await still(page, "run-failed-show-details");
+});
+
+test("still: a failed step of an unknown kind says Bakery couldn't tell why", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [
+      stepOf("brief", "completed"),
+      stepOf("implement", "failed", {
+        error: { code: "GIT_PUSH_REJECTED", detail: "The push was rejected." },
+      }),
+    ],
+  });
+  await quietTaskReads(page);
+  await page.goto(`/tasks/${id}`);
+  await expect(page.getByText(/Bakery couldn't tell why/).first())
+    .toBeVisible();
+  await expect(page.getByText(/This step failed while/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Show details" }))
+    .toHaveCount(0);
+  await still(page, "run-failed-unknown-kind");
 });
 
 test("still: the run line when it is paused, with Resume run as the one button", async ({ page }) => {

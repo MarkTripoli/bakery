@@ -24861,7 +24861,7 @@
         "status": "Current lifecycle status of the record.",
         "input": "Input payload supplied to the record.",
         "output": "Output payload produced by the record.",
-        "error": "Failure details associated with the record.",
+        "error": "Why a failed step failed; null otherwise. A worker fault carries code, detail and, when the worker classified the failure, failureKind (skill_cache or skill_cache_integrity); engine, child-run and budget failures carry code and message instead.",
         "startedAt": "UTC timestamp when processing started.",
         "finishedAt": "UTC timestamp when processing finished.",
         "createdAt": "UTC timestamp when the record was created.",
@@ -26628,7 +26628,6 @@
         "waitingOnModel",
         "agentWaitReason",
         "releaseStep",
-        "presetId",
         "limitStop",
         "seatWait",
         "seatLimitStop",
@@ -26640,7 +26639,8 @@
         "planSignoff",
         "workflowStop",
         "parentRun",
-        "placementReason"
+        "placementReason",
+        "presetId"
       ],
       "fieldTypes": {
         "stage": "enum(plan|implement|review)",
@@ -26674,7 +26674,6 @@
         "blockingTasks": "RunBlockingTask[]",
         "waitingOnModel": "boolean",
         "releaseStep": "enum(yes|no|unknown)",
-        "presetId": "string|null",
         "limitStop": "RunLimitStop|null",
         "seatWait": "RunSeatWait|null",
         "seatLimitStop": "boolean",
@@ -26683,7 +26682,8 @@
         "agentWaitAgentKey": "string|null",
         "agentWaitMachines": "AgentWaitMachine[]",
         "parentRun": "RunParentRun|null",
-        "placementReason": "enum(no_machine_online|no_permitted_account)"
+        "placementReason": "enum(no_machine_online|no_permitted_account)",
+        "presetId": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
       "nullableFields": [
@@ -26706,8 +26706,7 @@
         "agentWaitReason",
         "agentWaitAgentKey",
         "workflowStop",
-        "parentRun",
-        "presetId"
+        "parentRun"
       ],
       "optionalFields": [
         "kind",
@@ -26729,8 +26728,8 @@
         "planSignoff",
         "workflowStop",
         "parentRun",
-        "presetId",
-        "placementReason"
+        "placementReason",
+        "presetId"
       ],
       "computedFields": {
         "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
@@ -26745,13 +26744,14 @@
         "blockingTasks": "task_dependencies of the run's task joined to tasks of the same organization whose status is not completed, only while blockedReason is dependency_incomplete.",
         "waitingOnModel": "True when a live job of a non-terminal run is pinned to an active provider route with an open incident that the step has not been continued past; the same rule as routeContinuations.list.",
         "releaseStep": "Whether the run's frozen workflow plan runs a release step (delivery.deploy) after its merge step (delivery.merge): yes when one follows, no when none follows or the plan has no merge step, unknown when the plan cannot be read. Served on the run read.",
-        "presetId": "origin_catalog_key of the workflow_definitions row behind the run's workflow version when its origin_kind is catalog and the key names a code-owned workflow preset; null otherwise. Served on the run read.",
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read.",
         "seatWait": "The team limit a waiting_capacity run waits on, with its maximum and how much is in use now; null otherwise. Served on the run read.",
         "parentRun": "The run whose team seat started this run, read from workflow_runs.parent_step_id through run_steps; null when no seat started it. Served on the run read.",
-        "placementReason": "Why a queued job on this run cannot currently be claimed: no connected machine is online, or no online machine has a permitted account for the job. Absent when the run has no queued job or a machine can claim it. Served by runs.get."
+        "placementReason": "Why a queued job on this run cannot currently be claimed: no connected machine is online, or no online machine has a permitted account for the job. Absent when the run has no queued job or a machine can claim it. Served by runs.get.",
+        "presetId": "origin_catalog_key of the workflow definition that owns the run's workflow version, when that definition is a code-owned preset (origin_kind catalog) and the key names a known preset. Served by runs.get."
       },
       "fieldDescriptions": {
+        "presetId": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
         "placementReason": "Why a queued job of this run cannot be claimed now: no machine is online, or no online machine has an account allowed to run it. Absent otherwise. Served by runs.get.",
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
@@ -26786,7 +26786,6 @@
         "blockingTasks": "For a run blocked with dependency_incomplete, the dependency tasks of the run's task that have not completed, read live and limited to the run's organization, oldest dependency first, at most 25; empty otherwise. Served by runs.get and runs.list; omitted by other run responses.",
         "waitingOnModel": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
         "releaseStep": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
-        "presetId": "The built-in workflow preset this run was started from, such as deliver-lean or fixed-coding; null when the run's workflow is not a built-in preset. Served by runs.get; omitted by other run responses.",
         "limitStop": "Where the run stopped to ask a person about more tries, or null. Served by runs.get; omitted by other run responses.",
         "seatWait": "The limit a run in waiting_capacity waits on: which limit is full, the seat its next visit is for, the limit's maximum and how much of it is in use now; null in every other status. Served by runs.get; omitted by other run responses.",
         "agentWaitReason": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
@@ -31287,6 +31286,18 @@
         "restoreHeld": "Whether a restore holds the installation right now, so new work is refused until an administrator finishes it; every page can show this before a refused action.",
         "updatePaused": "Whether the launcher has paused work for an update right now, so new work waits and retries on its own until the update finishes; false once the pause is released or its time limit passes.",
         "release": "The release id this server is running, the same value the health check reports as its version; a page that sees it change knows the server was updated or went back."
+      }
+    },
+    "InstallationPublicAddress": {
+      "fields": [
+        "address"
+      ],
+      "fieldTypes": {
+        "address": "string"
+      },
+      "description": "The one public address this installation is set up to accept sign-in at, so a sign-in page opened at another address can send the person there; carries nothing else.",
+      "fieldDescriptions": {
+        "address": "The configured public origin of this installation, such as https://bakery.example, with no path; the only address browsers may sign in from."
       }
     },
     "BrowserSession": {

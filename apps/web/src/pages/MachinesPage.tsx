@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import type { Translator } from "@bakery/i18n";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import type { WorkerResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
+  workerComponentsListQueryOptions,
   workersListQueryOptions,
 } from "../api/query.ts";
 import {
@@ -19,10 +20,10 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { usePagedFocus } from "../app/focus.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { settingsCrumb } from "../shell/settings-crumb.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { FinishingSetup } from "./FinishingSetup.tsx";
-import { MachineList } from "./MachineList.tsx";
+import { type FoundAgents, MachineList } from "./MachineList.tsx";
+import { foundAgents } from "./machine-found-agents.ts";
 import {
   formatMachineDate,
   machineBadge,
@@ -147,11 +148,24 @@ export function MachinesPage() {
       used: working.reduce((sum, row) => sum + row.activeAttemptCount, 0),
       slots: working.reduce((sum, row) => sum + row.slots, 0),
     });
-  const openMachine = (row: MachineRow) =>
-    void navigate({
-      to: "/machines/$machineId",
-      params: { machineId: row.id },
-    });
+  const inventoried = visible.filter((row) => machineBadge(row) !== "retired");
+  const components = useQueries({
+    queries: inventoried.map((row) =>
+      workerComponentsListQueryOptions(api, scope, row.id)
+    ),
+  });
+  const found: FoundAgents = new Map(
+    inventoried.flatMap((row, index) => {
+      const read = components[index]?.data;
+      return read === undefined ? [] : [[row.id, foundAgents(read.items)]];
+    }),
+  );
+  const openMachine = (row: MachineRow, tab?: "checks") =>
+    void navigate(
+      tab === "checks"
+        ? { to: "/machines/$machineId/checks", params: { machineId: row.id } }
+        : { to: "/machines/$machineId", params: { machineId: row.id } },
+    );
   const addMachine = (
     <UI.Button
       variant="primary"
@@ -168,10 +182,7 @@ export function MachinesPage() {
       <ShellSlot name="breadcrumbs">
         <UI.Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
-          items={[
-            settingsCrumb(translate("shell.states.settingsTitle")),
-            { label: translate("shell.navigation.machines") },
-          ]}
+          items={[{ label: translate("shell.navigation.machines") }]}
         />
       </ShellSlot>
       <UI.SettingsContent data-testid="machines-page" variant="wide">
@@ -332,6 +343,7 @@ export function MachinesPage() {
                   rows={visible}
                   loading={workers.isPending}
                   stale={connectivity !== "online"}
+                  found={found}
                   onOpen={openMachine}
                   translate={translate}
                 />

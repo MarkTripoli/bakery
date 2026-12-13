@@ -5022,6 +5022,24 @@ export const clientManifest = {
     {
       "group": "Access",
       "method": "GET",
+      "path": "/v1/installation/public-address",
+      "action": "installation.publicAddress",
+      "access": "Public",
+      "permission": null,
+      "input": "Empty",
+      "output": "InstallationPublicAddress",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "INTERNAL"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Access",
+      "method": "GET",
       "path": "/v1/installation/capabilities",
       "action": "installation.capabilities",
       "access": "Public",
@@ -23267,6 +23285,7 @@ export const clientManifest = {
             "profile.get",
             "profile.update",
             "installation.status",
+            "installation.publicAddress",
             "installation.capabilities",
             "installationSettings.get",
             "installationSettings.update",
@@ -47370,20 +47389,6 @@ export const clientManifest = {
                   "unknown"
                 ]
               },
-              "presetId": {
-                "description": "Run.presetId may be null in this transport value.",
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 65536,
-                    "description": "The built-in workflow preset this run was started from, such as deliver-lean or fixed-coding; null when the run's workflow is not a built-in preset. Served by runs.get; omitted by other run responses."
-                  },
-                  {
-                    "type": "null",
-                    "description": "Null indicates that the value is unavailable."
-                  }
-                ]
-              },
               "limitStop": {
                 "description": "Run.limitStop may be null in this transport value.",
                 "anyOf": [
@@ -47676,6 +47681,20 @@ export const clientManifest = {
                 "enum": [
                   "no_machine_online",
                   "no_permitted_account"
+                ]
+              },
+              "presetId": {
+                "description": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
+                "type": "string",
+                "enum": [
+                  "fixed-coding",
+                  "fixed-coding-reviewed",
+                  "deliver-oneshot",
+                  "deliver-lean",
+                  "deliver-full",
+                  "deliver-prd",
+                  "content-factory",
+                  "video-factory"
                 ]
               }
             },
@@ -48158,7 +48177,7 @@ export const clientManifest = {
                         "description": "JSON object value."
                       }
                     ],
-                    "description": "Failure details associated with the record."
+                    "description": "Why a failed step failed; null otherwise. A worker fault carries code, detail and, when the worker classified the failure, failureKind (skill_cache or skill_cache_integrity); engine, child-run and budget failures carry code and message instead."
                   },
                   {
                     "type": "null",
@@ -57602,6 +57621,7 @@ export const clientManifest = {
                   "profile.get",
                   "profile.update",
                   "installation.status",
+                  "installation.publicAddress",
                   "installation.capabilities",
                   "installationSettings.get",
                   "installationSettings.update",
@@ -67876,7 +67896,7 @@ export const clientManifest = {
                   "description": "JSON object value."
                 }
               ],
-              "description": "Failure details associated with the record."
+              "description": "Why a failed step failed; null otherwise. A worker fault carries code, detail and, when the worker classified the failure, failureKind (skill_cache or skill_cache_integrity); engine, child-run and budget failures carry code and message instead."
             },
             {
               "type": "null",
@@ -72067,20 +72087,6 @@ export const clientManifest = {
             "unknown"
           ]
         },
-        "presetId": {
-          "description": "Run.presetId may be null in this transport value.",
-          "anyOf": [
-            {
-              "type": "string",
-              "maxLength": 65536,
-              "description": "The built-in workflow preset this run was started from, such as deliver-lean or fixed-coding; null when the run's workflow is not a built-in preset. Served by runs.get; omitted by other run responses."
-            },
-            {
-              "type": "null",
-              "description": "Null indicates that the value is unavailable."
-            }
-          ]
-        },
         "limitStop": {
           "description": "Run.limitStop may be null in this transport value.",
           "anyOf": [
@@ -72373,6 +72379,20 @@ export const clientManifest = {
           "enum": [
             "no_machine_online",
             "no_permitted_account"
+          ]
+        },
+        "presetId": {
+          "description": "The code-owned workflow preset this run started from, so a new run can start with the same workflow. Absent when the run did not start from a preset. Served by runs.get.",
+          "type": "string",
+          "enum": [
+            "fixed-coding",
+            "fixed-coding-reviewed",
+            "deliver-oneshot",
+            "deliver-lean",
+            "deliver-full",
+            "deliver-prd",
+            "content-factory",
+            "video-factory"
           ]
         }
       },
@@ -85889,6 +85909,7 @@ export const clientManifest = {
             "profile.get",
             "profile.update",
             "installation.status",
+            "installation.publicAddress",
             "installation.capabilities",
             "installationSettings.get",
             "installationSettings.update",
@@ -94789,6 +94810,22 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Whether a first installation administrator already exists, whether a restore holds the installation, whether an update has paused work, and which release this server runs; carries no identity."
+    },
+    "InstallationPublicAddress": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The configured public origin of this installation, such as https://bakery.example, with no path; the only address browsers may sign in from."
+        }
+      },
+      "required": [
+        "address"
+      ],
+      "additionalProperties": false,
+      "description": "The one public address this installation is set up to accept sign-in at, so a sign-in page opened at another address can send the person there; carries nothing else."
     },
     "BrowserSessionList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

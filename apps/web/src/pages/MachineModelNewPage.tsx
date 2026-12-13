@@ -16,7 +16,6 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { formatMachineDate } from "./MachinesPage.tsx";
-import { settingsCrumb } from "../shell/settings-crumb.tsx";
 import { MACHINES_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { agentRows, paidPerUse } from "./machine-agents.ts";
@@ -446,7 +445,6 @@ export function MachineModelNewPage(
         <UI.Breadcrumbs
           aria-label={say("shell.navigation.breadcrumb")}
           items={[
-            settingsCrumb(say("shell.states.settingsTitle")),
             { href: MACHINES_HOME, label: say("shell.navigation.machines") },
             { href: `${MACHINES_HOME}/${machineId}`, label: machineName },
             { label: say("machines.models.new.title") },

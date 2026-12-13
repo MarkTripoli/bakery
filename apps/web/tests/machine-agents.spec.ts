@@ -3,6 +3,10 @@ import { expect, type Page, test } from "@playwright/test";
 import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
 import {
+  expectQuietButtonInTableCell,
+  expectQuietHoverStandsOutInHoveredRow,
+} from "./helpers/quiet-hover.ts";
+import {
   MOCK_ORGANIZATION_ID,
   MOCK_PRINCIPAL_ID,
   mockAuthenticatedSession,
@@ -1011,7 +1015,11 @@ test.describe("the sign-in dialog", () => {
       .toBeVisible();
     await expect(dialog(page).getByText(/This code works for (9|10) minutes\./))
       .toBeVisible();
-    await expect(dialog(page).getByText("Closing this cancels the sign-in."))
+    await expect(
+      dialog(page).getByText(
+        "Closing this keeps the sign-in going. Cancel it here or from its account row.",
+      ),
+    )
       .toBeVisible();
     await shot(page, "machine-agents-dialog-code", [], { windowOnly: true });
     const axe = await new AxeBuilder({ page }).include(
@@ -1278,7 +1286,7 @@ test.describe("the sign-in dialog", () => {
     });
   });
 
-  test("closing the dialog while it still says Starting cancels the sign-in as soon as it exists", async ({ page }) => {
+  test("closing the dialog while it still says Starting keeps the sign-in on its account row", async ({ page }) => {
     let release: () => void = () => {};
     const w = world({
       hold: new Promise<void>((resolve) => {
@@ -1293,10 +1301,38 @@ test.describe("the sign-in dialog", () => {
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
     release();
-    // It answered after nobody was waiting for it: it is cancelled, and the dialog stays closed.
     await expect.poll(() => w.createdAttempts.length).toBe(1);
-    await expect.poll(() => w.cancels).toEqual(w.createdAttempts);
+    const line = page.getByTestId("account-claude");
+    await expect(line).toContainText("Signing in");
+    await expect(line).toContainText(
+      "Waiting for you to finish in the browser.",
+    );
+    await expect(header(page).getByText("Signing in", { exact: true }))
+      .toBeVisible();
+    await expect(header(page).getByText("Needs attention")).toHaveCount(0);
+    await expect(page.getByTestId("agent-banner")).toContainText(
+      "A Claude Code sign-in is in progress.",
+    );
+    const show = line.getByRole("button", { name: "Show sign-in" });
+    const cancel = line.getByRole("button", { name: "Cancel sign-in" });
+    await expectQuietButtonInTableCell(cancel);
+    await expect(show).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    if (page.viewportSize()!.width > 743) {
+      await expectQuietHoverStandsOutInHoveredRow(cancel, line);
+      const contentEdge = await line.locator("td").last().evaluate((cell) =>
+        cell.getBoundingClientRect().right -
+        Number.parseFloat(getComputedStyle(cell).paddingRight)
+      );
+      const buttonEdge = (await cancel.boundingBox())!;
+      expect(
+        Math.abs(buttonEdge.x + buttonEdge.width - contentEdge),
+      ).toBeLessThanOrEqual(1);
+    }
+    await still(page, "accounts-signing-in");
+    expect(w.cancels).toEqual([]);
     await expect(dialog(page)).toHaveCount(0);
+    await line.getByRole("button", { name: "Show sign-in" }).click();
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
   });
 
   test("an expired sign-in offers Start again", async ({ page }) => {
@@ -1310,7 +1346,7 @@ test.describe("the sign-in dialog", () => {
     await shot(page, "machine-agents-dialog-expired", [], { windowOnly: true });
   });
 
-  test("Cancel sign-in calls cancel and closes; Escape does the same; focus returns to Sign in", async ({ page }) => {
+  test("Cancel sign-in calls cancel and closes; Escape leaves it on the row, whose Cancel sign-in restores it", async ({ page }) => {
     const w = world();
     await open(page, w);
     await startSignIn(page);
@@ -1329,11 +1365,21 @@ test.describe("the sign-in dialog", () => {
     await continueSignIn(page);
     await expect(dialog(page).getByText("Waiting for you to finish…"))
       .toBeVisible();
-    await expect(dialog(page).getByText("Closing this cancels the sign-in."))
+    await expect(
+      dialog(page).getByText(
+        "Closing this keeps the sign-in going. Cancel it here or from its account row.",
+      ),
+    )
       .toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
+    const line = page.getByTestId("account-claude");
+    await expect(line).toContainText("Signing in");
+    expect(w.cancels.length).toBe(1);
+    await shot(page, "machine-accounts-signing-in");
+    await line.getByRole("button", { name: "Cancel sign-in" }).click();
     await expect.poll(() => w.cancels.length).toBe(2);
+    await expect(line).not.toContainText("Signing in");
     await expect(signIn).toBeFocused();
   });
 
@@ -1701,6 +1747,33 @@ test.describe("the Accounts tab", () => {
       .toBeVisible();
     await expect(sectionEntry(page, "Accounts")).toBeAttached();
     await still(page, "machine-accounts-not-signed-in");
+  });
+
+  test("an agent using the machine's own login says when that login was found", async ({ page }) => {
+    const w = world({
+      reports: {
+        "harness.claude": {
+          signIn: "signed_in",
+          observedAt: new Date().toISOString(),
+        },
+      },
+    });
+    await open(page, w, accountsPath);
+    const line = accountRow(page, "claude");
+    await expect(line.getByText("Uses this machine's sign-in", { exact: true }))
+      .toBeVisible();
+    await expect(line).toContainText(/Found /);
+    await expect(line).not.toContainText("Not checked yet");
+    await expect(line.getByRole("button", { name: "Use my own sign-in" }))
+      .toBeVisible();
+    if (page.viewportSize()!.width > 743) {
+      const pill = await line.getByText("Uses this machine's sign-in", {
+        exact: true,
+      }).boundingBox();
+      const found = await line.getByText(/^Found /).boundingBox();
+      expect(pill!.x + pill!.width).toBeLessThan(found!.x);
+    }
+    await still(page, "accounts-host-login");
   });
 
   test("on another tab the banner points to Accounts; on Accounts it stays and the button goes", async ({ page }) => {

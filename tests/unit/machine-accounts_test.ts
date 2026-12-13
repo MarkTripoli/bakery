@@ -283,3 +283,33 @@ test("with three accounts each alternative has its own test id", () => {
     "account-claude-other-a3",
   ]);
 });
+
+test("an agent that uses the machine's own login says so and offers my own sign-in", () => {
+  const detected: AgentRow["detected"] = {
+    version: "2.1.0",
+    latest: null,
+    supported: true,
+    minimumVersion: null,
+    signInUnknown: false,
+    agentKey: "claude_code",
+    updateKey: "harness.claude",
+    external: true,
+    observedAt: "2026-11-30T10:00:00Z",
+  };
+  const [line] = accountLines(
+    [{ ...agentRow("claude", "ready", null), detected }],
+    [],
+    ME,
+  );
+  assertEquals(line.status, "hostLogin");
+  assertEquals(line.canSignIn, true);
+  const [unknown] = accountLines(
+    [{
+      ...agentRow("claude", "ready", null),
+      detected: { ...detected, signInUnknown: true },
+    }],
+    [],
+    ME,
+  );
+  assertEquals(unknown.status, "notSignedIn");
+});

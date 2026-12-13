@@ -22,25 +22,25 @@ const PAGES = [
   {
     path: "/machines",
     testId: "machines-page",
-    crumbs: ["Settings", "Machines"],
+    crumbs: ["Machines"],
     wide: true,
   },
   {
     path: "/machines/new",
     testId: "machine-add",
-    crumbs: ["Settings", "Machines", "Add a machine"],
+    crumbs: ["Machines", "Add a machine"],
     wide: false,
   },
   {
     path: "/machines/new/by-hand",
     testId: "machine-wizard",
-    crumbs: ["Settings", "Machines", "Add a machine"],
+    crumbs: ["Machines", "Add a machine"],
     wide: false,
   },
   {
     path: `/machines/${MACHINE_ID}`,
     testId: "machine-detail-page",
-    crumbs: ["Settings", "Machines", "touch-target-host"],
+    crumbs: ["Machines", "touch-target-host"],
     wide: true,
   },
 ] as const;
@@ -64,7 +64,7 @@ for (const entry of PAGES) {
       await adminMachinesFixture(page);
     });
 
-    test("has no settings list, a Settings trail, Settings selected, one main landmark", async ({ page }) => {
+    test("has no settings list, a Machines trail, Machines selected, one main landmark", async ({ page }) => {
       await page.goto(entry.path);
       await expect(page.getByTestId(entry.testId)).toBeVisible();
       await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
@@ -85,7 +85,7 @@ for (const entry of PAGES) {
       if ((page.viewportSize()?.width ?? 0) >= 1024) {
         await expect(
           page.locator(".bakery-sidebar").getByRole("link", {
-            name: "Settings",
+            name: "Machines",
             exact: true,
           }),
         ).toHaveAttribute("aria-current", "page");

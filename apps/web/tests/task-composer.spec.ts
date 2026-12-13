@@ -869,12 +869,19 @@ test("the agent and the machine chosen on the form are sent with the run", async
   const seen = await mockComposer(page);
   const writer = "00000000-0000-4000-8000-000000000411";
   const lazy = "00000000-0000-4000-8000-000000000412";
+  const claudeWriter = "00000000-0000-4000-8000-000000000414";
   const idle = "00000000-0000-4000-8000-0000000000c9";
   await page.route("**/v1/agent-defaults/options*", (route) =>
     route.fulfill({
       json: {
         items: [
           { agentId: writer, name: "Codex", state: "ready" },
+          {
+            agentId: claudeWriter,
+            name: "Writer",
+            state: "ready",
+            model: "claude-sonnet-4-5",
+          },
           { agentId: lazy, name: "Claude", state: "turned_off" },
         ],
         nextCursor: null,
@@ -896,6 +903,33 @@ test("the agent and the machine chosen on the form are sent with the run", async
         nextCursor: null,
       },
     }));
+  const bindingReads: string[] = [];
+  await page.route(
+    `**/v1/workers/${worker().id}/provider-bindings*`,
+    (route) => {
+      bindingReads.push(route.request().url());
+      return route.fulfill({
+        json: {
+          items: [{
+            id: "00000000-0000-4000-8000-000000000413",
+            workerHostId: worker().id,
+            componentKey: "claude-code",
+            provider: "anthropic",
+            billingRoute: "subscription",
+            paymentMethodSupported: true,
+            enabled: true,
+            authMode: "host_native",
+            credentialLocation: "harness_host",
+            modelProviderAccountId: null,
+            authGeneration: 1,
+            lastCheckedAt: "2025-12-24T09:30:00.000Z",
+            safeProblem: null,
+          }],
+          nextCursor: null,
+        },
+      });
+    },
+  );
   await page.goto("/tasks/new");
   await fill(page);
   const agent = page.getByRole("combobox", { name: "Agent" });
@@ -905,22 +939,53 @@ test("the agent and the machine chosen on the form are sent with the run", async
   await expect(agent.getByRole("option", { name: "Claude (turned off)" }))
     .toBeDisabled();
   const machine = page.getByRole("combobox", { name: "Machine" });
-  if (!(await machine.isVisible())) {
-    await page.getByText("More options").click();
-  }
+  await expect(machine).toBeVisible();
+  await expect(page.locator(".ui-task-composer__summary")).toHaveText(
+    "Plan first, workflow",
+  );
   await expect(machine).toHaveValue("");
   await page.mouse.move(5, 5);
   await still(page, "task-composer-agent-and-machine-default");
+  expect(bindingReads).toEqual([]);
   await agent.selectOption(writer);
+  await machine.focus();
+  await expect.poll(() => bindingReads.length).toBe(1);
   await expect(machine.getByRole("option", { name: "Any free machine" }))
     .toBeAttached();
   await expect(
     machine.getByRole("option", { name: /^spare-mac \(offline since/ }),
   )
     .toBeDisabled();
-  await expect(form(page).getByRole("link", { name: "Manage machines" }))
-    .toHaveAttribute("href", "/machines");
-  await machine.selectOption({ label: "touch-target-host" });
+  await expect(
+    machine.getByRole("option", {
+      name: "touch-target-host (no Codex sign-in)",
+    }),
+  ).toBeDisabled();
+  const machineList = page.locator(
+    'select:has(option:text-is("Any free machine"))',
+  );
+  await machineList.evaluate(
+    (select: HTMLSelectElement, style) => {
+      select.size = select.options.length;
+      for (const [property, value] of style) {
+        select.style.setProperty(property, value, "important");
+      }
+    },
+    LISTED_SELECT_STYLE,
+  );
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-machine-menu", form(page));
+  await machineList.evaluate((select: HTMLSelectElement) => {
+    select.size = 0;
+    select.removeAttribute("style");
+  });
+  await agent.selectOption(claudeWriter);
+  await machine.selectOption({
+    label: "touch-target-host · Claude Code signed in",
+  });
+  await expect(
+    form(page).getByText(/^Starts on touch-target-host\./),
+  ).toBeVisible();
   await page.mouse.move(5, 5);
   await still(page, "task-composer-agent-and-machine");
   await field.start(page).click();
@@ -930,7 +995,7 @@ test("the agent and the machine chosen on the form are sent with the run", async
     repositoryProfileId: profileId,
     executionMode: "repository",
     budgetLimitUsd: "5.00",
-    agentId: writer,
+    agentId: claudeWriter,
     workerHostId: worker().id,
   });
 });
@@ -3364,6 +3429,15 @@ async function startSkillPrompt(page: Page) {
   await field.description(page).click();
   return seen;
 }
+
+const LISTED_SELECT_STYLE = [
+  ["height", "auto"],
+  ["block-size", "auto"],
+  ["max-block-size", "none"],
+  ["width", "max-content"],
+  ["max-width", "none"],
+  ["padding-block", "8px"],
+] as const;
 
 const skillMenu = (page: Page) => page.getByRole("listbox", { name: "Skills" });
 

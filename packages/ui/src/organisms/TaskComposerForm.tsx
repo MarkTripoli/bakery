@@ -68,7 +68,7 @@ export type TaskComposerChoice = {
   options: readonly TaskComposerOption[];
   value: string;
   onChange: (value: string) => void;
-  hint?: ReactNode;
+  onOpen?: () => void;
 };
 
 export type TaskComposerValues = {
@@ -811,6 +811,20 @@ export function TaskComposerForm(
                 value={agent.value}
               />
             )}
+            {machine === undefined ? null : (
+              <Combobox
+                appearance="filter"
+                disabled={inert}
+                id={`${id}-machine`}
+                label={machine.label}
+                leading={<IconGlyph name="server" size="small" />}
+                onChange={(event) => machine.onChange(event.target.value)}
+                onFocus={machine.onOpen}
+                onPointerDown={machine.onOpen}
+                options={[...machine.options]}
+                value={machine.value}
+              />
+            )}
             <span className="ui-task-composer__actions">
               {failed
                 ? (
@@ -928,33 +942,6 @@ export function TaskComposerForm(
                 </div>
               )
               : null}
-            {machine === undefined
-              ? null
-              : (
-                <div className="ui-task-composer__option">
-                  <span className="ui-task-composer__option-text">
-                    <span
-                      aria-hidden="true"
-                      className="ui-task-composer__option-label"
-                    >
-                      {machine.label}
-                    </span>
-                    <Text data-ui-region="machine-hint" variant="hint">
-                      {machine.hint}
-                    </Text>
-                  </span>
-                  <Combobox
-                    appearance="filter"
-                    disabled={inert}
-                    id={`${id}-machine`}
-                    label={machine.label}
-                    leading={<IconGlyph name="server" size="small" />}
-                    onChange={(event) => machine.onChange(event.target.value)}
-                    options={[...machine.options]}
-                    value={machine.value}
-                  />
-                </div>
-              )}
             {planFirst?.checked === true || workflows.length === 0
               ? null
               : (

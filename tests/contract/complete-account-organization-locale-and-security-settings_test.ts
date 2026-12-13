@@ -24,6 +24,7 @@ const actions = [
   "userPreferences.get",
   "userPreferences.update",
   "installation.capabilities",
+  "installation.publicAddress",
 ] as const;
 
 function schemaOf(name: string): JsonSchema {
@@ -186,4 +187,27 @@ test("the auth router registers exactly the implemented auth actions and serves 
   });
   const profile = await app.fetch(new Request("http://test/v1/me/profile"));
   assertEquals(profile.status, 401);
+});
+
+test("the public address read answers anonymously with only the configured origin", async () => {
+  const schema = schemaOf("InstallationPublicAddress");
+  assertDescribed(schema, "InstallationPublicAddress");
+  assertEquals(Object.keys(schema.properties), ["address"]);
+  const app = createAuthV1Routes({
+    auth: { api: { getSession: () => Promise.resolve(null) } },
+    database: {} as never,
+    store: {
+      findSessionState: () => Promise.resolve(null),
+      loadEnabledPrincipal: () => Promise.resolve(null),
+    },
+    publicBaseUrl: "https://bakery.example.test/",
+    secret: "a".repeat(32),
+  });
+  const response = await app.fetch(
+    new Request("http://other.example/v1/installation/public-address"),
+  );
+  assertEquals(response.status, 200);
+  assertEquals(await response.json(), {
+    address: "https://bakery.example.test",
+  });
 });
