@@ -7817,7 +7817,7 @@ test.describe("a written content task", () => {
       });
     });
     const line = page.locator('[data-placement="line"]', {
-      hasText: UNEXPLAINED,
+      hasText: "This step failed while the agent stopped with an error.",
     });
     await expect(line).toBeVisible();
     await page.getByRole("button", { name: "Start a new run" }).click();

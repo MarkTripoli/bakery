@@ -277,6 +277,17 @@ function PlacementNotice(
   );
 }
 
+function revealStartRunSubmit(patience: number) {
+  requestAnimationFrame(() => {
+    const submit = document.querySelector<HTMLElement>(
+      '[data-ui-region="start-run"] [data-start-run="submit"]',
+    );
+    if (submit !== null && !submit.matches(":disabled")) {
+      submit.scrollIntoView({ block: "nearest" });
+    } else if (patience > 0) revealStartRunSubmit(patience - 1);
+  });
+}
+
 function FailureDetails(
   { fault, onShow }: {
     readonly fault: StepFault;
@@ -394,7 +405,9 @@ export function TaskRunSection(
         '[data-ui-region="start-run"]',
       );
       form?.scrollIntoView({ block: "nearest" });
-      return form?.querySelector<HTMLElement>("h2");
+      const heading = form?.querySelector<HTMLElement>("h2");
+      if (heading) revealStartRunSubmit(30);
+      return heading;
     });
   };
   const closeForm = (kind: "new" | "fresh") => {
