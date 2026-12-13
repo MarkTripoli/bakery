@@ -33,7 +33,8 @@ import {
   acpInitializeRequest,
   runAcpHandshake,
 } from "../../apps/worker/src/acp-handshake.ts";
-import { writeFile, chmod, rm, readFile } from "node:fs/promises";
+import { writeFile, chmod, rm, readFile, mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import process from "node:process";
 
 const SLUG_64 = "a".repeat(64);
@@ -420,7 +421,7 @@ function fakeTarget(executable: string, home: string): AgentProbeTarget {
 }
 
 test("the real handshake speaks initialize over stdio to a fake agent process", async () => {
-  const dir = await Deno.makeTempDir();
+  const dir = await mkdtemp(join(tmpdir(), "tmp-"));
   try {
     const answers = await fakeAgent(
       dir,
@@ -484,7 +485,7 @@ test("the real handshake speaks initialize over stdio to a fake agent process", 
 });
 
 test("a handshake ends when the agent answers even if a detached child keeps stderr open", async () => {
-  const dir = await Deno.makeTempDir();
+  const dir = await mkdtemp(join(tmpdir(), "tmp-"));
   const pidFile = join(dir, "detached.pid");
   try {
     const daemon = await fakeAgent(

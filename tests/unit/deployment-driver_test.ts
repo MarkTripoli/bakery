@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
@@ -19,7 +19,8 @@ import {
   type ReleaseAdapter,
   ReleaseRefused,
 } from "../../apps/server/src/modules/delivery/release-adapter.ts";
-import { readFile, writeFile, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { isNotFound } from "@bakery/config/process";
 
 /**
@@ -120,13 +121,22 @@ function memoryLedger() {
   return { ledger, queue, rows };
 }
 
+const releaseRoots: string[] = [];
+
+after(async () => {
+  await Promise.all(
+    releaseRoots.map((root) => rm(root, { recursive: true, force: true })),
+  );
+});
+
 async function harness(
   overrides: {
     probe?: (served: string | null) => ReleaseProbe;
     builds?: (sha: string) => Uint8Array | null;
   } = {},
 ) {
-  const root = await Deno.makeTempDir({ prefix: "bakery-release-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-release-"));
+  releaseRoots.push(root);
   const evidence: HealthEvidence[] = [];
   const served = async (): Promise<string | null> => {
     try {

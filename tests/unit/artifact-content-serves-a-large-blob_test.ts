@@ -15,7 +15,9 @@ import {
   type OrganizationBlobStore,
   SkillFileStoreError,
 } from "../../apps/server/src/modules/catalog/storage-port.ts";
-import { rm, writeFile, chmod } from "node:fs/promises";
+import { rm, writeFile, chmod, mkdtemp } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import process from "node:process";
 
 const VERSION_ID = "00000000-0000-4000-8000-0000000000c1";
@@ -159,7 +161,7 @@ async function withStoredFile(
     path: string,
   ) => Promise<void>,
 ) {
-  const root = await Deno.makeTempDir({ prefix: "bakery-damaged-blob-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-damaged-blob-"));
   const sha256 = await digestOf(bytes);
   const store = new ScopedOrganizationBlobStore(new SkillFileStore(root));
   try {
