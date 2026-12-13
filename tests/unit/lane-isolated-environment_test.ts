@@ -226,7 +226,6 @@ test("the module and browser caches are pinned from the variable, else from wher
       ...miseUnder("/home/operator"),
     },
   );
-  // Neither set: the module cache is left out, and the browser cache defaults under the operator's HOME.
   assertEquals(
     pinnedCaches({
       environment: { HOME: "/home/operator" },
@@ -259,7 +258,6 @@ test("the module and browser caches are pinned from the variable, else from wher
     pinnedCaches({ environment: { HOME: "" } }),
     {},
   );
-  // Only the variable decides DENO_DIR; HOME alone does not.
   assertEquals(
     pinnedCaches({
       environment: { HOME: "/home/operator" },
