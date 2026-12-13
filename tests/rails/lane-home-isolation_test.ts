@@ -19,18 +19,6 @@ import { commandOutput } from "../helpers/command-output.ts";
 // .codex login, CODEX_HOME and BAKERY_CODEX_AUTH_SOURCE_DIR pointing at it) and
 // fails if the lane process can see any of it.
 
-async function moduleCache(): Promise<string> {
-  const fromEnv = process.env.DENO_DIR;
-  if (fromEnv !== undefined && fromEnv.length > 0) return fromEnv;
-  const info = await new Deno.Command("deno", {
-    args: ["info", "--json"],
-    stdin: "null",
-    stdout: "piped",
-    stderr: "null",
-  }).output();
-  return JSON.parse(new TextDecoder().decode(info.stdout)).denoDir;
-}
-
 async function runLane(lane: string, env: Record<string, string>) {
   const run = await commandOutput("node", {
     args: [
@@ -57,8 +45,6 @@ for (const lane of ["security", "integration", "e2e"]) {
       await writeFile(join(sentinel, ".codex", "auth.json"), '{"secret":1}');
       const run = await runLane(lane, {
         PATH: process.env.PATH ?? "",
-        // The real module cache: the operator's HOME is not the lane's.
-        DENO_DIR: await moduleCache(),
         HOME: sentinel,
         CODEX_HOME: join(sentinel, ".codex"),
         BAKERY_CODEX_AUTH_SOURCE_DIR: join(sentinel, ".codex"),
@@ -101,18 +87,10 @@ test("the lane runner isolates exactly the lanes the module names", async () => 
 
 const FIXTURES = "tests/security/lane-runner-fixtures";
 
-async function laneEnvironment(
-  tmp: string,
-  extra: Record<string, string>,
-  options: { withModuleCache: boolean } = { withModuleCache: true },
-) {
+function laneEnvironment(tmp: string, extra: Record<string, string>) {
   return {
     PATH: process.env.PATH ?? "",
-    // Without DENO_DIR the runner asks `deno info` where the cache is, which
-    // widens the window between the root existing and the test starting.
-    ...(options.withModuleCache
-      ? { DENO_DIR: await moduleCache() }
-      : { HOME: process.env.HOME ?? "" }),
+    HOME: process.env.HOME ?? "",
     TMPDIR: tmp,
     ...extra,
   };
@@ -143,7 +121,7 @@ test("a lane that writes into its HOME is told how many entries it wrote", async
         "security",
         `${FIXTURES}/writes-home.fixture.ts`,
       ],
-      env: await laneEnvironment(tmp, {}),
+      env: laneEnvironment(tmp, {}),
     });
     const text = new TextDecoder().decode(run.stdout) +
       new TextDecoder().decode(run.stderr);
@@ -171,11 +149,7 @@ for (const when of ["mid-run", "as soon as the root exists"] as const) {
           "security",
           `${FIXTURES}/sleeps.fixture.ts`,
         ],
-        env: await laneEnvironment(
-          tmp,
-          { BAKERY_LANE_RUNNER_MARKER: marker },
-          { withModuleCache: when === "mid-run" },
-        ),
+        env: laneEnvironment(tmp, { BAKERY_LANE_RUNNER_MARKER: marker }),
         stdin: "null",
         stdout: "null",
         stderr: "null",
@@ -214,7 +188,7 @@ test("the runner refuses to run when it cannot make an isolated root", async () 
       "security",
       `${FIXTURES}/writes-home.fixture.ts`,
     ],
-    env: await laneEnvironment("/nonexistent/bakery-tmp", {}),
+    env: laneEnvironment("/nonexistent/bakery-tmp", {}),
   });
   assertEquals(run.code, 3);
   assert(

@@ -1,12 +1,3 @@
-/**
- * What each test lane may spawn (#259). Deno checks a run grant against the
- * spawned path only, so a grant that names a shell, `env`, `deno` or
- * `systemd-run` is a grant of every executable on the host, and the rig host
- * shares the owner's account. The lists live here, apart from the lane runner,
- * so a test can pin each one exactly: adding a program to a lane is then a
- * reviewed change to this file and to that test.
- */
-
 /** What a lane may spawn: nothing, anything (a bare `--allow-run`), or these. */
 export type AllowRun =
   | { kind: "none" }
@@ -15,7 +6,7 @@ export type AllowRun =
 
 /** Where the lane runner finds what only it knows. */
 export type AllowRunContext = {
-  execPath: string;
+  denoBinary: string;
   /** The path of a fixed launcher under `infra/server-exec`. */
   serverLauncher: (name: string) => string;
   workerLaunchers: readonly string[];
@@ -34,11 +25,6 @@ export const BARE_ALLOW_RUN_LANES = [
   "connected",
 ] as const;
 
-/**
- * Basenames no lane's list may name, because each runs an arbitrary command
- * given its arguments. The lane's own Deno binary is the one exception, and is
- * pinned by position in the list rather than by name.
- */
 export const REFUSED_BASENAMES = [
   "sh",
   "bash",
@@ -50,7 +36,7 @@ export const REFUSED_BASENAMES = [
 ] as const;
 
 export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
-  const { execPath, serverLauncher } = context;
+  const { denoBinary, serverLauncher } = context;
   if (lane === "native") return { kind: "any" };
   if ((BARE_ALLOW_RUN_LANES as readonly string[]).includes(lane)) {
     return { kind: "any" };
@@ -77,10 +63,7 @@ export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
         serverLauncher("dispatch.sh"),
         context.typescriptCompiler,
         ...context.workerLaunchers,
-        // For the type-level probes: a few guarantees are about what the
-        // compiler REJECTS, and the only honest way to assert that is to
-        // compile a snippet.
-        execPath,
+        denoBinary,
       ],
     };
   }
@@ -104,13 +87,8 @@ export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
   return { kind: "none" };
 }
 
-/** The `--allow-run` flag for a lane, or none when it may spawn nothing. */
-export function allowRunFlags(
-  lane: string,
-  context: AllowRunContext,
-): string[] {
-  const grant = allowRunFor(lane, context);
-  if (grant.kind === "none") return [];
-  if (grant.kind === "any") return ["--allow-run"];
-  return [`--allow-run=${grant.entries.join(",")}`];
+export function describeAllowRun(grant: AllowRun): string {
+  if (grant.kind === "none") return "(none)";
+  if (grant.kind === "any") return "(all)";
+  return grant.entries.join(",");
 }

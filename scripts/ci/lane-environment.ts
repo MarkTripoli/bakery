@@ -134,16 +134,14 @@ const MISE_DIRECTORIES = [
  * The caches and tool directories a lane keeps pointing at the operator's own:
  * the module cache, the browser cache and mise's four directories. The
  * variable wins when it is set and not empty; otherwise the module cache is
- * where `deno info` says it is (`denoInfoDir`, which the caller asks for only
- * when it is needed), the browser cache is `$HOME/.cache/ms-playwright`, and
- * each mise directory is where mise itself would put it: `$XDG_*_HOME/mise`,
- * else `$HOME/<default>/mise`. All of it is read from the operator's
+ * left out, the browser cache is `$HOME/.cache/ms-playwright`, and each mise
+ * directory is where mise itself would put it: `$XDG_*_HOME/mise`, else
+ * `$HOME/<default>/mise`. All of it is read from the operator's
  * environment, before the lane's HOME replaces it. A directory that cannot be
  * found is left out, and the lane then finds its own.
  */
 export function pinnedCaches(options: {
   environment: Readonly<Record<string, string>>;
-  denoInfoDir: string | undefined;
 }): Record<string, string> {
   const { environment } = options;
   const pinned: Record<string, string> = {};
@@ -151,8 +149,8 @@ export function pinnedCaches(options: {
     environment[name] !== undefined && environment[name]!.length > 0
       ? environment[name]
       : undefined;
-  const denoDir = set("DENO_DIR") ?? options.denoInfoDir;
-  if (denoDir !== undefined && denoDir.length > 0) pinned.DENO_DIR = denoDir;
+  const denoDir = set("DENO_DIR");
+  if (denoDir !== undefined) pinned.DENO_DIR = denoDir;
   const home = set("HOME");
   const browsers = set("PLAYWRIGHT_BROWSERS_PATH") ??
     (home === undefined ? undefined : join(home, ".cache", "ms-playwright"));
