@@ -371,7 +371,30 @@ function isProcessMemberOutsideEnvironment(
 ): boolean {
   if (precededByDot(code, at)) return false;
   const member = text.slice(at).match(PROCESS_MEMBER);
-  return member !== null && PROCESS_MEMBERS_OUTSIDE_ENVIRONMENT.has(member[1]!);
+  if (member === null || !PROCESS_MEMBERS_OUTSIDE_ENVIRONMENT.has(member[1]!)) {
+    return false;
+  }
+  return !chainsAfterCall(code, at + member[0].length);
+}
+
+function skipSpace(code: string, at: number): number {
+  let j = at;
+  while (j < code.length && /\s/.test(code[j]!)) j++;
+  return j;
+}
+
+function chainsAfterCall(code: string, afterMember: number): boolean {
+  let j = skipSpace(code, afterMember);
+  if (code[j] !== "(") return false;
+  let depth = 0;
+  for (; j < code.length; j++) {
+    if (code[j] === "(") depth++;
+    else if (code[j] === ")" && --depth === 0) break;
+  }
+  if (depth !== 0) return true;
+  j = skipSpace(code, j + 1);
+  return code[j] === "." || code[j] === "[" ||
+    (code[j] === "?" && code[j + 1] === ".");
 }
 
 function readsEnvironment(source: string): boolean {
@@ -945,6 +968,10 @@ nodeTest(
         "process.execPath = home;",
         "process.cwdx",
         'import { userInfo } from "os";',
+        'process.on("x", () => {}).env.HOME',
+        'process.once("y", f)["env"]',
+        'process.on("x", f)?.env',
+        'process.once("y", f) .env.PATH',
       ]
     ) assert(enabled(read), `not seen: ${read}`);
     for (
