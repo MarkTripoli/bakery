@@ -29,6 +29,7 @@ import {
   sha256Hex,
 } from "../../../apps/server/src/platform/canonical-json.ts";
 import { gitText, prepareScratchRepository } from "../harness.ts";
+import { commandOutput } from "../command-output.ts";
 import { localAssignment } from "../worker-execution/recovery-support.ts";
 
 /**
@@ -440,12 +441,7 @@ export async function exists(path: string): Promise<boolean> {
 
 /** True while the process exists (`kill -0`, which needs no /proc access). */
 export async function processAlive(pid: string): Promise<boolean> {
-  const result = await new Deno.Command("/usr/bin/kill", {
-    args: ["-0", pid],
-    stdin: "null",
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  const result = await commandOutput("/usr/bin/kill", { args: ["-0", pid] });
   return result.success;
 }
 

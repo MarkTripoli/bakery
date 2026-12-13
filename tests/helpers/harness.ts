@@ -1,6 +1,8 @@
 import { stat, writeFile } from "node:fs/promises";
 import { makeTempDir } from "./temp.ts";
 import { basename, join } from "node:path";
+import process from "node:process";
+import { commandOutput } from "./command-output.ts";
 import { startupProgram } from "./lane-program.ts";
 
 /** A real Git worktree shared by every bounded coding-harness conformance lane. */
@@ -11,17 +13,8 @@ export type ScratchRepository = {
 };
 
 export async function gitText(cwd: string, args: string[]): Promise<string> {
-  // The absolute path the lane started with, not the bare name: a grant names
-  // `git` as it resolved at startup, so resolving it again here repeats that
-  // decision instead of trusting a PATH that a test may have changed since (#229).
-  const command = new Deno.Command(startupProgram("git"), {
-    args,
-    cwd,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
-  });
-  const output = await command.output();
+  const gitAsResolvedAtLaneStart = startupProgram("git");
+  const output = await commandOutput(gitAsResolvedAtLaneStart, { args, cwd });
   if (output.code !== 0) {
     throw new Error(
       `SCRATCH_GIT_FAILED:${new TextDecoder().decode(output.stderr)}`,
@@ -92,29 +85,28 @@ export async function harnessProcessesAlive(
   const pattern = escapedInvocation.length > 0
     ? `(^|/)${escaped} ${escapedInvocation}( |$)`
     : `(^|/)${escaped}( |$)`;
-  const command = new Deno.Command("pgrep", {
-    args: ["-a", "-f", pattern],
-    stdin: "null",
-    stdout: "piped",
-    stderr: "null",
-  });
-  const output = await command.output();
+  const output = await commandOutput("pgrep", { args: ["-a", "-f", pattern] });
   if (output.code !== 0) return [];
   const text = new TextDecoder().decode(output.stdout).trim();
   return text.length === 0 ? [] : text.split("\n");
 }
 
-function harnessEnvironmentPrefix(name: string): string {
-  return name.replace(/[^A-Za-z0-9]+/g, "_").toUpperCase();
-}
+const HARNESS_EXECUTABLE_OVERRIDES: Readonly<
+  Record<string, () => string | undefined>
+> = {
+  claude: () => process.env.BAKERY_CLAUDE_HARNESS_EXECUTABLE,
+  codex: () => process.env.BAKERY_CODEX_HARNESS_EXECUTABLE,
+  pi: () => process.env.BAKERY_PI_HARNESS_EXECUTABLE,
+};
 
 export function harnessExecutablePath(
   name: string,
   fallback = name,
 ): string {
-  const prefix = harnessEnvironmentPrefix(name);
-  return Deno.env.get(`BAKERY_${prefix}_HARNESS_EXECUTABLE`)?.trim() ||
-    fallback;
+  const override = Object.hasOwn(HARNESS_EXECUTABLE_OVERRIDES, name)
+    ? HARNESS_EXECUTABLE_OVERRIDES[name]!()
+    : undefined;
+  return override?.trim() || fallback;
 }
 
 /** Probes only the configured executable; it never sends a coding prompt. */
@@ -125,14 +117,11 @@ export async function harnessAvailable(
   env?: Readonly<Record<string, string>>,
 ): Promise<string | true> {
   if (executable !== "/" && !executable.includes("/")) {
-    const probe = new Deno.Command(executable, {
-      args: ["--version"],
-      stdout: "piped",
-      stderr: "piped",
-      ...(env === undefined ? {} : { env: { ...env } }),
-    });
     try {
-      const result = await probe.output();
+      const result = await commandOutput(executable, {
+        args: ["--version"],
+        ...(env === undefined ? {} : { env }),
+      });
       if (!result.success) {
         return `the pinned ${name} CLI (${executable}) is not runnable on this host`;
       }
@@ -168,7 +157,7 @@ export async function resolveHarnessExecutable(
   if (configured.includes("/")) {
     return await isFile(configured) ? configured : undefined;
   }
-  for (const directory of (Deno.env.get("PATH") ?? "").split(":")) {
+  for (const directory of (process.env.PATH ?? "").split(":")) {
     if (directory.length === 0) continue;
     const candidate = join(directory, configured);
     if (await isFile(candidate)) return candidate;
@@ -183,7 +172,7 @@ export async function resolveHarnessExecutable(
  * returns the reason the case is skipped.
  */
 export async function realHarnessGate(name: string): Promise<string | true> {
-  const listed = (Deno.env.get("BAKERY_PROVIDER_REAL_CLI") ?? "")
+  const listed = (process.env.BAKERY_PROVIDER_REAL_CLI ?? "")
     .split(",")
     .map((entry) => entry.trim().toLowerCase())
     .filter((entry) => entry.length > 0);
@@ -195,12 +184,9 @@ export async function realHarnessGate(name: string): Promise<string | true> {
     return `the ${name} CLI is not installed on this host`;
   }
   try {
-    const probe = await new Deno.Command("/usr/bin/setsid", {
+    const probe = await commandOutput("/usr/bin/setsid", {
       args: [executable, "--version"],
-      stdin: "null",
-      stdout: "null",
-      stderr: "null",
-    }).output();
+    });
     if (!probe.success) {
       return `the ${name} CLI (${executable}) is not runnable on this host`;
     }

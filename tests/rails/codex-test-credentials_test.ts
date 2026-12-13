@@ -66,7 +66,7 @@ const SCANNED = /\.(ts|tsx|mjs|js)$/;
  * must not swallow the code after it. Anything it cannot scan to the end throws, so a
  * confusing file is reported instead of passing unread.
  */
-export function withoutComments(source: string): string {
+export function withoutComments(source: string, blankLiterals = false): string {
   const n = source.length;
   const out: string[] = [];
   let i = 0;
@@ -90,6 +90,11 @@ export function withoutComments(source: string): string {
     "await",
   ]);
 
+  function blank(literal: string): string {
+    if (!blankLiterals) return literal;
+    return literal[0] + " ".repeat(literal.length - 2) + literal.at(-1);
+  }
+
   function startsRegex(): boolean {
     let j = i - 1;
     while (j >= 0 && /\s/.test(source[j]!)) j--;
@@ -104,7 +109,7 @@ export function withoutComments(source: string): string {
     while (i < n) {
       const c = source[i]!;
       if (c === "\\") {
-        out.push(source.slice(i, i + 2));
+        out.push(blankLiterals ? "  " : source.slice(i, i + 2));
         i += 2;
       } else if (c === "`") {
         out.push(c);
@@ -115,7 +120,7 @@ export function withoutComments(source: string): string {
         i += 2;
         code(true);
       } else {
-        out.push(c);
+        out.push(blankLiterals && c !== "\n" ? " " : c);
         i++;
       }
     }
@@ -141,7 +146,7 @@ export function withoutComments(source: string): string {
           i += source[i] === "\\" ? 2 : 1;
         }
         if (i >= n) fail("unterminated string");
-        out.push(source.slice(start, ++i));
+        out.push(blank(source.slice(start, ++i)));
       } else if (c === "`") {
         out.push(c);
         i++;
@@ -159,7 +164,9 @@ export function withoutComments(source: string): string {
         if (i >= n) fail("unterminated regular expression");
         i++;
         while (i < n && /[a-z]/.test(source[i]!)) i++;
-        out.push(source.slice(start, i));
+        out.push(
+          blankLiterals ? " ".repeat(i - start) : source.slice(start, i),
+        );
       } else if (c === "{") {
         depth++;
         out.push(c);
@@ -295,9 +302,145 @@ function runsCodexCli(text: string): boolean {
   return launch.test(text) || CODEX_SHELL_LINE.test(text);
 }
 
-/** Reading HOME, or the whole process environment, which hands a child the operator's. */
-const READS_ENVIRONMENT =
-  /Deno\.env\.toObject\s*\(|\bprocess\.env\b|\bhomedir\s*\(|\buserInfo\s*\(|Deno\.env\.get\(\s*["'`]HOME["'`]/;
+const HOME_DIRECTORY_CALL = /\b(?:homedir|userInfo)\s*\(/;
+
+const HOME_DIRECTORY_IMPORT =
+  /\b(?:import|export)\s*(?:type\s+)?\{[^}]*\b(?:homedir|userInfo)\b[^}]*\}\s*from\s*["'`](?:node:)?os["'`]|\brequire\s*\(\s*["'`](?:node:)?os["'`]\s*\)\s*\.\s*(?:homedir|userInfo)\b/;
+
+const PROCESS_GLOBAL_IMPORT =
+  /\bimport\s+process\s+from\s*(["'])node:process\1\s*;/g;
+
+const PROCESS_MEMBERS_OUTSIDE_ENVIRONMENT = new Set([
+  "argv",
+  "cwd",
+  "execPath",
+  "exit",
+  "exitCode",
+  "getuid",
+  "on",
+  "once",
+  "pid",
+  "platform",
+  "stderr",
+  "stdin",
+  "stdout",
+  "version",
+  "versions",
+]);
+
+const PROCESS_MODULE_SPECIFIER =
+  /(?:\bfrom|\bimport|\brequire)\s*\(?\s*(["'`])(?:node:)?process\1/;
+
+const PROCESS_NAMED_BY_STRING = /\[\s*(["'`])process\1\s*\]/;
+
+const PROCESS_TOKEN = /(?<![\w$])process(?![\w$])/g;
+
+const DENO_ENV_TOKEN =
+  /(?<![\w$])Deno\s*(?:\?\.\s*|\.\s*)env(?![\w$])|(?<![\w$])Deno\s*(?:\?\.\s*)?\[/g;
+
+const PLAIN_PROCESS_READ =
+  /^process\.env(?:\.([A-Za-z0-9_]+)(?![\w$])|\[(["'])([A-Za-z0-9_]+)\2\])/;
+
+const PROCESS_MEMBER = /^process\.([A-Za-z]+)(?![\w$])(?!\s*=[^=])/;
+
+const PLAIN_DENO_READ = /^Deno\.env\.get\((["'])([A-Za-z0-9_]+)\1\)/;
+
+function precededByDot(code: string, at: number): boolean {
+  let j = at - 1;
+  while (j >= 0 && /\s/.test(code[j]!)) j--;
+  return j >= 0 && code[j] === ".";
+}
+
+function isPlainNamedRead(
+  text: string,
+  code: string,
+  at: number,
+  plain: RegExp,
+): boolean {
+  if (precededByDot(code, at)) return false;
+  const read = text.slice(at).match(plain);
+  if (read === null) return false;
+  const name = read.at(-1) ?? read[1]!;
+  return name !== "HOME";
+}
+
+function isProcessMemberOutsideEnvironment(
+  text: string,
+  code: string,
+  at: number,
+): boolean {
+  if (precededByDot(code, at)) return false;
+  const member = text.slice(at).match(PROCESS_MEMBER);
+  if (member === null || !PROCESS_MEMBERS_OUTSIDE_ENVIRONMENT.has(member[1]!)) {
+    return false;
+  }
+  return !chainsAfterCall(code, at + member[0].length);
+}
+
+function skipSpace(code: string, at: number): number {
+  let j = at;
+  while (j < code.length && /\s/.test(code[j]!)) j++;
+  return j;
+}
+
+function chainsAfterCall(code: string, afterMember: number): boolean {
+  let j = skipSpace(code, afterMember);
+  if (code[j] !== "(") return false;
+  let depth = 0;
+  for (; j < code.length; j++) {
+    if (code[j] === "(") depth++;
+    else if (code[j] === ")" && --depth === 0) break;
+  }
+  if (depth !== 0) return true;
+  j = skipSpace(code, j + 1);
+  return code[j] === "." || code[j] === "[" ||
+    (code[j] === "?" && code[j + 1] === ".");
+}
+
+function readsEnvironment(source: string): boolean {
+  const text = source.replace(
+    PROCESS_GLOBAL_IMPORT,
+    (statement) => " ".repeat(statement.length),
+  );
+  if (HOME_DIRECTORY_CALL.test(text) || HOME_DIRECTORY_IMPORT.test(text)) {
+    return true;
+  }
+  if (
+    PROCESS_MODULE_SPECIFIER.test(text) || PROCESS_NAMED_BY_STRING.test(text)
+  ) {
+    return true;
+  }
+  let code: string;
+  try {
+    code = withoutComments(text, true);
+  } catch {
+    return true;
+  }
+  for (const token of code.matchAll(PROCESS_TOKEN)) {
+    if (
+      !isPlainNamedRead(text, code, token.index, PLAIN_PROCESS_READ) &&
+      !isProcessMemberOutsideEnvironment(text, code, token.index)
+    ) {
+      return true;
+    }
+  }
+  for (const token of code.matchAll(DENO_ENV_TOKEN)) {
+    if (!isPlainNamedRead(text, code, token.index, PLAIN_DENO_READ)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const CHILD_ENVIRONMENT_SPREADS: Record<string, string> = {
+  "tests/helpers/command-output.ts":
+    "...options.clearEnv ? {} : process.env as Record<string, string>,",
+};
+
+function withoutChildEnvironmentSpread(path: string, source: string): string {
+  const spread = CHILD_ENVIRONMENT_SPREADS[path];
+  return spread === undefined ? source : source.replaceAll(spread, "");
+}
 
 /**
  * Every way a test can reach the operator's own Codex login that a source scan
@@ -327,7 +470,7 @@ export function operatorLoginReasons(
   const door = /\bdedicatedCodexTestAuthSource\s*\(/.test(text);
   if (
     !door && ENABLES_CODEX_HARNESS.test(text) &&
-    (READS_ENVIRONMENT.test(text) || importsReadEnvironment)
+    (readsEnvironment(text) || importsReadEnvironment)
   ) found.add("environment");
   if (!door && NAMES_CODEX_HARNESS.test(text) && RUNS_WORKER_MAIN.test(text)) {
     found.add("environment");
@@ -364,11 +507,11 @@ export function importsReadingEnvironment(
     if (raw === undefined) continue;
     let imported: string;
     try {
-      imported = withoutComments(raw);
+      imported = withoutChildEnvironmentSpread(target, withoutComments(raw));
     } catch {
       return true;
     }
-    if (READS_ENVIRONMENT.test(withLiteralsJoined(imported))) return true;
+    if (readsEnvironment(withLiteralsJoined(imported))) return true;
     if (
       importsReadingEnvironment(target, imported, readFile, seen, depth + 1)
     ) {
@@ -621,7 +764,8 @@ nodeTest(
       );
     }
     for (const [, code] of shapes) {
-      assertEquals(operatorLoginReasons(withoutComments(`// ${code}\n`)), []);
+      const commented = code.split("\n").map((line) => `// ${line}`).join("\n");
+      assertEquals(operatorLoginReasons(withoutComments(commented)), []);
     }
     for (
       const harmless of [
@@ -658,6 +802,24 @@ nodeTest(
         'import { home } from "./env.ts";\nexport { home };',
       "tests/helpers/clean.ts": "export const dir = '/tmp/x';",
       "tests/helpers/broken.ts": 'export const s = "never closed',
+      "tests/helpers/whole.ts": "export const e = { ...process.env };",
+      "tests/helpers/node-home.ts": "export const h = process.env.HOME;",
+      "tests/helpers/indexed-home.ts": 'export const h = process.env["HOME"];',
+      "tests/helpers/backtick-home.ts": "export const h = process.env[`HOME`];",
+      "tests/helpers/split-template-home.ts":
+        'export const h = process.env[`HO${"ME"}`];',
+      "tests/helpers/prefixed-template.ts":
+        "export const x = process.env[`BAKERY_${name}_PATH`];",
+      "tests/helpers/template-home.ts":
+        "export const h = process.env[`${'HOME'}`];",
+      "tests/helpers/named.ts":
+        'export const p = process.env.PATH ?? process.env["BAKERY_X"];',
+      "tests/helpers/command-output.ts":
+        "export const run = (options) => ({ env: {\n        ...options.clearEnv ? {} : process.env as Record<string, string>,\n      } });",
+      "tests/helpers/launcher-reading-home.ts":
+        "export const run = (options) => ({ env: {\n        ...options.clearEnv ? {} : process.env as Record<string, string>,\n      } });\nexport const h = process.env.HOME;",
+      "tests/helpers/home-and-launcher.ts":
+        'import { run } from "./command-output.ts";\nexport const h = process.env.HOME;',
     };
     const read = (path: string) => files[path];
     const test = (imports: string) =>
@@ -674,6 +836,41 @@ nodeTest(
       "dynamic import",
     );
     assert(test('import x from "../helpers/broken.ts";'), "unscannable counts");
+    assert(test('import { e } from "../helpers/whole.ts";'), "whole env");
+    assert(test('import { h } from "../helpers/node-home.ts";'), "env.HOME");
+    assert(test('import { h } from "../helpers/indexed-home.ts";'), "[HOME]");
+    assert(
+      test('import { h } from "../helpers/backtick-home.ts";'),
+      "[`HOME`]",
+    );
+    assert(
+      test('import { h } from "../helpers/template-home.ts";'),
+      "a template literal key",
+    );
+    assert(
+      test('import { h } from "../helpers/split-template-home.ts";'),
+      "a template that spells HOME in parts",
+    );
+    assert(
+      test('import { x } from "../helpers/prefixed-template.ts";'),
+      "a template key, even one that cannot spell HOME",
+    );
+    assert(
+      test('import { h } from "../helpers/launcher-reading-home.ts";'),
+      "a HOME read added to the launcher",
+    );
+    assert(
+      !test('import { p } from "../helpers/named.ts";'),
+      "a named variable other than HOME",
+    );
+    assert(
+      !test('import { commandOutput } from "../helpers/command-output.ts";'),
+      "the child-process launcher",
+    );
+    assert(
+      test('import { h } from "../helpers/home-and-launcher.ts";'),
+      "a real HOME read beside the launcher",
+    );
     assert(!test('import { dir } from "../helpers/clean.ts";'), "clean helper");
     assert(
       !test('import { a } from "@std/assert";'),
@@ -705,6 +902,96 @@ nodeTest(
       ),
       [],
     );
+  },
+);
+
+nodeTest(
+  "every reference to process or the process module is a read except a plain named non-HOME env read",
+  () => {
+    const enabled = (code: string) =>
+      operatorLoginReasons(
+        withoutComments(`readWorkerConfig({});\n${code}`),
+      ).includes("environment");
+    for (
+      const read of [
+        'process.env["HO"+"ME"]',
+        'process.env["\\u0048OME"]',
+        "process.env[`\\u0048OME`]",
+        "process.env[String.raw`HOME`]",
+        'process["env"].HOME',
+        "process['env']['HOME']",
+        "process?.env.HOME",
+        'import { env } from "node:process";\nenv.HOME;',
+        'import { env as e } from "process";\ne["HOME"];',
+        'import proc from "node:process";\nproc.env.HOME;',
+        'import * as proc from "node:process";\nconst all = proc.env;',
+        "const { env } = process;\nenv.HOME;",
+        "const { env: e } = process;\nconst all = { ...e };",
+        "const { HOME } = process.env;",
+        "process.env.HOME",
+        'process.env["HOME"]',
+        "process.env[`HOME`]",
+        'process.env[`HO${"ME"}`]',
+        "process.env[`${'HOME'}`]",
+        "process.env[`BAKERY_${name}_PATH`]",
+        "process.env[name]",
+        "process.env['BAKERY_' + name]",
+        'process.env["BAKERY_X" ]?.trim() ?? process.env',
+        "{ ...process.env }",
+        "Object.keys(process.env)",
+        "loadWorkerConfig(process.env)",
+        'Deno.env.get("HOME")',
+        "Deno.env.toObject()",
+        "homedir()",
+        "os.userInfo().homedir",
+        "globalThis.process.env.HOME",
+        'globalThis["process"].env.HOME',
+        "globalThis.process.env.PATH",
+        "const p = process;\np.env.HOME;",
+        "(p => p.env.HOME)(process)",
+        "Reflect.get(process, 'env').HOME",
+        "require('process').env.HOME",
+        "with (process) { env.HOME }",
+        'const m = await import("node:process");',
+        "const { env: { HOME } } = process;",
+        "const { env = {} } = process;",
+        'import * as p from "node:process";',
+        'import { default as pr } from "node:process";',
+        'export { env } from "node:process";',
+        'import { env } from "node:process";\nenv.PATH;',
+        "const { env } = process;\nenv['PATH'];",
+        "Deno.env.get(name)",
+        "const e = Deno.env;",
+        'Deno["env"].get("PATH")',
+        'import { homedir as h } from "node:os";',
+        'import pr from "node:process";\npr.cwd();',
+        "process.execPath = home;",
+        "process.cwdx",
+        'import { userInfo } from "os";',
+        'process.on("x", () => {}).env.HOME',
+        'process.once("y", f)["env"]',
+        'process.on("x", f)?.env',
+        'process.once("y", f) .env.PATH',
+      ]
+    ) assert(enabled(read), `not seen: ${read}`);
+    for (
+      const named of [
+        "process.env.PATH",
+        'process.env["BAKERY_X"]',
+        "process.env['BAKERY_X']",
+        "process.env.HOMEDIR_OVERRIDE",
+        'Deno.env.get("PATH")',
+        "Deno.env.get('BAKERY_X')",
+        'import { stat } from "node:fs";\nconst env = 1;',
+        'const title = "the process exits";',
+        'import process from "node:process";\nprocess.cwd();',
+        "spawnSync(process.execPath, [process.argv[2]]);",
+        'import pr from "node:process";\npr.cwd();'.length
+          ? "process.exit(1);"
+          : "",
+        "const p = myprocess.env.HOME;",
+      ]
+    ) assert(!enabled(named), `flagged: ${named}`);
   },
 );
 
