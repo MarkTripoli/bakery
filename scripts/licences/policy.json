@@ -210,20 +210,150 @@
       ],
       "licence": "MIT",
       "source": "https://github.com/fsevents/fsevents/blob/master/LICENSE"
-    }
-  ],
-  "jsrOverrides": [
-    {
-      "name": "@std/assert",
-      "version": "1.0.19",
-      "licence": "MIT",
-      "source": "https://github.com/denoland/std/blob/main/LICENSE"
     },
     {
-      "name": "@std/internal",
-      "version": "1.0.14",
+      "name": "pnpm",
+      "versions": [
+        "12.23.0"
+      ],
       "licence": "MIT",
-      "source": "https://github.com/denoland/std/blob/main/LICENSE"
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.android-arm64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.android-x64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.darwin-arm64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.darwin-x64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.freebsd-x64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.linux-arm64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.linux-arm64-musl",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.linux-loong64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.linux-ppc64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.linux-riscv64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.linux-s390x",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.linux-x64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.linux-x64-musl",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.netbsd-x64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.win32-arm64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "@pnpm/exe.win32-x64",
+      "versions": [
+        "12.23.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/pnpm/pnpm/blob/main/LICENSE"
+    },
+    {
+      "name": "napi-windows-process-start-time",
+      "versions": [
+        "0.1.0"
+      ],
+      "licence": "MIT",
+      "source": "https://github.com/sapphi-red/napi-windows-process-start-time/blob/main/LICENSE"
     }
   ]
 }
