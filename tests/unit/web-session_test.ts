@@ -101,6 +101,7 @@ function fakeApi(
     readiness: rejecting,
     identity,
     installationStatus: rejecting,
+    installationPublicAddress: rejecting,
     taskTargets: { read: rejecting, save: rejecting },
     listOrganizations: rejecting,
     files: {

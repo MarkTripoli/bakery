@@ -5067,6 +5067,24 @@
     {
       "group": "Access",
       "method": "GET",
+      "path": "/v1/installation/public-address",
+      "action": "installation.publicAddress",
+      "access": "Public",
+      "permission": null,
+      "input": "Empty",
+      "output": "InstallationPublicAddress",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "INTERNAL"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Access",
+      "method": "GET",
       "path": "/v1/installation/capabilities",
       "action": "installation.capabilities",
       "access": "Public",
@@ -17052,6 +17070,7 @@
     "organizationInvitations.create",
     "organizationInvitations.cancel",
     "installation.status",
+    "installation.publicAddress",
     "browserSessions.list",
     "browserSessions.revoke",
     "browserSessions.revokeOthers",
@@ -32479,6 +32498,36 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/InstallationStatus"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request."
+            },
+            "401": {
+              "description": "Authentication required."
+            },
+            "403": {
+              "description": "Forbidden."
+            },
+            "500": {
+              "description": "Internal server error (INTERNAL)."
+            }
+          }
+        }
+      },
+      "/v1/installation/public-address": {
+        "get": {
+          "operationId": "installation.publicAddress",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/InstallationPublicAddress"
                   }
                 }
               }
@@ -73304,6 +73353,7 @@
                 "profile.get",
                 "profile.update",
                 "installation.status",
+                "installation.publicAddress",
                 "installation.capabilities",
                 "installationSettings.get",
                 "installationSettings.update",
@@ -130667,6 +130717,7 @@
                 "profile.get",
                 "profile.update",
                 "installation.status",
+                "installation.publicAddress",
                 "installation.capabilities",
                 "installationSettings.get",
                 "installationSettings.update",
@@ -131453,6 +131504,7 @@
                 "profile.get",
                 "profile.update",
                 "installation.status",
+                "installation.publicAddress",
                 "installation.capabilities",
                 "installationSettings.get",
                 "installationSettings.update",
@@ -132239,6 +132291,7 @@
                 "profile.get",
                 "profile.update",
                 "installation.status",
+                "installation.publicAddress",
                 "installation.capabilities",
                 "installationSettings.get",
                 "installationSettings.update",
@@ -182120,6 +182173,7 @@
                       "profile.get",
                       "profile.update",
                       "installation.status",
+                      "installation.publicAddress",
                       "installation.capabilities",
                       "installationSettings.get",
                       "installationSettings.update",
@@ -260460,6 +260514,22 @@
           ],
           "additionalProperties": false,
           "description": "Whether a first installation administrator already exists, whether a restore holds the installation, whether an update has paused work, and which release this server runs; carries no identity."
+        },
+        "InstallationPublicAddress": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "address": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The configured public origin of this installation, such as https://bakery.example, with no path; the only address browsers may sign in from."
+            }
+          },
+          "required": [
+            "address"
+          ],
+          "additionalProperties": false,
+          "description": "The one public address this installation is set up to accept sign-in at, so a sign-in page opened at another address can send the person there; carries nothing else."
         },
         "BrowserSession": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -344772,6 +344842,7 @@
             "profile.get",
             "profile.update",
             "installation.status",
+            "installation.publicAddress",
             "installation.capabilities",
             "installationSettings.get",
             "installationSettings.update",
@@ -402323,6 +402394,7 @@
             "profile.get",
             "profile.update",
             "installation.status",
+            "installation.publicAddress",
             "installation.capabilities",
             "installationSettings.get",
             "installationSettings.update",
@@ -403109,6 +403181,7 @@
             "profile.get",
             "profile.update",
             "installation.status",
+            "installation.publicAddress",
             "installation.capabilities",
             "installationSettings.get",
             "installationSettings.update",
@@ -403895,6 +403968,7 @@
             "profile.get",
             "profile.update",
             "installation.status",
+            "installation.publicAddress",
             "installation.capabilities",
             "installationSettings.get",
             "installationSettings.update",
@@ -453926,6 +454000,7 @@
                   "profile.get",
                   "profile.update",
                   "installation.status",
+                  "installation.publicAddress",
                   "installation.capabilities",
                   "installationSettings.get",
                   "installationSettings.update",
@@ -532340,6 +532415,22 @@
       ],
       "additionalProperties": false,
       "description": "Whether a first installation administrator already exists, whether a restore holds the installation, whether an update has paused work, and which release this server runs; carries no identity."
+    },
+    "InstallationPublicAddress": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The configured public origin of this installation, such as https://bakery.example, with no path; the only address browsers may sign in from."
+        }
+      },
+      "required": [
+        "address"
+      ],
+      "additionalProperties": false,
+      "description": "The one public address this installation is set up to accept sign-in at, so a sign-in page opened at another address can send the person there; carries nothing else."
     },
     "BrowserSession": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

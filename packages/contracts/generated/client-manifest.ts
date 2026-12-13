@@ -5022,6 +5022,24 @@ export const clientManifest = {
     {
       "group": "Access",
       "method": "GET",
+      "path": "/v1/installation/public-address",
+      "action": "installation.publicAddress",
+      "access": "Public",
+      "permission": null,
+      "input": "Empty",
+      "output": "InstallationPublicAddress",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "INTERNAL"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Access",
+      "method": "GET",
       "path": "/v1/installation/capabilities",
       "action": "installation.capabilities",
       "access": "Public",
@@ -23267,6 +23285,7 @@ export const clientManifest = {
             "profile.get",
             "profile.update",
             "installation.status",
+            "installation.publicAddress",
             "installation.capabilities",
             "installationSettings.get",
             "installationSettings.update",
@@ -57588,6 +57607,7 @@ export const clientManifest = {
                   "profile.get",
                   "profile.update",
                   "installation.status",
+                  "installation.publicAddress",
                   "installation.capabilities",
                   "installationSettings.get",
                   "installationSettings.update",
@@ -85861,6 +85881,7 @@ export const clientManifest = {
             "profile.get",
             "profile.update",
             "installation.status",
+            "installation.publicAddress",
             "installation.capabilities",
             "installationSettings.get",
             "installationSettings.update",
@@ -94761,6 +94782,22 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Whether a first installation administrator already exists, whether a restore holds the installation, whether an update has paused work, and which release this server runs; carries no identity."
+    },
+    "InstallationPublicAddress": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The configured public origin of this installation, such as https://bakery.example, with no path; the only address browsers may sign in from."
+        }
+      },
+      "required": [
+        "address"
+      ],
+      "additionalProperties": false,
+      "description": "The one public address this installation is set up to accept sign-in at, so a sign-in page opened at another address can send the person there; carries nothing else."
     },
     "BrowserSessionList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

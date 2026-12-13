@@ -150,6 +150,8 @@ export type SyncQuery = ClientInputMap["SyncQuery"];
 export type SyncResponse = ClientOutputMap["SyncSnapshot"];
 export type PrincipalIdentity = ClientOutputMap["PrincipalIdentity"];
 export type InstallationStatus = ClientOutputMap["InstallationStatus"];
+export type InstallationPublicAddress =
+  ClientOutputMap["InstallationPublicAddress"];
 export type UserProfile = ClientOutputMap["UserProfile"];
 export type UserProfileUpdate = ClientInputMap["UserProfileUpdate"];
 export type UserPreferences = ClientOutputMap["UserPreferences"];
@@ -1115,6 +1117,9 @@ export type BakeryApiClient = {
   readonly installationStatus: (
     signal?: AbortSignal,
   ) => Promise<ApiResult<InstallationStatus>>;
+  readonly installationPublicAddress: (
+    signal?: AbortSignal,
+  ) => Promise<ApiResult<InstallationPublicAddress>>;
   readonly listOrganizations: (
     cursor?: string,
     signal?: AbortSignal,
@@ -5622,6 +5627,19 @@ export function createBakeryApiClient({
         return {
           ok: true,
           data: await client.actions["installation.status"]({}, { signal }),
+        };
+      } catch (error) {
+        return failed(error);
+      }
+    },
+
+    async installationPublicAddress(signal) {
+      try {
+        return {
+          ok: true,
+          data: await client.actions["installation.publicAddress"]({}, {
+            signal,
+          }),
         };
       } catch (error) {
         return failed(error);

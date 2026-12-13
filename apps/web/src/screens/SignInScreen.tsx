@@ -43,6 +43,7 @@ export type SignInScreenProps = {
   readonly failureParams?: Readonly<Record<string, string>>;
   /** Tone of the failure message: a mistake is an error, being offline is a warning. */
   readonly failureTone?: "error" | "warning";
+  readonly failureLink?: { readonly text: string; readonly href: string };
   /** Informational notice above the form (a second factor was demanded). */
   readonly notice?: MessageKey | null;
   readonly returnKept?: boolean;
@@ -99,6 +100,7 @@ export function SignInScreen(
     emailReadOnly = false,
     failure = null,
     failureParams,
+    failureLink,
     failureTone = "error",
     focusRecoveryHeading = false,
     forgotPasswordHref = "/sign-in/forgot-password",
@@ -301,7 +303,19 @@ export function SignInScreen(
           {failure
             ? (
               <UI.InlineNotice data-testid="sign-in-failure" tone={failureTone}>
-                {translate(failure, failureParams)}
+                {failureLink === undefined
+                  ? translate(failure, failureParams)
+                  : translate(failure, {
+                    ...failureParams,
+                    address: failureLink.text,
+                  }).split(failureLink.text).flatMap((part, index) =>
+                    index === 0 ? [part] : [
+                      <UI.Link href={failureLink.href} key={index}>
+                        {failureLink.text}
+                      </UI.Link>,
+                      part,
+                    ]
+                  )}
               </UI.InlineNotice>
             )
             : null}

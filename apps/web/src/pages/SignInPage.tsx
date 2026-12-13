@@ -12,7 +12,10 @@ import {
 import { useBakeryApi } from "../api/context.tsx";
 import { leaveDeadEnd } from "../app/dead-end.ts";
 import { formatWait } from "../app/retry-wait.ts";
-import { invitationPreviewQueryOptions } from "../api/query.ts";
+import {
+  installationPublicAddressQueryOptions,
+  invitationPreviewQueryOptions,
+} from "../api/query.ts";
 import {
   focusFirstInvalidField,
   looksLikeEmail,
@@ -97,13 +100,13 @@ function failureMessage(
       };
     case "NETWORK":
       return {
-        key: "auth.signIn.offlineNotice",
+        key: "auth.signIn.unreachable",
         tone: "warning",
         waitSeconds: null,
       };
     default:
       return {
-        key: "auth.signIn.unreachable",
+        key: "auth.signIn.tryAgainLater",
         tone: "warning",
         waitSeconds: null,
       };
@@ -307,6 +310,10 @@ export function SignInPage(
     ...invitationPreviewQueryOptions(api, invitation ?? ""),
     enabled: invitation !== null,
   });
+  const publicAddress = useQuery({
+    ...installationPublicAddressQueryOptions(api),
+    enabled: failureCode === "CROSS_ORIGIN_BLOCKED",
+  });
   const invited = invitation === null ? null : preview.data ?? null;
   const invitedEmail = invited?.email ?? null;
   const invitationSignIn = useInvitationSignInProps({
@@ -462,9 +469,6 @@ export function SignInPage(
           );
           return;
         }
-        // An outcome we cannot tell (no answer, no server) is reconciled below
-        // before anything is said; the message waits under the form in case
-        // the person is still signed out afterwards.
         setFailureCode(code === "NETWORK" ? "NETWORK" : "UNAVAILABLE");
 
         setPassword("");
@@ -544,14 +548,32 @@ export function SignInPage(
     );
   }
 
-  const failureText = failureMessage(failureCode, retryAfterSeconds) ??
-    (offline
-      ? {
-        key: "auth.signIn.offlineNotice" as const,
-        tone: "warning" as const,
-        waitSeconds: null,
-      }
-      : null);
+  const refusedAddressLink = failureCode === "CROSS_ORIGIN_BLOCKED" &&
+      publicAddress.data !== undefined
+    ? {
+      text: publicAddress.data.address,
+      href: new URL(
+        window.location.pathname + window.location.search,
+        publicAddress.data.address,
+      ).href,
+    }
+    : undefined;
+  const failureText = refusedAddressLink !== undefined
+    ? {
+      key: "auth.signIn.crossOriginAddress" as const,
+      tone: "error" as const,
+      waitSeconds: null,
+    }
+    : failureCode === "CROSS_ORIGIN_BLOCKED" && publicAddress.isPending
+    ? null
+    : failureMessage(failureCode, retryAfterSeconds) ??
+      (offline
+        ? {
+          key: "auth.signIn.offlineNotice" as const,
+          tone: "warning" as const,
+          waitSeconds: null,
+        }
+        : null);
   const passkeyFailureKey = passkeyFailure === null
     ? null
     : passkeyFailure === "unsupported"
@@ -605,6 +627,9 @@ export function SignInPage(
         ? undefined
         : { wait: formatWait(failureText.waitSeconds, locale) }}
       failureTone={failureText?.tone ?? "error"}
+      {...(refusedAddressLink === undefined
+        ? {}
+        : { failureLink: refusedAddressLink })}
       focusRecoveryHeading
       onForgotPassword={onForgotPassword}
       returnKept={peekReturnTo() !== null}

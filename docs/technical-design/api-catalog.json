@@ -4901,6 +4901,22 @@
     {
       "group": "Access",
       "method": "GET",
+      "path": "/v1/installation/public-address",
+      "action": "installation.publicAddress",
+      "access": "Public",
+      "permission": null,
+      "input": "Empty",
+      "output": "InstallationPublicAddress",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "INTERNAL"
+      ]
+    },
+    {
+      "group": "Access",
+      "method": "GET",
       "path": "/v1/installation/capabilities",
       "action": "installation.capabilities",
       "access": "Public",
