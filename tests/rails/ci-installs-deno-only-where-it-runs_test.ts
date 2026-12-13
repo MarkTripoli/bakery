@@ -8,7 +8,6 @@ type Workflow = { jobs: Record<string, { steps?: { uses?: string }[] }> };
 const JOBS_THAT_STILL_START_DENO = {
   rails:
     "codex-test-credentials and harness-git-survives-a-path-change spawn a deno run child, and lane-home-isolation asks deno info when DENO_DIR is unset",
-  typecheck: "typecheck:tests runs deno check over every tests lane",
   recovery:
     "three recovery tests spawn deno run children: fixed-coding-preset, external-effect-executor and materialize-authorized-skills-worker-cache",
   e2e:
