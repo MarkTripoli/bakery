@@ -3,6 +3,11 @@ import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import {
+  type IncidentReason,
+  isProviderRouteHealth,
+  type ProviderRouteHealth,
+} from "@bakery/contracts/provider-incidents";
+import {
   type CursorBinding,
   decodeCursor,
   encodeCursor,
@@ -115,6 +120,13 @@ type ProviderIncidentRow = {
   version: number;
 };
 
+export function toProviderRouteHealth(value: string): ProviderRouteHealth {
+  if (!isProviderRouteHealth(value)) {
+    throw new StandardError({ code: "INTERNAL" });
+  }
+  return value;
+}
+
 /**
  * A timestamp as the contract states it, or null where the column is null.
  *
@@ -150,7 +162,7 @@ export function toProviderRoute(row: ProviderRouteRow) {
       | "harness_host"
       | "bakery_secret",
     status: row.status as "active" | "disabled" | "revoked",
-    health: row.health as "healthy" | "degraded" | "open" | "unverified",
+    health: toProviderRouteHealth(row.health),
     incidentId: row.incident_id,
     incidentGeneration: row.incident_generation,
     lastProbeAt: toIsoOrNull(row.last_probe_at),
@@ -165,17 +177,8 @@ export function toProviderRoute(row: ProviderRouteRow) {
 export function toRouteHealth(row: RouteHealthRow) {
   return {
     routeId: row.route_id,
-    health: row.health as "healthy" | "degraded" | "open" | "unverified",
-    reason: row.reason as
-      | "rate_limited"
-      | "credential_invalid"
-      | "quota_exhausted"
-      | "transport_failure"
-      | "provider_error"
-      | "timeout"
-      | "reachable_inference_unverified"
-      | "redirected"
-      | null,
+    health: toProviderRouteHealth(row.health),
+    reason: row.reason as IncidentReason | "redirected" | null,
     reasonSince: toIsoOrNull(row.reason_since),
     consecutiveFailures: row.consecutive_failures,
     consecutiveInferenceTrials: row.consecutive_inference_trials,
@@ -200,15 +203,7 @@ export function toProviderIncident(row: ProviderIncidentRow) {
     generation: row.generation,
     status: row.status as "open" | "recovered" | "superseded",
     severity: row.severity as "degraded" | "outage",
-    reason: row.reason as
-      | "rate_limited"
-      | "credential_invalid"
-      | "quota_exhausted"
-      | "transport_failure"
-      | "provider_error"
-      | "timeout"
-      | "reachable_inference_unverified"
-      | null,
+    reason: row.reason as IncidentReason | null,
     firstFailureAt: toIso(row.first_failure_at),
     lastFailureAt: toIso(row.last_failure_at),
     lastProbeAt: toIsoOrNull(row.last_probe_at),
@@ -422,11 +417,7 @@ export function createProviderReadHandlers(secret: string) {
     if (!existing) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
     return {
       routeId: existing.id,
-      health: existing.health as
-        | "healthy"
-        | "degraded"
-        | "open"
-        | "unverified",
+      health: toProviderRouteHealth(existing.health),
       reason: null,
       reasonSince: null,
       consecutiveFailures: 0,
