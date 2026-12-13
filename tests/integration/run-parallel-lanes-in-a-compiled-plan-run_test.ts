@@ -776,3 +776,30 @@ test("a run paused after the engine chose one step starts nothing and waits, the
     await resumedAndStarted(fixture, seeded);
     assertEquals(await jobCount(fixture, seeded), before + 1);
   }));
+
+test("admitting a set of a paused run starts none of it and does not fail, and a resumed run admits the whole set", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await seedRun(fixture, await plan());
+    const set = await seeded.repository.findNextSet(
+      seeded.job.runId,
+      seeded.owner,
+    );
+    assertEquals(set.length, 2);
+    const before = await jobCount(fixture, seeded);
+    await fixture.pgDatabase.query(
+      "update bakery.workflow_runs set status = 'paused' where id = $1",
+      [seeded.job.runId],
+    );
+
+    await seeded.repository.admitSet(set, seeded.owner);
+
+    assertEquals(await jobCount(fixture, seeded), before);
+    assertEquals((await state(fixture, seeded)).run.status, "paused");
+
+    await fixture.pgDatabase.query(
+      "update bakery.workflow_runs set status = 'running' where id = $1",
+      [seeded.job.runId],
+    );
+    await seeded.repository.admitSet(set, seeded.owner);
+    assertEquals(await jobCount(fixture, seeded), before + 1);
+  }));
