@@ -1766,6 +1766,13 @@ test.describe("the Accounts tab", () => {
     await expect(line).not.toContainText("Not checked yet");
     await expect(line.getByRole("button", { name: "Use my own sign-in" }))
       .toBeVisible();
+    if (page.viewportSize()!.width > 743) {
+      const pill = await line.getByText("Uses this machine's sign-in", {
+        exact: true,
+      }).boundingBox();
+      const found = await line.getByText(/^Found /).boundingBox();
+      expect(pill!.x + pill!.width).toBeLessThan(found!.x);
+    }
     await still(page, "accounts-host-login");
   });
 

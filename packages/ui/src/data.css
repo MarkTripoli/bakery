@@ -395,6 +395,11 @@
   background: var(--accent-wash);
   color: var(--ink-primary);
 }
+.ui-data-table td .ui-badge {
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
 .ui-data-table td .ui-inline--end {
   flex-wrap: nowrap;
 }

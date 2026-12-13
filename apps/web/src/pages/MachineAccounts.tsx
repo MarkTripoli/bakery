@@ -383,7 +383,7 @@ export function MachineAccounts(
             columns={[
               {
                 id: "agent",
-                width: anySigningIn ? "16%" : "20%",
+                width: anySigningIn ? "14%" : "16%",
                 header: say("machines.accounts.col.agent"),
                 cell: (line) => (
                   <UI.Text variant="strong">{nameOf(line)}</UI.Text>
@@ -409,19 +409,19 @@ export function MachineAccounts(
               },
               {
                 id: "status",
-                width: anySigningIn ? "14%" : "16%",
+                width: anySigningIn ? "18%" : "22%",
                 header: say("machines.accounts.col.status"),
                 cell: badge,
               },
               {
                 id: "checked",
-                width: anySigningIn ? "14%" : "18%",
+                width: anySigningIn ? "14%" : "16%",
                 header: say("machines.accounts.col.checked"),
                 cell: checkedText,
               },
               {
                 id: "action",
-                width: anySigningIn ? "30%" : "16%",
+                width: anySigningIn ? "28%" : "16%",
                 align: "end" as const,
                 header: say("machines.accounts.col.action"),
                 cell: (line) => actionCell(line, true),
