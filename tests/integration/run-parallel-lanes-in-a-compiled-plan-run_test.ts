@@ -679,3 +679,100 @@ test("a cancel the worker has not acted on yet ends a sequential plan run's pass
       ], inputs),
     );
   }));
+
+async function pausedAfterChoosing(
+  fixture: WorkerFixture,
+  seeded: Seeded,
+  chosenBy: string,
+) {
+  const { handler } = engineFor(fixture);
+  const record: string[] = [];
+  let paused = false;
+  const step = recordingStep(record, {
+    beforeRun: async (id) => {
+      if (paused || !id.startsWith(chosenBy)) return;
+      paused = true;
+      await fixture.pgDatabase.query(
+        "update bakery.workflow_runs set status = 'paused' where id = $1",
+        [seeded.job.runId],
+      );
+    },
+  });
+  const result = await handler({ event: eventFor(seeded.job.runId), step });
+  assert(paused, "the run was paused after the engine chose its steps");
+  return result;
+}
+
+async function resumedAndStarted(fixture: WorkerFixture, seeded: Seeded) {
+  await fixture.pgDatabase.query(
+    "update bakery.workflow_runs set status = 'running' where id = $1",
+    [seeded.job.runId],
+  );
+  const { handler } = engineFor(fixture);
+  const step = recordingStep([], {
+    waited: () => {
+      throw new Stop();
+    },
+  });
+  await assertRejects(
+    () => handler({ event: eventFor(seeded.job.runId), step }),
+    Stop,
+  );
+}
+
+test("a run paused after the engine chose a whole set starts none of it and waits, then starts it on resume", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await seedRun(fixture, await plan());
+    await seeded.repository.releaseEngineOwner(seeded.owner);
+    const before = await jobCount(fixture, seeded);
+
+    const result = await pausedAfterChoosing(
+      fixture,
+      seeded,
+      "admit-workflow-steps-",
+    );
+
+    assertEquals(result, { status: "waiting" });
+    const after = await state(fixture, seeded);
+    assertEquals([after.run.status, after.run.owner], ["paused", null]);
+    assertEquals(await jobCount(fixture, seeded), before);
+    assertEquals(
+      (await rows(fixture, seeded)).map((row) => [row.stepKey, row.status]),
+      [["fan.lane_a.a1", "running"], ["fan.lane_b.b1", "pending"]],
+    );
+
+    await resumedAndStarted(fixture, seeded);
+    assertEquals(await jobCount(fixture, seeded), before + 1);
+  }));
+
+test("a run paused after the engine chose one step starts nothing and waits, then starts the step on resume", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await seedRun(
+      fixture,
+      await compiled(
+        [check("first"), check("second", { needs: ["first"] })],
+        inputs,
+      ),
+    );
+    await setRow(fixture, seeded, "first", "completed", {});
+    await seeded.repository.releaseEngineOwner(seeded.owner);
+    const before = await jobCount(fixture, seeded);
+
+    const result = await pausedAfterChoosing(
+      fixture,
+      seeded,
+      "read-wait-",
+    );
+
+    assertEquals(result, { status: "waiting" });
+    const after = await state(fixture, seeded);
+    assertEquals([after.run.status, after.run.owner], ["paused", null]);
+    assertEquals(await jobCount(fixture, seeded), before);
+    assertEquals(
+      (await rows(fixture, seeded)).map((row) => [row.stepKey, row.status]),
+      [["first", "completed"], ["second", "pending"]],
+    );
+
+    await resumedAndStarted(fixture, seeded);
+    assertEquals(await jobCount(fixture, seeded), before + 1);
+  }));

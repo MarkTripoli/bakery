@@ -75,9 +75,10 @@ async function offered(
   );
 }
 
-async function pauseReason(
+async function controlReason(
   fixture: WorkerFixture,
   runId: string,
+  action: string,
 ): Promise<string | undefined> {
   const response = await adminRequest(
     fixture,
@@ -88,8 +89,14 @@ async function pauseReason(
   const body = await response.json() as {
     actions: { action: string; reason: string }[];
   };
-  return body.actions.find(({ action }) => action === "pause")?.reason;
+  return body.actions.find((entry) => entry.action === action)?.reason;
 }
+
+const pauseReason = (fixture: WorkerFixture, runId: string) =>
+  controlReason(fixture, runId, "pause");
+
+const interruptReason = (fixture: WorkerFixture, runId: string) =>
+  controlReason(fixture, runId, "interrupt");
 
 async function pausedRun(fixture: WorkerFixture, name: string) {
   const worker = await registeredWorker(fixture, { name });
@@ -115,7 +122,7 @@ test("pausing a run with a live attempt sets it paused and offers resume", () =>
       pause: false,
       resume: true,
       cancel: true,
-      interrupt: true,
+      interrupt: false,
     });
   }));
 
@@ -126,6 +133,7 @@ test("pausing a run that is already paused is refused", () =>
     assertEquals(again.status, 409, await again.clone().text());
     assertEquals(await runStatus(fixture, job.runId), "paused");
     assertEquals(await pauseReason(fixture, job.runId), "already_paused");
+    assertEquals(await interruptReason(fixture, job.runId), "already_paused");
   }));
 
 test("resuming a paused run returns it to running and asks the engine to continue", () =>

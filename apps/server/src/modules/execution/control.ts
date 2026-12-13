@@ -247,7 +247,7 @@ export function evaluateRunControlCapabilities(
             canRequest: true,
             reason: "allowed" as const,
           }
-          : entry.action === "pause"
+          : entry.action === "pause" || entry.action === "interrupt"
           ? {
             action: entry.action,
             canRequest: false,

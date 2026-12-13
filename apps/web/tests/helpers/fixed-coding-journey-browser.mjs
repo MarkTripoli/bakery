@@ -598,7 +598,6 @@ async function stillPage(browser, input, size, scheme) {
   return page;
 }
 
-/** Stills of the paused run, taken beside the recording so it never idles. */
 async function captureStills(browser, input) {
   const dir = join(RECORD_DIR, "screenshots");
   await mkdir(dir, { recursive: true });
@@ -617,7 +616,6 @@ async function captureStills(browser, input) {
           await atStart();
           await still.mouse.move(size.width / 2, size.height / 3);
           await still.mouse.wheel(0, -56);
-          await still.waitForTimeout(400);
           await still.waitForTimeout(1_000);
           await still.screenshot({
             path: join(dir, `paused-${label}-${scheme}.png`),
