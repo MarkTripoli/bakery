@@ -5,7 +5,10 @@ import {
 } from "@bakery/contracts/coding-agents";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { noStoreJsonResponse } from "./machines.ts";
-import { SIGNED_OUT_PROBLEM } from "@bakery/persistence/model-key-coverage";
+import {
+  HOLDS_BAKERY_SIGN_IN_SQL,
+  SIGNED_OUT_PROBLEM,
+} from "@bakery/persistence/model-key-coverage";
 import type { ExecutionRouteOptions } from "./shared.ts";
 import { workerTransaction } from "./shared.ts";
 
@@ -45,6 +48,7 @@ export async function listWorkerProviderPlacements(
          from bakery.worker_provider_bindings binding
          where organization_id = $1 and worker_host_id = $2
            and component_key = any($3::text[])
+           and ${HOLDS_BAKERY_SIGN_IN_SQL}
          order by id asc
          limit $5`,
         [

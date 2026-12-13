@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
 import {
+  HOLDS_BAKERY_SIGN_IN_SQL,
   type JobKeyScope,
   permittedAccountPlacement,
 } from "../../packages/persistence/src/model-key-coverage.ts";
@@ -58,6 +59,7 @@ test("with several placements the lowest id wins until a per-person default exis
     asked[0]!.sql,
     "order by permitted desc, binding.id asc",
   );
+  assertStringIncludes(asked[0]!.sql, HOLDS_BAKERY_SIGN_IN_SQL);
   assertEquals(asked[0]!.values.slice(0, 3), [ORG, HOST, "harness.claude"]);
   assertEquals(asked[0]!.values[4], STARTER);
 });
