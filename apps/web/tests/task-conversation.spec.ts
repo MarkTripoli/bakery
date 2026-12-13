@@ -4148,13 +4148,27 @@ test("the Planning only switch never points at a description that is not there",
   const toggle = page.getByRole("switch", { name: "Planning only" });
   await expect(toggle).toBeVisible();
   const id = await toggle.getAttribute("aria-describedby");
-  // Both layouts name their description now (design-ux, #57 item 14): the phone
-  // carries the same line under its switch in the plan sheet.
   expect(id).toBeTruthy();
   await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
   await expect(toggle).toHaveAccessibleDescription(
     "Turn on to stop after the plan, so no run starts.",
   );
+});
+
+test("the Planning only switch sits with the stages, above the plan and outside it", async ({ page }) => {
+  await open(page);
+  await showPlan(page);
+  const toggle = page.getByRole("switch", { name: "Planning only" });
+  await expect(
+    page.locator('[data-ui-region="stage-strip"]').getByRole("switch", {
+      name: "Planning only",
+    }),
+  ).toBeVisible();
+  await expect(planCard(page).getByRole("switch", { name: "Planning only" }))
+    .toHaveCount(0);
+  const switchBox = (await toggle.boundingBox())!;
+  const planBox = (await planCard(page).boundingBox())!;
+  expect(switchBox.y + switchBox.height).toBeLessThanOrEqual(planBox.y);
 });
 
 // ---- stills for the #57 review (BAKERY_STILLS_DIR; nothing is written otherwise)

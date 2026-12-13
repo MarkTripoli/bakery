@@ -97,7 +97,7 @@ import { RequestsForYou } from "../task-requests/RequestsForYou.tsx";
 import { rereadRequests } from "../task-requests/reread.ts";
 
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
-import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
+import { StageStrip } from "./StageStrip.tsx";
 import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
 import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
@@ -1174,28 +1174,6 @@ export function TaskConversation(
                   : paneHeading}
               >
                 <UI.Stack gap="standard">
-                  {phone && !content && (
-                    <UI.Stack gap="tight">
-                      <UI.Switch
-                        aria-describedby="stage-planning-only-hint-phone"
-                        checked={planningPending ?? task.planningOnly ?? false}
-                        disabled={planningPending !== null || !online}
-                        onChange={(event) =>
-                          void setPlanningOnly(event.currentTarget.checked)}
-                      >
-                        {t("tasks.conversation.stage.planningOnly")}
-                      </UI.Switch>
-                      <UI.Text
-                        id="stage-planning-only-hint-phone"
-                        variant="hint"
-                      >
-                        {t(planningOnlyHintKey(
-                          planningPending ?? task.planningOnly ?? false,
-                          runActive || runBlocked,
-                        ))}
-                      </UI.Text>
-                    </UI.Stack>
-                  )}
                   {planDocument !== null && task.currentRunId !== null && (
                     <WorkflowPlan
                       taskId={task.id}

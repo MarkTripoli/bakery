@@ -166,7 +166,17 @@ export function StageStrip(
           </UI.Switch>
         )}
       />
-      {!compact && planning && (
+      {compact && planning && (
+        <UI.Switch
+          aria-describedby="stage-planning-only-hint"
+          checked={planning.on}
+          disabled={planning.disabled}
+          onChange={(event) => planning.onChange(event.currentTarget.checked)}
+        >
+          {t("tasks.conversation.stage.planningOnly")}
+        </UI.Switch>
+      )}
+      {planning && (
         <UI.Text id="stage-planning-only-hint" variant="hint">
           {t(planningOnlyHintKey(planning.on, planning.runCurrent))}
         </UI.Text>
