@@ -2567,7 +2567,7 @@ test("planning-only toggles through tasks.update with the task version", async (
     .toBeChecked();
 });
 
-test("unsupported steering is explicit in the run controls while a run is active", async ({ page }) => {
+test("unsupported steering is explicit in the run controls while a run is active", async ({ page, isMobile }) => {
   const activeTask = {
     ...baseTask,
     status: "active",
@@ -2622,12 +2622,13 @@ test("unsupported steering is explicit in the run controls while a run is active
     (route) => route.fulfill({ json: page_([]) }),
   );
   await page.goto(`/tasks/${taskId}`);
-  await expect(page.getByText("A run is in progress.")).toBeVisible();
   await expect(
     page.getByText(
-      "Your message is saved and the agent reads it at its next step.",
+      isMobile
+        ? "Run in progress. The agent reads this at its next step."
+        : "A run is in progress. Your message is saved and the agent reads it at its next step.",
     ),
-  ).toHaveCount(1);
+  ).toBeVisible();
   await expect(page.locator('[data-ui-region="steering-unsupported"]'))
     .toHaveCount(0);
   // The menu leaves out what the machine cannot do; the notice says why, once.
@@ -3465,9 +3466,18 @@ async function mockStream(page: Page, openAfterMs = 0): Promise<Stream> {
       cursor(socket);
     });
   });
+  const changed = (socket: WebSocketRoute) => {
+    socket.send(JSON.stringify({
+      type: "events",
+      requestId: requests.get(socket),
+      events: [],
+      highwater: String(sequence + 1),
+    }));
+    cursor(socket);
+  };
   stream.push = () => {
     const socket = connections.at(-1);
-    if (socket) cursor(socket);
+    if (socket) changed(socket);
   };
   stream.drop = () => connections.at(-1)?.close();
   return stream;
@@ -3893,7 +3903,7 @@ for (
     ["completed", null],
   ] as const
 ) {
-  test(`the message notice follows the run: ${status}`, async ({ page }) => {
+  test(`the message notice follows the run: ${status}`, async ({ page, isMobile }) => {
     await openRun(page, status);
     const composer = page.locator('[data-ui-region="composer"]');
     await expect(composer.getByRole("textbox")).toBeVisible();
@@ -3902,7 +3912,10 @@ for (
       await expect(composer.getByText(/^This run is blocked\./)).toHaveCount(0);
       await expect(composer.getByText(/^This run is paused\./)).toHaveCount(0);
     } else {
-      await expect(composer.getByText(notice, { exact: true })).toBeVisible();
+      const shown = isMobile && status === "running"
+        ? "Run in progress. The agent reads this at its next step."
+        : notice;
+      await expect(composer.getByText(shown, { exact: true })).toBeVisible();
       // A paused run does not say a run is in progress: nothing runs until it resumes.
       if (status === "paused") {
         await expect(composer.getByText("A run is in progress.")).toHaveCount(
@@ -4135,13 +4148,27 @@ test("the Planning only switch never points at a description that is not there",
   const toggle = page.getByRole("switch", { name: "Planning only" });
   await expect(toggle).toBeVisible();
   const id = await toggle.getAttribute("aria-describedby");
-  // Both layouts name their description now (design-ux, #57 item 14): the phone
-  // carries the same line under its switch in the plan sheet.
   expect(id).toBeTruthy();
   await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
   await expect(toggle).toHaveAccessibleDescription(
     "Turn on to stop after the plan, so no run starts.",
   );
+});
+
+test("the Planning only switch sits with the stages, above the plan and outside it", async ({ page }) => {
+  await open(page);
+  await showPlan(page);
+  const toggle = page.getByRole("switch", { name: "Planning only" });
+  await expect(
+    page.locator('[data-ui-region="stage-strip"]').getByRole("switch", {
+      name: "Planning only",
+    }),
+  ).toBeVisible();
+  await expect(planCard(page).getByRole("switch", { name: "Planning only" }))
+    .toHaveCount(0);
+  const switchBox = (await toggle.boundingBox())!;
+  const planBox = (await planCard(page).boundingBox())!;
+  expect(switchBox.y + switchBox.height).toBeLessThanOrEqual(planBox.y);
 });
 
 // ---- stills for the #57 review (BAKERY_STILLS_DIR; nothing is written otherwise)
@@ -7820,7 +7847,7 @@ test.describe("a written content task", () => {
       });
     });
     const line = page.locator('[data-placement="line"]', {
-      hasText: UNEXPLAINED,
+      hasText: "This step failed while the agent stopped with an error.",
     });
     await expect(line).toBeVisible();
     await page.getByRole("button", { name: "Start a new run" }).click();
@@ -8771,7 +8798,7 @@ test.describe("a video task's approval", () => {
       page.getByText("Check again in a few minutes.", { exact: true }),
     )
       .toHaveCount(0);
-    await page.getByRole("link", { name: "Tasks", exact: true }).first()
+    await page.getByRole("link", { name: /Back to Tasks$/ }).first()
       .click();
     await expect(pane).toHaveCount(0);
     await page.goBack();

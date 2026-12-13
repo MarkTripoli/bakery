@@ -40,6 +40,7 @@ import { NowLineOutlet, NowLineProvider } from "../now-line-slot.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useSession } from "../../app/session-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { presetCopy } from "../task-composer-labels.ts";
 import {
   LoadingArea,
   useOffline,
@@ -96,10 +97,19 @@ import { RequestsForYou } from "../task-requests/RequestsForYou.tsx";
 import { rereadRequests } from "../task-requests/reread.ts";
 
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
-import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
+import { StageStrip } from "./StageStrip.tsx";
 import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
 import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
+import { useStepApproval } from "../task-step-approval/use-step-approval.ts";
+import { decisionOf } from "../task-step-approval/model.ts";
+import { decidedPlanSignoff, planFooterPlace } from "./workflow-plan.ts";
+import {
+  type PlanReviewAsk,
+  useWorkflowPlan,
+  WORKFLOW_PLAN_ID,
+  WorkflowPlan,
+} from "./WorkflowPlan.tsx";
 import { ToolButtons, ToolPanel } from "../task-tools/ToolPanel.tsx";
 import { ToolContent } from "../task-tools/ToolContent.tsx";
 import { TaskPreviewTool } from "../task-tools/TaskPreviewTool.tsx";
@@ -130,6 +140,7 @@ export function TaskConversation(
   {
     banner,
     onReviewStep,
+    onReviewPlan,
     extras,
     taskContent,
     planOpen = false,
@@ -143,6 +154,7 @@ export function TaskConversation(
     /** A notice that belongs right under the stages, such as a landing's. */
     banner?: ReactNode;
     onReviewStep?: () => void;
+    onReviewPlan?: (ask: PlanReviewAsk) => void;
     planOpen?: boolean;
     /** Transcript-end content: run controls, output and artifacts. */
     extras?: ReactNode;
@@ -553,6 +565,18 @@ export function TaskConversation(
   const taskRun = run.data !== undefined && run.data.taskId === task.id
     ? run.data
     : undefined;
+  const planRunId = content || taskRun === undefined ? null : task.currentRunId;
+  const workflowPlan = useWorkflowPlan(planRunId, poll);
+  const planDocument = content ? null : workflowPlan.document;
+  const planApproval = useStepApproval(task.id, planRunId);
+  const planSignoff = decidedPlanSignoff(
+    taskRun?.planSignoff,
+    planApproval.approval !== null,
+    decisionOf(planApproval.latest),
+  );
+  const stageRun = taskRun === undefined
+    ? undefined
+    : { ...taskRun, planSignoff };
   const contentSteps = useQuery({
     ...runStepsListQueryOptions(api, scope, task.currentRunId ?? "", {
       cursor: undefined,
@@ -611,13 +635,26 @@ export function TaskConversation(
         task.status !== "canceled"
       : !runEnded);
   const planAutoOpen = planKey > 0 || runActive || planOpen ||
-    planNeedsAttention;
+    planNeedsAttention || taskRun?.planSignoff === "needed";
   const [planLatched, setPlanLatched] = useState(false);
+  const [planReveal, setPlanReveal] = useState(0);
+  const openWorkflowPlan = useCallback(() => {
+    setPlanToggle(true);
+    setPlanReveal((count) => count + 1);
+  }, []);
+  useEffect(() => {
+    if (planReveal === 0) return;
+    const target = document.getElementById(WORKFLOW_PLAN_ID);
+    target?.scrollIntoView({ block: "start" });
+    target?.focus({ preventScroll: true });
+  }, [planReveal]);
   useEffect(() => {
     if (planAutoOpen) setPlanLatched(true);
   }, [planAutoOpen]);
-  const planHasContent = revision != null || shownQuestions.length > 0 ||
+  const planHasContent = revision != null || planDocument !== null ||
+    shownQuestions.length > 0 ||
     sectionsLoading || sectionForbidden || sectionError;
+  const footerPlace = planFooterPlace(planDocument !== null, revision != null);
   const patch = useTaskPatch(
     task.id,
     task.currentRunId !== null,
@@ -805,7 +842,23 @@ export function TaskConversation(
         offlineLineShown={offline && sectionsLoading}
         placedMessageIds={placedMessageIds}
       />
-      {plan?.body}
+      {footerPlace === "chat-plan" && revision != null
+        ? (
+          <UI.Disclosure
+            data-ui-region="chat-plan"
+            summary={`${t("tasks.conversation.workflowPlan.chatLabel")} · ${
+              t(`tasks.conversation.plan.status.${revision.status}`)
+            }`}
+          >
+            <UI.Stack gap="standard">
+              {plan?.body}
+              {plan?.footer && (
+                <UI.Inline variant="actions">{plan.footer}</UI.Inline>
+              )}
+            </UI.Stack>
+          </UI.Disclosure>
+        )
+        : plan?.body}
     </>
   );
   return (
@@ -943,6 +996,10 @@ export function TaskConversation(
                       ? undefined
                       : stageEnding(taskRun, task.stopped)}
                     stopped={recutStopped}
+                    approvalHref={planDocument === null
+                      ? undefined
+                      : `#${WORKFLOW_PLAN_ID}`}
+                    onApproval={openWorkflowPlan}
                     hold={stageHold(
                       task,
                       questions.data?.items ?? [],
@@ -952,7 +1009,7 @@ export function TaskConversation(
                       stageWait(
                         task,
                         id,
-                        taskRun,
+                        stageRun,
                         approval?.decision === "approve" &&
                           approval.status !== "revoked",
                       )}
@@ -1110,34 +1167,25 @@ export function TaskConversation(
                 data-ui-region="plan-card"
                 open={planToggle ?? (planLatched || planAutoOpen)}
                 onOpenChange={setPlanToggle}
-                summary={revision
+                summary={revision && planDocument === null
                   ? t("tasks.conversation.plan.revision", {
                     revision: String(revision.revision),
                   })
                   : paneHeading}
               >
                 <UI.Stack gap="standard">
-                  {phone && !content && (
-                    <UI.Stack gap="tight">
-                      <UI.Switch
-                        aria-describedby="stage-planning-only-hint-phone"
-                        checked={planningPending ?? task.planningOnly ?? false}
-                        disabled={planningPending !== null || !online}
-                        onChange={(event) =>
-                          void setPlanningOnly(event.currentTarget.checked)}
-                      >
-                        {t("tasks.conversation.stage.planningOnly")}
-                      </UI.Switch>
-                      <UI.Text
-                        id="stage-planning-only-hint-phone"
-                        variant="hint"
-                      >
-                        {t(planningOnlyHintKey(
-                          planningPending ?? task.planningOnly ?? false,
-                          runActive || runBlocked,
-                        ))}
-                      </UI.Text>
-                    </UI.Stack>
+                  {planDocument !== null && task.currentRunId !== null && (
+                    <WorkflowPlan
+                      taskId={task.id}
+                      runId={task.currentRunId}
+                      document={planDocument}
+                      online={online}
+                      planSignoff={planSignoff}
+                      workflowName={taskRun?.workflowName === undefined
+                        ? undefined
+                        : presetCopy(t, taskRun.workflowName).title}
+                      onReview={(ask) => onReviewPlan?.(ask)}
+                    />
                   )}
                   {planHasContent
                     ? paneContent
@@ -1146,7 +1194,7 @@ export function TaskConversation(
                         {t("tasks.conversation.plan.none")}
                       </UI.Text>
                     )}
-                  {plan?.footer && (
+                  {footerPlace === "plan-card" && plan?.footer && (
                     <UI.Inline variant="actions">{plan.footer}</UI.Inline>
                   )}
                 </UI.Stack>
@@ -1207,6 +1255,8 @@ export function TaskConversation(
                   title={t(
                     isContentTask(task)
                       ? "tasks.conversation.empty.content"
+                      : planDocument !== null
+                      ? "tasks.conversation.empty.workflowPlan"
                       : "tasks.conversation.empty",
                   )}
                 />

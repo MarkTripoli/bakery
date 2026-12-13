@@ -223,6 +223,7 @@
 
 .ui-inline-notice--warning {
   background: var(--bg-amber-soft);
+  color: var(--ink-primary);
 }
 
 .ui-inline-notice--error {

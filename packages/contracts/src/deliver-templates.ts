@@ -853,3 +853,7 @@ export function deliverTemplateDefinition(
     ]),
   }) as unknown as WorkflowPresetDocument;
 }
+
+export const DELIVER_PLAN_STEP_KEYS: readonly string[] = Object.freeze([
+  ...new Set(DELIVER_TEMPLATE_IDS.map((id) => prefix(id).plan)),
+]);

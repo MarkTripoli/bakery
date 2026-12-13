@@ -300,6 +300,10 @@
   .ui-inline--between > .ui-button {
     inline-size: 100%;
   }
+  .ui-inline--between:has(> .ui-icon-button:last-child) {
+    align-items: flex-start;
+    flex-direction: row;
+  }
 }
 .ui-inline--trailing {
   align-items: center;

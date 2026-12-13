@@ -60,6 +60,26 @@ const RUN_ORDERING = "createdAt:desc,id:desc";
 const RUN_STEP_ORDERING = "position:asc,iteration:asc,id:asc";
 const PLACEMENT_HOST_CHECK_LIMIT = 32;
 
+async function readWorkflowName(
+  transaction: Pick<PgTransactionClient, "query">,
+  organizationId: string,
+  runId: string,
+): Promise<{ workflowName?: string }> {
+  const row = (await transaction.query<{ name: string }>(
+    `select definition.name
+       from bakery.workflow_runs run
+       join bakery.workflow_versions version
+         on version.organization_id = run.organization_id
+        and version.id = run.workflow_version_id
+       join bakery.workflow_definitions definition
+         on definition.organization_id = version.organization_id
+        and definition.id = version.workflow_id
+      where run.organization_id = $1 and run.id = $2`,
+    [organizationId, runId],
+  )).rows[0];
+  return row === undefined ? {} : { workflowName: row.name };
+}
+
 export async function readRunPresetId(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -728,6 +748,7 @@ export function createRunQueryHandlers(secret: string) {
           organizationId,
           runId: run.id,
         }),
+        ...await readWorkflowName(transaction, organizationId, run.id),
       };
     },
 

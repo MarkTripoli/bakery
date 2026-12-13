@@ -9,6 +9,8 @@ export type WorkflowStage = {
   title: string;
   /** Translated policy line, for example "Waits for your approval". */
   detail: string;
+  href?: string;
+  onSelect?: () => void;
   current?: boolean;
   tone?: "muted" | "danger" | "warning";
 };
@@ -54,7 +56,22 @@ export function WorkflowStageStrip(
             key={stage.id}
           >
             <span className="ui-stage-strip__title">{stage.title}</span>
-            <span className="ui-stage-strip__detail">{stage.detail}</span>
+            {stage.href === undefined
+              ? <span className="ui-stage-strip__detail">{stage.detail}</span>
+              : (
+                <a
+                  className="ui-stage-strip__detail"
+                  href={stage.href}
+                  onClick={stage.onSelect === undefined
+                    ? undefined
+                    : (event) => {
+                      event.preventDefault();
+                      stage.onSelect?.();
+                    }}
+                >
+                  {stage.detail}
+                </a>
+              )}
           </li>
         ))}
       </ol>
