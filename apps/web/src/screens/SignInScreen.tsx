@@ -310,7 +310,11 @@ export function SignInScreen(
                     address: failureLink.text,
                   }).split(failureLink.text).flatMap((part, index) =>
                     index === 0 ? [part] : [
-                      <UI.Link href={failureLink.href} key={index}>
+                      <UI.Link
+                        href={failureLink.href}
+                        key={index}
+                        variant="sentence"
+                      >
                         {failureLink.text}
                       </UI.Link>,
                       part,
