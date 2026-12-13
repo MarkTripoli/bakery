@@ -11,6 +11,7 @@ const STILL_INSTALLING_DENO = {
   dockerfiles: ["apps/worker/Dockerfile"],
   deployScripts: [
     "apps/worker/scripts/run-worker.sh",
+    "scripts/deploy/bootstrap-host.sh",
   ],
 };
 
