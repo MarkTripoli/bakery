@@ -1,3 +1,6 @@
+import { commandOutput } from "./command-output.ts";
+import { mkdir, rm, unlink, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { Hono } from "hono";
 import { assertEquals } from "@std/assert";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
@@ -51,13 +54,11 @@ type Registration = {
 const mappingEnvironment = "BAKERY_TRUSTED_REPOSITORIES_JSON";
 
 async function git(args: string[], cwd?: string): Promise<string> {
-  const output = await new Deno.Command("git", {
+  const output = await commandOutput("git", {
     args,
     cwd,
-    stdout: "piped",
-    stderr: "piped",
     env: { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" },
-  }).output();
+  });
   assertEquals(output.code, 0, new TextDecoder().decode(output.stderr));
   return new TextDecoder().decode(output.stdout).trim();
 }
@@ -140,8 +141,8 @@ export async function openRepositoryInspectionHarness(
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
     );
-  const root = await Deno.makeTempDir({ prefix: "issue46-inspection-" });
-  const priorMapping = Deno.env.get(mappingEnvironment);
+  const root = await makeTempDir({ prefix: "issue46-inspection-" });
+  const priorMapping = process.env[mappingEnvironment];
   let registration: Registration;
   const credential = workerCredential();
   const mappings: Record<string, unknown>[] = [];
@@ -216,7 +217,7 @@ export async function openRepositoryInspectionHarness(
     registration.workerSessionId = session.workerSessionId;
     registration.workerSessionGeneration = session.workerSessionGeneration;
   } catch (error) {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
     throw error;
   }
   return {
@@ -277,20 +278,20 @@ export async function openRepositoryInspectionHarness(
       const profile = await profileResponse.json() as { id: string };
       const work = `${root}/${repository.id}`;
       const bareRepositoryPath = `${root}/${repository.id}.git`;
-      await Deno.mkdir(work);
+      await mkdir(work);
       await git(["init", "--initial-branch=main"], work);
       await git(["config", "user.name", "Inspection Fixture"], work);
       await git(["config", "user.email", "inspection@example.test"], work);
-      await Deno.writeTextFile(
+      await writeFile(
         `${work}/README.md`,
         "Immutable inspection fixture\n",
       );
       if (requireNode) {
-        await Deno.writeTextFile(
+        await writeFile(
           `${work}/package.json`,
           JSON.stringify({ scripts: { check: "node --check index.js" } }),
         );
-        await Deno.writeTextFile(`${work}/index.js`, "const answer = 42;\n");
+        await writeFile(`${work}/index.js`, "const answer = 42;\n");
       }
       await git(["add", "."], work);
       await git(["commit", "-m", "inspection fixture"], work);
@@ -309,10 +310,10 @@ export async function openRepositoryInspectionHarness(
         ...material,
         mappingDigest: await sha256Hex(canonicalJson(material)),
       });
-      Deno.env.set(
-        mappingEnvironment,
-        JSON.stringify({ schemaVersion: 1, entries: mappings }),
-      );
+      process.env[mappingEnvironment] = JSON.stringify({
+        schemaVersion: 1,
+        entries: mappings,
+      });
       return {
         applicationId: application.id,
         repositoryId: repository.id,
@@ -418,12 +419,12 @@ export async function openRepositoryInspectionHarness(
       assertEquals(profileResponse.status, 201);
       const work = `${root}/${repository.id}-work`;
       const bare = `${gitRoot}/bakery-owner/${slug}.git`;
-      await Deno.mkdir(work);
-      await Deno.mkdir(`${gitRoot}/bakery-owner`, { recursive: true });
+      await mkdir(work);
+      await mkdir(`${gitRoot}/bakery-owner`, { recursive: true });
       await git(["init", "--initial-branch=main"], work);
       await git(["config", "user.name", "Connected Fixture"], work);
       await git(["config", "user.email", "connected@example.test"], work);
-      await Deno.writeTextFile(`${work}/README.md`, "Connected repository\n");
+      await writeFile(`${work}/README.md`, "Connected repository\n");
       await git(["add", "."], work);
       await git(["commit", "-m", "first commit"], work);
       await git(["clone", "--bare", work, bare]);
@@ -438,9 +439,9 @@ export async function openRepositoryInspectionHarness(
           await write(work);
           await git(["add", "-A"], work);
           for (const [path, target] of Object.entries(links)) {
-            await Deno.writeTextFile(`${work}/.link-target`, target);
+            await writeFile(`${work}/.link-target`, target);
             const blob = await git(["hash-object", "-w", ".link-target"], work);
-            await Deno.remove(`${work}/.link-target`);
+            await unlink(`${work}/.link-target`);
             await git(
               [
                 "update-index",
@@ -457,7 +458,7 @@ export async function openRepositoryInspectionHarness(
         },
         async commitOnBranch(branch: string, path: string, content: string) {
           await git(["checkout", "-q", "-B", branch], work);
-          await Deno.writeTextFile(`${work}/${path}`, content);
+          await writeFile(`${work}/${path}`, content);
           await git(["add", "."], work);
           await git(["commit", "-m", `add ${path}`], work);
           await git(["push", bare, branch], work);
@@ -466,7 +467,7 @@ export async function openRepositoryInspectionHarness(
           return sha;
         },
         async commit(path: string, content: string) {
-          await Deno.writeTextFile(`${work}/${path}`, content);
+          await writeFile(`${work}/${path}`, content);
           await git(["add", "."], work);
           await git(["commit", "-m", `add ${path}`], work);
           await git(["push", bare, "main"], work);
@@ -630,9 +631,9 @@ export async function openRepositoryInspectionHarness(
       return result.rows[0];
     },
     async close() {
-      if (priorMapping === undefined) Deno.env.delete(mappingEnvironment);
-      else Deno.env.set(mappingEnvironment, priorMapping);
-      await Deno.remove(root, { recursive: true });
+      if (priorMapping === undefined) delete process.env[mappingEnvironment];
+      else process.env[mappingEnvironment] = priorMapping;
+      await rm(root, { recursive: true });
     },
   };
 }

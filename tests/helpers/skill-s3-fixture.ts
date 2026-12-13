@@ -1,3 +1,4 @@
+import { commandOutput } from "./command-output.ts";
 import { createSkillS3Client } from "../../apps/server/src/modules/catalog/storage-backend.ts";
 import type { S3Client } from "@aws-sdk/client-s3";
 import { S3SkillObjectStore } from "../../apps/server/src/modules/catalog/s3-store.ts";
@@ -13,11 +14,11 @@ export function composeFailureMessage(code: number, stderr: string): string {
 }
 
 export async function openSkillS3Fixture() {
-  if (!Deno.env.get("DOCKER_HOST")) throw new Error("DOCKER_HOST_REQUIRED");
+  if (!process.env["DOCKER_HOST"]) throw new Error("DOCKER_HOST_REQUIRED");
   const project = `bakery-e05-r2-${crypto.randomUUID().slice(0, 8)}`;
   registerLaneStack(project);
   const compose = async (...args: string[]) => {
-    const result = await new Deno.Command("docker", {
+    const result = await commandOutput("docker", {
       args: [
         "compose",
         "-f",
@@ -29,9 +30,7 @@ export async function openSkillS3Fixture() {
         ...args,
       ],
       env: { BETTER_AUTH_SECRET: "e05-r2-test-only-not-production-secret" },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     if (!result.success) {
       throw new Error(
         composeFailureMessage(

@@ -1,3 +1,8 @@
+import { processEnvironment } from "../process-environment.ts";
+import { commandOutput } from "../command-output.ts";
+import { isNotFound } from "../fs-errors.ts";
+import { unlink, writeFile } from "node:fs/promises";
+import { makeTempFile } from "../temp.ts";
 import type { Stack } from "../../e2e/helpers/stack.ts";
 import {
   reserveProcessLoopbackPort,
@@ -48,15 +53,13 @@ export type DurableCoreStack = Omit<Stack, "logs" | "down"> & {
 
 async function runDocker(
   args: readonly string[],
-  env: Record<string, string> = Deno.env.toObject(),
+  env: Record<string, string> = processEnvironment(),
 ): Promise<DockerResult> {
-  const result = await new Deno.Command("docker", {
+  const result = await commandOutput("docker", {
     args: [...args],
-    cwd: Deno.cwd(),
+    cwd: process.cwd(),
     env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   return {
     success: result.success,
     stdout: new TextDecoder().decode(result.stdout),
@@ -216,11 +219,11 @@ async function upOwnedStack(
   registerLaneStack(project);
   const dispatchContainer = `${project}-dispatch`;
   // Model actions admit through the funded budget policy, so the server needs it.
-  const budgetOverridePath = await Deno.makeTempFile({
+  const budgetOverridePath = await makeTempFile({
     prefix: "bakery-durable-core-budget-",
     suffix: ".json",
   });
-  await Deno.writeTextFile(
+  await writeFile(
     budgetOverridePath,
     JSON.stringify({
       services: {
@@ -248,7 +251,7 @@ async function upOwnedStack(
   const bakeryPassword = `bakery-e2e-${crypto.randomUUID()}`;
   const authSecret = `bakery-e2e-auth-secret-${crypto.randomUUID()}`;
   const environment: Record<string, string> = {
-    ...Deno.env.toObject(),
+    ...processEnvironment(),
     BAKERY_SERVER_PORT: "0",
     BAKERY_POSTGRES_PORT: "0",
     BAKERY_INNGEST_PORT: "0",
@@ -398,9 +401,9 @@ async function upOwnedStack(
       failures.push(error);
     }
     try {
-      await Deno.remove(budgetOverridePath);
+      await unlink(budgetOverridePath);
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) failures.push(error);
+      if (!isNotFound(error)) failures.push(error);
     }
     if (failures.length > 0) {
       throw new AggregateError(failures, "DURABLE_CORE_STACK_CLEANUP_FAILED");
@@ -590,19 +593,15 @@ type PermissionSnapshot = {
 };
 
 async function permissionSnapshot(path: string): Promise<PermissionSnapshot> {
-  const stat = await new Deno.Command("stat", {
+  const stat = await commandOutput("stat", {
     args: ["-c", "%a", path],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   if (!stat.success) {
     throw new Error(`DURABLE_CORE_PERMISSION_STAT_FAILED:${path}`);
   }
-  const acl = await new Deno.Command("getfacl", {
+  const acl = await commandOutput("getfacl", {
     args: ["-p", path],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   if (!acl.success) {
     throw new Error(`DURABLE_CORE_PERMISSION_ACL_FAILED:${path}`);
   }
@@ -629,11 +628,9 @@ export async function withPostgresInitAccess<T>(
   let failure: unknown;
   try {
     for (const path of POSTGRES_INIT_PATHS) {
-      const grant = await new Deno.Command("chmod", {
+      const grant = await commandOutput("chmod", {
         args: ["o+rx", path],
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
       if (!grant.success) {
         throw new Error(`DURABLE_CORE_PERMISSION_GRANT_FAILED:${path}`);
       }
@@ -646,11 +643,9 @@ export async function withPostgresInitAccess<T>(
   const restoreFailures: unknown[] = [];
   for (const snapshot of [...snapshots].reverse()) {
     try {
-      const restoreMode = await new Deno.Command("chmod", {
+      const restoreMode = await commandOutput("chmod", {
         args: [snapshot.mode, snapshot.path],
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
       if (!restoreMode.success) {
         throw new Error(
           `DURABLE_CORE_PERMISSION_RESTORE_FAILED:${snapshot.path}`,

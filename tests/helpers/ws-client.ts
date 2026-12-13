@@ -1,3 +1,5 @@
+import { connect as netConnect, isIP, type Socket } from "node:net";
+import { connect as tlsConnect } from "node:tls";
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 const websocketGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -63,7 +65,89 @@ function findHeaderEnd(bytes: Uint8Array): number {
   return -1;
 }
 
-async function writeAll(conn: Deno.Conn, bytes: Uint8Array): Promise<void> {
+type SocketConnection = {
+  read(buffer: Uint8Array): Promise<number | null>;
+  write(bytes: Uint8Array): Promise<number>;
+  close(): void;
+};
+
+function adaptSocket(socket: Socket): SocketConnection {
+  const queued: Uint8Array[] = [];
+  let ended = false;
+  let failure: Error | undefined;
+  let wake: (() => void) | undefined;
+  const notify = () => {
+    const resume = wake;
+    wake = undefined;
+    resume?.();
+  };
+  socket.on("data", (chunk: Uint8Array) => {
+    queued.push(chunk);
+    notify();
+  });
+  socket.on("end", () => {
+    ended = true;
+    notify();
+  });
+  socket.on("close", () => {
+    ended = true;
+    notify();
+  });
+  socket.on("error", (error) => {
+    failure = error;
+    notify();
+  });
+  return {
+    async read(buffer) {
+      while (queued.length === 0) {
+        if (failure) throw failure;
+        if (ended) return null;
+        await new Promise<void>((resolve) => wake = resolve);
+      }
+      const head = queued[0];
+      const count = Math.min(buffer.length, head.length);
+      buffer.set(head.subarray(0, count));
+      if (count === head.length) queued.shift();
+      else queued[0] = head.subarray(count);
+      return count;
+    },
+    write(bytes) {
+      return new Promise((resolve, reject) => {
+        socket.write(bytes, (error) => {
+          if (error) reject(error);
+          else resolve(bytes.length);
+        });
+      });
+    },
+    close() {
+      socket.destroy();
+    },
+  };
+}
+
+async function openSocket(
+  secure: boolean,
+  hostname: string,
+  port: number,
+): Promise<SocketConnection> {
+  const socket = secure
+    ? tlsConnect({
+      host: hostname,
+      port,
+      ...(isIP(hostname) === 0 ? { servername: hostname } : {}),
+    })
+    : netConnect({ host: hostname, port });
+  await new Promise<void>((resolve, reject) => {
+    socket.once(secure ? "secureConnect" : "connect", () => resolve());
+    socket.once("error", reject);
+  });
+  return adaptSocket(socket);
+}
+
+async function writeAll(
+  conn: SocketConnection,
+  bytes: Uint8Array,
+): Promise<void> {
   let offset = 0;
   while (offset < bytes.length) {
     const written = await conn.write(bytes.subarray(offset));
@@ -99,7 +183,9 @@ function parseHandshake(bytes: Uint8Array): HandshakeResponse {
   };
 }
 
-async function readHandshake(conn: Deno.Conn): Promise<HandshakeResponse> {
+async function readHandshake(
+  conn: SocketConnection,
+): Promise<HandshakeResponse> {
   let bytes: Uint8Array<ArrayBufferLike> = new Uint8Array();
   const chunk = new Uint8Array(8192);
   while (findHeaderEnd(bytes) < 0) {
@@ -125,7 +211,7 @@ function decodeResponseBody(bytes: Uint8Array): unknown {
 }
 
 async function readResponseBody(
-  conn: Deno.Conn,
+  conn: SocketConnection,
   response: HandshakeResponse,
 ): Promise<unknown> {
   const contentLength = response.headers.get("content-length");
@@ -198,7 +284,7 @@ function makeClientFrame(opcode: number, payload: Uint8Array): Uint8Array {
 }
 
 class SocketClient implements WsClient {
-  readonly #conn: Deno.Conn;
+  readonly #conn: SocketConnection;
   #readBuffer: Uint8Array<ArrayBufferLike>;
   #pendingRead: Promise<void> | undefined;
   #pendingFrame: Promise<WebSocketNext | WebSocketBinary> | undefined;
@@ -208,7 +294,7 @@ class SocketClient implements WsClient {
   #closeSent = false;
   readonly protocol: string | null;
   constructor(
-    conn: Deno.Conn,
+    conn: SocketConnection,
     initialBytes: Uint8Array,
     protocol: string | null = null,
   ) {
@@ -486,9 +572,7 @@ export async function connectWebSocket(
     throw new TypeError("WEBSOCKET_URL_REQUIRED");
   }
   const port = Number(url.port || (url.protocol === "wss:" ? 443 : 80));
-  const conn = url.protocol === "wss:"
-    ? await Deno.connectTls({ hostname: url.hostname, port })
-    : await Deno.connect({ hostname: url.hostname, port });
+  const conn = await openSocket(url.protocol === "wss:", url.hostname, port);
   try {
     const key = base64(randomBytes(16));
     const headers = new Headers(options.headers);

@@ -1,3 +1,4 @@
+import { commandOutput } from "../../helpers/command-output.ts";
 import { readdirSync, readFileSync } from "node:fs";
 
 type ProcessGroup = {
@@ -47,11 +48,9 @@ export async function terminateProcessGroup(
 
 export function ownedProcessGroup(command: Deno.ChildProcess): ProcessGroup {
   const send = (name: "TERM" | "KILL" | "0") =>
-    new Deno.Command("kill", {
+    commandOutput("kill", {
       args: [`-${name}`, `-${command.pid}`],
-      stdout: "null",
-      stderr: "null",
-    }).output();
+    });
   return {
     signal: async (name) => {
       await send(name);
@@ -61,10 +60,9 @@ export function ownedProcessGroup(command: Deno.ChildProcess): ProcessGroup {
       return members === undefined ? (await send("0")).success : members > 0;
     },
     members: async () => {
-      const listed = await new Deno.Command("ps", {
+      const listed = await commandOutput("ps", {
         args: ["-eo", "pid,ppid,pgid,stat,comm"],
-        stdout: "piped",
-      }).output();
+      });
       return new TextDecoder().decode(listed.stdout).split("\n")
         .filter((line) => line.trim().split(/\s+/)[2] === String(command.pid))
         .join("\n");

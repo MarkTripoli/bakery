@@ -1,9 +1,11 @@
+import { isNotFound } from "./fs-errors.ts";
+import { lstat, writeFile } from "node:fs/promises";
 import { SkillCache } from "../../apps/worker/src/skill-cache.ts";
 import { SkillMaterializer } from "../../apps/worker/src/skill-materializer.ts";
 import type { SkillCacheIdentity } from "../../apps/worker/src/types.ts";
 import { createFakeSkillFixture } from "./worker-skill-materialization.ts";
 
-const [mode, stateDir, markerPath, auxiliaryPath] = Deno.args;
+const [mode, stateDir, markerPath, auxiliaryPath] = process.argv.slice(2);
 if (!mode || !stateDir || !markerPath) {
   throw new Error("CHILD_ARGUMENTS_REQUIRED");
 }
@@ -24,7 +26,7 @@ if (mode === "hold-lock") {
     identity,
     new AbortController().signal,
     async () => {
-      await Deno.writeTextFile(markerPath, "locked\n", { createNew: true });
+      await writeFile(markerPath, "locked\n", { flag: "wx" });
       await never();
     },
   );
@@ -32,21 +34,19 @@ if (mode === "hold-lock") {
   if (!auxiliaryPath) throw new Error("START_GATE_REQUIRED");
   while (true) {
     try {
-      await Deno.lstat(auxiliaryPath);
+      await lstat(auxiliaryPath);
       break;
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) throw error;
+      if (!isNotFound(error)) throw error;
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
   }
   const logPath = `${auxiliaryPath}.log`;
   const fixture = await createFakeSkillFixture({
-    beforeManifest: () =>
-      Deno.writeTextFile(logPath, "manifest\n", { append: true, create: true }),
+    beforeManifest: () => writeFile(logPath, "manifest\n", { flag: "a" }),
     beforeFile: (_call, request) =>
-      Deno.writeTextFile(logPath, `file:${request.file.path}\n`, {
-        append: true,
-        create: true,
+      writeFile(logPath, `file:${request.file.path}\n`, {
+        flag: "a",
       }),
   });
   const materializer = new SkillMaterializer(
@@ -58,20 +58,20 @@ if (mode === "hold-lock") {
     new AbortController().signal,
   );
   await prepared.release();
-  await Deno.writeTextFile(markerPath, "done\n", { createNew: true });
+  await writeFile(markerPath, "done\n", { flag: "wx" });
 } else if (mode === "crash-after-stage" || mode === "crash-after-link") {
   const fixture = await createFakeSkillFixture();
   const cache = new SkillCache(stateDir, {
     hooks: mode === "crash-after-stage"
       ? {
         afterStageCreated: async () => {
-          await Deno.writeTextFile(markerPath, "stage\n", { createNew: true });
+          await writeFile(markerPath, "stage\n", { flag: "wx" });
           await never();
         },
       }
       : {
         afterCommitLink: async () => {
-          await Deno.writeTextFile(markerPath, "linked\n", { createNew: true });
+          await writeFile(markerPath, "linked\n", { flag: "wx" });
           await never();
         },
       },

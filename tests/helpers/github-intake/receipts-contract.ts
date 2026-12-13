@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertFalse, assertThrows } from "../assert.ts";
 import { descriptionDefectKind } from "../../../packages/contracts/src/description-quality.ts";
@@ -37,11 +38,12 @@ type GeneratedContracts = {
 
 async function generatedContracts(): Promise<GeneratedContracts> {
   return JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../../packages/contracts/generated/contracts.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   );
 }

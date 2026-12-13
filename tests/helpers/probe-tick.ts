@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { readRuntimeConfig } from "@bakery/config";
 import { forgetSandboxPreflight } from "../../apps/server/src/modules/knowledge/probe.ts";
 import { runProbeTick } from "../../apps/server/src/modules/knowledge/probe-runner.ts";
@@ -49,8 +51,8 @@ export const probeAnswer = (mediaType: string) =>
   }'`;
 
 export async function tickWithProbeStub(fixture: WorkerFixture, probe: string) {
-  const dir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
+  const dir = await makeTempDir();
+  const spoolDir = await makeTempDir();
   try {
     const launcher = await writeStub(dir, "sealed", {
       selfTest: SEALED,
@@ -77,7 +79,7 @@ export async function tickWithProbeStub(fixture: WorkerFixture, probe: string) {
     );
   } finally {
     forgetSandboxPreflight();
-    await Deno.remove(dir, { recursive: true });
-    await Deno.remove(spoolDir, { recursive: true });
+    await rm(dir, { recursive: true });
+    await rm(spoolDir, { recursive: true });
   }
 }

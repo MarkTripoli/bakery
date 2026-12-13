@@ -1,10 +1,13 @@
+import { commandOutput } from "./command-output.ts";
+import { readFile, rm } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 /** A fresh RSA key and self-signed X.509 certificate (PEM), made with `openssl`. */
 export async function selfSignedCertificate(
   commonName = "bakery-test",
 ): Promise<{ privateKey: string; certificate: string }> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-cert-" });
+  const dir = await makeTempDir({ prefix: "bakery-cert-" });
   try {
-    const output = await new Deno.Command("openssl", {
+    const output = await commandOutput("openssl", {
       args: [
         "req",
         "-x509",
@@ -20,17 +23,15 @@ export async function selfSignedCertificate(
         "-subj",
         `/CN=${commonName}`,
       ],
-      stdout: "null",
-      stderr: "piped",
-    }).output();
+    });
     if (!output.success) {
       throw new Error(new TextDecoder().decode(output.stderr));
     }
     return {
-      privateKey: await Deno.readTextFile(`${dir}/key.pem`),
-      certificate: await Deno.readTextFile(`${dir}/cert.pem`),
+      privateKey: await readFile(`${dir}/key.pem`, "utf8"),
+      certificate: await readFile(`${dir}/cert.pem`, "utf8"),
     };
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }

@@ -11,6 +11,7 @@
  * repeated; this file adds the automation path, the link-creation gaps and the
  * reasons the operation lane cannot reach.
  */
+import { inspect } from "node:util";
 import { test } from "node:test";
 import { assert, assertEquals } from "../assert.ts";
 import { readWebhookSecret } from "../../../apps/server/src/modules/integrations/intake-receipts.ts";
@@ -830,10 +831,10 @@ test("issue 82 security depth: issue title and body stay out of audit rows, doma
         // reaches the check instead of reading as "[object Object]".
         lines.push(
           args.map((arg) =>
-            typeof arg === "string" ? arg : Deno.inspect(arg, {
+            typeof arg === "string" ? arg : inspect(arg, {
               depth: 20,
-              iterableLimit: 10_000,
-              strAbbreviateSize: 1_000_000,
+              maxArrayLength: 10_000,
+              maxStringLength: 1_000_000,
               breakLength: Infinity,
             })
           ).join(" "),

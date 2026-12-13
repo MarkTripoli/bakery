@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   assert,
@@ -1158,11 +1159,12 @@ function registerProfileAndCopyCases(): void {
 
     // The web package is a React build the Deno lane cannot import, so the
     // composer's reason list and preset copy are read from its source.
-    const labels = await Deno.readTextFile(
+    const labels = await readFile(
       new URL(
         "../../../apps/web/src/pages/task-composer-labels.ts",
         import.meta.url,
       ),
+      "utf8",
     );
     const list = /export const SETUP_REASONS[^=]*=\s*\[([^\]]*)\]/.exec(labels);
     assert(list, "SETUP_REASONS list not found");

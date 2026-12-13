@@ -1,3 +1,12 @@
+import {
+  mkdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { makeTempDir } from "../temp.ts";
 import { test } from "node:test";
 import {
   assert,
@@ -48,11 +57,11 @@ function checkoutTest(name: string, fn: () => Promise<void>): void {
 
 /** The links a candidate commits: some leave the checkout, some do not. */
 const linksOutAndIn: CandidatePrepare = async ({ dir, aux }) => {
-  await Deno.mkdir(join(aux, "outside-dir"));
-  await Deno.writeTextFile(join(aux, "outside.txt"), "outside secret\n");
-  await Deno.writeTextFile(join(aux, "outside-dir", "inner.txt"), "inner\n");
+  await mkdir(join(aux, "outside-dir"));
+  await writeFile(join(aux, "outside.txt"), "outside secret\n");
+  await writeFile(join(aux, "outside-dir", "inner.txt"), "inner\n");
   const link = (target: string, name: string) =>
-    Deno.symlink(target, join(dir, name));
+    symlink(target, join(dir, name));
   // Leave the checkout: an absolute file, an absolute directory, the credential
   // copy beside the worktree (it does not exist yet when the links are checked),
   // and a worker state file two directories above the attempt root.
@@ -62,9 +71,9 @@ const linksOutAndIn: CandidatePrepare = async ({ dir, aux }) => {
   await link("../../../registration.json", "rel-state-link");
   // Inside by its text, outside once the in-tree link `x/y/s` is followed:
   // `x/y/s/../..` is the attempt root, not `x`.
-  await Deno.mkdir(join(dir, "a"), { recursive: true });
-  await Deno.writeTextFile(join(dir, "a", "keep.txt"), "kept\n");
-  await Deno.mkdir(join(dir, "x", "y"), { recursive: true });
+  await mkdir(join(dir, "a"), { recursive: true });
+  await writeFile(join(dir, "a", "keep.txt"), "kept\n");
+  await mkdir(join(dir, "x", "y"), { recursive: true });
   await link("../../a", "x/y/s");
   await link("x/y/s/../../config/.credentials.json", "trick-link");
   // Stay inside.
@@ -85,7 +94,7 @@ const READ_THROUGH_LINKS = [
 
 async function sizeOf(path: string): Promise<number> {
   try {
-    return (await Deno.stat(path)).size;
+    return (await stat(path)).size;
   } catch {
     return -1;
   }
@@ -107,7 +116,7 @@ export function registerWorkerCheckoutCases(): void {
 
         // Five links were removed; the three in-tree links are what is left.
         assertEquals(
-          (await Deno.readTextFile(fake.linksPath)).trim().split("\n"),
+          (await readFile(fake.linksPath, "utf8")).trim().split("\n"),
           [
             "./link-to-dir",
             "./src/link-to-feature",
@@ -126,31 +135,31 @@ export function registerWorkerCheckoutCases(): void {
           ]
         ) assertEquals(await sizeOf(join(aux, leak)), 0, leak);
         assertEquals(
-          await Deno.readTextFile(join(aux, "inside.txt")),
+          await readFile(join(aux, "inside.txt"), "utf8"),
           "export const feature = () => 42;\n",
         );
         // The credential copy existed by then, so the links would have worked.
         assertEquals(
-          (await Deno.readTextFile(fake.configListPath)).trim(),
+          (await readFile(fake.configListPath, "utf8")).trim(),
           ".credentials.json",
         );
 
         // Only the links went: their targets, a directory behind a link and
         // the worker's own state file are untouched.
         assertEquals(
-          await Deno.readTextFile(join(aux, "outside.txt")),
+          await readFile(join(aux, "outside.txt"), "utf8"),
           "outside secret\n",
         );
         assertEquals(
-          await Deno.readTextFile(join(aux, "outside-dir", "inner.txt")),
+          await readFile(join(aux, "outside-dir", "inner.txt"), "utf8"),
           "inner\n",
         );
         assertEquals(
-          await Deno.readTextFile(rig.registrationPath),
+          await readFile(rig.registrationPath, "utf8"),
           "{}",
         );
 
-        const prompt = await Deno.readTextFile(fake.promptPath);
+        const prompt = await readFile(fake.promptPath, "utf8");
         assertStringIncludes(
           prompt,
           "5 symlinks pointing outside the repository were removed from this checkout",
@@ -177,7 +186,7 @@ export function registerWorkerCheckoutCases(): void {
         );
         assertEquals(completed(outcome).findings, []);
         assertEquals(
-          (await Deno.readTextFile(fake.linksPath)).trim().split("\n"),
+          (await readFile(fake.linksPath, "utf8")).trim().split("\n"),
           [
             "./link-to-dir",
             "./src/link-to-feature",
@@ -185,18 +194,18 @@ export function registerWorkerCheckoutCases(): void {
           ],
         );
         assertFalse(
-          (await Deno.readTextFile(fake.promptPath)).includes(
+          (await readFile(fake.promptPath, "utf8")).includes(
             "symlinks pointing outside",
           ),
         );
         await assertCleanedUp(rig);
       }, {
         prepare: async ({ dir }) => {
-          await Deno.mkdir(join(dir, "sub", "deep"), { recursive: true });
-          await Deno.symlink("feature.ts", join(dir, "src", "link-to-feature"));
-          await Deno.symlink("src", join(dir, "link-to-dir"));
+          await mkdir(join(dir, "sub", "deep"), { recursive: true });
+          await symlink("feature.ts", join(dir, "src", "link-to-feature"));
+          await symlink("src", join(dir, "link-to-dir"));
           // `..` that stays inside is not an escape.
-          await Deno.symlink("../../src/feature.ts", join(dir, "sub/deep/up"));
+          await symlink("../../src/feature.ts", join(dir, "sub/deep/up"));
         },
       }),
   );
@@ -210,18 +219,18 @@ export function registerWorkerCheckoutCases(): void {
           new AbortController().signal,
         );
         assertEquals(completed(outcome).findings, []);
-        assertEquals((await Deno.readTextFile(fake.linksPath)).trim(), "");
+        assertEquals((await readFile(fake.linksPath, "utf8")).trim(), "");
         assertStringIncludes(
-          await Deno.readTextFile(fake.promptPath),
+          await readFile(fake.promptPath, "utf8"),
           "3 symlinks pointing outside the repository were removed from this checkout",
         );
         await assertCleanedUp(rig);
       }, {
         prepare: async ({ dir }) => {
-          await Deno.symlink("missing.txt", join(dir, "dangling"));
+          await symlink("missing.txt", join(dir, "dangling"));
           // A loop never resolves either.
-          await Deno.symlink("loop-b", join(dir, "loop-a"));
-          await Deno.symlink("loop-a", join(dir, "loop-b"));
+          await symlink("loop-b", join(dir, "loop-a"));
+          await symlink("loop-a", join(dir, "loop-b"));
         },
       }),
   );
@@ -278,30 +287,30 @@ export function registerWorkerCheckoutCases(): void {
   checkoutTest(
     "a link into a sibling directory named like the checkout does not count as inside it",
     async () => {
-      const base = await Deno.makeTempDir({ prefix: "bakery-sibling-" });
+      const base = await makeTempDir({ prefix: "bakery-sibling-" });
       try {
         const root = join(base, "wt");
         const sibling = join(base, "wt-evil");
-        await Deno.mkdir(root);
-        await Deno.mkdir(sibling);
-        await Deno.writeTextFile(join(sibling, "secret.txt"), "secret\n");
-        await Deno.writeTextFile(join(root, "inside.txt"), "inside\n");
-        await Deno.symlink("../wt-evil/secret.txt", join(root, "to-evil"));
-        await Deno.symlink(
+        await mkdir(root);
+        await mkdir(sibling);
+        await writeFile(join(sibling, "secret.txt"), "secret\n");
+        await writeFile(join(root, "inside.txt"), "inside\n");
+        await symlink("../wt-evil/secret.txt", join(root, "to-evil"));
+        await symlink(
           join(sibling, "secret.txt"),
           join(root, "to-evil-absolute"),
         );
-        await Deno.symlink("inside.txt", join(root, "to-inside"));
+        await symlink("inside.txt", join(root, "to-inside"));
         assertEquals(await removeEscapingSymlinks(root), 2);
         assertFalse(await exists(join(root, "to-evil")));
         assertFalse(await exists(join(root, "to-evil-absolute")));
         assert(await exists(join(root, "to-inside")));
         assertEquals(
-          await Deno.readTextFile(join(sibling, "secret.txt")),
+          await readFile(join(sibling, "secret.txt"), "utf8"),
           "secret\n",
         );
       } finally {
-        await Deno.remove(base, { recursive: true }).catch(() => undefined);
+        await rm(base, { recursive: true }).catch(() => undefined);
       }
     },
   );
@@ -404,7 +413,7 @@ export function registerWorkerCheckoutCases(): void {
       assertCheckoutRefused(async (rig) => {
         const { dir, aux, baseSha } = rig.repository;
         const outside = join(aux, "outside.txt");
-        await Deno.writeTextFile(outside, "outside secret\n");
+        await writeFile(outside, "outside secret\n");
         const revision = await candidateOf(dir, baseSha, [
           // The escaping link, named with a byte that is not UTF-8 ...
           entry("120000", "blob", await blob(dir, outside), latin1("lnk")),
@@ -441,7 +450,7 @@ export function registerWorkerCheckoutCases(): void {
       assertCheckoutRefused(async (rig) => {
         const { dir, aux, baseSha } = rig.repository;
         const outside = join(aux, "outside.txt");
-        await Deno.writeTextFile(outside, "outside secret\n");
+        await writeFile(outside, "outside secret\n");
         const escaping = await tree(dir, [
           entry(
             "120000",
@@ -478,7 +487,7 @@ export function registerWorkerCheckoutCases(): void {
         await assertCleanedUp(rig);
       }, {
         prepare: async ({ dir }) => {
-          await Deno.writeTextFile(join(dir, "weird\ufffd.txt"), "x\n");
+          await writeFile(join(dir, "weird\ufffd.txt"), "x\n");
         },
       }),
   );
@@ -513,7 +522,7 @@ export function registerWorkerCheckoutCases(): void {
     }) => Promise<T>,
   ): Promise<T> {
     const repository = await candidateRepository();
-    const stateDir = await Deno.makeTempDir({ prefix: "bakery-head-proof-" });
+    const stateDir = await makeTempDir({ prefix: "bakery-head-proof-" });
     try {
       const options: AttemptWorktreeOptions = {
         repository: repository.dir,
@@ -530,7 +539,7 @@ export function registerWorkerCheckoutCases(): void {
           }, name),
       });
     } finally {
-      await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+      await rm(stateDir, { recursive: true }).catch(() => undefined);
       await disposeRepository(repository);
     }
   }

@@ -1,3 +1,6 @@
+import { processEnvironment } from "./process-environment.ts";
+import { rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import {
   readRuntimeConfig,
   readTestDatabaseConfig,
@@ -26,7 +29,7 @@ const FIXED_PROVIDER_URLS = new Set([
 ]);
 
 export async function openSecretsFixture() {
-  const config = readTestDatabaseConfig(Deno.env.toObject(), {
+  const config = readTestDatabaseConfig(processEnvironment(), {
     requireAdmin: true,
   });
   const hosts = ["localhost", "127.0.0.1", "[::1]"];
@@ -38,9 +41,9 @@ export async function openSecretsFixture() {
   ) throw new Error("DESTRUCTIVE_RESET_REQUIRES_LOOPBACK");
   const name = `bakery_secrets_${crypto.randomUUID().replaceAll("-", "")}`;
   const admin = openDatabase(config.adminDatabaseUrl, 1);
-  const directory = await Deno.makeTempDir({ prefix: "bakery-secrets-" });
+  const directory = await makeTempDir({ prefix: "bakery-secrets-" });
   const file = `${directory}/key`;
-  await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const key = { file, keyId: "fixture-key-v1" };
@@ -71,7 +74,7 @@ export async function openSecretsFixture() {
         if (created) await admin.unsafe(`drop database "${name}"`);
       } finally {
         await closeDatabase(admin);
-        await Deno.remove(directory, { recursive: true });
+        await rm(directory, { recursive: true });
       }
     }
   };

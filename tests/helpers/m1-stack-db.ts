@@ -1,3 +1,4 @@
+import { processEnvironment } from "./process-environment.ts";
 import { readDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
   closePgDatabase,
@@ -121,9 +122,9 @@ export async function forceApprovalExpiry(
 }
 
 if (import.meta.main) {
-  const [command, argument] = Deno.args;
+  const [command, argument] = process.argv.slice(2);
   const database = openPgDatabase(
-    readDatabaseConfig(Deno.env.toObject(), "owner").url,
+    readDatabaseConfig(processEnvironment(), "owner").url,
   );
   try {
     const result = command === "spend"
@@ -139,7 +140,7 @@ if (import.meta.main) {
       console.error(
         "m1-stack-db: usage: spend | status <questionId> | coordinator-models <conversationId> | expire <approvalId>",
       );
-      Deno.exit(2);
+      process.exit(2);
     }
     console.log(JSON.stringify(result));
   } finally {

@@ -1,3 +1,6 @@
+import { commandOutput } from "./command-output.ts";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { join } from "node:path";
 import {
   installNodeWrapper,
@@ -80,7 +83,7 @@ export async function withSandbox(
   options: { infraEnv?: string },
   run: (sandbox: Sandbox) => Promise<void>,
 ): Promise<void> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-backup-script-" });
+  const dir = await makeTempDir({ prefix: "bakery-backup-script-" });
   try {
     const etc = join(dir, "etc/bakery");
     const state = join(dir, "var/lib/bakery");
@@ -95,22 +98,22 @@ export async function withSandbox(
         join(opt, "production"),
         bin,
       ]
-    ) await Deno.mkdir(path, { recursive: true });
-    await Deno.writeTextFile(
+    ) await mkdir(path, { recursive: true });
+    await writeFile(
       join(etc, "backup.env"),
       "BAKERY_BACKUP_RECIPIENT=age1test\n",
     );
-    await Deno.writeTextFile(join(etc, "secrets.key"), KEY_MATERIAL);
-    await Deno.writeTextFile(
+    await writeFile(join(etc, "secrets.key"), KEY_MATERIAL);
+    await writeFile(
       join(etc, "infra.env"),
       options.infraEnv ??
         `BAKERY_SECRETS_KEY_ID=key-2026\nBAKERY_SECRETS_KEY_FILE=${
           join(etc, "secrets.key")
         }\n`,
     );
-    await Deno.writeTextFile(join(state, "skills/skill.txt"), "a skill");
-    await Deno.writeTextFile(join(state, "worker/registration.json"), "{}");
-    await Deno.writeTextFile(
+    await writeFile(join(state, "skills/skill.txt"), "a skill");
+    await writeFile(join(state, "worker/registration.json"), "{}");
+    await writeFile(
       join(state, "deploy/state.json"),
       JSON.stringify({
         format: 1,
@@ -118,13 +121,13 @@ export async function withSandbox(
         migrations: {},
       }),
     );
-    await Deno.writeTextFile(
+    await writeFile(
       join(opt, "production/compose.yaml"),
       "name: test\n",
     );
     await installReleaseManifestShim(opt, REPO);
     for (const [name, body] of [["docker", DOCKER], ["age", AGE]]) {
-      await Deno.writeTextFile(join(bin, name), body, { mode: 0o755 });
+      await writeFile(join(bin, name), body, { mode: 0o755 });
     }
     await installNodeWrapper(bin);
     const sandbox: Sandbox = {
@@ -140,7 +143,7 @@ export async function withSandbox(
           BAKERY_ENV: "test",
           ...env,
         };
-        const output = await new Deno.Command("bash", {
+        const output = await commandOutput("bash", {
           args: [join(REPO, "scripts/deploy/backup.sh")],
           clearEnv: true,
           env: Object.fromEntries(
@@ -148,9 +151,7 @@ export async function withSandbox(
               (entry): entry is [string, string] => entry[1] !== null,
             ),
           ),
-          stdout: "piped",
-          stderr: "piped",
-        }).output();
+        });
         return {
           code: output.code,
           stdout: new TextDecoder().decode(output.stdout),
@@ -160,7 +161,7 @@ export async function withSandbox(
     };
     await run(sandbox);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 
@@ -168,7 +169,7 @@ export async function withSandbox(
 export async function entries(directory: string): Promise<string[]> {
   const names: string[] = [];
   try {
-    for await (const entry of Deno.readDir(directory)) names.push(entry.name);
+    names.push(...await readdir(directory));
   } catch { /* not created yet */ }
   return names.sort();
 }

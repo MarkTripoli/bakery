@@ -1,3 +1,5 @@
+import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { assertEquals } from "@std/assert";
 import { PLUGIN_AUTHORING_KIT_FILES } from "@bakery/contracts/plugin-authoring-kit";
 import {
@@ -170,7 +172,7 @@ export function localDenoRuntime(): ContainmentRuntime {
     probe: () => Promise.resolve({ supported: true, runtime: "local-deno" }),
     start(spec) {
       const [, ...args] = spec.command;
-      const child = new Deno.Command(Deno.execPath(), {
+      const child = new Deno.Command(process.execPath, {
         args,
         cwd: spec.codeDir,
         clearEnv: true,
@@ -244,17 +246,17 @@ export function previewRunner(
   return {
     results,
     async run(input) {
-      const dir = await Deno.makeTempDir({ prefix: "bakery-plugin-preview-" });
+      const dir = await makeTempDir({ prefix: "bakery-plugin-preview-" });
       try {
         for (const [path, content] of Object.entries(input.files)) {
           const target = `${dir}/${path}`;
-          await Deno.mkdir(target.slice(0, target.lastIndexOf("/")), {
+          await mkdir(target.slice(0, target.lastIndexOf("/")), {
             recursive: true,
           });
-          await Deno.writeTextFile(target, content);
-          await Deno.chmod(target, 0o644);
+          await writeFile(target, content);
+          await chmod(target, 0o644);
         }
-        await Deno.chmod(dir, 0o755);
+        await chmod(dir, 0o755);
         const mode = input.mode === "run"
           ? "run"
           : `migrate:${input.mode.migrateFrom}`;
@@ -280,7 +282,7 @@ export function previewRunner(
         }
         return { ok: false, reason: `preview_${end.kind}` };
       } finally {
-        await Deno.remove(dir, { recursive: true }).catch(() => undefined);
+        await rm(dir, { recursive: true }).catch(() => undefined);
       }
     },
   };

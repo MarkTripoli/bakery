@@ -1,3 +1,6 @@
+import { commandOutput } from "../command-output.ts";
+import { readFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../temp.ts";
 import * as samlify from "samlify";
 
 // The IdP side only parses Bakery's AuthnRequest and signs a response; XML
@@ -42,11 +45,9 @@ function fillTemplate(template: string, values: Record<string, string>) {
 }
 
 async function openssl(...args: string[]) {
-  const output = await new Deno.Command("openssl", {
+  const output = await commandOutput("openssl", {
     args,
-    stdout: "null",
-    stderr: "piped",
-  }).output();
+  });
   if (!output.success) {
     throw new Error(new TextDecoder().decode(output.stderr));
   }
@@ -54,7 +55,7 @@ async function openssl(...args: string[]) {
 
 /** A signing SAML identity provider with a freshly generated key and certificate. */
 export async function startSamlIdp(port: number): Promise<SamlIdp> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-saml-idp-" });
+  const dir = await makeTempDir({ prefix: "bakery-saml-idp-" });
   try {
     await openssl(
       "req",
@@ -71,8 +72,8 @@ export async function startSamlIdp(port: number): Promise<SamlIdp> {
       "-subj",
       "/CN=bakery-test-idp",
     );
-    const privateKey = await Deno.readTextFile(`${dir}/key.pem`);
-    const certificatePem = await Deno.readTextFile(`${dir}/cert.pem`);
+    const privateKey = await readFile(`${dir}/key.pem`, "utf8");
+    const certificatePem = await readFile(`${dir}/cert.pem`, "utf8");
     const entityID = `http://127.0.0.1:${port}/saml/metadata`;
     const ssoUrl = `http://127.0.0.1:${port}/saml/sso`;
     const idp = samlify.IdentityProvider({
@@ -153,6 +154,6 @@ export async function startSamlIdp(port: number): Promise<SamlIdp> {
       },
     };
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }

@@ -178,7 +178,7 @@ export async function onboardLoopRepository(
     const profileId = assignment.input.profile.id;
     assertEquals(snapshot.active_profile_id, profileId);
 
-    const mapping = JSON.parse(Deno.env.get(MAPPING_ENVIRONMENT)!) as {
+    const mapping = JSON.parse(process.env[MAPPING_ENVIRONMENT]!) as {
       entries: Array<{ repositoryUuid: string; bareRepositoryPath: string }>;
     };
     const entry = mapping.entries.find(({ repositoryUuid }) =>

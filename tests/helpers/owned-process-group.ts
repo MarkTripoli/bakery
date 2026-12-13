@@ -1,3 +1,8 @@
+import { commandOutput } from "./command-output.ts";
+import type { FileHandle } from "node:fs/promises";
+import { isNotFound } from "./fs-errors.ts";
+import { open, readFile, rm } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import type { WorkerShutdownReceipt } from "../../apps/worker/src/shutdown-receipt.ts";
 import { parseWorkerShutdownReceipt } from "../../apps/worker/src/shutdown-receipt.ts";
 
@@ -85,7 +90,7 @@ async function settleWithin<T>(
 }
 
 async function collectOutput(
-  stream: ReadableStream<Uint8Array>,
+  stream: AsyncIterable<Uint8Array>,
   output: { value: string },
 ): Promise<void> {
   const decoder = new TextDecoder();
@@ -99,20 +104,18 @@ async function collectOutput(
 }
 
 async function createOutputPipe(path: string): Promise<{
-  keeper: Deno.FsFile;
-  reader: Deno.FsFile;
+  keeper: FileHandle;
+  reader: FileHandle;
 }> {
-  const result = await new Deno.Command("mkfifo", {
+  const result = await commandOutput("mkfifo", {
     args: ["--mode=600", path],
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  });
   if (!result.success) throw new Error("OWNED_SYSTEMD_UNIT_PIPE_CREATE_FAILED");
-  const keeper = await Deno.open(path, { read: true, write: true });
+  const keeper = await open(path, "r+");
   try {
-    return { keeper, reader: await Deno.open(path, { read: true }) };
+    return { keeper, reader: await open(path, "r") };
   } catch (error) {
-    keeper.close();
+    await keeper.close();
     throw error;
   }
 }
@@ -129,7 +132,7 @@ function parseProperties(value: string): ReadonlyMap<string, string> {
 }
 
 async function unitState(unitName: string): Promise<UnitState> {
-  const result = await new Deno.Command("systemctl", {
+  const result = await commandOutput("systemctl", {
     args: [
       "--user",
       "show",
@@ -141,9 +144,7 @@ async function unitState(unitName: string): Promise<UnitState> {
       "--property=Description",
       "--no-pager",
     ],
-    stdout: "piped",
-    stderr: "null",
-  }).output();
+  });
   if (!result.success) throw new Error("OWNED_SYSTEMD_UNIT_INSPECTION_FAILED");
   const properties = parseProperties(new TextDecoder().decode(result.stdout));
   return {
@@ -195,11 +196,9 @@ async function resetFailedOwnedUnit(
   const state = await unitState(runtime.unitName);
   if (state.loadState === "not-found") return;
   assertOwnedIdentity(runtime, state);
-  const reset = await new Deno.Command("systemctl", {
+  const reset = await commandOutput("systemctl", {
     args: ["--user", "reset-failed", runtime.unitName],
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  });
   if (!reset.success) throw new Error("OWNED_SYSTEMD_UNIT_RELEASE_FAILED");
   if ((await unitState(runtime.unitName)).loadState !== "not-found") {
     throw new Error("OWNED_SYSTEMD_UNIT_RELEASE_FAILED");
@@ -225,7 +224,7 @@ export async function observeOwnedSystemdUnitStatus(
 ): Promise<OwnedSystemdUnitStatus | undefined> {
   while (!settled()) {
     try {
-      const value = (await Deno.readTextFile(path)).trim();
+      const value = (await readFile(path, "utf8")).trim();
       const matched = /^(\d{1,3})$/.exec(value);
       if (!matched) throw new Error("OWNED_SYSTEMD_UNIT_STATUS_INVALID");
       const code = Number(matched[1]);
@@ -240,7 +239,7 @@ export async function observeOwnedSystemdUnitStatus(
       ) {
         throw error;
       }
-      if (!(error instanceof Deno.errors.NotFound)) {
+      if (!isNotFound(error)) {
         throw new Error("OWNED_SYSTEMD_UNIT_STATUS_FAILED", { cause: error });
       }
     }
@@ -285,9 +284,9 @@ async function readExpectedWorkerShutdownReceipt(
   if (!expected) return undefined;
   let value: unknown;
   try {
-    value = JSON.parse(await Deno.readTextFile(expected.path));
+    value = JSON.parse(await readFile(expected.path, "utf8"));
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return undefined;
+    if (isNotFound(error)) return undefined;
     throw new Error("OWNED_SYSTEMD_UNIT_SHUTDOWN_RECEIPT_INVALID", {
       cause: error,
     });
@@ -342,23 +341,23 @@ export async function startOwnedSystemdUnit(
   const ownershipId = crypto.randomUUID();
   const unitName = `bakery-owned-process-${ownershipId}.service`;
   const description = `Bakery owned process ${ownershipId}`;
-  const outputDirectory = await Deno.makeTempDir({
+  const outputDirectory = await makeTempDir({
     prefix: "bakery-owned-systemd-unit-",
   });
   let standardOutput: Awaited<ReturnType<typeof createOutputPipe>>;
   try {
     standardOutput = await createOutputPipe(`${outputDirectory}/stdout`);
   } catch (error) {
-    await Deno.remove(outputDirectory, { recursive: true }).catch(() => {});
+    await rm(outputDirectory, { recursive: true }).catch(() => {});
     throw error;
   }
   let standardError: Awaited<ReturnType<typeof createOutputPipe>>;
   try {
     standardError = await createOutputPipe(`${outputDirectory}/stderr`);
   } catch (error) {
-    standardOutput.keeper.close();
-    standardOutput.reader.close();
-    await Deno.remove(outputDirectory, { recursive: true }).catch(() => {});
+    await standardOutput.keeper.close();
+    await standardOutput.reader.close();
+    await rm(outputDirectory, { recursive: true }).catch(() => {});
     throw error;
   }
 
@@ -406,24 +405,22 @@ export async function startOwnedSystemdUnit(
     command.command,
     ...(command.args ?? []),
   ];
-  const launch = await new Deno.Command("systemd-run", {
+  const launch = await commandOutput("systemd-run", {
     args,
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  });
   if (!launch.success) {
-    standardOutput.keeper.close();
-    standardOutput.reader.close();
-    standardError.keeper.close();
-    standardError.reader.close();
-    await Deno.remove(outputDirectory, { recursive: true });
+    await standardOutput.keeper.close();
+    await standardOutput.reader.close();
+    await standardError.keeper.close();
+    await standardError.reader.close();
+    await rm(outputDirectory, { recursive: true });
     throw new Error("OWNED_SYSTEMD_UNIT_START_FAILED");
   }
 
   const output = { value: "" };
   const streamsDrained = Promise.all([
-    collectOutput(standardOutput.reader.readable, output),
-    collectOutput(standardError.reader.readable, output),
+    collectOutput(standardOutput.reader.createReadStream(), output),
+    collectOutput(standardError.reader.createReadStream(), output),
   ]);
   let statusSettled = false;
   let statusObserved = false;
@@ -433,15 +430,15 @@ export async function startOwnedSystemdUnit(
     resolveStatus = (value) => {
       if (statusSettled) return;
       statusSettled = true;
-      standardOutput.keeper.close();
-      standardError.keeper.close();
+      void standardOutput.keeper.close();
+      void standardError.keeper.close();
       resolve(value);
     };
     rejectStatus = (error) => {
       if (statusSettled) return;
       statusSettled = true;
-      standardOutput.keeper.close();
-      standardError.keeper.close();
+      void standardOutput.keeper.close();
+      void standardError.keeper.close();
       reject(error);
     };
   });
@@ -449,7 +446,7 @@ export async function startOwnedSystemdUnit(
     await streamsDrained;
     return value;
   }).finally(async () => {
-    await Deno.remove(outputDirectory, { recursive: true }).catch(() => {});
+    await rm(outputDirectory, { recursive: true }).catch(() => {});
   });
   void observeOwnedSystemdUnitStatus(statusPath, () => statusSettled).then(
     (value) => {
@@ -547,11 +544,9 @@ async function stop(
     return await completeGracefulStop(runtime, completed);
   }
   assertOwnedIdentity(runtime, state);
-  const stopping = await new Deno.Command("systemctl", {
+  const stopping = await commandOutput("systemctl", {
     args: ["--user", "stop", "--no-block", runtime.unitName],
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  });
   if (!stopping.success) throw new Error("OWNED_SYSTEMD_UNIT_STOP_FAILED");
 
   const gracefulDeadline = Date.now() + runtime.gracefulTimeoutMs;
@@ -579,7 +574,7 @@ async function stop(
     return await completeGracefulStop(runtime, completed);
   }
   assertOwnedIdentity(runtime, forceState);
-  const forcing = await new Deno.Command("systemctl", {
+  const forcing = await commandOutput("systemctl", {
     args: [
       "--user",
       "kill",
@@ -587,9 +582,7 @@ async function stop(
       "--signal=SIGKILL",
       runtime.unitName,
     ],
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  });
   if (!forcing.success) {
     throw new Error("OWNED_SYSTEMD_UNIT_FORCE_FAILED");
   }
@@ -632,7 +625,7 @@ export async function killOwnedSystemdUnit(
   const state = await unitState(runtime.unitName);
   if (state.loadState !== "not-found") {
     assertOwnedIdentity(runtime, state);
-    const killing = await new Deno.Command("systemctl", {
+    const killing = await commandOutput("systemctl", {
       args: [
         "--user",
         "kill",
@@ -640,9 +633,7 @@ export async function killOwnedSystemdUnit(
         "--signal=SIGKILL",
         runtime.unitName,
       ],
-      stdout: "null",
-      stderr: "null",
-    }).output();
+    });
     if (!killing.success) throw new Error("OWNED_SYSTEMD_UNIT_KILL_FAILED");
     const deadline = Date.now() + runtime.forceTimeoutMs;
     if (!(await waitForUnitStopped(runtime, deadline))) {

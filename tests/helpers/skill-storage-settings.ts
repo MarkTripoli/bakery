@@ -1,3 +1,5 @@
+import { rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { assertEquals } from "@std/assert";
 import {
   DatabaseSkillObjectStore,
@@ -42,9 +44,9 @@ type FixtureOptions = {
  * installation-wide, so the row and its secret are cleared before and after.
  */
 export async function openSkillStorageFixture(options: FixtureOptions = {}) {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-skill-storage-" });
+  const directory = await makeTempDir({ prefix: "bakery-skill-storage-" });
   const file = `${directory}/key`;
-  await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const secretsKey = { file, keyId: "skill-storage-fixture-key-v1" };
@@ -83,7 +85,7 @@ export async function openSkillStorageFixture(options: FixtureOptions = {}) {
         try {
           await fixture.finish();
         } finally {
-          await Deno.remove(directory, { recursive: true });
+          await rm(directory, { recursive: true });
         }
       }
     },

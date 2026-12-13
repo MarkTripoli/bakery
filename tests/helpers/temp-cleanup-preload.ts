@@ -86,7 +86,7 @@ if (holder[INSTALLED] === undefined) {
             recordPathMutation({
               at: new Date().toISOString(),
               action: name,
-              previous: Deno.env.get("PATH"),
+              previous: process.env["PATH"],
               next: name === "set" ? String(args[1]) : undefined,
               site: mutationSite(new Error().stack),
             });
