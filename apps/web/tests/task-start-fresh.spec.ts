@@ -629,6 +629,44 @@ test("a run that finished with a pull request offers no new run", async ({ page 
     .toHaveCount(0);
 });
 
+test("a pull request list that cannot be read says so and reads it again", async ({ page }) => {
+  let failing = true;
+  await open(page, finishedRun(), RUN_WRITE);
+  await page.route(
+    "**/v1/pull-requests?*",
+    (route) =>
+      failing
+        ? route.fulfill({ status: 500, json: { code: "internal" } })
+        : route.fulfill({ json: pageOf([]) }),
+  );
+  await page.reload();
+  const notice = page.getByTestId("finished-pull-requests-error");
+  await expect(notice).toContainText(
+    "Bakery couldn't check whether this run opened a pull request.",
+    { timeout: 20_000 },
+  );
+  failing = false;
+  await notice.getByRole("button", { name: "Try again" }).click();
+  await expect(notice).toHaveCount(0);
+});
+
+test("a plain Start a new run after a failed run picks no workflow", async ({ page }) => {
+  await open(page, failedRun(COMMITTED), RUN_WRITE);
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: pageOf([
+        presetOf("fixed-coding", "workflowPresets.fixedCoding.name"),
+        presetOf("deliver-oneshot", "workflowPresets.deliverOneshot.name"),
+      ]),
+    }));
+  await page.getByRole("button", { name: "Start a new run" }).click();
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
+    "",
+  );
+  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+    .toBeDisabled();
+});
+
 test("a refused clear says why and the offer comes back", async ({ page }) => {
   await open(
     page,

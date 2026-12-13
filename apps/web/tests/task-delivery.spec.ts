@@ -14,6 +14,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { expectReferenceCardUsable } from "./helpers/reference-card.ts";
 import { still } from "./helpers/stills.ts";
+import { presetRead } from "./helpers/preset-read.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 
 registerPageHealth(test);
@@ -3705,22 +3706,93 @@ for (const [ending, over, body] of RUN_ENDINGS) {
   }
 }
 
+async function offerDeliverPreset(page: Page) {
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: page_([presetRead({
+        id: "deliver-oneshot",
+        revision: 1,
+        digest: "a".repeat(64),
+        nameKey: "workflowPresets.deliverOneshot.name",
+        steps: [{ id: "implement", uses: "harness.implement" }],
+        acceptsTarget: false,
+        defaultBudgetLimitUsd: "5.00",
+        availability: {
+          minimumBudgetLimitUsd: null,
+          status: "ready",
+          reasons: [],
+        },
+      })]),
+    }));
+}
+
 test("a completed run with no checks or pull request says it finished without one", async ({ page }) => {
   await mockRun(page, { status: "completed" });
   await mockDelivery(page, CHECKING);
   await stubSidePanel(page);
+  await offerDeliverPreset(page);
   await page.goto(`/tasks/${id}`);
   const now = page.getByTestId("delivery-now");
   await expect(now.getByRole("heading")).toHaveText(
     "Finished without a pull request",
   );
   await expect(now).toContainText(
-    "This workflow writes the changes but does not check them or open a pull request. Look at the changes, or start a new run with Deliver: small change to have them checked and opened as a pull request.",
+    "This workflow made the changes but did not check them or open a pull request. Open Changes to see them, or start a new run with Deliver: small change to check them and open one.",
   );
+  await expect(now).toHaveAttribute("data-variant", "information");
   await expect(page.getByTestId("delivery-section")).not.toContainText(
     "Checking the changes",
   );
+  const review = page.getByTestId("delivery-settled-review");
+  await expect(review).toHaveText("No review ran");
+  await expect(review).toHaveAttribute("data-not-run", "");
+  await expect(now.getByRole("button", { name: "Open Changes" }))
+    .toBeVisible();
   await still(page, "delivery-completed-no-pull-request");
+  await now.getByRole("button", {
+    name: "Start a new run with Deliver: small change",
+  }).click();
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
+    "deliver-oneshot",
+  );
+  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+    .toBeInViewport();
+  await still(page, "delivery-completed-start-deliver");
+});
+
+test("Open Changes on a run that finished without a pull request opens the Changes panel", async ({ page }) => {
+  await mockRun(page, { status: "completed" });
+  await mockDelivery(page, CHECKING);
+  await stubSidePanel(page);
+  await offerDeliverPreset(page);
+  await page.goto(`/tasks/${id}`);
+  await page.getByTestId("delivery-now").getByRole("button", {
+    name: "Open Changes",
+  }).click();
+  await expect(page.locator('[data-tool="changes"]').first()).toBeVisible();
+});
+
+test("a Deliver run that ended before its pull request says it stopped early", async ({ page }) => {
+  await mockRun(page, { status: "completed" });
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) =>
+      route.fulfill({ json: page_([{ ...step, stepKey: "plan_size" }]) }),
+  );
+  await mockDelivery(page, CHECKING);
+  await stubSidePanel(page);
+  await offerDeliverPreset(page);
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-now");
+  await expect(now.getByRole("heading")).toHaveText(
+    "Stopped before a pull request",
+  );
+  await expect(now).toContainText(
+    "This run ended before it opened a pull request. Read its steps below to see where it stopped, or start a new run to try again.",
+  );
+  await expect(now.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
+  await still(page, "delivery-deliver-stopped-before-pull-request");
 });
 
 test("a finished run that ran no checks says none ran", async ({ page }) => {
@@ -3728,9 +3800,9 @@ test("a finished run that ran no checks says none ran", async ({ page }) => {
   await mockDelivery(page, { ...CLEAN, checks: [] });
   await stubSidePanel(page);
   await page.goto(`/tasks/${id}`);
-  await expect(page.getByTestId("delivery-settled-checks")).toHaveText(
-    "No checks ran",
-  );
+  const checks = page.getByTestId("delivery-settled-checks");
+  await expect(checks).toHaveText("No checks ran");
+  await expect(checks).toHaveAttribute("data-not-run", "");
   await still(page, "delivery-no-checks-ran");
 });
 

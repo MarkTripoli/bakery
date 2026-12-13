@@ -421,6 +421,7 @@ export type DeliveryInput = Readonly<{
    * first). Choosing this run's one is the model's job, not the read's.
    */
   pullRequests: readonly DeliveryPullRequest[];
+  pullRequestsKnown?: boolean;
   /** The chosen pull request's merge attempts, newest first. */
   mergeAttempts: readonly DeliveryMergeAttempt[];
   /** The chosen pull request's queued merges, in any order. */
@@ -1226,7 +1227,11 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
             outOfDate,
           }),
           input.runEnded,
-          choosePullRequest(input.pullRequests, input.runId) !== undefined,
+          input.pullRequestsKnown === false
+            ? "unknown"
+            : choosePullRequest(input.pullRequests, input.runId) === undefined
+            ? "none"
+            : "opened",
         ),
         merge,
         input.paused,
@@ -1385,11 +1390,11 @@ export const namesNextStep = (now: NowCard): boolean =>
 function whenRunEnded(
   now: NowCard,
   ending: RunEnding | null | undefined,
-  pullRequestOpened: boolean,
+  pullRequest: "opened" | "none" | "unknown",
 ): NowCard {
   if (!ending) return now;
   if (ending === "completed") {
-    return now.kind === "checking" && !pullRequestOpened
+    return now.kind === "checking" && pullRequest === "none"
       ? { kind: "ended", ending, fix: null }
       : now;
   }

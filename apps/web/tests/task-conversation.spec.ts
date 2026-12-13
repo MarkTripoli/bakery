@@ -20,7 +20,7 @@ import { fitWindow, still, wideWindow, windowStill } from "./helpers/stills.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 
 const UNEXPLAINED =
-  "This step failed, and Bakery couldn't tell why. Open the failed step below to see what it wrote, then start a new run.";
+  "This step failed, and Bakery couldn't tell why. Open Raw output to see what it recorded, or start a new run.";
 
 registerPageHealth(test);
 
@@ -2097,10 +2097,10 @@ test("Start run right after approving still carries the approval id", async ({ p
   await approve(page, 3).click();
   await expect(page.getByText("You approved plan, version 3")).toBeVisible();
   const start = page.getByRole("button", { name: "Start run", exact: true });
-  await expect(start).toBeEnabled();
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
+  await expect(start).toBeEnabled();
   await start.click();
   await expect.poll(() => runs.length).toBe(1);
   expect(runs[0]).toMatchObject({ approvalId: approval(3).id });
@@ -4382,7 +4382,8 @@ test("still: Start run with no workflow chosen", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
     "",
   );
-  await expect(start).toBeEnabled();
+  await expect(start).toBeDisabled();
+  await expect(page.getByText("Pick a workflow to start a run.")).toBeVisible();
   await still(page, "task-page-start-run-none");
 });
 
@@ -4394,14 +4395,6 @@ test("still: Start run with a workflow chosen", async ({ page }) => {
   });
   await expect(start).toBeEnabled();
   await still(page, "task-page-start-run-chosen");
-});
-
-test("still: Start run pressed with no workflow chosen", async ({ page }) => {
-  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
-  const start = await openStartRun(page, { status: "ready", reasons: [] });
-  await start.click();
-  await expect(page.getByText("Choose a workflow first.")).toBeVisible();
-  await still(page, "task-page-start-run-pressed");
 });
 
 const startRunNotice = (page: Page) =>

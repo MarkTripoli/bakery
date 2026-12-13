@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { preferredDeliverPreset } from "./task-delivery/run-after-finish.ts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type { RunCreate, TaskResponse } from "../api/client.ts";
@@ -85,10 +84,16 @@ function isListed<Table extends object>(
  * a retry after an unknown outcome replays the same key and body.
  */
 export function TaskStartRun(
-  { task, previousRun = false, preferDeliver = false, startFresh, onCancel }: {
+  {
+    task,
+    previousRun = false,
+    preselectPresetId,
+    startFresh,
+    onCancel,
+  }: {
     task: TaskResponse;
     previousRun?: boolean;
-    preferDeliver?: boolean;
+    preselectPresetId?: string;
     startFresh?: { branch: string | undefined };
     onCancel?: () => void;
   },
@@ -99,6 +104,7 @@ export function TaskStartRun(
   const cache = useQueryClient();
   const { translate: t } = useI18n();
   const setupId = useId();
+  const pickHintId = useId();
   const organizationId = scope.organizationId;
   const principalId = session.identity?.principalId ?? null;
   const key = organizationId !== null && principalId !== null
@@ -147,7 +153,6 @@ export function TaskStartRun(
   const [budget, setBudget] = useState("");
   const [budgetTyped, setBudgetTyped] = useState(false);
   const preset = offered?.find((item) => item.id === presetId);
-  const [chooseAsked, setChooseAsked] = useState(false);
   const [budgetAsked, setBudgetAsked] = useState(false);
   const setupRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -161,15 +166,20 @@ export function TaskStartRun(
     const picked = offered?.find((item) => item.id === id);
     if (!budgetTyped) setBudget(picked?.defaultBudgetLimitUsd ?? "");
   };
-  const deliverPick = preferDeliver && offered !== undefined
-    ? preferredDeliverPreset(offered.map((item) => item.id))
+  const preselectOffered = preselectPresetId !== undefined &&
+      offered?.some((item) => item.id === preselectPresetId) === true
+    ? preselectPresetId
     : undefined;
-  const [deliverPicked, setDeliverPicked] = useState(false);
   useEffect(() => {
-    if (deliverPicked || deliverPick === undefined) return;
-    setDeliverPicked(true);
-    if (presetId === "") choose(deliverPick);
-  });
+    if (preselectOffered === undefined) return;
+    setPresetId((current) => current === "" ? preselectOffered : current);
+    setBudget((current) =>
+      current !== ""
+        ? current
+        : offered?.find((item) => item.id === preselectOffered)
+          ?.defaultBudgetLimitUsd ?? ""
+    );
+  }, [preselectOffered]);
   // A task whose plan stage waits for a human starts only from the approved,
   // unconsumed approval of its newest plan revision; the server decides.
   const gated = planPolicy(task) === "human_approval";
@@ -245,10 +255,7 @@ export function TaskStartRun(
 
   const start = () => {
     if (spendPending) return;
-    if (preset === undefined) {
-      setChooseAsked(true);
-      return;
-    }
+    if (preset === undefined) return;
     if (
       phase !== "idle" && phase !== "conflict" && phase !== "error" &&
       phase !== "forbidden" && phase !== "unlisted"
@@ -338,9 +345,7 @@ export function TaskStartRun(
   const workflowRefusal = isListed(WORKFLOW_FIELD_REFUSALS, shown?.reason)
     ? shown.reason
     : null;
-  const workflowError = chooseAsked && preset === undefined
-    ? t("tasks.startRun.chooseFirst")
-    : workflowRefusal === null
+  const workflowError = workflowRefusal === null
     ? undefined
     : t(WORKFLOW_FIELD_REFUSALS[workflowRefusal]);
   const notice = expiredRace
@@ -487,8 +492,13 @@ export function TaskStartRun(
         : (
           <UI.Inline variant="stack">
             <UI.Button
-              aria-describedby={reasons.length > 0 ? setupId : undefined}
-              disabled={phase === "submitting" || spendPending}
+              aria-describedby={reasons.length > 0
+                ? setupId
+                : preset === undefined
+                ? pickHintId
+                : undefined}
+              disabled={phase === "submitting" || spendPending ||
+                preset === undefined}
               loading={phase === "submitting"}
               onClick={start}
               variant="primary"
@@ -508,6 +518,11 @@ export function TaskStartRun(
             )}
           </UI.Inline>
         )}
+      {phase !== "unknown" && preset === undefined && (
+        <UI.Text id={pickHintId} variant="hint">
+          {t("tasks.startRun.pickFirst")}
+        </UI.Text>
+      )}
     </UI.Stack>
   );
 }

@@ -3,6 +3,7 @@ import { assertEquals } from "../helpers/assert.ts";
 import {
   finishedWithoutPullRequest,
   preferredDeliverPreset,
+  runDelivers,
 } from "../../apps/web/src/pages/task-delivery/run-after-finish.ts";
 import type { DeliveryPullRequest } from "../../apps/web/src/pages/task-delivery/model.ts";
 
@@ -53,4 +54,15 @@ test("the new run preselects the small Deliver workflow first", () => {
     "deliver-full",
   );
   assertEquals(preferredDeliverPreset(["fixed-coding"]), undefined);
+});
+
+test("a run with a Deliver step delivers and a fixed coding run does not", () => {
+  assertEquals(
+    runDelivers([{ stepKey: "brief" }, { stepKey: "plan_size" }]),
+    true,
+  );
+  assertEquals(
+    runDelivers([{ stepKey: "brief" }, { stepKey: "implement" }]),
+    false,
+  );
 });

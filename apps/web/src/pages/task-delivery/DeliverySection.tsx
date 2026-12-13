@@ -1,3 +1,4 @@
+import type { FinishedOffer } from "./run-after-finish.ts";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDate } from "@bakery/i18n";
@@ -135,6 +136,7 @@ export function DeliverySection(
     runEnded,
     runId,
     taskId,
+    finished = null,
   }: Readonly<{
     taskId: string;
     runId: string;
@@ -144,6 +146,7 @@ export function DeliverySection(
     phase?: RunResponse["currentPhase"];
     paused: boolean;
     runEnded: RunEnding | null;
+    finished?: FinishedOffer | null;
     offline: boolean;
     onTellBakery: () => void;
     onOpenRules: () => void;
@@ -273,6 +276,7 @@ export function DeliverySection(
       decisions: decisions.data?.items ?? [],
       approvals: approvalsForRun(approvals.data?.items ?? [], runId),
       pullRequests: pullRequests.data?.items ?? [],
+      pullRequestsKnown: pullRequests.data !== undefined,
       // A pull request whose attempts or queued merges could not be read offers
       // no merge: an unknown outcome or a merge under way might be hidden there.
       mergeAttempts: mergeAttempts.isError ? [] : mergeAttempts.data?.items ??
@@ -472,6 +476,7 @@ export function DeliverySection(
         }
       }}
       onTellBakery={onTellBakery}
+      finished={finished}
       checkHosts={checkHosts}
       state={state}
       trace={trace}

@@ -1584,6 +1584,14 @@ test("a completed run with no checks, review or pull request says it finished wi
   assert(namesNextStep(model.now));
 });
 
+test("a completed run whose pull requests are still loading keeps its card", () => {
+  assertEquals(
+    deliveryModel(input({ runEnded: "completed", pullRequestsKnown: false }))
+      .now,
+    deliveryModel(input()).now,
+  );
+});
+
 test("a completed run that opened a pull request keeps its card", () => {
   const opened = {
     pullRequests: [

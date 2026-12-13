@@ -99,7 +99,13 @@ import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
 import { stoppedAtLimit } from "./task-delivery/model.ts";
 import { runEnding } from "./task-delivery/run-ending.ts";
-import { finishedWithoutPullRequest } from "./task-delivery/run-after-finish.ts";
+import {
+  type FinishedOffer,
+  finishedWithoutPullRequest,
+  runDelivers,
+} from "./task-delivery/run-after-finish.ts";
+import { useOpenChangesInPanel } from "./task-tools/open-changes.ts";
+import { presetCopy } from "./task-composer-labels.ts";
 import { focusMessageField } from "./task-delivery/focus-message.ts";
 import { HandOver } from "./task-handover/HandOver.tsx";
 import { useHandoverEvents } from "./task-handover/use-handover-events.ts";
@@ -277,9 +283,11 @@ export function TaskRunSection(
     content = false,
     startRun,
     startFresh,
+    deliverPresetId,
   }: {
     content?: boolean;
-    startRun?: (cancel: () => void, preferDeliver: boolean) => ReactNode;
+    startRun?: (cancel: () => void, preselect: string | undefined) => ReactNode;
+    deliverPresetId?: string;
     startFresh?: {
       branch: string | undefined;
       loading: boolean;
@@ -686,6 +694,23 @@ export function TaskRunSection(
       finishedPullRequests.data?.items,
       runId,
     );
+  const openChanges = useOpenChangesInPanel();
+  const finishedDelivers = runDelivers(steps.data?.items ?? []);
+  const finishedPreselect = finishedDelivers ? undefined : deliverPresetId;
+  const finishedOffer: FinishedOffer | null = endedWithoutPullRequest
+    ? {
+      delivers: finishedDelivers,
+      workflow: finishedPreselect === undefined
+        ? null
+        : presetCopy(t, finishedPreselect).title,
+      onStartRun: mayStartRuns && startRun !== undefined
+        ? () => openForm("new")
+        : null,
+      onOpenChanges: openChanges,
+    }
+    : null;
+  const pullRequestsUnread = activeRun && run.data?.status === "completed" &&
+    finishedPullRequests.isError;
   const offersFresh = startFresh !== undefined && mayStartRuns &&
     holdsEarlierChange(steps.data?.items ?? []);
   const freshLabel = startFresh?.branch === undefined
@@ -731,7 +756,10 @@ export function TaskRunSection(
           )
           : null}
         {opened === "new"
-          ? startRun(() => closeForm("new"), endedWithoutPullRequest)
+          ? startRun(
+            () => closeForm("new"),
+            endedWithoutPullRequest ? finishedPreselect : undefined,
+          )
           : null}
         {opened === "fresh" && startFresh !== undefined
           ? startFresh.form(() => closeForm("fresh"))
@@ -977,11 +1005,35 @@ export function TaskRunSection(
               )}
             </UI.Text>
           );
+        if (pullRequestsUnread) {
+          return (
+            <UI.Stack gap="compact">
+              {finishedLine}
+              <UI.InlineNotice
+                action={
+                  <UI.Button
+                    onClick={() => void finishedPullRequests.refetch()}
+                    variant="outline"
+                  >
+                    {t("core.actions.retry")}
+                  </UI.Button>
+                }
+                data-testid="finished-pull-requests-error"
+                tone="error"
+              >
+                {t("tasks.run.finished.pullRequestsUnread")}
+              </UI.InlineNotice>
+            </UI.Stack>
+          );
+        }
         if (!endedWithoutPullRequest || !mayStartRuns) return finishedLine;
         return (
           <UI.Stack gap="compact">
             {finishedLine}
-            {restartOffer}
+            {activeRun && !outputsRefused && runWithoutCardStep !== runId &&
+                opened === null
+              ? null
+              : restartOffer}
           </UI.Stack>
         );
       }
@@ -1623,6 +1675,7 @@ export function TaskRunSection(
             phase={run.data.currentPhase}
             paused={run.data.status === "paused"}
             runEnded={runEnding(run.data, fileCheck)}
+            finished={finishedOffer}
             offline={connectivity === "offline" ||
               connectivity === "reconnecting"}
             onTellBakery={() => void focusMessageField()}
