@@ -607,6 +607,140 @@ test("a 2025-era client such as Claude Code initializes, lists and calls tools",
   assertEquals(ran, ["whoami"]);
 });
 
+test("a 2025-era client is refused a batch, a foreign origin, a missing token and a tool its scopes do not allow", async () => {
+  const ran: string[] = [];
+  const build = (consentScopes: string[]) =>
+    createMcpRoutes({
+      allowedOrigins: [ORIGIN],
+      guard: {
+        publicOrigin: ORIGIN,
+        verifyToken: () => Promise.resolve({ ...goodClaims }),
+        store: fakeStore([], {
+          findLiveConsent: () => Promise.resolve({ scopes: consentScopes }),
+        }),
+      },
+      tools: {
+        run: (tool) => {
+          ran.push(tool);
+          return Promise.resolve({ tool });
+        },
+      },
+    });
+  const legacyPost = (
+    app: ReturnType<typeof build>,
+    body: unknown,
+    headers: Record<string, string> = {},
+  ) =>
+    app.fetch(
+      new Request(`${ORIGIN}/mcp`, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer abc.def.ghi",
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2025-11-25",
+          ...headers,
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+  const initialize = {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "claude-code", version: "2.1.0" },
+    },
+  };
+  const whoami = {
+    jsonrpc: "2.0",
+    id: 2,
+    method: "tools/call",
+    params: { name: "whoami", arguments: {} },
+  };
+  const full = build(["bakery:read"]);
+
+  const batch = await legacyPost(full, [initialize, whoami]);
+  assertEquals(batch.status, 400);
+  assertEquals(
+    ((await batch.json()) as { error: string }).error,
+    "invalid_request",
+  );
+
+  const foreign = await legacyPost(full, initialize, {
+    origin: "https://evil.example",
+  });
+  assertEquals(foreign.status, 403);
+
+  const anonymous = await full.fetch(
+    new Request(`${ORIGIN}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(initialize),
+    }),
+  );
+  assertEquals(anonymous.status, 401);
+  assert(anonymous.headers.get("www-authenticate"));
+
+  const refused = await legacyPost(build(["openid"]), whoami);
+  assertEquals(refused.status, 403);
+  const challenge = refused.headers.get("www-authenticate") ?? "";
+  assert(challenge.includes('error="insufficient_scope"'), challenge);
+  assert(challenge.includes('scope="bakery:read"'), challenge);
+  assertEquals(ran, [], "no refused or batched tool ran");
+});
+
+test("a 2025-era client gets a tool list with no 2026-only fields under every scope bundle", async () => {
+  for (const scope of ["bakery:read", "bakery:operate", "bakery:admin"]) {
+    const app = createMcpRoutes({
+      allowedOrigins: [ORIGIN],
+      guard: {
+        publicOrigin: ORIGIN,
+        verifyToken: () => Promise.resolve({ ...goodClaims }),
+        store: fakeStore([], {
+          findLiveConsent: () => Promise.resolve({ scopes: [scope] }),
+        }),
+      },
+      tools: { run: () => Promise.resolve({}) },
+    });
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/mcp`, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer abc.def.ghi",
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2025-11-25",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/list",
+          params: {},
+        }),
+      }),
+    );
+    assertEquals(response.status, 200, scope);
+    const text = await response.text();
+    const data = text.startsWith("{")
+      ? text
+      : text.split("\n").find((line) => line.startsWith("data: "))?.slice(6);
+    const result = (JSON.parse(data ?? "{}") as {
+      result: Record<string, unknown>;
+    }).result;
+    assertEquals(
+      (result.tools as { name: string }[]).map(({ name }) => name).sort(),
+      ["organization_get", "whoami"],
+      scope,
+    );
+    for (const field of ["resultType", "ttlMs", "cacheScope"]) {
+      assertEquals(field in result, false, `${scope} ${field}`);
+    }
+  }
+});
+
 function unendingBody(): ReadableStream<Uint8Array> {
   let chunks = 0;
   return new ReadableStream<Uint8Array>({

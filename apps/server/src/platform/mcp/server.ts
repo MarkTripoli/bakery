@@ -91,14 +91,6 @@ function catalogToolAllowed(grant: McpGrant, tool: McpCatalogTool): boolean {
   }).allowed;
 }
 
-function hasAllowedTool(
-  grant: McpGrant,
-  catalog?: McpCatalogToolRunner,
-): boolean {
-  return Object.values(McpTool).some((tool) => toolAllowed(grant, tool)) ||
-    (catalog?.tools.some((tool) => catalogToolAllowed(grant, tool)) ?? false);
-}
-
 function largestRequestFor(
   grant: McpGrant,
   catalog?: McpCatalogToolRunner,
@@ -343,6 +335,13 @@ export function createMcpRoutes(options: {
     } catch {
       message = undefined;
     }
+    if (Array.isArray(message)) {
+      return jsonError(
+        400,
+        "invalid_request",
+        "Batch requests are not supported; send one JSON-RPC message per request.",
+      );
+    }
     const name = calledTool(message);
     const catalogTool = name === undefined
       ? undefined
@@ -407,24 +406,6 @@ export function createMcpRoutes(options: {
           scope: decision.missingScopes,
         });
       }
-    }
-    // The SDK registers no `tools/list` handler for a server without tools, so
-    // a grant whose scopes allow none gets the empty list from here.
-    if (
-      granted.scopes.length > 0 && isRecord(message) &&
-      message.method === "tools/list" &&
-      !hasAllowedTool(granted, options.catalog)
-    ) {
-      return Response.json({
-        jsonrpc: "2.0",
-        id: message.id,
-        result: {
-          tools: [],
-          resultType: "complete",
-          ttlMs: 0,
-          cacheScope: "private",
-        },
-      });
     }
     const handler = createMcpHandler(
       () =>
