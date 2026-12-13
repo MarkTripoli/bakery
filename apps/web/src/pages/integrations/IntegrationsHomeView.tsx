@@ -125,7 +125,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
     if (announced) focusAfterPaint(() => returned.current);
   }, [announced]);
   const connectButton = (
-    variant: "primary" | "secondary" | "outline",
+    variant: "primary" | "secondary",
     label: "connect" | "home.connect" | "home.connectAnother",
   ) => (
     <UI.Button
@@ -363,7 +363,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                   : (
                     <ConnectionListRow
                       actions={canManage
-                        ? connectButton("outline", "home.connect")
+                        ? connectButton("secondary", "home.connect")
                         : undefined}
                       provider={PROVIDER_IDENTITY.slug}
                       providerName={translate(PROVIDER_IDENTITY.headingKey)}

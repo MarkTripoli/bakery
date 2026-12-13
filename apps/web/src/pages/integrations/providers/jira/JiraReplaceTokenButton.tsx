@@ -12,7 +12,7 @@ export function JiraReplaceTokenButton(
       IntegrationConnection,
       "id" | "version" | "config" | "externalAccountId"
     >;
-    readonly variant: "primary" | "secondary" | "outline";
+    readonly variant: "primary" | "secondary";
     readonly onReplaced: (message: string) => void;
   },
 ) {

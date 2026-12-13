@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import { usageFixture } from "./helpers/usage-fixture.ts";
@@ -301,14 +301,30 @@ for (
       ).toBeVisible();
       await expect(page.locator("[data-ui-component='emptyState']"))
         .toHaveAttribute("data-title-style", "heading");
-      // Title and line share one start edge.
-      const headline = (await page.getByRole("heading", {
-        name: "This page was not found",
-      }).boundingBox())!;
-      const line = (await page.getByText(
-        "It may not exist, or you may not have access to it.",
-      ).boundingBox())!;
-      expect(Math.abs(headline.x - line.x)).toBeLessThan(2);
+      const textCentre = (locator: Locator) =>
+        locator.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const box = range.getBoundingClientRect();
+          return box.left + box.width / 2;
+        });
+      const boxCentre = async (locator: Locator) => {
+        const box = (await locator.boundingBox())!;
+        return box.x + box.width / 2;
+      };
+      const middle = await boxCentre(
+        page.locator("[data-ui-component='emptyState']"),
+      );
+      expect(Math.abs(
+        await textCentre(
+          page.getByRole("heading", { name: "This page was not found" }),
+        ) - middle,
+      )).toBeLessThan(2);
+      expect(Math.abs(
+        await textCentre(
+          page.getByText("It may not exist, or you may not have access to it."),
+        ) - middle,
+      )).toBeLessThan(2);
       await page.mouse.move(700, 700);
       await still(page, "usage-forbidden");
     });

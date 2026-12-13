@@ -352,7 +352,7 @@ for (
       await still(page, "sandbox-table");
     });
 
-    test("page titles start where the form does", async ({ page }) => {
+    test("page titles start where the form does; the all-added note is centred", async ({ page }) => {
       await sandboxFixture(page, {
         providers: [provider({ status: "key_rejected" })],
       });
@@ -392,7 +392,6 @@ for (
       );
       expect(Math.abs(await textLeft(addTitle) - addFormStart))
         .toBeLessThanOrEqual(1);
-      const titleStart = await textLeft(addTitle);
       await sandboxFixture(page, {
         providers: [
           provider(),
@@ -408,7 +407,19 @@ for (
         "Every sandbox provider is already added",
       );
       await expect(allAdded).toBeVisible();
-      expect(Math.abs(await textLeft(allAdded) - titleStart))
+      const textCentre = (locator: Locator) =>
+        locator.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const box = range.getBoundingClientRect();
+          return box.left + box.width / 2;
+        });
+      const boxCentre = async (locator: Locator) => {
+        const box = (await locator.boundingBox())!;
+        return box.x + box.width / 2;
+      };
+      const emptyState = page.locator("[data-ui-component='emptyState']");
+      expect(Math.abs(await textCentre(allAdded) - await boxCentre(emptyState)))
         .toBeLessThanOrEqual(1);
     });
 

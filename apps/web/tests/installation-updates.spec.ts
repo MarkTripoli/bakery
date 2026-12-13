@@ -867,10 +867,6 @@ for (
         page.locator('[data-ui-component="errorState"]'),
         "server-error",
       );
-      const titleX = (await page.getByRole("heading", {
-        name: "Updates",
-        level: 1,
-      }).boundingBox())!.x;
       await expect(page.getByRole("button", { name: "Try again" }))
         .toBeVisible();
       await page.mouse.move(5, 5);
@@ -886,15 +882,30 @@ for (
       await expect(
         page.locator("[data-ui-component='emptyState']"),
       ).toHaveAttribute("data-title-style", "heading");
-      // Title and line start at the page column's edge, where Updates' title sits.
-      const headline = (await page.getByRole("heading", {
-        name: "This page was not found",
-      }).boundingBox())!;
-      const line = (await page.getByText(
-        "It may not exist, or you may not have access to it.",
-      ).boundingBox())!;
-      expect(Math.abs(headline.x - titleX)).toBeLessThan(2);
-      expect(Math.abs(line.x - titleX)).toBeLessThan(2);
+      const textCentre = (locator: Locator) =>
+        locator.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const box = range.getBoundingClientRect();
+          return box.left + box.width / 2;
+        });
+      const boxCentre = async (locator: Locator) => {
+        const box = (await locator.boundingBox())!;
+        return box.x + box.width / 2;
+      };
+      const middle = await boxCentre(
+        page.locator("[data-ui-component='emptyState']"),
+      );
+      expect(Math.abs(
+        await textCentre(
+          page.getByRole("heading", { name: "This page was not found" }),
+        ) - middle,
+      )).toBeLessThan(2);
+      expect(Math.abs(
+        await textCentre(
+          page.getByText("It may not exist, or you may not have access to it."),
+        ) - middle,
+      )).toBeLessThan(2);
       await expect(page.getByRole("link", { name: "Updates" })).toHaveCount(0);
       await page.mouse.move(5, 5);
       await still(page, "updates-forbidden");
