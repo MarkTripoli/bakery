@@ -135,7 +135,8 @@ async function planned(browser: Browser) {
 /** Approve plan, version 1 and start the run; returns the admitted run id. */
 async function started(page: Page, task: Task): Promise<string> {
   await approve(page, 1).click();
-  await expect(page.getByText("You approved revision 1")).toBeVisible();
+  await expect(page.getByText("You approved plan, version 1", { exact: false }))
+    .toBeVisible();
   // The start form reads the approval id from its own query; its hint goes
   // away once that read has caught up with the decision.
   await expect(page.getByText(
@@ -188,7 +189,11 @@ test("a requested change on the current revision keeps the gated run from starti
     "Please explain the retry step first.",
   );
   await page.getByRole("button", { name: "Send change request" }).click();
-  await expect(page.getByText("You requested changes to revision 1"))
+  await expect(
+    page.getByText("You requested changes to plan, version 1", {
+      exact: false,
+    }),
+  )
     .toBeVisible();
   await expect(page.getByText("I read the task.")).toBeVisible({
     timeout: 60_000,
