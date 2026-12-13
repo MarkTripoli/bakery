@@ -11,7 +11,8 @@ export const PROVIDER_INCIDENT_REASONS = Object.freeze(
 );
 export type IncidentReason = typeof PROVIDER_INCIDENT_REASONS[number];
 
-export const PROVIDER_ROUTE_HEALTH_STATES = Object.freeze(
-  ["healthy", "degraded", "open", "unverified"] as const,
-);
-export type ProviderRouteHealth = typeof PROVIDER_ROUTE_HEALTH_STATES[number];
+export type ProviderRouteHealth =
+  | "healthy"
+  | "degraded"
+  | "open"
+  | "unverified";

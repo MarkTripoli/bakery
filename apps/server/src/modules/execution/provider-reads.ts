@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
+import type { ProviderRouteHealth } from "@bakery/contracts/provider-incidents";
 import {
   type CursorBinding,
   decodeCursor,
@@ -150,7 +151,7 @@ export function toProviderRoute(row: ProviderRouteRow) {
       | "harness_host"
       | "bakery_secret",
     status: row.status as "active" | "disabled" | "revoked",
-    health: row.health as "healthy" | "degraded" | "open" | "unverified",
+    health: row.health as ProviderRouteHealth,
     incidentId: row.incident_id,
     incidentGeneration: row.incident_generation,
     lastProbeAt: toIsoOrNull(row.last_probe_at),
@@ -165,7 +166,7 @@ export function toProviderRoute(row: ProviderRouteRow) {
 export function toRouteHealth(row: RouteHealthRow) {
   return {
     routeId: row.route_id,
-    health: row.health as "healthy" | "degraded" | "open" | "unverified",
+    health: row.health as ProviderRouteHealth,
     reason: row.reason as
       | "rate_limited"
       | "credential_invalid"
