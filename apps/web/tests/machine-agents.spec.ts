@@ -1309,6 +1309,20 @@ test.describe("the sign-in dialog", () => {
     await expect(page.getByTestId("agent-banner")).toContainText(
       "A Claude Code sign-in is in progress.",
     );
+    const show = line.getByRole("button", { name: "Show sign-in" });
+    const cancel = line.getByRole("button", { name: "Cancel sign-in" });
+    await expect(cancel).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(show).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    if (page.viewportSize()!.width > 743) {
+      const contentEdge = await line.locator("td").last().evaluate((cell) =>
+        cell.getBoundingClientRect().right -
+        Number.parseFloat(getComputedStyle(cell).paddingRight)
+      );
+      const buttonEdge = (await cancel.boundingBox())!;
+      expect(
+        Math.abs(buttonEdge.x + buttonEdge.width - contentEdge),
+      ).toBeLessThanOrEqual(1);
+    }
     await still(page, "accounts-signing-in");
     expect(w.cancels).toEqual([]);
     await expect(dialog(page)).toHaveCount(0);

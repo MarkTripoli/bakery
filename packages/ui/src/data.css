@@ -383,6 +383,15 @@
 .ui-data-table button.ui-button--secondary {
   color: var(--ink-strong);
 }
+.ui-data-table button.ui-button--quiet {
+  background: transparent;
+  color: var(--ink-secondary);
+}
+.ui-data-table
+  button.ui-button--quiet:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--muted);
+  color: var(--ink-primary);
+}
 .ui-data-table td .ui-inline--end {
   flex-wrap: nowrap;
 }

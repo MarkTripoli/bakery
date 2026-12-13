@@ -229,12 +229,12 @@ export function MachineAccounts(
       )
       : null;
 
-  const actionCell = (line: AccountLine) => {
+  const actionCell = (line: AccountLine, atEnd = false) => {
     const button = action(line);
     const more = menu(line);
     if (button === null && more === null) return null;
     return (
-      <UI.Inline gap="compact">
+      <UI.Inline gap="compact" variant={atEnd ? "end" : undefined}>
         {button}
         {more}
       </UI.Inline>
@@ -424,7 +424,7 @@ export function MachineAccounts(
                 width: anySigningIn ? "30%" : "16%",
                 align: "end" as const,
                 header: say("machines.accounts.col.action"),
-                cell: actionCell,
+                cell: (line) => actionCell(line, true),
               },
             ]}
           />
