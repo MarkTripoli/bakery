@@ -3,7 +3,6 @@
 .ui-conversation-message,
 .ui-question-card,
 .ui-artifact-comment,
-.ui-model-resolution,
 .ui-task-detail {
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-md);
@@ -16,8 +15,7 @@
 .ui-question-card header,
 .ui-artifact-comment header,
 .ui-task-detail > header,
-.ui-run-timeline__event,
-.ui-model-resolution dl > div {
+.ui-run-timeline__event {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
@@ -29,8 +27,7 @@
 .ui-question-card header > *,
 .ui-artifact-comment header > *,
 .ui-task-detail > header > *,
-.ui-run-timeline__event > *,
-.ui-model-resolution dl > div > * {
+.ui-run-timeline__event > * {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
@@ -56,8 +53,7 @@
 .ui-artifact-comment time,
 .ui-question-card header span,
 .ui-artifact-comment header span,
-.ui-run-timeline time,
-.ui-model-resolution dt {
+.ui-run-timeline time {
   color: var(--ink-secondary);
   font: var(--text-small);
 }
@@ -85,18 +81,10 @@
 .ui-run-timeline--compact .ui-run-timeline__event {
   padding-block: var(--space-2);
 }
-.ui-model-resolution--overridden {
-  border-color: var(--accent);
-}
-.ui-model-resolution--unsupported,
-.ui-model-resolution--unavailable {
-  border-color: var(--status-red);
-}
 .ui-conversation-message__body,
 .ui-artifact-comment__body,
 .ui-question-card__answer,
-.ui-task-detail__layout,
-.ui-model-resolution dl {
+.ui-task-detail__layout {
   margin-block-start: var(--space-3);
   overflow-wrap: anywhere;
 }
@@ -110,9 +98,7 @@
   border-color: var(--border-input);
 }
 .ui-question-card h3,
-.ui-model-resolution h3,
-.ui-task-detail h1,
-.ui-task-inbox h1 {
+.ui-task-detail h1 {
   font: var(--text-title);
   margin: var(--space-0);
 }
@@ -202,27 +188,8 @@
   font-weight: inherit;
 }
 
-.ui-model-resolution dl {
-  display: grid;
-  gap: var(--space-2);
-  margin-bottom: var(--space-0);
-}
-.ui-model-resolution dt,
-.ui-model-resolution dd {
-  margin: var(--space-0);
-}
-.ui-model-resolution dd {
-  text-align: end;
-}
-.ui-model-resolution__status {
-  color: var(--ink-secondary);
-  font: var(--text-small);
-  margin: var(--space-1) var(--space-0) var(--space-0);
-}
-
 /* Task surfaces keep full touch targets for every input and action, including
    fine-pointer desktop use. Descendant shared controls consume this token. */
-.ui-task-inbox,
 .ui-task-detail {
   --target-min: var(--target-coarse);
 }
@@ -241,119 +208,12 @@
    count tabs, 16px filter bar, queue inset 24px; inspector column 320px.
    Inputs and links keep the 44px task-surface target; fine-pointer buttons
    and tabs use Paper's 36px control height. */
-.ui-task-inbox {
-  box-sizing: border-box;
-  color: var(--ink-primary);
-  display: grid;
-  font: var(--text-body);
-  grid-template-columns: minmax(0, 1fr);
-  max-inline-size: 100%;
-  min-inline-size: 0;
-}
-.ui-task-inbox:has(> .ui-task-inbox__inspector) {
-  grid-template-columns: minmax(0, 1fr) var(--layout-inspector);
-}
-.ui-task-inbox__work {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
-}
-.ui-task-inbox__header {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-  padding: var(--space-6) var(--space-task-inset) var(--space-3);
-}
-.ui-task-inbox__header > div:first-child {
-  flex: 1 1 0%;
-  min-inline-size: 0;
-}
-.ui-task-inbox h1 {
-  font: var(--text-heading);
-}
-.ui-task-inbox__description,
-.ui-task-inbox__summary,
-.ui-task-inbox__state {
-  color: var(--ink-secondary);
-  font: var(--text-small);
-  overflow-wrap: anywhere;
-}
-.ui-task-inbox__state {
-  padding: var(--space-4) var(--space-task-inset);
-}
-.ui-task-inbox > .ui-task-inbox__work > .ui-tabs {
-  border-block-end: var(--border-none);
-}
-.ui-task-inbox .ui-tabs__bar {
-  border-block-end: var(--border-default) solid var(--border-hairline);
-  padding-inline: var(--space-task-inset);
-}
-.ui-task-inbox .ui-tabs__list {
-  gap: var(--space-6);
-}
-.ui-task-inbox__more-label {
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  block-size: 1px;
-  inline-size: 1px;
-  overflow: hidden;
-  position: absolute;
-  white-space: nowrap;
-}
-.ui-task-inbox .ui-tabs__tab {
-  font: var(--text-body);
-  min-block-size: auto;
-  min-inline-size: 0;
-  padding: var(--space-2-5);
-}
-.ui-task-inbox .ui-tabs__tab[aria-selected="true"] {
-  font-weight: var(--weight-medium);
-}
-.ui-task-inbox .ui-tabs__panel {
-  padding-block: var(--space-0);
-}
-.ui-task-inbox__filters {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-task-inset);
-}
-.ui-task-inbox__filters .ui-search-field {
-  flex: 0 1 18rem;
-}
 /* An applied search on a phone (Search: term, then Clear): one row, always. The
    button takes the space that is left and the term ends in an ellipsis. */
-.ui-task-inbox__filters > .ui-inline {
-  flex: 0 1 auto;
-  flex-wrap: nowrap;
-  min-inline-size: 0;
-}
-.ui-task-inbox__filters > .ui-inline > .ui-popover,
-.ui-task-inbox__filters > .ui-inline .ui-popover__trigger {
-  max-inline-size: 100%;
-  min-inline-size: 0;
-}
 /* Only the Search button gives way: Clear keeps its whole touch target. */
-.ui-task-inbox__filters > .ui-inline > .ui-icon-button {
-  flex: 0 0 auto;
-  min-inline-size: var(--target-min);
-}
 .ui-popover__trigger--toolbar .ui-data-text {
   color: inherit;
   font: inherit;
-}
-.ui-task-inbox__filters .ui-popover__trigger .ui-icon {
-  flex: 0 0 auto;
-}
-.ui-task-inbox__filters > .ui-popover,
-.ui-task-inbox__filters > .ui-popover .ui-popover__trigger--toolbar,
-.ui-task-inbox__filters > .ui-popover .ui-data-text {
-  max-inline-size: 100%;
-  min-inline-size: 0;
 }
 /* With a search applied, the narrowest phones keep the applications filter as
    its icon alone; its name stays for assistive technology (and its tooltip). */
@@ -368,174 +228,10 @@
     white-space: nowrap;
   }
 }
-.ui-task-inbox__results {
-  padding-inline: var(--space-task-inset);
-}
-.ui-task-inbox__cursor {
-  padding: var(--space-4) var(--space-task-inset);
-}
-.ui-task-inbox__inspector {
-  background: var(--bg-workspace);
-  border-inline-start: var(--border-default) solid var(--border-hairline);
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  padding: var(--space-6) var(--space-5);
-}
-@media (pointer: fine) {
-  .ui-task-inbox__filters .ui-button,
-  .ui-task-inbox__filters .ui-popover__trigger {
-    min-block-size: var(--size-field);
-  }
-}
-.ui-task-inbox--sheet .ui-tabs__bar {
-  /* E8-0 draws the views chevron 24px after the last tab; its 44px target
-     centres the 16px glyph 14px in, so the bar gap gives those 14px back. */
-  gap: var(--space-2-5);
-  padding-inline: var(--space-5);
-}
 /* Phones: the top bar carries the page title (E8-0), so the page heading
    stays in the outline but is not drawn twice. */
-.ui-task-inbox--sheet .ui-task-inbox__header {
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  block-size: 1px;
-  inline-size: 1px;
-  overflow: hidden;
-  padding: var(--space-0);
-  position: absolute;
-  white-space: nowrap;
-}
-.ui-task-inbox--sheet .ui-tabs__tab {
-  padding-block: var(--space-3-5);
-}
-.ui-task-inbox--sheet .ui-task-inbox__filters {
-  flex-wrap: nowrap;
-  padding-inline: var(--space-5);
-}
-.ui-task-inbox--sheet .ui-task-inbox__filters > .ui-popover {
-  flex: 1 1 0;
-}
-.ui-task-inbox--sheet
-  .ui-task-inbox__filters
-  > .ui-popover
-  > .ui-popover__trigger {
-  inline-size: 100%;
-}
-.ui-task-inbox--sheet
-  .ui-task-inbox__filters:has(> .ui-inline > .ui-icon-button)
-  > .ui-popover {
-  flex: 0 0 auto;
-  max-inline-size: 55%;
-}
-.ui-task-inbox--sheet
-  .ui-task-inbox__filters
-  > .ui-inline:has(> .ui-icon-button) {
-  flex: 1 1 0;
-  position: relative;
-}
-.ui-task-inbox--sheet
-  .ui-task-inbox__filters
-  > .ui-inline:has(> .ui-icon-button)
-  > .ui-popover {
-  flex: 1 1 0;
-}
-.ui-task-inbox--sheet
-  .ui-task-inbox__filters
-  > .ui-inline:has(> .ui-icon-button)
-  > .ui-popover
-  > .ui-popover__trigger {
-  inline-size: 100%;
-  justify-content: flex-start;
-  padding-inline-end: var(--target-coarse);
-  text-align: start;
-}
-.ui-task-inbox--sheet .ui-task-inbox__filters > .ui-inline > .ui-icon-button {
-  inset-inline-end: var(--space-0);
-  position: absolute;
-}
-.ui-task-inbox--sheet .ui-task-inbox__results {
-  padding-inline: var(--space-0);
-}
 
 /* Inspector body (5J-0 right column): 20px rhythm between blocks. */
-.ui-task-inspector {
-  color: var(--ink-primary);
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: var(--space-5);
-  min-block-size: 100%;
-}
-.ui-task-inspector__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.ui-task-inspector h2 {
-  font: var(--text-title);
-  margin: var(--space-0);
-}
-.ui-task-inspector__identity,
-.ui-task-inspector__participants {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.ui-task-inspector__reference {
-  flex: 1 1 auto;
-  font: var(--type-data);
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-.ui-task-inspector__participants {
-  border-block-end: var(--border-default) solid var(--border-hairline);
-  padding-block-end: var(--space-4);
-}
-.ui-task-inspector__participants > span:first-child {
-  color: var(--ink-secondary);
-  flex: 1 1 0%;
-  font: var(--text-small);
-}
-.ui-task-inspector__participants .ui-avatar {
-  flex: none;
-  background: var(--bg-panel);
-  color: var(--ink-primary);
-  font: var(--text-small);
-}
-.ui-task-inspector__spacer {
-  flex: 1 1 0%;
-}
-.ui-task-inspector__actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.ui-task-inspector .ui-tabs {
-  border-block-end: var(--border-none);
-}
-.ui-task-inspector .ui-tabs__bar {
-  border-block-end: var(--border-default) solid var(--border-hairline);
-  padding: var(--space-4) var(--space-0) var(--space-3);
-}
-.ui-task-inspector .ui-tabs__list {
-  gap: var(--space-6);
-}
-.ui-task-inspector .ui-tabs__tab {
-  border-block-end: var(--border-none);
-  font: var(--text-body);
-  min-block-size: auto;
-  min-inline-size: 0;
-  padding: var(--space-0);
-}
-.ui-task-inspector .ui-tabs__tab[aria-selected="true"] {
-  color: var(--foreground);
-  font-weight: var(--weight-medium);
-}
-.ui-task-inspector .ui-tabs__panel {
-  padding-block: var(--space-5) var(--space-0);
-}
 
 /* Inline question (5J-0 inspector): title 14/500, hint, choice cards. */
 .ui-question-card--inline {
@@ -1957,46 +1653,6 @@
   font: var(--text-small);
   gap: var(--space-2);
 }
-
-.ui-plan-summary-card {
-  align-items: center;
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  box-sizing: border-box;
-  color: var(--ink-primary);
-  cursor: pointer;
-  display: flex;
-  font: inherit;
-  gap: var(--space-3);
-  inline-size: 100%;
-  padding: var(--space-3);
-  text-align: start;
-}
-.ui-plan-summary-card .ui-icon {
-  color: var(--ink-secondary);
-  stroke-width: var(--icon-stroke-compact);
-}
-.ui-plan-summary-card__text {
-  display: flex;
-  flex: 1 1 0%;
-  flex-direction: column;
-  min-inline-size: 0;
-}
-.ui-plan-summary-card__title {
-  font: var(--text-list);
-}
-.ui-plan-summary-card__meta {
-  color: var(--ink-secondary);
-  font: var(--text-small);
-}
-.ui-plan-summary-card--warning .ui-plan-summary-card__meta {
-  color: var(--status-amber);
-}
-.ui-plan-summary-card:focus-visible {
-  outline: var(--focus-width) solid var(--accent);
-  outline-offset: var(--focus-offset);
-}
 @media (max-width: 743px) {
   .ui-message-composer__hint {
     display: none;
@@ -2083,10 +1739,6 @@
   .ui-message-composer__action .ui-button {
     min-block-size: var(--target-coarse);
   }
-}
-.ui-plan-summary-card__title,
-.ui-plan-summary-card__meta {
-  overflow-wrap: anywhere;
 }
 @media (pointer: coarse) {
   .ui-stage-strip__trailing .ui-switch {
@@ -3020,9 +2672,6 @@ button.ui-activity-line__row:hover {
 }
 
 /* Rows kept on screen while a filter or page change loads. */
-.ui-task-inbox[data-state="loading"] .ui-task-inbox__results {
-  opacity: 0.56;
-}
 
 /* Mentions (design-ux #73): a list hung above the box from its start edge, then
    the people the message will notify, between the field and the toolbar. */

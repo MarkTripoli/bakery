@@ -404,74 +404,10 @@
  * The line is drawn by the connector itself, so the popover that owns the "+"
  * does not have to draw anything.
  */
-.ui-step-connector {
-  align-items: center;
-  block-size: var(--space-10);
-  display: flex;
-  flex: 0 0 var(--space-10);
-  inline-size: 100%;
-  justify-content: center;
-  position: relative;
-}
 /* The line sits at the icon tile's centre, not the diagram column's. */
-.ui-step-connector__line {
-  background: var(--border-hairline);
-  block-size: 100%;
-  inline-size: var(--border-default);
-  inset-block: 0;
-  inset-inline-start: calc(var(--space-4) + var(--size-field) / 2);
-  position: absolute;
-  translate: -50% 0;
-}
-.ui-step-connector__button {
-  align-items: center;
-  background: transparent;
-  border: var(--border-none);
-  cursor: pointer;
-  display: inline-flex;
-  block-size: var(--target-coarse);
-  inline-size: var(--target-coarse);
-  justify-content: center;
-  /* The hit area is centred on the line's x, not on the column, and centred on
-     the line vertically, so the "+" sits at the line's midpoint. */
-  inset-block: 0;
-  inset-inline-start: calc(var(--space-4) + var(--size-field) / 2);
-  position: absolute;
-  translate: -50% 0;
-}
-.ui-step-connector__button > span {
-  align-items: center;
-  /* The page surface behind the circle, so the line passes behind it. */
-  background: var(--bg-workspace);
-  block-size: var(--size-step-connector);
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-circle);
-  box-sizing: border-box;
-  display: inline-flex;
-  inline-size: var(--size-step-connector);
-  justify-content: center;
-}
-.ui-step-connector__button:hover {
-  border-color: var(--border-strong);
-}
-.ui-step-connector__button:focus-visible {
-  outline: var(--border-emphasis) solid var(--accent);
-  outline-offset: var(--space-1);
-}
 /* Read-only ends with the word, plain muted text, sitting on the line with the
    page surface behind it (#67 UX ruling 6935518498 fix 1: it used to be a grey
    block with no line running into it). */
-.ui-step-connector__end {
-  background: var(--bg-workspace);
-  color: var(--ink-secondary);
-  font: var(--text-small-medium);
-  inset-block-start: 50%;
-  inset-inline-start: calc(var(--space-4) + var(--size-field) / 2);
-  padding-block: var(--space-1);
-  padding-inline: var(--space-2);
-  position: absolute;
-  translate: -50% -50%;
-}
 /*
  * The word is the path's TERMINUS, not a label hanging off it: the line stops at
  * the word and nothing is drawn below it (design-ux, PR 479 round 4, comment
@@ -481,12 +417,6 @@
  * carries the rest. The 40px box stays so the cards keep their spacing, but
  * nothing is painted below the word.
  */
-.ui-step-connector[data-ends-path="true"] > .ui-step-connector__line {
-  block-size: calc(50% - var(--space-3) - var(--space-0-5));
-}
-.ui-step-connector[data-ends-path="true"] {
-  margin-block-end: var(--space-0);
-}
 
 [data-ui-region="editor-work-surface"] {
   align-items: flex-start;
@@ -709,16 +639,6 @@
    link's midpoint (the editor's picker popover, which owns the "+" button
    itself). It fills the connector's height so `align-items: center` can put the
    44px hit area on the line's centre. */
-.ui-step-connector__control {
-  align-items: center;
-  block-size: 100%;
-  display: inline-flex;
-  inset-block: 0;
-  inset-inline-start: calc(var(--space-4) + var(--size-field) / 2);
-  justify-content: center;
-  position: absolute;
-  translate: -50% 0;
-}
 /* The popover's trigger draws the circle; the connector draws only the line
    behind it, so the two never fight over the same geometry. */
 [data-has-control] .ui-popover__trigger--plain {
