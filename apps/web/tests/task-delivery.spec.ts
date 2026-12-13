@@ -3698,6 +3698,23 @@ for (const [ending, over, body] of RUN_ENDINGS) {
   }
 }
 
+test("a completed run with no checks or pull request says it finished without one", async ({ page }) => {
+  await mockRun(page, { status: "completed" });
+  await mockDelivery(page, CHECKING);
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-now");
+  await expect(now.getByRole("heading")).toHaveText(
+    "Finished without a pull request",
+  );
+  await expect(now).toContainText(
+    "This workflow writes the changes but does not check them or open a pull request. Look at the changes, or start a new run with Deliver: small change to have them checked and opened as a pull request.",
+  );
+  await expect(page.getByTestId("delivery-section")).not.toContainText(
+    "Checking the changes",
+  );
+  await still(page, "delivery-completed-no-pull-request");
+});
+
 const FIXED_AFTER_REVIEW: Scenario = {
   checks: [{ name: "tests", head: NEW, result: "pending", minute: 3 }],
   review: {
