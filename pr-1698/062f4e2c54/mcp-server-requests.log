@@ -1,0 +1,12 @@
+listening 47698
+2026-12-13T10:53:41.011Z POST /mcp 2025-06-18 [{"jsonrpc":"2.0","id":1,"method":"tools/list"}]
+2026-12-13T10:53:41.321Z POST /mcp 2026-07-28 {"jsonrpc":"2.0","id":"server-discover-probe-1","method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/p
+responseMode: 'json' drops mid-call notifications. subscriptions/listen streams are always served over SSE regardless; other notifications emitted before a result are dropped.
+2026-12-13T10:53:41.378Z POST /mcp 2026-07-28 {"method":"tools/list","jsonrpc":"2.0","id":0,"params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",
+responseMode: 'json' drops mid-call notifications. subscriptions/listen streams are always served over SSE regardless; other notifications emitted before a result are dropped.
+2026-12-13T10:53:42.378Z POST /mcp 2026-07-28 {"jsonrpc":"2.0","id":"listen:0","method":"subscriptions/listen","params":{"_meta":{"io.modelcontextprotocol/protocolVer
+responseMode: 'json' drops mid-call notifications. subscriptions/listen streams are always served over SSE regardless; other notifications emitted before a result are dropped.
+2026-12-13T10:53:44.136Z POST /mcp 2026-07-28 {"method":"tools/call","params":{"name":"whoami","arguments":{},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026
+responseMode: 'json' drops mid-call notifications. subscriptions/listen streams are always served over SSE regardless; other notifications emitted before a result are dropped.
+2026-12-13T10:53:44.384Z POST /mcp 2026-07-28 {"jsonrpc":"2.0","id":"listen:1","method":"subscriptions/listen","params":{"_meta":{"io.modelcontextprotocol/protocolVer
+responseMode: 'json' drops mid-call notifications. subscriptions/listen streams are always served over SSE regardless; other notifications emitted before a result are dropped.
