@@ -40,6 +40,7 @@ import { NowLineOutlet, NowLineProvider } from "../now-line-slot.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useSession } from "../../app/session-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { presetCopy } from "../task-composer-labels.ts";
 import {
   LoadingArea,
   useOffline,
@@ -1193,7 +1194,9 @@ export function TaskConversation(
                       phone={phone}
                       online={online}
                       planSignoff={taskRun?.planSignoff}
-                      workflowName={taskRun?.workflowName}
+                      workflowName={taskRun?.workflowName === undefined
+                        ? undefined
+                        : presetCopy(t, taskRun.workflowName).title}
                       onReview={(ask) => onReviewPlan?.(ask)}
                     />
                   )}
