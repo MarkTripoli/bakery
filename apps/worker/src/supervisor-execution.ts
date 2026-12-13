@@ -27,6 +27,7 @@ import {
   type ActiveAssignment,
   canPublishActiveAssignment,
   errorFault,
+  executorFailureKind,
   isAlreadyTerminal,
   isLeaseLoss,
   isTransientControlPlaneFailure,
@@ -1004,6 +1005,7 @@ export async function executeAssignment(
             code === undefined
               ? "The worker executor failed."
               : `The worker executor failed: ${code}.`,
+            executorFailureKind(error),
           ),
         };
     } finally {
