@@ -1,4 +1,3 @@
-import { before, test } from "node:test";
 import { resolve as resolveName } from "node:dns/promises";
 import { inspect } from "node:util";
 import {
@@ -24,7 +23,6 @@ import childProcess from "node:child_process";
 import dgram from "node:dgram";
 import dns from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
-import { pathToFileURL } from "node:url";
 import { isLocalIpc, netRefusal, permissionState } from "./lane-grants.mjs";
 import { resolveOnPath, spawnRefusal } from "./spawn-allow.mjs";
 
@@ -468,55 +466,6 @@ class Command {
   }
 }
 
-function normalizedTest(a, b, c) {
-  if (typeof a === "object") return a;
-  if (typeof a === "function") return { name: a.name, fn: a };
-  if (typeof b === "function") return { name: a, fn: b };
-  return { ...b, name: a, fn: c };
-}
-
-function context(t) {
-  return {
-    name: t.name,
-    step: async (nameOrDefinition, maybeFn) => {
-      const definition = normalizedTest(nameOrDefinition, maybeFn);
-      await t.test(
-        definition.name,
-        { skip: definition.ignore === true },
-        async () => {
-          await definition.fn(context(t));
-        },
-      );
-      return true;
-    },
-  };
-}
-
-let holdsUntilLoaded = false;
-function holdRunUntilModuleLoads() {
-  if (holdsUntilLoaded || process.argv[1] === undefined) return;
-  holdsUntilLoaded = true;
-  const entry = pathToFileURL(fs.realpathSync(process.argv[1])).href;
-  before(async () => {
-    await import(entry);
-  });
-}
-
-function denoTest(a, b, c) {
-  const definition = normalizedTest(a, b, c);
-  holdRunUntilModuleLoads();
-  test(definition.name, {
-    skip: definition.ignore === true,
-    only: definition.only === true,
-  }, async (t) => {
-    await definition.fn(context(t));
-  });
-}
-denoTest.ignore = (a, b, c) =>
-  denoTest({ ...normalizedTest(a, b, c), ignore: true });
-denoTest.only = (a, b, c) =>
-  denoTest({ ...normalizedTest(a, b, c), only: true });
-
 const env = {
   get: (name) => process.env[name],
   set: (name, value) => {
@@ -530,7 +479,6 @@ const env = {
 };
 
 const Deno = {
-  test: denoTest,
   env,
   args: process.argv.slice(2),
   pid: process.pid,

@@ -19,7 +19,7 @@
     "dispatch": "pnpm --filter @bakery/server dispatch",
     "build": "tsc -p tsconfig.scripts.json && turbo run build",
     "typecheck": "tsc -p tsconfig.scripts.json && pnpm typecheck:tests && turbo run typecheck",
-    "typecheck:tests": "for lane in connected contract e2e helpers integration load native provider r2 rails recovery security; do deno check \"tests/$lane/**/*.ts\" || exit 1; done",
+    "typecheck:tests": "tsc -p tsconfig.tests.json",
     "test:rails": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-tests.ts rails",
     "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-tests.ts unit",
     "test:provider": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-tests.ts provider",

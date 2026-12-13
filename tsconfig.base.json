@@ -58,6 +58,9 @@
       "@bakery/config/desktop-update-feed": [
         "./packages/config/src/desktop-update-feed.ts"
       ],
+      "@bakery/config/process": [
+        "./packages/config/src/process.ts"
+      ],
       "@bakery/integration-sdk": [
         "./packages/integration-sdk/mod.ts"
       ],

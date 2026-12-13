@@ -27,11 +27,12 @@ Under Node 24.23.0, on the slice 1 branch: the browser node --test files
 (browser-gates, browser-workflow, browser-ordering) pass 29 of 29, and the unit
 files that carry the Node pin pass.
 
-## Running the Deno.test files under Node
+## Running the test files under Node
 
-`scripts/node-test/register.mjs` runs the existing `Deno.test` files under
-`node --test` without editing them: a resolve hook reads the import map in
-`deno.json`, and a shim covers the `Deno.*` calls the tests make.
+`scripts/node-test/register.mjs` runs the test files under `node --test`: a
+resolve hook reads the import map in `deno.json`, and a shim covers the `Deno.*`
+calls the tests make. The shim has no `Deno.test`; every file registers with
+`node:test`.
 
 ```
 BAKERY_ROOT=$PWD node --experimental-transform-types --no-warnings \
