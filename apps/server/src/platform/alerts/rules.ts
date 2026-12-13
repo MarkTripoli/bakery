@@ -90,6 +90,7 @@ export type AlertRuleSetting = Readonly<{
 export type HealthSnapshot = Readonly<{
   /** Seconds since the oldest event waiting for delivery was ready; 0 when none. */
   oldestUndeliveredEventSeconds: number;
+  oldestRunAwaitingEngineSeconds: number;
   /** Machines that took work and have been silent, with how long. */
   silentWorkers: readonly Readonly<
     { id: string; name: string; silentSeconds: number }
@@ -156,6 +157,18 @@ export function evaluateRules(
       text: `Events have waited ${
         minutes(snapshot.oldestUndeliveredEventSeconds)
       } for delivery, so a service that delivers them looks down.`,
+    });
+  }
+  if (
+    serviceLimit !== undefined &&
+    snapshot.oldestRunAwaitingEngineSeconds > serviceLimit
+  ) {
+    found.push({
+      rule: "service_down",
+      subject: "workflow-engine",
+      text: `A run has waited ${
+        minutes(snapshot.oldestRunAwaitingEngineSeconds)
+      } for the workflow engine to start it, so the workflow engine looks down.`,
     });
   }
 

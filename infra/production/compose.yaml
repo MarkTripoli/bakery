@@ -58,12 +58,16 @@ services:
     image: inngest/inngest:v1.44.0@sha256:d5365a31f8bf504dc2d54ddd114fcdc1a0413f8b57a450365c095ab6234ad8c2
     restart: unless-stopped
     extra_hosts: ["host.docker.internal:host-gateway"]
+    sysctls:
+      net.ipv4.ip_local_port_range: "10000 65000"
+      net.ipv4.tcp_tw_reuse: "1"
+    volumes: ["./inngest-supervise.sh:/bakery/inngest-supervise.sh:ro"]
     command:
       - sh
       - -eu
       - -c
       - >-
-          exec inngest start --host=0.0.0.0 --port=8288
+          exec bash /bakery/inngest-supervise.sh --host=0.0.0.0 --port=8288
           --postgres-uri="postgres://inngest:$$INNGEST_DB_PASSWORD@postgres:5432/inngest"
           --redis-uri="redis://:$$REDIS_PASSWORD@redis:6379/0"
           --event-key="$$INNGEST_EVENT_KEY" --signing-key="$$INNGEST_SIGNING_KEY"
