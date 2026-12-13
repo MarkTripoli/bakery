@@ -1,4 +1,5 @@
 import { commandOutput } from "../command-output.ts";
+import { processEnvironment } from "../process-environment.ts";
 import { stat } from "node:fs/promises";
 import { isNotFound } from "../fs-errors.ts";
 import { carriedLaneVariables } from "../../../scripts/ci/lane-environment.ts";
@@ -505,7 +506,7 @@ export async function launchPresetWorker(
     environment: {
       // The lane's mise, cache, XDG and git settings: the unit starts inside
       // `env -i`, and without them mise looks for the operator's own.
-      ...carriedLaneVariables(Deno.env.toObject()),
+      ...carriedLaneVariables(processEnvironment()),
       ...options.environment,
       PATH: process.env["PATH"] ?? "/usr/bin:/bin",
       HOME: process.env["HOME"] ?? "/tmp",

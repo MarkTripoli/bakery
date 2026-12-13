@@ -426,5 +426,5 @@ test("every file that brings a compose stack up registers its project name first
     "tests/helpers/durable-core/preset-stack.ts",
     "utf8",
   );
-  assert(unit.includes("...carriedLaneVariables(Deno.env.toObject())"));
+  assert(unit.includes("...carriedLaneVariables(processEnvironment())"));
 });
