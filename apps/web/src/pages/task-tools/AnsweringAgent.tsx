@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "./elsewhere.tsx";
 import type { MessageKey, Translator } from "@bakery/i18n";
 import type { AgentDefaultChoice } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -154,8 +155,9 @@ export function AnsweringAgentForm(
           </UI.Button>
         </>
       )}
-      <RouterLink to={DEFAULT_AGENTS_PATH} variant="sentence">
+      <RouterLink to={DEFAULT_AGENTS_PATH} variant="sentence" {...IN_NEW_TAB}>
         {t("tasks.chat.unconfigured.more")}
+        <OpensInNewTab />
       </RouterLink>
     </UI.Stack>
   );

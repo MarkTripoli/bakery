@@ -20,8 +20,6 @@ export type ComposerProps = Readonly<{
   runPaused?: boolean;
   /** The run waits for another task: the notice says so instead. */
   runBlocked?: boolean;
-  /** Prompt to discuss results after a finished run. */
-  resultsHint: boolean;
   /** The mention field: the textarea's props, the picker, the chips and what the server refused. */
   mentionField: MentionField;
   onIntent: (value: DraftIntent) => void;
@@ -43,7 +41,6 @@ export function Composer(
     runActive,
     runPaused = false,
     runBlocked = false,
-    resultsHint,
     mentionField,
     onIntent,
     onSend,
@@ -110,11 +107,6 @@ export function Composer(
               {t("tasks.conversation.steering.blocked")}
             </UI.InlineNotice>
           )}
-          {resultsHint && (
-            <UI.InlineNotice layout="bar" tone="neutral">
-              {t("tasks.conversation.results.hint")}
-            </UI.InlineNotice>
-          )}
           <div aria-atomic="true" aria-live="polite" role="status">
             {notice && (
               <UI.InlineNotice layout="bar" role="none" tone={notice.tone}>
@@ -133,7 +125,11 @@ export function Composer(
           name="message"
           aria-label={t("tasks.conversation.composer.label")}
           rows={1}
-          placeholder={t("tasks.conversation.composer.placeholder")}
+          placeholder={t(
+            intent === "ask"
+              ? "tasks.conversation.composer.placeholderAsk"
+              : "tasks.conversation.composer.placeholder",
+          )}
           readOnly={locked}
           aria-invalid={tooLong || undefined}
           aria-describedby={tooLong ? `${id}-error` : `${id}-draft`}
@@ -163,17 +159,13 @@ export function Composer(
           ]}
         />
       }
-      // While a run works or is paused, what a message does now replaces the
-      // mode hint: one line, not a banner above the box and a hint inside it.
       hint={runActive && !phone
         ? t(
           runPaused
             ? "tasks.conversation.steering.paused"
             : "tasks.conversation.steering.saved",
         )
-        : intent === "ask"
-        ? t("tasks.conversation.intent.askHint")
-        : t("tasks.conversation.intent.discussHint")}
+        : undefined}
       send={phase === "unknown"
         ? (
           <UI.Button onClick={onRetry} disabled={offline}>
@@ -223,7 +215,6 @@ export function Composer(
           <span id={`${id}-draft`} hidden>
             {t("tasks.conversation.composer.draft")}
           </span>
-          {t("tasks.conversation.composer.shared")}
         </>
       }
     />

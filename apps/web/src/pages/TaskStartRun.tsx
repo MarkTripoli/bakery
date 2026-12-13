@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import type { RunCreate, TaskResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -473,8 +474,10 @@ export function TaskStartRun(
                 <RouterLink
                   params={{ repositoryId: task.repositoryId }}
                   to="/projects/repositories/$repositoryId/rules"
+                  {...IN_NEW_TAB}
                 >
                   {t("tasks.run.rules.open")}
+                  <OpensInNewTab />
                 </RouterLink>
               )}
             </UI.Stack>

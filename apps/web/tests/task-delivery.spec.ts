@@ -1108,8 +1108,9 @@ for (
     const now = page.getByTestId("delivery-section").getByTestId(
       "delivery-now",
     );
-    await expect(page.locator('[data-ui-region="stage-strip"]'))
-      .toContainText("Review · Failed here");
+    await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+      "Review · Failed",
+    );
     await expect(now).toContainText("The review asked for changes");
     await expect(now).toContainText(
       `The review of the built work asked for changes, so it can't merge. ${next}`,

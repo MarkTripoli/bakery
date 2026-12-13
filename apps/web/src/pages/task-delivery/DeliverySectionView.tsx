@@ -3,6 +3,8 @@ import { OutputsNoAccess } from "../../app/no-access.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import * as UI from "@bakery/ui";
+import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
@@ -993,13 +995,9 @@ function ReadyView(
   ].flatMap(({ key, artifactId, label }) =>
     artifactId
       ? [
-        <RouterLink
-          key={key}
-          params={{ taskId, artifactId }}
-          to="/tasks/$taskId/artifacts/$artifactId"
-        >
+        <PanelArtifactLink key={key} taskId={taskId} artifactId={artifactId}>
           {t(label)}
-        </RouterLink>,
+        </PanelArtifactLink>,
       ]
       : []
   );
@@ -1016,6 +1014,7 @@ function ReadyView(
       }}
       to="/projects/repositories/$repositoryId"
       variant={copyAction === "tellAndAllowHosts" ? "button" : "primaryButton"}
+      {...IN_NEW_TAB}
     >
       {t(
         (stillBlocked.length === 0
@@ -1025,6 +1024,7 @@ function ReadyView(
           : "tasks.checks.blockedHost.allow.many") as never,
         { host: stillBlocked[0] ?? "" },
       )}
+      <OpensInNewTab />
     </RouterLink>
   );
   const phoneActions = !phone
@@ -1209,8 +1209,10 @@ function ReadyView(
               <UI.Link
                 key={output.versionId}
                 href={`/files/versions/${output.versionId}`}
+                {...IN_NEW_TAB}
               >
                 {output.name}
+                <OpensInNewTab />
               </UI.Link>
             ))}
           </UI.Stack>

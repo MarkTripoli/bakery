@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { RunArtifactsLink } from "../RunArtifactsLink.tsx";
@@ -150,6 +151,7 @@ export function TargetResult(
           <RouterLink
             params={{ versionId: choice.versionId }}
             to="/files/versions/$versionId"
+            {...IN_NEW_TAB}
           >
             {choice.kind === "savedVersion"
               ? t("tasks.target.savedVersion", {
@@ -157,6 +159,7 @@ export function TargetResult(
                 number: choice.number,
               })
               : t("tasks.target.savedFile", { name: choice.name })}
+            <OpensInNewTab />
           </RouterLink>
         </UI.Text>
       </div>

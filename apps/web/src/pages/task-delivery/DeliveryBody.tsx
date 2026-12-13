@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { ReferenceLink } from "../../app/ReferenceLink.tsx";
 import { formatDate, formatList, type MessageKey } from "@bakery/i18n";
@@ -194,8 +195,10 @@ function Attention(
         <UI.Link
           href={`/files/versions/${item.evidenceVersionId}`}
           variant="sentence"
+          {...IN_NEW_TAB}
         >
           {t("tasks.delivery.check.openOutput")}
+          <OpensInNewTab />
         </UI.Link>
       );
   return (
@@ -548,13 +551,15 @@ function ChecksTable(
   const exit = (row: CheckRow) =>
     row.exitCode === null ? "" : String(row.exitCode);
   const link = (row: CheckRow) =>
-    row.evidenceVersionId === null
-      ? null
-      : (
-        <UI.Link href={`/files/versions/${row.evidenceVersionId}`}>
-          {t("tasks.delivery.check.openOutput")}
-        </UI.Link>
-      );
+    row.evidenceVersionId === null ? null : (
+      <UI.Link
+        href={`/files/versions/${row.evidenceVersionId}`}
+        {...IN_NEW_TAB}
+      >
+        {t("tasks.delivery.check.openOutput")}
+        <OpensInNewTab />
+      </UI.Link>
+    );
   return (
     <Rows
       caption={caption}

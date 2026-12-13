@@ -209,7 +209,7 @@ test(
     // Participants come from the transcript authors and the API projection.
     for (const page of [a, b]) {
       const people = page.locator('[data-ui-region="participants"]');
-      await expect(people).toContainText("Participants (2)");
+      await expect(people.getByRole("listitem")).toHaveCount(2);
       await expect(people).toContainText(teammateName);
       await expect(people).toContainText(adminName);
       await expect(people.getByRole("img", { name: teammateName }))

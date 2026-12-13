@@ -871,7 +871,9 @@ test("the task detail links to the plan only when one exists", async ({ page }) 
   await page.mouse.move(700, 700);
   await shot(page, "task-conversation-split-link");
   await link.click();
-  await expect(page).toHaveURL(`/tasks/${taskId}/coordination`, loaded);
+  await expect(page.getByRole("dialog", { name: "View the split" }))
+    .toBeVisible(loaded);
+  await expect(page).toHaveURL(`/tasks/${taskId}`);
   await expect(laneRow(page, "api")).toBeVisible(loaded);
 });
 

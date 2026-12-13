@@ -15,8 +15,8 @@ export type TaskDetailProps =
     /**
      * `session` is the Paper HU-0 two-column task session: transcript column
      * plus a bordered side pane. `document` keeps the stacked detail layout.
-     * `conversation` is the Paper p-18-0 shared conversation: title and
-     * subtitle, a stage strip, a scrolling transcript and a pinned composer.
+     * `conversation` is the task conversation: one header line, a centred
+     * scrolling column and a pinned composer under it.
      */
     layout?: "document" | "session" | "conversation";
     headingSummary?: {
@@ -33,8 +33,10 @@ export type TaskDetailProps =
     /** Conversation layout, phone: back control before the title. */
     leading?: ReactNode;
     trailing?: ReactNode;
-    /** Conversation layout: stage strip under the title block. */
+    /** Conversation layout: notices under the title block. */
     stages?: ReactNode;
+    /** Conversation layout: the status pill beside the title. */
+    status?: ReactNode;
     /** Conversation layout: one muted line under the title. */
     subtitle?: ReactNode;
     state?: "loading" | "ready" | "reconnecting" | "error" | "forbidden";
@@ -57,6 +59,7 @@ export function TaskDetail(
     presence,
     stages,
     state = "ready",
+    status,
     subtitle,
     title,
     trailing,
@@ -87,16 +90,29 @@ export function TaskDetail(
                 ? <div className="ui-task-detail__leading">{leading}</div>
                 : null}
               <div className="ui-task-detail__titles">
-                <h1>{title}</h1>
-                {subtitle
-                  ? <p className="ui-task-detail__subtitle">{subtitle}</p>
+                <div className="ui-task-detail__title-row">
+                  <h1>{title}</h1>
+                  {status
+                    ? <div className="ui-task-detail__status">{status}</div>
+                    : null}
+                </div>
+                {subtitle || meta
+                  ? (
+                    <div className="ui-task-detail__context">
+                      {subtitle
+                        ? <p className="ui-task-detail__subtitle">{subtitle}</p>
+                        : null}
+                      {meta
+                        ? <div className="ui-task-detail__linked">{meta}</div>
+                        : null}
+                    </div>
+                  )
                   : null}
               </div>
               {trailing
                 ? <div className="ui-task-detail__trailing">{trailing}</div>
                 : null}
             </header>
-            {meta ? <div className="ui-task-detail__linked">{meta}</div> : null}
             {stages
               ? <div className="ui-task-detail__stages">{stages}</div>
               : null}

@@ -1,49 +1,15 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import {
-  type Person,
-  type StageEnding,
-  type StageHold,
-  type StageId,
-  type StageWait,
-} from "./model.ts";
+import { type StageHold, type StageId, type StageWait } from "./model.ts";
 
 export type StageStripProps = Readonly<{
   stages: readonly StageId[];
   current: StageId | null;
-  ending?: StageEnding;
   stopped?: boolean;
   hold?: StageHold;
   wait: (stage: StageId) => StageWait;
   compact?: boolean;
-  people?: readonly Person[];
-  planning?: PlanningOnlyControl;
 }>;
-
-export type PlanningOnlyControl = Readonly<{
-  on: boolean;
-  disabled: boolean;
-  failed: boolean;
-  runCurrent: boolean;
-  onChange: (value: boolean) => void;
-}>;
-
-export function planningOnlyHintKey(on: boolean, runCurrent: boolean) {
-  if (on) {
-    return runCurrent
-      ? "tasks.conversation.stage.planningOnlyHint.onRunning"
-      : "tasks.conversation.stage.planningOnlyHint.on";
-  }
-  return runCurrent
-    ? "tasks.conversation.stage.planningOnlyHint.offRunning"
-    : "tasks.conversation.stage.planningOnlyHint.off";
-}
-
-const SUMMARY_VARIANT = {
-  danger: "error",
-  muted: "caption",
-  warning: "warning",
-} as const;
 
 const WAIT_KEY = {
   human_approval: "waitsApproval",
@@ -58,30 +24,12 @@ const HOLD_KEY = {
 } as const;
 
 export function StageStrip(
-  {
-    compact = false,
-    people = [],
-    stages,
-    current,
-    ending,
-    stopped = false,
-    hold,
-    wait,
-    planning,
-  }: StageStripProps,
+  { compact = false, stages, current, stopped = false, hold, wait }:
+    StageStripProps,
 ) {
   const { translate: t } = useI18n();
-  const ended = ending === undefined
-    ? undefined
-    : t(`tasks.conversation.stage.ending.${ending}`);
-  const held = ending === undefined && !stopped ? hold : undefined;
-  const tone = ending === "failed"
-    ? "danger" as const
-    : ending !== undefined
-    ? "muted" as const
-    : held !== undefined
-    ? "warning" as const
-    : undefined;
+  const held = stopped ? undefined : hold;
+  const tone = held === undefined ? undefined : "warning" as const;
   const detail = (stage: StageId) =>
     held !== undefined && stage === current
       ? t(`tasks.conversation.stage.${HOLD_KEY[held]}`)
@@ -92,32 +40,15 @@ export function StageStrip(
         variant={compact ? "compact" : "cards"}
         summary={compact
           ? (
-            <>
-              <UI.Text variant={tone ? SUMMARY_VARIANT[tone] : "captionInk"}>
-                {stopped
-                  ? t("tasks.conversation.stage.stopped")
-                  : current === null
-                  ? t("tasks.conversation.stage.allDone")
-                  : `${t(`tasks.conversation.stage.${current}`)} · ${
-                    ended ?? detail(current)
-                  }`}
-              </UI.Text>
-              <UI.Text variant="caption">
-                {t("tasks.conversation.participants.heading", {
-                  count: String(people.length),
-                })}
-              </UI.Text>
-              <UI.Inline gap="compact">
-                {people.map((person) => (
-                  <UI.Avatar
-                    key={person.id}
-                    alt={person.name}
-                    size="small"
-                    data-you={person.you ? "true" : undefined}
-                  />
-                ))}
-              </UI.Inline>
-            </>
+            <UI.Text variant={tone ? "warning" : "captionInk"}>
+              {stopped
+                ? t("tasks.conversation.stage.stopped")
+                : current === null
+                ? t("tasks.conversation.stage.allDone")
+                : `${t(`tasks.conversation.stage.${current}`)} · ${
+                  detail(current)
+                }`}
+            </UI.Text>
           )
           : undefined}
         label={t("tasks.conversation.stage.label")}
@@ -132,39 +63,13 @@ export function StageStrip(
               ? current === null && !stopped
                 ? t("tasks.conversation.stage.titleDone", { number, name })
                 : t("tasks.conversation.stage.title", { number, name })
-              : ended === undefined
-              ? t("tasks.conversation.stage.titleCurrent", { number, name })
-              : t("tasks.conversation.stage.titleEnded", {
-                number,
-                name,
-                ending: ended,
-              }),
+              : t("tasks.conversation.stage.titleCurrent", { number, name }),
             tone: stage === current ? tone : undefined,
             detail: detail(stage),
             current: stage === current,
           };
         })}
-        trailing={compact || !planning ? undefined : (
-          <UI.Switch
-            aria-describedby="stage-planning-only-hint"
-            checked={planning.on}
-            disabled={planning.disabled}
-            onChange={(event) => planning.onChange(event.currentTarget.checked)}
-          >
-            {t("tasks.conversation.stage.planningOnly")}
-          </UI.Switch>
-        )}
       />
-      {!compact && planning && (
-        <UI.Text id="stage-planning-only-hint" variant="hint">
-          {t(planningOnlyHintKey(planning.on, planning.runCurrent))}
-        </UI.Text>
-      )}
-      {planning?.failed && (
-        <UI.InlineNotice tone="warning">
-          {t("tasks.conversation.stage.planningOnlyFailed")}
-        </UI.InlineNotice>
-      )}
     </UI.Stack>
   );
 }

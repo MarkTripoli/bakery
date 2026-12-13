@@ -64,7 +64,8 @@ type CancelPhase =
  * action. Every value is read from the server; events only trigger re-reads.
  */
 export function TaskCoordinationPage(
-  { provenance = true, references, taskId }: {
+  { embedded = false, provenance = true, references, taskId }: {
+    embedded?: boolean;
     /**
      * Show plan origin and digest. Always on in the app; a design fixture of
      * Paper frames that do not draw them turns it off.
@@ -464,10 +465,21 @@ export function TaskCoordinationPage(
         )}
       </>
     );
+  const cancelAction = plan && cancelable(plan) && phase === "idle"
+    ? (
+      <UI.Button
+        variant="destructive-outline"
+        disabled={!online}
+        onClick={() => setPhase("confirming")}
+      >
+        {t("tasks.coordination.cancel.action")}
+      </UI.Button>
+    )
+    : null;
   return (
     <>
-      <ShellFlushMain inset="pageWide" phoneHeader="page" />
-      {!phone && (
+      {!embedded && <ShellFlushMain inset="pageWide" phoneHeader="page" />}
+      {!embedded && !phone && (
         <ShellSlot name="breadcrumbs">
           <UI.Breadcrumbs
             items={[
@@ -484,19 +496,14 @@ export function TaskCoordinationPage(
           />
         </ShellSlot>
       )}
-      {!phone && plan && cancelable(plan) && phase === "idle" && (
-        <ShellSlot name="actions">
-          <UI.Button
-            variant="destructive-outline"
-            disabled={!online}
-            onClick={() => setPhase("confirming")}
-          >
-            {t("tasks.coordination.cancel.action")}
-          </UI.Button>
-        </ShellSlot>
+      {!embedded && !phone && cancelAction && (
+        <ShellSlot name="actions">{cancelAction}</ShellSlot>
       )}
       <div data-ui-region="task-coordination">
-        {phone && (
+        {embedded && cancelAction && (
+          <UI.Inline variant="end">{cancelAction}</UI.Inline>
+        )}
+        {!embedded && phone && (
           <UI.TopBar
             variant="compact"
             leading={

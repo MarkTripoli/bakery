@@ -1,5 +1,6 @@
 import { useState } from "react";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { formatDate } from "@bakery/i18n";
 import type { StepGivenResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -51,8 +52,10 @@ export function GivenFolderRow({ folder }: { readonly folder: GivenFolder }) {
             <UI.Link
               variant="sentence"
               href={`/files/versions/${file.versionId}`}
+              {...IN_NEW_TAB}
             >
               {file.path}
+              <OpensInNewTab />
             </UI.Link>
             <UI.Text variant="caption">{detail(file)}</UI.Text>
           </UI.Stack>

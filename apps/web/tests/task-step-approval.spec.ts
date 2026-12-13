@@ -459,8 +459,8 @@ test("a Deliver plan sign-off is named for the plan, never for its step key (#42
       );
     },
   });
-  await expect(page.locator('[data-ui-region="stage-strip"]'))
-    .toContainText(/Plan · (Current stage|Automatic)/);
+  await expect(page.locator('[data-ui-region="task-status"]'))
+    .toContainText(/^Plan · /);
   await expect(
     page.getByText("The plan needs your approval before Bakery builds."),
   ).toBeVisible();
@@ -784,9 +784,9 @@ test("a sign-off nobody answered reads Stopped, says why and offers a new run (#
     .toHaveCount(0);
   await expect(page.getByText("Approve the plan", { exact: true }).first())
     .toBeVisible();
-  const strip = page.locator('[data-ui-region="stage-strip"]');
-  await expect(strip).toContainText("Plan · Stopped here");
-  await expect(strip).not.toContainText("Current stage");
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Plan · Stopped",
+  );
   await expect(page.getByRole("status", { name: "Run updates" }))
     .toContainText("Current run: Stopped");
   const heading = page.locator("#task-run-heading").locator("..");
@@ -827,8 +827,9 @@ test("a run canceled by hand at its sign-off asks nothing more (#429)", async ({
   });
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeVisible();
-  await expect(page.locator('[data-ui-region="stage-strip"]'))
-    .not.toContainText("Current stage");
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Plan · Canceled",
+  );
   await expect(page.getByText("Waiting for you")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^(Review|Approve)\b/ }))
     .toHaveCount(0);

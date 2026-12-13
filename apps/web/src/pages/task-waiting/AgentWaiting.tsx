@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
 import { effectiveAccessQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
@@ -30,7 +30,6 @@ export function AgentWaiting(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const cache = useQueryClient();
-  const navigate = useNavigate();
   const { translate: t, locale } = useI18n();
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
@@ -132,28 +131,16 @@ export function AgentWaiting(
       key={machine.workerHostId}
       variant="sentence"
       href={`/machines/${machine.workerHostId}`}
-      onClick={(event) => {
-        event.preventDefault();
-        void navigate({
-          to: "/machines/$machineId",
-          params: { machineId: machine.workerHostId },
-          search: {},
-        });
-      }}
+      {...IN_NEW_TAB}
     >
       {machine.name}
+      <OpensInNewTab />
     </UI.Link>
   );
   const openMachines = (label: string) => (
-    <UI.Link
-      variant="sentence"
-      href="/machines"
-      onClick={(event) => {
-        event.preventDefault();
-        void navigate({ to: "/machines" });
-      }}
-    >
+    <UI.Link variant="sentence" href="/machines" {...IN_NEW_TAB}>
       {label}
+      <OpensInNewTab />
     </UI.Link>
   );
 

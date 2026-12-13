@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import type { WorkflowDefinitionProposalResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -67,8 +68,10 @@ export function ProposalManagedTarget(
           <RouterLink
             to="/library/workflows/$workflowId"
             params={{ workflowId: copyId }}
+            {...IN_NEW_TAB}
           >
             {t("tasks.conversation.proposal.locked.openCopy")}
+            <OpensInNewTab />
           </RouterLink>
         </UI.Stack>
       </UI.InlineNotice>

@@ -9,16 +9,21 @@ import {
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { downloadPatch, type TaskPatch } from "./useTaskPatch.ts";
+import {
+  type PlanningOnlyControl,
+  PlanningOnlySwitch,
+} from "../task-conversation/PlanningOnly.tsx";
 
 type Notice = "idCopied" | "linkCopied" | "copyFailed" | "stopFailed" | null;
 
 export function TaskMenu(
-  { coordinationHref, patch, reference, runId, taskId }: Readonly<{
+  { onCoordination, patch, planning, reference, runId, taskId }: Readonly<{
     taskId: string;
     reference: string;
     runId: string | null;
     patch: TaskPatch;
-    coordinationHref: string | null;
+    onCoordination: (() => void) | null;
+    planning?: PlanningOnlyControl;
   }>,
 ) {
   const { translate: t } = useI18n();
@@ -79,10 +84,9 @@ export function TaskMenu(
       label: t("tasks.menu.downloadPatch"),
       disabled: patch.state !== "ready",
     },
-    ...(coordinationHref === null ? [] : [{
+    ...(onCoordination === null ? [] : [{
       id: "coordination",
       label: t("tasks.conversation.coordination.link"),
-      href: coordinationHref,
     }]),
     ...(canStop ? [{ id: "stop", label: t("tasks.menu.stop") }] : []),
   ];
@@ -93,6 +97,7 @@ export function TaskMenu(
       void copy(globalThis.location.href, "linkCopied");
     } else if (id === "patch" && patch.state === "ready") downloadPatch(patch);
     else if (id === "stop") setConfirmStop(true);
+    else if (id === "coordination") onCoordination?.();
   };
   return (
     <>
@@ -109,11 +114,14 @@ export function TaskMenu(
         variant="interactive"
         data-ui-region="task-menu"
       >
-        <UI.Menu
-          aria-label={t("tasks.menu.label")}
-          items={items}
-          onSelect={select}
-        />
+        <UI.Stack gap="standard">
+          <UI.Menu
+            aria-label={t("tasks.menu.label")}
+            items={items}
+            onSelect={select}
+          />
+          {planning && <PlanningOnlySwitch control={planning} />}
+        </UI.Stack>
       </UI.Popover>
       <UI.VisuallyHidden aria-live="polite" as="div" role="status">
         {notice === "idCopied" || notice === "linkCopied"

@@ -7,8 +7,8 @@ import {
   useState,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import { timeStopParts } from "@bakery/contracts/review-evidence";
 import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
@@ -246,7 +246,6 @@ function PlacementNotice(
   { reason }: { readonly reason: "no_machine_online" | "no_permitted_account" },
 ) {
   const { translate: t } = useI18n();
-  const navigate = useNavigate();
   const message = reason === "no_permitted_account"
     ? t("tasks.run.placement.noPermittedAccount", { machines: LINK_SLOT })
     : t("tasks.run.placement.noMachineOnline", { machines: LINK_SLOT });
@@ -254,15 +253,9 @@ function PlacementNotice(
     <UI.Text>
       {withLink(
         message,
-        <UI.Link
-          variant="sentence"
-          href="/machines"
-          onClick={(event) => {
-            event.preventDefault();
-            void navigate({ to: "/machines" });
-          }}
-        >
+        <UI.Link variant="sentence" href="/machines" {...IN_NEW_TAB}>
           {t("shell.navigation.machines")}
+          <OpensInNewTab />
         </UI.Link>,
       )}
     </UI.Text>
@@ -355,7 +348,6 @@ export function TaskRunSection(
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
-  const navigate = useNavigate();
   const { translate: t, locale, timeZone } = useI18n();
   const online = useConnectivity() === "online";
   const guest = useGuestRole();
@@ -1744,7 +1736,11 @@ export function TaskRunSection(
             onCardNamesNextStep={reportCardStep}
             onMoreTriesOffered={reportMoreTries}
             onOpenRules={() =>
-              void navigate({ to: "/settings/organization/repository-rules" })}
+              void globalThis.open(
+                "/settings/organization/repository-rules",
+                "_blank",
+                "noopener",
+              )}
           />
         )
         : null}

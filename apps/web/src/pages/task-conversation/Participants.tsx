@@ -27,6 +27,7 @@ export function Participants({ people }: ParticipantsProps) {
             gap="compact"
             key={person.id}
             role="listitem"
+            title={name}
             data-participant-id={person.id}
           >
             <UI.Avatar
@@ -34,7 +35,7 @@ export function Participants({ people }: ParticipantsProps) {
               size="small"
               data-you={person.you ? "true" : undefined}
             />
-            <UI.Text variant="caption">{name}</UI.Text>
+            <UI.VisuallyHidden>{name}</UI.VisuallyHidden>
           </UI.Inline>
         );
       })}

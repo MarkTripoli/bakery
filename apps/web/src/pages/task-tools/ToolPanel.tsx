@@ -108,30 +108,17 @@ export function ToolButtons(
       {TASK_TOOLS.map((id) => {
         const label = t(`tasks.tools.${id}.label`);
         const toggle = () => onTool(tool === id ? null : id);
-        return viewport === "tablet"
-          ? (
-            <UI.IconButton
-              key={id}
-              label={label}
-              title={t(`tasks.tools.${id}.hint`)}
-              aria-pressed={tool === id}
-              onClick={toggle}
-            >
-              <UI.IconGlyph name={TASK_TOOL_GLYPH[id]} />
-            </UI.IconButton>
-          )
-          : (
-            <UI.Button
-              key={id}
-              variant={viewport === "phone" ? "outline" : "quiet"}
-              title={t(`tasks.tools.${id}.hint`)}
-              aria-pressed={tool === id}
-              onClick={toggle}
-            >
-              <UI.IconGlyph name={TASK_TOOL_GLYPH[id]} />
-              {label}
-            </UI.Button>
-          );
+        return (
+          <UI.IconButton
+            key={id}
+            label={label}
+            title={t(`tasks.tools.${id}.hint`)}
+            aria-pressed={tool === id}
+            onClick={toggle}
+          >
+            <UI.IconGlyph name={TASK_TOOL_GLYPH[id]} />
+          </UI.IconButton>
+        );
       })}
     </UI.Inline>
   );

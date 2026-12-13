@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
 import { formatDate, type MessageKey } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
 import type { RunRequestResponse } from "../../api/client.ts";
@@ -18,7 +19,6 @@ import {
 } from "../../api/query.ts";
 import { failureStatus } from "../../app/async-state.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
-import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import { actionOf, stepWords, visibleRequests } from "./model.ts";
@@ -245,13 +245,13 @@ function ReviewLink(
   }
   return (
     <UI.Stack gap="tight">
-      <RouterLink
-        to="/tasks/$taskId/artifacts/$artifactId"
-        params={{ taskId, artifactId: ids[at] }}
-        search={{ version: versionId }}
+      <PanelArtifactLink
+        taskId={taskId}
+        artifactId={ids[at]}
+        versionId={versionId}
       >
         {copy("openDocument")}
-      </RouterLink>
+      </PanelArtifactLink>
       <UI.Text variant="hint">{copy("commentAnswers")}</UI.Text>
     </UI.Stack>
   );

@@ -429,8 +429,9 @@ test("a queued run says why it waits and what to do", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText("Waiting", { exact: true })).toBeVisible();
   await still(page, "run-wait-no-sign-in");
-  await page.getByRole("button", { name: "Sign in on a machine" }).click();
-  await expect(page).toHaveURL(/\/machines$/);
+  const signIn = page.getByRole("link", { name: "Sign in on a machine" });
+  await expect(signIn).toHaveAttribute("href", "/machines");
+  await expect(signIn).toHaveAttribute("target", "_blank");
 
   placementReason = "no_machine_online";
   await page.goto(`/tasks/${id}`);
@@ -438,7 +439,7 @@ test("a queued run says why it waits and what to do", async ({ page }) => {
     page.getByText("No machine that can run this task's agent is online."),
   ).toBeVisible();
   await still(page, "run-wait-no-machine");
-  await expect(page.getByRole("button", { name: "Open Machines" }))
+  await expect(page.getByRole("link", { name: "Open Machines" }))
     .toBeVisible();
 
   placementReason = undefined;
@@ -1453,13 +1454,9 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
     stage: "plan",
   });
   await page.goto(`/tasks/${id}`);
-  const strip = page.locator('[data-ui-region="stage-strip"]');
-  await expect(strip).toContainText("Plan · Stopped here");
-  await expect(strip).not.toContainText("Current stage");
-  await expect(strip.locator('[data-stage="plan"]')).toHaveAttribute(
-    "data-tone",
-    "muted",
-  );
+  const status = page.locator('[data-ui-region="task-status"]');
+  await expect(status).toHaveText("Plan · Stopped");
+  await expect(status).toHaveAttribute("data-status", "stopped");
   const notice = page.locator('[data-ui-region="run-stopped"]');
   await expect(notice).toHaveText(reason);
   await expect(page.getByText("Run stopped", { exact: true })).toHaveCount(0);
@@ -1550,9 +1547,9 @@ test("a run stopped because a phase did not finish building says so and names th
       hasText: "Stopped the run",
     }),
   ).toContainText("Check every phase was built");
-  await expect(
-    page.locator('[data-ui-region="stage-strip"]'),
-  ).toContainText("Implement · Stopped here");
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Implement · Stopped",
+  );
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeEnabled();
   await still(page, "phase-failed-stop");
@@ -1628,13 +1625,13 @@ test("a step that ran past its time limit says so, and its row keeps only its ba
 });
 
 for (
-  const [status, stage, words, tone] of [
-    ["failed", "implement", "Implement · Failed here", "danger"],
-    ["canceled", "implement", "Implement · Canceled here", "muted"],
-    ["needs_human", "review", "Review · Stopped here", "muted"],
+  const [status, stage, words, word] of [
+    ["failed", "implement", "Implement · Failed", "failed"],
+    ["canceled", "implement", "Implement · Canceled", "canceled"],
+    ["needs_human", "review", "Review · Stopped", "stopped"],
   ] as const
 ) {
-  test(`a ${status} run's stage strip says how it ended where it ended (#429)`, async ({ page }) => {
+  test(`a ${status} run's status says how it ended where it ended (#429)`, async ({ page }) => {
     await mockSession(page, {
       runStatus: status,
       finishedAt: "2026-01-01T00:01:00.000Z",
@@ -1642,27 +1639,13 @@ for (
       stage,
     });
     await page.goto(`/tasks/${id}`);
-    const strip = page.locator('[data-ui-region="stage-strip"]');
-    await expect(strip).toContainText(words);
-    await expect(strip).not.toContainText("Current stage");
-    const ended = strip.locator(`[data-stage="${stage}"]`);
-    await expect(ended).toHaveAttribute("data-tone", tone);
-    const ink = await ended.evaluate((element, token) => {
-      const probe = element.appendChild(document.createElement("span"));
-      probe.style.color = `var(${token})`;
-      const color = getComputedStyle(probe).color;
-      probe.remove();
-      return color;
-    }, tone === "danger" ? "--status-red" : "--ink-secondary");
-    await expect(ended.locator(".ui-stage-strip__title")).toHaveCSS(
-      "color",
-      ink,
-    );
-    await expect(strip.getByText(words)).toHaveCSS("color", ink);
+    const line = page.locator('[data-ui-region="task-status"]');
+    await expect(line).toHaveText(words);
+    await expect(line).toHaveAttribute("data-status", word);
   });
 }
 
-test("a stopped task's failed run reads Stopped on the stage strip (#429)", async ({ page }) => {
+test("a stopped task's failed run reads Stopped in the status (#429)", async ({ page }) => {
   await mockSession(page, {
     runStatus: "failed",
     finishedAt: "2026-01-01T00:01:00.000Z",
@@ -1677,8 +1660,9 @@ test("a stopped task's failed run reads Stopped on the stage strip (#429)", asyn
       }),
   );
   await page.goto(`/tasks/${id}`);
-  await expect(page.locator('[data-ui-region="stage-strip"]'))
-    .toContainText("Plan · Stopped here");
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Plan · Stopped",
+  );
 });
 
 test("a phase review's row says its round and time, and every reviewer's row says it was reviewed fresh (#429)", async ({ page, isMobile }) => {
@@ -3555,9 +3539,9 @@ test(
     await files.list.scrollIntoViewIfNeeded();
     await still(page, "task-attached-files");
     await files.list.getByRole("link", { name: "interviews.pdf" }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/tasks/${id}/artifacts/${large.artifact.id}$`),
-    );
+    await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+    await expect(page.locator('[data-ui-region^="tool-artifacts"]').first())
+      .toBeVisible();
   },
 );
 

@@ -80,6 +80,7 @@ import {
   stageWait,
   videoStage,
 } from "./model.ts";
+import { StageStrip } from "./StageStrip.tsx";
 import {
   type PlanDecision,
   type PlanPhase,
@@ -96,7 +97,12 @@ import { RequestsForYou } from "../task-requests/RequestsForYou.tsx";
 import { rereadRequests } from "../task-requests/reread.ts";
 
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
-import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
+import {
+  statusShowsStage,
+  taskStatusBadge,
+  taskStatusOf,
+} from "./task-status.ts";
+import { TaskCoordinationPage } from "../task-coordination/TaskCoordinationPage.tsx";
 import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
 import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
@@ -492,9 +498,18 @@ export function TaskConversation(
     setTool("changes");
   }, []);
   const [artifactAt, setArtifactAt] = useState<string | null>(null);
-  const openArtifact = useCallback((artifactId: string) => {
+  const [artifactVersion, setArtifactVersion] = useState<string | null>(null);
+  const openArtifact = useCallback(
+    (artifactId: string, versionId?: string) => {
+      setArtifactAt(artifactId);
+      setArtifactVersion(versionId ?? null);
+      setTool("artifacts");
+    },
+    [],
+  );
+  const showArtifact = useCallback((artifactId: string | null) => {
     setArtifactAt(artifactId);
-    setTool("artifacts");
+    setArtifactVersion(null);
   }, []);
   const [wantedQuestion, setWantedQuestion] = useState<string | null>(null);
   useEffect(() => {
@@ -567,7 +582,6 @@ export function TaskConversation(
   const runStatus = taskRun?.status;
   const recutStopped = stoppedAtRecutLimit(videoRead.data, runStatus);
   const videoUnreadable = mediaUnreadable(videoRead);
-  const video = videoRead.data !== undefined || videoUnreadable;
   const stagesUnknown = content && enabled && task.currentRunId !== null &&
     (videoRead.isPending || videoUnreadable);
   const stage = videoRead.data !== undefined
@@ -610,6 +624,37 @@ export function TaskConversation(
       ? task.status !== "completed" && task.status !== "failed" &&
         task.status !== "canceled"
       : !runEnded);
+  const hold = stageHold(task, questions.data?.items ?? [], Date.now());
+  const ending = content ? undefined : stageEnding(taskRun, task.stopped);
+  const statusWord = taskStatusOf({
+    status: task.status,
+    stopped: task.stopped || recutStopped,
+    ending,
+    hold,
+    runStatus,
+    runActive,
+    runPaused,
+    runBlocked,
+  });
+  const statusText = statusWord === "needsYou" && hold !== undefined
+    ? t(
+      hold === "approval"
+        ? "tasks.conversation.stage.waitingApproval"
+        : "tasks.conversation.stage.waitingAnswer",
+    )
+    : t(`tasks.conversation.status.${statusWord}`);
+  const statusLabel = !content &&
+      (statusShowsStage(statusWord) || ending !== undefined) &&
+      stage !== null
+    ? t("tasks.conversation.status.withStage", {
+      stage: t(`tasks.conversation.stage.${stage}`),
+      status: statusText,
+    })
+    : statusText;
+  const [coordinationFor, setCoordinationFor] = useState<string | null>(null);
+  const coordinationOpen = coordinationFor === task.id;
+  const setCoordinationOpen = (open: boolean) =>
+    setCoordinationFor(open ? task.id : null);
   const planAutoOpen = planKey > 0 || runActive || planOpen ||
     planNeedsAttention;
   const [planLatched, setPlanLatched] = useState(false);
@@ -848,7 +893,8 @@ export function TaskConversation(
                   <TaskArtifactsTool
                     taskId={task.id}
                     openId={artifactAt}
-                    onOpen={setArtifactAt}
+                    openVersion={artifactVersion}
+                    onOpen={showArtifact}
                   />
                 )
                 : id === "chat"
@@ -880,6 +926,20 @@ export function TaskConversation(
                   />
                 )}
           />
+          {coordinationLink && (
+            <UI.Sheet
+              open={coordinationOpen}
+              onOpenChange={setCoordinationOpen}
+              title={t("tasks.conversation.coordination.link")}
+              dismissLabel={t("tasks.tools.close")}
+              variant="side"
+              data-ui-region="coordination-sheet"
+            >
+              {coordinationOpen && (
+                <TaskCoordinationPage taskId={task.id} embedded />
+              )}
+            </UI.Sheet>
+          )}
           <UI.TaskDetail
             layout="conversation"
             variant={phone ? "sheet" : "rail"}
@@ -901,23 +961,39 @@ export function TaskConversation(
               )
               : undefined}
             state={state}
+            status={
+              <UI.StatusBadge
+                status={taskStatusBadge(statusWord)}
+                data-ui-region="task-status"
+                data-status={statusWord}
+              >
+                {statusLabel}
+              </UI.StatusBadge>
+            }
             trailing={
               <UI.Inline gap="compact">
+                {phone ? null : <Participants people={people} />}
                 {phone ? null : <ToolButtons tool={tool} onTool={setTool} />}
                 <TaskMenu
                   taskId={task.id}
                   reference={reference}
                   runId={task.currentRunId}
                   patch={patch}
-                  coordinationHref={coordinationLink
-                    ? `/tasks/${task.id}/coordination`
+                  onCoordination={coordinationLink
+                    ? () => setCoordinationOpen(true)
                     : null}
+                  planning={content ? undefined : {
+                    on: planningPending ?? task.planningOnly ?? false,
+                    disabled: planningPending !== null || !online,
+                    runCurrent: runActive || runBlocked,
+                    onChange: (value) => void setPlanningOnly(value),
+                  }}
                 />
               </UI.Inline>
             }
             meta={
               <>
-                <Participants people={people} />
+                {phone ? <Participants people={people} /> : null}
                 {phone ? <ToolButtons tool={tool} onTool={setTool} /> : null}
                 <TaskFromIssue taskId={task.id} />
                 {task.currentRunId !== null && (
@@ -931,43 +1007,31 @@ export function TaskConversation(
             data-ui-region="task-conversation"
             aria-label={t("tasks.conversation.heading")}
             role="region"
-            stages={
-              <>
-                {stagesUnknown ? null : (
-                  <StageStrip
-                    compact={phone}
-                    people={people}
-                    stages={stagesOf(task, video)}
-                    current={stage}
-                    ending={content
-                      ? undefined
-                      : stageEnding(taskRun, task.stopped)}
-                    stopped={recutStopped}
-                    hold={stageHold(
-                      task,
-                      questions.data?.items ?? [],
-                      Date.now(),
-                    )}
-                    wait={(id) =>
-                      stageWait(
+            stages={(content && !stagesUnknown) || planningFailed || banner
+              ? (
+                <>
+                  {content && !stagesUnknown && (
+                    <StageStrip
+                      compact={phone}
+                      stages={stagesOf(
                         task,
-                        id,
-                        taskRun,
-                        approval?.decision === "approve" &&
-                          approval.status !== "revoked",
+                        videoRead.data !== undefined || videoUnreadable,
                       )}
-                    planning={content ? undefined : {
-                      on: planningPending ?? task.planningOnly ?? false,
-                      disabled: planningPending !== null || !online,
-                      failed: planningFailed,
-                      runCurrent: runActive || runBlocked,
-                      onChange: (value) => void setPlanningOnly(value),
-                    }}
-                  />
-                )}
-                {banner}
-              </>
-            }
+                      current={stage}
+                      stopped={recutStopped}
+                      hold={hold}
+                      wait={(id) => stageWait(task, id)}
+                    />
+                  )}
+                  {planningFailed && (
+                    <UI.InlineNotice tone="warning">
+                      {t("tasks.conversation.stage.planningOnlyFailed")}
+                    </UI.InlineNotice>
+                  )}
+                  {banner}
+                </>
+              )
+              : undefined}
             composer={
               <>
                 <NowLineOutlet />
@@ -1020,8 +1084,6 @@ export function TaskConversation(
                   runActive={runActive}
                   runPaused={runPaused}
                   runBlocked={runBlocked}
-                  resultsHint={task.status === "completed" &&
-                    task.currentRunId !== null}
                   mentionField={mentionField}
                   onIntent={(intent: DraftIntent) =>
                     setDraft({ ...draft, intent })}
@@ -1117,28 +1179,6 @@ export function TaskConversation(
                   : paneHeading}
               >
                 <UI.Stack gap="standard">
-                  {phone && !content && (
-                    <UI.Stack gap="tight">
-                      <UI.Switch
-                        aria-describedby="stage-planning-only-hint-phone"
-                        checked={planningPending ?? task.planningOnly ?? false}
-                        disabled={planningPending !== null || !online}
-                        onChange={(event) =>
-                          void setPlanningOnly(event.currentTarget.checked)}
-                      >
-                        {t("tasks.conversation.stage.planningOnly")}
-                      </UI.Switch>
-                      <UI.Text
-                        id="stage-planning-only-hint-phone"
-                        variant="hint"
-                      >
-                        {t(planningOnlyHintKey(
-                          planningPending ?? task.planningOnly ?? false,
-                          runActive || runBlocked,
-                        ))}
-                      </UI.Text>
-                    </UI.Stack>
-                  )}
                   {planHasContent
                     ? paneContent
                     : (
@@ -1201,15 +1241,13 @@ export function TaskConversation(
               )
               : transcript.length === 0 && !messages.hasNextPage
               ? (
-                <UI.EmptyState
-                  layout="centered"
-                  icon={<UI.IconGlyph name="chat" size="large" />}
-                  title={t(
+                <UI.Text variant="muted" data-ui-region="conversation-empty">
+                  {t(
                     isContentTask(task)
                       ? "tasks.conversation.empty.content"
                       : "tasks.conversation.empty",
                   )}
-                />
+                </UI.Text>
               )
               : (
                 <UI.Stack

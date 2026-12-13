@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
 import type { ArtifactResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
@@ -31,7 +31,6 @@ export function AttachedFiles(
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
-  const navigate = useNavigate();
   const { translate: t, locale } = useI18n();
   const phone = useShellViewport() === "phone";
   const reads = useQueries({
@@ -45,20 +44,14 @@ export function AttachedFiles(
     retry: () => void reads[index]!.refetch(),
   }));
   const name = ({ artifact }: Row) => (
-    <UI.Link
-      href={`/tasks/${taskId}/artifacts/${artifact.id}`}
+    <PanelArtifactLink
+      taskId={taskId}
+      artifactId={artifact.id}
       variant="quiet"
       data-name="true"
-      onClick={(event) => {
-        event.preventDefault();
-        void navigate({
-          to: "/tasks/$taskId/artifacts/$artifactId",
-          params: { taskId, artifactId: artifact.id },
-        });
-      }}
     >
       {artifact.name}
-    </UI.Link>
+    </PanelArtifactLink>
   );
   const size = (bytes: number) =>
     formatFileSize(

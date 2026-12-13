@@ -145,7 +145,7 @@ function ShellSidebar(
     enabled: inOrganization && organizationsWanted,
     staleTime: 0,
   });
-  const recentTasks = useRecentTasks(inOrganization);
+  const recentTasks = useRecentTasks(inOrganization, currentPath);
   const sessionIdentity = session.status === "authenticated"
     ? session.identity
     : null;

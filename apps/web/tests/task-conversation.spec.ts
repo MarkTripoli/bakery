@@ -790,6 +790,15 @@ async function showPlan(page: Page) {
   await expect(card).toHaveJSProperty("open", true);
 }
 
+async function planningSwitch(page: Page) {
+  const toggle = page.getByRole("switch", { name: "Planning only" });
+  if (!(await toggle.isVisible())) {
+    await page.getByRole("button", { name: "More task actions" }).click();
+  }
+  await expect(toggle).toBeVisible();
+  return toggle;
+}
+
 async function hidePlan(page: Page) {
   const card = planCard(page);
   if (await card.evaluate((node) => (node as HTMLDetailsElement).open)) {
@@ -812,46 +821,35 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [1024, 1280]) {
-  test(`the stage chips wrap, and nothing is cut or covered, at ${width}px`, async ({ page }) => {
+  test(`the header keeps the title, status and actions inside the page at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page);
-    const strip = page.locator('[data-ui-component="workflowStageStrip"]');
-    await expect(strip).toBeVisible();
-    const stripBox = (await strip.boundingBox())!;
-    const chips = strip.locator("li");
-    await expect(chips).toHaveCount(4);
-    const boxes: { x: number; y: number; width: number; height: number }[] = [];
-    for (let index = 0; index < 4; index++) {
-      const chip = chips.nth(index);
-      boxes.push((await chip.boundingBox())!);
-      // Every line of text inside a chip lies within the chip.
-      expect(
-        await chip.evaluate((element) => {
-          const frame = element.getBoundingClientRect();
-          return [...element.querySelectorAll("*")].every((child) => {
-            const box = child.getBoundingClientRect();
-            return box.right <= frame.right + 1 && box.left >= frame.left - 1;
-          });
-        }),
-        `chip ${index + 1} keeps its text`,
-      ).toBe(true);
-      expect(boxes[index].x + boxes[index].width).toBeLessThanOrEqual(
-        stripBox.x + stripBox.width + 1,
+    const header = page.locator('[data-ui-region="task-conversation"] header')
+      .first();
+    const status = page.locator('[data-ui-region="task-status"]');
+    await expect(status).toBeVisible();
+    const headerBox = (await header.boundingBox())!;
+    for (
+      const part of [
+        page.getByRole("heading", { level: 1 }),
+        status,
+        page.getByRole("button", { name: "More task actions" }),
+      ]
+    ) {
+      const box = (await part.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(headerBox.x - 1);
+      expect(box.x + box.width).toBeLessThanOrEqual(
+        headerBox.x + headerBox.width + 1,
+      );
+      expect(box.y + box.height).toBeLessThanOrEqual(
+        headerBox.y + headerBox.height + 1,
       );
     }
-    // The Planning only switch is on no chip.
-    const toggle = (await strip.getByText("Planning only").boundingBox())!;
-    for (const [index, box] of boxes.entries()) {
-      const covers = toggle.x < box.x + box.width - 1 &&
-        toggle.x + toggle.width > box.x + 1 &&
-        toggle.y < box.y + box.height - 1 &&
-        toggle.y + toggle.height > box.y + 1;
-      expect(covers, `the switch covers chip ${index + 1}`).toBe(false);
-    }
+    await expect(page.locator('[data-ui-region="stage-strip"]')).toHaveCount(0);
   });
 }
 
-test("renders the transcript with attribution, plan, question and stage strip", async ({ page }) => {
+test("renders the transcript with attribution, plan, question and status", async ({ page }) => {
   await open(page);
   await showPlan(page);
   const transcript = page.getByRole("log", { name: "Conversation transcript" });
@@ -878,16 +876,8 @@ test("renders the transcript with attribution, plan, question and stage strip", 
     .toBeVisible();
   await expect(page.getByText("Which repositories should we import?"))
     .toBeVisible();
-  const strip = page.locator('[data-ui-region="stage-strip"]');
-  await expect(strip.locator('[data-stage="plan"]')).toHaveAttribute(
-    "aria-current",
-    "step",
-  );
-  await expect(strip.locator('[data-stage="plan"]')).toContainText(
-    "Waiting for an answer",
-  );
-  await expect(strip.locator('[data-stage="implement"]')).toContainText(
-    "Automatic",
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Plan · Waiting for an answer",
   );
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
@@ -2551,8 +2541,7 @@ test("a conflicting answer shows the conflict and the recorded answer", async ({
 
 test("planning-only toggles through tasks.update with the task version", async ({ page }) => {
   const state = await open(page);
-  await showPlan(page);
-  const toggle = page.getByRole("switch", { name: "Planning only" });
+  const toggle = await planningSwitch(page);
   await expect(toggle).not.toBeChecked();
   await toggle.check({ force: true });
   await expect.poll(() => state.patches.length).toBe(1);
@@ -2562,9 +2551,7 @@ test("planning-only toggles through tasks.update with the task version", async (
   });
   await expect(toggle).toBeChecked();
   await page.reload();
-  await showPlan(page);
-  await expect(page.getByRole("switch", { name: "Planning only" }))
-    .toBeChecked();
+  await expect(await planningSwitch(page)).toBeChecked();
 });
 
 test("unsupported steering is explicit in the run controls while a run is active", async ({ page }) => {
@@ -2718,14 +2705,15 @@ test(
   },
 );
 
-test("a finished run invites discussing the results", async ({ page }) => {
+test("a finished run keeps the composer open with no extra bar", async ({ page }) => {
   await open(
     page,
     world({
       task: { ...baseTask, status: "completed", currentRunId: runId },
     }),
   );
-  await expect(page.getByText("The run has finished.")).toBeVisible();
+  await expect(page.locator('[data-ui-region="task-status"]')).toBeVisible();
+  await expect(page.getByText("The run has finished.")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Message this task" }))
     .toBeEnabled();
 });
@@ -2863,9 +2851,8 @@ test.describe("route states", () => {
     const state = await open(page);
     await expect(page.getByText("Let's make onboarding")).toBeVisible();
     state.messagesStatus = 500;
-    await showPlan(page);
-    await page.getByLabel("Planning only").focus();
-    await hidePlan(page);
+    await (await planningSwitch(page)).focus();
+    await page.keyboard.press("Escape");
     await page.evaluate(() => globalThis.dispatchEvent(new Event("focus")));
     await expect(page.getByText("This conversation changed elsewhere"))
       .toBeVisible({ timeout: 10_000 });
@@ -3034,7 +3021,7 @@ test(
     // The switch's touch target is its label (Switch.tsx makes the label the
     // frame), not the 16px input inside it: measure the label, and prove it by
     // tapping its edge.
-    const planning = page.getByRole("switch", { name: "Planning only" });
+    const planning = await planningSwitch(page);
     const frame = planning.locator("xpath=ancestor::label[1]");
     await frame.scrollIntoViewIfNeeded();
     const frameBox = await frame.boundingBox();
@@ -3053,9 +3040,7 @@ for (const scheme of ["light", "dark"] as const) {
   test(`the planning-only switch shows a visible track in ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await open(page);
-    await showPlan(page);
-    const toggle = page.getByRole("switch", { name: "Planning only" });
-    await toggle.scrollIntoViewIfNeeded();
+    const toggle = await planningSwitch(page);
     const track = () =>
       toggle.evaluate((element) => {
         const style = getComputedStyle(element, "::before");
@@ -3069,7 +3054,7 @@ for (const scheme of ["light", "dark"] as const) {
     expect(off.appearance).toBe("none");
     expect(off.width).toBe("32px");
     const directory = process.env.BAKERY_FS26_SHOTS;
-    const area = page.locator('[data-ui-region="stage-strip"]');
+    const area = page.locator('[data-ui-region="planning-only"]');
     if (directory) {
       await area.screenshot({ path: `${directory}/switch-${scheme}-off.png` });
     }
@@ -3543,8 +3528,7 @@ test.describe("participants and live updates", () => {
       .toBeVisible();
     await expect(approve(page, 3)).toHaveCount(0);
     await expect(page.getByText("Answered by Dana Teammate")).toBeVisible();
-    await expect(page.getByRole("switch", { name: "Planning only" }))
-      .toBeChecked();
+    await expect(await planningSwitch(page)).toBeChecked();
   });
 
   test("scopes learnt while the live socket is still connecting are all subscribed", async ({ page }) => {
@@ -3566,9 +3550,8 @@ test.describe("participants and live updates", () => {
     await expect.poll(() => scopesByConnection(stream)).toEqual([
       shellAndConversationScopes(),
     ]);
-    const toggle = page.getByRole("switch", { name: "Planning only" });
+    const toggle = await planningSwitch(page);
     await expect(toggle).not.toBeChecked();
-    // The teammate turns planning-only on: delivered by the live event.
     state.task = { ...state.task, planningOnly: true, version: 4 };
     stream.push();
     await expect(toggle).toBeChecked();
@@ -3934,30 +3917,21 @@ test("a blocked run has one status, the reason, and no 'no steps' text", async (
   }
 });
 
-test("the stage strip stays on Plan while a run has not started building (#429)", async ({ page }) => {
+test("the status stays on Plan while a run has not started building (#429)", async ({ page }) => {
   await openRun(page, "running", {}, [stepFixture], { stage: "plan" });
-  const strip = page.locator('[data-ui-region="stage-strip"]');
-  if ((page.viewportSize()?.width ?? 1280) >= 744) {
-    await expect(strip).toContainText("2 · Plan · Current stage");
-    await expect(strip).not.toContainText("Implement · Current stage");
-  } else {
-    await expect(strip).toContainText("Plan · Automatic");
-  }
-  await expect(strip.locator('[data-stage="plan"]')).toHaveAttribute(
-    "aria-current",
-    "step",
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Plan · Working",
   );
 });
 
 for (
-  const { title, status, questions, run, card, phone, warns } of [
+  const { title, status, questions, run, line, warns } of [
     {
       title: "an open sign-off reads waiting for approval",
       status: "waiting_input",
       questions: [question({ kind: "approval", runId })],
       run: { stage: "plan", planSignoff: "needed" },
-      card: "Waiting for approval",
-      phone: "Plan · Waiting for approval",
+      line: "Plan · Waiting for approval",
       warns: true,
     },
     {
@@ -3965,51 +3939,46 @@ for (
       status: "waiting_input",
       questions: [question({ runId })],
       run: { stage: "plan", planSignoff: "needed" },
-      card: "Waiting for an answer",
-      phone: "Plan · Waiting for an answer",
+      line: "Plan · Waiting for an answer",
       warns: true,
     },
     {
-      title: "a lapsed sign-off reads needs approval, with no warning",
+      title: "a lapsed sign-off reads working, with no warning",
       status: "running",
       questions: [
         question({ kind: "approval", runId, expiresAt: stamp(1) }),
       ],
       run: { stage: "plan", planSignoff: "needed" },
-      card: "Needs approval",
-      phone: "Plan · Needs approval",
+      line: "Plan · Working",
       warns: false,
     },
     {
-      title: "a sign-off still ahead reads needs approval",
+      title: "a sign-off still ahead reads working",
       status: "running",
       questions: [],
       run: { stage: "plan", planSignoff: "needed" },
-      card: "Needs approval",
-      phone: "Plan · Needs approval",
+      line: "Plan · Working",
       warns: false,
     },
     {
-      title: "a given sign-off reads approved once the build runs",
+      title: "a given sign-off reads implement once the build runs",
       status: "running",
       questions: [],
       run: { stage: "implement", planSignoff: "approved" },
-      card: "Approved",
-      phone: "Implement · Automatic",
+      line: "Implement · Working",
       warns: false,
     },
     {
-      title: "a run with no sign-off reads automatic",
+      title: "a run with no sign-off reads working",
       status: "running",
       questions: [],
       run: { stage: "plan" },
-      card: "Automatic",
-      phone: "Plan · Automatic",
+      line: "Plan · Working",
       warns: false,
     },
   ] as const
 ) {
-  test(`the stage strip: ${title} (#429)`, async ({ page }) => {
+  test(`the status line: ${title} (#429)`, async ({ page }) => {
     await openRun(
       page,
       status,
@@ -4025,43 +3994,14 @@ for (
       [stepFixture],
       run,
     );
-    const strip = page.locator('[data-ui-region="stage-strip"]');
-    const plan = strip.locator('[data-stage="plan"]');
-    if ((page.viewportSize()?.width ?? 1280) >= 744) {
-      await expect(plan).toContainText(card);
-    } else {
-      await expect(strip).toContainText(phone);
-    }
-    if (warns) {
-      await expect(plan).toHaveAttribute("data-tone", "warning");
-    } else {
-      await expect(strip.locator('[data-tone="warning"]')).toHaveCount(0);
-    }
+    const pill = page.locator('[data-ui-region="task-status"]');
+    await expect(pill).toHaveText(line);
+    await expect(pill).toHaveAttribute(
+      "data-status",
+      warns ? "needsYou" : "working",
+    );
   });
 }
-
-test("the stage strip: a task that chose to approve the plan says so before its run (#429)", async ({ page }) => {
-  test.skip(
-    (page.viewportSize()?.width ?? 1280) < 744,
-    "the phone strip names only the current stage",
-  );
-  await open(
-    page,
-    world({
-      task: {
-        ...baseTask,
-        currentRunId: null,
-        approvalPolicy: { plan: "automatic", gates: "plan" },
-      },
-      revisions: [],
-      approvals: [],
-      questions: [],
-    }),
-  );
-  await expect(
-    page.locator('[data-ui-region="stage-strip"] [data-stage="plan"]'),
-  ).toContainText("Needs approval");
-});
 
 test("Current run has one status badge, and the run id sits under Details", async ({ page }) => {
   await openRun(page, "running");
@@ -4092,6 +4032,7 @@ test("a part of the page that did not load is a warning notice with an outline T
 
 test("the Planning only hint is visible under the switch", async ({ page }) => {
   await open(page);
+  await planningSwitch(page);
   await expect(
     page.getByText("Turn on to stop after the plan, so no run starts."),
   ).toBeVisible();
@@ -4099,10 +4040,7 @@ test("the Planning only hint is visible under the switch", async ({ page }) => {
 
 test("the Planning only hint says no run starts once the switch is on", async ({ page }) => {
   await open(page, world({ task: { ...baseTask, planningOnly: true } }));
-  await showPlan(page);
-  await expect(
-    page.getByRole("switch", { name: "Planning only" }),
-  ).toHaveAccessibleDescription(
+  await expect(await planningSwitch(page)).toHaveAccessibleDescription(
     "This task stops after the plan. No run starts from it.",
   );
 });
@@ -4122,21 +4060,14 @@ for (
         planningOnly,
       },
     });
-    await showPlan(page);
-    await expect(
-      page.getByRole("switch", { name: "Planning only" }),
-    ).toHaveAccessibleDescription(hint);
+    await expect(await planningSwitch(page)).toHaveAccessibleDescription(hint);
   });
 }
 
 test("the Planning only switch never points at a description that is not there", async ({ page }) => {
   await open(page);
-  await showPlan(page);
-  const toggle = page.getByRole("switch", { name: "Planning only" });
-  await expect(toggle).toBeVisible();
+  const toggle = await planningSwitch(page);
   const id = await toggle.getAttribute("aria-describedby");
-  // Both layouts name their description now (design-ux, #57 item 14): the phone
-  // carries the same line under its switch in the plan sheet.
   expect(id).toBeTruthy();
   await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
   await expect(toggle).toHaveAccessibleDescription(

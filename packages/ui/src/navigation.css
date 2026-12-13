@@ -232,8 +232,13 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar
   a.bakery-application-rail__link:hover:not([aria-current="page"]),
-.bakery-sidebar__recent-link:hover {
+.bakery-sidebar__recent-link:hover:not([aria-current="page"]) {
   background: var(--raised);
+}
+
+.bakery-sidebar__recent-link[aria-current="page"] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
 }
 
 .bakery-sidebar .bakery-application-rail__list {

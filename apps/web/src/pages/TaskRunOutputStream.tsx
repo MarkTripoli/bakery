@@ -2,6 +2,7 @@ import { useDisplayedOutputDownload } from "./use-displayed-output-download.ts";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import type { JobAttemptRead, OutputStream } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { runAttemptsQueryOptions } from "../api/query.ts";
@@ -22,8 +23,10 @@ function machineLink(attempt: JobAttemptRead) {
     <RouterLink
       params={{ machineId: attempt.workerHostId }}
       to="/machines/$machineId"
+      {...IN_NEW_TAB}
     >
       {attempt.workerName}
+      <OpensInNewTab />
     </RouterLink>
   );
 }

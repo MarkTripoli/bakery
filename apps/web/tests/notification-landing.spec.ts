@@ -448,8 +448,7 @@ test.describe("Opening a notification", () => {
     await expect(notice).toBeVisible();
     await expect(page.locator("[data-landed]")).toHaveCount(0);
     await expect.poll(() => reads.length).toBe(1);
-    // At the top, right under the stages, above everything else on the page.
-    const stages = await page.getByRole("list", { name: "Workflow stages" })
+    const stages = await page.locator('[data-ui-region="task-status"]')
       .boundingBox();
     const at = await notice.boundingBox();
     const run = await page.getByRole("heading", { name: "Current run" })

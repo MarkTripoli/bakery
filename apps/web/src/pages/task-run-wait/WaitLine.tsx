@@ -1,5 +1,5 @@
-import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { RunWait } from "./run-wait.ts";
 
@@ -10,13 +10,19 @@ export function WaitLine(
   },
 ) {
   const { translate: t } = useI18n();
-  const navigate = useNavigate();
   const action = (label: string, onClick: () => void) => (
     <UI.Inline>
       <UI.Button onClick={onClick} variant="outline">{label}</UI.Button>
     </UI.Inline>
   );
-  const openMachines = () => void navigate({ to: "/machines" });
+  const openMachines = (label: string) => (
+    <UI.Inline>
+      <UI.Link variant="button" href="/machines" {...IN_NEW_TAB}>
+        {label}
+        <OpensInNewTab />
+      </UI.Link>
+    </UI.Inline>
+  );
   switch (wait.kind) {
     case "queued":
       return (
@@ -37,14 +43,14 @@ export function WaitLine(
       return (
         <UI.Stack data-placement="line" gap="compact">
           <UI.Text>{t("tasks.run.line.noCapableMachine")}</UI.Text>
-          {action(t("tasks.run.action.openMachines"), openMachines)}
+          {openMachines(t("tasks.run.action.openMachines"))}
         </UI.Stack>
       );
     case "noSignIn":
       return (
         <UI.Stack data-placement="line" gap="compact">
           <UI.Text>{t("tasks.run.line.noSignIn")}</UI.Text>
-          {action(t("tasks.run.action.signIn"), openMachines)}
+          {openMachines(t("tasks.run.action.signIn"))}
         </UI.Stack>
       );
   }
