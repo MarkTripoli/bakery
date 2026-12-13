@@ -25,8 +25,6 @@ const denoAllowedUntilRemoved: Record<string, string> = {
     "no test spawns deno, but the compose stacks stay unproven without it until a CI run shows it unneeded",
   "apps/worker/Dockerfile":
     "the worker runs deno check on customer repositories; owner decision pending, it stays",
-  "scripts/deploy/bootstrap-host.sh":
-    "host bootstrap still installs Deno until the deploy scripts move to Node in #1449",
 };
 
 const denoUse = /\bdeno\b|denoland|\bDENO_[A-Z_]+/i;

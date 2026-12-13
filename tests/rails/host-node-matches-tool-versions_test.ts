@@ -22,22 +22,6 @@ test("the production host installs the Node version .tool-versions pins", async 
   assert(script.includes(`node-v${version}-linux-arm64/bin/node`));
 });
 
-test("the production host installs a checksummed deno for deno.check.v1", async () => {
-  const script = await readFile("scripts/deploy/bootstrap-host.sh", "utf8");
-  assertEquals(
-    [...script.matchAll(
-      /^download https:\/\/github\.com\/denoland\/deno\/releases\/download\/v([0-9.]+)\/deno-aarch64-unknown-linux-gnu\.zip deno\.zip [0-9a-f]{64}$/gm,
-    )].map((match) => match[1]),
-    [await pinned("deno")],
-  );
-  assert(
-    script.includes(
-      `install -m 0755 "$temporary/deno/deno" ${REPOSITORY_INSPECTION_EXECUTABLES.deno}\n`,
-    ),
-  );
-  assert(/apt-get install .* unzip /.test(script), "unzip is not installed");
-});
-
 test("the production host installs and loads the persistent server AppArmor profile", async () => {
   const script = await readFile("scripts/deploy/bootstrap-host.sh", "utf8");
   assert(/apt-get install .* apparmor /.test(script));
