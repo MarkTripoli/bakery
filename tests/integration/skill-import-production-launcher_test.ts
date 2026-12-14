@@ -9,11 +9,8 @@ import {
   assertStringIncludes,
 } from "../helpers/assert.ts";
 import { dirname, join } from "node:path";
+import { isNotFound } from "../helpers/fs-errors.ts";
 import process from "node:process";
-
-function isNotFound(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException).code === "ENOENT";
-}
 
 const root = process.cwd();
 const serverRoot = `${root}/apps/server`;

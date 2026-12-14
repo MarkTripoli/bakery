@@ -14,10 +14,7 @@ import { spawnChild } from "../../scripts/ci/run-command.ts";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { assertEquals } from "../helpers/assert.ts";
-
-function isNotFound(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException).code === "ENOENT";
-}
+import { isNotFound } from "../helpers/fs-errors.ts";
 
 const root = new URL("../../", import.meta.url);
 

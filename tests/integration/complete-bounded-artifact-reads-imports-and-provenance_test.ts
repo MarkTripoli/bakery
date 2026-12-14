@@ -3,6 +3,7 @@ import type { Buffer } from "node:buffer";
 import { connect, type Socket } from "node:net";
 import { commandOutput } from "../helpers/command-output.ts";
 import { serveFetch } from "../helpers/fetch-server.ts";
+import { isNotFound } from "../helpers/fs-errors.ts";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import process from "node:process";
 import {
@@ -54,10 +55,6 @@ import {
   contractSchemas,
   MAX_ARTIFACT_BYTES,
 } from "../../packages/contracts/src/contracts.ts";
-function isNotFound(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException).code === "ENOENT";
-}
-
 const TRUSTED_REPOSITORIES_ENV = "BAKERY_TRUSTED_REPOSITORIES_JSON";
 
 async function subprocess(
@@ -134,7 +131,7 @@ async function writeLooseGitObject(
   try {
     await rm(objectPath);
   } catch (error) {
-    if (!(isNotFound(error))) throw error;
+    if (!isNotFound(error)) throw error;
   }
   await writeFile(objectPath, new Uint8Array(compressed));
 }
