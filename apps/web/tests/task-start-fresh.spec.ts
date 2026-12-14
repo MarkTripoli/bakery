@@ -119,6 +119,7 @@ type World = {
   sessionSteps: string[];
   streamSteps: string[];
   unreadable: string[];
+  pullRequests?: unknown[];
 };
 
 const sessionOf = (runStepId: string) => ({
@@ -197,7 +198,6 @@ async function open(page: Page, world: World, capabilities: string[]) {
       "**/v1/questions*",
       "**/v1/coordination-plans*",
       "**/v1/approvals?*",
-      "**/v1/pull-requests?*",
       "**/v1/merge-attempts?*",
       `**/v1/runs/${ids.runId}/checks*`,
       `**/v1/runs/${ids.runId}/reviews*`,
@@ -206,6 +206,10 @@ async function open(page: Page, world: World, capabilities: string[]) {
       `**/v1/runs/${ids.runId}/activity*`,
     ]
   ) await page.route(pattern, empty);
+  await page.route(
+    "**/v1/pull-requests?*",
+    (route) => route.fulfill({ json: pageOf(world.pullRequests ?? []) }),
+  );
   await page.route(
     "**/v1/organizations/*/effective-access",
     (route) =>
@@ -528,6 +532,142 @@ test("a plain Start a new run does not ask for a fresh start", async ({ page }) 
   await page.getByRole("button", { name: "Start run", exact: true }).click();
   await expect.poll(() => started.length).toBe(1);
   expect(started[0]).not.toHaveProperty("startFresh");
+});
+
+test("Start a new run brings the whole form into view, Start run included", async ({ page, isMobile }) => {
+  const projectWindow = page.viewportSize();
+  await page.setViewportSize({ width: 1440, height: 640 });
+  await open(page, failedRun(COMMITTED), RUN_WRITE);
+  await page.getByRole("button", { name: "Start a new run" }).click();
+  await expect(page.getByRole("heading", { name: "Start a run" }))
+    .toBeFocused();
+  const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  await expect(startRun).toBeInViewport();
+  if (projectWindow !== null) await page.setViewportSize(projectWindow);
+  await still(
+    page,
+    "start-run-form-in-view",
+    undefined,
+    isMobile ? {} : { scrollTo: startRun },
+  );
+});
+
+const finishedRun = (pullRequests: unknown[] = []): World => ({
+  run: runOf(RUN, { status: "completed", finishedAt: stamp(30) }),
+  steps: [
+    stepOf(RUN.runId, 21, "team@1.writer", "completed", {
+      output: UNCHANGED,
+      finishedAt: stamp(25),
+    }),
+  ],
+  sessionSteps: [],
+  streamSteps: [],
+  unreadable: [],
+  pullRequests,
+});
+
+const presetOf = (id: string, nameKey: string) =>
+  presetRead({
+    id,
+    revision: 2,
+    digest: "a".repeat(64),
+    nameKey,
+    steps: [{ id: "implement", uses: "harness.implement" }],
+    acceptsTarget: false,
+    defaultBudgetLimitUsd: "5.00",
+    availability: {
+      minimumBudgetLimitUsd: null,
+      status: "ready",
+      reasons: [],
+    },
+  });
+
+test("a run that finished without a pull request offers a new run with Deliver picked", async ({ page }) => {
+  await open(page, finishedRun(), RUN_WRITE);
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: pageOf([
+        presetOf("fixed-coding", "workflowPresets.fixedCoding.name"),
+        presetOf("deliver-oneshot", "workflowPresets.deliverOneshot.name"),
+      ]),
+    }));
+  const startNew = page.getByRole("button", { name: "Start a new run" });
+  await expect(startNew).toBeVisible();
+  await startNew.click();
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
+    "deliver-oneshot",
+  );
+  await still(page, "finished-without-pull-request-new-run");
+});
+
+test("a run that finished with a pull request offers no new run", async ({ page }) => {
+  const pullRequestsRead = page.waitForResponse((response) =>
+    response.url().includes("/v1/pull-requests")
+  );
+  await open(
+    page,
+    finishedRun([{
+      id: uuid(601),
+      taskId: RUN.taskId,
+      repositoryId: uuid(5),
+      runId: RUN.runId,
+      providerNumber: 1,
+      url: "https://github.com/o/r/pull/1",
+      headSha: "b".repeat(40),
+      baseSha: "a".repeat(40),
+      status: "open",
+      mergedSha: null,
+      createdAt: stamp(28),
+      updatedAt: stamp(28),
+      version: 1,
+      mayMerge: true,
+      mergeMethod: "squash",
+      targetBranch: "main",
+    }]),
+    RUN_WRITE,
+  );
+  await pullRequestsRead;
+  await expect(page.getByText("1 step in 29 s")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toHaveCount(0);
+});
+
+test("a pull request list that cannot be read says so and reads it again", async ({ page }) => {
+  let failing = true;
+  await open(page, finishedRun(), RUN_WRITE);
+  await page.route(
+    "**/v1/pull-requests?*",
+    (route) =>
+      failing
+        ? route.fulfill({ status: 500, json: { code: "internal" } })
+        : route.fulfill({ json: pageOf([]) }),
+  );
+  await page.reload();
+  const notice = page.getByTestId("finished-pull-requests-error");
+  await expect(notice).toContainText(
+    "Bakery couldn't check whether this run opened a pull request.",
+    { timeout: 20_000 },
+  );
+  failing = false;
+  await notice.getByRole("button", { name: "Try again" }).click();
+  await expect(notice).toHaveCount(0);
+});
+
+test("a plain Start a new run after a failed run picks no workflow", async ({ page }) => {
+  await open(page, failedRun(COMMITTED), RUN_WRITE);
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: pageOf([
+        presetOf("fixed-coding", "workflowPresets.fixedCoding.name"),
+        presetOf("deliver-oneshot", "workflowPresets.deliverOneshot.name"),
+      ]),
+    }));
+  await page.getByRole("button", { name: "Start a new run" }).click();
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
+    "",
+  );
+  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+    .toBeDisabled();
 });
 
 test("a refused clear says why and the offer comes back", async ({ page }) => {

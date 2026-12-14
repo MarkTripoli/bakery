@@ -172,14 +172,12 @@ export function TaskRunControls(
     onReceipt({
       id: `receipt:${next.key}:${++receiptSequence.current}`,
       scope: "control",
-      title: `${
-        t("tasks.controls.receiptAt", {
-          time: formatDate(new Date(), locale, {
-            timeZone,
-            timeStyle: "short",
-          }),
-        })
-      } — ${t(`tasks.controls.action.${action}`)}`,
+      title: t(`tasks.controls.requested.${action}`, {
+        time: formatDate(new Date(), locale, {
+          timeZone,
+          timeStyle: "short",
+        }),
+      }),
       description: t(receiptLabels[outcome]),
     });
     await refreshWinner();
@@ -304,8 +302,8 @@ export function TaskRunControls(
       )}
       <UI.VisuallyHidden
         aria-atomic="true"
-        aria-label={t("tasks.controls.receipt")}
         aria-live="polite"
+        data-testid="run-control-receipt"
         role="status"
       >
         {receipt !== "idle" ? t(receiptLabels[receipt]) : null}

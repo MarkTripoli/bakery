@@ -621,6 +621,11 @@
   .ui-task-detail__transcript {
     --ui-scroll-pad-inline: var(--space-5);
   }
+  .ui-task-detail__main:has(.ui-task-detail__transcript
+    [data-task-detail-focus])
+    > .ui-task-detail__composer {
+    display: none;
+  }
   .ui-task-detail__pane {
     border-block-start: var(--border-default) solid var(--border-hairline);
     border-inline-start: var(--border-none);

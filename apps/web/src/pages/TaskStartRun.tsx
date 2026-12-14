@@ -88,9 +88,17 @@ function isListed<Table extends object>(
  * a retry after an unknown outcome replays the same key and body.
  */
 export function TaskStartRun(
-  { task, previousRun = false, startFresh, restart, onCancel }: {
+  {
+    task,
+    previousRun = false,
+    preselectPresetId,
+    startFresh,
+    restart,
+    onCancel,
+  }: {
     task: TaskResponse;
     previousRun?: boolean;
+    preselectPresetId?: string;
     startFresh?: { branch: string | undefined };
     restart?: RestartSettings;
     onCancel?: () => void;
@@ -102,6 +110,7 @@ export function TaskStartRun(
   const cache = useQueryClient();
   const { translate: t } = useI18n();
   const setupId = useId();
+  const pickHintId = useId();
   const organizationId = scope.organizationId;
   const principalId = session.identity?.principalId ?? null;
   const key = organizationId !== null && principalId !== null
@@ -153,7 +162,6 @@ export function TaskStartRun(
   const [restartHadPreset, setRestartHadPreset] = useState(false);
   const restartTried = useRef(false);
   const preset = offered?.find((item) => item.id === presetId);
-  const [chooseAsked, setChooseAsked] = useState(false);
   const [budgetAsked, setBudgetAsked] = useState(false);
   const setupRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -167,6 +175,20 @@ export function TaskStartRun(
     const picked = offered?.find((item) => item.id === id);
     if (!budgetTyped) setBudget(picked?.defaultBudgetLimitUsd ?? "");
   };
+  const preselectOffered = preselectPresetId !== undefined &&
+      offered?.some((item) => item.id === preselectPresetId) === true
+    ? preselectPresetId
+    : undefined;
+  useEffect(() => {
+    if (preselectOffered === undefined) return;
+    setPresetId((current) => current === "" ? preselectOffered : current);
+    setBudget((current) =>
+      current !== ""
+        ? current
+        : offered?.find((item) => item.id === preselectOffered)
+          ?.defaultBudgetLimitUsd ?? ""
+    );
+  }, [preselectOffered]);
   // A task whose plan stage waits for a human starts only from the approved,
   // unconsumed approval of its newest plan revision; the server decides.
   const gated = planPolicy(task) === "human_approval";
@@ -192,6 +214,13 @@ export function TaskStartRun(
     : [];
   const profileId = task.repositoryProfileId;
   const profileMissing = !repositoryFree && profileId === null;
+  const startable = !spendPending && preset !== undefined && !profileMissing;
+  const revealed = useRef(false);
+  useEffect(() => {
+    if (!startable || revealed.current || onCancel === undefined) return;
+    revealed.current = true;
+    requestAnimationFrame(revealStartRunSubmit);
+  }, [startable, onCancel]);
   const budgetMissing = spendLimited && !validBudget(budget);
   const blocked = reasons.length > 0 || profileMissing || !preset ||
     budgetMissing || spendPending;
@@ -242,10 +271,7 @@ export function TaskStartRun(
 
   const start = () => {
     if (spendPending) return;
-    if (preset === undefined) {
-      setChooseAsked(true);
-      return;
-    }
+    if (preset === undefined) return;
     if (
       phase !== "idle" && phase !== "conflict" && phase !== "error" &&
       phase !== "forbidden" && phase !== "unlisted"
@@ -351,9 +377,7 @@ export function TaskStartRun(
   const workflowRefusal = isListed(WORKFLOW_FIELD_REFUSALS, shown?.reason)
     ? shown.reason
     : null;
-  const workflowError = chooseAsked && preset === undefined
-    ? t("tasks.startRun.chooseFirst")
-    : workflowRefusal === null
+  const workflowError = workflowRefusal === null
     ? undefined
     : t(WORKFLOW_FIELD_REFUSALS[workflowRefusal]);
   const notice = expiredRace
@@ -380,7 +404,11 @@ export function TaskStartRun(
     );
   }
   const form = (
-    <UI.Stack data-ui-region="start-run" gap="compact">
+    <UI.Stack
+      data-task-detail-focus={onCancel === undefined ? undefined : ""}
+      data-ui-region="start-run"
+      gap="compact"
+    >
       <UI.Heading level="section">{t("tasks.startRun.heading")}</UI.Heading>
       {intro === null ? null : <UI.Text>{t(intro)}</UI.Text>}
       {restartRefused
@@ -522,8 +550,14 @@ export function TaskStartRun(
         : (
           <UI.Inline variant="stack">
             <UI.Button
-              aria-describedby={reasons.length > 0 ? setupId : undefined}
-              disabled={phase === "submitting" || spendPending}
+              aria-describedby={reasons.length > 0
+                ? setupId
+                : preset === undefined
+                ? pickHintId
+                : undefined}
+              data-start-run="submit"
+              disabled={phase === "submitting" || spendPending ||
+                preset === undefined || profileMissing}
               loading={phase === "submitting"}
               onClick={start}
               variant="primary"
@@ -543,6 +577,11 @@ export function TaskStartRun(
             )}
           </UI.Inline>
         )}
+      {phase !== "unknown" && preset === undefined && (
+        <UI.Text id={pickHintId} variant="hint">
+          {t("tasks.startRun.pickFirst")}
+        </UI.Text>
+      )}
     </UI.Stack>
   );
   return restartRefused
@@ -553,4 +592,26 @@ export function TaskStartRun(
       </UI.Stack>
     )
     : form;
+}
+
+function revealStartRunSubmit() {
+  const form = document.querySelector<HTMLElement>(
+    '[data-ui-region="start-run"]',
+  );
+  const heading = form?.querySelector<HTMLElement>("h2");
+  const submit = form?.querySelector<HTMLElement>('[data-start-run="submit"]');
+  if (!heading || !submit) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ block: "start" });
+  const headingTop = heading.getBoundingClientRect().top;
+  submit.scrollIntoView({ block: "nearest" });
+  const headingPushedOff = heading.getBoundingClientRect().top < headingTop;
+  const workflow = document.getElementById("start-run-preset")?.closest(
+    "label",
+  );
+  if (headingPushedOff && workflow) {
+    workflow.scrollIntoView({ block: "start" });
+    submit.scrollIntoView({ block: "nearest" });
+  }
 }

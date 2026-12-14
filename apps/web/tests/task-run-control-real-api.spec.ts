@@ -135,7 +135,8 @@ async function planned(browser: Browser) {
 /** Approve plan, version 1 and start the run; returns the admitted run id. */
 async function started(page: Page, task: Task): Promise<string> {
   await approve(page, 1).click();
-  await expect(page.getByText("You approved revision 1")).toBeVisible();
+  await expect(page.getByText("You approved plan, version 1", { exact: false }))
+    .toBeVisible();
   // The start form reads the approval id from its own query; its hint goes
   // away once that read has caught up with the decision.
   await expect(page.getByText(
@@ -162,8 +163,7 @@ const controls = (page: Page, runId: string) =>
   );
 const reasonOf = async (page: Page, runId: string, action: string) =>
   (await controls(page, runId)).actions.find((item) => item.action === action);
-const receipt = (page: Page) =>
-  page.getByRole("status", { name: "Request sent" });
+const receipt = (page: Page) => page.getByTestId("run-control-receipt");
 
 test.afterAll(() => {
   for (const file of placed) rmSync(file, { force: true });
@@ -189,7 +189,11 @@ test("a requested change on the current revision keeps the gated run from starti
     "Please explain the retry step first.",
   );
   await page.getByRole("button", { name: "Send change request" }).click();
-  await expect(page.getByText("You requested changes to revision 1"))
+  await expect(
+    page.getByText("You requested changes to plan, version 1", {
+      exact: false,
+    }),
+  )
     .toBeVisible();
   await expect(page.getByText("I read the task.")).toBeVisible({
     timeout: 60_000,
@@ -280,7 +284,7 @@ test("cancel ends an admitted run that no worker has claimed", async ({ browser 
     reason: "allowed",
   });
   await cancelRun(page);
-  await expect(receipt(page)).toContainText("Request admitted");
+  await expect(receipt(page)).toContainText("Bakery sent your request");
   await expect.poll(
     async () =>
       (await api<{ status: string }>(page, `/v1/runs/${runId}`)).status,
@@ -370,7 +374,7 @@ test("a paused run offers Resume, resumes to running, and cancels from paused", 
   const request = async (action: "pause" | "cancel") => {
     if (action === "pause") await chooseRunAction(page, "Pause run");
     else await cancelRun(page);
-    await expect(receipt(page)).toContainText("Request admitted");
+    await expect(receipt(page)).toContainText("Bakery sent your request");
     // Each admitted request is its own run revision.
     await expect.poll(runVersion).toBeGreaterThan(seen);
     seen = await runVersion();

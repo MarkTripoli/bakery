@@ -242,15 +242,24 @@ function Attention(
 
 /** One short line of what is settled or running: counts, never rows. */
 function Line(
-  { children, done, testId }: Readonly<{
+  { children, done, notRun = false, testId }: Readonly<{
     children: ReactNode;
     done: boolean;
+    notRun?: boolean;
     testId: string;
   }>,
 ) {
   return (
-    <UI.Inline data-line="status" data-testid={testId} gap="compact">
-      <UI.IconGlyph name={done ? "check" : "clock"} size="small" />
+    <UI.Inline
+      data-line="status"
+      data-not-run={notRun ? "" : undefined}
+      data-testid={testId}
+      gap="compact"
+    >
+      <UI.IconGlyph
+        name={notRun ? "circle-dashed" : done ? "check" : "clock"}
+        size="small"
+      />
       {children}
     </UI.Inline>
   );
@@ -345,10 +354,28 @@ function Settled(
   const lines: ReactNode[] = [];
   if (checks.rows.length === 0) {
     lines.push(
-      <Line done={false} key="checks" testId="delivery-settled-checks">
-        <UI.Text>{t("tasks.delivery.settled.checksNone")}</UI.Text>
+      <Line
+        done={false}
+        key="checks"
+        notRun={model.runEnded}
+        testId="delivery-settled-checks"
+      >
+        <UI.Text>
+          {t(
+            model.runEnded
+              ? "tasks.delivery.settled.checksNoneRan"
+              : "tasks.delivery.settled.checksNone",
+          )}
+        </UI.Text>
       </Line>,
     );
+    if (model.runEnded && review === null) {
+      lines.push(
+        <Line done={false} key="review" notRun testId="delivery-settled-review">
+          <UI.Text>{t("tasks.delivery.settled.reviewNoneRan")}</UI.Text>
+        </Line>,
+      );
+    }
   } else {
     if (checks.running > 0 && !model.runEnded) {
       lines.push(
@@ -372,8 +399,19 @@ function Settled(
     }
     if (review === null) {
       lines.push(
-        <Line done={false} key="review" testId="delivery-settled-review">
-          <UI.Text>{t("tasks.delivery.settled.reviewNotStarted")}</UI.Text>
+        <Line
+          done={false}
+          key="review"
+          notRun={model.runEnded}
+          testId="delivery-settled-review"
+        >
+          <UI.Text>
+            {t(
+              model.runEnded
+                ? "tasks.delivery.settled.reviewNoneRan"
+                : "tasks.delivery.settled.reviewNotStarted",
+            )}
+          </UI.Text>
         </Line>,
       );
     } else if (review.status === "running" || review.olderSha !== null) {

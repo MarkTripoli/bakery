@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { shot } from "./helpers/real-api.ts";
 import { fitWindow, still, wideWindow, windowStill } from "./helpers/stills.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
+import { laneBudgetMs } from "./helpers/lane-budget.ts";
 
 const UNEXPLAINED =
   "This step failed. Bakery couldn't tell why. Open the step to see its last output.";
@@ -2097,10 +2098,10 @@ test("Start run right after approving still carries the approval id", async ({ p
   await approve(page, 3).click();
   await expect(page.getByText("You approved plan, version 3")).toBeVisible();
   const start = page.getByRole("button", { name: "Start run", exact: true });
-  await expect(start).toBeEnabled();
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
+  await expect(start).toBeEnabled();
   await start.click();
   await expect.poll(() => runs.length).toBe(1);
   expect(runs[0]).toMatchObject({ approvalId: approval(3).id });
@@ -3829,6 +3830,10 @@ async function openRun(
     (route) => route.fulfill({ json: page_([patchArtifact, notesArtifact]) }),
   );
   await page.route(
+    "**/v1/pull-requests?*",
+    (route) => route.fulfill({ json: page_([]) }),
+  );
+  await page.route(
     `**/v1/artifacts/${patchArtifact.id}/versions*`,
     (route) =>
       route.fulfill({
@@ -4230,6 +4235,7 @@ for (
 test("still: the task page at the window top and the very bottom", async ({ page }) => {
   const directory = process.env.BAKERY_STILLS_DIR;
   test.skip(!directory, "BAKERY_STILLS_DIR is not set");
+  test.setTimeout(laneBudgetMs(120_000));
   await openRun(page, "failed");
   await expect(page.getByText("candidate.patch").first()).toBeVisible();
   for (const scheme of ["light", "dark"] as const) {
@@ -4330,10 +4336,12 @@ test("still: the Current run line with Details open", async ({ page }) => {
   await still(page, "task-page-run-details");
 });
 
-test("still: the artifact panel with Details open and a patch preview", async ({ page }) => {
+test("still: the artifact pane with Details open on a written draft", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
-  await openRun(page, "completed");
-  await expect(page.getByText("+new").first()).toBeVisible();
+  await openContentRun(page, [["brief", "completed"], ["draft", "completed"]]);
+  await expect(
+    page.getByText("Upload retry now resumes where it stopped.").first(),
+  ).toBeVisible();
   await page.getByText("Details", { exact: true }).last().click();
   await expect(page.getByTestId("artifact-id-row")).toBeVisible();
   await still(page, "task-page-artifact-details");
@@ -4409,7 +4417,8 @@ test("still: Start run with no workflow chosen", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
     "",
   );
-  await expect(start).toBeEnabled();
+  await expect(start).toBeDisabled();
+  await expect(page.getByText("Pick a workflow to start a run.")).toBeVisible();
   await still(page, "task-page-start-run-none");
 });
 
@@ -4421,14 +4430,6 @@ test("still: Start run with a workflow chosen", async ({ page }) => {
   });
   await expect(start).toBeEnabled();
   await still(page, "task-page-start-run-chosen");
-});
-
-test("still: Start run pressed with no workflow chosen", async ({ page }) => {
-  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
-  const start = await openStartRun(page, { status: "ready", reasons: [] });
-  await start.click();
-  await expect(page.getByText("Choose a workflow first.")).toBeVisible();
-  await still(page, "task-page-start-run-pressed");
 });
 
 const startRunNotice = (page: Page) =>
@@ -4507,7 +4508,7 @@ test("without spend limits Start run asks for no budget and sends none", async (
   expect(runs[0]).not.toHaveProperty("budgetLimitUsd");
 });
 
-test("a press on a task with no repository profile focuses the notice and sends nothing", async ({ page }) => {
+test("a task with no repository profile keeps Start run disabled and says why", async ({ page }) => {
   const state = world();
   const start = await openStartRun(
     page,
@@ -4523,16 +4524,12 @@ test("a press on a task with no repository profile focuses the notice and sends 
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
-  await expect(start).toBeEnabled();
-  await start.click();
+  await expect(start).toBeDisabled();
   await expect(
-    page.locator('[data-ui-region="start-run"]').locator(
-      "[data-ui-component='inlineNotice'][tabindex='-1']",
-      {
-        hasText: "This task has no repository profile, so a run cannot start.",
-      },
+    page.locator('[data-ui-region="start-run"]').getByText(
+      "This task has no repository profile, so a run cannot start.",
     ),
-  ).toBeFocused();
+  ).toBeVisible();
   expect(runs).toHaveLength(0);
 });
 
@@ -7586,7 +7583,7 @@ test.describe("a written content task", () => {
     await expect(page.getByText("fatal: boom")).toHaveCount(0);
   });
 
-  test("a failure with no recorded output asks the task's owner (#1020)", async ({ page }) => {
+  test("a failure with no recorded output still sends a member to the step (#1020)", async ({ page }) => {
     await openContentRun(
       page,
       [["brief", "completed"], ["draft", "failed", { message: "fatal: boom" }]],
@@ -7594,9 +7591,10 @@ test.describe("a written content task", () => {
       null,
       "failed",
     );
-    await expect(page.locator('[data-placement="line"]')).toHaveText(
-      "This step failed. Bakery couldn't tell why. Ask the task's owner to look at it.",
+    await expect(page.locator('[data-placement="line"]')).toContainText(
+      "This step failed. Bakery couldn't tell why. Open the",
     );
+    await expect(page.getByText("Ask the task's owner")).toHaveCount(0);
     await expect(page.getByText("fatal: boom")).toHaveCount(0);
     await still(page, "content-task-failed-no-output");
   });
@@ -9218,7 +9216,7 @@ test("a guest whose output reads are refused sees one line in the run and no out
   await expect(page.getByText(/Connection unknown/)).toHaveCount(0);
 });
 
-test("a guest sent no Raw output is told to ask the task's owner why a step failed (#1020)", async ({ page }) => {
+test("a guest sent no Raw output is told to ask the task's owner why a step failed (#1020)", async ({ page, isMobile }) => {
   await openRun(page, "failed", { role: "guest" }, [{
     ...stepFixture,
     status: "failed",
@@ -9245,7 +9243,10 @@ test("a guest sent no Raw output is told to ask the task's owner why a step fail
   await expect(page.getByText("fatal: boom")).toHaveCount(0);
   await expect(page.getByText("What you were asked did not load."))
     .toHaveCount(0);
-  await still(page, "run-unexplained-guest", undefined, {
-    scrollTo: page.locator("[data-placement=line]"),
-  });
+  await still(
+    page,
+    "run-unexplained-guest",
+    undefined,
+    isMobile ? {} : { scrollTo: page.locator("[data-placement=line]") },
+  );
 });

@@ -17,6 +17,7 @@ import {
   effectiveAccessQueryOptions,
   outputStreamsQueryOptions,
   runControlCapabilitiesQueryOptions,
+  runPullRequestsQueryOptions,
   runQueryOptions,
   runStepsListQueryOptions,
 } from "../api/query.ts";
@@ -57,7 +58,6 @@ import {
 import {
   durationText,
   endedRunLine,
-  type FileCheckLine,
   lapsedSignOff,
   lapsedSignOffLine,
   mergeByTime,
@@ -108,7 +108,15 @@ import {
 import { childStepTitle, childStopped } from "./child-run.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
-import { type RunEnding, stoppedAtLimit } from "./task-delivery/model.ts";
+import { stoppedAtLimit } from "./task-delivery/model.ts";
+import { runEnding } from "./task-delivery/run-ending.ts";
+import {
+  type FinishedOffer,
+  finishedWithoutPullRequest,
+  runDelivers,
+} from "./task-delivery/run-after-finish.ts";
+import { useOpenChangesInPanel } from "./task-tools/open-changes.ts";
+import { presetCopy } from "./task-composer-labels.ts";
 import { focusMessageField } from "./task-delivery/focus-message.ts";
 import { HandOver } from "./task-handover/HandOver.tsx";
 import { useHandoverEvents } from "./task-handover/use-handover-events.ts";
@@ -314,17 +322,6 @@ function FailureDetails(
   );
 }
 
-function runEnding(
-  run: Readonly<{ status: string; seatLimitStop?: unknown }>,
-  fileCheck: FileCheckLine | undefined,
-): RunEnding | null {
-  if (run.status === "canceled") return "canceled";
-  if (run.status === "needs_human") return "needsPerson";
-  if (run.status !== "failed") return null;
-  if (run.seatLimitStop) return "seatCapped";
-  return fileCheck === undefined ? "failed" : { fileCheck };
-}
-
 export function TaskRunSection(
   {
     taskId,
@@ -337,9 +334,15 @@ export function TaskRunSection(
     content = false,
     startRun,
     startFresh,
+    deliverPresetId,
   }: {
     content?: boolean;
-    startRun?: (cancel: () => void, restart?: RestartSettings) => ReactNode;
+    startRun?: (
+      cancel: () => void,
+      preselect: string | undefined,
+      restart?: RestartSettings,
+    ) => ReactNode;
+    deliverPresetId?: string;
     startFresh?: {
       branch: string | undefined;
       loading: boolean;
@@ -387,9 +390,11 @@ export function TaskRunSection(
   );
   const openForm = (kind: "new" | "fresh" | "restart") => {
     setOpened(kind);
-    focusAfterPaint(() =>
-      document.querySelector<HTMLElement>('[data-ui-region="start-run"] h2')
-    );
+    focusAfterPaint(() => {
+      return document.querySelector<HTMLElement>(
+        '[data-ui-region="start-run"] h2',
+      );
+    });
   };
   const closeForm = (kind: "new" | "fresh") => {
     setOpened(null);
@@ -754,6 +759,36 @@ export function TaskRunSection(
     });
   let seatWaitSentence: ReactNode = null;
   let saidUnderHeading: string | undefined;
+  const finishedPullRequests = useQuery({
+    ...runPullRequestsQueryOptions(api, scope, taskId, runId),
+    enabled: activeRun && run.data?.status === "completed",
+  });
+  const endedWithoutPullRequest = !finishedPullRequests.isError &&
+    finishedWithoutPullRequest(
+      run.data?.status ?? "",
+      finishedPullRequests.data?.items,
+      runId,
+    );
+  const openChanges = useOpenChangesInPanel();
+  const finishedDelivers = runDelivers(run.data?.presetId);
+  const finishedPreselect = finishedDelivers ? undefined : deliverPresetId;
+  const finishedKnown = run.data !== undefined && steps.data !== undefined &&
+    !steps.isError;
+  const finishedOffer: FinishedOffer | null =
+    endedWithoutPullRequest && finishedKnown
+      ? {
+        delivers: finishedDelivers,
+        workflow: finishedPreselect === undefined
+          ? null
+          : presetCopy(t, finishedPreselect).title,
+        onStartRun: mayStartRuns && startRun !== undefined
+          ? () => openForm("new")
+          : null,
+        onOpenChanges: openChanges,
+      }
+      : null;
+  const pullRequestsUnread = activeRun && run.data?.status === "completed" &&
+    finishedPullRequests.isError;
   const offersFresh = startFresh !== undefined && mayStartRuns &&
     holdsEarlierChange(steps.data?.items ?? []);
   const freshLabel = startFresh?.branch === undefined
@@ -761,6 +796,7 @@ export function TaskRunSection(
     : t("tasks.run.fresh.action", { branch: startFresh.branch });
   const actionsUnknown = (activeRun && steps.isPending) ||
     startFresh?.loading === true;
+  const offerGap = opened === null ? "compact" : "standard";
   const restartOffer = startRun === undefined || runOfferingTries === runId
     ? null
     : (
@@ -798,9 +834,14 @@ export function TaskRunSection(
             </>
           )
           : null}
-        {opened === "new" ? startRun(() => closeForm("new")) : null}
+        {opened === "new"
+          ? startRun(
+            () => closeForm("new"),
+            endedWithoutPullRequest ? finishedPreselect : undefined,
+          )
+          : null}
         {opened === "restart" && run.data !== undefined
-          ? startRun(() => closeForm("new"), {
+          ? startRun(() => closeForm("new"), undefined, {
             presetId: run.data.presetId,
             budgetLimitUsd: run.data.budgetLimitUsd,
           })
@@ -844,7 +885,7 @@ export function TaskRunSection(
       });
     if (signOffEnding !== null) {
       return (
-        <UI.Stack gap="compact">
+        <UI.Stack gap={offerGap}>
           <UI.Text data-placement="line">{signOffEnding}</UI.Text>
           {restartOffer}
         </UI.Stack>
@@ -1037,7 +1078,7 @@ export function TaskRunSection(
           })
           : ended.kind === "unexplained" && !failedOutput.isLoading
           ? t(unexplainedFailureKey({
-            readsOutput: !outputsRefused &&
+            readsOutput: !guest &&
               (failedOutput.data?.items.length ?? 0) > 0,
             startsRuns: offersNewRun,
           }))
@@ -1050,7 +1091,7 @@ export function TaskRunSection(
           )?.childRun
           : undefined;
         return (
-          <UI.Stack gap="compact">
+          <UI.Stack gap={offerGap}>
             {stoppedChild != null
               ? <ChildStoppedLine child={stoppedChild} />
               : line === undefined
@@ -1079,28 +1120,58 @@ export function TaskRunSection(
             Date.parse(current.finishedAt) - Date.parse(current.startedAt),
           )
           : null;
-        if (!stepsKnown || lasted === null) {
-          return (
+        const finishedLine = !stepsKnown || lasted === null
+          ? (
             <UI.Text data-placement="line">
               {t("tasks.run.line.finishedAt", {
                 time: timeOf(current.finishedAt ?? current.updatedAt),
               })}
             </UI.Text>
+          )
+          : (
+            <UI.Text data-placement="line">
+              {t(
+                changed?.runId === runId
+                  ? "tasks.run.line.finishedFiles"
+                  : "tasks.run.line.finished",
+                {
+                  files: changed?.runId === runId ? changed.files : 0,
+                  steps: steps.data.items.length,
+                  duration: durationText(t, lasted),
+                },
+              )}
+            </UI.Text>
+          );
+        if (pullRequestsUnread) {
+          return (
+            <UI.Stack gap="compact">
+              {finishedLine}
+              <UI.InlineNotice
+                action={
+                  <UI.Button
+                    onClick={() => void finishedPullRequests.refetch()}
+                    variant="outline"
+                  >
+                    {t("core.actions.retry")}
+                  </UI.Button>
+                }
+                data-testid="finished-pull-requests-error"
+                tone="error"
+              >
+                {t("tasks.run.finished.pullRequestsUnread")}
+              </UI.InlineNotice>
+            </UI.Stack>
           );
         }
+        if (!endedWithoutPullRequest || !mayStartRuns) return finishedLine;
         return (
-          <UI.Text data-placement="line">
-            {t(
-              changed?.runId === runId
-                ? "tasks.run.line.finishedFiles"
-                : "tasks.run.line.finished",
-              {
-                files: changed?.runId === runId ? changed.files : 0,
-                steps: steps.data.items.length,
-                duration: durationText(t, lasted),
-              },
-            )}
-          </UI.Text>
+          <UI.Stack gap={offerGap}>
+            {finishedLine}
+            {activeRun && !outputsRefused && runWithoutCardStep !== runId &&
+                opened === null
+              ? null
+              : restartOffer}
+          </UI.Stack>
         );
       }
       case "canceling":
@@ -1478,7 +1549,7 @@ export function TaskRunSection(
             : null}
           {runLine}
           {stop === null || stop.fromDecision ? null : (
-            <UI.Stack gap="compact">
+            <UI.Stack gap={offerGap}>
               <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
                 {timeStop === null
                   ? <UI.Text>{stop.reason}</UI.Text>
@@ -1752,6 +1823,7 @@ export function TaskRunSection(
             phase={run.data.currentPhase}
             paused={run.data.status === "paused"}
             runEnded={runEnding(run.data, fileCheck)}
+            finished={finishedOffer}
             offline={connectivity === "offline" ||
               connectivity === "reconnecting"}
             onTellBakery={() => void focusMessageField()}

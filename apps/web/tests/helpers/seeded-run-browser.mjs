@@ -385,11 +385,9 @@ async function run() {
       console.error("SEEDED_BROWSER_POST_STATUS", admitted.status());
       assert.equal(admitted.status(), 201);
       const admittedBody = await admitted.json();
-      const receipt = page.getByRole("status", {
-        name: "Request sent",
-      });
+      const receipt = page.getByTestId("run-control-receipt");
       await receipt.waitFor({ state: "visible" });
-      await expect(receipt).toContainText("Request admitted.");
+      await expect(receipt).toContainText("Bakery sent your request.");
       console.error("SEEDED_BROWSER_STEP", phase, "receipt-admitted");
       assert.ok(key, "real UI request did not expose its idempotency key");
       const replay = await page.request.post(

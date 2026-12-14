@@ -9,6 +9,7 @@ import {
   artifactsListQueryOptions,
   conversationMessagesQueryOptions,
   repositoriesListQueryOptions,
+  workflowPresetsQueryOptions,
   taskQueryOptions,
 } from "../api/query.ts";
 import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
@@ -39,6 +40,7 @@ import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
 import { useOpenArtifactInPanel } from "./task-tools/open-artifact.ts";
+import { preferredDeliverPreset } from "./task-delivery/run-after-finish.ts";
 import { AttachedFiles } from "./task-attachments/AttachedFiles.tsx";
 import {
   currentVersionOf,
@@ -509,6 +511,13 @@ function TaskLiveReads(
   const defaultBranch = repositories.data?.items.find((item) =>
     item.id === task.repositoryId
   )?.defaultBranch;
+  const presets = useQuery({
+    ...workflowPresetsQueryOptions(api, scope, task.repositoryId),
+    enabled: enabled && runId !== null && task.repositoryId !== null,
+  });
+  const deliverPresetId = preferredDeliverPreset(
+    presets.data?.items.map((item) => item.id) ?? [],
+  );
   const observed = useTaskReadSync(task.id, runId);
   useEffect(() => {
     onConnectivity(observed);
@@ -518,11 +527,13 @@ function TaskLiveReads(
       <TaskRunSection
         key={runId}
         content={isContentTask(task)}
-        startRun={(onCancel, restart) => (
+        deliverPresetId={deliverPresetId}
+        startRun={(onCancel, preselect, restart) => (
           <TaskStartRun
             key={restart === undefined ? task.id : `${task.id}:restart`}
             task={task}
             previousRun
+            preselectPresetId={preselect}
             onCancel={onCancel}
             {...(restart === undefined ? {} : { restart })}
           />

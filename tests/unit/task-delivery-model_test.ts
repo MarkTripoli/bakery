@@ -1577,6 +1577,76 @@ test("a run that needs a person stops claiming the checks are going on", () => {
   assertEquals(deliveryModel(input()).runEnded, false);
 });
 
+test("a completed run with no checks, review or pull request says it finished without one", () => {
+  const model = deliveryModel(input({ runEnded: "completed" }));
+  assertEquals(model.now, { kind: "ended", ending: "completed", fix: null });
+  assertEquals(model.runEnded, true);
+  assert(namesNextStep(model.now));
+});
+
+test("a completed run whose pull requests are still loading keeps its card", () => {
+  assertEquals(
+    deliveryModel(input({ runEnded: "completed", runPullRequests: null }))
+      .now,
+    deliveryModel(input()).now,
+  );
+});
+
+test("a completed run that opened a pull request keeps its card", () => {
+  const opened = {
+    pullRequests: [
+      pullRequest({ providerNumber: 7, runId: RUN, status: "open" }),
+    ],
+  };
+  assertEquals(
+    deliveryModel(input({ ...opened, runEnded: "completed" })).now,
+    deliveryModel(input(opened)).now,
+  );
+});
+
+test("a completed run whose task has only an earlier run's pull request finished without one", () => {
+  const earlier = pullRequest({
+    providerNumber: 6,
+    runId: "earlier-run",
+    status: "open",
+  });
+  assertEquals(
+    deliveryModel(
+      input({
+        pullRequests: [earlier],
+        runPullRequests: [],
+        runEnded: "completed",
+      }),
+    ).now,
+    { kind: "ended", ending: "completed", fix: null },
+  );
+});
+
+test("a completed run with a pull request and running checks shows the checks running", () => {
+  const model = deliveryModel(input({
+    runEnded: "completed",
+    pullRequests: [
+      pullRequest({ providerNumber: 7, runId: RUN, status: "open" }),
+    ],
+    checks: [check({ id: "c0", checkId: "k0", result: "pending" })],
+  }));
+  assertEquals(model.runEnded, false);
+  assertEquals(model.checks.running, 1);
+});
+
+test("a completed run never turns a fixing card into an ended one", () => {
+  const fixing = {
+    reviews: [review({ status: "changes_requested" })],
+    decisions: [
+      decision({ ordinal: 0, decision: "repair", reason: "repair_selected" }),
+    ],
+  };
+  assertEquals(
+    deliveryModel(input({ ...fixing, runEnded: "completed" })).now,
+    deliveryModel(input(fixing)).now,
+  );
+});
+
 test("a run that ended keeps a card that already says what happened", () => {
   const stopped = {
     reviews: [review({ status: "changes_requested" })],
