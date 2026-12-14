@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -208,9 +210,9 @@ test("listInstallationRepositories pages the token's repositories and keeps only
 
 /** A broker over the fake, with the App key sealed as installation ciphertext. */
 async function brokerFixture(options: { now?: () => number } = {}) {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-broker-" });
+  const directory = await makeTempDir({ prefix: "bakery-broker-" });
   const file = `${directory}/key`;
-  await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const secretsKey = { file, keyId: "broker-test-key-v1" };
@@ -251,7 +253,7 @@ async function brokerFixture(options: { now?: () => number } = {}) {
     broker,
     connectionId,
     target,
-    [Symbol.asyncDispose]: () => Deno.remove(directory, { recursive: true }),
+    [Symbol.asyncDispose]: () => rm(directory, { recursive: true }),
   };
 }
 

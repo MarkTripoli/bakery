@@ -2,12 +2,15 @@ import { test } from "node:test";
 import {
   assert,
   assertEquals,
-  assertRejects,
   assertStringIncludes,
 } from "../helpers/assert.ts";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { readFileSync } from "node:fs";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import process from "node:process";
+import { isNotFound } from "../helpers/fs-errors.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 import { spawnChild, streamText } from "../../scripts/ci/run-command.ts";
 import { commandOutput } from "../helpers/command-output.ts";
 import {
@@ -17,7 +20,7 @@ import {
   reportSkip,
 } from "../../scripts/ci/native-worker-host-profile.ts";
 
-const cgroupRoot = Deno.env.get("BAKERY_TEST_CGROUP_ROOT")?.trim();
+const cgroupRoot = process.env.BAKERY_TEST_CGROUP_ROOT?.trim();
 const WORKER_ROOT = new URL("../../apps/worker/", import.meta.url).pathname;
 const STARTED = "WORKER_SUPERVISOR_STARTUP_REACHED";
 const profileMissing = Boolean(cgroupRoot) && launcherReportsMissingProfile();
@@ -47,19 +50,19 @@ test(
 test("a worker launched by run-worker.sh reaches its supervisor", {
   skip: !cgroupRoot || profileMissing,
 }, async () => {
-  const base = await Deno.makeTempDir({ prefix: "bakery-worker-start-" });
+  const base = await makeTempDir({ prefix: "bakery-worker-start-" });
   try {
     const token = join(base, "enrollment-token");
-    await Deno.writeTextFile(token, "unused-token\n", { mode: 0o600 });
+    await writeFile(token, "unused-token\n", { mode: 0o600 });
     const stale = join(base, "state", "mcp-stdio", "0".repeat(64), "server");
-    await Deno.mkdir(dirname(stale), { recursive: true, mode: 0o700 });
-    await Deno.writeTextFile(stale, "left by an earlier launch\n", {
+    await mkdir(dirname(stale), { recursive: true, mode: 0o700 });
+    await writeFile(stale, "left by an earlier launch\n", {
       mode: 0o500,
     });
     const worker = spawnChild("/usr/bin/bash", ["scripts/run-worker.sh"], {
       cwd: WORKER_ROOT,
       env: {
-        PATH: `${dirname(Deno.execPath())}:/usr/bin:/bin`,
+        PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
         HOME: base,
         BAKERY_ENV: "test",
         BAKERY_SERVER_URL: "http://127.0.0.1:9",
@@ -85,13 +88,13 @@ test("a worker launched by run-worker.sh reaches its supervisor", {
       }
       await worker.status;
       assertStringIncludes(printed, STARTED, await errors);
-      await assertRejects(() => Deno.stat(stale), Deno.errors.NotFound);
+      assert(isNotFound(await stat(stale).then(() => null, (error) => error)));
     } finally {
       clearTimeout(deadline);
       await errors;
     }
   } finally {
-    await Deno.remove(base, { recursive: true });
+    await rm(base, { recursive: true });
   }
 });
 
@@ -109,15 +112,15 @@ const quoted = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 test("stdio MCP programs answer a tool call under run-worker.sh grants", {
   skip: !cgroupRoot || profileMissing,
 }, async () => {
-  const base = await Deno.makeTempDir({ prefix: "bakery-worker-stdio-" });
+  const base = await makeTempDir({ prefix: "bakery-worker-stdio-" });
   try {
-    const body = await Deno.readTextFile(STDIO_PROGRAM);
+    const body = await readFile(STDIO_PROGRAM, "utf8");
     const specs = await Promise.all(
       [["allowed", body], ["sandboxed", `${body}\n`]].map(
         async ([name, source]) => {
           const command = join(base, "programs", name!);
-          await Deno.mkdir(dirname(command), { recursive: true });
-          await Deno.writeTextFile(command, source!, { mode: 0o700 });
+          await mkdir(dirname(command), { recursive: true });
+          await writeFile(command, source!, { mode: 0o700 });
           const artifactDigest = createHash("sha256").update(source!)
             .digest("hex");
           return { command, args: [], artifactDigest };
@@ -125,17 +128,17 @@ test("stdio MCP programs answer a tool call under run-worker.sh grants", {
       ),
     );
     const shim = join(base, "state", "test-shim");
-    await Deno.mkdir(shim, { recursive: true });
+    await mkdir(shim, { recursive: true });
     const repositoryRoot = new URL("../../", import.meta.url).pathname;
     const child = join(shim, "child.ts");
-    await Deno.writeTextFile(
+    await writeFile(
       child,
-      (await Deno.readTextFile(STDIO_CHILD)).replaceAll(
+      (await readFile(STDIO_CHILD, "utf8")).replaceAll(
         '"../../',
         `"${repositoryRoot}`,
       ),
     );
-    await Deno.writeTextFile(
+    await writeFile(
       join(shim, "node"),
       `#!/usr/bin/bash
 args=("$@")
@@ -147,7 +150,7 @@ last=$((\${#args[@]} - 1))
 if [[ "\${args[$last]}" == src/main.ts ]]; then
   args=("\${args[@]:0:last}" ${quoted(child)} ${quoted(JSON.stringify(specs))})
 fi
-exec ${quoted(Deno.execPath())} "\${args[@]}"
+exec ${quoted(process.execPath)} "\${args[@]}"
 `,
       { mode: 0o700 },
     );
@@ -186,6 +189,6 @@ exec ${quoted(Deno.execPath())} "\${args[@]}"
       [],
     );
   } finally {
-    await Deno.remove(base, { recursive: true });
+    await rm(base, { recursive: true });
   }
 });

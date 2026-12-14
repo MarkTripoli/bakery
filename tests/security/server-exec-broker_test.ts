@@ -10,6 +10,7 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -311,7 +312,7 @@ test("the broker typechecks one plugin check folder and nothing else", async () 
     assertEquals(linked.code, 64);
     const passed = await check("export const count: number = 1;\n");
     assertEquals(passed.code, 0, new TextDecoder().decode(passed.stderr));
-    assertThrows(() => Deno.statSync(join(base, "runner.js")));
+    assertThrows(() => statSync(join(base, "runner.js")));
     const failed = await check('export const count: number = "one";\n');
     assert(failed.code !== 0);
     assert(new TextDecoder().decode(failed.stdout).includes("TS2322"));

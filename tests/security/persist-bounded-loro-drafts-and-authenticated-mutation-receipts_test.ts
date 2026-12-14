@@ -3,6 +3,8 @@ import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { LoroDoc } from "loro-crdt";
 import { spawn } from "node:child_process";
 import { Readable } from "node:stream";
+import { chmod, open, readFile, rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import {
   createDraftIsolation,
   type DraftIsolation,
@@ -115,7 +117,7 @@ async function fakeDraftBoundary(
   diagnosticSequencePath: string;
   systemdRunLogPath: string;
 }> {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-draft-boundary-",
   });
   const systemdRunPath = `${directory}/systemd-run`;
@@ -125,14 +127,14 @@ async function fakeDraftBoundary(
   const journalLogPath = `${directory}/journalctl.log`;
   const diagnosticSequencePath = `${directory}/diagnostic-sequence.log`;
   const systemdRunLogPath = `${directory}/systemd-run.log`;
-  await Deno.writeTextFile(
+  await writeFile(
     systemdRunPath,
     `#!/bin/sh
 printf '%s\\n' "$*" >> ${JSON.stringify(systemdRunLogPath)}
 ${systemdRun}
 `,
   );
-  await Deno.writeTextFile(
+  await writeFile(
     systemctlPath,
     `#!/bin/sh
 printf '%s\\n' "$*" >> ${JSON.stringify(logPath)}
@@ -158,7 +160,7 @@ case "$*" in
 esac
 `,
   );
-  await Deno.writeTextFile(
+  await writeFile(
     journalctlPath,
     `#!/bin/sh
 printf '%s\\n' "$*" >> ${JSON.stringify(journalLogPath)}
@@ -167,9 +169,9 @@ ${diagnostic.namespaceJournal ?? "exit 1"}
 `,
   );
   await Promise.all([
-    Deno.chmod(systemdRunPath, 0o700),
-    Deno.chmod(systemctlPath, 0o700),
-    Deno.chmod(journalctlPath, 0o700),
+    chmod(systemdRunPath, 0o700),
+    chmod(systemctlPath, 0o700),
+    chmod(journalctlPath, 0o700),
   ]);
   return {
     systemdRunPath,
@@ -392,34 +394,38 @@ const POLICY_PATHS = {
     "/proc/sys/kernel/apparmor_restrict_unprivileged_userns",
 } as const;
 
+function fsError(code: string, message: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(message), { code });
+}
+
 async function readBoundedPolicyFile(
   path: string,
   limit: number,
 ): Promise<BoundedPolicyRead> {
-  let file: Deno.FsFile;
+  let file: Awaited<ReturnType<typeof open>>;
   try {
-    file = await Deno.open(path, { read: true });
+    file = await open(path, "r");
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return { status: "missing" };
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") return { status: "missing" };
     if (
-      error instanceof Deno.errors.PermissionDenied ||
-      error instanceof Deno.errors.NotCapable
+      code === "EACCES" || code === "EPERM" || code === "ERR_ACCESS_DENIED"
     ) return { status: "permission-denied" };
     return { status: "unavailable" };
   }
   try {
     return {
       status: "observed",
-      output: await readBoundedProbeOutput(file.readable.getReader(), limit),
+      output: await readBoundedProbeOutput(
+        Readable.toWeb(file.createReadStream({ autoClose: false }))
+          .getReader() as ReadableStreamDefaultReader<Uint8Array>,
+        limit,
+      ),
     };
   } catch {
     return { status: "unavailable" };
   } finally {
-    try {
-      file.close();
-    } catch {
-      // Reading to EOF may already close the resource.
-    }
+    await file.close().catch(() => undefined);
   }
 }
 
@@ -929,9 +935,9 @@ test("namespace policy boundary observation is bounded and redacted", async () =
 });
 
 test("direct namespace prerequisite diagnostic is bounded and enum-only", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-unshare-probe-" });
+  const directory = await makeTempDir({ prefix: "bakery-unshare-probe-" });
   const unsharePath = `${directory}/unshare`;
-  await Deno.writeTextFile(
+  await writeFile(
     unsharePath,
     `#!/bin/sh
 case "$*" in
@@ -942,7 +948,7 @@ case "$*" in
 esac
 `,
   );
-  await Deno.chmod(unsharePath, 0o700);
+  await chmod(unsharePath, 0o700);
   try {
     const startup = new DraftIsolationError(
       "unavailable",
@@ -970,7 +976,7 @@ esac
       false,
     );
 
-    await Deno.writeTextFile(
+    await writeFile(
       unsharePath,
       `#!/bin/sh
 case "$*" in
@@ -993,7 +999,7 @@ esac
     assertEquals(available?.mount.status, "available");
     assertEquals(available?.network.status, "available");
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -1114,15 +1120,15 @@ test("pre-READY startup diagnostics are bounded, allowlisted, and reaped", async
       assertEquals(error.startupDiagnostic, fixture.expected);
       assert(!error.message.includes(hostile));
       assert(!JSON.stringify(error.startupDiagnostic).includes(hostile));
-      const cleanup = await Deno.readTextFile(boundary.logPath);
+      const cleanup = await readFile(boundary.logPath, "utf8");
       assert(cleanup.includes("kill --kill-who=all --signal=KILL"));
       assert(cleanup.includes("stop bakery-draft-"));
       assert(cleanup.includes("reset-failed bakery-draft-"));
       assert(cleanup.includes("show bakery-draft-"));
-      const launch = await Deno.readTextFile(boundary.systemdRunLogPath);
+      const launch = await readFile(boundary.systemdRunLogPath, "utf8");
       assert(!launch.includes("--collect"));
     } finally {
-      await Deno.remove(
+      await rm(
         new URL(".", `file://${boundary.systemdRunPath}`).pathname,
         {
           recursive: true,
@@ -1142,13 +1148,13 @@ exec "$@"`);
   try {
     const candidate = await createDraftIsolation(successful).initialize("x");
     assert(candidate.state.length > 0);
-    const cleanup = await Deno.readTextFile(successful.logPath);
+    const cleanup = await readFile(successful.logPath, "utf8");
     assert(cleanup.includes("reset-failed bakery-draft-"));
     assert(cleanup.includes("show bakery-draft-"));
-    const launch = await Deno.readTextFile(successful.systemdRunLogPath);
+    const launch = await readFile(successful.systemdRunLogPath, "utf8");
     assert(!launch.includes("--collect"));
   } finally {
-    await Deno.remove(
+    await rm(
       new URL(".", `file://${successful.systemdRunPath}`).pathname,
       { recursive: true },
     );
@@ -1166,11 +1172,11 @@ exec "$@"`);
       "WORKER_CGROUP_REMAINS",
     );
     assertEquals(error.kind, "unavailable");
-    const cleanup = await Deno.readTextFile(failed.logPath);
+    const cleanup = await readFile(failed.logPath, "utf8");
     assert(cleanup.includes("reset-failed bakery-draft-"));
     assert(cleanup.includes("show bakery-draft-"));
   } finally {
-    await Deno.remove(
+    await rm(
       new URL(".", `file://${failed.systemdRunPath}`).pathname,
       { recursive: true },
     );
@@ -1206,13 +1212,13 @@ test("missing systemd executables report host isolation unavailable", async () =
         stderrOverflow: false,
       });
     }
-    const launches = await Deno.readTextFile(boundary.systemdRunLogPath).catch(
+    const launches = await readFile(boundary.systemdRunLogPath, "utf8").catch(
       () => "",
     );
     assertEquals(launches, "");
 
     // A present launcher with an absent systemctl never leaks a raw Deno error.
-    await Deno.writeTextFile(
+    await writeFile(
       boundary.systemdRunPath,
       `#!/bin/sh
 while [ "$#" -gt 0 ] && [ "$1" != "--property=InaccessiblePaths=/var/tmp" ]; do
@@ -1232,7 +1238,7 @@ exec "$@"`,
     );
     assertEquals(error.kind, "unavailable");
 
-    await Deno.writeTextFile(`${directory}no-systemd`, "#!/bin/sh\nexit 69\n", {
+    await writeFile(`${directory}no-systemd`, "#!/bin/sh\nexit 69\n", {
       mode: 0o755,
     });
     const refused = await assertRejects(
@@ -1246,7 +1252,7 @@ exec "$@"`,
     );
     assertEquals(refused.kind, "unavailable");
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -1263,10 +1269,10 @@ exec "$@"`);
     const isolation = createDraftIsolation(boundary);
     const edited = await isolation.edit(initial.state, initial.state, input);
     assert(edited.state.length > 0);
-    const launch = await Deno.readTextFile(boundary.systemdRunLogPath);
+    const launch = await readFile(boundary.systemdRunLogPath, "utf8");
     assert(launch.includes("bakery-draft-"));
 
-    await Deno.chmod(boundary.systemdRunPath, 0o644);
+    await chmod(boundary.systemdRunPath, 0o644);
     const error = await assertRejects(
       () => isolation.edit(initial.state, initial.state, input),
       DraftIsolationError,
@@ -1275,7 +1281,7 @@ exec "$@"`);
     assertEquals(error.kind, "unavailable");
     assertEquals(error.startupDiagnostic?.failureClass, "executable");
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
@@ -1313,9 +1319,9 @@ test("namespace failure observes only fixed bounded prerequisites", async () => 
           return { output: new TextEncoder().encode("1\n"), overflow: false };
         }
         if (path === paths.maxUserNamespaces) {
-          throw new Deno.errors.PermissionDenied("denied");
+          throw fsError("EACCES", "denied");
         }
-        throw new Deno.errors.NotFound("missing");
+        throw fsError("ENOENT", "missing");
       },
       expected: {
         userManagerVersion: {
@@ -1348,8 +1354,9 @@ test("namespace failure observes only fixed bounded prerequisites", async () => 
         privateUsers: "printf '%s\\n' 'no'",
       },
       read: () => {
-        throw new Deno.errors.NotCapable(
-          "Requires read access to procfs, run again with --allow-read",
+        throw fsError(
+          "ERR_ACCESS_DENIED",
+          "Access to this API has been restricted",
         );
       },
       expected: {
@@ -1591,11 +1598,11 @@ test("namespace failure observes only fixed bounded prerequisites", async () => 
       assertEquals(readPaths.sort(), Object.values(paths).sort());
 
       const systemdRunCalls =
-        (await Deno.readTextFile(boundary.systemdRunLogPath))
+        (await readFile(boundary.systemdRunLogPath, "utf8"))
           .trim().split("\n");
       assertEquals(systemdRunCalls.length, 1);
 
-      const systemctlCalls = (await Deno.readTextFile(boundary.logPath)).trim()
+      const systemctlCalls = (await readFile(boundary.logPath, "utf8")).trim()
         .split("\n");
       assertEquals(
         systemctlCalls.filter((call) =>
@@ -1652,10 +1659,10 @@ test("namespace failure observes only fixed bounded prerequisites", async () => 
       assert(statusCallIndex >= 0);
       assert(resetCallIndex > statusCallIndex);
       assert(cleanupShowIndex > resetCallIndex);
-      const launch = await Deno.readTextFile(boundary.systemdRunLogPath);
+      const launch = await readFile(boundary.systemdRunLogPath, "utf8");
       assert(!launch.includes("--collect"));
     } finally {
-      await Deno.remove(
+      await rm(
         new URL(".", `file://${boundary.systemdRunPath}`).pathname,
         { recursive: true },
       );
@@ -1789,7 +1796,7 @@ test("namespace diagnostics cover fixed Linux errno and systemd stage variants",
       assert(!serialized.includes("PRIVATE_TOKEN"));
       assert(!serialized.includes("/private/"));
     } finally {
-      await Deno.remove(
+      await rm(
         new URL(".", `file://${boundary.systemdRunPath}`).pathname,
         { recursive: true },
       );
@@ -1856,7 +1863,7 @@ exit 3`,
       },
     );
   } finally {
-    await Deno.remove(
+    await rm(
       new URL(".", `file://${boundary.systemdRunPath}`).pathname,
       { recursive: true },
     );
@@ -1933,7 +1940,7 @@ exit 3`,
         },
       );
     } finally {
-      await Deno.remove(
+      await rm(
         new URL(".", `file://${boundary.systemdRunPath}`).pathname,
         { recursive: true },
       );
@@ -2055,7 +2062,7 @@ test("namespace diagnostics classify unmatched output without exposing it", asyn
       assert(!serialized.includes("/private/"));
       assert(!serialized.includes("worker"));
     } finally {
-      await Deno.remove(
+      await rm(
         new URL(".", `file://${boundary.systemdRunPath}`).pathname,
         { recursive: true },
       );
@@ -2178,14 +2185,14 @@ test("namespace failure falls back to the owned bounded journal before cleanup",
         fixture.expected,
       );
 
-      const journalCalls = (await Deno.readTextFile(boundary.journalLogPath))
+      const journalCalls = (await readFile(boundary.journalLogPath, "utf8"))
         .trim().split("\n");
       assertEquals(journalCalls.length, 1);
       assert(journalCalls[0].startsWith("--user --unit bakery-draft-"));
       assert(journalCalls[0].endsWith(
         ".service --no-pager --lines 20 --output=cat",
       ));
-      const statusCall = (await Deno.readTextFile(boundary.logPath)).split("\n")
+      const statusCall = (await readFile(boundary.logPath, "utf8")).split("\n")
         .find((call) => call.includes(" status bakery-draft-"));
       assert(statusCall);
       const statusUnit = statusCall.match(
@@ -2197,7 +2204,7 @@ test("namespace failure falls back to the owned bounded journal before cleanup",
       )?.[1];
       assertEquals(journalUnit, statusUnit);
 
-      const sequence = await Deno.readTextFile(boundary.diagnosticSequencePath);
+      const sequence = await readFile(boundary.diagnosticSequencePath, "utf8");
       const journalIndex = sequence.indexOf("journalctl --user --unit");
       const resetIndex = sequence.indexOf("systemctl --user reset-failed");
       assert(journalIndex >= 0);
@@ -2207,7 +2214,7 @@ test("namespace failure falls back to the owned bounded journal before cleanup",
       assert(!serialized.includes("/private/"));
       assert(!serialized.includes("worker"));
     } finally {
-      await Deno.remove(
+      await rm(
         new URL(".", `file://${boundary.systemdRunPath}`).pathname,
         { recursive: true },
       );
@@ -2224,9 +2231,9 @@ test("namespace journal fallback fails closed when executable is missing or deni
     });
     try {
       if (unavailable === "missing") {
-        await Deno.remove(boundary.journalctlPath);
+        await rm(boundary.journalctlPath);
       } else {
-        await Deno.chmod(boundary.journalctlPath, 0o000);
+        await chmod(boundary.journalctlPath, 0o000);
       }
       const error = await assertRejects(
         () =>
@@ -2265,14 +2272,14 @@ test("namespace journal fallback fails closed when executable is missing or deni
       assert(!serialized.includes("PRIVATE_TOKEN"));
       assert(!serialized.includes("/private/"));
       assert(!serialized.includes("worker"));
-      const systemctlCalls = await Deno.readTextFile(boundary.logPath);
+      const systemctlCalls = await readFile(boundary.logPath, "utf8");
       assert(
         systemctlCalls.indexOf(" status bakery-draft-") <
           systemctlCalls.indexOf(" reset-failed bakery-draft-"),
       );
     } finally {
-      await Deno.chmod(boundary.journalctlPath, 0o700).catch(() => undefined);
-      await Deno.remove(
+      await chmod(boundary.journalctlPath, 0o700).catch(() => undefined);
+      await rm(
         new URL(".", `file://${boundary.systemdRunPath}`).pathname,
         { recursive: true },
       );
@@ -2677,7 +2684,7 @@ exec "$@"`);
     try {
       await cleanup(fixture);
     } finally {
-      await Deno.remove(directory, { recursive: true });
+      await rm(directory, { recursive: true });
     }
   }
 });

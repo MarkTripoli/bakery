@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
+import process from "node:process";
 import {
   assert,
   assertEquals,
@@ -7,7 +9,7 @@ import {
 import { commandOutput } from "../helpers/command-output.ts";
 
 const REPOSITORY = new URL("../../", import.meta.url).pathname;
-const COMPOSE = await Deno.readTextFile(`${REPOSITORY}infra/compose.yaml`);
+const COMPOSE = await readFile(`${REPOSITORY}infra/compose.yaml`, "utf8");
 const DROP_LINE =
   "exec setpriv --reuid=1000 --regid=1000 --clear-groups bash scripts/run-worker.sh";
 const WORKER_SERVICE = COMPOSE.slice(
@@ -29,7 +31,7 @@ test("the worker service drops to uid 1000 and adds only the three setup capabil
 
 test(
   "the process that starts the worker is uid 1000 with no effective capabilities",
-  { skip: Deno.env.get("BAKERY_TEST_DOCKER") !== "1" },
+  { skip: process.env.BAKERY_TEST_DOCKER !== "1" },
   async () => {
     const tag = "bakery-worker-privileges-test:local";
     const build = await commandOutput("docker", {
