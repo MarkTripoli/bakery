@@ -3141,7 +3141,7 @@ form[data-ui-region="task-brief"] {
 [data-slot="task-run"]
   .ui-session-thread
   .ui-conversation-message[data-appearance="card"] {
-  background: var(--bg-subtle);
+  background: var(--muted);
   border: var(--border-none);
   border-radius: var(--radius-sheet);
   inline-size: fit-content;
@@ -3163,25 +3163,9 @@ form[data-ui-region="task-brief"] {
   color: var(--ink-primary);
   font: var(--text-small-medium);
 }
-[data-slot="task-run"] [data-ui-region="start-run"] {
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-sheet);
-  padding: var(--space-4);
-}
-[data-slot="task-run"] [data-ui-region="start-run"] .ui-heading {
-  font: var(--text-small-medium);
-}
-[data-slot="task-run"] [data-ui-region="start-run"] .ui-field,
-[data-slot="task-run"] [data-ui-region="start-run"] .ui-combobox {
-  max-inline-size: var(--layout-field-short);
-}
 [data-slot="task-run"] .ui-panel {
   border-radius: var(--radius-sheet);
-  box-shadow: none;
-}
-[data-slot="task-run"] #task-run-heading {
-  color: var(--ink-secondary);
-  font: var(--text-small-medium);
+  box-shadow: var(--shadow-card);
 }
 [data-slot="task-run"] .ui-combobox {
   max-inline-size: var(--layout-field-short);
