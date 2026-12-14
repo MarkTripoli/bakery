@@ -1828,7 +1828,9 @@
     flex: none;
   }
 }
-.ui-inline--between[data-header="dismiss"] {
+.ui-inline--between[data-header="dismiss"],
+.ui-inline--between[data-header="dismiss"]:has(> .ui-heading
+  + .ui-icon-button) {
   align-items: center;
   flex-direction: row;
   flex-wrap: nowrap;
