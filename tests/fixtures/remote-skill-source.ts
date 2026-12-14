@@ -1,4 +1,16 @@
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
+import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
+import {
+  type SpawnedChild,
+  spawnChild,
+  streamText,
+} from "../../scripts/ci/run-command.ts";
 
 export type RemoteSkillFixtureFile = Readonly<{
   path: string;
@@ -283,15 +295,12 @@ async function runFixtureGit(
   cwd: string,
   args: readonly string[],
 ): Promise<string> {
-  const output = await new Deno.Command("/usr/bin/git", {
-    args: [...args],
+  const output = await commandOutput("/usr/bin/git", {
+    args,
     cwd,
     clearEnv: true,
     env: gitFixtureEnvironment,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   if (!output.success) {
     throw new Error(
       `REMOTE_SOURCE_FIXTURE_GIT_FAILED:${
@@ -306,14 +315,14 @@ async function writeFixtureTree(
   work: string,
   fixture: RemoteSkillFixture,
 ): Promise<void> {
-  await Deno.writeFile(`${work}/manifest.json`, fixture.manifestBytes);
+  await writeFile(`${work}/manifest.json`, fixture.manifestBytes);
   for (const file of fixture.files) {
     const target = `${work}/${file.path}`;
     const slash = target.lastIndexOf("/");
     if (slash > 0) {
-      await Deno.mkdir(target.slice(0, slash), { recursive: true });
+      await mkdir(target.slice(0, slash), { recursive: true });
     }
-    await Deno.writeFile(target, file.content, {
+    await writeFile(target, file.content, {
       mode: file.isExecutable ? 0o755 : 0o644,
     });
   }
@@ -347,10 +356,10 @@ async function commitSkillMdOnlyFolder(work: string): Promise<void> {
   await runFixtureGit(work, ["checkout", "--orphan", "plain"]);
   await runFixtureGit(work, ["rm", "-r", "-q", "--cached", "."]);
   const folder = `${work}/${SKILL_MD_ONLY_PATH}`;
-  await Deno.mkdir(`${folder}/scripts`, { recursive: true });
-  await Deno.writeTextFile(`${folder}/SKILL.md`, SKILL_MD_ONLY_SKILL);
-  await Deno.writeTextFile(`${folder}/scripts/run.py`, SKILL_MD_ONLY_SCRIPT);
-  await Deno.chmod(`${folder}/scripts/run.py`, 0o755);
+  await mkdir(`${folder}/scripts`, { recursive: true });
+  await writeFile(`${folder}/SKILL.md`, SKILL_MD_ONLY_SKILL);
+  await writeFile(`${folder}/scripts/run.py`, SKILL_MD_ONLY_SCRIPT);
+  await chmod(`${folder}/scripts/run.py`, 0o755);
   await runFixtureGit(work, ["add", "--", SKILL_MD_ONLY_PATH]);
   await runFixtureGit(work, [
     "-c",
@@ -365,15 +374,36 @@ async function commitSkillMdOnlyFolder(work: string): Promise<void> {
   await runFixtureGit(work, ["checkout", "-q", "-f", "main"]);
 }
 
+async function fixturePort(child: SpawnedChild): Promise<number | undefined> {
+  const stdout = child.stdout;
+  if (!stdout) return undefined;
+  const timer = setTimeout(() => stdout.destroy(), 10_000);
+  let text = "";
+  try {
+    for await (const chunk of stdout) {
+      text += String(chunk);
+      const match = /FIXTURE_PORT=(\d+)/.exec(text);
+      if (match) {
+        return Number(match[1]);
+      }
+    }
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+  return undefined;
+}
+
 /** Starts an owned loopback archive and Git smart-HTTP fixture process. */
 export async function startRemoteSkillSourceFixture(
   options: Readonly<{ allowBlobFilter?: boolean }> = {},
 ): Promise<RunningRemoteSkillSourceFixture> {
-  const root = await Deno.makeTempDir({ prefix: "bakery-remote-source-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-remote-source-"));
   const nonce = crypto.randomUUID();
   const work = `${root}/work`;
-  await Deno.mkdir(work);
-  let child: Deno.ChildProcess | undefined;
+  await mkdir(work);
+  let child: SpawnedChild | undefined;
   try {
     const first = await createRemoteSkillFixture();
     const second = await createRemoteSkillFixture([{
@@ -389,15 +419,15 @@ export async function startRemoteSkillSourceFixture(
       })]),
     });
     await Promise.all([
-      Deno.writeFile(
+      writeFile(
         `${root}/archive-first.gz`,
         await createRemoteSkillArchive(first),
       ),
-      Deno.writeFile(
+      writeFile(
         `${root}/archive-second.gz`,
         await createRemoteSkillArchive(second),
       ),
-      Deno.writeFile(
+      writeFile(
         `${root}/archive-invalid.gz`,
         await createRemoteSkillArchive(invalid),
       ),
@@ -429,7 +459,7 @@ export async function startRemoteSkillSourceFixture(
       "second",
     ]);
     const secondCommit = await runFixtureGit(work, ["rev-parse", "HEAD"]);
-    await Deno.writeTextFile(`${root}/second-commit`, `${secondCommit}\n`);
+    await writeFile(`${root}/second-commit`, `${secondCommit}\n`);
     await commitSkillMdOnlyFolder(work);
     await runFixtureGit(root, ["clone", "--bare", work, "repository.git"]);
     await runFixtureGit(root, [
@@ -456,48 +486,18 @@ export async function startRemoteSkillSourceFixture(
       }
     }
 
-    const processPath =
-      new URL("./remote-skill-source-process.ts", import.meta.url)
-        .pathname;
-    child = new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "--no-prompt",
-        `--allow-read=${root},${processPath}`,
-        "--allow-net=127.0.0.1",
-        "--allow-run=/usr/bin/git,/usr/lib/git-core/git-http-backend",
-        processPath,
-        root,
-        nonce,
-      ],
-      clearEnv: true,
-      env: { PATH: "/usr/bin:/bin", LC_ALL: "C" },
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
-    const reader = child.stdout.getReader();
-    const deadline = Date.now() + 10_000;
-    let text = "";
-    let port: number | undefined;
-    let pending = reader.read();
-    while (Date.now() < deadline && port === undefined) {
-      const timeout = new Promise<null>((resolve) =>
-        setTimeout(() => resolve(null), Math.min(250, deadline - Date.now()))
-      );
-      const result = await Promise.race([pending, timeout]);
-      if (result === null) continue;
-      if (result.done) break;
-      pending = reader.read();
-      text += new TextDecoder().decode(result.value, { stream: true });
-      const match = /FIXTURE_PORT=(\d+)/.exec(text);
-      if (match) port = Number(match[1]);
-    }
-    pending.catch(() => undefined);
-    reader.releaseLock();
+    const processPath = fileURLToPath(
+      new URL("./remote-skill-source-process.ts", import.meta.url),
+    );
+    child = spawnChild(
+      process.execPath,
+      [...nodeScriptArgs(), processPath, root, nonce],
+      { env: { PATH: "/usr/bin:/bin", LC_ALL: "C" } },
+    );
+    const port = await fixturePort(child);
     if (port === undefined) {
       child.kill("SIGKILL");
-      const stderr = new TextDecoder().decode((await child.output()).stderr);
+      const stderr = await streamText(child.stderr);
       throw new Error(`REMOTE_SOURCE_FIXTURE_START_FAILED:${stderr}`);
     }
     const authority = `http://127.0.0.1:${port}`;
@@ -536,7 +536,7 @@ export async function startRemoteSkillSourceFixture(
         }
       }
       await child?.status.catch(() => undefined);
-      await Deno.remove(root, { recursive: true }).catch(() => undefined);
+      await rm(root, { recursive: true, force: true }).catch(() => undefined);
     };
     return Object.freeze({
       authority,
@@ -579,7 +579,7 @@ export async function startRemoteSkillSourceFixture(
       }
       await child.status.catch(() => undefined);
     }
-    await Deno.remove(root, { recursive: true }).catch(() => undefined);
+    await rm(root, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   }
 }

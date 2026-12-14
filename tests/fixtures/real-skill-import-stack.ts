@@ -1,3 +1,9 @@
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import process from "node:process";
+import type { Readable } from "node:stream";
+import { type SpawnedChild, spawnChild } from "../../scripts/ci/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import type { SkillImportCheckpointBoundary } from "../../apps/server/src/modules/catalog/import-workflow.ts";
 import {
@@ -29,7 +35,7 @@ const expectedFunctionIds = Object.freeze([
 ]);
 
 type ProcessHandle = {
-  child: Deno.ChildProcess;
+  child: SpawnedChild;
   tail: string[];
 };
 
@@ -100,7 +106,7 @@ export type RealSkillImportStack = Readonly<{
 type CommandResult = { success: boolean; output: string };
 
 function required(name: string): string {
-  const value = Deno.env.get(name)?.trim();
+  const value = process.env[name]?.trim();
   if (!value) throw new Error(`${name}_REQUIRED`);
   return value;
 }
@@ -112,36 +118,25 @@ function delay(ms: number): Promise<void> {
 function processEnvironment(
   extra: Record<string, string>,
 ): Record<string, string> {
-  const inheritedDenoDir = Deno.env.get("DENO_DIR");
   return {
     PATH: "/usr/bin:/bin",
-    HOME: Deno.env.get("HOME") ?? "/nonexistent",
+    HOME: process.env.HOME ?? "/nonexistent",
     LC_ALL: "C",
     NO_COLOR: "1",
-    ...(inheritedDenoDir ? { DENO_DIR: inheritedDenoDir } : {}),
     ...extra,
   };
 }
 
 async function consume(
-  stream: ReadableStream<Uint8Array>,
+  stream: Readable | null,
   tail: string[],
 ): Promise<void> {
-  const reader = stream.getReader();
-  try {
-    while (true) {
-      const next = await reader.read();
-      if (next.done) return;
-      for (
-        const line of decoder.decode(next.value, { stream: true }).split("\n")
-      ) {
-        if (!line) continue;
-        tail.push(line);
-        if (tail.length > 80) tail.shift();
-      }
+  for await (const chunk of stream ?? []) {
+    for (const line of String(chunk).split("\n")) {
+      if (!line) continue;
+      tail.push(line);
+      if (tail.length > 80) tail.shift();
     }
-  } finally {
-    reader.releaseLock();
   }
 }
 
@@ -149,15 +144,9 @@ function spawnProcess(
   args: readonly string[],
   env: Record<string, string>,
 ): ProcessHandle {
-  const child = new Deno.Command(Deno.execPath(), {
-    args: [...args],
-    cwd: Deno.cwd(),
-    clearEnv: true,
+  const child = spawnChild(process.execPath, [...nodeScriptArgs(), ...args], {
     env: processEnvironment(env),
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
+  });
   const tail: string[] = [];
   void consume(child.stdout, tail);
   void consume(child.stderr, tail);
@@ -228,15 +217,15 @@ export async function startRealSkillImportStack(): Promise<
     throw new Error("OWNED_PROJECT_INVALID");
   }
   registerLaneStack(project);
-  await Deno.mkdir(root, { recursive: true, mode: 0o700 });
-  const rootStat = await Deno.stat(root);
-  if ((rootStat.mode! & 0o777) !== 0o700) {
+  await mkdir(root, { recursive: true, mode: 0o700 });
+  const rootStat = await stat(root);
+  if ((rootStat.mode & 0o777) !== 0o700) {
     throw new Error("OWNED_ROOT_MODE_INVALID");
   }
   const skillRoot = `${root}/skill-store`;
   const faultRoot = `${root}/faults`;
-  await Deno.mkdir(skillRoot, { recursive: true, mode: 0o700 });
-  await Deno.mkdir(faultRoot, { recursive: true, mode: 0o700 });
+  await mkdir(skillRoot, { recursive: true, mode: 0o700 });
+  await mkdir(faultRoot, { recursive: true, mode: 0o700 });
   const dockerHost = required("DOCKER_HOST");
   const passwords = {
     postgres: `p${crypto.randomUUID().replaceAll("-", "")}`,
@@ -276,15 +265,11 @@ export async function startRealSkillImportStack(): Promise<
     args: readonly string[],
     allowFailure = false,
   ): Promise<CommandResult> => {
-    const result = await new Deno.Command("docker", {
-      args: [...args],
-      cwd: Deno.cwd(),
+    const result = await commandOutput("docker", {
+      args,
       clearEnv: true,
       env: composeEnvironment,
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     const commandResult = {
       success: result.success,
       output: `${decoder.decode(result.stdout)}${
@@ -330,18 +315,13 @@ export async function startRealSkillImportStack(): Promise<
   });
   const startServer = async () => {
     server = spawnProcess([
-      "run",
-      "-A",
       "tests/fixtures/real-skill-import-server-process.ts",
     ], serverEnvironment());
-    await Deno.writeTextFile(`${root}/server.pid`, String(server.child.pid));
+    await writeFile(`${root}/server.pid`, String(server.child.pid));
     await waitHttp(`${serverUrl}/health/live`, server);
   };
   const startDispatch = async () => {
     dispatch = spawnProcess([
-      "run",
-      "--allow-env",
-      "--allow-net",
       "apps/server/src/dispatch.ts",
     ], {
       BAKERY_ENV: "test",
@@ -349,7 +329,7 @@ export async function startRealSkillImportStack(): Promise<
       INNGEST_URL: `http://127.0.0.1:${inngestPort}`,
       INNGEST_EVENT_KEY: eventKey,
     });
-    await Deno.writeTextFile(
+    await writeFile(
       `${root}/dispatch.pid`,
       String(dispatch.child.pid),
     );
@@ -456,13 +436,13 @@ export async function startRealSkillImportStack(): Promise<
     await runCompose(["down", "-v", "--remove-orphans"], true).catch(() =>
       undefined
     );
-    await Deno.remove(root, { recursive: true }).catch(() => undefined);
+    await rm(root, { recursive: true, force: true }).catch(() => undefined);
   };
 
   try {
-    await Deno.writeTextFile(overridePath, "services: {}\n");
+    await writeFile(overridePath, "services: {}\n");
     source = await startRemoteSkillSourceFixture();
-    await Deno.writeTextFile(`${root}/source.pid`, String(source.pid));
+    await writeFile(`${root}/source.pid`, String(source.pid));
     postgresPort = await bindLoopbackPortWithRetry({
       allocated: allocatedPorts,
       bind: async (candidate) => {
@@ -638,10 +618,8 @@ export async function startRealSkillImportStack(): Promise<
       return Object.freeze(row);
     };
     const armBoundary = async (boundary: SkillImportCheckpointBoundary) => {
-      await Deno.remove(`${faultRoot}/reached`).catch(() => undefined);
-      await Deno.writeTextFile(`${faultRoot}/armed`, boundary, {
-        createNew: true,
-      });
+      await rm(`${faultRoot}/reached`, { force: true });
+      await writeFile(`${faultRoot}/armed`, boundary, { flag: "wx" });
     };
     const waitBoundary = async (
       boundary: SkillImportCheckpointBoundary,
@@ -650,11 +628,11 @@ export async function startRealSkillImportStack(): Promise<
       for (let attempt = 0; attempt < 240; attempt++) {
         try {
           const reached = JSON.parse(
-            await Deno.readTextFile(`${faultRoot}/reached`),
+            await readFile(`${faultRoot}/reached`, "utf8"),
           );
           if (reached.boundary === boundary && reached.runId === runId) return;
         } catch (error) {
-          if (!(error instanceof Deno.errors.NotFound)) throw error;
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         }
         await delay(100);
       }
@@ -766,7 +744,7 @@ export async function startRealSkillImportStack(): Promise<
       stopServer: async () => {
         await stopProcess(server);
         server = undefined;
-        await Deno.remove(`${root}/server.pid`).catch(() => undefined);
+        await rm(`${root}/server.pid`, { force: true });
       },
       restartServer: async () => {
         await stopProcess(server);
@@ -775,7 +753,7 @@ export async function startRealSkillImportStack(): Promise<
       stopDispatch: async () => {
         await stopProcess(dispatch);
         dispatch = undefined;
-        await Deno.remove(`${root}/dispatch.pid`).catch(() => undefined);
+        await rm(`${root}/dispatch.pid`, { force: true });
       },
       restartDispatch: async () => {
         await stopProcess(dispatch);

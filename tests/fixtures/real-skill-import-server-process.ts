@@ -1,3 +1,6 @@
+import { readFile, rename, writeFile } from "node:fs/promises";
+import process from "node:process";
+import { serveFetch } from "../helpers/fetch-server.ts";
 import { createApp } from "../../apps/server/src/app.ts";
 import { createReadyAuthProvider } from "../../apps/server/src/modules/auth/index.ts";
 import { createPostgresAuthPersistence } from "../../apps/server/src/modules/auth/adapters/postgres.ts";
@@ -17,7 +20,7 @@ import { readRuntimeConfig } from "../../packages/config/src/env.ts";
 import { problemResponse } from "../../packages/contracts/src/http.ts";
 
 function required(name: string): string {
-  const value = Deno.env.get(name)?.trim();
+  const value = process.env[name]?.trim();
   if (!value) throw new Error(`${name}_REQUIRED`);
   return value;
 }
@@ -59,6 +62,10 @@ const auth = await createReadyAuthProvider({
 const store = new SkillFileStore(skillRoot);
 await store.initialize();
 
+function isMissing(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException | null)?.code === "ENOENT";
+}
+
 async function afterCheckpoint(
   boundary: SkillImportCheckpointBoundary,
   runId: string,
@@ -66,20 +73,20 @@ async function afterCheckpoint(
   const armedPath = `${faultRoot}/armed`;
   let armed: string;
   try {
-    armed = (await Deno.readTextFile(armedPath)).trim();
+    armed = (await readFile(armedPath, "utf8")).trim();
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return;
+    if (isMissing(error)) return;
     throw error;
   }
   if (armed !== boundary) return;
   const consumedPath = `${faultRoot}/consumed-${boundary}-${runId}`;
   try {
-    await Deno.rename(armedPath, consumedPath);
+    await rename(armedPath, consumedPath);
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return;
+    if (isMissing(error)) return;
     throw error;
   }
-  await Deno.writeTextFile(
+  await writeFile(
     `${faultRoot}/reached`,
     JSON.stringify({ boundary, runId }),
   );
@@ -103,16 +110,11 @@ app.onError((error, context) => {
   console.error("REAL_SKILL_IMPORT_SERVER_ERROR", error);
   return problemResponse(context, error, { publicBaseUrl });
 });
-const server = Deno.serve(
-  {
-    hostname: "0.0.0.0",
-    port,
-    onListen() {
-      console.log(`SERVER_PORT=${port}`);
-    },
-  },
+const server = await serveFetch(
+  { hostname: "0.0.0.0", port },
   (request, info) => app.fetch(request, { remoteAddr: info.remoteAddr }),
 );
+console.log(`SERVER_PORT=${port}`);
 
 let shuttingDown = false;
 async function shutdown(): Promise<void> {
@@ -124,6 +126,6 @@ async function shutdown(): Promise<void> {
     closeDatabase(database),
   ]);
 }
-Deno.addSignalListener("SIGTERM", () => void shutdown());
-Deno.addSignalListener("SIGINT", () => void shutdown());
+process.once("SIGTERM", () => void shutdown());
+process.once("SIGINT", () => void shutdown());
 await server.finished;
