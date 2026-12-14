@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
+import { openRawOutput } from "./run-tool-browser.mjs";
 import { enterpriseLaunchOptions } from "../../../../packages/ui/scripts/render-enterprise-references.mjs";
 
 let input = "";
@@ -59,15 +60,8 @@ try {
       // networkidle is not render: the panel arrives through chained run,
       // step and stream queries, 1-2.5 s after idle on a fast host. The stream
       // selector renders with it, so count it only once the panel is there.
-      const rawOutput = page.locator("details", { hasText: "Raw output" });
-      const openRawOutput = async () => {
-        await rawOutput.waitFor({ state: "visible", timeout: 45_000 });
-        if ((await rawOutput.getAttribute("open")) === null) {
-          await rawOutput.locator("summary").click();
-        }
-      };
       const selectStream = async () => {
-        await openRawOutput();
+        await openRawOutput(page);
         await panel.waitFor({ state: "attached", timeout: 45_000 });
         if (await selector.count()) await selector.selectOption(streamId);
       };

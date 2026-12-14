@@ -7,6 +7,7 @@ import {
   MonitorIcon,
   PanelRightIcon,
   SmartphoneIcon,
+  SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ const TOOL_ICON: Readonly<Record<TaskTool, LucideIcon>> = {
   simulator: SmartphoneIcon,
   changes: FileDiffIcon,
   artifacts: FileTextIcon,
+  run: SquareTerminalIcon,
 };
 
 export type ToolPanelProps = Readonly<{
@@ -65,7 +67,7 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
           aria-label={t("tasks.tools.heading")}
           className={desktop
             ? "no-scrollbar min-w-0 justify-start overflow-x-auto"
-            : "grid h-auto min-w-0 flex-1 grid-cols-5"}
+            : "grid h-auto min-w-0 flex-1 grid-cols-6"}
         >
           {TASK_TOOLS.map((id) => {
             const Icon = TOOL_ICON[id];

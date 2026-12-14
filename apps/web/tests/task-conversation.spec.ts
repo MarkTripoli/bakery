@@ -17,6 +17,7 @@ import { firstRender } from "./helpers/first-render.ts";
 import { createHash } from "node:crypto";
 import { shot } from "./helpers/real-api.ts";
 import { fitWindow, still, wideWindow, windowStill } from "./helpers/stills.ts";
+import { openRunTool, rawOutput, runState } from "./helpers/run-view.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 
 const UNEXPLAINED =
@@ -1732,7 +1733,7 @@ test("a phone opens every tool from one header button", async ({ page }) => {
   await tools.click();
   await expect(
     page.locator('[data-ui-region="tool-panel"]').getByRole("tab"),
-  ).toHaveCount(5);
+  ).toHaveCount(6);
 });
 
 test("a phone shows the whole title and one line of where it lives", async ({ page }) => {
@@ -2540,7 +2541,7 @@ test("a conflicting answer shows the conflict and the recorded answer", async ({
   await page.getByRole("button", { name: "Send answer" }).click();
   await expect(page.getByText("Someone already answered")).toBeVisible();
   await expect(page.getByText("Choose repositories").last()).toBeVisible();
-  await expect(page.locator(".ui-question-card__status")).toHaveText(
+  await expect(page.locator('[data-slot="question-status"]')).toHaveText(
     "Answered",
   );
 });
@@ -3287,7 +3288,6 @@ test(
     await controls[0].scrollIntoViewIfNeeded();
     await windowStill(page, "plan-zoom-200-decisions");
     // Axe at 200% zoom in System dark finds nothing the 100% light case lacks.
-    await page.mouse.move(0, 0);
     const zoomAxe = (await new AxeBuilder({ page }).analyze()).violations
       .map((v) => v.id);
     expect(zoomAxe.filter((id) => !lightAxe.includes(id))).toEqual([]);
@@ -3624,7 +3624,7 @@ test.describe("participants and live updates", () => {
     await expect(page.getByText("Someone already answered")).toBeVisible();
     await expect(page.getByText("Answered by Dana Teammate")).toBeVisible();
     await expect(page.getByText("Choose repositories")).toBeVisible();
-    await expect(page.locator(".ui-question-card__status")).toHaveText(
+    await expect(page.locator('[data-slot="question-status"]')).toHaveText(
       "Answered",
     );
     expect(state.answers).toHaveLength(1);
@@ -4048,12 +4048,11 @@ test("Current run has one status badge, and the run id sits under Details", asyn
   await openRun(page, "running");
   const heading = page.getByRole("heading", { name: "Current run" });
   await expect(heading).toBeVisible();
-  await expect(page.getByText("Running", { exact: true }).first())
-    .toBeVisible();
-  // The id is not on the page until Details is opened, and then it is short.
+  await expect(runState(page)).toHaveText("Running");
+  await expect(page.getByText("Running", { exact: true })).toHaveCount(1);
   const row = page.getByTestId("run-id-row");
   await expect(row).toBeHidden();
-  await page.getByText("Run details", { exact: true }).first().click();
+  await openRunTool(page);
   await expect(row).toBeVisible();
   await expect(row).toContainText("Run ID");
   await expect(row).toContainText(runId.slice(0, 8));
@@ -4444,7 +4443,7 @@ test("still: the two load failures together", async ({ page }) => {
 test("still: the Current run line with Details open", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await openRun(page, "running");
-  await page.getByText("Run details", { exact: true }).first().click();
+  await openRunTool(page);
   await expect(page.getByTestId("run-id-row")).toBeVisible();
   await still(page, "task-page-run-details");
 });
@@ -4517,7 +4516,7 @@ for (
       label: "Fixed coding",
     });
     await expect(start).toBeEnabled();
-    await expect(start).toHaveAttribute("data-variant", "primary");
+    await expect(start).toHaveAttribute("data-variant", "default");
     await still(page, `task-page-start-run-${name}`);
   });
 }
@@ -4571,7 +4570,7 @@ test("a press with a requirement missing sends nothing and focuses the reasons",
     label: "Fixed coding",
   });
   await expect(start).toBeEnabled();
-  await expect(start).toHaveAttribute("data-variant", "primary");
+  await expect(start).toHaveAttribute("data-variant", "default");
   await expect(start).toHaveAccessibleDescription(
     /This workflow cannot start here yet/,
   );
@@ -4646,7 +4645,7 @@ test("a press on a task with no repository profile focuses the notice and sends 
   await start.click();
   await expect(
     page.locator('[data-ui-region="start-run"]').locator(
-      "[data-ui-component='inlineNotice'][tabindex='-1']",
+      '[data-slot="start-run-notice"][tabindex="-1"]',
       {
         hasText: "This task has no repository profile, so a run cannot start.",
       },
@@ -7356,8 +7355,9 @@ test.describe("a written content task", () => {
       "Describe what to write. Use Edit title and brief, then start the run.",
     );
     await expect(missing).toBeVisible();
-    await expect(region.locator('[data-ui-component="inlineNotice"]'))
-      .toHaveCount(1);
+    await expect(
+      region.locator('[data-slot="alert"], [data-ui-component="inlineNotice"]'),
+    ).toHaveCount(1);
     await expect(region).not.toContainText("The run could not be started");
     await expect(region).not.toContainText("The server did not admit the run");
     await still(page, "content-start-run-empty-brief");
@@ -7651,9 +7651,11 @@ test.describe("a written content task", () => {
     await expect(page.locator('[data-placement="line"]'))
       .toHaveText(UNEXPLAINED);
     await expect(page.getByText(UNEXPLAINED)).toHaveCount(1);
-    await expect(page.locator(".ui-run-timeline__reason")).not.toContainText(
-      "couldn't tell why",
-    );
+    await expect(
+      page.locator('[data-slot="run-step-reason"]').filter({
+        hasText: "couldn't tell why",
+      }),
+    ).toHaveCount(0);
     await expect(page.getByText(recorded)).toHaveCount(0);
     await expect(page.getByText("CLAUDE_HARNESS_EXIT_NONZERO")).toHaveCount(0);
     await expect(page.getByText("api_retry_events")).toHaveCount(0);
@@ -7663,8 +7665,8 @@ test.describe("a written content task", () => {
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toBeVisible();
     await still(page, "content-task-draft-failed");
-    await page.getByText("Raw output", { exact: true }).first().click();
-    await expect(page.getByText("Reading the brief")).toBeVisible();
+    await openRunTool(page);
+    await expect(rawOutput(page).getByText("Reading the brief")).toBeVisible();
     await expect(page.getByText(/Output unavailable/)).toHaveCount(0);
     await expect(page.getByText(recorded)).toHaveCount(0);
     await still(page, "content-task-draft-failed-output");
@@ -7684,10 +7686,10 @@ test.describe("a written content task", () => {
     await expect(page.locator('[data-placement="line"]')).toHaveText(
       "This step failed. Bakery couldn't tell why. Open the failed step below to see its last output.",
     );
-    await expect(page.getByText("Raw output", { exact: true }).first())
-      .toBeVisible();
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toHaveCount(0);
+    await openRunTool(page);
+    await expect(rawOutput(page)).toBeVisible();
     await expect(page.getByText("fatal: boom")).toHaveCount(0);
   });
 
@@ -7724,9 +7726,9 @@ test.describe("a written content task", () => {
     );
     await expect(page.locator('[data-placement="line"]')).toHaveText(words);
     await expect(page.getByText(words)).toHaveCount(1);
-    await expect(page.locator(".ui-run-timeline__reason")).not.toContainText(
-      words,
-    );
+    await expect(
+      page.locator('[data-slot="run-step-reason"]').filter({ hasText: words }),
+    ).toHaveCount(0);
     await expect(page.getByText("recorded target text")).toHaveCount(0);
     await still(page, "content-task-server-reason");
   });
@@ -7875,7 +7877,7 @@ test.describe("a written content task", () => {
       "failed",
     );
     await expect(page.locator('[data-placement="line"]')).toHaveText(quota);
-    await page.getByText("Raw output", { exact: true }).first().click();
+    await openRunTool(page);
     await expect(page.getByText("No output stream recorded for this step."))
       .toBeVisible();
     await expect(page.getByText(quota)).toHaveCount(1);
@@ -9303,6 +9305,8 @@ test("a guest whose output reads are refused sees one line in the run and no out
   await page.reload();
   const lines = page.getByTestId("outputs-no-access");
   await expect(lines).toHaveCount(1);
+  await openRunTool(page);
+  await expect(rawOutput(page)).toHaveCount(0);
   await expect(page.getByText("Raw output", { exact: true })).toHaveCount(0);
   await expect(page.getByTestId("delivery-section")).toHaveCount(0);
   await expect(page.getByTestId("outputs-no-access-pane")).toHaveCount(0);

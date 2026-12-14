@@ -9,6 +9,7 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { MentionField } from "../../mentions/useMentionField.tsx";
 import type { DraftIntent } from "./draft.ts";
 import { Notice } from "./Notice.tsx";
+import { useRunDock, useRunDockOutlet } from "../task-run-dock/run-dock.tsx";
 
 export const MESSAGE_MAX = 20_000;
 export const MESSAGE_FIELD_ID = "task-message-field";
@@ -45,6 +46,10 @@ export function Composer(
   const { translate: t } = useI18n();
   const phone = useShellViewport() === "phone";
   const id = useId();
+  const dock = useRunDock();
+  const startOffered = dock?.startOffered === true;
+  const starting = startOffered && dock.starting;
+  const startFields = useRunDockOutlet("startFields");
   const tooLong = body.length > MESSAGE_MAX;
   const locked = phase === "sending" || phase === "unknown";
   const canSend = !locked && !offline && body.trim() !== "" && !tooLong &&
@@ -85,10 +90,11 @@ export function Composer(
       aria-label={t("tasks.conversation.composer.label")}
       aria-busy={phase === "sending" || undefined}
       data-state={phase === "sending" ? "sending" : "default"}
+      data-mode={starting ? "run" : "message"}
       className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSend) onSend();
+        if (canSend && !starting) onSend();
       }}
     >
       {mentionField.notice !== null && (
@@ -103,7 +109,7 @@ export function Composer(
         {notice && <Notice role="none" tone={notice.tone}>{notice.text}
         </Notice>}
       </div>
-      <div className="relative rounded-3xl border bg-card shadow-sm transition-shadow focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
+      <div className="@container/composer relative rounded-3xl border bg-card shadow-sm transition-shadow focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
         {mentionField.picker
           ? (
             <div className="absolute inset-x-0 bottom-full z-50 mb-1">
@@ -111,8 +117,17 @@ export function Composer(
             </div>
           )
           : null}
+        {starting
+          ? (
+            <div
+              {...startFields}
+              className="flex flex-col gap-2 px-4 pt-3.5 pb-1"
+            />
+          )
+          : null}
         <Textarea
           {...mentionField.fieldProps}
+          hidden={starting}
           id={MESSAGE_FIELD_ID}
           name="message"
           aria-label={t("tasks.conversation.composer.label")}
@@ -125,7 +140,10 @@ export function Composer(
           readOnly={locked}
           aria-invalid={tooLong || undefined}
           aria-describedby={tooLong ? `${id}-error` : `${id}-draft`}
-          className="max-h-60 min-h-12 resize-none rounded-3xl border-0 bg-transparent px-4 pt-3.5 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
+          className={cn(
+            "max-h-60 min-h-12 resize-none rounded-3xl border-0 bg-transparent px-4 pt-3.5 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent",
+            starting && "hidden",
+          )}
           onKeyDown={(event) => {
             mentionField.fieldProps.onKeyDown(event);
             if (event.defaultPrevented) return;
@@ -152,9 +170,13 @@ export function Composer(
             spacing={1}
             aria-label={t("tasks.conversation.intent.label")}
             className="*:rounded-full *:px-3 *:text-xs *:text-muted-foreground *:data-[state=on]:bg-muted *:data-[state=on]:text-foreground *:pointer-coarse:h-11"
-            value={intent}
+            value={starting ? "run" : intent}
             onValueChange={(value) => {
-              if (value === "ask" || value === "discuss") onIntent(value);
+              if (value === "run") dock?.setStarting(true);
+              if (value === "ask" || value === "discuss") {
+                dock?.setStarting(false);
+                onIntent(value);
+              }
             }}
           >
             <ToggleGroupItem
@@ -171,9 +193,20 @@ export function Composer(
             >
               {t("tasks.conversation.intent.ask")}
             </ToggleGroupItem>
+            {startOffered
+              ? (
+                <ToggleGroupItem
+                  value="run"
+                  aria-label={t("tasks.conversation.intent.run")}
+                  title={t("tasks.conversation.intent.runHint")}
+                >
+                  {t("tasks.conversation.intent.run")}
+                </ToggleGroupItem>
+              )
+              : null}
           </ToggleGroup>
           <span className="ml-auto" />
-          {phase === "unknown"
+          {starting ? null : phase === "unknown"
             ? (
               <Button
                 type="button"

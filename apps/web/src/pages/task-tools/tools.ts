@@ -6,6 +6,7 @@ export const TASK_TOOLS = [
   "simulator",
   "changes",
   "artifacts",
+  "run",
 ] as const;
 
 export type TaskTool = (typeof TASK_TOOLS)[number];
@@ -16,4 +17,5 @@ export const TASK_TOOL_GLYPH: Readonly<Record<TaskTool, IconGlyphName>> = {
   simulator: "phone",
   changes: "code",
   artifacts: "file",
+  run: "terminal",
 };

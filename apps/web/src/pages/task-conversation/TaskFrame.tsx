@@ -134,24 +134,26 @@ export function TaskFrame(
         phone ? "h-dvh" : "h-full",
       )}
     >
-      {panel
-        ? (
-          <ResizablePanelGroup orientation="horizontal">
-            <ResizablePanel id="task-conversation" minSize="35">
-              {conversation}
-            </ResizablePanel>
-            <ResizableHandle withHandle />
-            <ResizablePanel
-              id="task-tools"
-              defaultSize="42"
-              minSize="25"
-              maxSize="65"
-            >
-              {panel}
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        )
-        : conversation}
+      <ResizablePanelGroup orientation="horizontal">
+        <ResizablePanel id="task-conversation" minSize="35">
+          {conversation}
+        </ResizablePanel>
+        {panel
+          ? (
+            <>
+              <ResizableHandle withHandle />
+              <ResizablePanel
+                id="task-tools"
+                defaultSize="42"
+                minSize="25"
+                maxSize="65"
+              >
+                {panel}
+              </ResizablePanel>
+            </>
+          )
+          : null}
+      </ResizablePanelGroup>
     </div>
   );
 }

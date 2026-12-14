@@ -712,7 +712,7 @@ test("after Approve the run card follows the run to Completed without a reload",
   await review(page);
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(pane(page)).toHaveCount(0);
-  const card = page.locator("#task-run-heading").locator("..");
+  const card = page.locator('[data-run-dock="status"]');
   await expect(card.getByText("Running", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Run actions" }))
     .toBeVisible();
@@ -844,7 +844,7 @@ test("a sign-off nobody answered reads Stopped, says why and offers a new run (#
   );
   await expect(page.getByRole("status", { name: "Run updates" }))
     .toContainText("Current run: Stopped");
-  const heading = page.locator("#task-run-heading").locator("..");
+  const heading = page.locator('[data-run-dock="status"]');
   await expect(heading.getByText("Stopped", { exact: true })).toBeVisible();
   await expect(heading.getByText("Failed", { exact: true })).toHaveCount(0);
   const startNew = page.getByRole("button", { name: "Start a new run" });
@@ -886,8 +886,11 @@ test("a run canceled by hand at its sign-off asks nothing more (#429)", async ({
     "Plan · Canceled",
   );
   await expect(page.getByText("Waiting for you")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^(Review|Approve)\b/ }))
-    .toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /^(Review|Approve)\b/ }).and(
+      page.locator(':not([data-slot="collapsible-trigger"])'),
+    ),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Start a new run" })
     .scrollIntoViewIfNeeded();
   await still(page, "sign-off-canceled-by-hand");
@@ -1785,7 +1788,7 @@ test("after Approve the save choice appears with the finished run, without a rel
   await review(page);
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(pane(page)).toHaveCount(0);
-  const card = page.locator("#task-run-heading").locator("..");
+  const card = page.locator('[data-run-dock="status"]');
   await expect(card.getByText("Running", { exact: true })).toBeVisible();
   saved = target();
   state.runStatus = "completed";

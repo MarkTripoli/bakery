@@ -34,7 +34,17 @@
 @source "../components";
 @source "../fixtures/ComponentGallery.tsx";
 @source "../pages/task-conversation";
+@source "../pages/task-requests/RequestsForYou.tsx";
+@source "../pages/task-waiting/AgentWaiting.tsx";
 @source "../pages/task-tools";
+@source "../pages/task-run-dock";
+@source "../pages/task-run-steps";
+@source "../pages/TaskRunSection.tsx";
+@source "../pages/TaskRunControls.tsx";
+@source "../pages/TaskStartRun.tsx";
+@source "../pages/TaskRunArtifactCard.tsx";
+@source "../pages/task-attachments/AttachedFiles.tsx";
+@source "../pages/task-delivery";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

@@ -366,11 +366,11 @@ export function StreamOutput(
 }
 
 function focusEvidence(component: "task-run-artifacts" | "runTimeline") {
-  const target = document.querySelector<HTMLElement>(
-    component === "task-run-artifacts"
-      ? "#task-run-artifacts"
-      : `[data-ui-component="${component}"]`,
-  );
+  const target = component === "task-run-artifacts"
+    ? document.querySelector<HTMLElement>("#task-run-artifacts")
+    : document.querySelector<HTMLElement>(
+      `[data-ui-component="${component}"]`,
+    ) ?? document.querySelector<HTMLElement>('[data-ui-region="run-steps"]');
   if (!target) return;
   target.tabIndex = -1;
   target.focus();

@@ -21,6 +21,14 @@ import {
   runAction,
   runActionsTrigger,
 } from "./helpers/run-actions.ts";
+import {
+  openRunTool,
+  rawOutput,
+  runState,
+  runStepsToggle,
+  showRunStepDetails,
+  showRunSteps,
+} from "./helpers/run-view.ts";
 import { NOT_PROBED, problem } from "./helpers/artifact-page-fixture.ts";
 import { fulfillTasks } from "./helpers/task-list-reads.ts";
 import {
@@ -393,12 +401,14 @@ test("intercepted run view renders server current run and survives reload", asyn
   await page.getByTestId("task-list").getByRole("link", { name: task.title })
     .click();
   // The run id is not on the page until Details is opened, and then it is short.
-  await page.getByText("Run details", { exact: true }).first().click();
+  await openRunTool(page);
   await expect(page.getByTestId("run-id-row")).toContainText(runId.slice(0, 8));
+  await showRunSteps(page);
   await expect(runStep(page, "Publish")).toBeVisible();
   await page.reload();
-  await page.getByText("Run details", { exact: true }).first().click();
+  await openRunTool(page);
   await expect(page.getByTestId("run-id-row")).toContainText(runId.slice(0, 8));
+  await showRunSteps(page);
   await expect(runStep(page, "Publish")).toBeVisible();
 });
 
@@ -747,6 +757,7 @@ test("intercepted duplicate sync event invalidates without duplicate step rows",
   await page.goto("/tasks");
   await page.getByTestId("task-list").getByRole("link", { name: task.title })
     .click();
+  await showRunSteps(page);
   await expect(runStep(page, "Publish")).toHaveCount(1);
   await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
   await expect.poll(() => syncCalls).toBeGreaterThan(1);
@@ -1112,10 +1123,11 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
   await openRunActions(page);
   await expect(runAction(page, "Cancel run")).toBeEnabled();
   await expect(runAction(page, "Cancel run")).toHaveAttribute(
-    "data-tone",
-    "danger",
+    "data-variant",
+    "destructive",
   );
   for (const name of ["Pause run", "Resume run", "Interrupt the agent"]) {
+    await expect(runAction(page, name)).toHaveCount(0);
     await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
       0,
     );
@@ -1320,6 +1332,7 @@ test("a built-in preset run names its steps plainly, repair round included", asy
   ];
   await expect(timeline(page).getByRole("listitem").locator("strong"))
     .toHaveText([...names].reverse());
+  await openRunTool(page);
   await expect(
     page.getByRole("combobox", { name: "Step" }).locator("option"),
   ).toHaveText(names);
@@ -1355,8 +1368,8 @@ test("a completed run lists its steps only and says how it went on the run line"
     steps: [stepOf("brief", "completed"), stepOf("implement", "completed")],
   });
   await page.goto(`/tasks/${id}`);
+  await showRunSteps(page);
   const items = timeline(page).getByRole("listitem");
-  // Newest first, and no "Run completed" row: the badge and the run line say it.
   await expect(items).toHaveCount(2);
   await expect(items.first()).toContainText("Implement");
   await expect(timeline(page).getByText("Run completed")).toHaveCount(0);
@@ -1472,9 +1485,14 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   await expect(stoppedRow).not.toContainText("Completed");
   const startNew = page.getByRole("button", { name: "Start a new run" });
   await expect(startNew).toBeEnabled();
-  expect((await startNew.boundingBox())!.y).toBeGreaterThan(
-    (await notice.boundingBox())!.y,
-  );
+  expect(
+    await startNew.evaluate(
+      (button, stopped) =>
+        button.getBoundingClientRect().y -
+        stopped!.getBoundingClientRect().y,
+      await notice.elementHandle(),
+    ),
+  ).toBeGreaterThan(0);
   await expect(page.getByText("No plan yet")).toHaveCount(0);
   await expect(page.getByText(/^Canceled .+\.$/)).toHaveCount(0);
   await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
@@ -1718,6 +1736,7 @@ test("a phase review's row says its round and time, and every reviewer's row say
     ],
   });
   await page.goto(`/tasks/${id}`);
+  await showRunStepDetails(page);
   const rows = timeline(page).getByRole("listitem");
   const reviewing = rows.filter({ hasText: "Reviewing" });
   await expect(reviewing).toHaveCount(1);
@@ -1765,12 +1784,14 @@ test("two review rounds of one phase stay apart in the Step list while each row 
     steps: [round(1, "completed"), round(2, "completed")],
   });
   await page.goto(`/tasks/${id}`);
+  await openRunTool(page);
   await expect(
     page.getByRole("combobox", { name: "Step" }).locator("option"),
   ).toHaveText([
     "Repair review · phase 2 of 2 · review 2",
     "Repair review · phase 2 of 2 · review 3",
   ]);
+  await showRunStepDetails(page);
   const rows = timeline(page).getByRole("listitem");
   await expect(rows).toHaveCount(2);
   await expect(timeline(page)).not.toContainText("· round");
@@ -1807,8 +1828,8 @@ test("still: the run line while it works, with the Run actions menu open", async
   await expect(runAction(page, "Interrupt the agent")).toBeVisible();
   await expect(runAction(page, "Cancel run")).toBeVisible();
   await expect(runAction(page, "Resume run")).toHaveCount(0);
-  const menuRows = await page.locator(".ui-popover__content")
-    .getByRole("button").allTextContents();
+  const menuRows = await page.getByRole("menu").getByRole("menuitem")
+    .allTextContents();
   expect(menuRows[0]).toBe("Cancel and start again");
   expect(menuRows.at(-1)).toBe("Cancel run");
   await still(page, "run-line-running-menu");
@@ -1837,6 +1858,7 @@ test("still: a failed step of a known kind says what Bakery was doing and shows 
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeVisible();
   await still(page, "run-failed-known-kind");
+  await openRunTool(page);
   await page.getByRole("combobox", { name: "Step" }).selectOption({
     label: "Write task brief",
   });
@@ -1897,12 +1919,13 @@ test("still: the run line when it is paused, with Resume run as the one button",
     ),
   ).toBeVisible();
   await expect(page.getByText("A run is in progress.")).toHaveCount(0);
-  // With one step there is no Step select, so the sentence names its step.
+  await still(page, "run-line-paused");
+  await openRunTool(page);
+  await expect(page.getByRole("combobox", { name: "Step" })).toHaveCount(0);
   await expect(page.getByText("Write task brief has no agent session."))
     .toBeVisible();
   await expect(page.getByText("This step has no agent session."))
     .toHaveCount(0);
-  await still(page, "run-line-paused");
 });
 
 test(
@@ -1934,13 +1957,8 @@ test(
     await expect(page.getByRole("heading", { name: "Changes" })).toHaveCount(0);
     await expect(page.getByRole("complementary", { name: "Artifact" }))
       .toHaveCount(0);
-    // Raw output is one click away, never open on its own.
-    for (
-      const raw of await page.locator("details", { hasText: "Raw output" })
-        .all()
-    ) {
-      await expect(raw).not.toHaveAttribute("open", "");
-    }
+    await expect(page.locator('[data-ui-region="tool-panel"]')).toHaveCount(0);
+    await expect(rawOutput(page)).toHaveCount(0);
     const composer = page.locator('[data-ui-region="composer"]');
     await expect(composer.getByText(/^A run is in progress\./)).toBeVisible();
     if (testInfo.project.name === "desktop") {
@@ -1960,18 +1978,14 @@ test(
         list.x + list.width - 8,
       );
     } else {
-      // A phone: the heading, the badge and Run actions share the first row,
-      // the button at its end; the line of text goes under them.
       const trigger = (await runActionsTrigger(page).boundingBox())!;
-      const heading = (await page.getByRole("heading", { name: "Current run" })
-        .boundingBox())!;
-      const started = (await page.getByText(/^Started /).boundingBox())!;
+      const state = (await runState(page).boundingBox())!;
       const viewport = page.viewportSize()!.width;
       expect(Math.abs(
-        (trigger.y + trigger.height / 2) - (heading.y + heading.height / 2),
-      )).toBeLessThan(heading.height);
+        (trigger.y + trigger.height / 2) - (state.y + state.height / 2),
+      )).toBeLessThan(trigger.height);
       expect(trigger.x + trigger.width).toBeGreaterThan(viewport - 40);
-      expect(started.y).toBeGreaterThan(trigger.y + trigger.height - 2);
+      await expect(page.getByText(/^Started /)).toBeVisible();
     }
   },
 );
@@ -2031,13 +2045,16 @@ for (
     });
     await quietTaskReads(page);
     await page.goto(`/tasks/${id}`);
-    const line = page.locator("#task-run-heading").locator("..").locator("+ *");
-    await expect(line).toBeVisible();
+    await showRunSteps(page);
     await expect(timeline(page)).toBeVisible();
-    const above = (await line.boundingBox())!;
+    const section = (await page.locator('[data-ui-region="task-run"]')
+      .boundingBox())!;
+    const above = (await runStepsToggle(page).boundingBox())!;
     const list = (await timeline(page).boundingBox())!;
-    // Other gaps in the section are 24 to 40px: an empty part must not add its own.
     expect(list.y - (above.y + above.height)).toBeLessThanOrEqual(40);
+    if (status !== "failed") {
+      expect(above.y - section.y).toBeLessThanOrEqual(40);
+    }
   });
 }
 
@@ -2092,7 +2109,7 @@ test("offline and reconnecting are announced in the timeline banner, never as ro
   });
   await page.goto(`/tasks/${id}`);
   // The banner is a persistent status region beside the list, not a row of it.
-  const banner = page.locator('[role="status"].ui-run-timeline__connectivity');
+  const banner = page.locator('[data-ui-region="run-steps"] > [role="status"]');
   await expect(banner).toHaveAttribute("aria-live", "polite");
   await expect(timeline(page).getByRole("listitem")).toHaveCount(1);
   await context.setOffline(true);
@@ -3645,6 +3662,7 @@ for (const locale of ["en", "en-XA", "ar-XB"]) {
       "dir",
       locale === "ar-XB" ? "rtl" : "ltr",
     );
+    await showRunSteps(page);
     await expect(page.locator('[data-ui-component="runTimeline"]'))
       .toBeVisible();
     expect(

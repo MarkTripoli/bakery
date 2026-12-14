@@ -115,7 +115,7 @@ export function SessionStepThread(
     );
   }
   if (source.phase === "none") {
-    return (
+    return rawOutput === null ? null : (
       <UI.Stack gap="standard">
         <UI.Text variant="muted">
           {stepName === undefined

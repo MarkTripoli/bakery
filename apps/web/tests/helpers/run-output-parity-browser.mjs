@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
+import { openRawOutput } from "./run-tool-browser.mjs";
 import { enterpriseLaunchOptions } from "../../../../packages/ui/scripts/render-enterprise-references.mjs";
 import {
   comparePngs,
@@ -104,12 +105,8 @@ try {
       const core = page.locator(
         '[data-ui-component="runOutputView"][data-variant="section"]',
       );
+      await openRawOutput(page);
       await expect(core).toBeVisible();
-      const rawOutput = page.locator("details", { hasText: "Raw output" });
-      await rawOutput.waitFor({ state: "visible", timeout: 45_000 });
-      if ((await rawOutput.getAttribute("open")) === null) {
-        await rawOutput.locator("summary").click();
-      }
       await expect(core.locator('[data-ui-component="runIdentity"]'))
         .toBeVisible();
       const expectedOutputState = {

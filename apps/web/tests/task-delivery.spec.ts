@@ -3894,8 +3894,8 @@ test("a long accepted-anyway line wraps beside its icon, not under it", async ({
     },
   });
   const line = section.getByTestId("delivery-review-accepted");
-  const icon = (await line.locator(".ui-icon").first().boundingBox())!;
-  const text = (await line.locator(".ui-text").last().boundingBox())!;
+  const icon = (await line.locator("svg").first().boundingBox())!;
+  const text = (await line.locator('[data-led="text"]').boundingBox())!;
   expect(text.x).toBeGreaterThanOrEqual(icon.x + icon.width - 1);
   expect(text.height).toBeGreaterThan(24);
 });
@@ -4858,9 +4858,9 @@ test.describe("a check that needed a host it may not reach", () => {
     for (const [width, height] of [[1440, 900], [390, 844]]) {
       await page.setViewportSize({ width: width!, height: height! });
       await expect(allow).toBeVisible();
-      await expect(allow).toHaveAttribute("data-variant", "button");
+      await expect(allow).toHaveAttribute("data-variant", "outline");
       await expect(tell).toBeVisible();
-      await expect(tell).toHaveAttribute("data-variant", "primary");
+      await expect(tell).toHaveAttribute("data-variant", "default");
     }
     expect(await allow.getAttribute("href")).toContain("host=jsr.io");
   });

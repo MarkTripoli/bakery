@@ -3,6 +3,12 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import {
+  closeTools,
+  openRunTool,
+  rawOutput,
+  runStepsToggle,
+} from "./helpers/run-view.ts";
 import { still } from "./helpers/stills.ts";
 
 // #405: the agent thread mounted in the run section, for the selected step,
@@ -499,11 +505,7 @@ test(
       .toBeVisible();
     await expect(page.getByText("Delivered to the agent")).toBeVisible();
     await expect(thread(page).getByText("run_tests").first()).toBeVisible();
-    // The raw output is reachable, under the thread, closed.
-    const raw = page.locator("details", { hasText: "Raw output" });
-    await expect(raw).toBeVisible();
-    await expect(raw).not.toHaveAttribute("open", "");
-    // One live region for the step: the now line, naming the running tool.
+    await expect(rawOutput(page)).toHaveCount(0);
     await expect(now(page)).toHaveCount(1);
     await expect(now(page)).toContainText("Running run_tests…");
     await still(page, "run-section-running", undefined, {
@@ -511,6 +513,8 @@ test(
         page.getByText("This step has no agent session."),
       ).first(),
     });
+    await openRunTool(page);
+    await expect(rawOutput(page)).toBeVisible();
   },
 );
 
@@ -546,7 +550,9 @@ test("another pass selected: the line names the running pass", async ({ page }) 
   await prepare(page, { twoPasses: true });
   await page.goto(`/tasks/${taskId}`);
   await expect(thread(page)).toBeVisible({ timeout: 20_000 });
+  await openRunTool(page);
   await page.getByRole("combobox", { name: "Step" }).selectOption(doneStepId);
+  await closeTools(page);
   await expect(now(page)).toContainText(
     "Implement, pass 2: Running run_tests…",
   );
@@ -561,9 +567,11 @@ test(
     await prepare(page);
     await page.goto(`/tasks/${taskId}`);
     await expect(thread(page)).toBeVisible({ timeout: 20_000 });
+    await openRunTool(page);
     await page.getByRole("combobox", { name: "Step" }).selectOption(doneStepId);
     await expect(page.getByText("This step has no agent session."))
       .toBeVisible();
+    await closeTools(page);
     const line = now(page);
     await expect(line).toContainText("Implement: Running run_tests…");
     await still(page, "run-section-other-step-now", undefined, {
@@ -572,10 +580,11 @@ test(
       ).first(),
     });
     await line.getByRole("button").click();
+    await expect(thread(page)).toBeVisible();
+    await openRunTool(page);
     await expect(page.getByRole("combobox", { name: "Step" })).toHaveValue(
       runningStepId,
     );
-    await expect(thread(page)).toBeVisible();
   },
 );
 
@@ -590,17 +599,13 @@ test(
       sessionsByStep: { [runningStepId]: [], [doneStepId]: [] },
     });
     await page.goto(`/tasks/${taskId}`);
-    await expect(page.getByText("This step has no agent session.")).toBeVisible(
-      {
-        timeout: 20_000,
-      },
-    );
-    // The output is one click away, never open on its own.
-    const raw = page.locator("details", { hasText: "Raw output" });
-    await expect(raw).toBeVisible();
-    await expect(raw).not.toHaveAttribute("open", "");
-    // No running step, no line.
+    await expect(runStepsToggle(page)).toBeVisible({ timeout: 20_000 });
+    await expect(rawOutput(page)).toHaveCount(0);
     await expect(now(page)).toHaveCount(0);
+    await openRunTool(page);
+    await expect(page.getByText("This step has no agent session."))
+      .toBeVisible();
+    await expect(rawOutput(page)).toBeVisible();
     await still(page, "run-section-no-session", undefined, {
       scrollTo: thread(page).or(
         page.getByText("This step has no agent session."),
@@ -622,11 +627,8 @@ test(
     });
     await expect(page.getByRole("button", { name: "Try again" }).first())
       .toBeVisible();
-    await expect(page.locator("details", { hasText: "Raw output" }))
-      .toHaveAttribute(
-        "open",
-        "",
-      );
+    await openRunTool(page);
+    await expect(rawOutput(page)).toBeVisible();
   },
 );
 
@@ -656,17 +658,12 @@ test(
     await prepare(page);
     await page.goto(`/tasks/${taskId}`);
     await expect(thread(page)).toBeVisible({ timeout: 20_000 });
-    await page.locator("details", { hasText: "Raw output" }).locator("summary")
-      .click();
-    await expect(
-      page.locator("details", { hasText: "Raw output" }).locator(
-        "[role=status], [aria-live]",
-      ),
-    ).toHaveCount(0);
+    await openRunTool(page);
+    await expect(rawOutput(page)).toBeVisible();
+    await expect(rawOutput(page).locator("[role=status], [aria-live]"))
+      .toHaveCount(0);
     await still(page, "run-section-raw-output-open", undefined, {
-      scrollTo: page.locator("details", { hasText: "Raw output" }).locator(
-        "summary",
-      ),
+      scrollTo: rawOutput(page),
     });
   },
 );

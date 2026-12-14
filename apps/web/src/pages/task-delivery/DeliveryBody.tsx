@@ -1,5 +1,22 @@
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import {
+  type AnchorHTMLAttributes,
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useState,
+} from "react";
+import {
+  BanIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  CircleCheckIcon,
+  CircleXIcon,
+  ClockIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { ReferenceLink } from "../../app/ReferenceLink.tsx";
@@ -19,16 +36,25 @@ import type { CheckRow, DeliveryModel, FindingRow, Try } from "./model.ts";
 import { environmentWord, releaseDetails } from "./release-copy.ts";
 import type { DeliveryTrace, TracePart } from "./trace.ts";
 
-/** At most this many rows show before "Show all". */
 const SHOWN = 5;
 
-const CHECK_TONE = {
-  passed: "success",
-  failed: "danger",
-  pending: "neutral",
-  unavailable: "warning",
-  canceled: "neutral",
+const CHECK_ICON = {
+  passed: CircleCheckIcon,
+  failed: CircleXIcon,
+  pending: ClockIcon,
+  unavailable: TriangleAlertIcon,
+  canceled: BanIcon,
 } as const;
+
+const CHECK_ICON_COLOUR = {
+  passed: "text-emerald-600 dark:text-emerald-400",
+  failed: "text-destructive",
+  pending: "text-muted-foreground",
+  unavailable: "text-amber-600 dark:text-amber-400",
+  canceled: "text-muted-foreground",
+} as const;
+
+const LABEL = "text-xs font-medium text-muted-foreground";
 
 const CHECK_LABEL: Readonly<Record<CheckRow["result"], MessageKey>> = {
   passed: "tasks.delivery.check.passed",
@@ -45,32 +71,39 @@ const SEVERITY_LABEL: Readonly<Record<FindingRow["severity"], MessageKey>> = {
   note: "tasks.delivery.severity.note",
 };
 
-const SEVERITY_TONE = {
-  blocker: "danger",
-  major: "warning",
-  minor: "neutral",
-  note: "neutral",
-} as const;
-
 type Column<Row> = Readonly<{
   id: string;
   header: ReactNode;
   cell: (row: Row) => ReactNode;
   width?: string;
-  /** `end` puts the cell's content at the end of the row. */
   align?: "end";
 }>;
 
-/**
- * Rows the way the design wants them: a table with no heading row on a wide
- * screen, one ruled stacked row each on a phone. Each fact has one home, so the
- * phone shows the same cells in a different order, never different facts.
- */
+function TextLink(
+  props: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "className" | "style">,
+) {
+  return (
+    <a
+      {...props}
+      className="rounded-sm text-foreground underline underline-offset-2 hover:no-underline"
+    />
+  );
+}
+
 function Rows<Row>(
-  { caption, columns, headings = false, phone, rowKey, rows, testId }: Readonly<
+  {
+    caption,
+    columns,
+    dense = false,
+    headings = false,
+    phone,
+    rowKey,
+    rows,
+    testId,
+  }: Readonly<
     {
       caption: string;
-      /** Show the column headings on a wide screen (a table whose bare numbers need them). */
+      dense?: boolean;
       headings?: boolean;
       columns: readonly Column<Row>[];
       phone: (row: Row) => Readonly<{
@@ -85,53 +118,86 @@ function Rows<Row>(
   >,
 ) {
   const narrow = useShellViewport() === "phone";
+  const size = dense ? "text-xs" : "text-sm";
   if (narrow) {
     return (
-      <UI.Stack
+      <ul
         data-testid={testId}
-        gap="none"
-        role="list"
         aria-label={caption}
+        className={cn("flex flex-col divide-y divide-border/60", size)}
       >
         {rows.map((row) => {
           const shown = phone(row);
-          // The article a stacked row draws cannot carry a list role, so each
-          // row sits in its own list item.
           return (
-            <UI.Stack gap="none" key={rowKey(row)} role="listitem">
-              <UI.StackedRow
-                flush
-                status={shown.status}
-                title={shown.title}
-                titleLines="wrap"
-              >
-                {shown.lines.map((line, index) => (
-                  <div key={index}>{line}</div>
-                ))}
-              </UI.StackedRow>
-            </UI.Stack>
+            <li className="flex flex-col gap-0.5 py-1.5" key={rowKey(row)}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 wrap-break-word">
+                  {shown.title}
+                </div>
+                {shown.status === undefined
+                  ? null
+                  : <div className="shrink-0">{shown.status}</div>}
+              </div>
+              {shown.lines.map((line, index) => (
+                <div className="min-w-0 wrap-break-word" key={index}>
+                  {line}
+                </div>
+              ))}
+            </li>
           );
         })}
-      </UI.Stack>
+      </ul>
     );
   }
   return (
     <div data-testid={testId}>
-      <UI.DataTable
-        caption={caption}
-        captionHidden
-        columns={columns.map((column) => ({
-          cell: column.cell,
-          header: column.header,
-          id: column.id,
-          width: column.width,
-          align: column.align,
-        }))}
-        getRowKey={rowKey}
-        variant="ruled"
-        headingsHidden={!headings}
-        rows={[...rows]}
-      />
+      <table
+        className={cn("w-full table-fixed border-collapse text-left", size)}
+      >
+        <caption className="sr-only">{caption}</caption>
+        <colgroup>
+          {columns.map((column) => (
+            <col className={column.width} key={column.id} />
+          ))}
+        </colgroup>
+        <thead
+          className={headings ? "text-xs text-muted-foreground" : "sr-only"}
+        >
+          <tr className="h-7">
+            {columns.map((column) => (
+              <th
+                className={cn(
+                  "pr-3 font-normal last:pr-0",
+                  column.width,
+                  column.align === "end" && "text-right",
+                )}
+                key={column.id}
+                scope="col"
+              >
+                {column.header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr className="h-7 border-t border-border/60" key={rowKey(row)}>
+              {columns.map((column) => (
+                <td
+                  className={cn(
+                    "py-1 pr-3 align-top wrap-break-word last:pr-0",
+                    column.width,
+                    column.align === "end" && "text-right",
+                  )}
+                  key={column.id}
+                >
+                  {column.cell(row)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -148,17 +214,17 @@ function Attention(
   const shown = all ? items : items.slice(0, SHOWN);
   const what = (item: AttentionItem) =>
     item.kind === "evidence"
-      ? <UI.Text>{t("tasks.delivery.attention.evidence")}</UI.Text>
+      ? <span>{t("tasks.delivery.attention.evidence")}</span>
       : item.kind === "finding"
       ? (
-        <UI.Stack gap="none">
-          <UI.Text>{t("tasks.delivery.attention.finding")}</UI.Text>
-          <UI.DataText variant="code">
+        <div className="flex flex-col">
+          <span>{t("tasks.delivery.attention.finding")}</span>
+          <code className="font-mono text-xs break-all">
             {item.line === null ? item.path : `${item.path}:${item.line}`}
-          </UI.DataText>
-        </UI.Stack>
+          </code>
+        </div>
       )
-      : <UI.DataText fit>{item.name}</UI.DataText>;
+      : <span className="font-mono text-xs">{item.name}</span>;
   const why = (item: AttentionItem) =>
     item.kind === "evidence"
       ? null
@@ -172,38 +238,39 @@ function Attention(
           {item.text}
         </UI.ExpandableText>
       )
-      : <UI.Text>{t(item.why.key, item.why.values)}</UI.Text>;
+      : <span>{t(item.why.key, item.why.values)}</span>;
   const link = (item: AttentionItem) =>
     item.kind === "finding" || item.kind === "evidence"
       ? null
       : item.rule
       ? (
-        <UI.Link
+        <TextLink
           href="#run-details"
-          variant="sentence"
           onClick={(event) => {
             event.preventDefault();
             onOpenRules();
           }}
         >
           {t("tasks.delivery.attention.openRules")}
-        </UI.Link>
+        </TextLink>
       )
       : item.evidenceVersionId === null
       ? null
       : (
-        <UI.Link
+        <TextLink
           href={`/files/versions/${item.evidenceVersionId}`}
-          variant="sentence"
           {...IN_NEW_TAB}
         >
           {t("tasks.delivery.check.openOutput")}
           <OpensInNewTab />
-        </UI.Link>
+        </TextLink>
       );
   return (
-    <UI.Stack data-testid="delivery-attention" gap="compact">
-      <UI.Text variant="strong">{t("tasks.delivery.attention.label")}</UI.Text>
+    <div
+      data-testid="delivery-attention"
+      className="flex flex-col gap-1 px-3 py-2"
+    >
+      <p className={LABEL}>{t("tasks.delivery.attention.label")}</p>
       <Rows
         caption={t("tasks.delivery.attention.label")}
         columns={[
@@ -211,7 +278,7 @@ function Attention(
             id: "what",
             header: t("tasks.delivery.attention.colItem"),
             cell: what,
-            width: "34%",
+            width: "w-1/3",
           },
           {
             id: "why",
@@ -222,7 +289,7 @@ function Attention(
             id: "link",
             header: t("tasks.delivery.attention.colLink"),
             cell: link,
-            width: "22%",
+            width: "w-1/5",
             align: "end",
           },
         ]}
@@ -235,15 +302,20 @@ function Attention(
         testId="delivery-attention-rows"
       />
       {!all && items.length > SHOWN && (
-        <UI.Button onClick={() => setAll(true)} variant="text">
+        <Button
+          className="self-start pointer-coarse:h-11"
+          onClick={() => setAll(true)}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
           {t("tasks.delivery.showAll")}
-        </UI.Button>
+        </Button>
       )}
-    </UI.Stack>
+    </div>
   );
 }
 
-/** One short line of what is settled or running: counts, never rows. */
 function Line(
   { children, done, testId }: Readonly<{
     children: ReactNode;
@@ -251,11 +323,24 @@ function Line(
     testId: string;
   }>,
 ) {
+  const Icon = done ? CheckIcon : ClockIcon;
   return (
-    <UI.Inline data-line="status" data-testid={testId} gap="compact">
-      <UI.IconGlyph name={done ? "check" : "clock"} size="small" />
-      {children}
-    </UI.Inline>
+    <div
+      data-line="status"
+      data-testid={testId}
+      className="flex min-h-7 items-start gap-2 px-3 py-1"
+    >
+      <Icon
+        aria-hidden="true"
+        className={cn(
+          "mt-0.5 size-4 shrink-0",
+          done
+            ? "text-emerald-600 dark:text-emerald-400"
+            : "text-muted-foreground",
+        )}
+      />
+      <div className="min-w-0 flex-1 wrap-break-word">{children}</div>
+    </div>
   );
 }
 
@@ -319,7 +404,7 @@ function PathLine({ parts }: Readonly<{ parts: readonly TracePart[] }>) {
   );
   return (
     <Line done key="path" testId="delivery-path-line">
-      <UI.Text>
+      <p>
         {parts.map((part, index) => (
           <Fragment key={part.kind}>
             <PathPart known={known} part={part} />
@@ -331,7 +416,7 @@ function PathLine({ parts }: Readonly<{ parts: readonly TracePart[] }>) {
             )}
           </Fragment>
         ))}
-      </UI.Text>
+      </p>
     </Line>
   );
 }
@@ -349,48 +434,48 @@ function Settled(
   if (checks.rows.length === 0) {
     lines.push(
       <Line done={false} key="checks" testId="delivery-settled-checks">
-        <UI.Text>{t("tasks.delivery.settled.checksNone")}</UI.Text>
+        <p>{t("tasks.delivery.settled.checksNone")}</p>
       </Line>,
     );
   } else {
     if (checks.running > 0 && !model.runEnded) {
       lines.push(
         <Line done={false} key="checks" testId="delivery-settled-checks">
-          <UI.Text>
+          <p>
             {t("tasks.delivery.settled.checksProgress", {
               done: checks.total - checks.running,
               total: checks.total,
             })}
-          </UI.Text>
+          </p>
         </Line>,
       );
     } else if (checks.passed > 0) {
       lines.push(
         <Line done key="checks" testId="delivery-settled-checks">
-          <UI.Text>
+          <p>
             {t("tasks.delivery.settled.checksPassed", { count: checks.passed })}
-          </UI.Text>
+          </p>
         </Line>,
       );
     }
     if (review === null) {
       lines.push(
         <Line done={false} key="review" testId="delivery-settled-review">
-          <UI.Text>{t("tasks.delivery.settled.reviewNotStarted")}</UI.Text>
+          <p>{t("tasks.delivery.settled.reviewNotStarted")}</p>
         </Line>,
       );
     } else if (review.status === "running" || review.olderSha !== null) {
       if (!model.runEnded) {
         lines.push(
           <Line done={false} key="review" testId="delivery-settled-review">
-            <UI.Text>{t("tasks.delivery.settled.reviewInProgress")}</UI.Text>
+            <p>{t("tasks.delivery.settled.reviewInProgress")}</p>
           </Line>,
         );
       }
     } else if (review.status === "approved" && !reviewAskedForChanges) {
       lines.push(
         <Line done key="review" testId="delivery-settled-review">
-          <UI.Text>{t("tasks.delivery.settled.reviewClean")}</UI.Text>
+          <p>{t("tasks.delivery.settled.reviewClean")}</p>
         </Line>,
       );
     }
@@ -426,7 +511,7 @@ function Settled(
   if (pullRequest !== null) {
     lines.push(
       <Line done key="pull-request" testId="delivery-pull-request-line">
-        <UI.Text>
+        <p>
           {t("core.reference.kind.pullRequest")}{" "}
           <ReferenceLink
             external
@@ -434,13 +519,15 @@ function Settled(
             kind="pullRequest"
             value={`#${pullRequest.providerNumber}`}
           />
-        </UI.Text>
+        </p>
       </Line>,
     );
   }
   if (lines.length === 0) return null;
   return (
-    <UI.Stack data-testid="delivery-settled" gap="compact">{lines}</UI.Stack>
+    <div data-testid="delivery-settled" className="flex flex-col py-1">
+      {lines}
+    </div>
   );
 }
 
@@ -474,11 +561,8 @@ function Tried(
       },
     );
   return (
-    <UI.Disclosure
-      data-testid="delivery-tried"
-      summary={t("tasks.delivery.links.tried")}
-    >
-      <UI.Stack gap="compact">
+    <Fold summary={t("tasks.delivery.links.tried")} testId="delivery-tried">
+      <div className="flex flex-col gap-1">
         <Rows
           caption={t("tasks.delivery.links.tried")}
           columns={[
@@ -486,16 +570,16 @@ function Tried(
               id: "try",
               header: t("tasks.delivery.details.colTry"),
               cell: (entry: Try) => (
-                <UI.Text>
+                <span>
                   {t("tasks.delivery.fixing.tried.try", { n: entry.n })}
-                </UI.Text>
+                </span>
               ),
-              width: "14%",
+              width: "w-[14%]",
             },
             {
               id: "asked",
               header: t("tasks.delivery.details.colAsked"),
-              cell: (entry: Try) => <UI.Text>{asked(entry)}</UI.Text>,
+              cell: (entry: Try) => <span>{asked(entry)}</span>,
             },
             {
               id: "commit",
@@ -503,20 +587,20 @@ function Tried(
               cell: (entry: Try) => (
                 <ReferenceText known={known} text={entry.sha} />
               ),
-              width: "14%",
+              width: "w-[14%]",
             },
           ]}
           phone={(entry: Try) => ({
             title: t("tasks.delivery.fixing.tried.try", { n: entry.n }),
-            // Content width, so the commit id never squeezes the title.
             status: <ReferenceText known={known} text={entry.sha} />,
-            lines: [<UI.Text key="asked">{asked(entry)}</UI.Text>],
+            lines: [<span key="asked">{asked(entry)}</span>],
           })}
-          rowKey={(entry: Try) => String(entry.n)}
+          rowKey={(entry: Try) =>
+            String(entry.n)}
           rows={fixing.tries}
           testId="delivery-tried-rows"
         />
-        <UI.Text variant="caption">
+        <p className="text-xs text-muted-foreground">
           {minutes === null
             ? t("tasks.delivery.fixing.tried.limitTries", {
               max: fixing.limits.max,
@@ -525,9 +609,9 @@ function Tried(
               max: fixing.limits.max,
               minutes,
             })}
-        </UI.Text>
-      </UI.Stack>
-    </UI.Disclosure>
+        </p>
+      </div>
+    </Fold>
   );
 }
 
@@ -535,15 +619,20 @@ function ChecksTable(
   { caption, rows }: Readonly<{ caption: string; rows: readonly CheckRow[] }>,
 ) {
   const { translate: t } = useI18n();
-  const result = (row: CheckRow) => (
-    <UI.Badge tone={CHECK_TONE[row.result]}>
-      {t(CHECK_LABEL[row.result])}
-    </UI.Badge>
-  );
+  const result = (row: CheckRow) => {
+    const Icon = CHECK_ICON[row.result];
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <Icon
+          aria-hidden="true"
+          className={cn("size-3.5 shrink-0", CHECK_ICON_COLOUR[row.result])}
+        />
+        {t(CHECK_LABEL[row.result])}
+      </span>
+    );
+  };
   const took = (row: CheckRow) => {
     const cell = tookCell(row);
-    // Only a repository rule has no time by nature; a check still running has
-    // none yet, and says nothing rather than calling itself a rule.
     return cell === null
       ? (row.rule ? t("tasks.delivery.details.rule") : "")
       : t(cell.key, "values" in cell ? cell.values : undefined);
@@ -552,13 +641,13 @@ function ChecksTable(
     row.exitCode === null ? "" : String(row.exitCode);
   const link = (row: CheckRow) =>
     row.evidenceVersionId === null ? null : (
-      <UI.Link
+      <TextLink
         href={`/files/versions/${row.evidenceVersionId}`}
         {...IN_NEW_TAB}
       >
         {t("tasks.delivery.check.openOutput")}
         <OpensInNewTab />
-      </UI.Link>
+      </TextLink>
     );
   return (
     <Rows
@@ -567,54 +656,63 @@ function ChecksTable(
         {
           id: "name",
           header: t("tasks.delivery.details.colCheck"),
-          cell: (row: CheckRow) => <UI.DataText fit>{row.name}</UI.DataText>,
+          cell: (row: CheckRow) => <span className="font-mono">{row.name}
+          </span>,
         },
         {
           id: "result",
           header: t("tasks.delivery.details.colResult"),
           cell: result,
-          width: "16%",
+          width: "w-[18%]",
         },
         {
           id: "took",
           header: t("tasks.delivery.details.colTook"),
-          cell: (row: CheckRow) => <UI.Text>{took(row)}</UI.Text>,
-          width: "16%",
+          cell: (row: CheckRow) => (
+            <span className="text-muted-foreground tabular-nums">
+              {took(row)}
+            </span>
+          ),
+          width: "w-[16%]",
+          align: "end",
         },
         {
           id: "exit",
           header: t("tasks.delivery.details.colExit"),
           cell: (row: CheckRow) => (
-            <UI.DataText variant="metric">{exit(row)}</UI.DataText>
+            <span className="text-muted-foreground tabular-nums">
+              {exit(row)}
+            </span>
           ),
-          width: "12%",
+          width: "w-[14%]",
+          align: "end",
         },
         {
           id: "link",
-          // The link needs no visible heading; the name is for a screen reader.
           header: (
-            <UI.VisuallyHidden>
+            <span className="sr-only">
               {t("tasks.delivery.attention.colLink")}
-            </UI.VisuallyHidden>
+            </span>
           ),
           cell: link,
-          width: "20%",
+          width: "w-1/5",
+          align: "end",
         },
       ]}
+      dense
       phone={(row: CheckRow) => ({
-        title: <UI.DataText fit>{row.name}</UI.DataText>,
+        title: <span className="font-mono">{row.name}</span>,
         status: result(row),
         lines: [
-          <UI.Text key="took">
+          <span className="text-muted-foreground tabular-nums" key="took">
             {took(row)}
             {exit(row) === ""
               ? ""
               : ` · ${t("tasks.delivery.details.colExit")} ${exit(row)}`}
-          </UI.Text>,
+          </span>,
           link(row),
         ].filter((line) => line !== null),
       })}
-      // The time and the exit code are bare numbers: only a heading says which is which.
       headings
       rowKey={(row: CheckRow) => row.id}
       rows={rows}
@@ -627,10 +725,31 @@ function LedText(
   { children, lead }: Readonly<{ children: ReactNode; lead: string }>,
 ) {
   return (
-    <UI.Stack gap="none">
-      <UI.Text variant="strong">{lead}</UI.Text>
-      <UI.Text>{children}</UI.Text>
-    </UI.Stack>
+    <div className="flex min-w-0 flex-col">
+      <p className={LABEL}>{lead}</p>
+      <p data-led="text">{children}</p>
+    </div>
+  );
+}
+
+function Fold(
+  { children, summary, testId }: Readonly<{
+    children: ReactNode;
+    summary: string;
+    testId: string;
+  }>,
+) {
+  return (
+    <details data-testid={testId} className="min-w-0 open:basis-full">
+      <summary className="flex h-7 w-fit cursor-pointer list-none items-center gap-1 rounded-sm text-xs text-muted-foreground select-none hover:text-foreground pointer-coarse:h-11 [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon
+          aria-hidden="true"
+          className="size-3.5 shrink-0 transition-transform [[open]>summary>&]:rotate-90"
+        />
+        {summary}
+      </summary>
+      <div className="flex flex-col gap-3 pt-1 pb-2">{children}</div>
+    </details>
   );
 }
 
@@ -648,10 +767,13 @@ function ReleaseGroup(
     (sha) => UI.shortReference("commit", sha),
   );
   return (
-    <UI.Stack data-testid="delivery-release-details" gap="compact">
-      <UI.Text variant="strong">
+    <div
+      data-testid="delivery-release-details"
+      className="flex flex-col items-start gap-1"
+    >
+      <p className="font-medium">
         {t("tasks.delivery.release.details.title")}
-      </UI.Text>
+      </p>
       <LedText lead={t("tasks.delivery.release.details.this")}>
         <ReferenceText known={known} text={details.thisRelease} />
       </LedText>
@@ -663,7 +785,7 @@ function ReleaseGroup(
           </LedText>
         )}
       {goBackButton}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -735,17 +857,17 @@ function Details(
     !attentionIds.has(finding.id) && !acceptedFindings.includes(finding)
   );
   const findingLine = (finding: FindingRow) => (
-    <UI.Text key={finding.id}>
-      <UI.Badge tone={SEVERITY_TONE[finding.severity]}>
+    <p key={finding.id}>
+      <span className="font-medium">
         {t(SEVERITY_LABEL[finding.severity])}
-      </UI.Badge>{" "}
+      </span>{" "}
       {finding.body}{" "}
-      <UI.DataText variant="code">
+      <code className="font-mono text-xs break-all">
         {finding.line === null
           ? finding.path
           : `${finding.path}:${finding.line}`}
-      </UI.DataText>
-    </UI.Text>
+      </code>
+    </p>
   );
   const reviewSummary = review === null
     ? t("tasks.delivery.review.none")
@@ -764,140 +886,131 @@ function Details(
       others: review.others,
     });
   return (
-    <UI.Disclosure
-      data-testid="delivery-details"
-      summary={t("tasks.delivery.links.details")}
-    >
-      <UI.Stack>
-        <LedText lead={t("tasks.delivery.details.commit")}>
-          <ReferenceText known={known} text={commit} />
-        </LedText>
-        {model.release === null ? null : (
-          <ReleaseGroup
-            goBackButton={goBackButton}
-            known={known}
-            release={model.release}
-          />
-        )}
-        {checks.rows.length === 0 ? null : (
-          <UI.Stack gap="compact">
-            <UI.Inline gap="compact">
-              <UI.Text variant="strong">
-                {t("tasks.delivery.checks.title")}
-              </UI.Text>
-              {helpTip("checks")}
-            </UI.Inline>
-            {current.length === 0 ? null : (
-              <ChecksTable
-                caption={t("tasks.delivery.checks.title")}
-                rows={current}
-              />
-            )}
-            {olderShas.map((sha) => (
-              <UI.Stack gap="compact" key={sha}>
-                <UI.Text variant="strong">
-                  <ReferenceText
-                    known={known}
-                    text={t("tasks.delivery.details.earlier", { sha })}
-                  />
-                </UI.Text>
-                <ChecksTable
-                  caption={t("tasks.delivery.details.earlier", { sha })}
-                  rows={older.filter((row) => row.olderSha === sha)}
+    <Fold summary={t("tasks.delivery.links.details")} testId="delivery-details">
+      <LedText lead={t("tasks.delivery.details.commit")}>
+        <ReferenceText known={known} text={commit} />
+      </LedText>
+      {model.release === null ? null : (
+        <ReleaseGroup
+          goBackButton={goBackButton}
+          known={known}
+          release={model.release}
+        />
+      )}
+      {checks.rows.length === 0 ? null : (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-1.5">
+            <p className={LABEL}>{t("tasks.delivery.checks.title")}</p>
+            {helpTip("checks")}
+          </div>
+          {current.length === 0 ? null : (
+            <ChecksTable
+              caption={t("tasks.delivery.checks.title")}
+              rows={current}
+            />
+          )}
+          {olderShas.map((sha) => (
+            <div className="flex flex-col gap-1 pt-2" key={sha}>
+              <p className={LABEL}>
+                <ReferenceText
+                  known={known}
+                  text={t("tasks.delivery.details.earlier", { sha })}
                 />
-              </UI.Stack>
-            ))}
-          </UI.Stack>
-        )}
-        <UI.Stack gap="compact">
-          <UI.Inline gap="compact">
-            <UI.Text variant="strong">
-              {t("tasks.delivery.review.title")}
-            </UI.Text>
-            {helpTip("review")}
-          </UI.Inline>
-          <UI.Text>{reviewSummary}</UI.Text>
-          {acceptedFindings.length === 0 ? null : (
-            <UI.Stack gap="compact">
-              <UI.Text variant="muted">
+              </p>
+              <ChecksTable
+                caption={t("tasks.delivery.details.earlier", { sha })}
+                rows={older.filter((row) =>
+                  row.olderSha === sha
+                )}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-1.5">
+          <p className={LABEL}>{t("tasks.delivery.review.title")}</p>
+          {helpTip("review")}
+        </div>
+        <p>{reviewSummary}</p>
+        {acceptedFindings.length === 0
+          ? null
+          : (
+            <div className="flex flex-col gap-1">
+              <p className="text-xs text-muted-foreground">
                 {t("tasks.delivery.details.acceptedFindings")}
-              </UI.Text>
+              </p>
               {acceptedFindings.map(findingLine)}
-            </UI.Stack>
+            </div>
           )}
-          {notes.length === 0 ? null : (
-            <UI.Disclosure
-              summary={t("tasks.delivery.details.notesShow", {
-                count: notes.length,
-              })}
-            >
-              <UI.Stack gap="compact">{notes.map(findingLine)}</UI.Stack>
-            </UI.Disclosure>
-          )}
-        </UI.Stack>
-        {after === null ? null : (
-          <UI.Stack gap="compact">
-            <UI.Text>
-              <ReferenceText known={known} text={mergeStep.summary} />
-            </UI.Text>
-            {mergeCommit === null ? null : (
-              <UI.Inline>
-                <UI.Button
-                  onClick={() => void copyMergeCommit()}
-                  type="button"
-                  variant="secondary"
-                >
-                  {t(
-                    copied === "copied"
-                      ? "tasks.delivery.afterApproval.merge.copied"
-                      : copied === "failed"
-                      ? "tasks.delivery.afterApproval.merge.copyFailed"
-                      : "tasks.delivery.afterApproval.merge.copy",
-                  )}
-                </UI.Button>
-              </UI.Inline>
-            )}
-            {after.others.length === 0 ? null : (
-              <UI.Disclosure
-                data-testid="delivery-earlier-pull-requests"
-                summary={t("tasks.delivery.afterApproval.earlier", {
-                  count: after.others.length,
-                })}
-              >
-                <UI.Stack gap="compact" role="list">
-                  {after.others.map((other) => (
-                    <UI.Inline
-                      gap="compact"
-                      key={other.providerNumber}
-                      role="listitem"
-                    >
-                      <ReferenceLink
-                        external
-                        href={other.url}
-                        kind="pullRequest"
-                        value={`#${other.providerNumber}`}
-                      />
-                      <UI.Text variant="muted">
-                        {t(
-                          `tasks.delivery.afterApproval.status.${other.status}` as MessageKey,
-                        )}
-                      </UI.Text>
-                    </UI.Inline>
-                  ))}
-                </UI.Stack>
-              </UI.Disclosure>
-            )}
-          </UI.Stack>
+        {notes.length === 0 ? null : (
+          <Fold
+            summary={t("tasks.delivery.details.notesShow", {
+              count: notes.length,
+            })}
+            testId="delivery-review-notes"
+          >
+            <div className="flex flex-col gap-1">{notes.map(findingLine)}</div>
+          </Fold>
         )}
-      </UI.Stack>
-    </UI.Disclosure>
+      </div>
+      {after === null ? null : (
+        <div className="flex flex-col items-start gap-1">
+          <p>
+            <ReferenceText known={known} text={mergeStep.summary} />
+          </p>
+          {mergeCommit === null ? null : (
+            <Button
+              className="pointer-coarse:h-11"
+              onClick={() => void copyMergeCommit()}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              {t(
+                copied === "copied"
+                  ? "tasks.delivery.afterApproval.merge.copied"
+                  : copied === "failed"
+                  ? "tasks.delivery.afterApproval.merge.copyFailed"
+                  : "tasks.delivery.afterApproval.merge.copy",
+              )}
+            </Button>
+          )}
+          {after.others.length === 0 ? null : (
+            <Fold
+              summary={t("tasks.delivery.afterApproval.earlier", {
+                count: after.others.length,
+              })}
+              testId="delivery-earlier-pull-requests"
+            >
+              <ul className="flex flex-col gap-1">
+                {after.others.map((other) => (
+                  <li
+                    className="flex items-center gap-2"
+                    key={other.providerNumber}
+                  >
+                    <ReferenceLink
+                      external
+                      href={other.url}
+                      kind="pullRequest"
+                      value={`#${other.providerNumber}`}
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      {t(
+                        `tasks.delivery.afterApproval.status.${other.status}` as MessageKey,
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Fold>
+          )}
+        </div>
+      )}
+    </Fold>
   );
 }
 
-/**
- * Everything under the headline (#57 redesign, revision 2): what needs
- * attention, one settled line, and two closed links. Each fact has one home.
- */
 export function DeliveryBody(
   { goBackButton, model, onOpenRules, trace }: Readonly<{
     goBackButton: ReactNode;
@@ -917,10 +1030,10 @@ export function DeliveryBody(
           model.release === null
         ? null
         : (
-          <UI.Inline gap="standard">
+          <div className="flex flex-wrap items-start gap-x-4 px-3 py-0.5">
             <Tried commits={model.commits} fixing={model.fixing} />
             <Details goBackButton={goBackButton} model={model} />
-          </UI.Inline>
+          </div>
         )}
     </>
   );
