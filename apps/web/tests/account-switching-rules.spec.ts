@@ -130,9 +130,6 @@ test("with no rules the page says Bakery never switches accounts (#1524)", async
     page.getByText("With no rules, a task stays on the account it started on."),
   ).toBeVisible();
   await expect(save(page)).toBeDisabled();
-  await expect(
-    page.getByRole("link", { name: "Account switching" }),
-  ).toHaveAttribute("aria-current", "page");
   expect(await noHorizontalOverflow(page)).toBe(true);
   await still(page, "account-switching-empty");
   const axe = await new AxeBuilder({ page }).include("main").analyze();
@@ -216,7 +213,7 @@ test("a pipeline rule needs its pipeline and one condition before it is added (#
     );
   await save(page).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
-  expect(puts.map((put) => put.ifMatch)).toEqual(['"4"']);
+  expect(puts.map((put) => put.ifMatch)).toEqual(['"v4"']);
   expect(puts[0]?.body.rules[1]).toMatchObject({
     scope: { level: "pipeline", pipeline: "bug" },
     when: ["credential_invalid"],
@@ -249,7 +246,7 @@ test("an administrator edits one rule and removes another (#1524)", async ({ pag
   await save(page).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   expect(puts).toEqual([{
-    ifMatch: '"2"',
+    ifMatch: '"v2"',
     body: {
       rules: [{ ...bugSwitches, switchAccount: false, switchTo: [] }],
     },

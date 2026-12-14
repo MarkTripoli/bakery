@@ -127,12 +127,12 @@ function Notice(
 ) {
   return (
     <Alert
-      className="flex flex-wrap items-center justify-between gap-3"
+      className="box-border flex flex-wrap items-center justify-between gap-3"
       role={tone === "error" ? "alert" : "status"}
       variant={tone === "error" ? "destructive" : "default"}
       {...props}
     >
-      <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
         <AlertTitle>{title}</AlertTitle>
         {children === undefined
           ? null
@@ -280,7 +280,7 @@ function RuleDialog(
         showCloseButton={false}
       >
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle className="text-base">
             {translate(
               adding
                 ? "settings.accountSwitching.dialog.addTitle"
@@ -330,7 +330,7 @@ function RuleDialog(
                   aria-describedby={`${id}-pipeline-hint`}
                   aria-invalid={pipelineProblem || undefined}
                   autoComplete="off"
-                  className="pointer-coarse:h-11"
+                  className="box-border pointer-coarse:h-11"
                   id={`${id}-pipeline`}
                   maxLength={PIPELINE_KEY_LIMIT}
                   onChange={(event) => {
@@ -494,7 +494,13 @@ function Unavailable(
   return (
     <Notice
       action={
-        <Button onClick={onReload} size="sm" type="button" variant="outline">
+        <Button
+          className="text-foreground"
+          onClick={onReload}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
           {translate("core.actions.retry")}
         </Button>
       }
@@ -534,7 +540,7 @@ export function AccountSwitchingRules(
   const settled = async === null;
   return (
     <div
-      className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 font-sans text-foreground antialiased sm:px-6"
+      className="mx-auto box-border flex w-full max-w-3xl flex-col gap-6 px-4 py-6 font-sans text-foreground antialiased sm:px-6"
       data-testid="account-switching-rules"
     >
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -545,7 +551,7 @@ export function AccountSwitchingRules(
           >
             {translate("settings.accountSwitching.title")}
           </h1>
-          <p className="m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-sm text-foreground/70">
             {translate("settings.accountSwitching.description")}
           </p>
         </div>
@@ -591,6 +597,7 @@ export function AccountSwitchingRules(
                 <Notice
                   action={
                     <Button
+                      className="text-foreground"
                       onClick={onReload}
                       size="sm"
                       type="button"
@@ -633,7 +640,7 @@ export function AccountSwitchingRules(
                   <h2 className="m-0 text-base font-medium">
                     {translate("settings.accountSwitching.empty.title")}
                   </h2>
-                  <p className="m-0 max-w-prose text-sm text-balance text-muted-foreground">
+                  <p className="m-0 max-w-prose text-sm text-balance text-foreground/70">
                     {translate("settings.accountSwitching.empty.description")}
                   </p>
                   {canEdit
@@ -665,7 +672,7 @@ export function AccountSwitchingRules(
                       />
                     ))}
                   </ul>
-                  <p className="m-0 text-sm text-muted-foreground">
+                  <p className="m-0 text-sm text-foreground/70">
                     {translate("settings.accountSwitching.default")}
                   </p>
                 </div>
@@ -674,7 +681,7 @@ export function AccountSwitchingRules(
               ? (
                 <div className="flex flex-wrap items-center justify-end gap-3">
                   <span
-                    className="text-sm text-muted-foreground"
+                    className="text-sm text-foreground/70"
                     data-testid="account-switching-save-state"
                     role="status"
                   >
