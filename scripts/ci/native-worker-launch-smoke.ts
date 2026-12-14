@@ -1,4 +1,12 @@
 import { readReleasePresence } from "./native-worker-release-diagnostics.ts";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import process from "node:process";
+import {
+  type FetchServer,
+  serveFetch,
+} from "../../tests/helpers/fetch-server.ts";
 import {
   type ChildExit,
   runCommand,
@@ -21,14 +29,12 @@ import {
 } from "./native-worker-host-profile.ts";
 
 const root = decodeURIComponent(new URL("../..", import.meta.url).pathname);
-const workerPath = `${
-  new URL(".", `file://${Deno.execPath()}`).pathname
-}:/usr/bin:/bin`;
+const workerPath = `${dirname(process.execPath)}:/usr/bin:/bin`;
 let lease!: CgroupLease;
 let stateDir!: string;
 let nativeStateDir!: string;
 let tokenPath!: string;
-let server!: Deno.HttpServer;
+let server!: FetchServer;
 let worker!: SpawnedChild;
 
 let diagnosticAttemptId: string | undefined;
@@ -37,15 +43,13 @@ let cleanupFailure: unknown;
 let cleanupFailed = false;
 try {
   lease = await provisionDelegatedCgroupV2("bakery-native-smoke-");
-  stateDir = await Deno.makeTempDir({
-    prefix: "bakery-native-worker-",
+  stateDir = await mkdtemp(join(tmpdir(), "bakery-native-worker-"));
+  nativeStateDir = await mkdtemp(join(tmpdir(), "bakery-native-executor-"));
+  tokenPath = join(tmpdir(), `bakery-native-token-${crypto.randomUUID()}`);
+  await writeFile(tokenPath, "native-worker-smoke-token\n", {
+    flag: "wx",
+    mode: 0o600,
   });
-  nativeStateDir = await Deno.makeTempDir({
-    prefix: "bakery-native-executor-",
-  });
-  tokenPath = await Deno.makeTempFile({ prefix: "bakery-native-token-" });
-  await Deno.writeTextFile(tokenPath, "native-worker-smoke-token\n");
-  await Deno.chmod(tokenPath, 0o600);
   const workerHostId = crypto.randomUUID();
   const principalId = crypto.randomUUID();
   const assignment: JobAssignment = {
@@ -497,18 +501,11 @@ try {
     }
   };
 
-  const serverReady = Promise.withResolvers<string>();
-  server = Deno.serve(
-    {
-      hostname: "127.0.0.1",
-      port: 0,
-      onListen({ port }) {
-        serverReady.resolve(`http://127.0.0.1:${port}`);
-      },
-    },
+  server = await serveFetch(
+    { hostname: "127.0.0.1", port: 0 },
     guardedFixtureHandler,
   );
-  const serverUrl = await serverReady.promise;
+  const serverUrl = `http://127.0.0.1:${server.port}`;
   const unauthenticatedPaths = [
     "/v1/worker/heartbeat",
     "/v1/worker/claims",
@@ -644,7 +641,7 @@ try {
 
   const isProductionReleaseFinal = async (): Promise<boolean> => {
     const registration = JSON.parse(
-      await Deno.readTextFile(`${stateDir}/registration.json`),
+      await readFile(`${stateDir}/registration.json`, "utf8"),
     ) as {
       activeAssignments?: Record<string, unknown>;
       terminationEvidence?: Record<string, unknown>;
@@ -866,7 +863,7 @@ try {
   }
   for (const path of [stateDir, nativeStateDir, tokenPath]) {
     if (path !== undefined) {
-      await attemptCleanup(() => Deno.remove(path, { recursive: true }));
+      await attemptCleanup(() => rm(path, { recursive: true }));
     }
   }
   if (cleanupErrors.length > 0) {

@@ -16,6 +16,7 @@
  * text, on a failure that was going to throw anyway.
  */
 import { isNotFound } from "./fs-errors.ts";
+import { spawnRefusal } from "../../scripts/node-test/spawn-allow.mjs";
 import { lstatSync, realpathSync, statSync } from "node:fs";
 import process from "node:process";
 import { candidatePaths } from "./lane-program.ts";
@@ -211,7 +212,7 @@ function queryPermissions(
     try {
       return {
         command,
-        state: Deno.permissions.querySync({ name: "run", command }).state,
+        state: spawnRefusal(command) === undefined ? "granted" : "denied",
       };
     } catch (error) {
       return {
@@ -298,7 +299,7 @@ export function createSpawnFailureReporter(
   let suppressed = 0;
   return (error: unknown) => {
     try {
-      if (!(error instanceof Deno.errors.NotCapable)) return;
+      if (!(error instanceof Error) || error.name !== "NotCapable") return;
       if (!/Requires run access/.test(error.message)) return;
       // An absolute path never depends on the PATH, and one that is not on disk
       // cannot be a path-resolution problem. Tests refuse such paths on purpose

@@ -56,7 +56,7 @@ type AccountHome = () => string | undefined;
 
 /**
  * The home directory the account database gives the current user. It reads the
- * passwd entry for `Deno.uid()` and needs only `sys:uid`, which every lane
+ * passwd entry for the process uid and needs only `sys:uid`, which every lane
  * grants; `os.userInfo()` is not used because it also needs `sys:gid`, which no
  * lane grants, so it throws there. When the home cannot be found (no entry,
  * unreadable file, a missing permission) it returns `undefined` and the gate

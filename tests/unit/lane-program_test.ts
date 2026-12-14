@@ -1,14 +1,11 @@
 import { test } from "node:test";
-import {
-  assert,
-  assertEquals,
-  assertStringIncludes,
-} from "../helpers/assert.ts";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   candidatePaths,
   resolveProgram,
   startupProgram,
 } from "../helpers/lane-program.ts";
+import { spawnRefusal } from "../../scripts/node-test/spawn-allow.mjs";
 
 // #229: a lane's grant names `git` as it resolved at startup, and a bare `git`
 // spawn resolves again against the PATH of the moment. These pin the decision
@@ -110,11 +107,5 @@ test("the program the harness spawns is one the lane grants, whatever the PATH d
     git.startsWith("/"),
     `git did not resolve to an absolute path: ${git}`,
   );
-  assertStringIncludes(
-    Deno.permissions.querySync({
-      name: "run",
-      command: git,
-    }).state,
-    "granted",
-  );
+  assertEquals(spawnRefusal(git), undefined);
 });

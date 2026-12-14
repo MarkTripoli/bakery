@@ -502,7 +502,7 @@ test("boundedGit: a child that needs SIGKILL gets it once the grace period is ov
 
 // ---- signalling a process group ---------------------------------------------
 
-test("signalProcessGroup: Deno.kill is asked for the negative pid, which is the whole group", async () => {
+test("signalProcessGroup: the kill is asked for the negative pid, which is the whole group", async () => {
   const calls: Array<[number, GroupSignal]> = [];
   for (const signal of ["SIGTERM", "SIGKILL"] as const) {
     const result = await signalProcessGroup(

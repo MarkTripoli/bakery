@@ -5,6 +5,9 @@
  * restarts are separate process restarts; no Hono/router reconstruction is used.
  */
 import { commandOutput } from "../helpers/command-output.ts";
+import { rm, writeFile } from "node:fs/promises";
+import process from "node:process";
+import { makeTempFile } from "../helpers/temp.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import { writePlanRun } from "../../apps/server/src/modules/workflow-adapter/plan-admission.ts";
@@ -273,7 +276,11 @@ export function createRealInngestStack(
   const signingKey =
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
   const env: Record<string, string> = {
-    ...Deno.env.toObject(),
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        (entry): entry is [string, string] => entry[1] !== undefined,
+      ),
+    ),
     BAKERY_ENV: "development",
     BAKERY_INNGEST_EVENT_KEY: eventKey,
     BAKERY_INNGEST_SIGNING_KEY: signingKey,
@@ -1628,11 +1635,11 @@ export function createRealInngestStack(
     readEngineRegistration,
     start: async () => {
       if (budgetOverridePath === undefined) {
-        budgetOverridePath = await Deno.makeTempFile({
+        budgetOverridePath = await makeTempFile({
           prefix: "bakery-issue40-budget-",
           suffix: ".json",
         });
-        await Deno.writeTextFile(
+        await writeFile(
           budgetOverridePath,
           JSON.stringify({
             services: {
@@ -1733,7 +1740,7 @@ export function createRealInngestStack(
         await run(["down", "-v"], true);
       } finally {
         if (budgetOverridePath !== undefined) {
-          await Deno.remove(budgetOverridePath);
+          await rm(budgetOverridePath);
         }
       }
     },
