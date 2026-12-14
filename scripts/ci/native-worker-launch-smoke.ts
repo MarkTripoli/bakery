@@ -1,4 +1,10 @@
 import { readReleasePresence } from "./native-worker-release-diagnostics.ts";
+import {
+  type ChildExit,
+  runCommand,
+  type SpawnedChild,
+  spawnChild,
+} from "./run-command.ts";
 import type {
   JobAssignment,
   WorkerCommand,
@@ -23,7 +29,7 @@ let stateDir!: string;
 let nativeStateDir!: string;
 let tokenPath!: string;
 let server!: Deno.HttpServer;
-let worker!: Deno.ChildProcess;
+let worker!: SpawnedChild;
 
 let diagnosticAttemptId: string | undefined;
 let smokePassed = false;
@@ -539,14 +545,10 @@ try {
     BAKERY_WORKER_DRAIN_MS: "5000",
     HOME: stateDir,
   };
-  worker = new Deno.Command("/usr/bin/bash", {
-    args: ["scripts/run-worker.sh"],
+  worker = spawnChild("/usr/bin/bash", ["scripts/run-worker.sh"], {
     cwd: `${root}apps/worker`,
-    clearEnv: true,
     env: { ...environment, PATH: workerPath },
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
+  });
   let workerOutput = "";
   const assignmentWaitMs = 15_000;
   const assertAuthenticatedIdentityGuards = async (): Promise<void> => {
@@ -608,11 +610,11 @@ try {
   const identityFault = failWhenAwaited(assertAuthenticatedIdentityGuards());
 
   const readStream = async (
-    stream: ReadableStream<Uint8Array>,
+    stream: AsyncIterable<Uint8Array> | null,
     onChunk?: (text: string) => void,
   ): Promise<string> => {
     const chunks: Uint8Array[] = [];
-    for await (const chunk of stream) {
+    for await (const chunk of stream ?? []) {
       chunks.push(chunk);
       onChunk?.(new TextDecoder().decode(chunk));
     }
@@ -627,9 +629,9 @@ try {
   };
 
   const waitForExit = async (
-    process: Deno.ChildProcess,
+    process: SpawnedChild,
     timeoutMs: number,
-  ): Promise<Deno.CommandStatus | undefined> => {
+  ): Promise<ChildExit | undefined> => {
     const { promise, resolve } = Promise.withResolvers<void>();
     const timer = setTimeout(resolve, timeoutMs);
     const result = await Promise.race([
@@ -655,7 +657,7 @@ try {
   };
 
   const waitForProductionCleanup = async (
-    process: Deno.ChildProcess,
+    process: SpawnedChild,
     output: Promise<[string, string]>,
   ): Promise<void> => {
     const deadline = Date.now() + assignmentWaitMs;
@@ -690,11 +692,10 @@ try {
   const waitForEmptyCgroup = async (path: string): Promise<void> => {
     const deadline = Date.now() + 5_000;
     while (Date.now() < deadline) {
-      const result = await new Deno.Command("/usr/bin/cat", {
-        args: ["--", `${path}/cgroup.events`],
-        stdout: "piped",
-        stderr: "null",
-      }).output();
+      const result = await runCommand("/usr/bin/cat", [
+        "--",
+        `${path}/cgroup.events`,
+      ]);
       if (
         result.success &&
         /^populated 0$/m.test(new TextDecoder().decode(result.stdout))
@@ -710,28 +711,28 @@ try {
       BAKERY_WORKER_STATE_DIR: nativeStateDir,
     };
     const childScript = `${root}scripts/ci/native-worker-executor-smoke.ts`;
-    const plan = await new Deno.Command("/usr/bin/bash", {
-      args: ["scripts/run-worker.sh", "--print-plan"],
-      cwd: `${root}apps/worker`,
-      clearEnv: true,
-      env: { ...childEnvironment, PATH: workerPath },
-    }).output();
+    const plan = await runCommand(
+      "/usr/bin/bash",
+      ["scripts/run-worker.sh", "--print-plan"],
+      {
+        cwd: `${root}apps/worker`,
+        env: { ...childEnvironment, PATH: workerPath },
+      },
+    );
     if (!plan.success) throw new Error("NATIVE_CHILD_PLAN_FAILED");
     const [netLine, runLine, launcher, ...flags] = new TextDecoder().decode(
       plan.stdout,
     )
       .trimEnd().split("\n");
-    const child = new Deno.Command(launcher!, {
-      args: [
-        "--ro",
-        childScript,
-        ...flags.slice(0, -1),
-        childScript,
-        lease.root,
-        nativeStateDir,
-      ],
+    const child = spawnChild(launcher!, [
+      "--ro",
+      childScript,
+      ...flags.slice(0, -1),
+      childScript,
+      lease.root,
+      nativeStateDir,
+    ], {
       cwd: root,
-      clearEnv: true,
       env: {
         ...childEnvironment,
         PATH: workerPath,
@@ -742,9 +743,7 @@ try {
           "BAKERY_WORKER_RUN_ALLOW=".length,
         ),
       },
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
+    });
     const output = Promise.all([
       readStream(child.stdout),
       readStream(child.stderr),
@@ -841,11 +840,7 @@ try {
   };
   if (worker !== undefined) {
     await attemptCleanup(async () => {
-      try {
-        worker.kill("SIGKILL");
-      } catch {
-        // The worker already exited.
-      }
+      worker.kill("SIGKILL");
       await worker.status.catch(() => undefined);
     });
   }
