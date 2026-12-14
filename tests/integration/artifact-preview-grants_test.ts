@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import type { PeerAddress } from "../../apps/server/src/platform/http-serve.ts";
 import {
   assert,
   assertEquals,
@@ -405,7 +406,7 @@ test("the listener dispatches the preview host before path routing", async () =>
     );
     const info = {
       remoteAddr: { transport: "tcp", hostname: "127.0.0.1", port: 1 },
-    } as { remoteAddr: Deno.Addr };
+    } as { remoteAddr: PeerAddress };
     const send = (origin: string, path: string, init: RequestInit = {}) =>
       Promise.resolve(router(new Request(`${origin}${path}`, init), info));
     // Sanity: on the app host the path routes still reach control and cleanup.

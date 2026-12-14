@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { mkdtemp, rm, writeFile, mkdir, chmod } from "node:fs/promises";
 import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
@@ -24,13 +27,13 @@ import {
 
 async function fakeClaude(dir: string, sessionId: string): Promise<string> {
   const authSource = `${dir}/auth-source`;
-  await Deno.mkdir(authSource, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(
+  await mkdir(authSource, { recursive: true, mode: 0o700 });
+  await writeFile(
     `${authSource}/.credentials.json`,
     SYNTHETIC_CLAUDE_CREDENTIALS,
   );
   const executable = `${dir}/fake-claude`;
-  await Deno.writeTextFile(
+  await writeFile(
     executable,
     `#!/bin/sh
 set -eu
@@ -41,7 +44,7 @@ printf '%s\n' '{"type":"system","subtype":"init","session_id":"${sessionId}","cl
 printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${sessionId}","total_cost_usd":0}'
 `,
   );
-  await Deno.chmod(executable, 0o755);
+  await chmod(executable, 0o755);
   return executable;
 }
 
@@ -50,9 +53,7 @@ async function runTeardownScenario(
   modelKeyReadable = true,
 ): Promise<void> {
   const fixture = await openWorkerFixture();
-  const directory = await Deno.makeTempDir({
-    prefix: "bakery-claude-teardown-",
-  });
+  const directory = await mkdtemp(join(tmpdir(), "bakery-claude-teardown-"));
   let scratchDir: string | undefined;
   try {
     const worker = await registeredWorker(fixture, {
@@ -330,10 +331,10 @@ async function runTeardownScenario(
     assert(manifestText.includes('"segments"'));
   } finally {
     if (scratchDir) {
-      await Deno.remove(scratchDir, { recursive: true }).catch(() => undefined);
+      await rm(scratchDir, { recursive: true }).catch(() => undefined);
     }
     await closeWorkerFixture(fixture);
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 }
 test("output close 422 does not kill real Claude worker teardown", () =>

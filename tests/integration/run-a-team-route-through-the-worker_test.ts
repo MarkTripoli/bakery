@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { rm, writeFile, readFile, mkdir, chmod } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
@@ -146,8 +147,8 @@ async function claudeWorker(fixture: WorkerFixture) {
   };
   const scratch = await prepareScratchRepository("bakery-team-route-");
   const authSourceDir = `${scratch.dir}/auth-source`;
-  await Deno.mkdir(authSourceDir, { mode: 0o700 });
-  await Deno.writeTextFile(
+  await mkdir(authSourceDir, { mode: 0o700 });
+  await writeFile(
     `${authSourceDir}/.credentials.json`,
     SYNTHETIC_CLAUDE_CREDENTIALS,
   );
@@ -173,13 +174,13 @@ async function claudeWorker(fixture: WorkerFixture) {
         result: answer,
       },
     ].map((line) => `printf '%s\\n' '${JSON.stringify(line)}'`);
-    await Deno.writeTextFile(
+    await writeFile(
       executable,
       `#!/bin/sh\n${FAKE_CLAUDE_VERSION_PRELUDE}\nprintf '%s\\n' "$@" > '${argumentsPath}'\ncat > '${promptPath}'\n${
         lines.join("\n")
       }\n`,
     );
-    await Deno.chmod(executable, 0o755);
+    await chmod(executable, 0o755);
     const claimed = (await client.claim({
       claimKey: crypto.randomUUID(),
       workerHostId: worker.registration.workerHostId,
@@ -219,14 +220,14 @@ async function claudeWorker(fixture: WorkerFixture) {
     );
     return {
       jobId: assignment.jobId,
-      prompt: await Deno.readTextFile(promptPath),
-      arguments: (await Deno.readTextFile(argumentsPath)).split("\n"),
+      prompt: await readFile(promptPath, "utf8"),
+      arguments: (await readFile(argumentsPath, "utf8")).split("\n"),
       outcome,
     };
   }
   return {
     answerNext,
-    close: () => Deno.remove(scratch.dir, { recursive: true }),
+    close: () => rm(scratch.dir, { recursive: true }),
   };
 }
 
