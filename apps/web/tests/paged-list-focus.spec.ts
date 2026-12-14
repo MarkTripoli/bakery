@@ -91,6 +91,9 @@ for (
       await organizationsFixture(page);
       await page.goto("/organizations");
       const more = page.getByRole("button", { name: "Load more" });
+      await expect(
+        page.getByRole("navigation", { name: "List controls", exact: true }),
+      ).toContainText("Load more");
       await more.click();
       await expect(page.getByRole("button", { name: /Org 3/ })).toBeVisible();
       // Pages remain: the button that was pressed is the place to be.

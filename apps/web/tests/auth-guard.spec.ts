@@ -5,6 +5,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 
 const AUTH_REQUIRED_PROBLEM = {
@@ -198,8 +199,13 @@ test.describe("route guard", () => {
 
     await page.goto("/organizations");
 
-    await expect(page.getByTestId("forbidden-state")).toBeVisible();
+    const refusal = page.locator('[data-slot="auth-frame"]').getByTestId(
+      "forbidden-state",
+    );
+    await expect(refusal.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(refusal.getByRole("button")).toBeVisible();
     await expect(page).toHaveURL("/organizations");
+    await still(page, "auth-card-session-no-access");
   });
 });
 
