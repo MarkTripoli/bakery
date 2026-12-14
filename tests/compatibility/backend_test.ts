@@ -1,3 +1,4 @@
+import { resolve4 } from "node:dns/promises";
 import { test } from "node:test";
 import { createTool } from "@mastra/core/tools";
 import {
@@ -17,11 +18,12 @@ import {
   assertRejects,
   assertThrows,
 } from "../helpers/assert.ts";
+import { serveFetch } from "../helpers/fetch-server.ts";
 import { assertDescribedJsonSchema } from "../../packages/contracts/src/contracts.ts";
 
 const dependencyBoundarySchema = z.strictObject({
   runtime: z.string().min(1).describe(
-    "Exact Deno runtime version that executed the compatibility suite.",
+    "Exact Node.js runtime version that executed the compatibility suite.",
   ),
   packages: z.array(
     z.strictObject({
@@ -29,7 +31,7 @@ const dependencyBoundarySchema = z.strictObject({
         "Package import name used by Bakery's backend boundary.",
       ),
       version: z.string().regex(/^\d+\.\d+\.\d+$/).describe(
-        "Pinned npm package version resolved by the Deno import map.",
+        "Pinned npm package version resolved by the pnpm lockfile.",
       ),
       role: z.string().min(1).describe(
         "Narrow backend boundary covered by this pinned dependency.",
@@ -38,7 +40,7 @@ const dependencyBoundarySchema = z.strictObject({
       "One pinned package and the reason it is part of the compatibility boundary.",
     ),
   ).min(1).describe(
-    "Pinned packages that must stay mutually compatible under Deno.",
+    "Pinned packages that must stay mutually compatible under Node.js.",
   ),
   incompatibilities: z.array(
     z.strictObject({
@@ -140,7 +142,7 @@ async function resolveDnsWithAbort(
   hostname: string,
   signal: AbortSignal,
   resolveDns: (hostname: string) => Promise<string[]> = (name) =>
-    Deno.resolveDns(name, "A"),
+    resolve4(name),
 ): Promise<string[]> {
   signal.throwIfAborted();
   let onAbort: (() => void) | undefined;
@@ -231,7 +233,7 @@ test("recursive schema checker rejects missing and whitespace descriptions", () 
 
 test("pinned Deno dependency boundary is explicit", () => {
   const boundary = dependencyBoundarySchema.parse({
-    runtime: Deno.version.deno,
+    runtime: process.versions.node,
     packages: [
       {
         name: "hono",
@@ -557,12 +559,12 @@ test("Mastra executes through a bounded real Deno HTTP stream", async () => {
     });
   });
 
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0 } as Deno.ServeTcpOptions,
+  const server = await serveFetch(
+    { hostname: "127.0.0.1", port: 0 },
     (request) => app.fetch(request),
   );
   try {
-    const endpoint = `http://127.0.0.1:${server.addr.port}/tool`;
+    const endpoint = `http://127.0.0.1:${server.port}/tool`;
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -683,8 +685,8 @@ test("MCP v2 probes and invokes the pinned 2026-07-28 HTTP profile", async () =>
     );
     return server;
   }, { legacy: "reject", responseMode: "json" });
-  const tcp = Deno.serve(
-    { hostname: "127.0.0.1", port: 0 } as Deno.ServeTcpOptions,
+  const tcp = await serveFetch(
+    { hostname: "127.0.0.1", port: 0 },
     (request) => handler.fetch(request),
   );
   try {
@@ -698,7 +700,7 @@ test("MCP v2 probes and invokes the pinned 2026-07-28 HTTP profile", async () =>
       },
     );
     const transport = new StreamableHTTPClientTransport(
-      new URL(`http://127.0.0.1:${(tcp.addr as Deno.NetAddr).port}/mcp`),
+      new URL(`http://127.0.0.1:${tcp.port}/mcp`),
       { requestInit: { signal: AbortSignal.timeout(2000) } },
     );
     await client.connect(transport);

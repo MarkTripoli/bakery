@@ -9,25 +9,26 @@ import type {
   WsClient,
 } from "../helpers/ws-client.ts";
 import { connectWebSocket } from "../helpers/ws-client.ts";
+import {
+  serve,
+  upgradeWebSocket,
+} from "../../apps/server/src/platform/http-serve.ts";
 
 test(
   "SocketClient preserves delayed frames after timeout and closes cleanly",
   async () => {
-    let resolvePort: (port: number) => void = () => {};
-    const listening = new Promise<number>((resolve) => resolvePort = resolve);
     let resolveClosed: () => void = () => {};
     const closed = new Promise<void>((resolve) => resolveClosed = resolve);
-    const server = Deno.serve({
+    const server = await serve({
       hostname: "127.0.0.1",
       port: 0,
-      onListen: ({ port }) => resolvePort(port),
     }, (request) => {
       if (
         request.headers.get("upgrade")?.toLowerCase() !== "websocket"
       ) {
         return new Response(null, { status: 400 });
       }
-      const upgraded = Deno.upgradeWebSocket(request);
+      const upgraded = upgradeWebSocket(request);
       upgraded.socket.onmessage = (event) => {
         assertEquals(event.data, "release-delayed");
         upgraded.socket.send("delayed");
@@ -38,7 +39,7 @@ test(
     let client: WsClient | undefined;
     try {
       const result = await connectWebSocket(
-        `ws://127.0.0.1:${await listening}/events`,
+        `ws://127.0.0.1:${server.port}/events`,
       );
       if (!("send" in result)) {
         throw new Error(`WEBSOCKET_HANDSHAKE_FAILED:${result.status}`);

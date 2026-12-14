@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
@@ -12,11 +13,12 @@ type JsonSchemaNode = {
 };
 
 const generated = JSON.parse(
-  await Deno.readTextFile(
+  await readFile(
     new URL(
       "../../packages/contracts/generated/contracts.json",
       import.meta.url,
     ),
+    "utf8",
   ),
 );
 
@@ -82,11 +84,12 @@ test("every generated execution context carries an optional, described rules pin
 
 test("workflow publication, activation and run start document the rule behavior", async () => {
   const transport = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../docs/technical-design/transport-schemas.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   ) as { inputs: Record<string, { description: string }> };
   const text = (name: string) => transport.inputs[name]?.description ?? "";

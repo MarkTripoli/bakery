@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { seedOrganization } from "../helpers/coordinator-turns.ts";
@@ -26,7 +27,7 @@ function settledHeap(): number {
   }
   gc();
   gc();
-  return Deno.memoryUsage().heapUsed;
+  return process.memoryUsage().heapUsed;
 }
 
 // Issue #48 AC2-AC3: the reference workload and its budgets live in
@@ -55,11 +56,12 @@ type Budgets = {
 };
 
 const reference = JSON.parse(
-  await Deno.readTextFile(
+  await readFile(
     new URL(
       "../../docs/backend-delivery/load-acceptance-budgets.json",
       import.meta.url,
     ),
+    "utf8",
   ),
 ) as Budgets;
 const { workload, budgets } = reference;
@@ -414,7 +416,8 @@ test("AC2/AC3: fifty event clients replay and receive live events inside budget"
          set next_seq = excluded.next_seq`,
       [
         fixture.organizationId,
-        fixture.applicationId,
+        fixture.applicatagx-run: exit 0 after 8 s
+ionId,
         fixture.taskId,
         fixture.conversationId,
         workload.domainEvents,

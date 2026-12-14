@@ -1,19 +1,23 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { commandOutput } from "../helpers/command-output.ts";
+import { serveFetch } from "../helpers/fetch-server.ts";
 
 test(
   "production GitHub client strips authorization across a real local redirect",
   async () => {
     const apiAuthorizations: (string | null)[] = [];
     const cdnAuthorizations: (string | null)[] = [];
-    const root = await Deno.makeTempDir();
+    const root = await mkdtemp(join(tmpdir(), "release-evidence-"));
     const script = `${root}/redirect-probe.ts`;
     const moduleUrl = new URL(
       "../../scripts/ci/release-evidence.ts",
       import.meta.url,
     ).href;
-    const cdn = Deno.serve(
+    const cdn = await serveFetch(
       { hostname: "127.0.0.1", port: 0 },
       (request) => {
         // Only the expected path is recorded: these servers listen on
@@ -25,8 +29,8 @@ test(
         return new Response("not found", { status: 404 });
       },
     );
-    const cdnOrigin = `http://127.0.0.1:${(cdn.addr as Deno.NetAddr).port}`;
-    const api = Deno.serve(
+    const cdnOrigin = `http://127.0.0.1:${cdn.port}`;
+    const api = await serveFetch(
       { hostname: "127.0.0.1", port: 0 },
       (request) => {
         if (
@@ -39,8 +43,8 @@ test(
         return new Response("not found", { status: 404 });
       },
     );
-    const apiOrigin = `http://127.0.0.1:${(api.addr as Deno.NetAddr).port}`;
-    await Deno.writeTextFile(
+    const apiOrigin = `http://127.0.0.1:${api.port}`;
+    await writeFile(
       script,
       `
 import { githubApiFromEnv } from ${JSON.stringify(moduleUrl)};
@@ -57,7 +61,7 @@ if (!response.ok || await response.text() !== "private archive") {
         args: ["--experimental-transform-types", "--no-warnings", script],
         clearEnv: true,
         env: {
-          PATH: Deno.env.get("PATH") ?? "",
+          PATH: process.env.PATH ?? "",
           GITHUB_TOKEN: "token",
           GITHUB_REPOSITORY: "owner/repo",
           API_ORIGIN: apiOrigin,
@@ -73,7 +77,7 @@ if (!response.ok || await response.text() !== "private archive") {
     } finally {
       await api.shutdown();
       await cdn.shutdown();
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   },
 );
