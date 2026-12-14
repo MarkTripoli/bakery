@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { test } from "node:test";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
@@ -25,7 +27,7 @@ import {
 } from "../fixtures/remote-skill-source.ts";
 
 async function openImport() {
-  const root = await Deno.makeTempDir({ prefix: "bakery-import-execution-" });
+  const root = await makeTempDir({ prefix: "bakery-import-execution-" });
   const store = new SkillFileStore(root);
   await store.initialize();
   const fixture = await openAuthFixture({ skillFileStore: store });
@@ -101,13 +103,13 @@ async function openImport() {
       close: async () => {
         await cleanupAuthFixture(fixture.pgDatabase, [email]);
         await fixture.close();
-        await Deno.remove(root, { recursive: true });
+        await rm(root, { recursive: true });
       },
     };
   } catch (error) {
     await cleanupAuthFixture(fixture.pgDatabase, [email]);
     await fixture.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
     throw error;
   }
 }

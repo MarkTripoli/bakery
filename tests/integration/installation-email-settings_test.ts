@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
@@ -50,9 +52,9 @@ function body(extra: Record<string, unknown> = {}) {
 }
 
 async function open() {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-email-" });
+  const directory = await makeTempDir({ prefix: "bakery-email-" });
   const file = `${directory}/key`;
-  await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const sent: { connection: SmtpConnection; message: SmtpMessage }[] = [];
@@ -109,7 +111,7 @@ async function open() {
         try {
           await fixture.finish();
         } finally {
-          await Deno.remove(directory, { recursive: true });
+          await rm(directory, { recursive: true });
         }
       }
     },

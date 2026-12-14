@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
@@ -44,7 +45,7 @@ async function withFixture(
 /** Runs one statement as the owner role, which may rename and move entries. */
 async function asOwner(sql: string, params: unknown[]): Promise<void> {
   const database = openDatabase(
-    readDatabaseConfig(Deno.env.toObject(), "owner").url,
+    readDatabaseConfig(process.env, "owner").url,
     1,
   );
   try {
@@ -256,7 +257,7 @@ test("AC: the backfill projects every existing artifact once and touches no arti
     assertEquals(await entryCount(fixture, seed), 0);
 
     const database = openDatabase(
-      readDatabaseConfig(Deno.env.toObject(), "owner").url,
+      readDatabaseConfig(process.env, "owner").url,
       1,
     );
     const connection = await database.reserve();

@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { Inngest } from "inngest";
@@ -31,9 +33,9 @@ async function withFixture(run: (f: Fixture) => Promise<void>) {
 }
 
 async function withIngressFixture(run: (f: Fixture) => Promise<void>) {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-slack-intake-" });
+  const directory = await makeTempDir({ prefix: "bakery-slack-intake-" });
   const file = `${directory}/key`;
-  await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const f = await openInstallationFixture(true, {
@@ -74,7 +76,7 @@ async function withIngressFixture(run: (f: Fixture) => Promise<void>) {
       }
       await f.finish();
     } finally {
-      await Deno.remove(directory, { recursive: true });
+      await rm(directory, { recursive: true });
     }
   }
 }

@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
@@ -31,7 +32,7 @@ import { workflowOriginProvenanceBackfill } from "../../apps/server/src/modules/
  * could set them is `on conflict do nothing`. A test that wrote an UPDATE would
  * be testing a statement production never issues.
  */
-const { databaseUrl } = readTestDatabaseConfig(Deno.env.toObject());
+const { databaseUrl } = readTestDatabaseConfig(process.env);
 
 async function closeAndReset(
   db: ReturnType<typeof openPgDatabase>,
@@ -178,7 +179,7 @@ test("a preset row that predates the columns has its origin filled in", async ()
       "../../packages/config/src/env.ts"
     );
     const owner = openDatabase(
-      readDatabaseConfig(Deno.env.toObject(), "owner").url,
+      readDatabaseConfig(process.env, "owner").url,
       1,
     );
     try {

@@ -10,6 +10,8 @@
  * - replaying the same idempotency key and revision of a save, a copy and a
  *   publish leaves exactly the audit rows and domain events of one delivery.
  */
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
@@ -221,7 +223,7 @@ async function count(
 }
 
 test("another member's personal skill reaches no list, read, search, library folder, Used by or agent; its published organization copy does", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-42-scoped-ac1-" });
+  const root = await makeTempDir({ prefix: "bakery-42-scoped-ac1-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const owner = f.ownerCookie;
@@ -356,7 +358,7 @@ test("another member's personal skill reaches no list, read, search, library fol
     await assertRejects(() => bind(originalVersion));
   } finally {
     await closeFixture(f);
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -451,7 +453,7 @@ test("Used by lists only what its reader may open, on whole pages", async () => 
 });
 
 test("replaying a save, a copy and a publish leaves one delivery's audit rows and domain events", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-42-scoped-ac4-" });
+  const root = await makeTempDir({ prefix: "bakery-42-scoped-ac4-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const owner = f.ownerCookie;
@@ -574,6 +576,6 @@ test("replaying a save, a copy and a publish leaves one delivery's audit rows an
     );
   } finally {
     await closeFixture(f);
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

@@ -1,3 +1,4 @@
+import { serveFetch } from "../helpers/fetch-server.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { parseTraceparent } from "@bakery/config/telemetry-trace";
@@ -66,8 +67,8 @@ test("one run keeps one trace across a restart retry, and no secret reaches a sp
   // A destination that takes only the workflow's results, behind a mock OTLP
   // collector: what it receives is what a trace-only destination would.
   const collected: { path: string; spans: Span[] }[] = [];
-  const collector = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const collector = await serveFetch(
+    { hostname: "127.0.0.1" },
     async (request) => {
       const body = await request.json() as {
         resourceSpans?: { scopeSpans: { spans: Span[] }[] }[];
@@ -101,7 +102,7 @@ test("one run keeps one trace across a restart retry, and no secret reaches a sp
     enabled: true,
     measurements: ["results"],
     values: {
-      address: `http://127.0.0.1:${(collector.addr as Deno.NetAddr).port}`,
+      address: `http://127.0.0.1:${collector.port}`,
     },
   }]);
   const telemetry = createServerTelemetry({
