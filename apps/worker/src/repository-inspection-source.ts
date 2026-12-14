@@ -40,6 +40,25 @@ export function inspectionDecodeBase64(value: string): Uint8Array {
   if (btoa(binary) !== value) throw new Error("INSPECTION_BASE64_INVALID");
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
+const RETIRED_DENO_CHECK = "INSPECTION_TEMPLATE_RETIRED";
+
+export type RepositoryInspectionFault = { code: string; detail: string };
+
+export function repositoryInspectionFault(
+  error: unknown,
+): RepositoryInspectionFault {
+  return error instanceof Error && error.message === RETIRED_DENO_CHECK
+    ? {
+      code: RETIRED_DENO_CHECK,
+      detail:
+        "This repository's saved checks include a Deno check, which Bakery no longer runs. Inspect the repository again to clear it.",
+    }
+    : {
+      code: "INSPECTION_EXECUTION_FAILED",
+      detail: "Bounded source or inspection evidence was unavailable.",
+    };
+}
+
 export type LoadedRepositoryInspection = {
   input: RepositoryInspectionJobInput;
   receipt: RepositoryInspectionReceipt;
@@ -175,7 +194,7 @@ export async function loadRepositoryInspectionSource(options: {
     ) throw new Error("INSPECTION_MANIFEST_INVALID");
     for (const check of input.profile.config.checkPolicy.checks) {
       if (check.template === "deno.check.v1") {
-        throw new Error("INSPECTION_TEMPLATE_INVALID");
+        throw new Error(RETIRED_DENO_CHECK);
       }
       if (check.template !== "node.syntax.v1") continue;
       if (check.paths.length !== 1) {

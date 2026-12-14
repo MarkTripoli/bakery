@@ -2178,7 +2178,6 @@ jobs:
         # provenance gate refuses the repository as shallow. This drops only
         # entries no ref contains, logs each one, and still fails on a real
         # boundary (learnings/stale-shallow-entry-survives-unshallow.xml).
-        # NODE_V8_COVERAGE: Deno's node:child_process reads it on every spawn.
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/heal-stale-shallow.ts
       - name: Compare owned Paper references
         # On a pull request the base SHA lets compare-paper.mjs skip
@@ -2371,7 +2370,6 @@ jobs:
         # provenance gate refuses the repository as shallow. This drops only
         # entries no ref contains, logs each one, and still fails on a real
         # boundary (learnings/stale-shallow-entry-survives-unshallow.xml).
-        # NODE_V8_COVERAGE: Deno's node:child_process reads it on every spawn.
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/heal-stale-shallow.ts
       - name: Compare owned Paper references
         # On a pull request the base SHA lets compare-paper.mjs skip
@@ -2578,7 +2576,6 @@ jobs:
         # provenance gate refuses the repository as shallow. This drops only
         # entries no ref contains, logs each one, and still fails on a real
         # boundary (learnings/stale-shallow-entry-survives-unshallow.xml).
-        # NODE_V8_COVERAGE: Deno's node:child_process reads it on every spawn.
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/heal-stale-shallow.ts
       - name: Compare owned Paper references
         # On a pull request the base SHA lets compare-paper.mjs skip
@@ -3137,9 +3134,9 @@ jobs:
       issues: write
     steps:
       # This job has now shipped with two different "it looks healthy" defects.
-      # The first was the missing Deno install: it exited 127 from the first
+      # The first was a missing runtime install: it exited 127 from the first
       # live dispatch, and `continue-on-error` reported the job successful. The
-      # second was the missing checkout below: Deno installed fine and then had
+      # second was the missing checkout below: the runtime installed fine and had
       # no repository, so it exited 1 with "Module not found .../scripts/ci/
       # nightly-signal.ts" and `continue-on-error` again reported success.
       #

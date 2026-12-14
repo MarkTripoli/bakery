@@ -50,6 +50,7 @@ import {
   inspectionCanonicalJson,
   type LoadedRepositoryInspection,
   removeRepositoryInspectionDirectory,
+  repositoryInspectionFault,
 } from "./repository-inspection-source.ts";
 import type { NativeOutputChannel, NativeOutputSink } from "./native-output.ts";
 import { executePluginJob, type PluginJobDeps } from "./plugin-job-executor.ts";
@@ -2048,13 +2049,8 @@ export function createNativeExecutor(
       if (error instanceof NativeExecutorError && error.boundaryFailure) {
         throw error;
       }
-      return {
-        status: "failed",
-        fault: nativeFailure(
-          "INSPECTION_EXECUTION_FAILED",
-          "Bounded source or inspection evidence was unavailable.",
-        ),
-      };
+      const { code, detail } = repositoryInspectionFault(error);
+      return { status: "failed", fault: nativeFailure(code, detail) };
     } finally {
       clearTimeout(timer);
       signal.removeEventListener("abort", forwardAbort);
