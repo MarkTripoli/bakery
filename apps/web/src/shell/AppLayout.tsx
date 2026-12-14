@@ -145,7 +145,7 @@ function ShellSidebar(
     enabled: inOrganization && organizationsWanted,
     staleTime: 0,
   });
-  const recentTasks = useRecentTasks(inOrganization);
+  const recentTasks = useRecentTasks(inOrganization, currentPath);
   const sessionIdentity = session.status === "authenticated"
     ? session.identity
     : null;
@@ -538,7 +538,9 @@ function ShellFrame() {
   }
 
   // A page that draws its own phone header replaces the shell's top bar.
-  const pageHeader = viewport === "phone" && slots?.phoneHeader === "page";
+  const pageHeader = viewport === "phone"
+    ? slots?.phoneHeader === "page"
+    : slots?.desktopHeader === "page";
   const shellVariant = viewport === "phone"
     ? "sheet"
     : viewport === "tablet"

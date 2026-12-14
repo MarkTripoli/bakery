@@ -232,8 +232,13 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar
   a.bakery-application-rail__link:hover:not([aria-current="page"]),
-.bakery-sidebar__recent-link:hover {
+.bakery-sidebar__recent-link:hover:not([aria-current="page"]) {
   background: var(--raised);
+}
+
+.bakery-sidebar__recent-link[aria-current="page"] {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
 }
 
 .bakery-sidebar .bakery-application-rail__list {
@@ -1063,20 +1068,25 @@ a.bakery-application-rail__link:hover {
   max-block-size: calc(100dvb - var(--space-5));
 }
 
-.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet, .bakery-app-shell--pane[data-inspector]):has(.ui-task-detail--conversation)
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet, .bakery-app-shell--pane[data-inspector]):has(.ui-task-detail--conversation, [data-slot="task-page"])
   .bakery-app-shell__frame {
   block-size: 100dvb;
   flex-wrap: nowrap;
 }
 
-.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet, .bakery-app-shell--pane[data-inspector]):has(.ui-task-detail--conversation)
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet, .bakery-app-shell--pane[data-inspector]):has(.ui-task-detail--conversation, [data-slot="task-page"])
   :where(.bakery-app-shell__column, .bakery-app-shell__body, .bakery-app-shell__main) {
   min-block-size: var(--space-0);
 }
 
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet, .bakery-app-shell--pane[data-inspector]):has([data-slot="task-page"])
+  .bakery-app-shell__column {
+  overflow: hidden;
+}
+
 .bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet, .bakery-app-shell--pane[data-inspector])
   .bakery-app-shell__main
-  .ui-task-detail--conversation {
+  :is(.ui-task-detail--conversation, [data-slot="task-page"]) {
   block-size: 100%;
 }
 

@@ -21,6 +21,15 @@ import {
   runAction,
   runActionsTrigger,
 } from "./helpers/run-actions.ts";
+import {
+  backToThread,
+  openRunTool,
+  rawOutput,
+  runState,
+  runStepsToggle,
+  showRunStepDetails,
+  showRunSteps,
+} from "./helpers/run-view.ts";
 import { NOT_PROBED, problem } from "./helpers/artifact-page-fixture.ts";
 import { fulfillTasks } from "./helpers/task-list-reads.ts";
 import {
@@ -436,12 +445,14 @@ test("intercepted run view renders server current run and survives reload", asyn
   await page.getByTestId("task-list").getByRole("link", { name: task.title })
     .click();
   // The run id is not on the page until Details is opened, and then it is short.
-  await page.getByText("Run details", { exact: true }).first().click();
+  await openRunTool(page);
   await expect(page.getByTestId("run-id-row")).toContainText(runId.slice(0, 8));
+  await showRunSteps(page);
   await expect(runStep(page, "Publish")).toBeVisible();
   await page.reload();
-  await page.getByText("Run details", { exact: true }).first().click();
+  await openRunTool(page);
   await expect(page.getByTestId("run-id-row")).toContainText(runId.slice(0, 8));
+  await showRunSteps(page);
   await expect(runStep(page, "Publish")).toBeVisible();
 });
 
@@ -472,8 +483,9 @@ test("a queued run says why it waits and what to do", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText("Waiting", { exact: true })).toBeVisible();
   await still(page, "run-wait-no-sign-in");
-  await page.getByRole("button", { name: "Sign in on a machine" }).click();
-  await expect(page).toHaveURL(/\/machines$/);
+  const signIn = page.getByRole("link", { name: "Sign in on a machine" });
+  await expect(signIn).toHaveAttribute("href", "/machines");
+  await expect(signIn).toHaveAttribute("target", "_blank");
 
   placementReason = "no_machine_online";
   await page.goto(`/tasks/${id}`);
@@ -481,7 +493,7 @@ test("a queued run says why it waits and what to do", async ({ page }) => {
     page.getByText("No machine that can run this task's agent is online."),
   ).toBeVisible();
   await still(page, "run-wait-no-machine");
-  await expect(page.getByRole("button", { name: "Open Machines" }))
+  await expect(page.getByRole("link", { name: "Open Machines" }))
     .toBeVisible();
 
   placementReason = undefined;
@@ -789,6 +801,7 @@ test("intercepted duplicate sync event invalidates without duplicate step rows",
   await page.goto("/tasks");
   await page.getByTestId("task-list").getByRole("link", { name: task.title })
     .click();
+  await showRunSteps(page);
   await expect(runStep(page, "Publish")).toHaveCount(1);
   await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
   await expect.poll(() => syncCalls).toBeGreaterThan(1);
@@ -1159,10 +1172,11 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
   await openRunActions(page);
   await expect(runAction(page, "Cancel run")).toBeEnabled();
   await expect(runAction(page, "Cancel run")).toHaveAttribute(
-    "data-tone",
-    "danger",
+    "data-variant",
+    "destructive",
   );
   for (const name of ["Pause run", "Resume run", "Interrupt the agent"]) {
+    await expect(runAction(page, name)).toHaveCount(0);
     await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
       0,
     );
@@ -1367,6 +1381,7 @@ test("a built-in preset run names its steps plainly, repair round included", asy
   ];
   await expect(timeline(page).getByRole("listitem").locator("strong"))
     .toHaveText([...names].reverse());
+  await openRunTool(page);
   await expect(
     page.getByRole("combobox", { name: "Step" }).locator("option"),
   ).toHaveText(names);
@@ -1402,8 +1417,8 @@ test("a completed run lists its steps only and says how it went on the run line"
     steps: [stepOf("brief", "completed"), stepOf("implement", "completed")],
   });
   await page.goto(`/tasks/${id}`);
+  await showRunSteps(page);
   const items = timeline(page).getByRole("listitem");
-  // Newest first, and no "Run completed" row: the badge and the run line say it.
   await expect(items).toHaveCount(2);
   await expect(items.first()).toContainText("Implement");
   await expect(timeline(page).getByText("Run completed")).toHaveCount(0);
@@ -1501,13 +1516,9 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
     stage: "plan",
   });
   await page.goto(`/tasks/${id}`);
-  const strip = page.locator('[data-ui-region="stage-strip"]');
-  await expect(strip).toContainText("Plan · Stopped here");
-  await expect(strip).not.toContainText("Current stage");
-  await expect(strip.locator('[data-stage="plan"]')).toHaveAttribute(
-    "data-tone",
-    "muted",
-  );
+  const status = page.locator('[data-ui-region="task-status"]');
+  await expect(status).toHaveText("Plan · Stopped");
+  await expect(status).toHaveAttribute("data-status", "stopped");
   const notice = page.locator('[data-ui-region="run-stopped"]');
   await expect(notice).toHaveText(reason);
   await expect(page.getByText("Run stopped", { exact: true })).toHaveCount(0);
@@ -1523,9 +1534,14 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   await expect(stoppedRow).not.toContainText("Completed");
   const startNew = page.getByRole("button", { name: "Start a new run" });
   await expect(startNew).toBeEnabled();
-  expect((await startNew.boundingBox())!.y).toBeGreaterThan(
-    (await notice.boundingBox())!.y,
-  );
+  expect(
+    await startNew.evaluate(
+      (button, stopped) =>
+        button.getBoundingClientRect().y -
+        stopped!.getBoundingClientRect().y,
+      await notice.elementHandle(),
+    ),
+  ).toBeGreaterThan(0);
   await expect(page.getByText("No plan yet")).toHaveCount(0);
   await expect(page.getByText(/^Canceled .+\.$/)).toHaveCount(0);
   await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
@@ -1598,9 +1614,9 @@ test("a run stopped because a phase did not finish building says so and names th
       hasText: "Stopped the run",
     }),
   ).toContainText("Check every phase was built");
-  await expect(
-    page.locator('[data-ui-region="stage-strip"]'),
-  ).toContainText("Implement · Stopped here");
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Implement · Stopped",
+  );
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeEnabled();
   await still(page, "phase-failed-stop");
@@ -1676,13 +1692,13 @@ test("a step that ran past its time limit says so, and its row keeps only its ba
 });
 
 for (
-  const [status, stage, words, tone] of [
-    ["failed", "implement", "Implement · Failed here", "danger"],
-    ["canceled", "implement", "Implement · Canceled here", "muted"],
-    ["needs_human", "review", "Review · Stopped here", "muted"],
+  const [status, stage, words, word] of [
+    ["failed", "implement", "Implement · Failed", "failed"],
+    ["canceled", "implement", "Implement · Canceled", "canceled"],
+    ["needs_human", "review", "Review · Stopped", "stopped"],
   ] as const
 ) {
-  test(`a ${status} run's stage strip says how it ended where it ended (#429)`, async ({ page }) => {
+  test(`a ${status} run's status says how it ended where it ended (#429)`, async ({ page }) => {
     await mockSession(page, {
       runStatus: status,
       finishedAt: "2026-01-01T00:01:00.000Z",
@@ -1690,27 +1706,13 @@ for (
       stage,
     });
     await page.goto(`/tasks/${id}`);
-    const strip = page.locator('[data-ui-region="stage-strip"]');
-    await expect(strip).toContainText(words);
-    await expect(strip).not.toContainText("Current stage");
-    const ended = strip.locator(`[data-stage="${stage}"]`);
-    await expect(ended).toHaveAttribute("data-tone", tone);
-    const ink = await ended.evaluate((element, token) => {
-      const probe = element.appendChild(document.createElement("span"));
-      probe.style.color = `var(${token})`;
-      const color = getComputedStyle(probe).color;
-      probe.remove();
-      return color;
-    }, tone === "danger" ? "--status-red" : "--ink-secondary");
-    await expect(ended.locator(".ui-stage-strip__title")).toHaveCSS(
-      "color",
-      ink,
-    );
-    await expect(strip.getByText(words)).toHaveCSS("color", ink);
+    const line = page.locator('[data-ui-region="task-status"]');
+    await expect(line).toHaveText(words);
+    await expect(line).toHaveAttribute("data-status", word);
   });
 }
 
-test("a stopped task's failed run reads Stopped on the stage strip (#429)", async ({ page }) => {
+test("a stopped task's failed run reads Stopped in the status (#429)", async ({ page }) => {
   await mockSession(page, {
     runStatus: "failed",
     finishedAt: "2026-01-01T00:01:00.000Z",
@@ -1725,8 +1727,9 @@ test("a stopped task's failed run reads Stopped on the stage strip (#429)", asyn
       }),
   );
   await page.goto(`/tasks/${id}`);
-  await expect(page.locator('[data-ui-region="stage-strip"]'))
-    .toContainText("Plan · Stopped here");
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Plan · Stopped",
+  );
 });
 
 test("a phase review's row says its round and time, and every reviewer's row says it was reviewed fresh (#429)", async ({ page, isMobile }) => {
@@ -1782,6 +1785,7 @@ test("a phase review's row says its round and time, and every reviewer's row say
     ],
   });
   await page.goto(`/tasks/${id}`);
+  await showRunStepDetails(page);
   const rows = timeline(page).getByRole("listitem");
   const reviewing = rows.filter({ hasText: "Reviewing" });
   await expect(reviewing).toHaveCount(1);
@@ -1799,7 +1803,13 @@ test("a phase review's row says its round and time, and every reviewer's row say
   await expect(passed).not.toContainText("Round 2 of 4");
   await expect(rows.filter({ hasText: fresh })).toHaveCount(3);
   await expect(rows.filter({ hasText: /Round \d/ })).toHaveCount(1);
-  if (isMobile) await expect(page.getByText("No plan yet")).toBeVisible();
+  if (isMobile) {
+    const planCard = page.locator('details[data-ui-region="plan-card"]');
+    if (await planCard.getAttribute("open") === null) {
+      await planCard.locator("summary").click();
+    }
+    await expect(page.getByText("No plan yet")).toBeVisible();
+  }
   await expect(page.getByText("No plan to approve")).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
@@ -1829,12 +1839,14 @@ test("two review rounds of one phase stay apart in the Step list while each row 
     steps: [round(1, "completed"), round(2, "completed")],
   });
   await page.goto(`/tasks/${id}`);
+  await openRunTool(page);
   await expect(
     page.getByRole("combobox", { name: "Step" }).locator("option"),
   ).toHaveText([
     "Repair review · phase 2 of 2 · review 2",
     "Repair review · phase 2 of 2 · review 3",
   ]);
+  await showRunStepDetails(page);
   const rows = timeline(page).getByRole("listitem");
   await expect(rows).toHaveCount(2);
   await expect(timeline(page)).not.toContainText("· round");
@@ -1871,8 +1883,8 @@ test("still: the run line while it works, with the Run actions menu open", async
   await expect(runAction(page, "Interrupt the agent")).toBeVisible();
   await expect(runAction(page, "Cancel run")).toBeVisible();
   await expect(runAction(page, "Resume run")).toHaveCount(0);
-  const menuRows = await page.locator(".ui-popover__content")
-    .getByRole("button").allTextContents();
+  const menuRows = await page.getByRole("menu").getByRole("menuitem")
+    .allTextContents();
   expect(menuRows[0]).toBe("Cancel and start again");
   expect(menuRows.at(-1)).toBe("Cancel run");
   await still(page, "run-line-running-menu");
@@ -1901,9 +1913,11 @@ test("still: a failed step of a known kind says what Bakery was doing and shows 
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeVisible();
   await still(page, "run-failed-known-kind");
+  await openRunTool(page);
   await page.getByRole("combobox", { name: "Step" }).selectOption({
     label: "Write task brief",
   });
+  await backToThread(page);
   const details = page.getByRole("button", { name: "Show details" });
   await expect(details).toBeVisible();
   await details.click();
@@ -1912,10 +1926,11 @@ test("still: a failed step of a known kind says what Bakery was doing and shows 
   await expect(fault).toContainText(
     "The skill cache entry's commit record is invalid.",
   );
+  await still(page, "run-failed-show-details");
+  await openRunTool(page);
   await expect(page.getByRole("combobox", { name: "Step" })).toHaveValue(
     "00000000-0000-4000-8000-000000000102",
   );
-  await still(page, "run-failed-show-details");
 });
 
 test("still: a failed step of an unknown kind says Bakery couldn't tell why", async ({ page }) => {
@@ -1961,12 +1976,13 @@ test("still: the run line when it is paused, with Resume run as the one button",
     ),
   ).toBeVisible();
   await expect(page.getByText("A run is in progress.")).toHaveCount(0);
-  // With one step there is no Step select, so the sentence names its step.
+  await still(page, "run-line-paused");
+  await openRunTool(page);
+  await expect(page.getByRole("combobox", { name: "Step" })).toHaveCount(0);
   await expect(page.getByText("Write task brief has no agent session."))
     .toBeVisible();
   await expect(page.getByText("This step has no agent session."))
     .toHaveCount(0);
-  await still(page, "run-line-paused");
 });
 
 test(
@@ -1998,22 +2014,23 @@ test(
     await expect(page.getByRole("heading", { name: "Changes" })).toHaveCount(0);
     await expect(page.getByRole("complementary", { name: "Artifact" }))
       .toHaveCount(0);
-    // Raw output is one click away, never open on its own.
-    for (
-      const raw of await page.locator("details", { hasText: "Raw output" })
-        .all()
-    ) {
-      await expect(raw).not.toHaveAttribute("open", "");
-    }
+    await expect(page.locator('[data-ui-region="tool-panel"]')).toHaveCount(0);
+    await expect(rawOutput(page)).toHaveCount(0);
     const composer = page.locator('[data-ui-region="composer"]');
+    await expect(
+      composer.getByText(
+        testInfo.project.name === "desktop"
+          ? "A run is in progress. Your message is saved and the agent reads it at its next step."
+          : "Run in progress. The agent reads this at its next step.",
+        { exact: true },
+      ),
+    ).toBeVisible();
     if (testInfo.project.name === "desktop") {
-      await expect(composer.getByText(/^A run is in progress\./))
-        .toBeVisible();
-      await expect(composer.locator(".ui-message-composer__hint"))
-        .toContainText(
-          "A run is in progress.",
+      await expect(composer.locator('[data-slot="composer-note"]'))
+        .toHaveText(
+          "A run is in progress. Your message is saved and the agent reads it at its next step.",
         );
-      await expect(composer.locator(".ui-inline-notice")).toHaveCount(0);
+      await expect(composer.locator('[data-slot="alert"]')).toHaveCount(0);
       // The page's own Implementing pill is gone: the stage strip marks the stage.
       await expect(page.getByText("Implementing", { exact: true })).toHaveCount(
         0,
@@ -2025,21 +2042,14 @@ test(
         list.x + list.width - 8,
       );
     } else {
-      await expect(composer.locator(".ui-inline-notice")).toHaveText(
-        "Run in progress. The agent reads this at its next step.",
-      );
-      // A phone: the heading, the badge and Run actions share the first row,
-      // the button at its end; the line of text goes under them.
       const trigger = (await runActionsTrigger(page).boundingBox())!;
-      const heading = (await page.getByRole("heading", { name: "Current run" })
-        .boundingBox())!;
-      const started = (await page.getByText(/^Started /).boundingBox())!;
+      const state = (await runState(page).boundingBox())!;
       const viewport = page.viewportSize()!.width;
       expect(Math.abs(
-        (trigger.y + trigger.height / 2) - (heading.y + heading.height / 2),
-      )).toBeLessThan(heading.height);
+        (trigger.y + trigger.height / 2) - (state.y + state.height / 2),
+      )).toBeLessThan(trigger.height);
       expect(trigger.x + trigger.width).toBeGreaterThan(viewport - 40);
-      expect(started.y).toBeGreaterThan(trigger.y + trigger.height - 2);
+      await expect(page.getByText(/^Started /)).toBeVisible();
     }
   },
 );
@@ -2099,13 +2109,16 @@ for (
     });
     await quietTaskReads(page);
     await page.goto(`/tasks/${id}`);
-    const line = page.locator("#task-run-heading").locator("..").locator("+ *");
-    await expect(line).toBeVisible();
+    await showRunSteps(page);
     await expect(timeline(page)).toBeVisible();
-    const above = (await line.boundingBox())!;
+    const section = (await page.locator('[data-ui-region="task-run"]')
+      .boundingBox())!;
+    const above = (await runStepsToggle(page).boundingBox())!;
     const list = (await timeline(page).boundingBox())!;
-    // Other gaps in the section are 24 to 40px: an empty part must not add its own.
     expect(list.y - (above.y + above.height)).toBeLessThanOrEqual(40);
+    if (status !== "failed") {
+      expect(above.y - section.y).toBeLessThanOrEqual(40);
+    }
   });
 }
 
@@ -2160,7 +2173,7 @@ test("offline and reconnecting are announced in the timeline banner, never as ro
   });
   await page.goto(`/tasks/${id}`);
   // The banner is a persistent status region beside the list, not a row of it.
-  const banner = page.locator('[role="status"].ui-run-timeline__connectivity');
+  const banner = page.locator('[data-ui-region="run-steps"] > [role="status"]');
   await expect(banner).toHaveAttribute("aria-live", "polite");
   await expect(timeline(page).getByRole("listitem")).toHaveCount(1);
   await context.setOffline(true);
@@ -2420,6 +2433,14 @@ function storedEntry(
       sizeBytes,
     }],
   };
+}
+
+async function openTool(page: Page, name: string) {
+  const phone = test.info().project.name === "mobile";
+  if (phone) {
+    await page.getByRole("button", { name: "Tools", exact: true }).click();
+  }
+  await page.getByRole(phone ? "tab" : "button", { name }).first().click();
 }
 
 async function fileActions(page: Page) {
@@ -3377,6 +3398,7 @@ test("the Changes card marks hidden characters in a file path", async ({ page })
   const card = page.locator('[data-ui-region="task-changes"]');
   await expect(card).toContainText("src/<U+202E>gpj.ts");
   await expect(card).not.toContainText("\u202e");
+  await expect(card).toContainText("1 file changed · 1 line added, 1 removed");
 });
 
 test("the viewer shows the first 1 MB of a longer patch as a diff", async ({ page }) => {
@@ -3605,9 +3627,9 @@ test(
     await files.list.scrollIntoViewIfNeeded();
     await still(page, "task-attached-files");
     await files.list.getByRole("link", { name: "interviews.pdf" }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/tasks/${id}/artifacts/${large.artifact.id}$`),
-    );
+    await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+    await expect(page.locator('[data-ui-region^="tool-artifacts"]').first())
+      .toBeVisible();
   },
 );
 
@@ -3705,6 +3727,7 @@ for (const locale of ["en", "en-XA", "ar-XB"]) {
       "dir",
       locale === "ar-XB" ? "rtl" : "ltr",
     );
+    await showRunSteps(page);
     await expect(page.locator('[data-ui-component="runTimeline"]'))
       .toBeVisible();
     expect(
@@ -3720,7 +3743,7 @@ for (const locale of ["en", "en-XA", "ar-XB"]) {
 test("the Artifacts tab shows an older version of a file and downloads that version", async ({ page }) => {
   await mockAuthenticatedSession(page);
   await page.goto("/__fixtures__/work/conversation/complete");
-  await page.getByRole("button", { name: "Changes" }).first().click();
+  await openTool(page, "Changes");
   await page.getByRole("tab", { name: "Artifacts" }).click();
   const list = page.getByRole("list", { name: "Files from this task" });
   await expect(list.getByRole("listitem").first()).toContainText(
@@ -3758,7 +3781,7 @@ test(
   async ({ page, isMobile }) => {
     const { contents } = await mockArtifact(page);
     await page.goto(`/tasks/${id}`);
-    await page.getByRole("button", { name: "Artifacts" }).first().click();
+    await openTool(page, "Artifacts");
     const list = page.getByRole("list", { name: "Files from this task" });
     await list.getByRole("button").first().click();
     const viewer = page.locator('[data-ui-region="tool-artifacts-viewer"]');
@@ -3878,7 +3901,7 @@ test("Changes follows the agent's edits while the run works and says so", async 
         }),
   );
   await page.goto(`/tasks/${id}`);
-  await page.getByRole("button", { name: "Changes" }).first().click();
+  await openTool(page, "Changes");
   const changes = page.getByRole("tabpanel", { name: "Changes" });
   await expect(changes).toContainText("Run pnpm notes to list notes.");
   await expect(page.locator('[data-ui-region="tool-changes-live"]'))
@@ -4046,7 +4069,7 @@ async function openPreviewTab(
     }));
   await quietTaskReads(page);
   await page.goto(`/tasks/${id}`);
-  await page.getByRole("button", { name: "Preview" }).first().click();
+  await openTool(page, "Preview");
   return {
     seen,
     panel: page.getByRole("tabpanel", { name: "Preview" }),
@@ -4803,7 +4826,8 @@ async function openChatTab(
     await page.getByRole("textbox", { name: "Message this task", exact: true })
       .fill(options.mainDraft);
   }
-  await page.getByRole("button", { name: "Chat" }).first().click();
+  await openTool(page, "Chat");
+  await page.mouse.move(5, 5);
   const panel = page.getByRole("tabpanel", { name: "Chat" });
   return {
     world,
@@ -4942,7 +4966,7 @@ test.describe("with a touch screen", () => {
 
   test("the Change control in the hint is a full touch target", async ({ page }) => {
     const { panel } = await openChatTab(page, { role: "admin" });
-    const change = panel.locator(".ui-message-composer__footnote").getByRole(
+    const change = panel.locator('[data-slot="chat-footnote"]').getByRole(
       "button",
       { name: "Change" },
     );
@@ -4954,7 +4978,7 @@ test.describe("with a touch screen", () => {
 
 test("the side chat names the agent that answers and lets an administrator change it", async ({ page }) => {
   const { world, panel } = await openChatTab(page, { role: "admin" });
-  const footnote = panel.locator(".ui-message-composer__footnote");
+  const footnote = panel.locator('[data-slot="chat-footnote"]');
   await expect(footnote).toContainText(
     "Only you see this chat. Drafting agent answers, using gpt-6.2-sol.",
   );
@@ -4986,7 +5010,7 @@ test("the side chat names the agent that answers and lets an administrator chang
 
 test("the side chat shows a member who answers and no way to change it", async ({ page }) => {
   const { panel } = await openChatTab(page, { role: "member" });
-  const footnote = panel.locator(".ui-message-composer__footnote");
+  const footnote = panel.locator('[data-slot="chat-footnote"]');
   await expect(footnote).toContainText(
     "Drafting agent answers, using gpt-6.2-sol.",
   );
@@ -5143,7 +5167,7 @@ test("a side chat that cannot open says so and keeps its box off", async ({ page
         : route.fallback(),
   );
   await page.goto(`/tasks/${id}`);
-  await page.getByRole("button", { name: "Chat" }).first().click();
+  await openTool(page, "Chat");
   const panel = page.getByRole("tabpanel", { name: "Chat" });
   await expect(panel.getByText("Can't load this chat")).toBeVisible({
     timeout: 20_000,
@@ -5174,7 +5198,7 @@ test("Send to task is off while the task's own message box refuses messages", as
       "You are not allowed to send messages in this conversation.",
     ),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Chat" }).first().click();
+  await openTool(page, "Chat");
   const send = panel.getByRole("button", { name: "Send to task" });
   await expect(send).toHaveAttribute("aria-disabled", "true");
   await expect(panel.getByText("You can't send messages to this task."))
@@ -5392,7 +5416,7 @@ async function openSimulatorTab(
   });
   await quietTaskReads(page);
   await page.goto(`/tasks/${id}`);
-  await page.getByRole("button", { name: "Simulator" }).first().click();
+  await openTool(page, "Simulator");
   return {
     seen,
     panel: page.getByRole("tabpanel", { name: "Simulator" }),
@@ -5656,14 +5680,18 @@ test("Simulator follows a refused start to the state the server now reports", as
       reason: "simulator_other_task",
     },
   });
+  const start = panel.getByRole("button", {
+    name: "Start the Android emulator",
+  });
+  await expect(start).toBeEnabled();
+  const pressed = start.click();
   setCurrent(
     simulatorOverview({
       availability: "other_task",
       busyTaskId: SIMULATOR_OTHER_TASK_ID,
     }),
   );
-  await panel.getByRole("button", { name: "Start the Android emulator" })
-    .click();
+  await pressed;
   await expect(panel).toContainText("Another task is using the emulator", {
     timeout: 20_000,
   });

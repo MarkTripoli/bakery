@@ -52,6 +52,14 @@ const send = (page: Page) =>
 const approve = (page: Page, n: number) =>
   page.getByRole("button", { name: `Approve plan, version ${n}`, exact: true });
 
+async function planningOnly(page: Page) {
+  const toggle = page.getByRole("menuitemcheckbox", { name: "Planning only" });
+  if (!(await toggle.isVisible())) {
+    await page.getByRole("button", { name: "More task actions" }).click();
+  }
+  return toggle;
+}
+
 async function say(page: Page, intent: "Discuss" | "Ask agent", body: string) {
   await page.getByLabel(intent, { exact: true }).check({ force: true });
   await message(page).fill(body);
@@ -276,21 +284,17 @@ test(
     await message(page).fill("");
 
     // ---- planning-only is kept across reload -------------------------------
-    const planningOnly = page.getByRole("switch", { name: "Planning only" });
-    await planningOnly.check({ force: true });
-    await expect(planningOnly).toBeChecked();
+    await (await planningOnly(page)).check({ force: true });
+    await expect(await planningOnly(page)).toBeChecked();
     await page.reload();
-    await expect(page.getByRole("switch", { name: "Planning only" }))
-      .toBeChecked();
+    await expect(await planningOnly(page)).toBeChecked();
     expect(
       (await api<{ planningOnly: boolean }>(page, `/v1/tasks/${taskId}`))
         .planningOnly,
     ).toBe(true);
-    await page.getByRole("switch", { name: "Planning only" }).uncheck({
-      force: true,
-    });
-    await expect(page.getByRole("switch", { name: "Planning only" })).not
-      .toBeChecked();
+    await (await planningOnly(page)).uncheck({ force: true });
+    await expect(await planningOnly(page)).not.toBeChecked();
+    await page.keyboard.press("Escape");
 
     // ---- approve the exact revision, then the run starts -------------------
     await approve(page, 2).click();

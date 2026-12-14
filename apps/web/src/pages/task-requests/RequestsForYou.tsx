@@ -6,6 +6,13 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { Notice } from "../task-conversation/Notice.tsx";
+import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
 import { formatDate, type MessageKey } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
 import type { RunRequestResponse } from "../../api/client.ts";
@@ -18,7 +25,6 @@ import {
 } from "../../api/query.ts";
 import { failureStatus } from "../../app/async-state.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
-import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import { actionOf, stepWords, visibleRequests } from "./model.ts";
@@ -65,33 +71,38 @@ function TaskRequests(props: Props) {
   const failed = runsFailed ||
       reads.some((read) => read.isError && read.data === undefined)
     ? (
-      <UI.InlineNotice tone="warning">
-        <UI.Stack gap="compact">
-          <UI.Text>{copy("loadFailed")}</UI.Text>
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="outline"
-              onClick={() => {
-                void runs.refetch();
-                reads.forEach((read) => void read.refetch());
-              }}
-            >
-              {translate("tasks.conversation.retry")}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
-      </UI.InlineNotice>
+      <Notice
+        tone="warning"
+        action={
+          <Button
+            variant="outline"
+            size="xs"
+            className="pointer-coarse:h-11"
+            onClick={() => {
+              void runs.refetch();
+              reads.forEach((read) => void read.refetch());
+            }}
+          >
+            {translate("tasks.conversation.retry")}
+          </Button>
+        }
+      >
+        {copy("loadFailed")}
+      </Notice>
     )
     : null;
   if (requests.length === 0) return failed;
   return (
-    <UI.Stack
+    <div
       aria-label={copy("heading")}
+      data-slot="requests-for-you"
       data-ui-region="requests-for-you"
-      gap="standard"
       role="region"
+      className="flex flex-col gap-3 text-sm text-foreground"
     >
-      <UI.Heading level="section">{copy("heading")}</UI.Heading>
+      <h2 className="text-xs font-normal text-muted-foreground">
+        {copy("heading")}
+      </h2>
       {failed}
       {requests.map((request) => (
         <RequestItem
@@ -101,7 +112,7 @@ function TaskRequests(props: Props) {
           request={request}
         />
       ))}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -129,66 +140,87 @@ function RequestItem(
     group === undefined ? null : copy("anyOne"),
   ].filter((line) => line !== null).join(" ");
   return (
-    <UI.Stack
-      gap="tight"
+    <div
       data-request-id={request.id}
       data-request-status={request.status}
+      className="flex flex-col gap-1"
     >
-      {request.askedByKind === "agent"
-        ? (
-          <UI.Inline gap="compact">
-            <UI.Text variant={action === null ? "muted" : "strong"}>
-              {title}
-            </UI.Text>
-            <UI.Inline gap="compact">
-              <UI.Badge tone="neutral">{copy("agentBadge")}</UI.Badge>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <p
+          className={cn(
+            "min-w-0 text-sm",
+            action === null ? "text-muted-foreground" : "font-medium",
+          )}
+        >
+          {title}
+        </p>
+        {request.askedByKind === "agent"
+          ? (
+            <>
+              <span className="text-xs text-muted-foreground">
+                {copy("agentBadge")}
+              </span>
               <UI.HelpTip label={copy("agentHelpLabel")} placement="above">
                 {copy("agentHelp", { asker })}
               </UI.HelpTip>
-            </UI.Inline>
-          </UI.Inline>
-        )
+            </>
+          )
+          : null}
+      </div>
+      {details === ""
+        ? null
+        : <p className="text-xs text-muted-foreground">{details}</p>}
+      {request.note === null ? null : <p className="text-sm">{request.note}</p>}
+      {request.fallbackForName === null
+        ? null
         : (
-          <UI.Text variant={action === null ? "muted" : "strong"}>
-            {title}
-          </UI.Text>
+          <p className="text-xs text-muted-foreground">
+            {copy("ownerFallback", { name: request.fallbackForName })}
+          </p>
         )}
-      {details === "" ? null : <UI.Text variant="hint">{details}</UI.Text>}
-      {request.note === null ? null : <UI.Text>{request.note}</UI.Text>}
-      {request.fallbackForName === null ? null : (
-        <UI.Text variant="hint">
-          {copy("ownerFallback", { name: request.fallbackForName })}
-        </UI.Text>
-      )}
       {action === "fyi"
         ? null
         : request.status === "open"
-        ? <UI.Text variant="hint">{copy("expires", { date })}</UI.Text>
+        ? (
+          <p className="text-xs text-muted-foreground">
+            {copy("expires", { date })}
+          </p>
+        )
         : (
-          <UI.Text variant="muted">
+          <p className="text-sm text-muted-foreground">
             {copy(`closed.${request.status}`, { asker, date })}
-          </UI.Text>
+          </p>
         )}
       {action === "approve"
         ? request.runId === props.currentRunId
           ? (
-            <UI.Inline gap="compact">
-              <UI.Button onClick={props.onReviewStep}>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                size="sm"
+                className="pointer-coarse:h-11"
+                onClick={props.onReviewStep}
+              >
                 {copy("decide")}
-              </UI.Button>
-            </UI.Inline>
+              </Button>
+            </div>
           )
-          : <UI.Text variant="hint">{copy("runMovedOn")}</UI.Text>
+          : (
+            <p className="text-xs text-muted-foreground">
+              {copy("runMovedOn")}
+            </p>
+          )
         : null}
       {action === "answer"
         ? (
-          <UI.Inline gap="compact">
-            <UI.Button
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Button
+              size="sm"
+              className="pointer-coarse:h-11"
               onClick={() => props.onShowQuestion(request.questionId!)}
             >
               {copy("goToQuestion")}
-            </UI.Button>
-          </UI.Inline>
+            </Button>
+          </div>
         )
         : null}
       {action === "review"
@@ -204,9 +236,9 @@ function RequestItem(
         ? <TakeOver copy={copy} online={props.online} request={request} />
         : null}
       {action === "fyi"
-        ? <UI.Text variant="hint">{copy("nothingToDo")}</UI.Text>
+        ? <p className="text-xs text-muted-foreground">{copy("nothingToDo")}</p>
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -230,7 +262,9 @@ function ReviewLink(
     read.data?.items.some((version) => version.id === versionId)
   );
   if (artifacts.isError || (at < 0 && versions.some((read) => read.isError))) {
-    return <UI.Text variant="hint">{copy("documentUnread")}</UI.Text>;
+    return (
+      <p className="text-xs text-muted-foreground">{copy("documentUnread")}</p>
+    );
   }
   if (at < 0) {
     const pending = artifacts.isPending ||
@@ -238,22 +272,22 @@ function ReviewLink(
     return pending
       ? (
         <LoadingArea>
-          <UI.Skeleton shape="row" />
+          <Skeleton className="h-4 w-1/2" />
         </LoadingArea>
       )
-      : <UI.Text variant="hint">{copy("documentGone")}</UI.Text>;
+      : <p className="text-xs text-muted-foreground">{copy("documentGone")}</p>;
   }
   return (
-    <UI.Stack gap="tight">
-      <RouterLink
-        to="/tasks/$taskId/artifacts/$artifactId"
-        params={{ taskId, artifactId: ids[at] }}
-        search={{ version: versionId }}
+    <div className="flex flex-col gap-1">
+      <PanelArtifactLink
+        taskId={taskId}
+        artifactId={ids[at]}
+        versionId={versionId}
       >
         {copy("openDocument")}
-      </RouterLink>
-      <UI.Text variant="hint">{copy("commentAnswers")}</UI.Text>
-    </UI.Stack>
+      </PanelArtifactLink>
+      <p className="text-xs text-muted-foreground">{copy("commentAnswers")}</p>
+    </div>
   );
 }
 
@@ -293,38 +327,41 @@ function TakeOver(
   });
   const id = `request-note-${request.id}`;
   return (
-    <UI.Stack gap="compact">
-      <UI.Field
-        hint={copy("noteHint")}
-        htmlFor={id}
-        label={copy("noteLabel")}
-        variant="textarea"
-      >
-        <textarea
+    <div className="flex flex-col gap-2 pt-1">
+      <div className="flex flex-col gap-1">
+        <label htmlFor={id} className="text-xs font-medium text-foreground">
+          {copy("noteLabel")}
+        </label>
+        <Textarea
           id={id}
+          aria-describedby={`${id}-hint`}
           maxLength={4000}
           name="note"
           onChange={(event) => setNote(event.target.value)}
           rows={3}
           value={note}
         />
-      </UI.Field>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {copy("noteHint")}
+        </p>
+      </div>
       {restart.isError
-        ? (
-          <UI.InlineNotice role="alert" tone="error">
-            {copy("restartFailed")}
-          </UI.InlineNotice>
-        )
+        ? <Notice role="alert" tone="error">{copy("restartFailed")}</Notice>
         : null}
-      <UI.Inline gap="compact">
-        <UI.Button
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          className="pointer-coarse:h-11"
+          aria-busy={restart.isPending || undefined}
           disabled={!online || restart.isPending || restart.isSuccess}
-          loading={restart.isPending}
           onClick={() => restart.mutate()}
         >
+          {restart.isPending && (
+            <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+          )}
           {copy("restart")}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Stack>
+        </Button>
+      </div>
+    </div>
   );
 }

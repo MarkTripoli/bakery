@@ -2,6 +2,7 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { runState, runStepRows } from "./helpers/run-view.ts";
 import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
@@ -249,7 +250,7 @@ async function open(
   await page.goto(`/tasks/${taskId}`);
 }
 
-const rows = (page: Page) => page.locator(".ui-run-timeline__event");
+const rows = runStepRows;
 const row = (page: Page, text: string) => rows(page).filter({ hasText: text });
 
 test.describe("what agents did, in the run record", () => {
@@ -471,21 +472,24 @@ test.describe("what agents did, in the run record", () => {
         },
       });
       await expect(page.getByText(line)).toBeVisible();
-      const heading = (await page.getByRole("heading", { name: "Current run" })
-        .boundingBox())!;
+      const dock = page.locator('[data-run-dock="status"]');
+      await expect(dock.getByText(line)).toBeVisible();
+      const state = (await runState(page).boundingBox())!;
       const sentence = (await page.getByText(line).boundingBox())!;
       const actions = (await page.getByRole("button", { name: "Run actions" })
         .boundingBox())!;
-      expect(sentence.y).toBeGreaterThanOrEqual(heading.y + heading.height);
-      expect(Math.abs(sentence.x - heading.x)).toBeLessThanOrEqual(1);
-      if (page.viewportSize()!.width < 744) {
-        expect(sentence.y + sentence.height).toBeLessThanOrEqual(actions.y + 1);
-      } else {
-        expect(Math.abs(
-          (actions.y + actions.height / 2) - (heading.y + heading.height / 2),
-        )).toBeLessThan(heading.height);
-        expect(actions.y + actions.height).toBeLessThanOrEqual(sentence.y + 1);
-      }
+      const composer = (await page.getByRole("textbox", {
+        name: "Message this task",
+      }).boundingBox())!;
+      expect(sentence.x).toBeGreaterThanOrEqual(state.x - 1);
+      expect(sentence.y + sentence.height).toBeLessThanOrEqual(composer.y + 1);
+      const beside = sentence.x + sentence.width <= actions.x + 1;
+      const under = sentence.y >= actions.y + actions.height - 1;
+      const over = sentence.y + sentence.height <= actions.y + 1;
+      expect(beside || under || over).toBe(true);
+      expect(actions.x + actions.width).toBeLessThanOrEqual(
+        page.viewportSize()!.width,
+      );
       await still(page, name);
     });
   }

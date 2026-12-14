@@ -64,23 +64,25 @@ export function TaskBrief(props: TaskBriefProps) {
   if (!editable && !task.description) return null;
   return (
     <UI.Stack gap="compact" data-ui-region="task-brief">
-      <UI.Inline gap="standard">
-        <UI.Text variant="caption">{t("tasks.conversation.brief")}</UI.Text>
-        {!task.description && (
-          <UI.Text variant="muted">
-            {t("tasks.conversation.brief.none")}
-          </UI.Text>
-        )}
-        {editable && (
-          <UI.Button
-            disabled={waiting}
-            variant="text"
-            onClick={() => setEditing(true)}
-          >
-            {t("tasks.conversation.brief.edit")}
-          </UI.Button>
-        )}
-      </UI.Inline>
+      <UI.VisuallyHidden>{t("tasks.conversation.brief")}</UI.VisuallyHidden>
+      {(!task.description || editable) && (
+        <UI.Inline gap="standard">
+          {!task.description && (
+            <UI.Text variant="muted">
+              {t("tasks.conversation.brief.none")}
+            </UI.Text>
+          )}
+          {editable && (
+            <UI.Button
+              disabled={waiting}
+              variant="text"
+              onClick={() => setEditing(true)}
+            >
+              {t("tasks.conversation.brief.edit")}
+            </UI.Button>
+          )}
+        </UI.Inline>
+      )}
       {editable && read.isError && (
         <UI.InlineNotice
           action={

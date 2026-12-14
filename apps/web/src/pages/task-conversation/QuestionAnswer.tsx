@@ -1,5 +1,9 @@
 import { useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Textarea } from "@/components/ui/textarea";
+import { Notice } from "./Notice.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { QuestionOption } from "./model.ts";
 
@@ -59,7 +63,6 @@ export function QuestionAnswer(
   const showText = allowFreeText || options.length === 0;
   const locked = phase === "sending" || phase === "unknown";
   const ready = optionId !== undefined || text.trim() !== "";
-  // A disabled Send answer says why, under itself.
   const disabledReason = locked
     ? null
     : offline
@@ -76,7 +79,6 @@ export function QuestionAnswer(
     : status === "open"
     ? "open"
     : "expired";
-  // The conflict phase is a notice; it never replaces the server status label.
   const cardStatus = phase === "conflict" ? "conflict" : serverStatus;
   const notice = phase === "conflict"
     ? t("tasks.conversation.question.conflict")
@@ -89,80 +91,64 @@ export function QuestionAnswer(
     : status === "expired" || status === "withdrawn" || status === "superseded"
     ? t("tasks.conversation.question.expired")
     : null;
+  const statusLabel = t(`tasks.conversation.question.status.${serverStatus}`);
+  const description = open
+    ? t("tasks.conversation.question.resume")
+    : answeredBy !== null && status === "answered"
+    ? t("tasks.conversation.question.answeredBy", { name: answeredBy })
+    : null;
   return (
-    <UI.QuestionCard
+    <article
+      aria-atomic={phase === "conflict" ? "true" : undefined}
+      aria-live={phase === "conflict" ? "polite" : undefined}
       data-question-id={id}
+      data-slot="question"
+      data-state={cardStatus}
+      data-ui-component="questionCard"
+      data-variant={options.length === 0 ? "text" : "singleChoice"}
       tabIndex={-1}
-      layout={layout}
-      eyebrow={layout === "pane"
-        ? t("tasks.conversation.question.heading")
-        : undefined}
-      statusLabel={t(`tasks.conversation.question.status.${serverStatus}`)}
-      title={prompt}
-      description={open
-        ? t("tasks.conversation.question.resume")
-        : answeredBy !== null && status === "answered"
-        ? t("tasks.conversation.question.answeredBy", { name: answeredBy })
-        : undefined}
-      status={cardStatus}
-      variant={options.length === 0 ? "text" : "singleChoice"}
-      answerLabel={t("tasks.conversation.question.answeredLabel")}
-      answer={answered || undefined}
-      actions={open
-        ? (
-          phase === "unknown"
-            ? (
-              <UI.Button onClick={onRetry} disabled={offline}>
-                {t("tasks.conversation.question.retry")}
-              </UI.Button>
-            )
-            : (
-              <UI.Stack gap="compact">
-                <UI.Button
-                  aria-describedby={disabledReason === null
-                    ? undefined
-                    : `${group}-why`}
-                  disabled={!ready || locked || offline}
-                  loading={phase === "sending"}
-                  onClick={() =>
-                    onAnswer({
-                      ...(optionId === undefined ? {} : { optionId }),
-                      ...(text.trim() === "" ? {} : { text: text.trim() }),
-                    })}
-                >
-                  {phase === "sending"
-                    ? t("tasks.conversation.question.sending")
-                    : t("tasks.conversation.question.answer")}
-                </UI.Button>
-                {disabledReason !== null && (
-                  <UI.Text id={`${group}-why`} variant="hint">
-                    {disabledReason}
-                  </UI.Text>
-                )}
-              </UI.Stack>
-            )
-        )
-        : undefined}
+      className="flex flex-col gap-2 text-sm text-foreground"
     >
-      {open && options.map((option) => (
-        <UI.Radio
-          key={option.id}
-          name={group}
-          value={option.id}
-          checked={optionId === option.id}
+      <p className="text-xs text-muted-foreground">
+        {layout === "pane" && (
+          <>
+            <span>{t("tasks.conversation.question.heading")}</span>
+            <span aria-hidden="true">{" · "}</span>
+          </>
+        )}
+        <span data-slot="question-status">{statusLabel}</span>
+      </p>
+      <h3 id={`${group}-prompt`} className="text-sm font-medium">
+        {prompt}
+      </h3>
+      {open && options.length > 0 && (
+        <RadioGroup
+          aria-labelledby={`${group}-prompt`}
+          className="gap-0"
           disabled={locked}
-          onChange={() => setOptionId(option.id)}
+          value={optionId ?? ""}
+          onValueChange={setOptionId}
         >
-          {option.label}
-        </UI.Radio>
-      ))}
+          {options.map((option) => (
+            <label
+              key={option.id}
+              className="flex min-h-7 cursor-pointer items-center gap-2 py-0.5 text-sm has-disabled:cursor-default pointer-coarse:min-h-11"
+            >
+              <RadioGroupItem value={option.id} />
+              <span className="min-w-0">{option.label}</span>
+            </label>
+          ))}
+        </RadioGroup>
+      )}
       {open && showText && (
-        <UI.Field
-          htmlFor={`${group}-text`}
-          label={t("tasks.conversation.question.freeText")}
-          variant="textarea"
-        >
-          <textarea
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor={`${group}-text`}
+            className="text-xs text-muted-foreground"
+          >
+            {t("tasks.conversation.question.freeText")}
+          </label>
+          <Textarea
             id={`${group}-text`}
             name="answer"
             rows={2}
@@ -170,24 +156,90 @@ export function QuestionAnswer(
             readOnly={locked}
             onChange={(event) => setText(event.currentTarget.value)}
           />
-        </UI.Field>
+        </div>
       )}
-      {
-        /* The inline body spaces every child, so its empty live region is
-          only mounted with a notice. */
-      }
       {(layout === "pane" || notice) && (
-        <div aria-atomic="true" aria-live="polite" role="status">
+        <div
+          aria-atomic="true"
+          aria-live="polite"
+          role="status"
+          className="empty:-mt-2"
+        >
           {notice && (
-            <UI.InlineNotice
+            <Notice
               role="none"
               tone={phase === "unknown" ? "warning" : "error"}
             >
               {notice}
-            </UI.InlineNotice>
+            </Notice>
           )}
         </div>
       )}
-    </UI.QuestionCard>
+      {description !== null && (
+        <p className="text-xs text-muted-foreground">{description}</p>
+      )}
+      {open && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {phase === "unknown"
+            ? (
+              <Button
+                size="sm"
+                className="pointer-coarse:h-11"
+                onClick={onRetry}
+                disabled={offline}
+              >
+                {t("tasks.conversation.question.retry")}
+              </Button>
+            )
+            : (
+              <>
+                <Button
+                  size="sm"
+                  className="pointer-coarse:h-11"
+                  aria-busy={phase === "sending" || undefined}
+                  aria-describedby={disabledReason === null
+                    ? undefined
+                    : `${group}-why`}
+                  disabled={!ready || locked || offline}
+                  onClick={() =>
+                    onAnswer({
+                      ...(optionId === undefined ? {} : { optionId }),
+                      ...(text.trim() === "" ? {} : { text: text.trim() }),
+                    })}
+                >
+                  {phase === "sending" && (
+                    <LoaderCircleIcon
+                      aria-hidden="true"
+                      className="animate-spin"
+                    />
+                  )}
+                  {phase === "sending"
+                    ? t("tasks.conversation.question.sending")
+                    : t("tasks.conversation.question.answer")}
+                </Button>
+                {disabledReason !== null && (
+                  <p
+                    id={`${group}-why`}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {disabledReason}
+                  </p>
+                )}
+              </>
+            )}
+        </div>
+      )}
+      {answered && (
+        <section
+          aria-label={t("tasks.conversation.question.answeredLabel")}
+          className="flex flex-col gap-0.5"
+        >
+          <span className="text-xs text-muted-foreground">
+            {t("tasks.conversation.question.answeredLabel")}
+          </span>
+          <div className="text-sm">{answered}</div>
+        </section>
+      )}
+    </article>
   );
 }

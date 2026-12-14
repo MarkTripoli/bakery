@@ -1,10 +1,10 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { PanelArtifactLink } from "./task-tools/PanelArtifactLink.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import { archivedStepOutputQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
-import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SessionNow, type SessionNowState } from "./session-now.tsx";
 import { SessionThread } from "./session-thread.tsx";
@@ -115,7 +115,7 @@ export function SessionStepThread(
     );
   }
   if (source.phase === "none") {
-    return (
+    return rawOutput === null ? null : (
       <UI.Stack gap="standard">
         <UI.Text variant="muted">
           {stepName === undefined
@@ -170,14 +170,11 @@ export function SessionStepThread(
         truncated={source.truncated}
         highlightedItemId={highlightedItemId}
         renderArtifact={({ artifactId, name }) => (
-          <RouterLink
-            params={{ taskId, artifactId }}
-            to="/tasks/$taskId/artifacts/$artifactId"
-          >
+          <PanelArtifactLink taskId={taskId} artifactId={artifactId}>
             <UI.DataText variant="code" dir="ltr" translate="no">
               {name}
             </UI.DataText>
-          </RouterLink>
+          </PanelArtifactLink>
         )}
       />
       {raw(false)}

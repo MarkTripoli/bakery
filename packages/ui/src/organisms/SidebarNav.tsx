@@ -15,6 +15,7 @@ export type SidebarRecentItem = {
   href: string;
   status?: SidebarRecentStatus;
   statusLabel?: string;
+  current?: boolean;
 };
 
 export type SidebarAction = {
@@ -125,6 +126,7 @@ export function SidebarNav(
                 {recent.items.map((item) => (
                   <li key={item.id}>
                     <a
+                      aria-current={item.current ? "page" : undefined}
                       className="bakery-sidebar__recent-link"
                       href={item.href}
                       onClick={(event) => onNavigate?.(event, item)}

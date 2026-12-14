@@ -2,6 +2,7 @@ import { useDisplayedOutputDownload } from "./use-displayed-output-download.ts";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import type { JobAttemptRead, OutputStream } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { runAttemptsQueryOptions } from "../api/query.ts";
@@ -22,8 +23,10 @@ function machineLink(attempt: JobAttemptRead) {
     <RouterLink
       params={{ machineId: attempt.workerHostId }}
       to="/machines/$machineId"
+      {...IN_NEW_TAB}
     >
       {attempt.workerName}
+      <OpensInNewTab />
     </RouterLink>
   );
 }
@@ -363,11 +366,11 @@ export function StreamOutput(
 }
 
 function focusEvidence(component: "task-run-artifacts" | "runTimeline") {
-  const target = document.querySelector<HTMLElement>(
-    component === "task-run-artifacts"
-      ? "#task-run-artifacts"
-      : `[data-ui-component="${component}"]`,
-  );
+  const target = component === "task-run-artifacts"
+    ? document.querySelector<HTMLElement>("#task-run-artifacts")
+    : document.querySelector<HTMLElement>(
+      `[data-ui-component="${component}"]`,
+    ) ?? document.querySelector<HTMLElement>('[data-ui-region="run-steps"]');
   if (!target) return;
   target.tabIndex = -1;
   target.focus();
