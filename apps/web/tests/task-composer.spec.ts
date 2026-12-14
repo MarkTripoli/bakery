@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import { presetRead } from "./helpers/preset-read.ts";
 import {
   expect,
@@ -552,7 +553,7 @@ test(
       .toBeVisible();
     await expect(page.locator("main h1")).toHaveCount(1);
     await expectScene(
-      page.locator('[data-ui-component="errorState"]'),
+      loadFailed(page),
       "server-error",
     );
     await expect(page.getByRole("button", { name: "Try again", exact: true }))

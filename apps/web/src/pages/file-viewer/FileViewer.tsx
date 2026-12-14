@@ -8,6 +8,8 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { ArtifactViewer } from "@/components/artifact-viewer";
+import { FilePreviewUnavailable } from "@/components/file-preview-unavailable";
 import type {
   ArtifactResponse,
   ArtifactVersionListResponse,
@@ -172,15 +174,6 @@ export function FileViewer({
       : "tasks.fileViewer.download",
   );
   const downloadDisabled = !version || tooLarge || downloadState === "loading";
-  const downloadButton = (
-    <UI.Button
-      aria-disabled={downloadDisabled}
-      onClick={() => void download()}
-      variant="secondary"
-    >
-      {downloadLabel}
-    </UI.Button>
-  );
   const metaInToolbar = textual &&
     shownText !== undefined && current.state === "ready" &&
     downloadState !== "error" && !content.isError;
@@ -227,24 +220,22 @@ export function FileViewer({
       return url === null ? loading : mediaBody(url);
     }
     return (
-      <UI.EmptyState
+      <FilePreviewUnavailable
         action={tooLarge
-          ? (
-            <UI.Link
-              href={`/tasks/${taskId}/artifacts/${artifact.id}`}
-              variant="button"
-            >
-              {t("tasks.fileViewer.openPage")}
-            </UI.Link>
-          )
-          : downloadButton}
+          ? {
+            label: t("tasks.fileViewer.openPage"),
+            href: `/tasks/${taskId}/artifacts/${artifact.id}`,
+          }
+          : {
+            label: downloadLabel,
+            onClick: () => void download(),
+            disabled: downloadDisabled,
+          }}
         description={t(
           tooLarge
             ? "tasks.fileViewer.tooLarge"
             : "tasks.fileViewer.unsupportedHint",
         )}
-        icon={<UI.IconGlyph name="file" />}
-        layout="centered"
         title={t(
           tooLarge && fileView.kind !== "other"
             ? "tasks.fileViewer.tooLargeTitle"
@@ -302,7 +293,7 @@ export function FileViewer({
     />
   );
   const diffBody = (files: readonly UI.PatchFile[]) => (
-    <UI.ArtifactViewer
+    <ArtifactViewer
       content={{
         kind: "diff",
         documentKey,
@@ -331,7 +322,7 @@ export function FileViewer({
     />
   );
   const textBody = (shown: string) => (
-    <UI.ArtifactViewer
+    <ArtifactViewer
       content={rendered
         ? { kind: "markdown", text: shown, labels: markdownLabels }
         : {
@@ -378,7 +369,7 @@ export function FileViewer({
     />
   );
   const mediaBody = (src: string) => (
-    <UI.ArtifactViewer
+    <ArtifactViewer
       content={fileView.kind === "image"
         ? {
           kind: "image",

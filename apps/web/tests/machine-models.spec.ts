@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import AxeBuilder from "@axe-core/playwright";
 import type { ProviderRouteHealth } from "@bakery/contracts/provider-incidents";
 import { expect, type Page, type Request, test } from "@playwright/test";
@@ -969,7 +970,7 @@ test.describe("machine page: Add a model", () => {
       0,
     );
     await expectScene(
-      page.locator('[data-ui-component="errorState"]'),
+      loadFailed(page),
       "server-error",
     );
     await expect(page.getByRole("radio")).toHaveCount(0);

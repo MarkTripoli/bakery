@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import { expect, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { expectScene } from "./helpers/scene.ts";
@@ -333,7 +334,7 @@ for (
       await expect(page.getByText("These runs could not be compared."))
         .toBeVisible();
       await expectScene(
-        page.locator('[data-ui-component="errorState"]'),
+        loadFailed(page),
         "server-error",
       );
       const before = seen.filter((entry) =>

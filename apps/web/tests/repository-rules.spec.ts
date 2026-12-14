@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import AxeBuilder from "@axe-core/playwright";
 import {
   expect,
@@ -537,7 +538,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await expect(page.getByText("Check your connection, then try again."))
       .toBeVisible();
     await expectScene(
-      page.locator('[data-ui-component="errorState"]'),
+      loadFailed(page),
       "server-error",
     );
     await shot(page, "repository-rules-error");

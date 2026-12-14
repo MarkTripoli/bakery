@@ -568,7 +568,7 @@ test.describe("organization audit log", () => {
     state.failing = true;
     await page.getByLabel("Period").selectOption("7");
     const failed = page.getByTestId("audit-error");
-    await expect(failed).toHaveAttribute("data-ui-component", "errorState");
+    await expect(failed).toHaveAttribute("data-slot", "load-failed");
     await expect(failed.getByRole("button", { name: "Try again" }))
       .toBeVisible();
     await expect(log).toHaveCount(0);
@@ -726,8 +726,8 @@ test.describe("organization audit log", () => {
     await expect(page.getByText("Check your connection, then try again."))
       .toBeVisible();
     await expect(page.getByTestId("audit-error")).toHaveAttribute(
-      "data-ui-component",
-      "errorState",
+      "data-slot",
+      "load-failed",
     );
     await shot(page, "audit-error");
     state.failing = false;

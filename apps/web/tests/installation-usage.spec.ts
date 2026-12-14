@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import { expect, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
@@ -169,10 +170,10 @@ for (
       });
       await expect(page.getByRole("button", { name: "Try again" }))
         .toBeVisible();
-      await expect(page.locator('[data-ui-component="errorState"]'))
+      await expect(loadFailed(page))
         .toBeVisible();
       await expectScene(
-        page.locator('[data-ui-component="errorState"]'),
+        loadFailed(page),
         "server-error",
       );
       await page.mouse.move(700, 700);

@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import {
   expect as baseExpect,
   type Locator,
@@ -298,7 +299,7 @@ test("a page that cannot be shown says why in place of the frame", async ({ page
     await expect(page.locator("iframe.ui-sealed-frame")).toHaveCount(0);
     if (words === "You do not have access to this page") {
       await expectScene(
-        page.locator('[data-ui-component="errorState"]'),
+        loadFailed(page),
         "forbidden",
       );
     }
@@ -451,7 +452,7 @@ test("a page that failed to load says so and tries again", async ({ page }) => {
   await expect(page.getByText("This plugin page could not be shown"))
     .toBeVisible();
   await expectScene(
-    page.locator('[data-ui-component="errorState"]'),
+    loadFailed(page),
     "server-error",
   );
   await expect(

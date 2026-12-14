@@ -214,7 +214,6 @@ export function OrganizationRepositoryRulesPage() {
             </UI.Button>
           }
           error={rules.error}
-          layout="centered"
           title={translate("settings.repositoryRules.loadError")}
         />
       </UI.Panel>
