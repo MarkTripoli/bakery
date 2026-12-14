@@ -92206,6 +92206,14 @@ export const clientManifest = {
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "failureKind": {
+                  "description": "Which part of a worker's own setup failed a job step: skill_cache when the local skill cache could not be read or rebuilt, skill_cache_integrity when cached skill files no longer match their pinned digests. Absent for every other problem.",
+                  "type": "string",
+                  "enum": [
+                    "skill_cache",
+                    "skill_cache_integrity"
+                  ]
                 }
               },
               "required": [
@@ -95718,6 +95726,14 @@ export const clientManifest = {
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "failureKind": {
+          "description": "Which part of a worker's own setup failed a job step: skill_cache when the local skill cache could not be read or rebuilt, skill_cache_integrity when cached skill files no longer match their pinned digests. Absent for every other problem.",
+          "type": "string",
+          "enum": [
+            "skill_cache",
+            "skill_cache_integrity"
+          ]
         }
       },
       "required": [
@@ -96086,6 +96102,14 @@ export const clientManifest = {
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "failureKind": {
+                  "description": "Which part of a worker's own setup failed a job step: skill_cache when the local skill cache could not be read or rebuilt, skill_cache_integrity when cached skill files no longer match their pinned digests. Absent for every other problem.",
+                  "type": "string",
+                  "enum": [
+                    "skill_cache",
+                    "skill_cache_integrity"
+                  ]
                 }
               },
               "required": [
@@ -96558,6 +96582,14 @@ export const clientManifest = {
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "failureKind": {
+                        "description": "Which part of a worker's own setup failed a job step: skill_cache when the local skill cache could not be read or rebuilt, skill_cache_integrity when cached skill files no longer match their pinned digests. Absent for every other problem.",
+                        "type": "string",
+                        "enum": [
+                          "skill_cache",
+                          "skill_cache_integrity"
+                        ]
                       }
                     },
                     "required": [
