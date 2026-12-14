@@ -1,6 +1,8 @@
 import { test } from "node:test";
+import { readdirSync } from "node:fs";
+import { makeTempDir } from "../helpers/temp.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
-import { open } from "node:fs/promises";
+import { open, readFile, rm } from "node:fs/promises";
 import {
   projectArtifactEntry,
   storageQueryOf,
@@ -112,7 +114,7 @@ async function uploadFile(
 async function withUploads(
   work: (fixture: WorkerFixture, storeRoot: string) => Promise<void>,
 ) {
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
   try {
@@ -121,7 +123,7 @@ async function withUploads(
       skillFileStore: store,
     });
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 }
 
@@ -305,7 +307,7 @@ test("a folder input is frozen at admission: later edits and new files reach nei
       "docs/notes.txt",
     ]);
 
-    const root = await Deno.makeTempDir();
+    const root = await makeTempDir();
     try {
       const context = await prepareHarnessContext({
         assignment,
@@ -317,16 +319,15 @@ test("a folder input is frozen at admission: later edits and new files reach nei
       });
       assert(context.ok, JSON.stringify(context));
       const read = (path: string) =>
-        Deno.readTextFile(join(root, "context", path));
+        readFile(join(root, "context", path), "utf8");
       assertEquals(await read("docs/notes.txt"), "first notes");
       assertEquals(await read("docs/deep/more.txt"), "first more");
       assertEquals(
-        [...Deno.readDirSync(join(root, "context", "docs"))]
-          .map((entry) => entry.name).sort(),
+        readdirSync(join(root, "context", "docs")).sort(),
         ["deep", "notes.txt"],
       );
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
 
     assertEquals(await readAsAgent(notes.id), "first notes");
@@ -402,7 +403,7 @@ test("folder names longer than a host allows still reach the step, each as its o
     const run = await expectJson<{ id: string }>(await startRun(folder), 201);
     await admitFirstStep(fixture, run.id);
     const { assignment, client } = await claimStep(fixture);
-    const root = await Deno.makeTempDir();
+    const root = await makeTempDir();
     try {
       const context = await prepareHarnessContext({
         assignment,
@@ -415,11 +416,11 @@ test("folder names longer than a host allows still reach the step, each as its o
       assert(context.ok, JSON.stringify(context));
       const read: string[] = [];
       for (const file of assignment.contextInputs![0]!.files!) {
-        read.push(await Deno.readTextFile(join(root, "context", file.path)));
+        read.push(await readFile(join(root, "context", file.path), "utf8"));
       }
       assertEquals(read.sort(), ["first", "second"]);
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   }, { env: presetBudgetEnv }));
 
@@ -433,7 +434,7 @@ test("a folder larger than one response is delivered to the step through the wor
     const run = await expectJson<{ id: string }>(await startRun(folder), 201);
     await admitFirstStep(fixture, run.id);
     const { assignment, client } = await claimStep(fixture);
-    const root = await Deno.makeTempDir();
+    const root = await makeTempDir();
     try {
       const context = await prepareHarnessContext({
         assignment,
@@ -445,11 +446,11 @@ test("a folder larger than one response is delivered to the step through the wor
       });
       assert(context.ok, JSON.stringify(context));
       assertEquals(
-        await Deno.readTextFile(join(root, "context", "docs", "part-16.txt")),
+        await readFile(join(root, "context", "docs", "part-16.txt"), "utf8"),
         body(16),
       );
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   }, { env: presetBudgetEnv }));
 
@@ -468,7 +469,7 @@ test("uploaded files in a folder start a run, and a large one is read by range, 
     await admitFirstStep(fixture, run.id);
     const { assignment, client } = await claimStep(fixture);
     const seed = async (onDemand: boolean) => {
-      const root = await Deno.makeTempDir();
+      const root = await makeTempDir();
       try {
         const context = await prepareHarnessContext({
           assignment,
@@ -480,18 +481,18 @@ test("uploaded files in a folder start a run, and a large one is read by range, 
           readsLargeInputsOnDemand: onDemand,
         });
         assert(context.ok, JSON.stringify(context));
-        const written = await Deno.readFile(
+        const written = await readFile(
           join(root, "context", "docs", "big.txt"),
         ).catch(() => null);
         assertEquals(
           await sha256Bytes(
-            await Deno.readFile(join(root, "context", "docs", "middle.txt")),
+            await readFile(join(root, "context", "docs", "middle.txt")),
           ),
           await sha256Bytes(middle),
         );
         return { document: context.document!, written };
       } finally {
-        await Deno.remove(root, { recursive: true });
+        await rm(root, { recursive: true });
       }
     };
     const recorded = async () =>

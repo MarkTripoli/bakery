@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
@@ -116,7 +118,7 @@ function api(f: Fx, cookie: string) {
 }
 
 test("a skill's draft starts from its active version, is edited and checked file by file, and is discarded", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-drafts-" });
+  const root = await makeTempDir({ prefix: "bakery-74-drafts-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const owner = api(f, f.ownerCookie);
@@ -390,12 +392,12 @@ test("a skill's draft starts from its active version, is edited and checked file
     assertEquals((await owner.call("GET", draftPath)).status, 404);
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("a draft refuses a save past its file count or its size", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-caps-" });
+  const root = await makeTempDir({ prefix: "bakery-74-caps-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const owner = api(f, f.ownerCookie);
@@ -462,12 +464,12 @@ test("a draft refuses a save past its file count or its size", async () => {
     assert((await overSize.text()).includes("draft_too_large"));
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("two people opening a draft at the same moment both get the one draft", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-race-" });
+  const root = await makeTempDir({ prefix: "bakery-74-race-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   const holder = await f.fixture.pgDatabase.connect();
   try {
@@ -529,12 +531,12 @@ test("two people opening a draft at the same moment both get the one draft", asy
     await holder.query("rollback").catch(() => {});
     holder.release();
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("a stray percent sign in a link is a problem the check reports, not a server error", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-percent-" });
+  const root = await makeTempDir({ prefix: "bakery-74-percent-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const owner = api(f, f.ownerCookie);
@@ -572,12 +574,12 @@ test("a stray percent sign in a link is a problem the check reports, not a serve
     assertEquals(linkProblems[0].missingPath, "50%off.md");
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("an angle-bracket link, a ./ link and a link differing only in case each name the right missing path, or none", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-forms-" });
+  const root = await makeTempDir({ prefix: "bakery-74-forms-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const owner = api(f, f.ownerCookie);
@@ -620,12 +622,12 @@ test("an angle-bracket link, a ./ link and a link differing only in case each na
     );
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("a draft publishes as the next version once; a stale or flawed draft publishes nothing", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-publish-" });
+  const root = await makeTempDir({ prefix: "bakery-74-publish-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const owner = api(f, f.ownerCookie);
@@ -740,12 +742,12 @@ test("a draft publishes as the next version once; a stale or flawed draft publis
     assertEquals((await versions()).length, 2);
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("a publish carries the settings version it saw: a licence saved since is refused, the current one publishes it", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-1171-licence-" });
+  const root = await makeTempDir({ prefix: "bakery-1171-licence-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const owner = api(f, f.ownerCookie);
@@ -819,12 +821,12 @@ test("a publish carries the settings version it saw: a licence saved since is re
     assertEquals(manifest.rows[0].license, "MIT");
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("a draft whose licence differs from the published one publishes as the next version under the new licence", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-1171-relicence-" });
+  const root = await makeTempDir({ prefix: "bakery-1171-relicence-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const owner = api(f, f.ownerCookie);
@@ -874,12 +876,12 @@ test("a draft whose licence differs from the published one publishes as the next
     });
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("a draft that matches an older version, not the newest, is refused as unchanged", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-1171-older-match-" });
+  const root = await makeTempDir({ prefix: "bakery-1171-older-match-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const owner = api(f, f.ownerCookie);
@@ -927,12 +929,12 @@ test("a draft that matches an older version, not the newest, is refused as uncha
     );
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("an administrator publishes an organization skill's draft with no grant", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-org-publish-" });
+  const root = await makeTempDir({ prefix: "bakery-74-org-publish-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const admin = api(f, f.ownerCookie);
@@ -974,7 +976,7 @@ test("an administrator publishes an organization skill's draft with no grant", a
     assertEquals((await admin.call("GET", draftPath)).status, 404);
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -1023,7 +1025,7 @@ async function openNewSkillDraft(f: Fx, slug: string) {
 }
 
 test("a SKILL.md with no front matter is a problem on line 1 and the draft publishes nothing", async () => {
-  const root = await Deno.makeTempDir({
+  const root = await makeTempDir({
     prefix: "bakery-1145-no-front-matter-",
   });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
@@ -1057,12 +1059,12 @@ test("a SKILL.md with no front matter is a problem on line 1 and the draft publi
     assertEquals(await versions(), before);
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("a SKILL.md whose front matter has no description is a problem the check reports", async () => {
-  const root = await Deno.makeTempDir({
+  const root = await makeTempDir({
     prefix: "bakery-1145-no-description-",
   });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
@@ -1078,12 +1080,12 @@ test("a SKILL.md whose front matter has no description is a problem the check re
     );
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("a name that is not valid is an error with the fixed name, and the draft publishes nothing", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-1147-name-" });
+  const root = await makeTempDir({ prefix: "bakery-1147-name-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const d = await openNewSkillDraft(f, "house");
@@ -1107,12 +1109,12 @@ test("a name that is not valid is an error with the fixed name, and the draft pu
     assertEquals(refused.status, 422, await refused.clone().text());
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("an unknown field and a link two files deep are warnings, and the draft still publishes", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-1147-warnings-" });
+  const root = await makeTempDir({ prefix: "bakery-1147-warnings-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const d = await openNewSkillDraft(f, "warned");
@@ -1167,7 +1169,7 @@ test("an unknown field and a link two files deep are warnings, and the draft sti
     assertEquals(published.status, 201, await published.clone().text());
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 

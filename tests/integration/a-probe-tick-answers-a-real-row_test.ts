@@ -13,6 +13,8 @@
  * purge filter was wrong, and it is the arm a small file actually takes.
  */
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { readRuntimeConfig } from "@bakery/config";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -93,8 +95,8 @@ test("one tick answers a real inline version and clears its request", () =>
     assert(bytes !== null, "an inline version's bytes are readable");
     assertEquals(new TextDecoder().decode(bytes.bytes), "tick me");
 
-    const dir = await Deno.makeTempDir();
-    const spoolDir = await Deno.makeTempDir();
+    const dir = await makeTempDir();
+    const spoolDir = await makeTempDir();
     // The task's own dependency builder, from a real RuntimeConfig: only the
     // launcher path is swapped, because the sandbox is proven elsewhere.
     const deps = (launcherPath: string) => {
@@ -163,13 +165,13 @@ test("one tick answers a real inline version and clears its request", () =>
       assertEquals(again.claimed, 0);
     } finally {
       forgetSandboxPreflight();
-      await Deno.remove(dir, { recursive: true });
-      await Deno.remove(spoolDir, { recursive: true });
+      await rm(dir, { recursive: true });
+      await rm(spoolDir, { recursive: true });
     }
   }));
 
 test("a tick's answer is readable through the probe route for all three subjects", async () => {
-  const skillFileRoot = await Deno.makeTempDir();
+  const skillFileRoot = await makeTempDir();
   // The app and the task must share one store, or the upload writes bytes the
   // runner cannot read and the blob arm fails for the wrong reason.
   await withWorkerFixture(async (fixture) => {
@@ -241,8 +243,8 @@ test("a tick's answer is readable through the probe route for all three subjects
     );
     await enqueueUnprobedPage(fixture.pgDatabase, { afterId: null, limit: 50 });
 
-    const dir = await Deno.makeTempDir();
-    const spoolDir = await Deno.makeTempDir();
+    const dir = await makeTempDir();
+    const spoolDir = await makeTempDir();
     try {
       const launcher = await writeStub(dir, "sealed", {
         selfTest: SEALED,
@@ -324,11 +326,11 @@ test("a tick's answer is readable through the probe route for all three subjects
       assertEquals(artifactAnswer.height, 2);
     } finally {
       forgetSandboxPreflight();
-      await Deno.remove(dir, { recursive: true });
-      await Deno.remove(spoolDir, { recursive: true });
+      await rm(dir, { recursive: true });
+      await rm(spoolDir, { recursive: true });
     }
   }, { skillFileRoot });
-  await Deno.remove(skillFileRoot, { recursive: true });
+  await rm(skillFileRoot, { recursive: true });
 });
 
 const base64Bytes = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -411,8 +413,8 @@ test("a subject that fails five times is not queued again by the next tick", () 
       [fixture.organizationId],
     );
 
-    const dir = await Deno.makeTempDir();
-    const spoolDir = await Deno.makeTempDir();
+    const dir = await makeTempDir();
+    const spoolDir = await makeTempDir();
     const config = readRuntimeConfig(
       {
         BAKERY_ENV: "test",
@@ -471,7 +473,7 @@ test("a subject that fails five times is not queued again by the next tick", () 
       assertEquals(still.rows[0].attempts, PROBE_MAX_ATTEMPTS);
     } finally {
       forgetSandboxPreflight();
-      await Deno.remove(dir, { recursive: true });
-      await Deno.remove(spoolDir, { recursive: true });
+      await rm(dir, { recursive: true });
+      await rm(spoolDir, { recursive: true });
     }
   }));
