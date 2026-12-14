@@ -1,3 +1,6 @@
+import { readFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { serveFetch } from "../helpers/fetch-server.ts";
 import { test } from "node:test";
 import process from "node:process";
 import { commandOutput } from "../helpers/command-output.ts";
@@ -13,8 +16,9 @@ const RUN = "11111111-1111-4111-8111-111111111111";
 const repository = new URL("../../", import.meta.url).pathname;
 
 async function shippedFlags(): Promise<string[]> {
-  const text = await Deno.readTextFile(
+  const text = await readFile(
     `${repository}scripts/deploy/runtime.sh`,
+    "utf8",
   );
   const start = text.indexOf("  backup-runner)");
   assert(start >= 0, "runtime.sh has no backup-runner action");
@@ -72,7 +76,7 @@ test("the shipped permission flags are scoped: no blanket grants", async () => {
   assert(!flags.some((f) => /^--allow-(addons|wasi|worker)/.test(f)));
 });
 
-function fakeApi(options: {
+async function fakeApi(options: {
   claim: boolean;
   receiverEndpoint: string;
 }) {
@@ -85,8 +89,8 @@ function fakeApi(options: {
     auth: new Set<string | null>(),
   };
   let claimed = false;
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const server = await serveFetch(
+    {},
     async (request) => {
       const url = new URL(request.url);
       seen.auth.add(request.headers.get("authorization"));
@@ -171,7 +175,7 @@ function fakeApi(options: {
   );
   return {
     seen,
-    url: `http://127.0.0.1:${(server.addr as Deno.NetAddr).port}`,
+    url: `http://127.0.0.1:${server.port}`,
     stop: () => server.shutdown(),
   };
 }
@@ -195,9 +199,12 @@ async function runProcess(apiUrl: string, root: string) {
 }
 
 test("under the shipped flags the runner claims, backs up, uploads, verifies and completes", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
+  const root = await makeTempDir({ prefix: "bakery-runner-proc-" });
   const receiver = await startS3Receiver();
-  const api = fakeApi({ claim: true, receiverEndpoint: receiver.endpoint });
+  const api = await fakeApi({
+    claim: true,
+    receiverEndpoint: receiver.endpoint,
+  });
   try {
     const { code, text } = await runProcess(api.url, root);
     assertEquals(
@@ -229,14 +236,17 @@ test("under the shipped flags the runner claims, backs up, uploads, verifies and
   } finally {
     await api.stop();
     await receiver.stop();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("under the shipped flags an idle pass makes one claim and nothing else", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
+  const root = await makeTempDir({ prefix: "bakery-runner-proc-" });
   const receiver = await startS3Receiver();
-  const api = fakeApi({ claim: false, receiverEndpoint: receiver.endpoint });
+  const api = await fakeApi({
+    claim: false,
+    receiverEndpoint: receiver.endpoint,
+  });
   try {
     const { code, text } = await runProcess(api.url, root);
     assertEquals(code, 0, text);
@@ -247,13 +257,16 @@ test("under the shipped flags an idle pass makes one claim and nothing else", as
   } finally {
     await api.stop();
     await receiver.stop();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("a missing or short credential stops before any request", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
-  const api = fakeApi({ claim: true, receiverEndpoint: "http://127.0.0.1:1" });
+  const root = await makeTempDir({ prefix: "bakery-runner-proc-" });
+  const api = await fakeApi({
+    claim: true,
+    receiverEndpoint: "http://127.0.0.1:1",
+  });
   try {
     const output = await commandOutput(process.execPath, {
       args: await entryArgs(root),
@@ -271,6 +284,6 @@ test("a missing or short credential stops before any request", async () => {
     );
   } finally {
     await api.stop();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

@@ -1,3 +1,12 @@
+import {
+  readFile,
+  writeFile,
+  mkdir,
+  stat,
+  rm,
+  readdir,
+} from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { spawn } from "node:child_process";
 import { assert, assertEquals } from "../helpers/assert.ts";
@@ -16,8 +25,9 @@ const REPO = new URL("../../", import.meta.url).pathname;
 const SEGMENT = "000000010000000000000041";
 
 async function shippedArchiveCommand(): Promise<string> {
-  const compose = await Deno.readTextFile(
+  const compose = await readFile(
     join(REPO, "infra/production/compose.yaml"),
+    "utf8",
   );
   const match = compose.match(/^\s*- archive_command=(.+)$/m);
   assert(match, "compose.yaml sets no archive_command");
@@ -25,18 +35,18 @@ async function shippedArchiveCommand(): Promise<string> {
 }
 
 test("the shipped archive_command never shows a half-copied segment to the runner", async () => {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-archive-command-" });
+  const dir = await makeTempDir({ prefix: "bakery-archive-command-" });
   try {
     const spool = join(dir, "wal-spool");
     const bin = join(dir, "bin");
-    await Deno.mkdir(spool);
-    await Deno.mkdir(bin);
+    await mkdir(spool);
+    await mkdir(bin);
     const source = join(dir, "pg_wal-" + SEGMENT);
     const bytes = new Uint8Array(256 * 1024).map((_, i) => i % 251);
-    await Deno.writeFile(source, bytes);
+    await writeFile(source, bytes);
     // A cp that writes its destination in 16 slow chunks, as a real copy of a
     // 16 MiB segment does over time.
-    await Deno.writeTextFile(
+    await writeFile(
       join(bin, "cp"),
       [
         "#!/bin/sh",
@@ -73,7 +83,7 @@ test("the shipped archive_command never shows a half-copied segment to the runne
       const listed = await listSpool(spool);
       polls += 1;
       for (const file of listed) {
-        const size = (await Deno.stat(join(spool, file.name))).size;
+        const size = (await stat(join(spool, file.name))).size;
         if (file.name === SEGMENT && size < bytes.length) sawPartial = true;
       }
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -86,11 +96,13 @@ test("the shipped archive_command never shows a half-copied segment to the runne
       false,
       "the runner could list a segment that was still being copied",
     );
-    assertEquals(await Deno.readFile(join(spool, SEGMENT)), bytes);
+    assertEquals(new Uint8Array(await readFile(join(spool, SEGMENT))), bytes);
     const left = [];
-    for await (const entry of Deno.readDir(spool)) left.push(entry.name);
+    for (const entry of await readdir(spool, { withFileTypes: true })) {
+      left.push(entry.name);
+    }
     assertEquals(left, [SEGMENT]);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });

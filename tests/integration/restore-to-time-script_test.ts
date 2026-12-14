@@ -1,3 +1,7 @@
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
+import { readdirSync, statSync } from "node:fs";
+import process from "node:process";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { commandOutput } from "../helpers/command-output.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
@@ -37,7 +41,7 @@ async function withSandbox(
   },
   body: (sandbox: Sandbox) => Promise<void>,
 ): Promise<void> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-restore-to-time-" });
+  const dir = await makeTempDir({ prefix: "bakery-restore-to-time-" });
   try {
     const bin = join(dir, "bin");
     const opt = join(dir, "opt/bakery");
@@ -57,45 +61,45 @@ async function withSandbox(
         join(state, "wal-spool"),
         etc,
       ]
-    ) await Deno.mkdir(path, { recursive: true });
+    ) await mkdir(path, { recursive: true });
     await installNodeWrapper(bin);
-    const node = (Deno.env.get("PATH") ?? "").split(":")
+    const node = (process.env.PATH ?? "").split(":")
       .map((directory) => join(directory, "node"))
       .find((candidate) => {
         try {
-          return Deno.statSync(candidate).isFile;
+          return statSync(candidate).isFile();
         } catch {
           return false;
         }
       });
     assert(node !== undefined, "these tests need node on the PATH");
-    await Deno.writeTextFile(
+    await writeFile(
       join(bin, "node"),
       `#!/bin/sh\nexec ${JSON.stringify(node)} "$@"\n`,
       { mode: 0o755 },
     );
-    await Deno.writeTextFile(join(state, "postgres/PG_VERSION"), "old cluster");
-    await Deno.writeTextFile(
+    await writeFile(join(state, "postgres/PG_VERSION"), "old cluster");
+    await writeFile(
       join(state, "wal-spool/000000010000000000000009"),
       "spool segment",
     );
-    await Deno.writeTextFile(join(state, "skills/old.txt"), "old skills");
-    await Deno.writeTextFile(
+    await writeFile(join(state, "skills/old.txt"), "old skills");
+    await writeFile(
       join(state, "worker/journal.json"),
       "worker journal",
     );
-    await Deno.writeTextFile(
+    await writeFile(
       join(state, "deploy/state.json"),
       JSON.stringify({ active: { slot: "blue", sha: "a".repeat(40) } }),
     );
-    await Deno.writeTextFile(join(etc, "infra.env"), "");
-    await Deno.writeTextFile(join(etc, "deployment.json"), "{}");
-    await Deno.writeTextFile(
+    await writeFile(join(etc, "infra.env"), "");
+    await writeFile(join(etc, "deployment.json"), "{}");
+    await writeFile(
       join(opt, "deploy/release.mjs"),
       `export function renderCaddy(config, active) { return "caddy " + JSON.stringify(active); }\n`,
     );
     const stub = async (path: string, text: string) =>
-      await Deno.writeTextFile(path, `#!/usr/bin/env bash\n${text}\n`, {
+      await writeFile(path, `#!/usr/bin/env bash\n${text}\n`, {
         mode: 0o755,
       });
     const replay = options.replay ?? "promoted";
@@ -160,8 +164,8 @@ async function withSandbox(
     );
 
     const set = join(dir, "sets", SET_NAME);
-    await Deno.mkdir(join(set, "skills-src/skills"), { recursive: true });
-    await Deno.writeTextFile(
+    await mkdir(join(set, "skills-src/skills"), { recursive: true });
+    await writeFile(
       join(set, "skills-src/skills/new.txt"),
       "restored skills",
     );
@@ -178,23 +182,23 @@ async function withSandbox(
     for (
       const name of ["bakery.dump.age", "inngest.dump.age", "redis.rdb.age"]
     ) {
-      await Deno.writeTextFile(join(set, name), "data");
+      await writeFile(join(set, name), "data");
     }
     if (options.base ?? true) {
-      await Deno.writeTextFile(join(set, "base.tar.age"), "base");
+      await writeFile(join(set, "base.tar.age"), "base");
     }
-    await Deno.writeTextFile(
+    await writeFile(
       join(set, "manifest.json"),
       JSON.stringify({ finishedAt: "2026-11-21T03:01:00.000Z" }),
     );
     const wal = join(dir, "wal");
-    await Deno.mkdir(wal);
-    await Deno.writeTextFile(
+    await mkdir(wal);
+    await writeFile(
       join(wal, "000000010000000000000008.age"),
       "shipped segment",
     );
     const identity = join(dir, "identity.txt");
-    await Deno.writeTextFile(identity, "AGE-SECRET-KEY-FAKE\n");
+    await writeFile(identity, "AGE-SECRET-KEY-FAKE\n");
 
     const run = async (...args: string[]) => {
       const output = await commandOutput("bash", {
@@ -222,7 +226,7 @@ async function withSandbox(
       state,
       calls: async () => {
         try {
-          return (await Deno.readTextFile(log)).trim().split("\n");
+          return (await readFile(log, "utf8")).trim().split("\n");
         } catch {
           return [];
         }
@@ -230,7 +234,7 @@ async function withSandbox(
       run,
     });
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 
@@ -265,7 +269,7 @@ test("a failed drill refuses with 71 and nothing else runs", async () => {
     const calls = await s.calls();
     assertEquals(calls.length, 1, calls.join("|"));
     assertEquals(
-      await Deno.readTextFile(join(s.state, "postgres/PG_VERSION")),
+      await readFile(join(s.state, "postgres/PG_VERSION"), "utf8"),
       "old cluster",
     );
   });
@@ -282,7 +286,7 @@ test("no pre-restore backup refuses with 67 before anything is stopped", async (
     const calls = await s.calls();
     assertEquals(calls.map((c) => c.split(" ")[0]), ["drill", "backup"]);
     assertEquals(
-      await Deno.readTextFile(join(s.state, "postgres/PG_VERSION")),
+      await readFile(join(s.state, "postgres/PG_VERSION"), "utf8"),
       "old cluster",
     );
   });
@@ -290,7 +294,7 @@ test("no pre-restore backup refuses with 67 before anything is stopped", async (
 
 test("a half-copied spool file is not given to recovery", async () => {
   await withSandbox({}, async (s) => {
-    await Deno.writeTextFile(
+    await writeFile(
       join(s.state, "wal-spool/00000001000000000000000A.tmp"),
       "half",
     );
@@ -313,25 +317,25 @@ test("an unrelated Postgres startup failure ends the wait quickly", async () => 
     assert(result.stderr.includes("PITR_POSTGRES_FAILED"), result.stderr);
     assert(result.stderr.includes("wrong ownership"), result.stderr);
     assertEquals(
-      await Deno.readTextFile(join(s.state, "postgres/PG_VERSION")),
+      await readFile(join(s.state, "postgres/PG_VERSION"), "utf8"),
       "old cluster",
     );
   });
 });
 
 test("pitr-prepare refuses bad input before writing anything", async () => {
-  const dir = await Deno.makeTempDir({ prefix: "qa868-prep-" });
+  const dir = await makeTempDir({ prefix: "qa868-prep-" });
   try {
     const script = join(REPO, "scripts/deploy/pitr-prepare.sh");
     const base = join(dir, "base.tar");
-    await Deno.writeTextFile(base, "x");
+    await writeFile(base, "x");
     const run = async (...a: string[]) => {
       const o = await commandOutput("bash", { args: [script, ...a] });
       return { code: o.code, err: new TextDecoder().decode(o.stderr) };
     };
     const full = join(dir, "full");
-    await Deno.mkdir(full);
-    await Deno.writeTextFile(join(full, "f"), "x");
+    await mkdir(full);
+    await writeFile(join(full, "f"), "x");
     assertEquals(
       (await run(base, full, "2026-11-21T10:15:00Z", "/wal")).code,
       65,
@@ -349,12 +353,15 @@ test("pitr-prepare refuses bad input before writing anything", async () => {
       )).code,
       64,
     );
-    assertEquals([...Deno.readDirSync(dir)].map((e) => e.name).sort(), [
-      "base.tar",
-      "full",
-    ]);
+    assertEquals(
+      readdirSync(dir, { withFileTypes: true }).map((e) => e.name).sort(),
+      [
+        "base.tar",
+        "full",
+      ],
+    );
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 });
 
@@ -444,24 +451,26 @@ test("a restore to a minute replays, fences at the target and leaves only the ap
     assertEquals(target, TARGET);
     assert(walInContainer.startsWith("/wal-spool/restore-"), walInContainer);
     // The old cluster is kept aside; the decrypted base and WAL are cleaned up.
-    const entries = [...Deno.readDirSync(s.state)].map((e) => e.name);
+    const entries = readdirSync(s.state, { withFileTypes: true }).map((e) =>
+      e.name
+    );
     const aside = entries.find((n) => n.startsWith("postgres.pre-restore-"));
     assert(aside !== undefined, entries.join(","));
     assertEquals(
-      await Deno.readTextFile(join(s.state, aside, "PG_VERSION")),
+      await readFile(join(s.state, aside, "PG_VERSION"), "utf8"),
       "old cluster",
     );
     assertEquals(
-      await Deno.readTextFile(join(s.state, "postgres/PG_VERSION")),
+      await readFile(join(s.state, "postgres/PG_VERSION"), "utf8"),
       "new\n",
     );
-    const spool = [...Deno.readDirSync(join(s.state, "wal-spool"))].map((e) =>
-      e.name
-    );
+    const spool = readdirSync(join(s.state, "wal-spool"), {
+      withFileTypes: true,
+    }).map((e) => e.name);
     assertEquals(spool, ["000000010000000000000009"]);
     // Skills replaced, worker aside, no dump restored (the replay is the database).
     assertEquals(
-      await Deno.readTextFile(join(s.state, "skills/new.txt")),
+      await readFile(join(s.state, "skills/new.txt"), "utf8"),
       "restored skills",
     );
     assert(entries.some((n) => n.startsWith("worker.pre-restore-")));
@@ -476,10 +485,12 @@ test("when the WAL stops short of the target, the old database is put back and i
     assert(result.stderr.includes("PITR_WAL_SHORT"), result.stderr);
     assert(!result.stderr.includes("RESTORE_FAILED"), result.stderr);
     assertEquals(
-      await Deno.readTextFile(join(s.state, "postgres/PG_VERSION")),
+      await readFile(join(s.state, "postgres/PG_VERSION"), "utf8"),
       "old cluster",
     );
-    const entries = [...Deno.readDirSync(s.state)].map((e) => e.name);
+    const entries = readdirSync(s.state, { withFileTypes: true }).map((e) =>
+      e.name
+    );
     assert(
       entries.some((n) => n.startsWith("postgres.failed-pitr-")),
       entries.join(","),
@@ -506,7 +517,7 @@ test("a Postgres that restarts by itself (restart: unless-stopped) after refusin
     assertEquals(result.code, 69, result.stderr);
     assert(result.stderr.includes("PITR_WAL_SHORT"), result.stderr);
     assertEquals(
-      await Deno.readTextFile(join(s.state, "postgres/PG_VERSION")),
+      await readFile(join(s.state, "postgres/PG_VERSION"), "utf8"),
       "old cluster",
     );
   });
@@ -517,7 +528,9 @@ test("a failure after the database was moved aside names where the old one is", 
     const result = await s.run(...args(s));
     assertEquals(result.code, 1, result.stderr);
     assert(result.stderr.includes("RESTORE_FAILED"), result.stderr);
-    const aside = [...Deno.readDirSync(s.state)].map((e) => e.name)
+    const aside = readdirSync(s.state, { withFileTypes: true }).map((e) =>
+      e.name
+    )
       .find((n) => n.startsWith("postgres.pre-restore-"));
     assert(aside !== undefined);
     assert(result.stderr.includes(join(s.state, aside)), result.stderr);

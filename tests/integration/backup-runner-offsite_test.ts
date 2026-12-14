@@ -1,3 +1,6 @@
+import { readFile, writeFile, mkdir, rm, readdir } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
+import { createServer, type AddressInfo } from "node:net";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
@@ -53,11 +56,11 @@ async function makeArtifact(
   files: Record<string, Uint8Array>,
 ): Promise<Artifact> {
   const directory = `${root}/${name}`;
-  await Deno.mkdir(directory, { recursive: true });
+  await mkdir(directory, { recursive: true });
   const list = [];
   let total = 0;
   for (const [file, bytes] of Object.entries(files)) {
-    await Deno.writeFile(`${directory}/${file}`, bytes);
+    await writeFile(`${directory}/${file}`, bytes);
     list.push({ name: file, path: `${directory}/${file}`, size: bytes.length });
     total += bytes.length;
   }
@@ -68,11 +71,11 @@ const bytes = (length: number, seed = 1) =>
   Uint8Array.from({ length }, (_, i) => (i * 31 + seed) % 251);
 
 async function withTemp<T>(run: (dir: string) => Promise<T>): Promise<T> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-runner-offsite-" });
+  const dir = await makeTempDir({ prefix: "bakery-runner-offsite-" });
   try {
     return await run(dir);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 
@@ -105,7 +108,7 @@ test("a set uploads under <prefix><name>/, data first and the checksum list last
         );
         assert(stored !== undefined, file.name);
         assertEquals(stored.length, file.size);
-        assertEquals(stored, await Deno.readFile(file.path));
+        assertEquals(stored, new Uint8Array(await readFile(file.path)));
       }
       const puts = receiver.requests.filter((r) => r.startsWith("PUT ")).map((
         r,
@@ -223,20 +226,18 @@ test("a destination that cannot be reached is destination_unreachable", async ()
   });
 });
 
-/** A TCP listener that counts how many connections were attempted against it. */
-function connectionCounter() {
-  const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+async function connectionCounter() {
   const state = { connections: 0 };
-  (async () => {
-    try {
-      for await (const connection of listener) {
-        state.connections++;
-        connection.close();
-      }
-    } catch { /* closed */ }
-  })();
+  const listener = createServer((connection) => {
+    state.connections++;
+    connection.destroy();
+  });
+  await new Promise<void>((resolve, reject) => {
+    listener.once("error", reject);
+    listener.listen(0, "127.0.0.1", resolve);
+  });
   return {
-    port: (listener.addr as Deno.NetAddr).port,
+    port: (listener.address() as AddressInfo).port,
     state,
     close: () => listener.close(),
   };
@@ -253,7 +254,7 @@ test("a name that resolves to a private or loopback address is refused before an
         "::ffff:192.168.1.1",
       ]
     ) {
-      const decoy = connectionCounter();
+      const decoy = await connectionCounter();
       try {
         const error = await assertRejects(
           async () =>
@@ -282,7 +283,7 @@ test("a name that resolves to a private or loopback address is refused before an
 
 test("a name re-pointed after it was checked is refused at the socket, with no connection", async () => {
   await withTemp(async (root) => {
-    const decoy = connectionCounter();
+    const decoy = await connectionCounter();
     try {
       let asked = 0;
       const error = await assertRejects(
@@ -380,7 +381,7 @@ test("off-site retention removes expired sets and nothing else, and never the ne
 test("local retention reads the marker: an incomplete newest directory shields nothing and old ones are pruned", async () => {
   await withTemp(async (root) => {
     const backups = `${root}/backups`;
-    await Deno.mkdir(backups);
+    await mkdir(backups);
     const completeOld = set("20261001T030000Z", 11);
     const completeNewest = set("20261101T030000Z", 12);
     const incompleteOld = set("20261015T030000Z", 13);
@@ -393,10 +394,10 @@ test("local retention reads the marker: an incomplete newest directory shields n
         [incompleteRecent, true],
       ] as const
     ) {
-      await Deno.mkdir(`${backups}/${name}`);
-      await Deno.writeTextFile(`${backups}/${name}/SHA256SUMS`, "x");
+      await mkdir(`${backups}/${name}`);
+      await writeFile(`${backups}/${name}/SHA256SUMS`, "x");
       if (marked) {
-        await Deno.writeTextFile(
+        await writeFile(
           `${backups}/${name}/INCOMPLETE.json`,
           JSON.stringify({
             format: 1,
@@ -408,7 +409,7 @@ test("local retention reads the marker: an incomplete newest directory shields n
         );
       }
     }
-    await Deno.writeTextFile(
+    await writeFile(
       `${backups}/latest`,
       `${backups}/${completeNewest}\n`,
     );
@@ -423,14 +424,16 @@ test("local retention reads the marker: an incomplete newest directory shields n
     // set stays, as does the incomplete one that is not yet old enough.
     assertEquals(removed.sort(), [completeOld, incompleteOld].sort());
     const left = [];
-    for await (const entry of Deno.readDir(backups)) left.push(entry.name);
+    for (const entry of await readdir(backups, { withFileTypes: true })) {
+      left.push(entry.name);
+    }
     assertEquals(
       left.sort(),
       [completeNewest, incompleteRecent, "latest"].sort(),
     );
     // `latest` is never touched by retention.
     assertEquals(
-      (await Deno.readTextFile(`${backups}/latest`)).trim(),
+      (await readFile(`${backups}/latest`, "utf8")).trim(),
       `${backups}/${completeNewest}`,
     );
   });
