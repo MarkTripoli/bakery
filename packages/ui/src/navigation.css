@@ -832,7 +832,7 @@ a.bakery-application-rail__link:hover {
    icon over an 11/20 label (E8-0). */
 .bakery-bottom-nav {
   backdrop-filter: var(--frost);
-  background: var(--sidebar);
+  background: linear-gradient(var(--sidebar), var(--sidebar)) var(--background);
   border-block-start: var(--border-default) solid var(--sidebar-border);
   box-sizing: border-box;
   min-inline-size: 0;

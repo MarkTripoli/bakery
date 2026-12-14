@@ -1843,6 +1843,9 @@
 .ui-inline--between[data-header="dismiss"] > .ui-icon-button {
   flex: none;
 }
+.ui-inline--between[data-header="dismiss"] ~ .ui-pane-section {
+  padding-block: var(--space-0);
+}
 .ui-data-table--ruled td .ui-status-dot {
   vertical-align: top;
 }
