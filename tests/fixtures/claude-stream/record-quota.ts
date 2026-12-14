@@ -1,7 +1,7 @@
 /**
  * Hand-run recorder for the Claude quota fixtures. Never runs in CI.
  *
- *   deno run --allow-all tests/fixtures/claude-stream/record-quota.ts
+ *   node --experimental-transform-types tests/fixtures/claude-stream/record-quota.ts
  *
  * It starts a loopback HTTP stub of `POST /v1/messages` that answers 429
  * (`rate-limit`) or 400 "credit balance is too low" (`billing`), then runs the
@@ -14,11 +14,17 @@
  * quota. A real exhausted-subscription sample needs an exhausted claude.ai plan
  * (owner-gated); no fixture here is hand-edited.
  */
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { serveFetch } from "../../helpers/fetch-server.ts";
+import { commandOutput } from "../../helpers/command-output.ts";
 
 const SYNTHETIC_KEY = "sk-ant-api03-SYNTHETIC-RECORDING";
 const STUB_MESSAGE = "BAKERY_STUB_MESSAGE";
-const here = new URL(".", import.meta.url).pathname;
+const here = fileURLToPath(new URL(".", import.meta.url));
 
 type Variant = "rate-limit" | "billing";
 
@@ -57,19 +63,13 @@ async function run(
   stdin: string,
   cwd: string,
 ): Promise<{ code: number; stdout: string }> {
-  const child = new Deno.Command("claude", {
+  const output = await commandOutput("claude", {
     args,
     env,
     clearEnv: true,
     cwd,
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "null",
-  }).spawn();
-  const writer = child.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(stdin));
-  await writer.close();
-  const output = await child.output();
+    input: stdin,
+  });
   return {
     code: output.code,
     stdout: new TextDecoder().decode(output.stdout),
@@ -77,8 +77,8 @@ async function run(
 }
 
 async function record(variant: Variant): Promise<void> {
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1", port: 0 },
     async (request) => {
       const url = new URL(request.url);
       if (request.method === "POST" && url.pathname === "/v1/messages") {
@@ -91,17 +91,14 @@ async function record(variant: Variant): Promise<void> {
       });
     },
   );
-  const scratch = await Deno.makeTempDir({ prefix: "bakery-claude-quota-" });
+  const scratch = await mkdtemp(join(tmpdir(), "bakery-claude-quota-"));
   try {
     const home = join(scratch, "home");
     const config = join(scratch, "config");
     const work = join(scratch, "work");
-    for (const dir of [home, config, work]) await Deno.mkdir(dir);
+    for (const dir of [home, config, work]) await mkdir(dir);
     const version = new TextDecoder().decode(
-      (await new Deno.Command("claude", {
-        args: ["--version"],
-        stdout: "piped",
-      }).output()).stdout,
+      (await commandOutput("claude", { args: ["--version"] })).stdout,
     ).trim();
     const result = await run(
       [
@@ -114,10 +111,10 @@ async function record(variant: Variant): Promise<void> {
         "Read",
       ],
       {
-        PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
         HOME: home,
         CLAUDE_CONFIG_DIR: config,
-        ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.addr.port}`,
+        ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.port}`,
         ANTHROPIC_API_KEY: SYNTHETIC_KEY,
         CLAUDE_CODE_MAX_RETRIES: "1",
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
@@ -129,8 +126,8 @@ async function record(variant: Variant): Promise<void> {
       throw new Error("RECORDING_CONTAINS_SYNTHETIC_KEY");
     }
     const base = join(here, `quota-${variant}`);
-    await Deno.writeTextFile(`${base}.jsonl`, result.stdout);
-    await Deno.writeTextFile(
+    await writeFile(`${base}.jsonl`, result.stdout);
+    await writeFile(
       `${base}.meta.json`,
       JSON.stringify(
         {
@@ -153,7 +150,7 @@ async function record(variant: Variant): Promise<void> {
     );
   } finally {
     await server.shutdown();
-    await Deno.remove(scratch, { recursive: true });
+    await rm(scratch, { recursive: true });
   }
 }
 
