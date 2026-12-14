@@ -463,7 +463,7 @@ test("ordinary backend e2e launches the preset full stack in a delegated cgroup"
     "tests/e2e/fixed-coding-preset-execution_test.ts",
     "utf8",
   );
-  assert(wrapper.includes('new Deno.Command("systemd-run"'));
+  assert(wrapper.includes('runBounded("systemd-run", ['));
   assert(wrapper.includes('"--property=Delegate=yes"'));
   assert(wrapper.includes("`--setenv=DOCKER_HOST=${dockerHost}`"));
   assert(
