@@ -1698,34 +1698,6 @@ a.bakery-application-rail__link:hover {
   }
 }
 
-/* Paper's `heading(title, description)` helper — the title/description pair
-   that opens every authentication and account screen (auth.css:9
-   `.form-heading`). Owned by `AuthHeading`. */
-.ui-auth-heading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2); /* auth.css:9 .form-heading */
-}
-.ui-auth-heading .ui-heading--page {
-  text-wrap: balance; /* auth.css:8 h1 */
-}
-.ui-auth-heading__description {
-  max-inline-size: var(
-    --layout-measure-prose
-  ); /* auth.css:8 p{max-width:68ch} */
-  color: var(--ink-secondary);
-  font: var(--type-auth-lead); /* auth.css:9 .form-heading p 16px/1.5 */
-  margin: var(--space-0);
-  overflow-wrap: anywhere;
-}
-@media (min-width: 744px) {
-  .ui-auth-heading .ui-heading--page {
-    /* auth.css:8 h1 28/36; auth.css:13 keeps 24/32 on phone, which already
-       equals --type-heading-page. */
-    font: var(--type-heading-auth);
-  }
-}
-
 /* Paper's settings pages (auth.css:10 `.settings-content`, auth.css:13 on
    phone). The artboard's 40px page padding (24px/16px on phone) is the app
    shell's `<main>` gutter, so the column only carries the measure, the gaps,
@@ -1972,15 +1944,6 @@ a.bakery-application-rail__link:hover {
    title over a 14px muted subtitle, the form column capped at 720px, and
    content-sized buttons. The page padding is the shell's. The column itself is
    the one settings width (760px) like every other settings page. */
-/* One page-title style on every settings page: the 24/32 page heading over a
-   14px muted description, whatever the page's variant. The authentication
-   screens keep the larger 28/36 heading. */
-.ui-settings-content > .ui-auth-heading .ui-heading--page {
-  font: var(--text-heading);
-}
-.ui-settings-content > .ui-auth-heading .ui-auth-heading__description {
-  font: var(--text-body);
-}
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
   form {
   max-inline-size: var(--layout-content);
@@ -2178,9 +2141,6 @@ a.bakery-application-rail__link:hover {
 .ui-settings-content[data-variant="preferences"] {
   gap: var(--space-0);
   margin-inline-start: -1px;
-}
-.ui-settings-content[data-variant="preferences"] > .ui-auth-heading {
-  padding-block-end: var(--space-6);
 }
 .ui-settings-content[data-variant="preferences"] .ui-settings-section {
   display: flex;

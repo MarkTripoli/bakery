@@ -160,7 +160,7 @@ export function ProtectedRouteError({ error, reset }: ErrorComponentProps) {
     : <FactorRequiredNotice />;
 }
 
-type SessionRefusal = "forbidden" | "signedOut" | "factorRequired";
+export type SessionRefusal = "forbidden" | "signedOut" | "factorRequired";
 
 const ENTRY_REFUSAL = {
   forbidden: {
@@ -180,7 +180,9 @@ const ENTRY_REFUSAL = {
   },
 } as const;
 
-function EntryRefusal({ refusal }: { readonly refusal: SessionRefusal }) {
+export function EntryRefusal(
+  { refusal }: { readonly refusal: SessionRefusal },
+) {
   const { translate } = useI18n();
   const navigate = useNavigate();
   const workPath = useWorkPath();

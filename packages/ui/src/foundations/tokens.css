@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 0874609c956850b3395875242c043a2be1da75eae44affcfeb34ce20a0f78764. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest bcf66018028a7d9919a36452fdf268c564f4d6ab400ac5ca8a719ebff13bdf80. */
 :root {
   --border-default: 1px;
   --border-emphasis: 2px;
@@ -89,12 +89,6 @@
   --size-field: 34px;
   --size-icon-button: 30px;
   --size-logo: 24px;
-  --size-logo-auth-desktop-block: 127.96px;
-  --size-logo-auth-desktop-inline: 320px;
-  --size-logo-auth-phone-block: 71.96875px;
-  --size-logo-auth-phone-inline: 180px;
-  --size-logo-auth-tablet-block: 103.96875px;
-  --size-logo-auth-tablet-inline: 260px;
   --size-logo-wordmark-block: 32px;
   --size-logo-wordmark-inline: 120px;
   --size-queue-row: 52px;

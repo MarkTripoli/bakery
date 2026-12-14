@@ -54,6 +54,8 @@ const CARD_STATES = [
   ["auth-card-reauth-wrong-password", "reauth-invalid"],
   ["auth-card-reauth-no-access", "reauth-forbidden"],
   ["auth-card-reauth-conflict", "reauth-conflict"],
+  ["auth-card-session-signed-out", "refusal-auth-required"],
+  ["auth-card-session-second-step", "refusal-factor-required"],
   ["auth-card-setup-loading", "setup-loading"],
   ["auth-card-setup", "setup-default"],
   ["auth-card-setup-ready", "setup-ready"],

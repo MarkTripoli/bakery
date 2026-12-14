@@ -1,5 +1,5 @@
 {
-  "revision": "d7f3bbf0bd4dd06a9cf9be454cf93942f1d80f6701c82d84896f32349ece568c",
+  "revision": "3df1b16b53d8ed1ad8b35a2c3ed47a689e5202ee53edec953c719f1286a4b231",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -11207,130 +11207,6 @@
       }
     },
     {
-      "id": "ui.authHeading",
-      "name": "AuthHeading",
-      "description": "Opens an authentication or account screen with its focusable title and one supporting sentence.",
-      "level": "molecule",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Molecules/AuthHeading",
-      "usage": {
-        "whenToUse": "Introduce an authentication or account screen (Paper auth.css:9 .form-heading).",
-        "whenNotToUse": "Use Heading alone inside a section; never render a second page title on one screen.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy"
-        ],
-        "alternatives": [
-          {
-            "when": "The heading sits inside a section",
-            "use": "ui.heading"
-          }
-        ],
-        "replacesElements": [],
-        "allowedLevels": [
-          "molecule",
-          "organism",
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "paper": [
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "V-0",
-          "frameId": "HJD-0",
-          "name": "001 · Sign in · Default · Desktop · Light",
-          "variant": "desktop light"
-        }
-      ],
-      "a11y": {
-        "accessibleName": "content",
-        "keyboard": []
-      },
-      "tokens": [
-        "--color-fg-muted",
-        "--space-0",
-        "--space-2",
-        "--type-auth-lead",
-        "--type-heading-auth"
-      ],
-      "variants": [
-        "default"
-      ],
-      "states": [
-        "default"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the documented AuthHeading variants and observable states across required contexts.",
-          "variants": [
-            "default"
-          ],
-          "states": [
-            "default"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.auth"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:ui.authHeading.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:ui.authHeading.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:ui.authHeading.contract.desktop-light-fine"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      }
-    },
-    {
       "id": "ui.descriptionItem",
       "name": "DescriptionItem",
       "description": "A labelled row: leading glyph or initial, stacked title and description, trailing action.",
@@ -12782,7 +12658,7 @@
       "storyTitle": "Bakery/Templates/SettingsSection",
       "usage": {
         "whenToUse": "Name a group of rows on a settings page (Paper auth.css:8 h2 inside .settings-content).",
-        "whenNotToUse": "Use AuthHeading for the page title and SettingsContent for the column itself.",
+        "whenNotToUse": "Use PageHeader for the page title and SettingsContent for the column itself.",
         "ruleIds": [
           "ui.semantic-import",
           "ui.layout-containment",
@@ -12792,7 +12668,7 @@
         "alternatives": [
           {
             "when": "The page title is needed",
-            "use": "ui.authHeading"
+            "use": "ui.pageHeader"
           },
           {
             "when": "The settings column itself is needed",
@@ -15653,7 +15529,7 @@
       "storyTitle": "Bakery/Organisms/PageHeader",
       "usage": {
         "whenToUse": "Use as the first child of AppShell main content on product pages; tabsOnly on sheet where TopBar shows the title.",
-        "whenNotToUse": "Do not use on auth or settings form pages that already render AuthHeading or SettingsContent headings.",
+        "whenNotToUse": "Do not use on the pages before sign-in; the auth card carries its own heading.",
         "ruleIds": [
           "ui.semantic-import",
           "ui.layout-containment",

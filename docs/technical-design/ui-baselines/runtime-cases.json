@@ -732,13 +732,6 @@
       "context": "desktop-light-fine"
     },
     {
-      "id": "ui.authHeading.contract.desktop-light-fine",
-      "catalogId": "ui.authHeading",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-authheading--contract",
-      "context": "desktop-light-fine"
-    },
-    {
       "id": "ui.avatar.contract.desktop-light-fine",
       "catalogId": "ui.avatar",
       "requiredCaseId": "contract",

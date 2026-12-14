@@ -59,6 +59,7 @@ const AUTH_ENTRY_FIXTURE_PREFIXES = [
   "invite-",
   "organizations-",
   "reauth-",
+  "refusal-",
   "consent-",
 ] as const;
 

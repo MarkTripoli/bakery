@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 0874609c956850b3395875242c043a2be1da75eae44affcfeb34ce20a0f78764. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest bcf66018028a7d9919a36452fdf268c564f4d6ab400ac5ca8a719ebff13bdf80. */
 export const semanticTokens = {
   "accent": "--accent",
   "accent.fill": "--accent-fill",
@@ -221,12 +221,6 @@ export const semanticTokens = {
   "size.field": "--size-field",
   "size.icon.button": "--size-icon-button",
   "size.logo": "--size-logo",
-  "size.logo.auth.desktop.block": "--size-logo-auth-desktop-block",
-  "size.logo.auth.desktop.inline": "--size-logo-auth-desktop-inline",
-  "size.logo.auth.phone.block": "--size-logo-auth-phone-block",
-  "size.logo.auth.phone.inline": "--size-logo-auth-phone-inline",
-  "size.logo.auth.tablet.block": "--size-logo-auth-tablet-block",
-  "size.logo.auth.tablet.inline": "--size-logo-auth-tablet-inline",
   "size.logo.wordmark.block": "--size-logo-wordmark-block",
   "size.logo.wordmark.inline": "--size-logo-wordmark-inline",
   "size.queue-row": "--size-queue-row",

@@ -84,6 +84,27 @@
       "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
       "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
       "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.authHeading",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthHeading is deleted: the entry pages use the auth frame heading and the settings pages use PageHeader, so no application renders it (#1426).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.authHeading:contract",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthHeading is deleted: the entry pages use the auth frame heading and the settings pages use PageHeader, so no application renders it (#1426).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.authHeading.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthHeading is deleted: the entry pages use the auth frame heading and the settings pages use PageHeader, so no application renders it (#1426).",
+      "retired": true
     }
   ]
 }

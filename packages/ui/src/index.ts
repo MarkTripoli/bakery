@@ -150,7 +150,6 @@ export * from "./molecules/AppearancePreview.tsx";
 export * from "./molecules/ArtifactDescriptor.tsx";
 export * from "./molecules/ArtifactPreview.tsx";
 export * from "./molecules/AlertDialog.tsx";
-export * from "./molecules/AuthHeading.tsx";
 export * from "./molecules/BackupCodeList.tsx";
 export * from "./molecules/Breadcrumbs.tsx";
 export * from "./molecules/Combobox.tsx";
