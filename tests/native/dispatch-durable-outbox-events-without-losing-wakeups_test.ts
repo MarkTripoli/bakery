@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import process from "node:process";
 import { assertEquals } from "../helpers/assert.ts";
 import { readInngestEventConfig } from "../../packages/config/src/env.ts";
 import { createOutboxDispatcher } from "../../apps/server/src/platform/outbox-dispatcher.ts";
@@ -12,7 +13,7 @@ import {
   openOutboxTestFixture,
 } from "../helpers/outbox-fixture.ts";
 
-const inngestConfig = readInngestEventConfig(Deno.env.toObject());
+const inngestConfig = readInngestEventConfig(process.env);
 
 test("native Inngest recovery replays stable outbox identity", async () => {
   const fixture = await openOutboxTestFixture();

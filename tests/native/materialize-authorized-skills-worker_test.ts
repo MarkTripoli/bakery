@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import { join } from "node:path";
+import { readdirSync } from "node:fs";
+import { chmod, lstat, readFile, rm, writeFile } from "node:fs/promises";
+import process from "node:process";
+import { makeTempDir } from "../helpers/temp.ts";
+import {
+  type HttpServer,
+  serve,
+} from "../../apps/server/src/platform/http-serve.ts";
 import { nodeFixtureArguments } from "../helpers/native-fixture-runtime.ts";
 import { agentVersionDigest } from "../../apps/server/src/modules/agents/postgres.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
@@ -153,24 +161,24 @@ process.stdout.write(JSON.stringify(observation));
 `;
   return {
     action: "quality.check",
-    executable: Deno.execPath(),
+    executable: process.execPath,
     args: nodeFixtureArguments(script),
   };
 }
 
 async function committedTree(stateDir: string): Promise<string> {
   const root = join(stateDir, "skill-materialization-v1");
-  const commits = [...Deno.readDirSync(join(root, "commits"))];
+  const commits = readdirSync(join(root, "commits"));
   assertEquals(commits.length, 1);
   const record = JSON.parse(
-    await Deno.readTextFile(join(root, "commits", commits[0].name)),
+    await readFile(join(root, "commits", commits[0]), "utf8"),
   ) as { keyHash: string; stageId: string };
   return join(root, "objects", record.keyHash, record.stageId, "tree");
 }
 
 test("authenticated pins reach the real supervisor and native cgroup child", async () => {
-  const skillRoot = await Deno.makeTempDir({ prefix: "bakery-279-store-" });
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-279-worker-" });
+  const skillRoot = await makeTempDir({ prefix: "bakery-279-store-" });
+  const stateDir = await makeTempDir({ prefix: "bakery-279-worker-" });
   const realStore = new SkillFileStore(skillRoot);
   let objectReads = 0;
   const store = {
@@ -188,7 +196,7 @@ test("authenticated pins reach the real supervisor and native cgroup child", asy
     skillFileStore: store,
   });
   const allocated = new Set<number>();
-  let server: Deno.HttpServer | undefined;
+  let server: HttpServer | undefined;
   let serverUrl = "";
   let manifestReads = 0;
   let sourceId = "";
@@ -209,13 +217,9 @@ test("authenticated pins reach the real supervisor and native cgroup child", asy
     const port = await bindLoopbackPortWithRetry({
       allocated,
       bind: async (candidate) => {
-        const listening = Promise.withResolvers<void>();
-        server = Deno.serve({
+        server = await serve({
           hostname: "127.0.0.1",
           port: candidate,
-          onListen() {
-            listening.resolve();
-          },
         }, async (request) => {
           const incoming = new URL(request.url);
           const isManifest = /^\/v1\/skill-versions\/[^/]+$/.test(
@@ -242,7 +246,6 @@ test("authenticated pins reach the real supervisor and native cgroup child", asy
           );
           return await fixture.app.fetch(new Request(target, request));
         });
-        await listening.promise;
         serverUrl = `http://127.0.0.1:${candidate}`;
       },
       cleanupOwnedAttempt: async () => {
@@ -847,14 +850,14 @@ test("authenticated pins reach the real supervisor and native cgroup child", asy
     const tree = await committedTree(stateDir);
     const cacheEntry = join(tree, "SKILL.md");
     const cacheExecutable = join(tree, "bin/run.sh");
-    assertEquals(await Deno.readFile(cacheEntry), markdown);
-    assertEquals((await Deno.lstat(cacheEntry)).mode! & 0o777, 0o400);
-    assertEquals((await Deno.lstat(cacheExecutable)).mode! & 0o777, 0o500);
-    await Deno.chmod(cacheEntry, 0o600);
-    const corrupted = await Deno.readFile(cacheEntry);
+    assertEquals(new Uint8Array(await readFile(cacheEntry)), markdown);
+    assertEquals((await lstat(cacheEntry)).mode! & 0o777, 0o400);
+    assertEquals((await lstat(cacheExecutable)).mode! & 0o777, 0o500);
+    await chmod(cacheEntry, 0o600);
+    const corrupted = await readFile(cacheEntry);
     corrupted[0] ^= 0xff;
-    await Deno.writeFile(cacheEntry, corrupted);
-    await Deno.chmod(cacheEntry, 0o400);
+    await writeFile(cacheEntry, corrupted);
+    await chmod(cacheEntry, 0o400);
     const corruptJob = await admitRun(corruptRun.runId);
     await waitForTerminal(fixture, corruptJob.jobId);
     await expectExactClaim(corruptJob.jobId);
@@ -918,7 +921,7 @@ test("authenticated pins reach the real supervisor and native cgroup child", asy
     await server?.shutdown().catch(() => undefined);
     await closeWorkerFixture(fixture).catch(() => undefined);
     await cgroup.release().catch(() => undefined);
-    await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
-    await Deno.remove(skillRoot, { recursive: true }).catch(() => undefined);
+    await rm(stateDir, { recursive: true }).catch(() => undefined);
+    await rm(skillRoot, { recursive: true }).catch(() => undefined);
   }
 });

@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import process from "node:process";
 import type { Dirent } from "node:fs";
 import { tmpdir } from "node:os";
 import {
@@ -63,7 +64,7 @@ async function withParentSecrets(
   const secrets: ParentSecret[] = [];
   try {
     for (const name of PARENT_ENV) {
-      previous.set(name, Deno.env.get(name));
+      previous.set(name, process.env[name]);
       const bytes = `PARENT_SENTINEL_${name}_${crypto.randomUUID()}`;
       let value = bytes;
       if (DIRECTORY_ENV.has(name)) {
@@ -72,14 +73,14 @@ async function withParentSecrets(
         await writeFile(join(value, "auth.json"), bytes);
         await writeFile(join(value, ".credentials.json"), bytes);
       }
-      Deno.env.set(name, value);
+      process.env[name] = value;
       secrets.push({ name, value, bytes });
     }
     await body(secrets);
   } finally {
     for (const [name, value] of previous) {
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
     await rm(root, { recursive: true }).catch(() => undefined);
   }
@@ -174,7 +175,7 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
           const variables = parseEnv(dump);
           for (const name of SHELL_NOISE) variables.delete(name);
           const expected = new Set(["PATH", "DENO_DIR", "HOME"]);
-          if (Deno.env.get("TMPDIR") !== undefined) expected.add("TMPDIR");
+          if (process.env["TMPDIR"] !== undefined) expected.add("TMPDIR");
           expected.add(adapter.stateEnv);
           assertEquals([...variables.keys()].sort(), [...expected].sort());
           const home = variables.get("HOME")!;
@@ -183,7 +184,7 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
             `${home} is not under the worker state dir`,
           );
           assert(
-            home !== Deno.env.get("HOME"),
+            home !== process.env["HOME"],
             "child inherited parent HOME",
           );
           const inherited = secrets.filter((secret) =>
@@ -324,7 +325,7 @@ const HOME_AUTH_FILES = [
 for (const adapter of CONFORMANCE_ADAPTERS) {
   test(`[${adapter.name}] HOME is the attempt's isolated home and exposes no operator credential`, async () => {
     const home = await mkdtemp(join(tmpdir(), "bakery-isolation-home-"));
-    const previous = Deno.env.get("HOME");
+    const previous = process.env["HOME"];
     const decoys: string[] = [];
     try {
       for (const [path, owner] of HOME_AUTH_FILES) {
@@ -333,7 +334,7 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
         await mkdir(join(home, path, ".."), { recursive: true });
         await writeFile(join(home, path), bytes);
       }
-      Deno.env.set("HOME", home);
+      process.env["HOME"] = home;
       await withConformanceRun(
         adapter,
         "isolation-probe",
@@ -368,8 +369,8 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
         },
       );
     } finally {
-      if (previous === undefined) Deno.env.delete("HOME");
-      else Deno.env.set("HOME", previous);
+      if (previous === undefined) delete process.env["HOME"];
+      else process.env["HOME"] = previous;
       await rm(home, { recursive: true }).catch(() => undefined);
     }
   });

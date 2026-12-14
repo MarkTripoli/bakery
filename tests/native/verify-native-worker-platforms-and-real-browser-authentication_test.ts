@@ -1,7 +1,15 @@
 import { test } from "node:test";
 import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdtemp,
+  readFile,
+  readlink,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { serve } from "../../apps/server/src/platform/http-serve.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Buffer } from "node:buffer";
@@ -124,14 +132,8 @@ function signedManifest(
 }
 
 /** A loopback release origin; `cut` releases answer with half the bytes. */
-function releaseOrigin(cut: ReadonlySet<string>) {
-  const abort = new AbortController();
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    signal: abort.signal,
-    onListen: () => undefined,
-  }, (request) => {
+async function releaseOrigin(cut: ReadonlySet<string>) {
+  const server = await serve({ hostname: "127.0.0.1", port: 0 }, (request) => {
     const path = new URL(request.url).pathname;
     const release = /^\/releases\/([^/]+)\//.exec(path)?.[1] ?? "";
     const binary = workerScript(release);
@@ -146,11 +148,8 @@ function releaseOrigin(cut: ReadonlySet<string>) {
     return new Response(binary);
   });
   return {
-    origin: `http://127.0.0.1:${(server.addr as Deno.NetAddr).port}`,
-    close: async () => {
-      abort.abort();
-      await server.finished.catch(() => undefined);
-    },
+    origin: `http://127.0.0.1:${server.port}`,
+    close: () => server.shutdown(),
   };
 }
 
@@ -267,9 +266,9 @@ test("the rendered systemd unit runs a verified, paired worker and recovers from
   must("docker", ["build", "--quiet", "-t", IMAGE, "-"], DOCKERFILE);
   const hostRoot = await mkdtemp(join(tmpdir(), "bakery-native-52-"));
   await chmod(hostRoot, 0o700);
-  const releases = releaseOrigin(new Set(["1.0.2"]));
-  const bakery = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => undefined },
+  const releases = await releaseOrigin(new Set(["1.0.2"]));
+  const bakery = await serve(
+    { hostname: "127.0.0.1", port: 0 },
     () => Response.json(PREVIEW),
   );
   const spec: ServiceSpec = {
@@ -316,7 +315,7 @@ test("the rendered systemd unit runs a verified, paired worker and recovers from
         try {
           const paired = await pairInstallation({
             root: hostRoot,
-            serverUrl: `http://localhost:${(bakery.addr as Deno.NetAddr).port}`,
+            serverUrl: `http://localhost:${bakery.port}`,
             readToken: async () => (await readFile(codeFile, "utf8")).trim(),
             confirm: () => Promise.resolve(true),
             fetch: (input, init) =>
@@ -507,7 +506,7 @@ test("the rendered systemd unit runs a verified, paired worker and recovers from
         }
         assertMatch(code, /^ARTIFACT_(DOWNLOAD_INTERRUPTED|SIZE_MISMATCH)$/);
         assertEquals(
-          await Deno.readLink(join(hostRoot, "current")),
+          await readlink(join(hostRoot, "current")),
           `releases/1.0.1-${TARGET}`,
         );
         ship(hostRoot);

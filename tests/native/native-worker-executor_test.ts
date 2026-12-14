@@ -1,6 +1,23 @@
 import process from "node:process";
 import { test } from "node:test";
 import { dirname, join } from "node:path";
+import {
+  chmod,
+  copyFile,
+  type FileHandle,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  readlink,
+  rm,
+  rmdir,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { createServer, type Server } from "node:net";
+import { makeTempDir } from "../helpers/temp.ts";
 import { NativeOutputCapture } from "../../apps/worker/src/native-output.ts";
 import {
   EventSpool,
@@ -34,7 +51,7 @@ import type {
   NativeOutputSink,
 } from "../../apps/worker/src/native-output.ts";
 
-const cgroupRoot = Deno.env.get("BAKERY_TEST_CGROUP_ROOT")?.trim();
+const cgroupRoot = process.env.BAKERY_TEST_CGROUP_ROOT?.trim();
 
 function nativeTest(
   name: string,
@@ -83,7 +100,7 @@ async function waitForFile(path: string): Promise<void> {
   const deadline = Date.now() + CHILD_START_LIMIT_MS;
   while (Date.now() < deadline) {
     try {
-      await Deno.stat(path);
+      await stat(path);
       return;
     } catch {
       await wait(10);
@@ -94,7 +111,7 @@ async function waitForFile(path: string): Promise<void> {
 
 async function processExists(pid: number): Promise<boolean> {
   try {
-    await Deno.stat(`/proc/${pid}`);
+    await stat(`/proc/${pid}`);
     return true;
   } catch {
     return false;
@@ -102,7 +119,7 @@ async function processExists(pid: number): Promise<boolean> {
 }
 async function pathExists(path: string): Promise<boolean> {
   try {
-    await Deno.stat(path);
+    await stat(path);
     return true;
   } catch {
     return false;
@@ -110,9 +127,9 @@ async function pathExists(path: string): Promise<boolean> {
 }
 async function readProcFdTargets(): Promise<string[]> {
   const targets: string[] = [];
-  for await (const entry of Deno.readDir("/proc/self/fd")) {
+  for (const entry of await readdir("/proc/self/fd", { withFileTypes: true })) {
     try {
-      targets.push(await Deno.readLink(`/proc/self/fd/${entry.name}`));
+      targets.push(await readlink(`/proc/self/fd/${entry.name}`));
     } catch {
       // Descriptors can close while the directory is being inspected.
     }
@@ -130,27 +147,27 @@ function descriptorInspectionAction(
   const canaryName = JSON.stringify(PARENT_ENV_CANARY);
   const descriptorScript = [
     "const descriptorTargets = [];",
-    'for await (const entry of Deno.readDir("/proc/self/fd")) {',
+    'for (const entry of await fs.promises.readdir("/proc/self/fd", { withFileTypes: true })) {',
     "  try {",
-    "    descriptorTargets.push(await Deno.readLink(`/proc/self/fd/${entry.name}`));",
+    "    descriptorTargets.push(await fs.promises.readlink(`/proc/self/fd/${entry.name}`));",
     "  } catch {",
     "    // Descriptors can close while the directory is being inspected.",
     "  }",
     "}",
     "const ancestorDescriptorTargets = [];",
-    "let ancestorPid = Deno.ppid;",
+    "let ancestorPid = process.ppid;",
     "for (let depth = 0; depth < 8 && ancestorPid > 1; depth++) {",
     "  try {",
-    "    for await (const entry of Deno.readDir(`/proc/${ancestorPid}/fd`)) {",
+    "    for (const entry of await fs.promises.readdir(`/proc/${ancestorPid}/fd`, { withFileTypes: true })) {",
     "      try {",
     "        ancestorDescriptorTargets.push(",
-    "          await Deno.readLink(`/proc/${ancestorPid}/fd/${entry.name}`),",
+    "          await fs.promises.readlink(`/proc/${ancestorPid}/fd/${entry.name}`),",
     "        );",
     "      } catch {",
     "        // Descriptors can close while the directory is being inspected.",
     "      }",
     "    }",
-    "    const status = await Deno.readTextFile(`/proc/${ancestorPid}/status`);",
+    "    const status = await fs.promises.readFile(`/proc/${ancestorPid}/status`, 'utf8');",
     "    const match = /^PPid:\\s*(\\d+)$/m.exec(status);",
     "    if (!match) break;",
     "    const nextPid = Number(match[1]);",
@@ -164,10 +181,10 @@ function descriptorInspectionAction(
   const descendantScript = [
     descriptorScript,
     "const input = new Uint8Array(1);",
-    "const stdinRead = await Deno.stdin.read(input);",
-    `await Deno.writeTextFile(${marker}, JSON.stringify({`,
-    "  pid: Deno.pid,",
-    `  envCanary: Deno.env.get(${canaryName}) ?? null,`,
+    "const stdinRead = await new Promise((resolve) => fs.read(0, input, 0, input.length, null, (error, count) => resolve(error || count === 0 ? null : count)));",
+    `await fs.promises.writeFile(${marker}, JSON.stringify({`,
+    "  pid: process.pid,",
+    `  envCanary: process.env[${canaryName}] ?? null,`,
     '  stdin: stdinRead === null ? "eof" : "data",',
     "  descriptorTargets,",
     "  ancestorDescriptorTargets,",
@@ -176,31 +193,31 @@ function descriptorInspectionAction(
   const script = [
     descriptorScript,
     "const input = new Uint8Array(1);",
-    "const stdinRead = await Deno.stdin.read(input);",
+    "const stdinRead = await new Promise((resolve) => fs.read(0, input, 0, input.length, null, (error, count) => resolve(error || count === 0 ? null : count)));",
     `const detached = childProcess.spawn(process.execPath, ["-e", scriptOf(${
       JSON.stringify(descendantScript)
     })], { detached: true, stdio: "ignore" });`,
     'const detachedClosed = new Promise((resolve) => detached.once("close", resolve));',
     "let descendantObserved = false;",
     "for (let attempt = 0; attempt < 100; attempt++) {",
-    `  try { await Deno.stat(${marker}); descendantObserved = true; break; } catch {`,
+    `  try { await fs.promises.stat(${marker}); descendantObserved = true; break; } catch {`,
     "    const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 10); await promise;",
     "  }",
     "}",
     "await detachedClosed;",
-    `const descendantObservation = JSON.parse(await Deno.readTextFile(${marker}));`,
-    "await Deno.stdout.write(new TextEncoder().encode(JSON.stringify({",
-    "  pid: Deno.pid,",
-    `  envCanary: Deno.env.get(${canaryName}) ?? null,`,
+    `const descendantObservation = JSON.parse(await fs.promises.readFile(${marker}, "utf8"));`,
+    "await new Promise((resolve) => process.stdout.write(JSON.stringify({",
+    "  pid: process.pid,",
+    `  envCanary: process.env[${canaryName}] ?? null,`,
     '  stdin: stdinRead === null ? "eof" : "data",',
     "  descriptorTargets,",
     "  ancestorDescriptorTargets,",
     "  descendantObservation,",
-    "})));",
+    "}), resolve));",
   ].join("\n");
   return {
     action: "harness.implement",
-    executable: Deno.execPath(),
+    executable: process.execPath,
     args: nodeFixtureArguments(script),
   };
 }
@@ -208,7 +225,7 @@ function descriptorInspectionAction(
 async function recoverCrashWindow(
   crashWindow: "after-create" | "after-remove",
 ): Promise<void> {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: `bakery-native-${crashWindow}-`,
   });
   const markerPath = `${directory}/window.json`;
@@ -226,13 +243,15 @@ async function recoverCrashWindow(
     await waitForFile(markerPath);
     const sidecarDirectory = `${directory}/native-executions`;
     const sidecars = [];
-    for await (const entry of Deno.readDir(sidecarDirectory)) {
+    for (
+      const entry of await readdir(sidecarDirectory, { withFileTypes: true })
+    ) {
       if (entry.name.endsWith("-boundary.json")) sidecars.push(entry.name);
     }
     assertEquals(sidecars.length, 1);
     const sidecarPath = `${sidecarDirectory}/${sidecars[0]}`;
     const identity = JSON.parse(
-      await Deno.readTextFile(sidecarPath),
+      await readFile(sidecarPath, "utf8"),
     ) as { phase: string; cgroupPath: string };
     assertEquals(
       identity.phase,
@@ -252,14 +271,16 @@ async function recoverCrashWindow(
     }).initialize!();
     assertEquals(await pathExists(identity.cgroupPath), false);
     const remaining = [];
-    for await (const entry of Deno.readDir(sidecarDirectory)) {
+    for (
+      const entry of await readdir(sidecarDirectory, { withFileTypes: true })
+    ) {
       remaining.push(entry.name);
     }
     assertEquals(remaining, []);
   } finally {
     worker.kill("SIGKILL");
     await worker.status.catch(() => undefined);
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -267,15 +288,15 @@ function detachedDescendantAction(): NativeActionDefinition {
   const descendantScript = JSON.stringify("setInterval(() => {}, 1000);");
   const script = [
     `const detached = childProcess.spawn(process.execPath, ["-e", scriptOf(${descendantScript})], { detached: true, stdio: "ignore" });`,
-    "await Deno.stdout.write(new TextEncoder().encode(JSON.stringify({",
-    "  parent: Deno.pid,",
+    "await new Promise((resolve) => process.stdout.write(JSON.stringify({",
+    "  parent: process.pid,",
     "  detached: detached.pid,",
-    "})));",
+    "}), resolve));",
     "await new Promise(() => {});",
   ].join("\n");
   return {
     action: "harness.implement",
-    executable: Deno.execPath(),
+    executable: process.execPath,
     args: nodeFixtureArguments(script),
   };
 }
@@ -289,7 +310,7 @@ test("native executor keeps deterministic behavior without a boundary", async ()
 });
 
 test("native executor fails closed without delegated cgroup v2", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-native-unavailable-",
   });
   try {
@@ -303,21 +324,21 @@ test("native executor fails closed without delegated cgroup v2", async () => {
       "NATIVE_CGROUP_UNAVAILABLE",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 });
 
 nativeTest(
   "native runtime closure rejects a supervisor secret root under a runtime mount",
   async () => {
-    const stateDir = await Deno.makeTempDir({
+    const stateDir = await makeTempDir({
       prefix: "bakery-native-runtime-secret-",
     });
     try {
       const executor = createNativeExecutor({
         cgroupRoot: cgroupRoot!,
         stateDir,
-        supervisorSecretPaths: [dirname(Deno.execPath())],
+        supervisorSecretPaths: [dirname(process.execPath)],
       });
       await assertRejects(
         () => executor.initialize!(),
@@ -325,7 +346,7 @@ nativeTest(
         "NATIVE_SECRET_MOUNT_OVERLAP",
       );
     } finally {
-      await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+      await rm(stateDir, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -333,25 +354,25 @@ nativeTest(
 nativeTest(
   "native runtime mounts do not expose a credential beside the executable",
   async () => {
-    const runtimeRoot = await Deno.makeTempDir({
+    const runtimeRoot = await makeTempDir({
       prefix: "bakery-native-runtime-root-",
     });
-    const stateDir = await Deno.makeTempDir({
+    const stateDir = await makeTempDir({
       prefix: "bakery-native-runtime-state-",
     });
-    const executable = join(runtimeRoot, "deno");
+    const executable = join(runtimeRoot, "node");
     const credential = join(runtimeRoot, "worker-credential");
     try {
-      await Deno.copyFile(Deno.execPath(), executable);
-      await Deno.chmod(executable, 0o700);
-      await Deno.writeTextFile(credential, "credential-not-for-actions\n");
-      await Deno.chmod(credential, 0o600);
+      await copyFile(process.execPath, executable);
+      await chmod(executable, 0o700);
+      await writeFile(credential, "credential-not-for-actions\n");
+      await chmod(credential, 0o600);
       const script = [
         `let visible = false;`,
-        `try { await Deno.stat(${
+        `try { await fs.promises.stat(${
           JSON.stringify(credential)
         }); visible = true; } catch {}`,
-        `await Deno.stdout.write(new TextEncoder().encode(visible ? "visible" : "absent"));`,
+        `await new Promise((resolve) => process.stdout.write(visible ? "visible" : "absent", resolve));`,
       ].join("\n");
       const observed: Uint8Array[] = [];
       const executor = createNativeExecutor({
@@ -390,10 +411,8 @@ nativeTest(
       }
       assertEquals(new TextDecoder().decode(bytes), "absent");
     } finally {
-      await Deno.remove(runtimeRoot, { recursive: true }).catch(() =>
-        undefined
-      );
-      await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+      await rm(runtimeRoot, { recursive: true }).catch(() => undefined);
+      await rm(stateDir, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -401,7 +420,7 @@ nativeTest(
 nativeTest(
   "native wrapper forwards both inner process pipes to the capture sink",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-output-",
     });
     const observed: Record<NativeOutputChannel, Uint8Array[]> = {
@@ -419,15 +438,15 @@ nativeTest(
     };
     try {
       const script = [
-        'await Deno.stdout.write(new TextEncoder().encode("inner-out\\n"));',
-        'await Deno.stderr.write(new TextEncoder().encode("inner-err\\n"));',
+        'await new Promise((resolve) => process.stdout.write("inner-out\\n", resolve));',
+        'await new Promise((resolve) => process.stderr.write("inner-err\\n", resolve));',
       ].join("\n");
       const executor = createNativeExecutor({
         cgroupRoot: cgroupRoot!,
         stateDir: directory,
         actions: [{
           action: "harness.implement",
-          executable: Deno.execPath(),
+          executable: process.execPath,
           args: nodeFixtureArguments(script),
         }],
         terminationGraceMs: 600,
@@ -452,38 +471,39 @@ nativeTest(
       assertEquals(decode(observed.stdout), "inner-out\n");
       assertEquals(decode(observed.stderr), "inner-err\n");
     } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
 nativeTest(
   "native action isolates parent env, stdin, files, sockets, and pipes",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-descriptor-isolation-",
     });
     const markerPath = `${directory}/descendant.json`;
     const parentFilePath = `${directory}/parent-control.txt`;
     const parentFileCanary = `parent-open-file-${crypto.randomUUID()}`;
     const parentEnvCanary = `parent-env-${crypto.randomUUID()}`;
-    const previousCanary = Deno.env.get(PARENT_ENV_CANARY);
-    let parentFile: Deno.FsFile | undefined;
+    const previousCanary = process.env[PARENT_ENV_CANARY];
+    let parentFile: FileHandle | undefined;
     let controlProcess: SpawnedChild | undefined;
-    let listener: Deno.Listener | undefined;
+    let listener: Server | undefined;
     try {
-      Deno.env.set(PARENT_ENV_CANARY, parentEnvCanary);
-      await Deno.writeTextFile(parentFilePath, parentFileCanary);
+      process.env[PARENT_ENV_CANARY] = parentEnvCanary;
+      await writeFile(parentFilePath, parentFileCanary);
       const before = await readProcFdTargets();
-      parentFile = await Deno.open(parentFilePath, { read: true });
+      parentFile = await open(parentFilePath, "r");
       controlProcess = spawnChild(
         process.execPath,
         ["-e", "setInterval(() => {}, 1000);"],
         { stdin: "pipe", stdout: "ignore", stderr: "ignore" },
       );
-      listener = Deno.listen({
-        transport: "tcp",
-        hostname: "127.0.0.1",
-        port: 0,
+      const listening = createServer();
+      listener = listening;
+      await new Promise<void>((resolve, reject) => {
+        listening.once("error", reject);
+        listening.listen(0, "127.0.0.1", resolve);
       });
       const after = await readProcFdTargets();
       const baselineCounts = new Map<string, number>();
@@ -566,7 +586,7 @@ nativeTest(
         };
       };
       const descendantObservation = actionObservation.descendantObservation;
-      assertEquals(actionObservation.pid !== Deno.pid, true);
+      assertEquals(actionObservation.pid !== process.pid, true);
       assertEquals(descendantObservation.pid !== actionObservation.pid, true);
       assertEquals(actionObservation.envCanary, null);
       assertEquals(descendantObservation.envCanary, null);
@@ -600,18 +620,18 @@ nativeTest(
         "NATIVE_PROCFS_PARENT_DESCRIPTOR_VISIBLE",
       );
     } finally {
-      parentFile?.close();
+      await parentFile?.close();
       listener?.close();
       if (controlProcess) {
         controlProcess.kill("SIGKILL");
         await controlProcess.status.catch(() => undefined);
       }
       if (previousCanary === undefined) {
-        Deno.env.delete(PARENT_ENV_CANARY);
+        delete process.env[PARENT_ENV_CANARY];
       } else {
-        Deno.env.set(PARENT_ENV_CANARY, previousCanary);
+        process.env[PARENT_ENV_CANARY] = previousCanary;
       }
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -619,7 +639,7 @@ nativeTest(
 nativeTest(
   "native action reads and runs an authorized prepared skill root",
   async () => {
-    const stateDir = await Deno.makeTempDir({
+    const stateDir = await makeTempDir({
       prefix: "bakery-native-authorized-root-",
     });
     try {
@@ -656,24 +676,24 @@ nativeTest(
       const copyRoot = join(attemptRoot, copyId);
       const rootPath = join(copyRoot, "tree");
       const binPath = join(rootPath, "bin");
-      await Deno.mkdir(binPath, { recursive: true, mode: 0o700 });
-      await Deno.chmod(cacheRoot, 0o700);
-      await Deno.chmod(rootPath, 0o700);
-      await Deno.chmod(binPath, 0o700);
-      await Deno.writeTextFile(
+      await mkdir(binPath, { recursive: true, mode: 0o700 });
+      await chmod(cacheRoot, 0o700);
+      await chmod(rootPath, 0o700);
+      await chmod(binPath, 0o700);
+      await writeFile(
         join(rootPath, "SKILL.md"),
         "authorized skill read proof\n",
       );
-      await Deno.chmod(join(rootPath, "SKILL.md"), 0o600);
-      await Deno.writeTextFile(
+      await chmod(join(rootPath, "SKILL.md"), 0o600);
+      await writeFile(
         join(binPath, "run.sh"),
         '#!/bin/sh\nprintf "authorized-skill-run\\n"\n',
       );
-      await Deno.chmod(join(binPath, "run.sh"), 0o700);
-      const cacheInfo = await Deno.lstat(cacheRoot);
-      const uid = Deno.uid();
+      await chmod(join(binPath, "run.sh"), 0o700);
+      const cacheInfo = await lstat(cacheRoot);
+      const uid = process.getuid?.() ?? null;
       assert(uid !== null);
-      await Deno.writeTextFile(
+      await writeFile(
         join(copyRoot, "owner.json"),
         JSON.stringify({
           ...owner,
@@ -686,20 +706,20 @@ nativeTest(
           digest: assignment.skillRefs[0].digest,
         }),
       );
-      await Deno.chmod(join(copyRoot, "owner.json"), 0o600);
+      await chmod(join(copyRoot, "owner.json"), 0o600);
       const script = [
-        `const roots = JSON.parse(Deno.env.get(${
+        `const roots = JSON.parse(process.env[${
           JSON.stringify(NATIVE_SKILL_ROOTS_ENV)
-        }) ?? "[]");`,
+        }] ?? "[]");`,
         'if (roots.length !== 1) throw new Error("AUTHORIZED_ROOT_COUNT");',
         "const root = roots[0];",
-        'const entry = await Deno.readTextFile(root + "/SKILL.md");',
+        'const entry = await fs.promises.readFile(root + "/SKILL.md", "utf8");',
         'const run = childProcess.spawnSync(root + "/bin/run.sh", { stdio: ["ignore", "pipe", "pipe"] });',
         'if (run.status !== 0) throw new Error("AUTHORIZED_ROOT_EXECUTION_FAILED");',
-        "await Deno.stdout.write(new TextEncoder().encode(JSON.stringify({",
+        "await new Promise((resolve) => process.stdout.write(JSON.stringify({",
         "  entry,",
         "  run: new TextDecoder().decode(run.stdout),",
-        "})));",
+        "}), resolve));",
       ].join("\n");
       const observed: Uint8Array[] = [];
       const executor = createNativeExecutor({
@@ -707,7 +727,7 @@ nativeTest(
         stateDir,
         actions: [{
           action: "quality.check",
-          executable: Deno.execPath(),
+          executable: process.execPath,
           args: nodeFixtureArguments(script),
         }],
         terminationGraceMs: 600,
@@ -753,7 +773,7 @@ nativeTest(
         run: "authorized-skill-run\n",
       });
     } finally {
-      await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+      await rm(stateDir, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -762,7 +782,7 @@ nativeTest(
   "native inspection runs deno.check.v1 in the sandbox on a host that has deno",
   async () => {
     const installed = await pathExists("/usr/bin/deno");
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-deno-check-",
     });
     try {
@@ -772,12 +792,12 @@ nativeTest(
         stateDir: directory,
         loadInspectionSource: async (_assignment, _signal, scratch) => {
           const sourceDirectory = `${scratch}/source`;
-          await Deno.mkdir(sourceDirectory, { recursive: true });
-          await Deno.writeTextFile(
+          await mkdir(sourceDirectory, { recursive: true });
+          await writeFile(
             `${sourceDirectory}/good.ts`,
             "export const n: number = 1;\n",
           );
-          await Deno.writeTextFile(
+          await writeFile(
             `${sourceDirectory}/bad.ts`,
             'export const n: number = "one";\n',
           );
@@ -797,7 +817,7 @@ nativeTest(
           : [["good", "missing"], ["bad", "missing"]],
       );
     } finally {
-      await Deno.remove(directory, { recursive: true });
+      await rm(directory, { recursive: true });
     }
   },
 );
@@ -805,7 +825,7 @@ nativeTest(
 nativeTest(
   "native inspection source failure is accepted by the result wire contract",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-inspection-failure-",
     });
     try {
@@ -832,7 +852,7 @@ nativeTest(
       assert(result.status === "failed");
       assertEquals(result.fault.code, "INSPECTION_EXECUTION_FAILED");
     } finally {
-      await Deno.remove(directory, { recursive: true });
+      await rm(directory, { recursive: true });
     }
   },
 );
@@ -840,7 +860,7 @@ nativeTest(
 nativeTest(
   "native cgroup cleanup kills detached descendants and preserves unrelated processes",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-cgroup-",
     });
     const unrelated = spawnChild(
@@ -886,7 +906,7 @@ nativeTest(
       assertEquals(cancellation.cleanupStatus, "complete");
       assertEquals(cancellation.terminationStatus, "confirmed");
       assert(
-        (await Deno.readTextFile(`${cgroupRoot}/cgroup.events`)).includes(
+        (await readFile(`${cgroupRoot}/cgroup.events`, "utf8")).includes(
           "populated 0",
         ),
       );
@@ -894,7 +914,7 @@ nativeTest(
     } finally {
       unrelated.kill("SIGKILL");
       await unrelated.status;
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -902,7 +922,7 @@ nativeTest(
 nativeTest(
   "native restart cleanup removes descendants after worker SIGKILL",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-crash-",
     });
     const markerPath = `${directory}/worker.json`;
@@ -920,15 +940,17 @@ nativeTest(
       await waitForFile(markerPath);
       const sidecarDirectory = `${directory}/native-executions`;
       const sidecars = [];
-      for await (const entry of Deno.readDir(sidecarDirectory)) {
+      for (
+        const entry of await readdir(sidecarDirectory, { withFileTypes: true })
+      ) {
         if (entry.name.endsWith("-boundary.json")) sidecars.push(entry.name);
       }
       assertEquals(sidecars.length, 1);
       const identity = JSON.parse(
-        await Deno.readTextFile(`${sidecarDirectory}/${sidecars[0]}`),
+        await readFile(`${sidecarDirectory}/${sidecars[0]}`, "utf8"),
       ) as { cgroupPath: string };
       assert(
-        (await Deno.readTextFile(`${identity.cgroupPath}/cgroup.events`))
+        (await readFile(`${identity.cgroupPath}/cgroup.events`, "utf8"))
           .includes("populated 1"),
       );
       worker.kill("SIGKILL");
@@ -942,7 +964,7 @@ nativeTest(
     } finally {
       worker.kill("SIGKILL");
       await worker.status.catch(() => undefined);
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -960,7 +982,7 @@ nativeTest(
 nativeTest(
   "native startup reclaims owned orphan boundaries and temp sidecars only",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-orphan-",
     });
     const orphanId = crypto.randomUUID();
@@ -972,11 +994,11 @@ nativeTest(
     const tempSidecar =
       `${directory}/native-executions/bakery-native-${orphanId}-boundary.json.tmp-${crypto.randomUUID()}`;
     try {
-      await Deno.mkdir(orphanPath);
-      await Deno.mkdir(probePath);
-      await Deno.mkdir(unrelatedPath);
-      await Deno.mkdir(`${directory}/native-executions`, { recursive: true });
-      await Deno.writeTextFile(tempSidecar, "{}");
+      await mkdir(orphanPath);
+      await mkdir(probePath);
+      await mkdir(unrelatedPath);
+      await mkdir(`${directory}/native-executions`, { recursive: true });
+      await writeFile(tempSidecar, "{}");
       await createNativeExecutor({
         cgroupRoot: cgroupRoot!,
         stateDir: directory,
@@ -988,10 +1010,10 @@ nativeTest(
       assertEquals(await pathExists(tempSidecar), false);
       assertEquals(await pathExists(unrelatedPath), true);
     } finally {
-      await Deno.remove(orphanPath, { recursive: true }).catch(() => undefined);
-      await Deno.remove(probePath, { recursive: true }).catch(() => undefined);
-      await Deno.remove(unrelatedPath).catch(() => undefined);
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(orphanPath, { recursive: true }).catch(() => undefined);
+      await rm(probePath, { recursive: true }).catch(() => undefined);
+      await rmdir(unrelatedPath).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -999,7 +1021,7 @@ nativeTest(
 nativeTest(
   "native recovery completes stale boundaries before a failing sandbox probe",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-stale-probe-",
     });
     const boundaryId = crypto.randomUUID();
@@ -1009,11 +1031,11 @@ nativeTest(
       `${sidecarDirectory}/bakery-native-${boundaryId}-boundary.json`;
     const sourcePath = `${sidecarDirectory}/bakery-native-${boundaryId}-source`;
     try {
-      await Deno.mkdir(cgroupPath);
-      await Deno.mkdir(sidecarDirectory, { recursive: true });
-      await Deno.mkdir(sourcePath);
-      const info = await Deno.lstat(cgroupPath);
-      await Deno.writeTextFile(
+      await mkdir(cgroupPath);
+      await mkdir(sidecarDirectory, { recursive: true });
+      await mkdir(sourcePath);
+      const info = await lstat(cgroupPath);
+      await writeFile(
         sidecarPath,
         JSON.stringify({
           type: "cgroup-v2",
@@ -1051,8 +1073,8 @@ nativeTest(
       assertEquals(await pathExists(sidecarPath), false);
       assertEquals(await pathExists(sourcePath), false);
     } finally {
-      await Deno.remove(cgroupPath, { recursive: true }).catch(() => undefined);
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(cgroupPath, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -1060,7 +1082,7 @@ nativeTest(
 nativeTest(
   "native attach revocation fails closed without releasing a boundary",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-attach-fault-",
     });
     let revoked = false;
@@ -1084,15 +1106,17 @@ nativeTest(
         "NATIVE_CGROUP_BOUNDARY_FAILED",
       );
       const remaining = [];
-      for await (
-        const entry of Deno.readDir(`${directory}/native-executions`)
+      for (
+        const entry of await readdir(`${directory}/native-executions`, {
+          withFileTypes: true,
+        })
       ) {
         remaining.push(entry.name);
       }
       assertEquals(remaining, []);
     } finally {
       revoked = false;
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -1100,7 +1124,7 @@ nativeTest(
 nativeTest(
   "native kill revocation drains durably and recovers on restart",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-kill-fault-",
     });
     let revoked = false;
@@ -1124,16 +1148,16 @@ nativeTest(
         "NATIVE_CGROUP_CLEANUP_FAILED",
       );
       const sidecars = [];
-      for await (
-        const entry of Deno.readDir(`${directory}/native-executions`)
+      for (
+        const entry of await readdir(`${directory}/native-executions`, {
+          withFileTypes: true,
+        })
       ) {
         if (entry.name.endsWith("-boundary.json")) sidecars.push(entry.name);
       }
       assertEquals(sidecars.length, 1);
       const identity = JSON.parse(
-        await Deno.readTextFile(
-          `${directory}/native-executions/${sidecars[0]}`,
-        ),
+        await readFile(`${directory}/native-executions/${sidecars[0]}`, "utf8"),
       ) as { phase: string; cgroupPath: string };
       assertEquals(identity.phase, "terminating");
       assertEquals(await pathExists(identity.cgroupPath), true);
@@ -1146,15 +1170,17 @@ nativeTest(
       }).initialize!();
       assertEquals(await pathExists(identity.cgroupPath), false);
       const remaining = [];
-      for await (
-        const entry of Deno.readDir(`${directory}/native-executions`)
+      for (
+        const entry of await readdir(`${directory}/native-executions`, {
+          withFileTypes: true,
+        })
       ) {
         remaining.push(entry.name);
       }
       assertEquals(remaining, []);
     } finally {
       revoked = false;
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -1162,7 +1188,7 @@ nativeTest(
 nativeTest(
   "native identity fence refuses a replaced boundary before signaling",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-fence-",
     });
     const controller = new AbortController();
@@ -1195,18 +1221,20 @@ nativeTest(
       }
       assert(observed.length > 0);
       const sidecars = [];
-      for await (
-        const entry of Deno.readDir(`${directory}/native-executions`)
+      for (
+        const entry of await readdir(`${directory}/native-executions`, {
+          withFileTypes: true,
+        })
       ) {
         sidecars.push(entry.name);
       }
       assertEquals(sidecars.length, 1);
       const sidecarPath = `${directory}/native-executions/${sidecars[0]}`;
       const identity = JSON.parse(
-        await Deno.readTextFile(sidecarPath),
+        await readFile(sidecarPath, "utf8"),
       ) as Record<string, unknown>;
       identity.cgroupInode = "replaced-boundary";
-      await Deno.writeTextFile(sidecarPath, JSON.stringify(identity));
+      await writeFile(sidecarPath, JSON.stringify(identity));
       const restarted = createNativeExecutor({
         cgroupRoot: cgroupRoot!,
         stateDir: directory,
@@ -1220,9 +1248,7 @@ nativeTest(
       );
       assert(
         (
-          await Deno.readTextFile(
-            `${String(identity.cgroupPath)}/cgroup.events`,
-          )
+          await readFile(`${String(identity.cgroupPath)}/cgroup.events`, "utf8")
         ).includes("populated 1"),
       );
       controller.abort();
@@ -1231,7 +1257,7 @@ nativeTest(
     } finally {
       controller.abort();
       await execution?.catch(() => undefined);
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+      await rm(directory, { recursive: true }).catch(() => undefined);
     }
   },
 );
@@ -1239,7 +1265,7 @@ nativeTest(
 test("a finished native run leaves no cleanup grace timer behind", {
   skip: !cgroupRoot,
 }, async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-native-grace-timer-",
   });
   try {
@@ -1251,9 +1277,9 @@ test("a finished native run leaves no cleanup grace timer behind", {
       probeIntervalMs: 10,
       actions: [{
         action: "harness.implement",
-        executable: Deno.execPath(),
+        executable: process.execPath,
         args: nodeFixtureArguments(
-          "await Deno.stdout.write(new Uint8Array([114]))",
+          "await new Promise((resolve) => process.stdout.write(new Uint8Array([114]), resolve))",
         ),
       }],
     });
@@ -1275,7 +1301,7 @@ test("a finished native run leaves no cleanup grace timer behind", {
     assert(graceTimers.armed() > 0, "the cleanup grace timer was never armed");
     assertEquals(graceTimers.uncleared(), 0);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -1288,7 +1314,7 @@ test("native action definitions reject remote-shaped command values", () => {
         actions: [{
           action: "harness.implement",
           executable: "deno",
-          args: nodeFixtureArguments("Deno.exit(0)"),
+          args: nodeFixtureArguments("process.exit(0)"),
         }],
       }),
     NativeExecutorError,
@@ -1299,7 +1325,7 @@ test("native action definitions reject remote-shaped command values", () => {
 nativeTest(
   "saturated real native capture cannot delay cancellation cleanup or close after lease loss",
   async () => {
-    const directory = await Deno.makeTempDir({
+    const directory = await makeTempDir({
       prefix: "bakery-native-saturated-",
     });
     const controller = new AbortController();
@@ -1360,9 +1386,9 @@ nativeTest(
         probeIntervalMs: 10,
         actions: [{
           action: "harness.implement",
-          executable: Deno.execPath(),
+          executable: process.execPath,
           args: nodeFixtureArguments(
-            'while (true) { await Deno.stdout.write(new TextEncoder().encode("safe native-\\x1b[31msynthetic-secret\\n")); await new Promise(r => setTimeout(r, 2)); }',
+            'while (true) { await new Promise((resolve) => process.stdout.write("safe native-\\x1b[31msynthetic-secret\\n", resolve)); await new Promise(r => setTimeout(r, 2)); }',
           ),
         }],
       });
@@ -1381,7 +1407,7 @@ nativeTest(
       assertEquals(spool.pendingOutputCloses(), []);
       assertEquals(spool.journalState(assignment.attemptId).ackedLocalSeq, "0");
       assertEquals(
-        (await Deno.readTextFile(`${directory}/spool.json`)).includes(
+        (await readFile(`${directory}/spool.json`, "utf8")).includes(
           "native-synthetic-secret",
         ),
         false,
@@ -1390,7 +1416,7 @@ nativeTest(
     } finally {
       controller.abort();
       await execution;
-      await Deno.remove(directory, { recursive: true });
+      await rm(directory, { recursive: true });
     }
   },
 );

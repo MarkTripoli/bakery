@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import process from "node:process";
 import { tmpdir } from "node:os";
 import { mkdtemp, rm } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
@@ -38,18 +39,18 @@ const REAL_ADAPTERS: readonly RealAdapter[] = ["codex", "claude", "pi"];
 
 /** The operator's login source, resolved like the worker's own config does. */
 function authSource(adapter: RealAdapter): string {
-  const home = Deno.env.get("HOME");
+  const home = process.env["HOME"];
   if (!home) throw new Error("HOME_REQUIRED_FOR_REAL_CLI_CONFORMANCE");
   if (adapter === "claude") {
-    return Deno.env.get("BAKERY_CLAUDE_AUTH_SOURCE_DIR")?.trim() ||
-      Deno.env.get("CLAUDE_CONFIG_DIR")?.trim() || join(home, ".claude");
+    return process.env["BAKERY_CLAUDE_AUTH_SOURCE_DIR"]?.trim() ||
+      process.env["CLAUDE_CONFIG_DIR"]?.trim() || join(home, ".claude");
   }
   if (adapter === "pi") {
-    return Deno.env.get("PI_CODING_AGENT_DIR")?.trim() ||
+    return process.env["PI_CODING_AGENT_DIR"]?.trim() ||
       join(home, ".pi", "agent");
   }
-  return Deno.env.get("BAKERY_CODEX_AUTH_SOURCE_DIR")?.trim() ||
-    Deno.env.get("CODEX_HOME")?.trim() || join(home, ".codex");
+  return process.env["BAKERY_CODEX_AUTH_SOURCE_DIR"]?.trim() ||
+    process.env["CODEX_HOME"]?.trim() || join(home, ".codex");
 }
 
 function realExecutor(
