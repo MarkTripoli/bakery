@@ -174,29 +174,19 @@ export async function loadRepositoryInspectionSource(options: {
         ) !== input.source.manifestDigest
     ) throw new Error("INSPECTION_MANIFEST_INVALID");
     for (const check of input.profile.config.checkPolicy.checks) {
-      if (
-        check.template !== "node.syntax.v1" &&
-        check.template !== "deno.check.v1"
-      ) continue;
-      if (
-        check.paths.length === 0 ||
-        (check.template === "node.syntax.v1" && check.paths.length !== 1)
-      ) throw new Error("INSPECTION_TEMPLATE_INVALID");
+      if (check.template === "deno.check.v1") {
+        throw new Error("INSPECTION_TEMPLATE_INVALID");
+      }
+      if (check.template !== "node.syntax.v1") continue;
+      if (check.paths.length !== 1) {
+        throw new Error("INSPECTION_TEMPLATE_INVALID");
+      }
       for (const path of check.paths) {
         const file = files.find((candidate) => candidate.path === path);
         if (!file) throw new Error("INSPECTION_TEMPLATE_FILE_MISSING");
-        if (
-          check.template === "node.syntax.v1" &&
-          (check.tool !== "node" || !/\.(?:js|cjs|mjs)$/.test(path))
-        ) throw new Error("INSPECTION_TEMPLATE_INVALID");
-        if (
-          check.template === "deno.check.v1" &&
-          (check.tool !== "deno" || !/\.(?:ts|js)$/.test(path) ||
-            /\b(?:import|from|require)\b|<reference\b|sourceMappingURL|sourceURL|\\u/
-              .test(
-                new TextDecoder("utf-8", { fatal: true }).decode(file.bytes),
-              ))
-        ) throw new Error("INSPECTION_TEMPLATE_INVALID");
+        if (check.tool !== "node" || !/\.(?:js|cjs|mjs)$/.test(path)) {
+          throw new Error("INSPECTION_TEMPLATE_INVALID");
+        }
       }
     }
     await mkdir(directory, { mode: 0o700 });

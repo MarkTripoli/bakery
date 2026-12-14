@@ -6,7 +6,6 @@ export type AllowRun =
 
 /** Where the lane runner finds what only it knows. */
 export type AllowRunContext = {
-  denoBinary: string;
   /** The path of a fixed launcher under `infra/server-exec`. */
   serverLauncher: (name: string) => string;
   workerLaunchers: readonly string[];
@@ -36,7 +35,7 @@ export const REFUSED_BASENAMES = [
 ] as const;
 
 export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
-  const { denoBinary, serverLauncher } = context;
+  const { serverLauncher } = context;
   if (lane === "native") return { kind: "any" };
   if ((BARE_ALLOW_RUN_LANES as readonly string[]).includes(lane)) {
     return { kind: "any" };
@@ -63,7 +62,6 @@ export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
         serverLauncher("dispatch.sh"),
         context.typescriptCompiler,
         ...context.workerLaunchers,
-        denoBinary,
       ],
     };
   }

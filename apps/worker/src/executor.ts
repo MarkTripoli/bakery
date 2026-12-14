@@ -36,7 +36,6 @@ import {
   writeJsonAtomically,
 } from "./storage.ts";
 import {
-  REPOSITORY_INSPECTION_EXECUTABLES,
   REPOSITORY_INSPECTION_LIMITS as INSPECTION_LIMITS,
 } from "../../../packages/config/src/env.ts";
 import { CHECK_REVISION_PATTERN } from "../../../packages/contracts/src/check-evidence.ts";
@@ -463,7 +462,6 @@ const NATIVE_SANDBOX_BASE_ARGS = [
 
 const NATIVE_ENVIRONMENT = Object.freeze({
   PATH: "/usr/bin:/bin",
-  DENO_DIR: "/tmp/deno-cache",
 });
 
 /**
@@ -792,11 +790,6 @@ async function nativeRuntimeDependencies(
   return dependencies;
 }
 
-function installedCheckTools(): Promise<string[]> {
-  const path = REPOSITORY_INSPECTION_EXECUTABLES.deno;
-  return realpath(path).then(() => [path], () => []);
-}
-
 async function prepareNativeRuntime(
   actions: readonly NativeActionDefinition[],
   stateDir: string | undefined,
@@ -860,7 +853,6 @@ async function prepareNativeRuntime(
   const executablePaths = [
     process.execPath,
     ...NATIVE_RUNTIME_TOOL_EXECUTABLES,
-    ...await installedCheckTools(),
     ...actions.map((definition) => definition.executable),
   ];
   const uniqueExecutablePaths = [...new Set(executablePaths)];

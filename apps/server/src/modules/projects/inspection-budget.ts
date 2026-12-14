@@ -49,7 +49,7 @@ export function encodedByteLength(text: string): number {
 /** Maximum checks the check policy schema admits. */
 export const INSPECTION_MAX_CHECKS = 64;
 /** Checks onboarding always emits: source integrity plus one per tool. */
-export const INSPECTION_FIXED_CHECKS = 4;
+export const INSPECTION_FIXED_CHECKS = 3;
 /** Maximum encoded path length the path schema admits (ASCII in practice). */
 export const INSPECTION_MAX_PATH_LENGTH = 512;
 /**
@@ -76,11 +76,9 @@ function maximalDerivedCheck() {
 
 function fixedCheck(index: number) {
   return {
-    id: index === 0
-      ? "source.integrity"
-      : `tool.${["git", "deno", "node"][index - 1]}`,
+    id: index === 0 ? "source.integrity" : `tool.${["git", "node"][index - 1]}`,
     template: index === 0 ? "source.integrity.v1" : "tool.version.v1",
-    tool: index === 0 ? null : ["git", "deno", "node"][index - 1],
+    tool: index === 0 ? null : ["git", "node"][index - 1],
     paths: [] as string[],
     required: true,
   };
@@ -114,7 +112,7 @@ export const INSPECTION_PUBLISH_OVERHEAD_BYTES = encodedByteLength(
         checkPolicy: {
           schemaVersion: 1,
           platform: "linux",
-          tools: ["git", "deno", "node"].map((tool) => ({
+          tools: ["git", "node"].map((tool) => ({
             tool,
             required: true,
           })),

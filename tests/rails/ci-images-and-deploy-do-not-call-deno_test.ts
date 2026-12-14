@@ -16,13 +16,6 @@ const scannedPathspecs = [
   ":(glob)**/Dockerfile.*",
 ];
 
-const denoAsRepositoryCheckTool: Record<string, string> = {
-  "apps/worker/Dockerfile":
-    "the worker image carries deno only as the tool deno.check.v1 runs on users' repositories",
-  "scripts/deploy/bootstrap-host.sh":
-    "the native worker host carries deno only as the tool deno.check.v1 runs on users' repositories",
-};
-
 const denoUse = /\bdeno\b|denoland|\bDENO_[A-Z_]+/i;
 const denoAbsenceAssertion = /!\s*command\s+-v\s+deno\b/;
 const commentLine = /^\s*(#|\/\/)/;
@@ -75,19 +68,11 @@ function repositoryDenoHits(): DenoHit[] {
   );
 }
 
-test("no workflow, image, dev container or deploy script installs or calls deno outside the allowlist", () => {
-  const unlisted = repositoryDenoHits()
-    .filter((hit) => !(hit.key in denoAsRepositoryCheckTool))
-    .map((hit) => `${hit.key}:${hit.line}: ${hit.text}`);
-  assertEquals(unlisted, []);
-});
-
-test("every allowlist entry still names a real Deno use, so the list only shrinks", () => {
-  const usedKeys = new Set(repositoryDenoHits().map((hit) => hit.key));
-  const stale = Object.keys(denoAsRepositoryCheckTool).filter((key) =>
-    !usedKeys.has(key)
+test("no workflow, image, dev container or deploy script installs or calls deno", () => {
+  assertEquals(
+    repositoryDenoHits().map((hit) => `${hit.key}:${hit.line}: ${hit.text}`),
+    [],
   );
-  assertEquals(stale, []);
 });
 
 test("the scan covers workflows, Dockerfiles and deploy scripts", () => {

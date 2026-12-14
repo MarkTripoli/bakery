@@ -11,11 +11,9 @@ import {
 // account. These pin each lane's exact grant, so any addition is a reviewed
 // change here, and refuse the programs that run arbitrary commands.
 
-const DENO = "/opt/deno/bin/deno";
 const launcher = (name: string) => `/repo/infra/server-exec/${name}`;
 const TSC = "/repo/node_modules/.pnpm/typescript/lib/tsc";
 const context = {
-  denoBinary: DENO,
   serverLauncher: launcher,
   typescriptCompiler: TSC,
   workerLaunchers: [
@@ -71,7 +69,6 @@ test("each lane's --allow-run is pinned exactly", () => {
       TSC,
       "/repo/apps/worker/scripts/run-worker.sh",
       "/repo/infra/exec-boundary/launch.sh",
-      DENO,
     ],
   });
   assertEquals(grant("provider"), {
@@ -109,7 +106,6 @@ test("no lane's list names a shell, env, deno or systemd-run", () => {
     const result = grant(lane);
     if (result.kind !== "list") continue;
     for (const entry of result.entries) {
-      if (entry === DENO) continue;
       const base = entry.split("/").at(-1) ?? entry;
       assert(
         !(REFUSED_BASENAMES as readonly string[]).includes(base),
@@ -154,15 +150,6 @@ test("the lane's grant is described as all, a pinned list, or none", () => {
       TSC,
       "/repo/apps/worker/scripts/run-worker.sh",
       "/repo/infra/exec-boundary/launch.sh",
-      DENO,
     ].join(","),
   );
-});
-
-test("only the unit lane is granted the host deno, which the deno.check.v1 inspection probes", () => {
-  const granting = LANES.filter((lane) => {
-    const result = grant(lane);
-    return result.kind === "list" && result.entries.includes(DENO);
-  });
-  assertEquals(granting, ["unit"]);
 });

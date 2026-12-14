@@ -119,7 +119,7 @@ test("inspection lists every manifest with an unknown package script or Deno tas
   ]);
 });
 
-test("inspection admits only pinned syntax files and dependency-free Deno files relative to each manifest", async () => {
+test("inspection admits only pinned syntax files relative to each manifest and lists a Deno task as not run", async () => {
   const config = deriveRepositoryInspectionConfig(
     baseline,
     await source({
@@ -159,16 +159,10 @@ test("inspection admits only pinned syntax files and dependency-free Deno files 
       paths: ["module.mjs"],
       required: true,
     },
-    {
-      template: "deno.check.v1",
-      tool: "deno",
-      paths: ["tools/src/main.ts", "tools/helper.js"],
-      required: true,
-    },
+    scriptsNotRun("tools/deno.json"),
   ]);
   assertEquals(config.checkPolicy.tools.filter((tool) => tool.required), [
     { tool: "git", required: true },
-    { tool: "deno", required: true },
     { tool: "node", required: true },
   ]);
   assertEquals(
@@ -265,41 +259,30 @@ test("inspection never admits unsafe path arguments even when an entry has that 
   assertEquals(manifestChecks(nested), [scriptsNotRun("tools/deno.json")]);
 });
 
-test("inspection denies Deno dependency and compiler directive escapes instead of resolving them", async () => {
-  const contents = [
-    'import "./local.ts";',
-    'import "/outside.ts";',
-    'import "file:///outside.ts";',
-    'import "https://example.test/module.ts";',
-    'import "npm:package";',
-    'import "jsr:@scope/package";',
-    'export { value } from "../outside.ts";',
-    'const load = import("../outside.ts");',
-    'const load = require("../outside.ts");',
-    '/// <reference path="/outside.d.ts" />',
-    '/// <reference types="https://example.test/types.d.ts" />',
-    "const answer = 42; //# sourceMappingURL=file:///outside.map",
-    "const answer = 42; //# sourceURL=file:///outside.ts",
-    'const load = \\u0069mport("../outside.ts");',
-  ];
-  for (const content of contents) {
-    const config = deriveRepositoryInspectionConfig(
-      baseline,
-      await source({
-        "deno.json": JSON.stringify({ tasks: { check: "deno check main.ts" } }),
-        "main.ts": content,
-        "local.ts": "export const value = 42;",
+test("inspection runs no deno check script and asks the machine for no deno", async () => {
+  const config = deriveRepositoryInspectionConfig(
+    baseline,
+    await source({
+      "deno.json": JSON.stringify({ tasks: { check: "deno check main.ts" } }),
+      "package.json": JSON.stringify({
+        scripts: { types: "deno check main.ts" },
       }),
-    );
-    assertEquals(manifestChecks(config), [scriptsNotRun("deno.json")], content);
-    assertEquals(
-      config.checkPolicy.tools.find((tool) => tool.tool === "deno"),
-      {
-        tool: "deno",
-        required: false,
-      },
-    );
-  }
+      "main.ts": "const answer: number = 42;",
+    }),
+  );
+  assertEquals(manifestChecks(config), [
+    scriptsNotRun("deno.json", "package.json"),
+  ]);
+  assertEquals(config.checkPolicy.tools, [
+    { tool: "git", required: true },
+    { tool: "node", required: false },
+  ]);
+  assertEquals(
+    config.checkPolicy.checks.filter((check) =>
+      check.template === "tool.version.v1"
+    ).map((check) => check.id),
+    ["tool.git", "tool.node"],
+  );
 });
 
 test("inspection preserves baseline context across v1 and observed v2 while deriving a fresh policy", async () => {
@@ -397,15 +380,15 @@ test("inspection records a manifest's unsupported scripts as one optional check 
   const atBound = deriveRepositoryInspectionConfig(
     baseline,
     await source({
-      "package.json": JSON.stringify({ scripts: supported(60) }),
+      "package.json": JSON.stringify({ scripts: supported(61) }),
       "main.js": "const answer = 42;",
     }),
   );
-  assertEquals(manifestChecks(atBound).length, 60);
+  assertEquals(manifestChecks(atBound).length, 61);
   const overflow = deriveRepositoryInspectionConfig(
     baseline,
     await source({
-      "package.json": JSON.stringify({ scripts: supported(61) }),
+      "package.json": JSON.stringify({ scripts: supported(62) }),
       "main.js": "const answer = 42;",
     }),
   );
@@ -417,136 +400,13 @@ test("inspection records a manifest's unsupported scripts as one optional check 
     paths: [],
     required: true,
   });
-  assertEquals(manifestChecks(overflow).length, 60);
-});
-
-test("inspection blocks Deno compiler settings for tasks and inherited package scripts without disabling Node checks", async () => {
-  const settings = [
-    { compilerOptions: { noUnusedLocals: true } },
-    { compilerOptions: { types: ["file:///outside.d.ts"] } },
-    { compilerOptions: { lib: ["dom"] } },
-    { compilerOptions: null },
-    { compilerOptions: [] },
-    { compilerOptions: "strict" },
-    { unstable: ["webgpu"] },
-    { unstable: null },
-    { workspace: ["tools"] },
-  ];
-  for (const setting of settings) {
-    const config = deriveRepositoryInspectionConfig(
-      baseline,
-      await source({
-        "deno.json": JSON.stringify({
-          ...setting,
-          tasks: { check: "deno check main.ts" },
-        }),
-        "main.ts": "const unused: number = 42;",
-        "tools/package.json": JSON.stringify({
-          scripts: { deno: "deno check main.ts", node: "node --check main.js" },
-        }),
-        "tools/main.ts": "const unused: number = 42;",
-        "tools/main.js": "const unused = 42;",
-      }),
-    );
-    assertEquals(manifestChecks(config), [
-      {
-        template: "node.syntax.v1",
-        tool: "node",
-        paths: ["tools/main.js"],
-        required: true,
-      },
-      scriptsNotRun("deno.json", "tools/package.json"),
-    ], JSON.stringify(setting));
-  }
-});
-
-test("inspection uses the nearest Deno config and leaves unrelated formatting and sibling settings alone", async () => {
-  const config = deriveRepositoryInspectionConfig(
-    baseline,
-    await source({
-      "deno.json": JSON.stringify({
-        compilerOptions: { noUnusedLocals: true },
-      }),
-      "other/deno.json": JSON.stringify({
-        compilerOptions: { types: ["file:///outside.d.ts"] },
-      }),
-      "tools/deno.json": JSON.stringify({
-        compilerOptions: {},
-        unstable: [],
-        workspace: [],
-        fmt: { lineWidth: 80 },
-        lint: { rules: { tags: ["recommended"] } },
-        tasks: { check: "deno check main.ts" },
-      }),
-      "tools/main.ts": "const unused: number = 42;",
-      "tools/sub/package.json": JSON.stringify({
-        scripts: { check: "deno check main.ts" },
-      }),
-      "tools/sub/main.ts": "const unused: number = 42;",
-    }),
-  );
-  assertEquals(manifestChecks(config), [
-    {
-      template: "deno.check.v1",
-      tool: "deno",
-      paths: ["tools/main.ts"],
-      required: true,
-    },
-    {
-      template: "deno.check.v1",
-      tool: "deno",
-      paths: ["tools/sub/main.ts"],
-      required: true,
-    },
-  ]);
-});
-
-test("inspection cannot bypass an ancestor workspace compiler policy with an empty member config", async () => {
-  const config = deriveRepositoryInspectionConfig(
-    baseline,
-    await source({
-      "deno.json": JSON.stringify({
-        workspace: ["tools"],
-        compilerOptions: { noUnusedLocals: true },
-      }),
-      "tools/deno.json": JSON.stringify({
-        tasks: { check: "deno check main.ts" },
-      }),
-      "tools/main.ts": "const unused: number = 42;",
-    }),
-  );
-  assertEquals(manifestChecks(config), [scriptsNotRun("tools/deno.json")]);
-});
-
-test("inspection blocks package Deno scripts when their nearest JSONC config cannot be safely interpreted", async () => {
-  const config = deriveRepositoryInspectionConfig(
-    baseline,
-    await source({
-      "tools/deno.jsonc":
-        '{ // compiler policy\n "compilerOptions": {"noUnusedLocals": true}}',
-      "tools/package.json": JSON.stringify({
-        scripts: { deno: "deno check main.ts", node: "node --check main.js" },
-      }),
-      "tools/main.ts": "const unused: number = 42;",
-      "tools/main.js": "const unused = 42;",
-    }),
-  );
-  assertEquals(manifestChecks(config), [
-    {
-      template: "node.syntax.v1",
-      tool: "node",
-      paths: ["tools/main.js"],
-      required: true,
-    },
-    unreadable("tools/deno.jsonc"),
-    scriptsNotRun("tools/package.json"),
-  ]);
+  assertEquals(manifestChecks(overflow).length, 61);
 });
 
 function readinessWhenEveryRunnableCheckPasses(
   config: RepositoryObservedProfileConfig,
 ) {
-  const tools = (["git", "deno", "node"] as const).map((tool) => ({
+  const tools = (["git", "node"] as const).map((tool) => ({
     tool,
     status: "available" as const,
     version: `${tool} 1`,
@@ -636,17 +496,16 @@ test("a script whose file the source read skipped names that file in its own opt
       scripts: {
         check: "node --check main.js",
         linked: "node --check scripts/linked.mjs",
-        vendored: "deno check vendor/a.ts vendor/b.ts",
+        vendored: "node --check vendor/b.js",
       },
     }),
-    "deno.json": "{}",
     "main.js": "const answer = 42;",
   });
   envelope.source.skipped = {
     count: 2,
     entries: [
       { path: "scripts/linked.mjs", reason: "symlink" },
-      { path: "vendor/b.ts", reason: "too_large" },
+      { path: "vendor/b.js", reason: "too_large" },
     ],
   };
   const config = deriveRepositoryInspectionConfig(baseline, envelope);
@@ -657,7 +516,7 @@ test("a script whose file the source read skipped names that file in its own opt
     id: "manifest.skipped",
     template: "unsupported.v1",
     tool: null,
-    paths: ["scripts/linked.mjs", "vendor/b.ts"],
+    paths: ["scripts/linked.mjs", "vendor/b.js"],
     required: false,
     count: 2,
   });
