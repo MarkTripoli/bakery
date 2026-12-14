@@ -277,14 +277,15 @@ function PlacementNotice(
   );
 }
 
-function revealStartRunSubmit(patience: number) {
+function revealStartRunSubmit(heading: HTMLElement, patience: number) {
   requestAnimationFrame(() => {
     const submit = document.querySelector<HTMLElement>(
       '[data-ui-region="start-run"] [data-start-run="submit"]',
     );
     if (submit !== null && !submit.matches(":disabled")) {
+      heading.scrollIntoView({ block: "start" });
       submit.scrollIntoView({ block: "nearest" });
-    } else if (patience > 0) revealStartRunSubmit(patience - 1);
+    } else if (patience > 0) revealStartRunSubmit(heading, patience - 1);
   });
 }
 
@@ -406,7 +407,7 @@ export function TaskRunSection(
       );
       form?.scrollIntoView({ block: "nearest" });
       const heading = form?.querySelector<HTMLElement>("h2");
-      if (heading) revealStartRunSubmit(30);
+      if (heading) revealStartRunSubmit(heading, 30);
       return heading;
     });
   };
