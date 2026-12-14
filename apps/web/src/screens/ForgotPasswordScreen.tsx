@@ -1,35 +1,33 @@
-import * as UI from "@bakery/ui";
+import { AuthButton } from "../components/auth/auth-controls.tsx";
+import {
+  AuthFrame,
+  AuthHeading,
+  AuthText,
+} from "../components/auth/auth-frame.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthEntryProps } from "./auth-brand.tsx";
 
 export type ForgotPasswordScreenProps = {
   /** Leave for `/sign-in`. */
   readonly onBackToSignIn: () => void;
 };
 
-/**
- * `/sign-in/forgot-password`. Bakery cannot send a reset link yet, so the page
- * says so, says who can help, and gives the one way back. It never offers a
- * form that would do nothing.
- */
 export function ForgotPasswordScreen(
   { onBackToSignIn }: ForgotPasswordScreenProps,
 ) {
   const { translate } = useI18n();
-  const entry = useAuthEntryProps();
   return (
-    <UI.AuthEntry {...entry}>
-      <UI.AuthHeading
+    <AuthFrame>
+      <AuthHeading
         data-testid="forgot-password"
         description={translate("auth.forgotPassword.description")}
         title={translate("auth.forgotPassword.title")}
       />
-      <UI.Text variant="muted">
+      <AuthText>
         {translate("auth.forgotPassword.signedInElsewhere")}
-      </UI.Text>
-      <UI.Button onClick={onBackToSignIn} variant="secondary">
+      </AuthText>
+      <AuthButton onClick={onBackToSignIn} type="button" variant="outline">
         {translate("auth.forgotPassword.back")}
-      </UI.Button>
-    </UI.AuthEntry>
+      </AuthButton>
+    </AuthFrame>
   );
 }

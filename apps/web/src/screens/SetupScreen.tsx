@@ -1,8 +1,15 @@
 import { useId } from "react";
-import * as UI from "@bakery/ui";
+import { AuthButton, AuthLink } from "../components/auth/auth-controls.tsx";
+import {
+  AuthFrame,
+  AuthHeading,
+  AuthHiddenHeading,
+  AuthLoadingRows,
+  AuthNotice,
+  AuthStack,
+} from "../components/auth/auth-frame.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SIGN_IN_PATH } from "../app/auth-paths.ts";
-import { useAuthEntryProps } from "./auth-brand.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 export type SetupScreenProps = {
@@ -16,73 +23,59 @@ export function SetupScreen(
   { onBackToSignIn, onContinue, onRetry, state }: SetupScreenProps,
 ) {
   const { translate } = useI18n();
-  const entry = useAuthEntryProps();
   const loadingHeadingId = useId();
 
   if (state === "probing") {
     return (
-      <UI.AuthEntry {...entry}>
+      <AuthFrame>
         <LoadingArea>
-          <UI.VisuallyHidden as="div">
-            <UI.Heading id={loadingHeadingId} level="page" tabIndex={-1}>
-              {translate("shell.states.loadingTitle")}
-            </UI.Heading>
-          </UI.VisuallyHidden>
-          <UI.Stack
+          <AuthHiddenHeading id={loadingHeadingId}>
+            {translate("shell.states.loadingTitle")}
+          </AuthHiddenHeading>
+          <AuthLoadingRows
             aria-labelledby={loadingHeadingId}
             data-testid="setup-loading"
-            gap="spacious"
             role="status"
-          >
-            <UI.Stack gap="compact">
-              <UI.Skeleton shape="text" />
-              <UI.Skeleton shape="text" />
-              <UI.Skeleton shape="text" />
-            </UI.Stack>
-            <UI.Stack gap="compact">
-              <UI.Skeleton shape="text" />
-              <UI.Skeleton shape="text" />
-              <UI.Skeleton shape="text" />
-            </UI.Stack>
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+            rows={3}
+          />
         </LoadingArea>
-      </UI.AuthEntry>
+      </AuthFrame>
     );
   }
 
   if (state === "unavailable") {
     return (
-      <UI.AuthEntry {...entry}>
-        <UI.Stack data-testid="setup-unavailable" gap="spacious">
-          <UI.AuthHeading
+      <AuthFrame>
+        <AuthStack data-testid="setup-unavailable">
+          <AuthHeading
             description={translate("auth.signIn.unavailableDescription")}
             title={translate("auth.signIn.unavailableTitle")}
           />
-          <UI.AlertBanner tone="warning">
+          <AuthNotice tone="warning">
             {translate("auth.signIn.unavailable")}
-          </UI.AlertBanner>
-          <UI.Button onClick={onRetry}>
+          </AuthNotice>
+          <AuthButton onClick={onRetry} type="button">
             {translate("auth.signIn.tryAgain")}
-          </UI.Button>
-          <UI.Link
+          </AuthButton>
+          <AuthLink
             href={SIGN_IN_PATH}
             onClick={(event) => {
               event.preventDefault();
               onBackToSignIn();
             }}
+            standalone
           >
             {translate("auth.setup.backToSignIn")}
-          </UI.Link>
-        </UI.Stack>
-      </UI.AuthEntry>
+          </AuthLink>
+        </AuthStack>
+      </AuthFrame>
     );
   }
 
   const ready = state === "ready";
   return (
-    <UI.AuthEntry {...entry}>
-      <UI.AuthHeading
+    <AuthFrame>
+      <AuthHeading
         data-testid={ready ? "setup-ready" : "setup-default"}
         description={translate(
           ready ? "auth.setup.readyDescription" : "auth.bootstrap.description",
@@ -93,20 +86,24 @@ export function SetupScreen(
       />
       {ready
         ? (
-          <UI.Button onClick={onContinue}>
+          <AuthButton onClick={onContinue} type="button">
             {translate("auth.setup.continueToSignIn")}
-          </UI.Button>
+          </AuthButton>
         )
         : (
-          <UI.InlineNotice tone="information">
-            {translate("auth.setup.instructionsNotice")}
-          </UI.InlineNotice>
+          <>
+            <AuthNotice tone="information">
+              {translate("auth.setup.instructionsNotice")}
+            </AuthNotice>
+            <AuthButton
+              onClick={onBackToSignIn}
+              type="button"
+              variant="outline"
+            >
+              {translate("auth.setup.backToSignIn")}
+            </AuthButton>
+          </>
         )}
-      {ready ? null : (
-        <UI.Button onClick={onBackToSignIn} variant="secondary">
-          {translate("auth.setup.backToSignIn")}
-        </UI.Button>
-      )}
-    </UI.AuthEntry>
+    </AuthFrame>
   );
 }

@@ -16,6 +16,7 @@ import {
 } from "../app/auth-required.tsx";
 import { consumeReturnTo } from "../app/auth-return.ts";
 import { usePagedFocus } from "../app/focus.ts";
+import { AUTH_CHOICE_SELECTOR } from "../components/auth/auth-frame.tsx";
 import * as organizationSelection from "../app/organization-selection.ts";
 import { roleMessageKey } from "../app/organization-role.ts";
 import {
@@ -84,6 +85,7 @@ export function OrganizationsPage(
     failed: moreError || organizations.isError,
     rowCount: items.length,
     hasMore: cursor !== null,
+    rowSelector: AUTH_CHOICE_SELECTOR,
   });
   const loadMore = useCallback(async () => {
     if (!cursor) return;

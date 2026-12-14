@@ -1,8 +1,19 @@
 import type { MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
 import { PASSWORD_POLICY } from "@bakery/contracts/auth-provider-client";
+import {
+  AuthButton,
+  AuthHiddenUsername,
+  AuthLink,
+  AuthPasswordField,
+  AuthTextField,
+} from "../components/auth/auth-controls.tsx";
+import {
+  AuthForm,
+  AuthFrame,
+  AuthHeading,
+  AuthNotice,
+} from "../components/auth/auth-frame.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthEntryProps } from "./auth-brand.tsx";
 import {
   type InvitationSubjectSummary,
   useInvitationLead,
@@ -54,26 +65,25 @@ export function RegisterScreen(
   }: RegisterScreenProps,
 ) {
   const { translate } = useI18n();
-  const entry = useAuthEntryProps();
   const lead = useInvitationLead();
   if (state === "submitted") {
     return (
-      <UI.AuthEntry {...entry}>
-        <UI.AuthHeading
+      <AuthFrame>
+        <AuthHeading
           data-testid="register-submitted"
           description={translate("auth.signUp.submittedDescription")}
           title={translate("auth.signUp.submitted")}
         />
-        <UI.Button onClick={onSignIn}>
+        <AuthButton onClick={onSignIn}>
           {translate("core.actions.signIn")}
-        </UI.Button>
-      </UI.AuthEntry>
+        </AuthButton>
+      </AuthFrame>
     );
   }
 
   return (
-    <UI.AuthEntry {...entry}>
-      <UI.AuthHeading
+    <AuthFrame>
+      <AuthHeading
         data-testid="register"
         description={lead.invitedEmail({ ...invitation, email })}
         title={translate("auth.invitation.title", {
@@ -82,107 +92,85 @@ export function RegisterScreen(
       />
       {registrationPaused
         ? (
-          <UI.InlineNotice data-testid="registration-paused" tone="warning">
+          <AuthNotice data-testid="registration-paused" tone="warning">
             {translate("features.registrationPaused.notice")}
-          </UI.InlineNotice>
+          </AuthNotice>
         )
         : null}
       {failure
-        ? <UI.InlineNotice tone="error">{translate(failure)}</UI.InlineNotice>
+        ? <AuthNotice tone="error">{translate(failure)}</AuthNotice>
         : notice
         ? (
-          <UI.InlineNotice tone="information">
+          <AuthNotice tone="information">
             {translate(notice)}
-          </UI.InlineNotice>
+          </AuthNotice>
         )
         : null}
-      <form
-        noValidate
+      <AuthForm
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
         }}
       >
-        <UI.Stack gap="standard">
-          <UI.VisuallyHidden as="div" hidden>
-            <UI.TextInput
-              autoComplete="username"
-              id={REGISTER_USERNAME_FIELD_ID}
-              name="email"
-              onChange={() => {}}
-              readOnly
-              type="email"
-              value={email}
-            />
-          </UI.VisuallyHidden>
-          <UI.Field
-            error={nameInvalid
-              ? translate("problems.VALIDATION_FAILED.title")
-              : undefined}
-            htmlFor={REGISTER_NAME_FIELD_ID}
-            label={translate("auth.signUp.name")}
-          >
-            <UI.TextInput
-              autoComplete="name"
-              id={REGISTER_NAME_FIELD_ID}
-              invalid={nameInvalid}
-              name="name"
-              onChange={onNameChange}
-              placeholder={translate("auth.register.namePlaceholder")}
-              required
-              type="text"
-              value={name}
-            />
-          </UI.Field>
-          <UI.Field
-            error={passwordError
-              ? translate(passwordError, {
-                minLength: PASSWORD_POLICY.minLength,
-                maxLength: PASSWORD_POLICY.maxLength,
-              })
-              : passwordInvalid
-              ? translate("problems.VALIDATION_FAILED.title")
-              : undefined}
-            hint={translate("auth.register.passwordHint")}
-            htmlFor={REGISTER_PASSWORD_FIELD_ID}
-            label={translate("auth.signUp.password")}
-          >
-            <UI.PasswordInput
-              autoComplete="new-password"
-              id={REGISTER_PASSWORD_FIELD_ID}
-              invalid={passwordError !== null || passwordInvalid}
-              name="password"
-              onChange={onPasswordChange}
-              placeholder={translate("auth.register.passwordPlaceholder")}
-              required
-              revealLabels={{
-                hide: translate("auth.signIn.hidePassword"),
-                show: translate("auth.signIn.showPassword"),
-              }}
-              value={password}
-            />
-          </UI.Field>
-          <UI.Button
-            data-testid="register-submit"
-            disabled={registrationPaused}
-            loading={pending}
-            type="submit"
-          >
-            {translate(
-              pending ? "auth.common.pendingAction" : "auth.signUp.submit",
-            )}
-          </UI.Button>
-        </UI.Stack>
-      </form>
-      <UI.Link
+        <AuthHiddenUsername id={REGISTER_USERNAME_FIELD_ID} value={email} />
+        <AuthTextField
+          autoComplete="name"
+          error={nameInvalid
+            ? translate("problems.VALIDATION_FAILED.title")
+            : undefined}
+          id={REGISTER_NAME_FIELD_ID}
+          label={translate("auth.signUp.name")}
+          name="name"
+          onChange={onNameChange}
+          placeholder={translate("auth.register.namePlaceholder")}
+          required
+          type="text"
+          value={name}
+        />
+        <AuthPasswordField
+          autoComplete="new-password"
+          error={passwordError
+            ? translate(passwordError, {
+              minLength: PASSWORD_POLICY.minLength,
+              maxLength: PASSWORD_POLICY.maxLength,
+            })
+            : passwordInvalid
+            ? translate("problems.VALIDATION_FAILED.title")
+            : undefined}
+          hint={translate("auth.register.passwordHint")}
+          id={REGISTER_PASSWORD_FIELD_ID}
+          label={translate("auth.signUp.password")}
+          name="password"
+          onChange={onPasswordChange}
+          placeholder={translate("auth.register.passwordPlaceholder")}
+          required
+          revealLabels={{
+            hide: translate("auth.signIn.hidePassword"),
+            show: translate("auth.signIn.showPassword"),
+          }}
+          value={password}
+        />
+        <AuthButton
+          data-testid="register-submit"
+          disabled={registrationPaused}
+          loading={pending}
+          type="submit"
+        >
+          {translate(
+            pending ? "auth.common.pendingAction" : "auth.signUp.submit",
+          )}
+        </AuthButton>
+      </AuthForm>
+      <AuthLink
         href={signInHref}
         onClick={(event) => {
           event.preventDefault();
           onSignIn();
         }}
+        standalone
       >
         {translate("auth.register.alreadyHaveAccount")}
-      </UI.Link>
-    </UI.AuthEntry>
+      </AuthLink>
+    </AuthFrame>
   );
 }

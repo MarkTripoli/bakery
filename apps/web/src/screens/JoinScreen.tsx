@@ -1,6 +1,6 @@
-import * as UI from "@bakery/ui";
+import { AuthButton } from "../components/auth/auth-controls.tsx";
+import { AuthFrame, AuthHeading } from "../components/auth/auth-frame.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthEntryProps } from "./auth-brand.tsx";
 
 export type JoinScreenProps = {
   /** Signups are switched off for this installation: say so. */
@@ -9,20 +9,13 @@ export type JoinScreenProps = {
   readonly onSignIn: () => void;
 };
 
-/**
- * `/register` with no invitation. Bakery accounts are always created from an
- * invitation, so the page says so in its heading, says what to ask for and from
- * whom, and offers the one way back. When new accounts are paused on this
- * server, it says that instead.
- */
 export function JoinScreen(
   { onSignIn, registrationPaused = false }: JoinScreenProps,
 ) {
   const { translate } = useI18n();
-  const entry = useAuthEntryProps();
   return (
-    <UI.AuthEntry {...entry}>
-      <UI.AuthHeading
+    <AuthFrame>
+      <AuthHeading
         data-testid={registrationPaused ? "registration-paused" : "join"}
         description={translate(
           registrationPaused
@@ -35,9 +28,9 @@ export function JoinScreen(
             : "auth.invitationRequired.title",
         )}
       />
-      <UI.Button onClick={onSignIn} variant="secondary">
+      <AuthButton onClick={onSignIn} type="button" variant="outline">
         {translate("auth.invitationRequired.signIn")}
-      </UI.Button>
-    </UI.AuthEntry>
+      </AuthButton>
+    </AuthFrame>
   );
 }

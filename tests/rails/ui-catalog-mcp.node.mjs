@@ -264,7 +264,7 @@ test("ui_composition answers by id, by file and with no selector", async () => {
     ...handshake,
     call(2, "ui_composition", { id: "auth-entry" }),
     call(3, "ui_composition", {
-      file: "apps/web/src/screens/RegisterScreen.tsx",
+      file: "apps/web/src/screens/ReauthScreen.tsx",
     }),
     call(4, "ui_composition", {}),
     call(5, "ui_composition", { id: "missing" }),
