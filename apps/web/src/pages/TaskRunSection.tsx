@@ -1529,7 +1529,7 @@ export function TaskRunSection(
           <span
             data-slot="run-state"
             key={typeof statusWord === "string" ? statusWord : undefined}
-            className="shrink-0 animate-in font-medium whitespace-nowrap text-foreground duration-300 fade-in-0 motion-reduce:animate-none"
+            className="shrink-0 animate-in font-medium whitespace-nowrap text-foreground duration-300 slide-in-from-bottom-1 motion-reduce:animate-none"
           >
             {statusWord}
           </span>

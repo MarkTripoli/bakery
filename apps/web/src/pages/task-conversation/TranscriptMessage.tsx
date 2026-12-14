@@ -16,7 +16,7 @@ export type TranscriptMessageProps = Readonly<{
 }>;
 
 const ENTER =
-  "animate-in duration-300 fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none";
+  "animate-in duration-300 slide-in-from-bottom-2 motion-reduce:animate-none";
 
 function CopyAction(
   { text, align }: Readonly<{ text: string; align?: "end" }>,

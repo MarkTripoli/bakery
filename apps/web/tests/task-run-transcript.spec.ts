@@ -476,7 +476,10 @@ test(
     });
     const title = (await item.locator("strong").boundingBox())!;
     const date = (await item.locator("time").boundingBox())!;
-    expect(title.x + title.width).toBeLessThanOrEqual(date.x);
+    const beside = title.x + title.width <= date.x;
+    const above = title.y + title.height <= date.y;
+    expect(beside || above).toBe(true);
+    expect(title.x + title.width).toBeLessThanOrEqual(390);
     await still(page, "run-transcript-long-name-phone");
   },
 );

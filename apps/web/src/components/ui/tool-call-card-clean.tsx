@@ -1068,8 +1068,14 @@ const css = `
 
 .ui-tclc__head[data-static] { cursor: default; }
 .ui-tclc__head[data-static]:hover { background: none; }
+@media (hover: hover) {
+  .ui-tclc[data-plain] .ui-tclc__head:not([data-static]):hover {
+    background: color-mix(in srgb, var(--ui-tclc-wash-big) 40%, transparent);
+  }
+}
 .ui-tclc[data-plain] .ui-tclc__name { font-family: inherit; font-size: inherit; }
 .ui-tclc__time:empty { display: none; }
+.ui-tclc[data-plain] .ui-tclc__status { animation-name: ui-tclc-shift; }
 .ui-tclc[data-status="error"] .ui-tclc__time > time { color: var(--ui-tclc-muted); font-weight: 400; }
 .ui-tclc[data-tone="muted"] .ui-tclc__name { color: var(--ui-tclc-text); font-weight: 400; }
 .ui-tclc[data-wrap] .ui-tclc__head { flex-wrap: wrap; row-gap: 2px; padding-block: 10px; }
@@ -1088,6 +1094,10 @@ const css = `
 @keyframes ui-tclc-in {
   from { opacity: 0; transform: translateY(3px); filter: blur(2px); }
   to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes ui-tclc-shift {
+  from { transform: translateY(3px); }
+  to { transform: none; }
 }
 @keyframes ui-tclc-pop {
   from { opacity: 0; transform: scale(0.6); }

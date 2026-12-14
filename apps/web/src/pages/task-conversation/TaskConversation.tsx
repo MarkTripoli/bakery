@@ -1303,7 +1303,7 @@ export function TaskConversation(
                   >
                     <div
                       data-slot="run-status"
-                      className="flex animate-in flex-wrap items-baseline gap-x-3 gap-y-1 px-1 duration-300 fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none [&:not(:has([data-run-dock]>*)):not(:has(.ui-session-now))]:hidden"
+                      className="flex animate-in flex-wrap items-baseline gap-x-3 gap-y-1 px-1 duration-300 slide-in-from-bottom-2 motion-reduce:animate-none [&:not(:has([data-run-dock]>*)):not(:has(.ui-session-now))]:hidden"
                     >
                       <NowLineOutlet />
                       <RunDockOutlet place="status">

@@ -53,7 +53,7 @@ const GROUP =
   "flex min-h-7 w-fit cursor-pointer items-center gap-1.5 rounded-md px-1 text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11";
 
 const ENTER =
-  "animate-in duration-300 fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none";
+  "animate-in duration-300 slide-in-from-bottom-2 motion-reduce:animate-none";
 
 const FOLD =
   "overflow-hidden data-closed:animate-collapsible-up data-open:animate-collapsible-down motion-reduce:animate-none";
