@@ -23,8 +23,7 @@ type AuthInputProps =
     readonly onChange: (value: string) => void;
   };
 
-const FIELD_INPUT =
-  "h-11 read-only:bg-muted read-only:text-muted-foreground dark:read-only:bg-muted/50";
+const FIELD_INPUT = "h-11 read-only:bg-muted dark:read-only:bg-muted/50";
 
 function AuthFieldShell(
   { children, error, id, label }: {
