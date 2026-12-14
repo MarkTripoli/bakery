@@ -812,6 +812,9 @@ test("a failed artifacts read is a compact error with a secondary Try again", as
     hasText: "Artifacts could not be loaded",
   });
   await expect(error).toBeVisible({ timeout: 20_000 });
+  await still(page, "task-artifacts-load-failed", undefined, {
+    scrollTo: error,
+  });
   await expect(error.getByRole("button", { name: "Try again", exact: true }))
-    .toHaveClass(/secondary/);
+    .toHaveAttribute("data-variant", "outline");
 });

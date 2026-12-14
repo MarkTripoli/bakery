@@ -1,15 +1,5 @@
 import { type ReactNode, useEffect } from "react";
-import {
-  FileDiffIcon,
-  FileTextIcon,
-  type LucideIcon,
-  MessageSquareIcon,
-  MonitorIcon,
-  PanelRightIcon,
-  SmartphoneIcon,
-  SquareTerminalIcon,
-  XIcon,
-} from "lucide-react";
+import { PanelRightIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -21,16 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { TASK_TOOLS, type TaskTool } from "./tools.ts";
-
-const TOOL_ICON: Readonly<Record<TaskTool, LucideIcon>> = {
-  chat: MessageSquareIcon,
-  preview: MonitorIcon,
-  simulator: SmartphoneIcon,
-  changes: FileDiffIcon,
-  artifacts: FileTextIcon,
-  run: SquareTerminalIcon,
-};
+import { TASK_TOOL_ICON, TASK_TOOLS, type TaskTool } from "./tools.ts";
 
 export type ToolPanelProps = Readonly<{
   tool: TaskTool | null;
@@ -71,7 +52,7 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
             : "h-auto w-auto min-w-0 flex-1 justify-between"}
         >
           {TASK_TOOLS.map((id) => {
-            const Icon = TOOL_ICON[id];
+            const Icon = TASK_TOOL_ICON[id];
             return (
               <TabsTrigger
                 key={id}
@@ -192,7 +173,7 @@ export function ToolButtons(
       className="flex items-center gap-0.5"
     >
       {TASK_TOOLS.map((id) => {
-        const Icon = TOOL_ICON[id];
+        const Icon = TASK_TOOL_ICON[id];
         return (
           <Button
             key={id}

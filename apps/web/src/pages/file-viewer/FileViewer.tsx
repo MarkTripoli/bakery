@@ -8,6 +8,8 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { FileIcon } from "lucide-react";
+import { LoadFailedState, NothingHereState } from "@/components/states";
 import type {
   ArtifactResponse,
   ArtifactVersionListResponse,
@@ -187,9 +189,9 @@ export function FileViewer({
   const body = () => {
     if (current.state === "unpublished") {
       return (
-        <UI.EmptyState
-          icon={<UI.IconGlyph name="file" />}
-          layout="centered"
+        <NothingHereState
+          size="panel"
+          icon={<FileIcon aria-hidden="true" />}
           title={t("tasks.fileViewer.unpublished")}
         />
       );
@@ -198,20 +200,17 @@ export function FileViewer({
       current.state === "failed" || downloadState === "error" || content.isError
     ) {
       return (
-        <UI.ErrorState
+        <LoadFailedState
+          size="panel"
           title={t("tasks.fileViewer.error")}
-          action={
-            <UI.Button
-              onClick={() => {
-                if (current.state === "failed") void versions.refetch();
-                else if (content.isError) void content.refetch();
-                else void download();
-              }}
-              variant="secondary"
-            >
-              {t("tasks.fileViewer.tryAgain")}
-            </UI.Button>
-          }
+          action={{
+            label: t("tasks.fileViewer.tryAgain"),
+            onClick: () => {
+              if (current.state === "failed") void versions.refetch();
+              else if (content.isError) void content.refetch();
+              else void download();
+            },
+          }}
         />
       );
     }

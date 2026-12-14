@@ -7,6 +7,7 @@ import {
 } from "./helpers/repository-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -283,6 +284,7 @@ test.describe("changing the preview command", () => {
     await sheet(page).getByRole("button", { name: "Save", exact: true })
       .click();
     await expect(page.getByTestId("preview-command-toast")).toBeVisible();
+    await still(page, "preview-command-toast");
     await page.getByRole("link", { name: "Tasks", exact: true }).click();
     await expect(page).not.toHaveURL(new RegExp(REPOSITORY_ID));
     await page.goBack();

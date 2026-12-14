@@ -1,6 +1,16 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { FileIcon } from "lucide-react";
+import {
+  LoadFailedState,
+  LoadingRows,
+  NothingHereState,
+} from "@/components/states";
+import { Button } from "@/components/ui/button";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import type { ArtifactResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -43,42 +53,32 @@ export function TaskArtifactsTool(
   );
   if (query.isPending) {
     return (
-      <UI.Stack
-        gap="compact"
-        aria-busy="true"
-        role="status"
-        aria-label={t("tasks.tools.artifacts.loading")}
+      <LoadingRows
+        label={t("tasks.tools.artifacts.loading")}
         data-ui-region="tool-artifacts-loading"
-      >
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      />
     );
   }
   if (query.isError) {
     return (
-      <UI.ErrorState
+      <LoadFailedState
+        size="panel"
         data-ui-region="tool-artifacts-error"
         title={t("tasks.tools.artifacts.error.title")}
         description={t("tasks.tools.artifacts.error.body")}
-        action={
-          <UI.Button
-            variant="outline"
-            onClick={() => void query.refetch()}
-          >
-            {t("tasks.tools.retry")}
-          </UI.Button>
-        }
+        action={{
+          label: t("tasks.tools.retry"),
+          onClick: () => void query.refetch(),
+        }}
       />
     );
   }
   if (artifacts.length === 0) {
     return (
-      <UI.EmptyState
-        layout="centered"
+      <NothingHereState
+        size="panel"
         data-ui-region="tool-artifacts-empty"
-        icon={<UI.IconGlyph name="file" size="large" />}
+        icon={<FileIcon aria-hidden="true" />}
         title={t("tasks.tools.artifacts.empty.title")}
         description={t("tasks.tools.artifacts.empty.body")}
       />
@@ -98,11 +98,15 @@ export function TaskArtifactsTool(
     );
   }
   return (
-    <UI.Stack gap="compact" data-ui-region="tool-artifacts-ready">
-      <UI.Stack
-        gap="none"
+    <div
+      data-slot="artifact-list"
+      data-ui-region="tool-artifacts-ready"
+      className="flex flex-col items-start gap-2 font-sans text-sm text-foreground"
+    >
+      <div
         role="list"
         aria-label={t("tasks.tools.artifacts.list")}
+        className="flex w-full flex-col divide-y"
       >
         {artifacts.slice(0, shown).map((artifact) => (
           <ArtifactRow
@@ -112,18 +116,20 @@ export function TaskArtifactsTool(
             onOpen={() => onOpen(artifact.id)}
           />
         ))}
-      </UI.Stack>
+      </div>
       {artifacts.length > shown && (
-        <UI.Button
-          variant="quiet"
+        <Button
+          size="sm"
+          variant="ghost"
+          className="pointer-coarse:h-11"
           onClick={() => setShown((count) => count + SHOWN_ROWS)}
         >
           {t("tasks.tools.artifacts.showMore", {
             count: String(Math.min(SHOWN_ROWS, artifacts.length - shown)),
           })}
-        </UI.Button>
+        </Button>
       )}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -145,27 +151,29 @@ function ArtifactRow(
   const type = kindText(artifact.artifactType, t);
   const age = relativeTime(artifact.updatedAt, locale, now).label;
   return (
-    <UI.ObjectRow
+    <div
       role="listitem"
-      variant="compact"
-      identity={
-        <UI.Button variant="quiet" onClick={onOpen}>
-          <UI.IconGlyph name="file" />
-          {artifact.name}
-        </UI.Button>
-      }
-      metadata={
-        <UI.Text variant="muted">
-          {current.state === "ready"
-            ? t("tasks.tools.artifacts.rowMetaVersion", {
-              type,
-              version: String(current.version.revision),
-              age,
-            })
-            : t("tasks.tools.artifacts.rowMeta", { type, age })}
-        </UI.Text>
-      }
-    />
+      className="flex min-w-0 flex-col items-start gap-0.5 py-1.5"
+    >
+      <Button
+        size="sm"
+        variant="ghost"
+        className="-ml-2.5 h-auto min-h-8 max-w-full whitespace-normal text-left pointer-coarse:min-h-11"
+        onClick={onOpen}
+      >
+        <FileIcon aria-hidden="true" />
+        <span className="min-w-0 break-words">{artifact.name}</span>
+      </Button>
+      <p className="text-xs text-muted-foreground">
+        {current.state === "ready"
+          ? t("tasks.tools.artifacts.rowMetaVersion", {
+            type,
+            version: String(current.version.revision),
+            age,
+          })
+          : t("tasks.tools.artifacts.rowMeta", { type, age })}
+      </p>
+    </div>
   );
 }
 
@@ -191,27 +199,34 @@ function ArtifactInPanel(
   const old = pinned !== undefined && pinned.id !== latest?.id;
   const versionControl = items.length > 1 && (
     <>
-      <UI.VersionPicker
-        label={t("tasks.tools.artifacts.version")}
-        labelHidden
+      <NativeSelect
+        size="sm"
+        aria-label={t("tasks.tools.artifacts.version")}
         value={pinned?.id ?? latest?.id ?? ""}
-        versions={items.map((item) => ({
-          id: item.id,
-          label: item.id === latest?.id
-            ? t("tasks.tools.artifacts.latest", {
-              revision: String(item.revision),
-            })
-            : t("tasks.tools.artifacts.versionOf", {
-              revision: String(item.revision),
-              count: String(items.length),
-            }),
-        }))}
-        onChange={setPicked}
-      />
+        onChange={(event) => setPicked(event.currentTarget.value)}
+      >
+        {items.map((item) => (
+          <NativeSelectOption key={item.id} value={item.id}>
+            {item.id === latest?.id
+              ? t("tasks.tools.artifacts.latest", {
+                revision: String(item.revision),
+              })
+              : t("tasks.tools.artifacts.versionOf", {
+                revision: String(item.revision),
+                count: String(items.length),
+              })}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
       {old && (
-        <UI.Button variant="quiet" onClick={() => setPicked(null)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="pointer-coarse:h-11"
+          onClick={() => setPicked(null)}
+        >
           {t("tasks.tools.artifacts.showLatest")}
-        </UI.Button>
+        </Button>
       )}
     </>
   );
