@@ -3765,9 +3765,13 @@ test("a completed run with no checks or pull request says it finished without on
     "deliver-oneshot",
   );
   const startRun = page.getByRole("button", { name: "Start run", exact: true });
-  await expect(startRun).toBeInViewport();
-  await expect(page.getByRole("heading", { name: "Start a run" }))
-    .toBeInViewport();
+  await expect(startRun).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("combobox", { name: /^Workflow/ }))
+    .toBeInViewport({ ratio: 1 });
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await expect(page.getByRole("heading", { name: "Start a run" }))
+      .toBeInViewport();
+  }
   await expect(startRun).toBeEnabled();
   await still(page, "delivery-completed-start-deliver");
 });

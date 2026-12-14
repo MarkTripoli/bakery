@@ -285,7 +285,16 @@ function revealStartRunSubmit(heading: HTMLElement, patience: number) {
     );
     if (submit !== null && !submit.matches(":disabled")) {
       heading.scrollIntoView({ block: "start" });
+      const headingTop = heading.getBoundingClientRect().top;
       submit.scrollIntoView({ block: "nearest" });
+      const headingPushedOff = heading.getBoundingClientRect().top < headingTop;
+      const workflow = document.getElementById("start-run-preset")?.closest(
+        "label",
+      );
+      if (headingPushedOff && workflow) {
+        workflow.scrollIntoView({ block: "start" });
+        submit.scrollIntoView({ block: "nearest" });
+      }
     } else if (patience > 0) revealStartRunSubmit(heading, patience - 1);
   });
 }
