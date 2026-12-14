@@ -1,14 +1,21 @@
 import { test } from "node:test";
+import { commandOutput } from "../helpers/command-output.ts";
+import { tmpdir } from "node:os";
+import { lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import {
   assert,
   assertEquals,
   assertMatch,
   assertStringIncludes,
 } from "../helpers/assert.ts";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import process from "node:process";
 
-const root = Deno.cwd();
+function isNotFound(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException).code === "ENOENT";
+}
+
+const root = process.cwd();
 const serverRoot = `${root}/apps/server`;
 const launcher = "scripts/run-main.sh";
 const decoder = new TextDecoder();
@@ -30,20 +37,17 @@ process.stdout.write(JSON.stringify({
 `;
 
 async function makeCaptureServer(): Promise<string> {
-  const directory = await Deno.makeTempDir({
-    dir: root,
-    prefix: ".skill-launcher-capture-",
-  });
-  await Deno.mkdir(`${directory}/src`);
-  await Deno.writeTextFile(`${directory}/src/main.ts`, CAPTURE_MAIN);
+  const directory = await mkdtemp(`${root}/.skill-launcher-capture-`);
+  await mkdir(`${directory}/src`);
+  await writeFile(`${directory}/src/main.ts`, CAPTURE_MAIN);
   return directory;
 }
 
 async function launch(
   captureServer: string,
   environment: Record<string, string>,
-): Promise<Deno.CommandOutput> {
-  return await new Deno.Command("/usr/bin/bash", {
+): Promise<LaunchOutput> {
+  return await commandOutput("/usr/bin/bash", {
     args: [`${serverRoot}/${launcher}`],
     cwd: captureServer,
     clearEnv: true,
@@ -51,19 +55,17 @@ async function launch(
       PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
       ...environment,
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
 }
 
-function captured(output: Deno.CommandOutput): LaunchCapture {
+type LaunchOutput = Awaited<ReturnType<typeof commandOutput>>;
+
+function captured(output: LaunchOutput): LaunchCapture {
   return JSON.parse(decoder.decode(output.stdout)) as LaunchCapture;
 }
 
 test("production launcher preserves only validated scoped skill storage", async () => {
-  const fixture = await Deno.makeTempDir({
-    prefix: "bakery-skill-launcher-",
-  });
+  const fixture = await mkdtemp(join(tmpdir(), "bakery-skill-launcher-"));
   const captureServer = await makeCaptureServer();
   try {
     const skillRoot = `${fixture}/skill-store`;
@@ -71,10 +73,10 @@ test("production launcher preserves only validated scoped skill storage", async 
     const providerFixtureFile = `${fixture}/provider.json`;
     const unrelatedReadPath = `${fixture}/unrelated-read`;
     const unrelatedWritePath = `${fixture}/unrelated-write`;
-    await Deno.mkdir(skillRoot, { mode: 0o700 });
-    await Deno.writeTextFile(secretsKeyFile, "private-key", { mode: 0o600 });
-    await Deno.writeTextFile(providerFixtureFile, "{}", { mode: 0o600 });
-    await Deno.writeTextFile(unrelatedReadPath, "private");
+    await mkdir(skillRoot, { mode: 0o700 });
+    await writeFile(secretsKeyFile, "private-key", { mode: 0o600 });
+    await writeFile(providerFixtureFile, "{}", { mode: 0o600 });
+    await writeFile(unrelatedReadPath, "private");
 
     const configured = await launch(captureServer, {
       BAKERY_ENV: "test",
@@ -106,7 +108,7 @@ test("production launcher preserves only validated scoped skill storage", async 
       unrelatedReadPath,
       unrelatedWritePath,
     ];
-    const probe = await new Deno.Command(process.execPath, {
+    const probe = await commandOutput(process.execPath, {
       args: probeArgs,
       cwd: serverRoot,
       clearEnv: true,
@@ -116,9 +118,7 @@ test("production launcher preserves only validated scoped skill storage", async 
         BAKERY_ENV: "test",
         BAKERY_SKILL_FILE_ROOT: skillRoot,
       },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     assertEquals(probe.code, 0, decoder.decode(probe.stderr));
     await assertRejectsNotFound(unrelatedWritePath);
 
@@ -151,24 +151,24 @@ test("production launcher preserves only validated scoped skill storage", async 
     assertEquals(writes, [`--allow-fs-write=${runFolder}`]);
     assertEquals(absentCapture.main, `${captureServer}/src/main.ts`);
   } finally {
-    await Deno.remove(captureServer, { recursive: true });
-    await Deno.remove(fixture, { recursive: true });
+    await rm(captureServer, { recursive: true, force: true });
+    await rm(fixture, { recursive: true, force: true });
   }
 });
 
 async function assertRejectsNotFound(path: string): Promise<void> {
   try {
-    await Deno.lstat(path);
+    await lstat(path);
     throw new Error(`unexpected file: ${path}`);
   } catch (error) {
-    assert(error instanceof Deno.errors.NotFound);
+    assert(isNotFound(error));
   }
 }
 
 test("production launcher rejects unsafe skill roots before Node", async () => {
-  const fixture = await Deno.makeTempDir({
-    prefix: "bakery-skill-launcher-invalid-",
-  });
+  const fixture = await mkdtemp(
+    join(tmpdir(), "bakery-skill-launcher-invalid-"),
+  );
   const captureServer = await makeCaptureServer();
   try {
     for (
@@ -192,7 +192,7 @@ test("production launcher rejects unsafe skill roots before Node", async () => {
       assertEquals(decoder.decode(result.stdout), "");
     }
   } finally {
-    await Deno.remove(captureServer, { recursive: true });
-    await Deno.remove(fixture, { recursive: true });
+    await rm(captureServer, { recursive: true, force: true });
+    await rm(fixture, { recursive: true, force: true });
   }
 });
