@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { FileIcon } from "lucide-react";
 import { LoadFailedState, NothingHereState } from "@/components/states";
 import type {
   ArtifactResponse,
@@ -190,6 +191,7 @@ export function FileViewer({
       return (
         <NothingHereState
           size="panel"
+          icon={<FileIcon aria-hidden="true" />}
           title={t("tasks.fileViewer.unpublished")}
         />
       );

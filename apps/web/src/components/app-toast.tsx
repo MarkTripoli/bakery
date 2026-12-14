@@ -9,18 +9,16 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
-
-const SHORT_DISPLAY_MS = 6000;
-const ACTION_DISPLAY_MS = 10000;
+import { type AppToastTone, presentToast } from "./app-toast-lifecycle.ts";
 
 const ICON = {
   success: CircleCheckIcon,
   information: InfoIcon,
   warning: TriangleAlertIcon,
   error: CircleAlertIcon,
-} as const;
+} as const satisfies Record<AppToastTone, unknown>;
 
-export type AppToastTone = keyof typeof ICON;
+export type { AppToastTone };
 
 export type AppToastProps = Readonly<{
   message: string;
@@ -41,13 +39,6 @@ export function AppToaster() {
   );
 }
 
-function displayMs(tone: AppToastTone, hasAction: boolean) {
-  if (hasAction) return ACTION_DISPLAY_MS;
-  return tone === "success" || tone === "information"
-    ? SHORT_DISPLAY_MS
-    : Number.POSITIVE_INFINITY;
-}
-
 export function AppToast(
   {
     message,
@@ -62,10 +53,11 @@ export function AppToast(
   const live = useRef({ action, onDismiss });
   live.current = { action, onDismiss };
   const actionLabel = action?.label;
-  const duration = displayMs(tone, actionLabel !== undefined);
+  const hasAction = actionLabel !== undefined;
+  const clear = useRef<() => void>(() => undefined);
   useEffect(() => {
     const Icon = ICON[tone];
-    toast.custom(() => (
+    const render = () => (
       <div
         data-slot="toast"
         data-tone={tone}
@@ -100,14 +92,15 @@ export function AppToast(
           <XIcon aria-hidden="true" />
         </Button>
       </div>
-    ), {
+    );
+    clear.current = presentToast(toast, {
       id,
-      duration,
-      onAutoClose: () => live.current.onDismiss(),
+      tone,
+      hasAction,
+      render,
+      onDismiss: () => live.current.onDismiss(),
     });
-  }, [id, message, tone, actionLabel, duration, dismissLabel, testId]);
-  useEffect(() => () => {
-    toast.dismiss(id);
-  }, [id]);
+  }, [id, message, tone, actionLabel, hasAction, dismissLabel, testId]);
+  useEffect(() => () => clear.current(), []);
   return null;
 }

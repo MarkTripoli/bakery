@@ -1,5 +1,4 @@
 import * as UI from "@bakery/ui";
-import { CodeIcon, FileIcon } from "lucide-react";
 import {
   LoadFailedState,
   LoadingRows,
@@ -7,7 +6,7 @@ import {
 } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import type { TaskTool } from "./tools.ts";
+import { TASK_TOOL_ICON, type TaskTool } from "./tools.ts";
 import { downloadPatch, type TaskPatch } from "./useTaskPatch.ts";
 import { usePatchReview } from "../file-viewer/use-patch-review.ts";
 
@@ -23,11 +22,12 @@ export function ToolContent(
 ) {
   const { translate: t } = useI18n();
   if (tool !== "changes") {
+    const ToolIcon = TASK_TOOL_ICON[tool];
     return (
       <NothingHereState
         size="panel"
         data-ui-region={`tool-${tool}-empty`}
-        icon={<FileIcon aria-hidden="true" />}
+        icon={<ToolIcon aria-hidden="true" />}
         title={t(`tasks.tools.${tool}.empty.title`)}
         description={t(`tasks.tools.${tool}.empty.body`)}
       />
@@ -43,6 +43,7 @@ function ChangesContent(
 ) {
   const { translate: t } = useI18n();
   const review = usePatchReview();
+  const ChangesIcon = TASK_TOOL_ICON.changes;
   if (patch.state === "loading") {
     return (
       <LoadingRows
@@ -67,7 +68,7 @@ function ChangesContent(
       <NothingHereState
         size="panel"
         data-ui-region="tool-changes-empty"
-        icon={<CodeIcon aria-hidden="true" />}
+        icon={<ChangesIcon aria-hidden="true" />}
         title={t("tasks.tools.changes.empty.title")}
         description={t("tasks.tools.changes.empty.body")}
       />

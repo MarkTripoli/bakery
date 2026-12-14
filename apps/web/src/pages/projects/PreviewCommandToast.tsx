@@ -14,7 +14,7 @@ export function PreviewCommandToast(
       data-testid="preview-command-toast"
       tone="success"
       message={message}
-      dismissLabel={translate("library.memory.toast.dismiss")}
+      dismissLabel={translate("core.actions.dismiss")}
       onDismiss={onDismiss}
     />
   );
