@@ -1009,7 +1009,9 @@ async function assertScopedRecoveryTempDirectory(
 async function createIsolatedCheckoutFixture(
   pnpmVersion = FIXTURE_PNPM_VERSION,
 ): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "bakery-durable-core-rails-checkout-"));
+  const root = await mkdtemp(
+    join(tmpdir(), "bakery-durable-core-rails-checkout-"),
+  );
   const result = await runExternalCommand(
     "git",
     ["init", "--quiet", "--initial-branch=main"],
@@ -1057,7 +1059,9 @@ async function snapshotActualAcl(path: string): Promise<string> {
 registerDurableCoreTest(
   "ordinary and linked worktrees serialize the common Git lock and restore source ACLs",
   async () => {
-    const fixtureDirectory = await mkdtemp(join(tmpdir(), "bakery-durable-core-linked-worktrees-"));
+    const fixtureDirectory = await mkdtemp(
+      join(tmpdir(), "bakery-durable-core-linked-worktrees-"),
+    );
     const sourceDirectory = `${fixtureDirectory}/source`;
     const firstRoot = `${fixtureDirectory}/worktree-a`;
     const secondRoot = `${fixtureDirectory}/worktree-b`;
@@ -1337,8 +1341,12 @@ registerDurableCoreTest(
 registerDurableCoreTest(
   "checkout lock serializes revisions and releases after SIGKILL",
   async () => {
-    const holderProofDirectory = await mkdtemp(join(tmpdir(), "bakery-durable-core-lock-holder-"));
-    const contenderProofDirectory = await mkdtemp(join(tmpdir(), "bakery-durable-core-lock-contender-"));
+    const holderProofDirectory = await mkdtemp(
+      join(tmpdir(), "bakery-durable-core-lock-holder-"),
+    );
+    const contenderProofDirectory = await mkdtemp(
+      join(tmpdir(), "bakery-durable-core-lock-contender-"),
+    );
     let holder: SpawnedChild | undefined;
     let contender: SpawnedChild | undefined;
     const root = await createIsolatedCheckoutFixture();
@@ -1579,7 +1587,9 @@ registerDurableCoreTest(
   "recovery lane scopes temp helpers to the proof directory",
   async () => {
     const { fileSystem } = inMemoryFileSystem();
-    const proofDirectory = await mkdtemp(join(tmpdir(), "bakery-durable-core-rails-recovery-tmpdir-"));
+    const proofDirectory = await mkdtemp(
+      join(tmpdir(), "bakery-durable-core-rails-recovery-tmpdir-"),
+    );
     let recoveryEnvironmentChecked = false;
     const baseRunner = fakeRunner(fileSystem, {
       writeBoundaries: true,

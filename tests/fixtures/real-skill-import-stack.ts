@@ -1,10 +1,7 @@
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import process from "node:process";
 import type { Readable } from "node:stream";
-import {
-  type SpawnedChild,
-  spawnChild,
-} from "../../scripts/ci/run-command.ts";
+import { type SpawnedChild, spawnChild } from "../../scripts/ci/run-command.ts";
 import { commandOutput } from "../helpers/command-output.ts";
 import { nodeScriptArgs } from "../helpers/node-child.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
