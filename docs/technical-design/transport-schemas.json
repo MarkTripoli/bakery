@@ -32111,7 +32111,8 @@
         "retryWithoutAfter",
         "reason",
         "existingResourceId",
-        "currentVersion"
+        "currentVersion",
+        "failureKind"
       ],
       "fieldTypes": {
         "type": "uri",
@@ -32132,7 +32133,8 @@
         "retryWithoutAfter": "boolean",
         "reason": "string",
         "existingResourceId": "uuid",
-        "currentVersion": "uuid"
+        "currentVersion": "uuid",
+        "failureKind": "enum(skill_cache|skill_cache_integrity)"
       },
       "bounds": {
         "issuesMaxItems": 50,
@@ -32151,7 +32153,8 @@
         "retryWithoutAfter",
         "reason",
         "existingResourceId",
-        "currentVersion"
+        "currentVersion",
+        "failureKind"
       ],
       "additionalProperties": "bounded JSON extension members; server allowlists by problem type, client ignores unknown members",
       "rules": [
@@ -32182,7 +32185,8 @@
         "retryWithoutAfter": "Whether the client should retry the sync request without its after cursor.",
         "reason": "Stable lowercase snake_case slug naming the state rule a 409 STATE_CONFLICT refused on, such as approval_required or approval_unavailable; for a refused draft edit, why: text_changed or draft_moved_on on a 412, or for a refused draft comment anchor comment_quote_mismatch, comment_anchor_stale or comment_anchor_splits_character on a 412, or for a refused ticket operation source_policy_changed or requirements_changed on a 412; agent_edit_requires_suggestion, suggestion_decision_requires_person, rollover_requires_person, definition_proposal_decision_requires_person or workflow_listing_requires_person on a 403. Absent when the problem has no named rule.",
         "existingResourceId": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
-        "currentVersion": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem."
+        "currentVersion": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+        "failureKind": "Which part of a worker's own setup failed a job step: skill_cache when the local skill cache could not be read or rebuilt, skill_cache_integrity when cached skill files no longer match their pinned digests. Absent for every other problem."
       }
     },
     "ProviderUsageSummary": {
