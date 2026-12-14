@@ -775,7 +775,12 @@ button.ui-step-group__header:focus-visible {
 }
 @media (max-width: 743px) {
   body:has(.ui-toast-region > .ui-toast) .ui-outline {
-    padding-block-end: calc(var(--space-16) * 2);
+    padding-block-end: calc(
+      var(--toast-stack-size, var(--space-0)) + var(--space-16) +
+        var(--space-3) +
+        var(--space-2) +
+        env(safe-area-inset-bottom)
+    );
   }
 }
 .ui-outline .ui-outline {
