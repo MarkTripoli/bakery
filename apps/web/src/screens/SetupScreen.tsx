@@ -21,6 +21,11 @@ export function SetupScreen(
     return (
       <UI.AuthEntry {...entry}>
         <LoadingArea>
+          <UI.VisuallyHidden as="div">
+            <UI.Heading level="page" tabIndex={-1}>
+              {translate("shell.states.loadingTitle")}
+            </UI.Heading>
+          </UI.VisuallyHidden>
           <UI.Stack
             aria-label={translate("shell.states.loadingTitle")}
             data-testid="setup-loading"
