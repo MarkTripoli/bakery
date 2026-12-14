@@ -106,6 +106,6 @@ if (import.meta.main) {
     await server.finished;
   } finally {
     process.off("SIGTERM", shutdown);
-    await fixture.close();
+    await fixture.close({ resetToBaseline: false });
   }
 }
