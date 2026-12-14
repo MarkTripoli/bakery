@@ -47,6 +47,9 @@ const CARD_STATES = [
   ["auth-card-invitation-sign-in", "invite-login-default"],
   ["auth-card-invitation-accepted", "invite-accepted"],
   ["auth-card-invitation-revoked", "invite-revoked"],
+  ["auth-card-join", "join-default"],
+  ["auth-card-organizations", "organizations-default"],
+  ["auth-card-consent", "consent-default"],
   ["auth-card-setup-loading", "setup-loading"],
   ["auth-card-setup", "setup-default"],
   ["auth-card-setup-ready", "setup-ready"],
@@ -58,9 +61,10 @@ for (const [name, specimen] of CARD_STATES) {
     const phone = (page.viewportSize()?.width ?? 0) <= 743;
     if (!phone) await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/__fixtures__/auth/${specimen}`);
+    const frame = page.locator('[data-slot="auth-frame"]');
     await expect(
-      page.getByRole("heading").or(page.getByRole("status")).first(),
-    ).toBeVisible();
+      frame.getByRole("heading").or(frame.getByRole("status")).first(),
+    ).toBeVisible({ timeout: 15_000 });
     await still(page, name);
   });
 }

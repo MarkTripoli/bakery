@@ -1,9 +1,24 @@
 import type { MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { Building2Icon, FileTextIcon, TerminalIcon } from "lucide-react";
 import { scopeCopy } from "../app/connected-clients.ts";
 import type { ConsentOrganization } from "../app/connected-clients.ts";
+import {
+  AuthButton,
+  AuthSelectField,
+} from "../components/auth/auth-controls.tsx";
+import {
+  AuthActions,
+  AuthCapabilityList,
+  AuthError,
+  AuthFact,
+  AuthFacts,
+  AuthFrame,
+  AuthHeading,
+  AuthLoadingRows,
+  AuthNotice,
+  AuthText,
+} from "../components/auth/auth-frame.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthEntryProps } from "./auth-brand.tsx";
 import { isDisconnected } from "./security-async.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
@@ -51,17 +66,8 @@ const ROLE_KEY: Readonly<Record<ConsentOrganization["role"], MessageKey>> = {
   guest: "auth.invitation.role.Guest",
 };
 
-/**
- * `/oauth/consent` presenter — V-0 `consent` on Paper's `contextShell`: the
- * left column names the client and the chosen organization, the right asks
- * "Allow access to Bakery?" with the organization chooser, the requested
- * scopes and the Deny / "Allow access" pair. One organization is bound to
- * the grant; nothing here can widen it, so the note says what the client
- * cannot do.
- */
 export function OAuthConsentScreen(props: OAuthConsentScreenProps) {
   const { translate } = useI18n();
-  const entry = useAuthEntryProps();
   const {
     async,
     clientName,
@@ -82,44 +88,38 @@ export function OAuthConsentScreen(props: OAuthConsentScreenProps) {
     organization.id === selectedOrganizationId
   );
   const organizationName = selected?.name ?? "";
-  // A refused request keeps nothing about the client or organization on screen.
   const refused = async === "forbidden";
 
   const context = (
-    <>
-      <UI.IconGlyph name="plug" size="large" />
-      <UI.Heading level="section">
-        {translate("auth.consent.contextTitle")}
-      </UI.Heading>
-      <UI.Text variant="muted">
-        {translate("auth.consent.contextDescription")}
-      </UI.Text>
+    <AuthFacts
+      description={translate("auth.consent.contextDescription")}
+      title={translate("auth.consent.contextTitle")}
+    >
       {refused ? null : (
-        <UI.DescriptionList>
-          <UI.DescriptionItem
-            description={translate("auth.consent.clientCaption")}
-            icon={<UI.IconGlyph name="terminal" size="large" />}
+        <>
+          <AuthFact
+            caption={translate("auth.consent.clientCaption")}
+            icon={TerminalIcon}
             title={clientName}
           />
           {organizationName === "" ? null : (
-            <UI.DescriptionItem
-              description={translate("auth.consent.organizationCaption")}
-              icon={<UI.IconGlyph name="building" size="large" />}
+            <AuthFact
+              caption={translate("auth.consent.organizationCaption")}
+              icon={Building2Icon}
               title={organizationName}
             />
           )}
-        </UI.DescriptionList>
+        </>
       )}
-      <UI.Text variant="hint">
-        {translate("auth.consent.revokeHint")}
-      </UI.Text>
-    </>
+    </AuthFacts>
   );
+  const revokeHint = <AuthText>{translate("auth.consent.revokeHint")}
+  </AuthText>;
 
   if (state !== "default") {
     return (
-      <UI.AuthEntry {...entry} context={context}>
-        <UI.AuthHeading
+      <AuthFrame>
+        <AuthHeading
           data-testid={`consent-${state}`}
           description={translate(
             state === "denied"
@@ -137,18 +137,21 @@ export function OAuthConsentScreen(props: OAuthConsentScreenProps) {
               : "auth.consent.expired.title",
           )}
         />
-        <UI.Button
+        {context}
+        <AuthButton
           data-testid={`consent-${state}-action`}
           onClick={state === "success" ? onReviewClients : onReturnToAccount}
-          variant="secondary"
+          type="button"
+          variant="outline"
         >
           {translate(
             state === "success"
               ? "auth.consent.reviewClients"
               : "auth.consent.returnToAccount",
           )}
-        </UI.Button>
-      </UI.AuthEntry>
+        </AuthButton>
+        {revokeHint}
+      </AuthFrame>
     );
   }
 
@@ -156,7 +159,7 @@ export function OAuthConsentScreen(props: OAuthConsentScreenProps) {
     const copy = scopeCopy(scope);
     return copy === null ? [] : [{
       id: scope,
-      icon: scope === "bakery:read" ? "document" as const : "terminal" as const,
+      icon: scope === "bakery:read" ? FileTextIcon : TerminalIcon,
       title: translate(copy.title),
       description: translate(copy.description),
     }];
@@ -164,122 +167,114 @@ export function OAuthConsentScreen(props: OAuthConsentScreenProps) {
   const body = async === "loading"
     ? (
       <LoadingArea>
-        <UI.Stack aria-busy="true" data-testid="consent-loading" gap="compact">
-          <UI.Text role="status" variant="muted">
-            {translate("settings.async.loading")}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <AuthLoadingRows
+          data-testid="consent-loading"
+          label={translate("settings.async.loading")}
+        />
       </LoadingArea>
     )
     : async === "error"
     ? (
-      <UI.ErrorState
+      <AuthError
         action={
-          <UI.Button onClick={onRetry}>
+          <AuthButton onClick={onRetry} type="button">
             {translate("core.actions.retry")}
-          </UI.Button>
+          </AuthButton>
         }
         data-testid="consent-error"
         description={translate("settings.async.errorDescription")}
         title={translate("settings.async.errorTitle")}
-        variant="region"
       />
     )
     : async === "forbidden"
     ? (
-      <UI.ErrorState
+      <AuthError
         data-testid="consent-forbidden"
         description={translate("settings.async.forbiddenDescription")}
         title={translate("settings.async.forbiddenTitle")}
-        variant="region"
       />
     )
     : (
       <>
         {async === "offline"
           ? (
-            <UI.InlineNotice data-testid="consent-offline" tone="warning">
+            <AuthNotice data-testid="consent-offline" tone="warning">
               {translate("settings.async.offlineNotice")}
-            </UI.InlineNotice>
+            </AuthNotice>
           )
           : async === "reconnecting"
           ? (
-            <UI.InlineNotice
-              data-testid="consent-reconnecting"
-              tone="information"
-            >
+            <AuthNotice data-testid="consent-reconnecting" tone="information">
               {translate("settings.async.reconnectingNotice")}
-            </UI.InlineNotice>
+            </AuthNotice>
           )
           : null}
         {failed
           ? (
-            <UI.InlineNotice tone="error">
+            <AuthNotice tone="error">
               {translate("auth.consent.failed")}
-            </UI.InlineNotice>
+            </AuthNotice>
           )
           : null}
-        <UI.Stack gap="compact">
-          <UI.Combobox
-            disabled={pending}
-            label={translate("auth.consent.organization")}
-            name="organizationId"
-            onChange={(event) => onSelectOrganization(event.target.value)}
-            options={organizations.map((organization) => ({
-              label: translate("auth.consent.organizationOption", {
-                organization: organization.name,
-                role: translate(ROLE_KEY[organization.role]),
-              }),
-              value: organization.id,
-            }))}
-            value={selectedOrganizationId}
-          />
-          <UI.Text variant="hint">
-            {translate("auth.consent.organizationHint")}
-          </UI.Text>
-        </UI.Stack>
-        <UI.CapabilityList
-          aria-label={translate("auth.consent.scopesLabel")}
-          items={items}
+        <AuthSelectField
+          disabled={pending}
+          hint={translate("auth.consent.organizationHint")}
+          label={translate("auth.consent.organization")}
+          name="organizationId"
+          onChange={onSelectOrganization}
+          options={organizations.map((organization) => ({
+            label: translate("auth.consent.organizationOption", {
+              organization: organization.name,
+              role: translate(ROLE_KEY[organization.role]),
+            }),
+            value: organization.id,
+          }))}
+          value={selectedOrganizationId}
         />
-        <UI.InlineNotice tone="information">
+        <AuthCapabilityList
+          items={items}
+          label={translate("auth.consent.scopesLabel")}
+        />
+        <AuthNotice tone="information">
           {translate("auth.consent.limits")}
-        </UI.InlineNotice>
-        <UI.Inline variant="actions">
-          <UI.Button
+        </AuthNotice>
+        <AuthActions>
+          <AuthButton
             data-testid="consent-deny"
             disabled={pending}
             onClick={onDeny}
-            variant="secondary"
+            type="button"
+            variant="outline"
           >
             {translate("auth.consent.deny")}
-          </UI.Button>
-          <UI.Button
+          </AuthButton>
+          <AuthButton
             data-testid="consent-allow"
             disabled={isDisconnected(async) || selected === undefined}
             loading={pending}
             onClick={onAllow}
+            type="button"
           >
             {pending
               ? translate("auth.common.pendingAction")
               : translate("auth.consent.allow")}
-          </UI.Button>
-        </UI.Inline>
+          </AuthButton>
+        </AuthActions>
       </>
     );
 
   return (
-    <UI.AuthEntry {...entry} context={context}>
-      <UI.AuthHeading
+    <AuthFrame>
+      <AuthHeading
         data-testid="consent-request"
         description={refused
           ? translate("auth.consent.refusedDescription")
           : translate("auth.consent.description", { client: clientName })}
         title={translate("auth.consent.title")}
       />
+      {context}
       {body}
-    </UI.AuthEntry>
+      {revokeHint}
+    </AuthFrame>
   );
 }

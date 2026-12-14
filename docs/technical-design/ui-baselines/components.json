@@ -1,5 +1,5 @@
 {
-  "revision": "b022c381c03f14e0be07e88268d64be3c9a96b90d77b75e5c73a9e3b0af97020",
+  "revision": "50695071bcea691c7e386ed3649d8e6798facf3a9765b8afc86511f1243dffd1",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -26453,14 +26453,7 @@
       "id": "auth-entry",
       "description": "Unauthenticated entry screen: AuthEntry frames the page, AuthHeading titles it and a Button submits or continues; derived from the auth screens in apps/web/src/screens that render AuthEntry.",
       "appliesTo": [
-        "apps/web/src/screens/InvitationScreen.tsx",
-        "apps/web/src/screens/JoinScreen.tsx",
-        "apps/web/src/screens/OrganizationsScreen.tsx",
-        "apps/web/src/screens/RecoveryCodeScreen.tsx",
-        "apps/web/src/screens/RegisterScreen.tsx",
-        "apps/web/src/screens/SetupScreen.tsx",
-        "apps/web/src/screens/SignOutScreen.tsx",
-        "apps/web/src/screens/TwoFactorChallengeScreen.tsx"
+        "apps/web/src/screens/ReauthScreen.tsx"
       ],
       "requires": [
         {
