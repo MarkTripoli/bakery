@@ -8,7 +8,24 @@ import {
   startOwnedSystemdUnit,
   stopOwnedSystemdUnit,
 } from "../helpers/owned-process-group.ts";
+import { lstat, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { nodeEvalArgs } from "../helpers/node-child.ts";
+import { isNotFound } from "../helpers/fs-errors.ts";
+import { makeTempDir } from "../helpers/temp.ts";
+import {
+  type CommandResult,
+  runCommand,
+  spawnChild,
+  type SpawnedChild,
+} from "../../scripts/ci/run-command.ts";
+
+const childImports = [
+  'import { writeFileSync } from "node:fs";',
+  'import { lstat, open, writeFile } from "node:fs/promises";',
+  'import { spawn } from "node:child_process";',
+  "",
+].join("\n");
 
 async function startOwnedProcess(
   source: string,
@@ -20,8 +37,8 @@ async function startOwnedProcess(
   } = {},
 ) {
   return await startOwnedSystemdUnit({
-    command: Deno.execPath(),
-    args: nodeEvalArgs(source),
+    command: process.execPath,
+    args: nodeEvalArgs(`${childImports}${source}`),
     environment: options.environment,
     workerShutdownReceipt: options.workerShutdownReceipt,
     gracefulTimeoutMs: options.gracefulTimeoutMs ?? 1_000,
@@ -54,10 +71,10 @@ async function waitForPath(path: string): Promise<void> {
   const deadline = Date.now() + 2_000;
   while (Date.now() < deadline) {
     try {
-      await Deno.lstat(path);
+      await lstat(path);
       return;
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) throw error;
+      if (!isNotFound(error)) throw error;
     }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
@@ -65,7 +82,7 @@ async function waitForPath(path: string): Promise<void> {
 }
 
 test("owned systemd status publication never exposes staged content", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = await makeTempDir();
   const binDirectory = `${directory}/bin`;
   const statusPath = `${directory}/status`;
   const markerPath = `${directory}/move-ready`;
@@ -74,11 +91,11 @@ test("owned systemd status publication never exposes staged content", async () =
   const stderrPath = `${directory}/stderr`;
   const movePath = `${binDirectory}/mv`;
   let releaseNeeded = true;
-  let wrapper: Promise<Deno.CommandOutput> | undefined;
+  let wrapper: Promise<CommandResult> | undefined;
   try {
-    await Deno.mkdir(binDirectory);
-    await Deno.writeTextFile(`${statusPath}.tmp`, "1");
-    await Deno.writeTextFile(
+    await mkdir(binDirectory);
+    await writeFile(`${statusPath}.tmp`, "1");
+    await writeFile(
       movePath,
       `#!/bin/bash\n: >"$MARKER_PATH"\nwhile [ ! -e "$RELEASE_PATH" ]; do sleep 0.01; done\nexec /bin/mv "$@"\n`,
       { mode: 0o700 },
@@ -89,8 +106,9 @@ test("owned systemd status publication never exposes staged content", async () =
       () => observedSettled = true,
       () => observedSettled = true,
     );
-    wrapper = new Deno.Command("/bin/bash", {
-      args: [
+    wrapper = runCommand(
+      "/bin/bash",
+      [
         "-c",
         ownedSystemdUnitWrapper,
         "bash",
@@ -99,27 +117,28 @@ test("owned systemd status publication never exposes staged content", async () =
         stderrPath,
         "/bin/true",
       ],
-      env: {
-        PATH: `${binDirectory}:/usr/bin:/bin`,
-        MARKER_PATH: markerPath,
-        RELEASE_PATH: releasePath,
+      {
+        env: {
+          PATH: `${binDirectory}:/usr/bin:/bin`,
+          MARKER_PATH: markerPath,
+          RELEASE_PATH: releasePath,
+        },
       },
-      stdout: "null",
-      stderr: "null",
-    }).output();
+    );
 
     await waitForPath(markerPath);
     assertEquals(
-      await Deno.readTextFile(`${statusPath}.tmp`),
+      await readFile(`${statusPath}.tmp`, "utf8"),
       "0\n",
     );
     await assertRejects(
-      () => Deno.readTextFile(statusPath),
-      Deno.errors.NotFound,
+      () => readFile(statusPath, "utf8"),
+      Error,
+      "ENOENT",
     );
     assertEquals(observedSettled, false);
 
-    await Deno.writeTextFile(releasePath, "release\n");
+    await writeFile(releasePath, "release\n");
     releaseNeeded = false;
     assertEquals((await wrapper).success, true);
     assertEquals(await observed, {
@@ -127,39 +146,40 @@ test("owned systemd status publication never exposes staged content", async () =
       code: 0,
     });
     await assertRejects(
-      () => Deno.lstat(`${statusPath}.tmp`),
-      Deno.errors.NotFound,
+      () => lstat(`${statusPath}.tmp`),
+      Error,
+      "ENOENT",
     );
   } finally {
     if (releaseNeeded) {
-      await Deno.writeTextFile(releasePath, "release\n").catch(() => {});
+      await writeFile(releasePath, "release\n").catch(() => {});
     }
     await wrapper?.catch(() => undefined);
-    await Deno.remove(directory, { recursive: true }).catch(() => {});
+    await rm(directory, { recursive: true, force: true }).catch(() => {});
   }
 });
 
 test("owned systemd status observer rejects invalid published status", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = await makeTempDir();
   try {
     const statusPath = `${directory}/status`;
-    await Deno.writeTextFile(statusPath, "1x\n");
+    await writeFile(statusPath, "1x\n");
     await assertRejects(
       () => observeOwnedSystemdUnitStatus(statusPath),
       Error,
       "OWNED_SYSTEMD_UNIT_STATUS_INVALID",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
 test("owned systemd unit stages its status outside the working directory", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = await makeTempDir();
   try {
     // A ".tmp" directory in the unit's working directory turns a status staged
     // at "<cwd>/.tmp" into a published directory instead of an exit code.
-    await Deno.mkdir(`${directory}/.tmp`);
+    await mkdir(`${directory}/.tmp`);
     const unit = await startOwnedSystemdUnit({
       command: "/bin/true",
       cwd: directory,
@@ -169,17 +189,17 @@ test("owned systemd unit stages its status outside the working directory", async
     const stopped = await stopOwnedSystemdUnit(unit);
     assertEquals(stopped.status, { success: true, code: 0 });
     assertEquals(stopped.forced, false);
-    assert((await Deno.stat(`${directory}/.tmp`)).isDirectory);
+    assert((await stat(`${directory}/.tmp`)).isDirectory());
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
 test("owned systemd unit drains and reaps a graceful process", async () => {
   const unit = await startOwnedProcess(`
-    Deno.addSignalListener("SIGTERM", () => {
+    process.on("SIGTERM", () => {
       console.log("OWNED_PROCESS_TERM");
-      setTimeout(() => Deno.exit(0), 25);
+      setTimeout(() => process.exit(0), 25);
     });
     console.log("OWNED_PROCESS_READY");
     setInterval(() => {}, 1_000);
@@ -199,12 +219,12 @@ test("owned systemd unit drains and reaps a graceful process", async () => {
 });
 
 test("owned systemd unit rejects status 143 without a worker receipt", async () => {
-  const directory = await Deno.makeTempDir();
-  const launchId = crypto.randomUUID();
+  const directory = await makeTempDir();
+  const launchId = randomUUID();
   try {
     const unit = await startOwnedProcess(
       `
-        Deno.addSignalListener("SIGTERM", () => Deno.exit(143));
+        process.on("SIGTERM", () => process.exit(143));
         console.log("OWNED_PROCESS_READY");
         setInterval(() => {}, 1_000);
         await new Promise(() => {});
@@ -226,15 +246,15 @@ test("owned systemd unit rejects status 143 without a worker receipt", async () 
       status: { success: false, code: 143 },
     });
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
 test("owned systemd unit accepts status 143 only with a matching shutdown receipt", async () => {
-  const directory = await Deno.makeTempDir();
-  const launchId = crypto.randomUUID();
-  const workerHostId = crypto.randomUUID();
-  const workerSessionId = crypto.randomUUID();
+  const directory = await makeTempDir();
+  const launchId = randomUUID();
+  const workerHostId = randomUUID();
+  const workerSessionId = randomUUID();
   const receiptPath = `${directory}/shutdown-complete.json`;
   const receipt = {
     event: "bakery.worker.shutdown-complete.v1",
@@ -248,13 +268,13 @@ test("owned systemd unit accepts status 143 only with a matching shutdown receip
   try {
     const unit = await startOwnedProcess(
       `
-        Deno.addSignalListener("SIGTERM", () => {
+        process.on("SIGTERM", () => {
           setTimeout(async () => {
-            await Deno.writeTextFile(
-              Deno.env.get("RECEIPT_PATH")!,
-              Deno.env.get("RECEIPT")!,
+            await writeFile(
+              process.env.RECEIPT_PATH!,
+              process.env.RECEIPT!,
             );
-            Deno.exit(143);
+            process.exit(143);
           }, 25);
         });
         console.log("OWNED_PROCESS_READY");
@@ -282,32 +302,32 @@ test("owned systemd unit accepts status 143 only with a matching shutdown receip
       workerShutdownReceipt: receipt,
     });
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
 test("owned systemd unit rejects a receipt for another launch", async () => {
-  const directory = await Deno.makeTempDir();
-  const launchId = crypto.randomUUID();
+  const directory = await makeTempDir();
+  const launchId = randomUUID();
   const receiptPath = `${directory}/shutdown-complete.json`;
   const receipt = {
     event: "bakery.worker.shutdown-complete.v1",
-    launchId: crypto.randomUUID(),
+    launchId: randomUUID(),
     signal: "SIGTERM",
     outcome: "drained",
-    workerHostId: crypto.randomUUID(),
-    workerSessionId: crypto.randomUUID(),
+    workerHostId: randomUUID(),
+    workerSessionId: randomUUID(),
     workerSessionGeneration: "1",
   };
   try {
     const unit = await startOwnedProcess(
       `
-        Deno.addSignalListener("SIGTERM", () => {
-          Deno.writeTextFileSync(
-            Deno.env.get("RECEIPT_PATH")!,
-            Deno.env.get("RECEIPT")!,
+        process.on("SIGTERM", () => {
+          writeFileSync(
+            process.env.RECEIPT_PATH!,
+            process.env.RECEIPT!,
           );
-          Deno.exit(143);
+          process.exit(143);
         });
         console.log("OWNED_PROCESS_READY");
         setInterval(() => {}, 1_000);
@@ -332,12 +352,12 @@ test("owned systemd unit rejects a receipt for another launch", async () => {
       "OWNED_SYSTEMD_UNIT_SHUTDOWN_RECEIPT_MISMATCH",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
 test("owned systemd unit rejects an unexpected pre-stop SIGTERM exit", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = await makeTempDir();
   const releasePath = `${directory}/release`;
   let unit: Awaited<ReturnType<typeof startOwnedProcess>> | undefined;
   try {
@@ -346,20 +366,20 @@ test("owned systemd unit rejects an unexpected pre-stop SIGTERM exit", async () 
         console.log("OWNED_PROCESS_READY");
         while (true) {
           try {
-            await Deno.lstat(Deno.env.get("RELEASE_PATH")!);
+            await lstat(process.env.RELEASE_PATH!);
             break;
           } catch (error) {
-            if (!(error instanceof Deno.errors.NotFound)) throw error;
+            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
           }
           await new Promise((resolve) => setTimeout(resolve, 10));
         }
-        Deno.exit(143);
+        process.exit(143);
       `,
       { environment: { RELEASE_PATH: releasePath } },
     );
     const output = () => ownedSystemdUnitOutput(unit!);
     await waitForOutput(output, "OWNED_PROCESS_READY");
-    await Deno.writeTextFile(releasePath, "release\n");
+    await writeFile(releasePath, "release\n");
     await waitForMainExit(unit);
 
     const stopped = await stopOwnedSystemdUnit(unit);
@@ -374,22 +394,22 @@ test("owned systemd unit rejects an unexpected pre-stop SIGTERM exit", async () 
     });
   } finally {
     if (unit) await stopOwnedSystemdUnit(unit).catch(() => undefined);
-    await Deno.remove(directory, { recursive: true }).catch(() => {});
+    await rm(directory, { recursive: true, force: true }).catch(() => {});
   }
 });
 
 test("natural status 143 wins the stop race in 50 iterations", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = await makeTempDir();
   try {
     for (let iteration = 0; iteration < 50; iteration += 1) {
       const markerPath = `${directory}/child-exit-${iteration}`;
       const unit = await startOwnedProcess(
         `
-          Deno.writeTextFileSync(
-            Deno.env.get("MARKER_PATH")!,
+          writeFileSync(
+            process.env.MARKER_PATH!,
             "child-exit-before-stop\\n",
           );
-          Deno.exit(143);
+          process.exit(143);
         `,
         { environment: { MARKER_PATH: markerPath } },
       );
@@ -403,25 +423,25 @@ test("natural status 143 wins the stop race in 50 iterations", async () => {
       });
     }
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
 test("owned systemd unit force-cleans an owned descendant", async () => {
   const descendant = `
-    Deno.addSignalListener("SIGTERM", () => {});
+    process.on("SIGTERM", () => {});
     console.log("OWNED_DESCENDANT_READY");
     setInterval(() => {}, 1_000);
     await new Promise(() => {});
   `;
   const unit = await startOwnedProcess(
     `
-      new Deno.Command(${JSON.stringify(Deno.execPath())}, {
-        args: ${JSON.stringify(nodeEvalArgs(descendant))},
-        stdout: "inherit",
-        stderr: "inherit",
-      }).spawn();
-      Deno.addSignalListener("SIGTERM", () => Deno.exit(0));
+      spawn(${JSON.stringify(process.execPath)}, ${
+      JSON.stringify(nodeEvalArgs(descendant))
+    }, {
+        stdio: ["ignore", "inherit", "inherit"],
+      });
+      process.on("SIGTERM", () => process.exit(0));
       setInterval(() => {}, 1_000);
       await new Promise(() => {});
     `,
@@ -440,22 +460,22 @@ test("owned systemd unit force-cleans an owned descendant", async () => {
 test(
   "exited owned launcher with a retained pipe does not signal an unrelated sentinel",
   async () => {
-    const directory = await Deno.makeTempDir();
+    const directory = await makeTempDir();
     const pidPath = `${directory}/launcher-pid`;
     const releasePath = `${directory}/release`;
     let unit: Awaited<ReturnType<typeof startOwnedProcess>> | undefined;
-    let sentinel: Deno.ChildProcess | undefined;
+    let sentinel: SpawnedChild | undefined;
     try {
       const owned = await startOwnedProcess(
         `
-          await Deno.writeTextFile(Deno.env.get("PID_PATH")!, String(Deno.pid));
+          await writeFile(process.env.PID_PATH!, String(process.pid));
           console.log("OWNED_LAUNCHER_READY");
           while (true) {
             try {
-              await Deno.lstat(Deno.env.get("RELEASE_PATH")!);
+              await lstat(process.env.RELEASE_PATH!);
               break;
             } catch (error) {
-              if (!(error instanceof Deno.errors.NotFound)) throw error;
+              if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
             }
             await new Promise((resolve) => setTimeout(resolve, 10));
           }
@@ -466,33 +486,32 @@ test(
       unit = owned;
       const output = () => ownedSystemdUnitOutput(owned);
       await waitForOutput(output, "OWNED_LAUNCHER_READY");
-      const launcherPid = (await Deno.readTextFile(pidPath)).trim();
-      sentinel = new Deno.Command(Deno.execPath(), {
-        args: nodeEvalArgs(
-          `
-            const pipe = await Deno.open(${
+      const launcherPid = (await readFile(pidPath, "utf8")).trim();
+      sentinel = spawnChild(
+        process.execPath,
+        nodeEvalArgs(
+          `${childImports}
+            const pipe = await open(${
             JSON.stringify(
               `/proc/${launcherPid}/fd/1`,
             )
-          }, { write: true });
-            const encoder = new TextEncoder();
+          }, "a");
             const write = async (value: string) => {
-              await pipe.write(encoder.encode(value + "\\n"));
+              await pipe.write(value + "\\n");
             };
-            Deno.addSignalListener("SIGTERM", () => {
-              write("UNRELATED_SENTINEL_TERM").finally(() => Deno.exit(2));
+            process.on("SIGTERM", () => {
+              write("UNRELATED_SENTINEL_TERM").finally(() => process.exit(2));
             });
             await write("UNRELATED_SENTINEL_READY");
             await new Promise((resolve) => setTimeout(resolve, 250));
             await write("UNRELATED_SENTINEL_CLEAN");
-            pipe.close();
+            await pipe.close();
           `,
         ),
-        stdout: "null",
-        stderr: "null",
-      }).spawn();
+        { stdout: "ignore", stderr: "ignore" },
+      );
       await waitForOutput(output, "UNRELATED_SENTINEL_READY");
-      await Deno.writeTextFile(releasePath, "release\n");
+      await writeFile(releasePath, "release\n");
       await waitForOutput(output, "OWNED_LAUNCHER_EXITED");
       await waitForMainExit(owned);
       assertEquals(await ownedSystemdUnitMainRunning(owned), false);
@@ -512,16 +531,16 @@ test(
     } finally {
       if (unit) await stopOwnedSystemdUnit(unit).catch(() => undefined);
       await sentinel?.status.catch(() => undefined);
-      await Deno.remove(directory, { recursive: true });
+      await rm(directory, { recursive: true, force: true });
     }
   },
 );
 
 test("owned systemd unit cleanup runs after a test exception", async () => {
   const unit = await startOwnedProcess(`
-    Deno.addSignalListener("SIGTERM", () => {
+    process.on("SIGTERM", () => {
       console.log("EXCEPTION_CLEANUP_TERM");
-      Deno.exit(0);
+      process.exit(0);
     });
     console.log("EXCEPTION_CLEANUP_READY");
     setInterval(() => {}, 1_000);

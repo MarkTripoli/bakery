@@ -1,3 +1,11 @@
+import {
+  type HttpServer,
+  serve,
+} from "../../apps/server/src/platform/http-serve.ts";
+import { runCommand } from "../../scripts/ci/run-command.ts";
+import { readFile, writeFile, chmod, rm } from "node:fs/promises";
+import { readdirSync } from "node:fs";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
@@ -32,11 +40,7 @@ import { type PostgresStack, upPostgresStack } from "./helpers/stack.ts";
 const encoder = new TextEncoder();
 
 async function currentUid(): Promise<number> {
-  const output = await new Deno.Command("id", {
-    args: ["-u"],
-    stdout: "piped",
-    stderr: "null",
-  }).output();
+  const output = await runCommand("id", ["-u"]);
   const uid = Number.parseInt(new TextDecoder().decode(output.stdout), 10);
   if (!output.success || !Number.isInteger(uid) || uid < 0) {
     throw new Error("ISSUE279_UID_UNAVAILABLE");
@@ -57,10 +61,12 @@ async function digest(bytes: Uint8Array): Promise<string> {
 
 async function committedTree(stateDir: string): Promise<string> {
   const root = join(stateDir, "skill-materialization-v1");
-  const commits = [...Deno.readDirSync(join(root, "commits"))];
+  const commits = [
+    ...readdirSync(join(root, "commits"), { withFileTypes: true }),
+  ];
   assertEquals(commits.length, 1);
   const record = JSON.parse(
-    await Deno.readTextFile(join(root, "commits", commits[0].name)),
+    await readFile(join(root, "commits", commits[0].name), "utf8"),
   ) as { keyHash: string; stageId: string };
   return join(root, "objects", record.keyHash, record.stageId, "tree");
 }
@@ -71,7 +77,7 @@ test("real network worker client enforces cold, warm, post-copy, corruption, and
     "BAKERY_APP_DATABASE_URL",
     "BAKERY_ADMIN_DATABASE_URL",
   ] as const;
-  const environment = Deno.env.toObject();
+  const environment = { ...process.env };
   const previousDatabaseEnvironment = Object.fromEntries(
     databaseEnvironmentNames.map((name) => [name, environment[name]]),
   ) as Record<(typeof databaseEnvironmentNames)[number], string | undefined>;
@@ -79,17 +85,17 @@ test("real network worker client enforces cold, warm, post-copy, corruption, and
   let skillRoot: string | undefined;
   let stateDir: string | undefined;
   let fixture: Awaited<ReturnType<typeof openWorkerFixture>> | undefined;
-  let server: Deno.HttpServer | undefined;
+  let server: HttpServer | undefined;
   let testFailed = false;
   let testError: unknown;
   const cleanupErrors: unknown[] = [];
   try {
     stack = await upPostgresStack("materialize-authorized-skills-worker");
-    Deno.env.set("DATABASE_URL", stack.ownerDatabaseUrl);
-    Deno.env.set("BAKERY_APP_DATABASE_URL", stack.appDatabaseUrl);
-    Deno.env.delete("BAKERY_ADMIN_DATABASE_URL");
-    skillRoot = await Deno.makeTempDir({ prefix: "bakery-279-e2e-store-" });
-    stateDir = await Deno.makeTempDir({ prefix: "bakery-279-e2e-cache-" });
+    process.env["DATABASE_URL"] = stack.ownerDatabaseUrl;
+    process.env["BAKERY_APP_DATABASE_URL"] = stack.appDatabaseUrl;
+    delete process.env["BAKERY_ADMIN_DATABASE_URL"];
+    skillRoot = await makeTempDir({ prefix: "bakery-279-e2e-store-" });
+    stateDir = await makeTempDir({ prefix: "bakery-279-e2e-cache-" });
     console.log(
       `owned fixture project=${stack.project} skillRoot=${skillRoot} stateDir=${stateDir}`,
     );
@@ -117,13 +123,9 @@ test("real network worker client enforces cold, warm, post-copy, corruption, and
     const port = await bindLoopbackPortWithRetry({
       allocated: new Set<number>(),
       bind: async (candidate) => {
-        const listening = Promise.withResolvers<void>();
-        server = Deno.serve({
+        server = await serve({
           hostname: "127.0.0.1",
           port: candidate,
-          onListen() {
-            listening.resolve();
-          },
         }, async (request) => {
           const incoming = new URL(request.url);
           if (/^\/v1\/skill-versions\/[^/]+$/.test(incoming.pathname)) {
@@ -136,7 +138,6 @@ test("real network worker client enforces cold, warm, post-copy, corruption, and
           );
           return await openedFixture.app.fetch(new Request(target, request));
         });
-        await listening.promise;
         serverUrl = `http://127.0.0.1:${candidate}`;
       },
       cleanupOwnedAttempt: async () => {
@@ -254,7 +255,7 @@ test("real network worker client enforces cold, warm, post-copy, corruption, and
     assertEquals(fileReads, 2);
     assertEquals(manifestReads, 3);
     const firstEntry = join(cold.roots[0].rootPath, "SKILL.md");
-    await Deno.writeTextFile(firstEntry, "attempt-only mutation\n");
+    await writeFile(firstEntry, "attempt-only mutation\n");
     await cold.release();
 
     const warm = await materializer.prepare(
@@ -265,7 +266,7 @@ test("real network worker client enforces cold, warm, post-copy, corruption, and
     assertEquals(fileReads, 2);
     assertEquals(manifestReads, 5);
     assertEquals(
-      await Deno.readTextFile(join(warm.roots[0].rootPath, "SKILL.md")),
+      await readFile(join(warm.roots[0].rootPath, "SKILL.md"), "utf8"),
       "# issue 279 exact skill\n",
     );
     await warm.release();
@@ -296,12 +297,12 @@ test("real network worker client enforces cold, warm, post-copy, corruption, and
 
     const tree = await committedTree(stateDir);
     const cacheEntry = join(tree, "SKILL.md");
-    assertEquals(await Deno.readFile(cacheEntry), markdown);
-    await Deno.chmod(cacheEntry, 0o600);
-    const corrupted = await Deno.readFile(cacheEntry);
+    assertEquals(new Uint8Array(await readFile(cacheEntry)), markdown);
+    await chmod(cacheEntry, 0o600);
+    const corrupted = await readFile(cacheEntry);
     corrupted[0] ^= 0xff;
-    await Deno.writeFile(cacheEntry, corrupted);
-    await Deno.chmod(cacheEntry, 0o400);
+    await writeFile(cacheEntry, corrupted);
+    await chmod(cacheEntry, 0o400);
     const corruption = await assertRejects(
       () =>
         materializer.prepare(
@@ -315,7 +316,8 @@ test("real network worker client enforces cold, warm, post-copy, corruption, and
     assertEquals(fileReads, 2);
     assertEquals(manifestReads, 8);
     assert(
-      [...Deno.readDirSync(join(cache.rootPath, "commits"))].length === 1,
+      [...readdirSync(join(cache.rootPath, "commits"), { withFileTypes: true })]
+        .length === 1,
     );
   } catch (error) {
     testFailed = true;
@@ -331,16 +333,16 @@ test("real network worker client enforces cold, warm, post-copy, corruption, and
     if (server) await cleanup(() => server!.shutdown());
     if (fixture) await cleanup(() => closeWorkerFixture(fixture!));
     if (stateDir) {
-      await cleanup(() => Deno.remove(stateDir!, { recursive: true }));
+      await cleanup(() => rm(stateDir!, { recursive: true }));
     }
     if (skillRoot) {
-      await cleanup(() => Deno.remove(skillRoot!, { recursive: true }));
+      await cleanup(() => rm(skillRoot!, { recursive: true }));
     }
     for (const name of databaseEnvironmentNames) {
       await cleanup(() => {
         const previous = previousDatabaseEnvironment[name];
-        if (previous === undefined) Deno.env.delete(name);
-        else Deno.env.set(name, previous);
+        if (previous === undefined) delete process.env[name];
+        else process.env[name] = previous;
         return Promise.resolve();
       });
     }

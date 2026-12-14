@@ -1,3 +1,5 @@
+import { runCommand } from "../../scripts/ci/run-command.ts";
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { SecretIdentityToolResultSchema } from "../../packages/contracts/src/secret-identity.ts";
@@ -22,51 +24,42 @@ function providerCalls(logs: string): number {
 
 async function stateText(directory: string): Promise<string> {
   const parts: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
-    if (!entry.isFile) continue;
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
     parts.push(
-      await Deno.readTextFile(`${directory}/${entry.name}`).catch(() => ""),
+      await readFile(`${directory}/${entry.name}`, "utf8").catch(() => ""),
     );
   }
   return parts.join("\n");
 }
 
 async function makePrivateDirectory(): Promise<string> {
-  const result = await new Deno.Command("mktemp", {
-    args: ["-d", "/tmp/bakery-issue286-worker-XXXXXX"],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const result = await runCommand("mktemp", [
+    "-d",
+    "/tmp/bakery-issue286-worker-XXXXXX",
+  ]);
   if (!result.success) throw new Error("WORKER_STATE_DIRECTORY_CREATE_FAILED");
   return new TextDecoder().decode(result.stdout).trim();
 }
 
 async function writePrivateFile(path: string, value: string): Promise<void> {
-  const process = new Deno.Command("bash", {
-    args: ["-c", 'umask 077; cat > "$1"', "bash", path],
-    stdin: "piped",
-    stdout: "null",
-    stderr: "piped",
-  }).spawn();
-  const writer = process.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(value));
-  await writer.close();
-  if (!(await process.status).success) {
+  const written = await runCommand(
+    "bash",
+    ["-c", 'umask 077; cat > "$1"', "bash", path],
+    { input: new TextEncoder().encode(value) },
+  );
+  if (!written.success) {
     throw new Error("PRIVATE_FIXTURE_WRITE_FAILED");
   }
 }
 
 async function removePaths(paths: readonly string[]): Promise<void> {
   if (paths.length === 0) return;
-  await new Deno.Command("rm", {
-    args: ["-rf", "--", ...paths],
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  await runCommand("rm", ["-rf", "--", ...paths]);
 }
 
 test("authenticated repository run reaches fixed identity through real Inngest and production worker", async () => {
-  const root = Deno.cwd();
+  const root = process.cwd();
   const marker = `controlled-provider-credential-${crypto.randomUUID()}`;
   const previous = new Map<string, string | undefined>();
   const fixtureEnvironment = {
@@ -88,8 +81,8 @@ test("authenticated repository run reaches fixed identity through real Inngest a
   let tokenPath: string | undefined;
   try {
     for (const [name, value] of Object.entries(fixtureEnvironment)) {
-      previous.set(name, Deno.env.get(name));
-      Deno.env.set(name, value);
+      previous.set(name, process.env[name]);
+      process.env[name] = value;
     }
     stack = await upDurableCoreStack("issue286-secret", {
       jobCompletionTimeout: "30s",
@@ -145,16 +138,16 @@ test("authenticated repository run reaches fixed identity through real Inngest a
     stateDir = await makePrivateDirectory();
     tokenPath = `${stateDir}/enrollment-token`;
     await writePrivateFile(tokenPath, `${enrollment.enrollmentToken}\n`);
-    const ownerUnit = Deno.env.get("BAKERY_E2E_OWNER_UNIT")?.trim();
+    const ownerUnit = process.env["BAKERY_E2E_OWNER_UNIT"]?.trim();
     if (!ownerUnit) throw new Error("BAKERY_E2E_OWNER_UNIT_REQUIRED");
     worker = await startOwnedSystemdUnit({
       command: "bash",
       args: ["scripts/run-worker.sh"],
       cwd: `${root}/apps/worker`,
       environment: {
-        PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
-        HOME: Deno.env.get("HOME") ?? "/tmp",
-        TMPDIR: Deno.env.get("TMPDIR") ?? "/tmp",
+        PATH: process.env["PATH"] ?? "/usr/bin:/bin",
+        HOME: process.env["HOME"] ?? "/tmp",
+        TMPDIR: process.env["TMPDIR"] ?? "/tmp",
         BAKERY_ENV: "test",
         BAKERY_SERVER_URL: stack.origin,
         BAKERY_VERSION: "issue286-full-stack-evidence",
@@ -360,8 +353,8 @@ test("authenticated repository run reaches fixed identity through real Inngest a
     );
     for (const name of Object.keys(fixtureEnvironment)) {
       const value = previous.get(name);
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
   }
 });

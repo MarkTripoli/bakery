@@ -1,3 +1,6 @@
+import { runCommand } from "../../scripts/ci/run-command.ts";
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 /**
  * #42 [B13.04] e2e on an owned Postgres stack: a workflow version and a job
  * pinned to skill version v1 keep resolving v1's digest through the real
@@ -123,7 +126,7 @@ test("a workflow version and a job pinned to v1 keep v1 after v2 is published; o
     "BAKERY_ADMIN_DATABASE_URL",
   ] as const;
   const previous = Object.fromEntries(
-    names.map((name) => [name, Deno.env.get(name)]),
+    names.map((name) => [name, process.env[name]]),
   );
   let stack: PostgresStack | undefined;
   let fixture: WorkerFixture | undefined;
@@ -131,15 +134,13 @@ test("a workflow version and a job pinned to v1 keep v1 after v2 is published; o
   let failed = false;
   try {
     stack = await upPostgresStack("scoped-skills-immutable-bindings");
-    Deno.env.set("DATABASE_URL", stack.ownerDatabaseUrl);
-    Deno.env.set("BAKERY_APP_DATABASE_URL", stack.appDatabaseUrl);
-    Deno.env.delete("BAKERY_ADMIN_DATABASE_URL");
-    root = await Deno.makeTempDir({ prefix: "bakery-42-e2e-store-" });
+    process.env["DATABASE_URL"] = stack.ownerDatabaseUrl;
+    process.env["BAKERY_APP_DATABASE_URL"] = stack.appDatabaseUrl;
+    delete process.env["BAKERY_ADMIN_DATABASE_URL"];
+    root = await makeTempDir({ prefix: "bakery-42-e2e-store-" });
     const uid = Number.parseInt(
       new TextDecoder().decode(
-        (await new Deno.Command("id", { args: ["-u"], stdout: "piped" })
-          .output())
-          .stdout,
+        (await runCommand("id", ["-u"])).stdout,
       ),
       10,
     );
@@ -299,11 +300,11 @@ test("a workflow version and a job pinned to v1 keep v1 after v2 is published; o
     throw error;
   } finally {
     if (fixture) await closeWorkerFixture(fixture, { failed });
-    if (root) await Deno.remove(root, { recursive: true });
+    if (root) await rm(root, { recursive: true });
     for (const name of names) {
       const value = previous[name];
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
     if (stack) await stack.down();
   }

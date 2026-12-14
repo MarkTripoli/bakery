@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import process from "node:process";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   assertRetained,
@@ -201,14 +202,14 @@ test("unknown reference tables fail closed", async () => {
 });
 
 test("capacity pauses publication with retry hint while reads and maintenance stay available", async () => {
-  const previousDirectory = Deno.env.get("BAKERY_ARTIFACT_DATA_DIRECTORY");
-  const previousWarn = Deno.env.get("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT");
-  const previousPause = Deno.env.get("BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT");
+  const previousDirectory = process.env.BAKERY_ARTIFACT_DATA_DIRECTORY;
+  const previousWarn = process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT;
+  const previousPause = process.env.BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT;
   const fixture = await retentionFixture();
   try {
-    Deno.env.set("BAKERY_ARTIFACT_DATA_DIRECTORY", Deno.cwd());
-    Deno.env.set("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT", "0.000001");
-    Deno.env.set("BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT", "0.000002");
+    process.env.BAKERY_ARTIFACT_DATA_DIRECTORY = process.cwd();
+    process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT = "0.000001";
+    process.env.BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT = "0.000002";
     const error = await assertRejects(() => fixture.publish(), StandardError);
     assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
     assertEquals(error.params?.retryAfterSeconds, 60);
@@ -229,36 +230,33 @@ test("capacity pauses publication with retry hint while reads and maintenance st
     );
   } finally {
     if (previousDirectory === undefined) {
-      Deno.env.delete("BAKERY_ARTIFACT_DATA_DIRECTORY");
-    } else Deno.env.set("BAKERY_ARTIFACT_DATA_DIRECTORY", previousDirectory);
+      delete process.env.BAKERY_ARTIFACT_DATA_DIRECTORY;
+    } else process.env.BAKERY_ARTIFACT_DATA_DIRECTORY = previousDirectory;
     if (previousWarn === undefined) {
-      Deno.env.delete("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT");
-    } else Deno.env.set("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT", previousWarn);
+      delete process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT;
+    } else process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT = previousWarn;
     if (previousPause === undefined) {
-      Deno.env.delete("BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT");
-    } else {Deno.env.set(
-        "BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT",
-        previousPause,
-      );}
+      delete process.env.BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT;
+    } else process.env.BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT = previousPause;
     await fixture.closeRetention();
   }
 });
 
 test("retention sweep reopens the write gate and clears the warning after storage pressure clears", async () => {
-  const previousDirectory = Deno.env.get("BAKERY_ARTIFACT_DATA_DIRECTORY");
-  const previousWarn = Deno.env.get("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT");
-  const previousPause = Deno.env.get("BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT");
+  const previousDirectory = process.env.BAKERY_ARTIFACT_DATA_DIRECTORY;
+  const previousWarn = process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT;
+  const previousPause = process.env.BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT;
   const fixture = await retentionFixture();
   try {
     const usedPercent = async () => {
-      const stats = await statfs(Deno.cwd());
+      const stats = await statfs(process.cwd());
       return (stats.blocks - stats.bavail) / stats.blocks * 100;
     };
     // Drive the monitored filesystem into the write-pause state the same way
     // the pause test does: thresholds far below real usage.
-    Deno.env.set("BAKERY_ARTIFACT_DATA_DIRECTORY", Deno.cwd());
-    Deno.env.set("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT", "0.000001");
-    Deno.env.set("BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT", "0.000002");
+    process.env.BAKERY_ARTIFACT_DATA_DIRECTORY = process.cwd();
+    process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT = "0.000001";
+    process.env.BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT = "0.000002";
     const error = await assertRejects(() => fixture.publish(), StandardError);
     assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
     assertEquals(error.params?.retryAfterSeconds, 60);
@@ -288,17 +286,14 @@ test("retention sweep reopens the write gate and clears the warning after storag
       410,
     );
     const used = await usedPercent();
-    Deno.env.set("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT", `${used}`);
-    Deno.env.set("BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT", `${used + 2}`);
+    process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT = `${used - 1}`;
+    process.env.BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT = `${used + 2}`;
     const warning = await (await fixture.request("/v1/artifact-storage"))
       .json();
     assertEquals(warning.state, "warning");
     const written = await fixture.publish();
     const writtenId = String(written.id);
-    Deno.env.set(
-      "BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT",
-      `${used + 1}`,
-    );
+    process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT = `${used + 1}`;
     const projection = await (await fixture.request("/v1/artifact-storage"))
       .json();
     assertEquals(projection.state, "normal");
@@ -340,18 +335,15 @@ test("retention sweep reopens the write gate and clears the warning after storag
     assertEquals(stored.rows[0].present, true);
   } finally {
     if (previousDirectory === undefined) {
-      Deno.env.delete("BAKERY_ARTIFACT_DATA_DIRECTORY");
-    } else Deno.env.set("BAKERY_ARTIFACT_DATA_DIRECTORY", previousDirectory);
+      delete process.env.BAKERY_ARTIFACT_DATA_DIRECTORY;
+    } else process.env.BAKERY_ARTIFACT_DATA_DIRECTORY = previousDirectory;
     if (previousWarn === undefined) {
-      Deno.env.delete("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT");
-    } else Deno.env.set("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT", previousWarn);
+      delete process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT;
+    } else process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT = previousWarn;
     if (previousPause === undefined) {
-      Deno.env.delete("BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT");
+      delete process.env.BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT;
     } else {
-      Deno.env.set(
-        "BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT",
-        previousPause,
-      );
+      process.env.BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT = previousPause;
     }
     await fixture.closeRetention();
   }
@@ -383,7 +375,7 @@ test("legacy backfill derives expiry from publication and is idempotent", async 
   );
   const fixture = await retentionFixture();
   const database = openDatabase(
-    readDatabaseConfig(Deno.env.toObject(), "owner").url,
+    readDatabaseConfig(process.env, "owner").url,
     1,
   );
   const connection = await database.reserve();
@@ -421,15 +413,13 @@ for (const configured of [false, true]) {
       ? "configured failed probe pauses publication and reports unavailable"
       : "unset probe permits publication and reports unmonitored",
     async () => {
-      const previous = Deno.env.get("BAKERY_ARTIFACT_DATA_DIRECTORY");
+      const previous = process.env.BAKERY_ARTIFACT_DATA_DIRECTORY;
       const fixture = await retentionFixture();
       try {
         if (configured) {
-          Deno.env.set(
-            "BAKERY_ARTIFACT_DATA_DIRECTORY",
-            `${Deno.cwd()}/missing-capacity-${crypto.randomUUID()}`,
-          );
-        } else Deno.env.delete("BAKERY_ARTIFACT_DATA_DIRECTORY");
+          process.env.BAKERY_ARTIFACT_DATA_DIRECTORY =
+            `${process.cwd()}/missing-capacity-${crypto.randomUUID()}`;
+        } else delete process.env.BAKERY_ARTIFACT_DATA_DIRECTORY;
         const response = await fixture.request("/v1/artifact-storage");
         assertEquals(response.status, 200);
         const projection = await response.json();
@@ -463,8 +453,8 @@ for (const configured of [false, true]) {
         );
       } finally {
         if (previous === undefined) {
-          Deno.env.delete("BAKERY_ARTIFACT_DATA_DIRECTORY");
-        } else Deno.env.set("BAKERY_ARTIFACT_DATA_DIRECTORY", previous);
+          delete process.env.BAKERY_ARTIFACT_DATA_DIRECTORY;
+        } else process.env.BAKERY_ARTIFACT_DATA_DIRECTORY = previous;
         await fixture.closeRetention();
       }
     },

@@ -1,3 +1,6 @@
+import { runCommand } from "../../scripts/ci/run-command.ts";
+import { mkdir, chmod, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 /**
  * #80 P2: scripts/deploy/pitr-prepare.sh against a real Postgres 18. A
  * cluster archives WAL, takes a base backup the way backup.sh does
@@ -15,14 +18,10 @@ const SCRIPT = new URL("../../scripts/deploy/pitr-prepare.sh", import.meta.url)
   .pathname;
 
 async function sh(args: string[]): Promise<{ code: number; out: string }> {
-  const output = await new Deno.Command(args[0], {
-    args: args.slice(1),
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const output = await runCommand(args[0], args.slice(1));
   const out = new TextDecoder().decode(output.stdout) +
     new TextDecoder().decode(output.stderr);
-  return { code: output.code, out };
+  return { code: output.code ?? 1, out };
 }
 
 async function must(args: string[]): Promise<string> {
@@ -58,12 +57,12 @@ test("a prepared data directory replays archived WAL to the target minute and pr
   const id = crypto.randomUUID().slice(0, 8);
   const source = `pitr-src-${id}`;
   const target = `pitr-dst-${id}`;
-  const root = await Deno.makeTempDir({ prefix: "pitr-" });
+  const root = await makeTempDir({ prefix: "pitr-" });
   try {
-    await Deno.mkdir(`${root}/wal`);
-    await Deno.mkdir(`${root}/base`);
-    await Deno.mkdir(`${root}/data`);
-    await Deno.chmod(root, 0o777);
+    await mkdir(`${root}/wal`);
+    await mkdir(`${root}/base`);
+    await mkdir(`${root}/data`);
+    await chmod(root, 0o777);
     await must([
       "docker",
       "run",
@@ -201,6 +200,6 @@ test("a prepared data directory replays archived WAL to the target minute and pr
       "/r/base",
       "/r/data",
     ]);
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

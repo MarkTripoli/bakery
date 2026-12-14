@@ -1,3 +1,5 @@
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { commandOutput } from "../helpers/command-output.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
@@ -27,10 +29,10 @@ async function writeSet(
   directory: string,
   options: { manifest?: boolean } = {},
 ): Promise<void> {
-  await Deno.mkdir(directory);
+  await mkdir(directory);
   for (const store of STORES) {
     if (store.file === null) continue;
-    await Deno.writeTextFile(
+    await writeFile(
       join(directory, store.file),
       store.file === "release.json"
         ? JSON.stringify({ format: 1, active: { sha: "d".repeat(40) } })
@@ -50,7 +52,7 @@ async function writeSet(
       references: { skillFiles: 0, blobs: 0 },
     });
   } else {
-    await Deno.writeTextFile(join(directory, "SHA256SUMS"), "");
+    await writeFile(join(directory, "SHA256SUMS"), "");
   }
 }
 
@@ -75,23 +77,23 @@ async function withCheck(
     readonly opt: string;
   }) => Promise<void>,
 ): Promise<void> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-restore-gate-" });
+  const dir = await makeTempDir({ prefix: "bakery-restore-gate-" });
   try {
     const bin = join(dir, "bin");
     const opt = join(dir, "opt/bakery");
-    await Deno.mkdir(bin);
-    await Deno.mkdir(opt, { recursive: true });
-    await Deno.mkdir(join(dir, "var/lib/bakery"), { recursive: true });
+    await mkdir(bin);
+    await mkdir(opt, { recursive: true });
+    await mkdir(join(dir, "var/lib/bakery"), { recursive: true });
     await installReleaseManifestShim(opt, REPO);
     await installNodeWrapper(bin);
     const mark = join(dir, "docker-calls");
-    await Deno.writeTextFile(
+    await writeFile(
       join(bin, "docker"),
       `#!/usr/bin/env bash\necho "$*" >> "${mark}"\nexit 1\n`,
       { mode: 0o755 },
     );
     const identity = join(dir, "identity.txt");
-    await Deno.writeTextFile(identity, "AGE-SECRET-KEY-FAKE\n");
+    await writeFile(identity, "AGE-SECRET-KEY-FAKE\n");
     const set = join(dir, "set");
     const launch = async (
       env: string | null,
@@ -125,7 +127,7 @@ async function withCheck(
       set,
       dockerCalls: async () => {
         try {
-          return (await Deno.readTextFile(mark)).trim().split("\n").length;
+          return (await readFile(mark, "utf8")).trim().split("\n").length;
         } catch {
           return 0;
         }
@@ -137,7 +139,7 @@ async function withCheck(
       opt,
     });
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 
@@ -155,7 +157,7 @@ test("a complete set passes the gate and reaches the restore", async () => {
 test("a set that lost a declared store's file stops at the gate with no container started", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
-    await Deno.remove(join(check.set, "redis.rdb.age"));
+    await rm(join(check.set, "redis.rdb.age"));
     const result = await check.run();
     assertEquals(result.code, 70, result.stderr);
     assert(result.stderr.includes("redis"), result.stderr);
@@ -166,7 +168,7 @@ test("a set that lost a declared store's file stops at the gate with no containe
 test("a file changed after the backup stops at the gate", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
-    await Deno.writeTextFile(join(check.set, "inngest.dump.age"), "tampered");
+    await writeFile(join(check.set, "inngest.dump.age"), "tampered");
     const result = await check.run();
     assertEquals(result.code, 70, result.stderr);
     assert(result.stderr.includes("postgres-inngest"), result.stderr);
@@ -191,7 +193,7 @@ test("a set with no manifest fails closed, and --allow-legacy lets the old check
 test("--allow-legacy never excuses a set that has a manifest and does not match it", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
-    await Deno.writeTextFile(join(check.set, "bakery.dump.age"), "tampered");
+    await writeFile(join(check.set, "bakery.dump.age"), "tampered");
     const result = await check.run("--allow-legacy");
     assertEquals(result.code, 70, result.stderr);
     assertEquals(await check.dockerCalls(), 0);
@@ -229,7 +231,7 @@ test("the sandbox is honoured only when BAKERY_ENV=test, and refused before anyt
 test("a set that declares itself incomplete is refused with its cause, even with --allow-legacy", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set, { manifest: false });
-    await Deno.writeTextFile(
+    await writeFile(
       join(check.set, INCOMPLETE_FILE),
       JSON.stringify({
         format: 1,
@@ -253,7 +255,7 @@ test("a set that declares itself incomplete is refused with its cause, even with
 test("on a host without Node it says what to install, exits 70 and starts nothing", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
-    await Deno.remove(join(check.bin, "node"));
+    await rm(join(check.bin, "node"));
     const tools = await toolsWithoutNode(check.dir);
     const result = await check.runWithPath(`${check.bin}:${tools}`);
     assertEquals(result.code, 70, result.stderr);
@@ -266,7 +268,7 @@ test("on a host without Node it says what to install, exits 70 and starts nothin
 test("on a host without the release checkout it names the checkout, exits 70 and starts nothing", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
-    await Deno.remove(join(check.opt, "background"), { recursive: true });
+    await rm(join(check.opt, "background"), { recursive: true });
     const result = await check.run();
     assertEquals(result.code, 70, result.stderr);
     assert(result.stderr.includes("release checkout"), result.stderr);

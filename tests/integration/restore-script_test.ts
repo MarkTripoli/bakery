@@ -1,3 +1,7 @@
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
+import { readdirSync, statSync } from "node:fs";
+import process from "node:process";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { commandOutput } from "../helpers/command-output.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
@@ -32,7 +36,7 @@ async function withSandbox(
   options: { drill?: number; backup?: number },
   body: (sandbox: Sandbox) => Promise<void>,
 ): Promise<void> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-restore-script-" });
+  const dir = await makeTempDir({ prefix: "bakery-restore-script-" });
   try {
     const bin = join(dir, "bin");
     const opt = join(dir, "opt/bakery");
@@ -50,41 +54,41 @@ async function withSandbox(
         join(state, "redis"),
         etc,
       ]
-    ) await Deno.mkdir(path, { recursive: true });
+    ) await mkdir(path, { recursive: true });
     await installNodeWrapper(bin);
     // The script's own `node` calls run the host's real Node.
-    const node = (Deno.env.get("PATH") ?? "").split(":")
+    const node = (process.env.PATH ?? "").split(":")
       .map((directory) => join(directory, "node"))
       .find((candidate) => {
         try {
-          return Deno.statSync(candidate).isFile;
+          return statSync(candidate).isFile();
         } catch {
           return false;
         }
       });
     assert(node !== undefined, "these tests need node on the PATH");
-    await Deno.writeTextFile(
+    await writeFile(
       join(bin, "node"),
       `#!/bin/sh\nexec ${JSON.stringify(node)} "$@"\n`,
       { mode: 0o755 },
     );
-    await Deno.writeTextFile(join(state, "skills/old.txt"), "old skills");
-    await Deno.writeTextFile(
+    await writeFile(join(state, "skills/old.txt"), "old skills");
+    await writeFile(
       join(state, "worker/journal.json"),
       "worker journal",
     );
-    await Deno.writeTextFile(
+    await writeFile(
       join(state, "deploy/state.json"),
       JSON.stringify({ active: { slot: "blue", sha: "a".repeat(40) } }),
     );
-    await Deno.writeTextFile(join(etc, "infra.env"), "");
-    await Deno.writeTextFile(join(etc, "deployment.json"), "{}");
-    await Deno.writeTextFile(
+    await writeFile(join(etc, "infra.env"), "");
+    await writeFile(join(etc, "deployment.json"), "{}");
+    await writeFile(
       join(opt, "deploy/release.mjs"),
       `export function renderCaddy(config, active) { return "caddy " + JSON.stringify(active); }\n`,
     );
     const stub = async (path: string, body: string) =>
-      await Deno.writeTextFile(path, `#!/usr/bin/env bash\n${body}\n`, {
+      await writeFile(path, `#!/usr/bin/env bash\n${body}\n`, {
         mode: 0o755,
       });
     await stub(
@@ -112,8 +116,8 @@ async function withSandbox(
     // The set: a manifest with a cutoff, a tar of skills, plain stand-ins for
     // the encrypted files (the age stub reads them as they are).
     const set = join(dir, "sets", SET_NAME);
-    await Deno.mkdir(join(set, "skills-src/skills"), { recursive: true });
-    await Deno.writeTextFile(
+    await mkdir(join(set, "skills-src/skills"), { recursive: true });
+    await writeFile(
       join(set, "skills-src/skills/new.txt"),
       "restored skills",
     );
@@ -130,16 +134,16 @@ async function withSandbox(
     for (
       const name of ["bakery.dump.age", "inngest.dump.age", "redis.rdb.age"]
     ) {
-      await Deno.writeTextFile(join(set, name), "data");
+      await writeFile(join(set, name), "data");
     }
-    await Deno.writeTextFile(
+    await writeFile(
       join(set, "manifest.json"),
       JSON.stringify({
         cutoff: { at: "2026-11-21T00:00:00.000Z", source: "database" },
       }),
     );
     const identity = join(dir, "identity.txt");
-    await Deno.writeTextFile(identity, "AGE-SECRET-KEY-FAKE\n");
+    await writeFile(identity, "AGE-SECRET-KEY-FAKE\n");
 
     const runEnv = async (
       overrides: Record<string, string | undefined>,
@@ -176,7 +180,7 @@ async function withSandbox(
       state,
       calls: async () => {
         try {
-          return (await Deno.readTextFile(log)).trim().split("\n");
+          return (await readFile(log, "utf8")).trim().split("\n");
         } catch {
           return [];
         }
@@ -185,7 +189,7 @@ async function withSandbox(
       runEnv,
     });
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 
@@ -202,7 +206,7 @@ test("without the set's own name typed, nothing runs and nothing changes", async
     assert(typed.stderr.includes("RESTORE_CONFIRMATION_REQUIRED"));
     assertEquals(await s.calls(), []);
     assertEquals(
-      await Deno.readTextFile(join(s.state, "skills/old.txt")),
+      await readFile(join(s.state, "skills/old.txt"), "utf8"),
       "old skills",
     );
   });
@@ -235,7 +239,7 @@ test("the sandbox root is refused outside BAKERY_ENV=test before anything runs",
     }
     assertEquals(await s.calls(), []);
     assertEquals(
-      await Deno.readTextFile(join(s.state, "skills/old.txt")),
+      await readFile(join(s.state, "skills/old.txt"), "utf8"),
       "old skills",
     );
   });
@@ -305,18 +309,23 @@ test("a restore runs in its order, moves the worker aside and leaves dispatch, t
     assert(!calls.some((c) => c.includes("up --detach --wait inngest")));
     // Skills are replaced; the old tree is kept aside.
     assertEquals(
-      await Deno.readTextFile(join(s.state, "skills/new.txt")),
+      await readFile(join(s.state, "skills/new.txt"), "utf8"),
       "restored skills",
     );
-    const aside = [...Deno.readDirSync(s.state)].map((e) => e.name);
+    const aside = readdirSync(s.state, { withFileTypes: true }).map((e) =>
+      e.name
+    );
     assert(aside.some((n) => n.startsWith("skills.pre-restore-")));
     // The worker's journal is moved aside and NOT restored: the new directory is empty.
     const workerAside = aside.find((n) => n.startsWith("worker.pre-restore-"));
     assert(workerAside !== undefined);
     assertEquals(
-      await Deno.readTextFile(join(s.state, workerAside, "journal.json")),
+      await readFile(join(s.state, workerAside, "journal.json"), "utf8"),
       "worker journal",
     );
-    assertEquals([...Deno.readDirSync(join(s.state, "worker"))].length, 0);
+    assertEquals(
+      readdirSync(join(s.state, "worker"), { withFileTypes: true }).length,
+      0,
+    );
   });
 });
