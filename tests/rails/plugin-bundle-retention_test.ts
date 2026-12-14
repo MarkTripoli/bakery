@@ -1,5 +1,6 @@
+import { readFile, readdir } from "node:fs/promises";
+import { isNotFound } from "../helpers/fs-errors.ts";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   isClassifiedPluginVersionForeignKey,
@@ -34,13 +35,13 @@ async function* migrationFiles(): AsyncGenerator<string> {
 
 async function* walk(path: string): AsyncGenerator<{ path: string }> {
   try {
-    for await (const entry of Deno.readDir(path)) {
+    for (const entry of await readdir(path, { withFileTypes: true })) {
       const child = `${path}/${entry.name}`;
-      if (entry.isDirectory) yield* walk(child);
+      if (entry.isDirectory()) yield* walk(child);
       else yield { path: child };
     }
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return;
+    if (isNotFound(error)) return;
     throw error;
   }
 }

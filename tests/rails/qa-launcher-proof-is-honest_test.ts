@@ -1,3 +1,4 @@
+import { makeTempDir, makeTempFile } from "../helpers/temp.ts";
 /**
  * QA's sandbox proof is a script, so it is tested like one (#437 slice 2).
  *
@@ -72,7 +73,7 @@ test("the proof reads the property names the host actually reports", async () =>
   );
   // And the helpers are exercised rather than trusted: run them against the two
   // shapes, in sh, with the block lifted out of the script.
-  const dir = await Deno.makeTempDir({ prefix: "bakery-qa-matching-" });
+  const dir = await makeTempDir({ prefix: "bakery-qa-matching-" });
   const probe = `${dir}/probe.sh`;
   await writeFile(
     probe,
@@ -137,7 +138,7 @@ test("the worker is told where the spool is, not how long to run", async () => {
     script.indexOf("# --- worker arguments"),
     script.indexOf("# --- end worker arguments ---"),
   );
-  const driver = await Deno.makeTempFile({ prefix: "bakery-qa-wargs-" });
+  const driver = await makeTempFile({ prefix: "bakery-qa-wargs-" });
   await writeFile(
     driver,
     `${block}
@@ -158,7 +159,7 @@ printf 'outside:%s\n' "$(worker_args_for spool 10 /run/user/1000/spool /run/user
 });
 
 test("the spool worker refuses on the mount, not on its own permissions", async () => {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-qa-spool-" });
+  const dir = await makeTempDir({ prefix: "bakery-qa-spool-" });
   await writeFile(
     `${dir}/probe-fixture.blob`,
     "probe-fixture-bytes\n",
@@ -225,7 +226,7 @@ test("the shipped worker can read a real file with the launcher's flags", async 
   const { workerArguments, workerPermission } = await import(
     new URL("../../infra/server-exec/artifact-probe.mjs", import.meta.url).href
   );
-  const dir = await Deno.makeTempDir({ prefix: "bakery-qa-worker-" });
+  const dir = await makeTempDir({ prefix: "bakery-qa-worker-" });
   const file = `${dir}/fixture.blob`;
   await writeFile(file, "probe-fixture-bytes\n");
   const frame = JSON.stringify({ path: file, sizeBytes: 20 });
@@ -325,7 +326,7 @@ test("a unit recorded from a subshell is still cleaned up", async () => {
   );
   assert(ledger.includes("record_unit"), "the ledger has a recorder");
   assert(ledger.includes("reset_ledger"), "and a resetter");
-  const dir = await Deno.makeTempDir({ prefix: "bakery-qa-ledger-" });
+  const dir = await makeTempDir({ prefix: "bakery-qa-ledger-" });
   const calls = `${dir}/calls.txt`;
   await writeFile(
     `${dir}/systemctl`,

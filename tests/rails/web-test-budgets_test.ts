@@ -1,5 +1,5 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
 import { assertEquals } from "../helpers/assert.ts";
 
 // #559: a whole-test budget in apps/web/tests goes through laneBudgetMs, so it is
@@ -44,8 +44,8 @@ export function unscaledBudgets(source: string): number[] {
 test("no browser spec holds a bare whole-test budget", () => {
   const found: string[] = [];
   for (const directory of DIRECTORIES) {
-    for (const entry of Deno.readDirSync(directory)) {
-      if (!entry.isFile || !entry.name.endsWith(".spec.ts")) continue;
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith(".spec.ts")) continue;
       if (PRODUCT_DEADLINE_SPECS.includes(entry.name)) continue;
       const source = readFileSync(new URL(entry.name, directory), "utf8");
       for (const line of unscaledBudgets(source)) {

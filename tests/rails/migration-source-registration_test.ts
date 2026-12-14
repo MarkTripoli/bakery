@@ -1,14 +1,14 @@
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 
 const root = new URL("../../", import.meta.url);
 
 async function* walk(dir: URL): AsyncGenerator<URL> {
-  for await (const entry of Deno.readDir(dir)) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
-    const child = new URL(entry.name + (entry.isDirectory ? "/" : ""), dir);
-    if (entry.isDirectory) yield* walk(child);
+    const child = new URL(entry.name + (entry.isDirectory() ? "/" : ""), dir);
+    if (entry.isDirectory()) yield* walk(child);
     else if (entry.name.endsWith(".ts")) yield child;
   }
 }
@@ -17,8 +17,8 @@ async function* walk(dir: URL): AsyncGenerator<URL> {
 async function moduleSources(): Promise<string[]> {
   const names: string[] = [];
   const modules = new URL("apps/server/src/modules/", root);
-  for await (const entry of Deno.readDir(modules)) {
-    if (!entry.isDirectory) continue;
+  for (const entry of await readdir(modules, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
     const file = new URL(`${entry.name}/migrations.ts`, modules);
     let text: string;
     try {

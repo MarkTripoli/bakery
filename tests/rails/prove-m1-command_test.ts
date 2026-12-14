@@ -85,7 +85,11 @@ class FakeFileSystem implements M1FileSystem {
       return Promise.reject(new Error(`unreadable in-memory file ${path}`));
     }
     const file = this.files.get(path);
-    if (!file) return Promise.reject(new Deno.errors.NotFound(path));
+    if (!file) {
+      return Promise.reject(
+        Object.assign(new Error(`not found ${path}`), { code: "ENOENT" }),
+      );
+    }
     return Promise.resolve(file.text);
   }
 
