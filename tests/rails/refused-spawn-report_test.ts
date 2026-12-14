@@ -36,15 +36,13 @@ function withLaneTools(path: string): string {
 }
 const FIXTURE_PATH = withLaneTools("/usr/bin");
 
-const DENO_METHODS = ["output", "outputSync", "spawn"];
-const NODE_METHODS = ["node-spawn", "node-spawnSync", "node-execFileSync"];
-const EVERY_METHOD = [...DENO_METHODS, ...NODE_METHODS];
+const EVERY_METHOD = ["node-spawn", "node-spawnSync", "node-execFileSync"];
 
 const FIXTURE = `
 import childProcess from "node:child_process";
-const [mode, shadow, method] = Deno.args;
+const [mode, shadow, method] = process.argv.slice(2);
 if (mode.startsWith("shadow")) {
-  Deno.env.set("PATH", shadow + ":" + Deno.env.get("PATH"));
+  process.env.PATH = shadow + ":" + process.env.PATH;
 }
 const program = mode === "missing-absolute"
   ? "/nonexistent/kill"
@@ -58,25 +56,17 @@ const awaitExit = (child: childProcess.ChildProcess) =>
     child.on("error", reject);
     child.on("exit", resolve);
   });
-const command = new Deno.Command(program, {
-  args,
-  stdout: "null",
-  stderr: "null",
-});
 try {
-  if (method === "outputSync") command.outputSync();
-  else if (method === "spawn") await command.spawn().status;
-  else if (method === "node-spawn") {
-    await awaitExit(childProcess.spawn(program, args, quiet));
-  } else if (method === "node-spawnSync") {
+  if (method === "node-spawnSync") {
     const result = childProcess.spawnSync(program, args, quiet);
     if (result.error !== undefined) throw result.error;
   } else if (method === "node-execFileSync") {
     childProcess.execFileSync(program, args, quiet);
-  } else await command.output();
+  } else await awaitExit(childProcess.spawn(program, args, quiet));
   console.log("spawned");
 } catch (error) {
-  console.log("caught " + (error as Error).name);
+  const failure = error as Error & { code?: string };
+  console.log("caught " + (failure.code ?? failure.name));
 }
 `;
 
@@ -98,7 +88,7 @@ async function withFixture(
     assertEquals(link.code, 0, "a git beside the real one could not be made");
     const fixture = join(base, "fixture.ts");
     await writeFile(fixture, FIXTURE);
-    await body(async (mode, method = "output") => {
+    await body(async (mode, method = "node-spawn") => {
       const result = await commandOutput(process.execPath, {
         args: [
           "--experimental-transform-types",
@@ -165,20 +155,19 @@ test("a refusal after a PATH change names the file and line that changed it", as
 
 test("a path that is not on disk fails as missing and prints nothing", async () => {
   await withFixture(async (run) => {
-    for (const method of DENO_METHODS) {
+    for (const method of EVERY_METHOD) {
       const { out, err } = await run("missing-absolute", method);
-      assertEquals(out, "caught NotFound", method);
+      assertEquals(out, "caught ENOENT", method);
       assert(!err.includes("[bakery-test]"), `unexpected report:\n${err}`);
     }
   });
 });
 
-test("the preload hears refusals from the Node spawn path and leaves Deno.Command alone", async () => {
+test("the preload hears refusals from the Node spawn path", async () => {
   const preload = await readFile(
     join(repository, "tests/helpers/temp-cleanup-preload.ts"),
     "utf8",
   );
-  assert(!preload.includes("Deno.Command"), "the preload patches Deno.Command");
   assertStringIncludes(preload, "onSpawnRefusal(reportRefusedSpawn)");
 });
 
