@@ -57,7 +57,7 @@ import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useAccessRefusal, useGuestRole } from "../app/no-access.tsx";
-import { formatDate, formatList, stepName } from "@bakery/i18n";
+import { formatDate, stepName } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { ReferenceLink } from "../app/ReferenceLink.tsx";
@@ -109,6 +109,7 @@ import {
 } from "./task-media/recut-limit.ts";
 import { runOutcome } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
+import { othersSeatLine } from "./task-step-approval/others-seat-line.ts";
 import { publishRowKey, publishStepId } from "./task-targets/choice.ts";
 import { TargetResult } from "./task-targets/TargetResult.tsx";
 import {
@@ -1026,16 +1027,7 @@ export function TaskRunSection(
     if (othersSeat !== null && online) {
       return (
         <p data-placement="line" className={LINE}>
-          {seatDeciders.length > 0
-            ? t("tasks.seatHandover.waitingFor", {
-              step: othersSeat,
-              person: formatList(
-                seatDeciders.map((person) => person.displayName),
-                locale,
-                { type: "disjunction" },
-              ),
-            })
-            : t("tasks.seatHandover.waitingOthers", { step: othersSeat })}
+          {othersSeatLine(t, locale, othersSeat, seatDeciders)}
         </p>
       );
     }

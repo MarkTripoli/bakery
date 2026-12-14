@@ -4,6 +4,7 @@ import type { StageEnding, StageHold } from "./model.ts";
 export type TaskStatusWord =
   | "working"
   | "needsYou"
+  | "waitingOnOthers"
   | "paused"
   | "blocked"
   | "done"
@@ -26,6 +27,7 @@ export type TaskStatusTone =
 const TONE = {
   working: "active",
   needsYou: "attention",
+  waitingOnOthers: "quiet",
   paused: "attention",
   blocked: "attention",
   done: "done",
@@ -52,6 +54,7 @@ export type TaskStatusInput = Readonly<{
   stopped: boolean;
   ending: StageEnding | undefined;
   hold: StageHold | undefined;
+  waitingOnOthers: boolean;
   runStatus: RunResponse["status"] | undefined;
   runActive: boolean;
   runPaused: boolean;
@@ -70,6 +73,7 @@ export function taskStatusOf(input: TaskStatusInput): TaskStatusWord {
     return "canceled";
   }
   if (input.hold !== undefined) return "needsYou";
+  if (input.waitingOnOthers) return "waitingOnOthers";
   if (input.runBlocked) return "blocked";
   if (input.runPaused) return "paused";
   if (input.runStatus === "queued") return "queued";

@@ -591,6 +591,10 @@ test("someone outside the audience is told, and offered no decision", async ({ p
   await expect(page.getByRole("button", { name: /^Review the/ })).toHaveCount(
     0,
   );
+  const status = page.locator('[data-ui-region="task-status"]');
+  await expect(status).toHaveText("Waiting for the people on this task");
+  await expect(status).toHaveAttribute("data-status", "waitingOnOthers");
+  await expect(status).toHaveAttribute("data-tone", "quiet");
   await page.mouse.move(5, 5);
   await still(page, "step-approval-outside-audience");
 });
@@ -1247,11 +1251,39 @@ test("the run line names the person seat's turn and opens it", async ({ page }) 
 
 test("someone else's person seat reads as waiting for a person", async ({ page }) => {
   await open(page, { route: seatRoute(), teamSteps: true, mayDecide: false });
-  await expect(
-    page.getByText(/^Reviewer.*: waiting for a person on this task$/),
-  ).toBeVisible();
+  const runLine = page.locator('[data-placement="line"]').filter({
+    hasText: "waiting for",
+  });
+  await expect(runLine).toHaveText(
+    /^Reviewer.*: waiting for a person on this task$/,
+  );
   await expect(page.getByRole("button", { name: "Take your turn" }))
     .toHaveCount(0);
+  const status = page.locator('[data-ui-region="task-status"]');
+  await expect(status).toHaveText((await runLine.textContent())!);
+  await expect(status).toHaveAttribute("data-status", "waitingOnOthers");
+});
+
+test("the header and the run line name the same person a seat waits for", async ({ page }) => {
+  await open(page, {
+    route: seatRoute({
+      deciders: [{ principalId: uuid(70), displayName: "Dana Reyes" }],
+    }),
+    teamSteps: true,
+    mayDecide: false,
+  });
+  const runLine = page.locator('[data-placement="line"]').filter({
+    hasText: "waiting for",
+  });
+  await expect(runLine).toHaveText(/^Reviewer.*: waiting for Dana Reyes$/);
+  const status = page.locator('[data-ui-region="task-status"]');
+  await expect(status).toHaveText((await runLine.textContent())!);
+  await expect(status).toHaveAttribute("data-status", "waitingOnOthers");
+  await expect(status).toHaveAttribute("data-tone", "quiet");
+  await expect(page.getByRole("button", { name: "Take your turn" }))
+    .toHaveCount(0);
+  await page.mouse.move(5, 5);
+  await still(page, "step-approval-waiting-on-others");
 });
 
 test("someone else's person seat names who it is waiting for, without reading the approval", async ({ page }) => {

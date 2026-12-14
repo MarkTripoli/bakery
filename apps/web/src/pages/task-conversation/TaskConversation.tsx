@@ -127,6 +127,9 @@ import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
 import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
 import { useStepApproval } from "../task-step-approval/use-step-approval.ts";
+import { othersSeatLine } from "../task-step-approval/others-seat-line.ts";
+import { waitingStepOf } from "../task-waiting/agent-wait.ts";
+import { stepTitle } from "../task-timeline.ts";
 import { decisionOf, runOutcome } from "../task-step-approval/model.ts";
 import { decidedPlanSignoff, planFooterPlace } from "./workflow-plan.ts";
 import {
@@ -660,9 +663,6 @@ export function TaskConversation(
     ...openQuestions.filter((question) => question.status === "open"),
     ...openQuestions.filter((question) => question.status !== "open").slice(-2),
   ];
-  // The notice and the status badge follow the RUN: a run that has ended
-  // (failed, finished, canceled) leaves no notice; a blocked run says so. While
-  // the run has not been read yet, the task's own status stands in.
   const runEnded = runStatus === "completed" || runStatus === "failed" ||
     runStatus === "canceled" || runStatus === "needs_human";
   const runBlocked = runStatus === "blocked";
@@ -673,14 +673,23 @@ export function TaskConversation(
         task.status !== "canceled"
       : !runEnded);
   const signoffOpen = planSignoff === "needed" && runApproval.approval !== null;
+  const approvalIsMine = runApproval.approval?.mayDecide === true;
   const hold = stageHold(task, questions.data?.items ?? [], Date.now()) ??
-    (runApproval.approval !== null ? "approval" : undefined);
+    (approvalIsMine ? "approval" : undefined);
+  const waitingOnOthers = runApproval.approval !== null && !approvalIsMine;
+  const othersSeatRoute = runApproval.approval?.route ?? null;
+  const othersSeat = othersSeatRoute === null
+    ? null
+    : runApproval.step
+    ? stepTitle(t, runApproval.step)
+    : othersSeatRoute.seatTitle;
   const ending = content ? undefined : stageEnding(taskRun, task.stopped);
   const statusWord = taskStatusOf({
     status: task.status,
     stopped: task.stopped || recutStopped,
     ending,
     hold,
+    waitingOnOthers,
     runStatus,
     runActive,
     runPaused,
@@ -692,6 +701,14 @@ export function TaskConversation(
       hold === "approval"
         ? "tasks.conversation.stage.waitingApproval"
         : "tasks.conversation.stage.waitingAnswer",
+    )
+    : statusWord === "waitingOnOthers" && othersSeat !== null &&
+        othersSeatRoute !== null
+    ? othersSeatLine(
+      t,
+      locale,
+      othersSeat,
+      waitingStepOf(runApproval.steps)?.waitingFor ?? othersSeatRoute.deciders,
     )
     : t(`tasks.conversation.status.${statusWord}`);
   const statusLabel = !content &&

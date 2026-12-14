@@ -2017,12 +2017,18 @@ test(
     await expect(page.locator('[data-ui-region="tool-panel"]')).toHaveCount(0);
     await expect(rawOutput(page)).toHaveCount(0);
     const composer = page.locator('[data-ui-region="composer"]');
-    await expect(composer.getByText(/^(A run is|Run) in progress\./))
-      .toBeVisible();
+    await expect(
+      composer.getByText(
+        testInfo.project.name === "desktop"
+          ? "A run is in progress. Your message is saved and the agent reads it at its next step."
+          : "Run in progress. The agent reads this at its next step.",
+        { exact: true },
+      ),
+    ).toBeVisible();
     if (testInfo.project.name === "desktop") {
       await expect(composer.locator('[data-slot="composer-note"]'))
-        .toContainText(
-          "A run is in progress.",
+        .toHaveText(
+          "A run is in progress. Your message is saved and the agent reads it at its next step.",
         );
       await expect(composer.locator('[data-slot="alert"]')).toHaveCount(0);
       // The page's own Implementing pill is gone: the stage strip marks the stage.

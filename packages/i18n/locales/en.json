@@ -4316,6 +4316,7 @@
   "tasks.conversation.composer.placeholderAsk": "Ask the agent to do something…",
   "tasks.conversation.status.working": "Working",
   "tasks.conversation.status.needsYou": "Needs you",
+  "tasks.conversation.status.waitingOnOthers": "Waiting for the people on this task",
   "tasks.conversation.status.paused": "Paused",
   "tasks.conversation.status.blocked": "Waiting on another task",
   "tasks.conversation.status.done": "Done",
