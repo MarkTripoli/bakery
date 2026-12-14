@@ -14,7 +14,7 @@ import {
   counterPackage,
   CRASHING_JOB,
   latestRunId,
-  localDenoRuntime,
+  unconfinedNodeProcessRuntime,
   previewRunner,
   readRun,
   scriptedGenerator,
@@ -99,7 +99,7 @@ for (
 ) {
   test(`AC3: ${name} is rolled back to the prior version and state content, with CAS counters advanced`, () => {
     const generator = scriptedGenerator([counterPackage(), revision]);
-    const preview = previewRunner(localDenoRuntime());
+    const preview = previewRunner(unconfinedNodeProcessRuntime());
     return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
       const first = await authored(fixture);
       assertEquals(first.status, "succeeded");
@@ -142,7 +142,7 @@ test("a new install whose preview fails is uninstalled and its package withdrawn
   const generator = scriptedGenerator([
     counterPackage({ "job.ts": CRASHING_JOB }),
   ]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const run = await authored(fixture, { maxAttempts: 1 });
     assertEquals(run.status, "blocked");
@@ -179,7 +179,7 @@ for (const boundary of ["run_created", "attempt_recorded"] as const) {
   test(`a crash at ${boundary} leaves nothing published and settles as interrupted`, () => {
     const crash = crashOnce();
     const generator = scriptedGenerator([counterPackage()]);
-    const preview = previewRunner(localDenoRuntime());
+    const preview = previewRunner(unconfinedNodeProcessRuntime());
     return withAuthoringFixture(
       { generator, preview, boundary: crash.boundary },
       async ({ fixture }) => {
@@ -208,7 +208,7 @@ for (const boundary of ["run_created", "attempt_recorded"] as const) {
 test("a crash after publish, before preview, of a new install is explained and undone", () => {
   const crash = crashOnce();
   const generator = scriptedGenerator([counterPackage()]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture(
     { generator, preview, boundary: crash.boundary },
     async ({ fixture }) => {
@@ -253,7 +253,7 @@ test("a crash after a revision's move, before preview, is rolled back when read"
     counterPackage(),
     counterPackage({ "job.ts": CRASHING_JOB }),
   ]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture(
     { generator, preview, boundary: crash.boundary },
     async ({ fixture }) => {
@@ -288,7 +288,7 @@ test("a crash after a revision's move, before preview, is rolled back when read"
 
 test("a write that fails mid-run leaves nothing published and settles as interrupted", () => {
   const generator = scriptedGenerator([counterPackage()]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const before = {
       packages: await count(fixture, "plugin_packages"),
@@ -358,7 +358,7 @@ for (
         return { files: counterPackage(), usage: { costUsd: 0.01 } };
       },
     };
-    const preview = previewRunner(localDenoRuntime());
+    const preview = previewRunner(unconfinedNodeProcessRuntime());
     return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
       const seed = await authored(fixture, { request: "seed" });
       const installId = seed.pluginInstallId;
@@ -404,7 +404,7 @@ test("a rollback the install refuses is recorded as rollback_refused, never roll
       return Promise.resolve({ files, usage: { costUsd: 0.01 } });
     },
   };
-  const inner = previewRunner(localDenoRuntime());
+  const inner = previewRunner(unconfinedNodeProcessRuntime());
   let hook: null | (() => Promise<void>) = null;
   const preview = {
     results: inner.results,

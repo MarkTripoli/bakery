@@ -1,5 +1,6 @@
 import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
+import process from "node:process";
 import {
   harnessAvailable,
   harnessExecutablePath,
@@ -40,7 +41,7 @@ type CodexProbe = (
   env: Record<string, string>,
 ) => Promise<string | true>;
 
-const processEnv: EnvReader = (name) => Deno.env.get(name);
+const processEnv: EnvReader = (name) => process.env[name];
 
 function realPathOrResolved(path: string): string {
   try {

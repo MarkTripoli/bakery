@@ -31,6 +31,7 @@ import {
 } from "../../packages/contracts/src/contracts.ts";
 import { localAssignment } from "./worker-execution/recovery-support.ts";
 import { gitText, prepareScratchRepository } from "./harness.ts";
+import { commandOutput } from "./command-output.ts";
 
 /** Stable native session id every fake reports. */
 export const FAKE_NATIVE_SESSION_ID = "00000000-0000-4000-8000-000000000002";
@@ -176,14 +177,11 @@ export function publishFor(count: PublishRecord) {
 export async function killLeftoverHeartbeat(markers: string): Promise<void> {
   try {
     const pgid = (await readFile(join(markers, "beat.pgid"), "utf8")).trim();
-    await new Deno.Command("/usr/bin/kill", {
+    await commandOutput("/usr/bin/kill", {
       args: ["-s", "KILL", "--", `-${pgid}`],
-      stdin: "null",
-      stdout: "null",
-      stderr: "null",
-    }).output();
+    });
   } catch {
-    // Already gone or never started.
+    return;
   }
 }
 
@@ -782,13 +780,10 @@ async function patchBytes(
   baseSha: string,
   headSha: string,
 ): Promise<Uint8Array> {
-  const output = await new Deno.Command("git", {
+  const output = await commandOutput("git", {
     args: ["diff", "--binary", `${baseSha}..${headSha}`],
     cwd: repository,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   assertEquals(output.code, 0);
   return output.stdout;
 }

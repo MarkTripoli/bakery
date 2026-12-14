@@ -10,7 +10,6 @@ import {
   SYNTHETIC_CLAUDE_CREDENTIALS,
 } from "../helpers/harness-auth.ts";
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
-import { readWorkerLaunchPermissions } from "../../apps/worker/src/config.ts";
 import type { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import {
   NATIVE_OUTPUT_LIMITS,
@@ -51,6 +50,8 @@ import {
 } from "node:fs/promises";
 import { makeTempDir } from "../helpers/temp.ts";
 import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 import { rmSync } from "node:fs";
 import { execFile, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
@@ -531,9 +532,9 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   }
 });
 
-test("production Claude grants fail closed before launch without synthetic auth", async () => {
+test("production Claude launch fails closed without synthetic auth", async () => {
   const scratch = await prepareScratchRepository(
-    "bakery-claude-production-grants-",
+    "bakery-claude-production-launch-",
   );
   const home = `${scratch.dir}/home`;
   await mkdir(`${home}/.claude`, { recursive: true, mode: 0o700 });
@@ -546,17 +547,6 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   );
   const value = await assignment();
   const stateDir = `${scratch.dir}/production-state`;
-  const environment = {
-    BAKERY_ENV: "production",
-    BAKERY_SERVER_URL: "https://worker.example",
-    BAKERY_WORKER_STATE_DIR: stateDir,
-    BAKERY_WORKER_CAPABILITIES: "git",
-    BAKERY_CLAUDE_HARNESS: "1",
-    BAKERY_CLAUDE_HARNESS_REPOSITORY: scratch.dir,
-    BAKERY_CLAUDE_HARNESS_EXECUTABLE: fake,
-    HOME: home,
-  };
-  const grants = readWorkerLaunchPermissions(environment, process.cwd());
   const scriptPath = `${scratch.dir}/production-launch-test.ts`;
   const adapterUrl = new URL(
     "../../apps/worker/src/claude-harness.ts",
@@ -586,26 +576,11 @@ const outcome = await executor.execute(assignment, new AbortController().signal)
 console.log(JSON.stringify({ outcome, publications }));
 `,
   );
-  const command = new Deno.Command(Deno.execPath(), {
+  const result = await commandOutput(process.execPath, {
     cwd: process.cwd(),
-    args: [
-      "run",
-      "--no-prompt",
-      "--no-check",
-      `--config=${process.cwd()}/deno.json`,
-      `--allow-read=${[...grants.read, scratch.dir].join(",")}`,
-      `--allow-write=${grants.write.join(",")}`,
-      `--allow-net=${grants.net.join(",")}`,
-      `--allow-run=${grants.run.join(",")}`,
-      `--allow-sys=${grants.sys.join(",")}`,
-      "--allow-env=HOME,TMPDIR",
-      scriptPath,
-    ],
+    args: [...nodeScriptArgs(), scriptPath],
     env: { HOME: home, TMPDIR: scratch.dir },
-    stdout: "piped",
-    stderr: "piped",
   });
-  const result = await command.output();
   assert(result.success, new TextDecoder().decode(result.stderr));
   const payload = JSON.parse(new TextDecoder().decode(result.stdout).trim());
   assertEquals(payload.outcome.status, "failed");

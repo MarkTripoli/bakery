@@ -196,7 +196,7 @@ async function runProcess(apiUrl: string, root: string) {
 
 test("under the shipped flags the runner claims, backs up, uploads, verifies and completes", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   const api = fakeApi({ claim: true, receiverEndpoint: receiver.endpoint });
   try {
     const { code, text } = await runProcess(api.url, root);
@@ -235,7 +235,7 @@ test("under the shipped flags the runner claims, backs up, uploads, verifies and
 
 test("under the shipped flags an idle pass makes one claim and nothing else", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   const api = fakeApi({ claim: false, receiverEndpoint: receiver.endpoint });
   try {
     const { code, text } = await runProcess(api.url, root);

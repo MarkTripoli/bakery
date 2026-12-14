@@ -13,6 +13,14 @@ const TONE: Readonly<Record<TaskStatusTone, string>> = {
   quiet: "bg-muted text-foreground/75",
 };
 
+const LINK_HOVER: Readonly<Record<TaskStatusTone, string>> = {
+  active: "[a]:hover:bg-sky-500/20 dark:[a]:hover:bg-sky-400/25",
+  attention: "[a]:hover:bg-amber-500/25 dark:[a]:hover:bg-amber-400/25",
+  done: "[a]:hover:bg-emerald-500/20 dark:[a]:hover:bg-emerald-400/25",
+  failed: "[a]:hover:bg-destructive/20 dark:[a]:hover:bg-destructive/30",
+  quiet: "[a]:hover:bg-muted/80",
+};
+
 const DOT: Readonly<Record<TaskStatusTone, string>> = {
   active: "bg-sky-500 motion-safe:animate-pulse",
   attention: "bg-amber-500",
@@ -22,25 +30,60 @@ const DOT: Readonly<Record<TaskStatusTone, string>> = {
 };
 
 export function TaskStatusBadge(
-  { children, tone, word }: Readonly<{
+  { children, href, onSelect, tone, word }: Readonly<{
     tone: TaskStatusTone;
     word: TaskStatusWord;
+    href?: string;
+    onSelect?: () => void;
     children: ReactNode;
   }>,
 ) {
-  return (
-    <Badge
-      variant="secondary"
-      data-ui-region="task-status"
-      data-status={word}
-      data-tone={tone}
-      className={cn("h-6 max-w-full gap-1.5 rounded-full px-2.5", TONE[tone])}
-    >
+  const content = (
+    <>
       <span
         aria-hidden="true"
         className={cn("size-1.5 rounded-full", DOT[tone])}
       />
       <span className="truncate">{children}</span>
+    </>
+  );
+  const shape = cn("h-6 max-w-full gap-1.5 rounded-full px-2.5", TONE[tone]);
+  if (href === undefined) {
+    return (
+      <Badge
+        variant="secondary"
+        data-ui-region="task-status"
+        data-status={word}
+        data-tone={tone}
+        className={shape}
+      >
+        {content}
+      </Badge>
+    );
+  }
+  return (
+    <Badge
+      asChild
+      variant="secondary"
+      data-ui-region="task-status"
+      data-status={word}
+      data-tone={tone}
+      className={cn(
+        shape,
+        LINK_HOVER[tone],
+        "underline-offset-2 hover:underline",
+      )}
+    >
+      <a
+        href={href}
+        onClick={(event) => {
+          if (onSelect === undefined) return;
+          event.preventDefault();
+          onSelect();
+        }}
+      >
+        {content}
+      </a>
     </Badge>
   );
 }

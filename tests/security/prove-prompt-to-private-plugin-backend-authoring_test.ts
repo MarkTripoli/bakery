@@ -6,7 +6,7 @@ import {
   authored,
   count,
   counterPackage,
-  localDenoRuntime,
+  unconfinedNodeProcessRuntime,
   manifest,
   previewRunner,
   scriptedGenerator,
@@ -42,7 +42,7 @@ const ESCAPES: Record<string, string> = {
 for (const [name, job] of Object.entries(ESCAPES)) {
   test(`an isolation escape is blocked and nothing is published: ${name}`, () => {
     const generator = scriptedGenerator([counterPackage({ "job.ts": job })]);
-    const preview = previewRunner(localDenoRuntime());
+    const preview = previewRunner(unconfinedNodeProcessRuntime());
     return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
       const versions = await count(fixture, "plugin_versions");
       const run = await authored(fixture, { maxAttempts: 1 });
@@ -67,7 +67,7 @@ test("a capability beyond the authorized set is refused on every attempt", () =>
       }),
     }),
   ]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const installs = await count(fixture, "plugin_installs");
     const run = await authored(fixture, { maxAttempts: 2 });
@@ -94,7 +94,7 @@ test("policy fields a generator writes are ignored: the request's authorization 
       }),
     }),
   ]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const run = await authored(fixture, { maxAttempts: 1 });
     assertEquals(run.status, "blocked");
@@ -117,7 +117,7 @@ test("repair attempts are checked by the identical check list", () => {
     counterPackage({ "manifest.json": "{ not json" }),
     counterPackage(),
   ]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const run = await authored(fixture);
     assertEquals(run.status, "succeeded", JSON.stringify(run.attempts));
@@ -133,7 +133,7 @@ test("repair attempts are checked by the identical check list", () => {
 
 test("a run is its author's: a colleague and another organization cannot read or revise it", () => {
   const generator = scriptedGenerator([counterPackage()]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const run = await authored(fixture);
     assertEquals(run.status, "succeeded");
@@ -184,7 +184,7 @@ test("a run is its author's: a colleague and another organization cannot read or
 test("more than three attempts is refused before anything runs", () =>
   withAuthoringFixture({
     generator: scriptedGenerator([counterPackage()]),
-    preview: previewRunner(localDenoRuntime()),
+    preview: previewRunner(unconfinedNodeProcessRuntime()),
   }, async ({ fixture }) => {
     const runs = await count(fixture, "plugin_authoring_runs");
     const response = await startRun(fixture, { maxAttempts: 4 });
@@ -215,7 +215,7 @@ function postWithKey(
 
 test("a retried POST returns the same run and never pays for a second one", () => {
   const generator = scriptedGenerator([counterPackage()], 0.01);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const body = {
       request: "Count how many times the job ran.",
@@ -278,7 +278,7 @@ test("a parent-directory import cannot read a host file back through diagnostics
   const generator = scriptedGenerator([
     counterPackage({ "job.ts": `${climbs}\n${JOB}` }),
   ]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     try {
       const run = await authored(fixture, { maxAttempts: 1 });
@@ -322,7 +322,7 @@ for (
         "job.ts": `${directive(target)}\nconst n: "x" = qa880P7;\n${JOB}`,
       }),
     ]);
-    const preview = previewRunner(localDenoRuntime());
+    const preview = previewRunner(unconfinedNodeProcessRuntime());
     return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
       try {
         const run = await authored(fixture, { maxAttempts: 1 });

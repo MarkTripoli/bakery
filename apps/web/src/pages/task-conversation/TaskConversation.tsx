@@ -54,6 +54,7 @@ import { NowLineOutlet, NowLineProvider } from "../now-line-slot.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useSession } from "../../app/session-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { presetCopy } from "../task-composer-labels.ts";
 import {
   LoadingArea,
   useOffline,
@@ -124,6 +125,15 @@ import { TaskCoordinationPage } from "../task-coordination/TaskCoordinationPage.
 import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
 import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
+import { useStepApproval } from "../task-step-approval/use-step-approval.ts";
+import { decisionOf, runOutcome } from "../task-step-approval/model.ts";
+import { decidedPlanSignoff, planFooterPlace } from "./workflow-plan.ts";
+import {
+  type PlanReviewAsk,
+  useWorkflowPlan,
+  WORKFLOW_PLAN_ID,
+  WorkflowPlan,
+} from "./WorkflowPlan.tsx";
 import { ToolButtons, ToolPanel } from "../task-tools/ToolPanel.tsx";
 import { ToolContent } from "../task-tools/ToolContent.tsx";
 import { TaskPreviewTool } from "../task-tools/TaskPreviewTool.tsx";
@@ -154,6 +164,7 @@ export function TaskConversation(
   {
     banner,
     onReviewStep,
+    onReviewPlan,
     extras,
     taskContent,
     planOpen = false,
@@ -167,6 +178,7 @@ export function TaskConversation(
     /** A notice that belongs right under the stages, such as a landing's. */
     banner?: ReactNode;
     onReviewStep?: () => void;
+    onReviewPlan?: (ask: PlanReviewAsk) => void;
     planOpen?: boolean;
     /** Transcript-end content: run controls, output and artifacts. */
     extras?: ReactNode;
@@ -588,6 +600,18 @@ export function TaskConversation(
   const taskRun = run.data !== undefined && run.data.taskId === task.id
     ? run.data
     : undefined;
+  const planRunId = content || taskRun === undefined ? null : task.currentRunId;
+  const workflowPlan = useWorkflowPlan(planRunId, poll);
+  const planDocument = content ? null : workflowPlan.document;
+  const runApproval = useStepApproval(
+    task.id,
+    taskRun === undefined ? null : task.currentRunId,
+  );
+  const planSignoff = decidedPlanSignoff(
+    taskRun?.planSignoff,
+    runApproval.approval !== null,
+    decisionOf(runApproval.latest),
+  );
   const contentSteps = useQuery({
     ...runStepsListQueryOptions(api, scope, task.currentRunId ?? "", {
       cursor: undefined,
@@ -644,7 +668,9 @@ export function TaskConversation(
       ? task.status !== "completed" && task.status !== "failed" &&
         task.status !== "canceled"
       : !runEnded);
-  const hold = stageHold(task, questions.data?.items ?? [], Date.now());
+  const hold = planSignoff === "needed"
+    ? "approval"
+    : stageHold(task, questions.data?.items ?? [], Date.now());
   const ending = content ? undefined : stageEnding(taskRun, task.stopped);
   const statusWord = taskStatusOf({
     status: task.status,
@@ -655,6 +681,7 @@ export function TaskConversation(
     runActive,
     runPaused,
     runBlocked,
+    decision: runOutcome(runApproval.latest, runStatus)?.decision,
   });
   const statusText = statusWord === "needsYou" && hold !== undefined
     ? t(
@@ -671,8 +698,26 @@ export function TaskConversation(
       status: statusText,
     })
     : statusText;
+  const [planReveal, setPlanReveal] = useState(0);
+  const openWorkflowPlan = useCallback(() => {
+    setPlanToggle(true);
+    setPlanReveal((count) => count + 1);
+  }, []);
+  useEffect(() => {
+    if (planReveal === 0) return;
+    const target = document.getElementById(WORKFLOW_PLAN_ID);
+    target?.scrollIntoView({ block: "start" });
+    target?.focus({ preventScroll: true });
+  }, [planReveal]);
   const statusBadge = (
-    <TaskStatusBadge tone={taskStatusTone(statusWord)} word={statusWord}>
+    <TaskStatusBadge
+      tone={taskStatusTone(statusWord)}
+      word={statusWord}
+      href={planSignoff === "needed" && planDocument !== null
+        ? `#${WORKFLOW_PLAN_ID}`
+        : undefined}
+      onSelect={openWorkflowPlan}
+    >
       {statusLabel}
     </TaskStatusBadge>
   );
@@ -681,13 +726,15 @@ export function TaskConversation(
   const setCoordinationOpen = (open: boolean) =>
     setCoordinationFor(open ? task.id : null);
   const planAutoOpen = planKey > 0 || runActive || planOpen ||
-    planNeedsAttention;
+    planNeedsAttention || taskRun?.planSignoff === "needed";
   const [planLatched, setPlanLatched] = useState(false);
   useEffect(() => {
     if (planAutoOpen) setPlanLatched(true);
   }, [planAutoOpen]);
-  const planHasContent = revision != null || shownQuestions.length > 0 ||
+  const planHasContent = revision != null || planDocument !== null ||
+    shownQuestions.length > 0 ||
     sectionsLoading || sectionForbidden || sectionError;
+  const footerPlace = planFooterPlace(planDocument !== null, revision != null);
   const patch = useTaskPatch(
     task.id,
     task.currentRunId !== null,
@@ -867,7 +914,34 @@ export function TaskConversation(
         offlineLineShown={offline && sectionsLoading}
         placedMessageIds={placedMessageIds}
       />
-      {plan?.body}
+      {footerPlace === "chat-plan" && revision != null
+        ? (
+          <details
+            data-ui-region="chat-plan"
+            className="group/chat-plan rounded-xl border bg-background text-foreground"
+          >
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium outline-none select-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 flex-1 truncate">
+                {`${t("tasks.conversation.workflowPlan.chatLabel")} · ${
+                  t(`tasks.conversation.plan.status.${revision.status}`)
+                }`}
+              </span>
+              <ChevronDownIcon
+                aria-hidden="true"
+                className="size-4 text-muted-foreground transition-transform group-open/chat-plan:rotate-180"
+              />
+            </summary>
+            <div className="flex flex-col gap-4 border-t px-4 pt-3 pb-4">
+              {plan?.body}
+              {plan?.footer && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {plan.footer}
+                </div>
+              )}
+            </div>
+          </details>
+        )
+        : plan?.body}
     </>
   );
   const toolContent = (id: TaskTool) =>
@@ -961,6 +1035,8 @@ export function TaskConversation(
         {t(
           isContentTask(task)
             ? "tasks.conversation.empty.content"
+            : planDocument !== null
+            ? "tasks.conversation.empty.workflowPlan"
             : "tasks.conversation.empty",
         )}
       </p>
@@ -1294,7 +1370,7 @@ export function TaskConversation(
                     className="size-4 text-muted-foreground"
                   />
                   <span className="min-w-0 flex-1 truncate">
-                    {revision
+                    {revision && planDocument === null
                       ? t("tasks.conversation.plan.revision", {
                         revision: String(revision.revision),
                       })
@@ -1306,6 +1382,19 @@ export function TaskConversation(
                   />
                 </summary>
                 <div className="flex flex-col gap-4 border-t px-4 pt-3 pb-4">
+                  {planDocument !== null && task.currentRunId !== null && (
+                    <WorkflowPlan
+                      taskId={task.id}
+                      runId={task.currentRunId}
+                      document={planDocument}
+                      online={online}
+                      planSignoff={planSignoff}
+                      workflowName={taskRun?.workflowName === undefined
+                        ? undefined
+                        : presetCopy(t, taskRun.workflowName).title}
+                      onReview={(ask) => onReviewPlan?.(ask)}
+                    />
+                  )}
                   {planHasContent ? paneContent : (
                     <p
                       data-ui-region="plan-empty"
@@ -1314,7 +1403,7 @@ export function TaskConversation(
                       {t("tasks.conversation.plan.none")}
                     </p>
                   )}
-                  {plan?.footer && (
+                  {footerPlace === "plan-card" && plan?.footer && (
                     <div className="flex flex-wrap items-center gap-2">
                       {plan.footer}
                     </div>

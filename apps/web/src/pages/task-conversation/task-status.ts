@@ -10,6 +10,8 @@ export type TaskStatusWord =
   | "failed"
   | "stopped"
   | "canceled"
+  | "changesRequested"
+  | "rejected"
   | "draft"
   | "queued"
   | "open";
@@ -30,6 +32,8 @@ const TONE = {
   failed: "failed",
   stopped: "quiet",
   canceled: "quiet",
+  changesRequested: "attention",
+  rejected: "failed",
   draft: "quiet",
   queued: "quiet",
   open: "quiet",
@@ -51,10 +55,13 @@ export type TaskStatusInput = Readonly<{
   runActive: boolean;
   runPaused: boolean;
   runBlocked: boolean;
+  decision?: "request_changes" | "reject";
 }>;
 
 export function taskStatusOf(input: TaskStatusInput): TaskStatusWord {
   if (input.stopped || input.ending === "stopped") return "stopped";
+  if (input.decision === "request_changes") return "changesRequested";
+  if (input.decision === "reject") return "rejected";
   if (input.ending === "failed" || input.runStatus === "failed") {
     return "failed";
   }

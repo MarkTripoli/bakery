@@ -480,7 +480,7 @@ test("a finished Claude step reads its stdout stream-json, never the raw JSON (#
     ),
     false,
   );
-  assertEquals(archiveCounts(steps), { messages: 1, tools: 1 });
+  assertEquals(archiveCounts(steps), { messages: 2, tools: 1 });
   assertEquals(archivedDuration([read]), 561);
   const model = withArchivedOutput(buildSessionThread([]), steps);
   assertEquals(opensByDefault(model.turns[0], true, false), false);
@@ -792,7 +792,11 @@ test("a finished Codex step reads its exec --json events, never the raw JSON (#4
     "# Release note\nDone.",
   );
   assertEquals(noRawJson(steps), false);
-  assertEquals(archiveCounts(steps), { messages: 1, tools: 2 });
+  assertEquals(archiveCounts(steps), { messages: 2, tools: 2 });
+  assertEquals(
+    archiveCounts(steps.filter((step) => step.kind !== "said")),
+    { messages: 1, tools: 2 },
+  );
 });
 
 test("a finished Pi step reads its rpc events, never the raw JSON (#442 M2)", () => {

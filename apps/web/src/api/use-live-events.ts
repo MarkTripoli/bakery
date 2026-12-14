@@ -130,12 +130,13 @@ function connect(channel: Channel) {
       (frame.type === "cursor" || frame.type === "events") &&
       channel.requests.has(frame.requestId ?? "")
     ) {
+      const caughtUp = frame.type === "cursor" && channel.state === "live";
       if (frame.type === "cursor") {
         channel.everLive = true;
         channel.retries = 0;
         publish(channel, "live");
       }
-      announceActivity(channel);
+      if (!caughtUp) announceActivity(channel);
     }
   };
   socket.onclose = () => {

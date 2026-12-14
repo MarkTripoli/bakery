@@ -3,6 +3,7 @@ import { ArrowUpIcon, LoaderCircleIcon, RotateCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { MentionField } from "../../mentions/useMentionField.tsx";
 import type { DraftIntent } from "./draft.ts";
@@ -41,6 +42,7 @@ export function Composer(
   }: ComposerProps,
 ) {
   const { translate: t } = useI18n();
+  const phone = useShellViewport() === "phone";
   const id = useId();
   const tooLong = body.length > MESSAGE_MAX;
   const locked = phase === "sending" || phase === "unknown";
@@ -70,6 +72,8 @@ export function Composer(
     ? t(
       runPaused
         ? "tasks.conversation.steering.paused"
+        : phone
+        ? "tasks.conversation.steering.savedShort"
         : "tasks.conversation.steering.saved",
     )
     : null;

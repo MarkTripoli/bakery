@@ -55,7 +55,7 @@ async function withEnvironment<T>(
   run: (context: {
     root: string;
     credential: string;
-    receiver: ReturnType<typeof startS3Receiver>;
+    receiver: Awaited<ReturnType<typeof startS3Receiver>>;
     stub: { calls: number; name: string | null; cutoffs: Cutoff[] };
     /** The settings-release audit rows written since this test began. */
     audit: () => Promise<Awaited<ReturnType<typeof runnerAuditRows>>>;
@@ -68,7 +68,7 @@ async function withEnvironment<T>(
   // Audit rows are not cleared between fixtures: count only what this test adds.
   const auditBase = (await runnerAuditRows(o)).length;
   const root = await Deno.makeTempDir({ prefix: "bakery-runner-e2e-" });
-  const receiver = startS3Receiver(receiverOptions);
+  const receiver = await startS3Receiver(receiverOptions);
   try {
     const credential = await o.issueCredential();
     const stub = {
@@ -268,7 +268,7 @@ test("an idle poll claims nothing, reads no settings and writes no audit row", a
 
 test("a destination that refuses the upload leaves the backup completed on the host as 'not copied off-site', and a later good backup supersedes it", async () => {
   const o = await openBackupSettingsFixture();
-  const good = startS3Receiver();
+  const good = await startS3Receiver();
   try {
     await withEnvironment(
       o,

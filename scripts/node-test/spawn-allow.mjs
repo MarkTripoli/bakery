@@ -37,6 +37,22 @@ export function spawnAllowed(command, grant, searchPath) {
   );
 }
 
+const spawnRefusalListeners = new Set();
+
+export function onSpawnRefusal(listener) {
+  spawnRefusalListeners.add(listener);
+}
+
+export function announceSpawnRefusal(error) {
+  for (const listener of spawnRefusalListeners) {
+    try {
+      listener(error);
+    } catch {
+      continue;
+    }
+  }
+}
+
 export function spawnRefusal(command, environment = process.env) {
   const grant = parseAllowRun(environment.BAKERY_TEST_ALLOW_RUN);
   const searchPath = environment.BAKERY_TEST_STARTUP_PATH ??

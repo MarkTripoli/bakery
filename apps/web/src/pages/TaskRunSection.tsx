@@ -123,6 +123,7 @@ import { RetryStepButton } from "./task-run-retry/RetryStepButton.tsx";
 import { stepRowCopy } from "./task-waiting/model.ts";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
+import { useWorkflowPlan } from "./task-conversation/WorkflowPlan.tsx";
 
 /**
  * Picks the step whose output the run view shows: the viewer's choice when it
@@ -482,6 +483,12 @@ export function TaskRunSection(
   const waitingOnYou = enabled && stepApproval.approval?.mayDecide === true;
   const waitingOnOthers = enabled && stepApproval.approval !== null &&
     !waitingOnYou;
+  const workflowPlan = useWorkflowPlan(
+    activeRun && !content ? runId : null,
+    false,
+  );
+  const planDecisionInPlan = waitingOnYou &&
+    run.data?.planSignoff === "needed" && workflowPlan.document !== null;
   const repeated = repeatedStepKeys(steps.data?.items ?? []);
   const labels = stepLabels(t, steps.data?.items ?? []);
   const approvalStepName = stepApproval.step
@@ -856,6 +863,13 @@ export function TaskRunSection(
             </>
           )}
         </UI.Stack>
+      );
+    }
+    if (planDecisionInPlan && online) {
+      return (
+        <UI.Text data-placement="line" data-ui-region="run-plan-decision">
+          {t("tasks.run.planDecisionWaiting")}
+        </UI.Text>
       );
     }
     if (seatLabel !== null && online && waitingOnYou) {

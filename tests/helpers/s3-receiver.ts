@@ -1,10 +1,12 @@
+import { serveFetch } from "./fetch-server.ts";
+
 /**
  * A tiny in-process S3-compatible receiver on loopback: path-style PUT, GET,
  * HEAD and DELETE of objects, ListObjectsV2 (prefix and delimiter), multipart
  * upload, and one access key it answers 403 to in the way a real service does
  * (naming the key in its message).
  */
-export function startS3Receiver(
+export async function startS3Receiver(
   options: {
     rejectKey?: string;
     failPutUnder?: string;
@@ -26,8 +28,8 @@ export function startS3Receiver(
       status,
       headers: { "content-type": "application/xml" },
     });
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1", port: 0 },
     async (request) => {
       const url = new URL(request.url);
       requests.push(`${request.method} ${url.pathname}`);
@@ -146,7 +148,6 @@ export function startS3Receiver(
             ? new Response(null, { status: 404 })
             : xml("<Error><Code>NoSuchKey</Code></Error>", 404);
         }
-        // Deno.serve drops the body of a HEAD answer but keeps the length it implies.
         const lie = request.method === "HEAD" ? options.headSizeDelta ?? 0 : 0;
         const answer = lie === 0 ? body : new Uint8Array(body.length + lie);
         return new Response(answer, {
@@ -161,7 +162,7 @@ export function startS3Receiver(
       return new Response(null, { status: 405 });
     },
   );
-  const port = (server.addr as Deno.NetAddr).port;
+  const port = server.port;
   return {
     endpoint: `http://127.0.0.1:${port}`,
     objects,

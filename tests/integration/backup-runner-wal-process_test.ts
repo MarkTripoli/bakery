@@ -171,7 +171,7 @@ test("switch on, under the shipped flags: spooled WAL is encrypted, uploaded, re
     "stray.tmp": "x",
     [SEG1 + ".00000028.backup"]: "label-plaintext",
   });
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   const api = fakeApi({ endpoint: receiver.endpoint, pointInTime: true });
   try {
     const r = await runRunnerProcess(w, api.url);
@@ -218,7 +218,7 @@ test("switch on, under the shipped flags: spooled WAL is encrypted, uploaded, re
 
 test("switch off, under the shipped flags: the spool is only pruned, nothing uploaded or reported", async () => {
   const w = await world({ [SEG1]: "one", [SEG2]: "two" });
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   const api = fakeApi({ endpoint: receiver.endpoint, pointInTime: false });
   try {
     const r = await runRunnerProcess(w, api.url);
@@ -239,7 +239,7 @@ test("switch off, under the shipped flags: the spool is only pruned, nothing upl
 
 test("the destination refuses an upload: the spool is kept, the pass fails, nothing is reported", async () => {
   const w = await world({ [SEG1]: "one", [SEG2]: "two" });
-  const receiver = startS3Receiver({ failPutUnder: "/wal/" });
+  const receiver = await startS3Receiver({ failPutUnder: "/wal/" });
   const api = fakeApi({ endpoint: receiver.endpoint, pointInTime: true });
   try {
     const r = await runRunnerProcess(w, api.url);
@@ -255,7 +255,7 @@ test("the destination refuses an upload: the spool is kept, the pass fails, noth
 
 test("after an off pass prunes WAL, the next on pass reports the window only from a base backup taken after the break", async () => {
   const w = await world({ [SEG1]: "one" });
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   const offApi = fakeApi({ endpoint: receiver.endpoint, pointInTime: false });
   try {
     assertEquals((await runRunnerProcess(w, offApi.url)).code, 0);
