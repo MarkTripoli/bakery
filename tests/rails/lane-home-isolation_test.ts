@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 
 // #246: the security, integration and e2e lanes start with an empty HOME and no
 // path to the operator's Codex login. This runs the real lane runner over each
@@ -201,18 +202,9 @@ test("the runner refuses to run when it cannot make an isolated root", async () 
 test("the root tool refuses to prepare or sweep anything that is not a lane root, and sweeps one that is", async () => {
   const base = await mkdtemp(join(tmpdir(), "bkl-"));
   const tool = (...args: string[]) =>
-    new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "--allow-read",
-        `--allow-write=${base}`,
-        "scripts/ci/test-temp-root.ts",
-        ...args,
-      ],
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    commandOutput(process.execPath, {
+      args: [...nodeScriptArgs(), "scripts/ci/test-temp-root.ts", ...args],
+    });
   try {
     const stranger = join(base, "not-a-lane-root");
     await mkdir(stranger);
