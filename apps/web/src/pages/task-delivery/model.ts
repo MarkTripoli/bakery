@@ -421,6 +421,7 @@ export type DeliveryInput = Readonly<{
    * first). Choosing this run's one is the model's job, not the read's.
    */
   pullRequests: readonly DeliveryPullRequest[];
+  runPullRequests?: readonly DeliveryPullRequest[] | null;
   /** The chosen pull request's merge attempts, newest first. */
   mergeAttempts: readonly DeliveryMergeAttempt[];
   /** The chosen pull request's queued merges, in any order. */
@@ -439,6 +440,7 @@ export type DeliveryInput = Readonly<{
 }>;
 
 export type RunEnding =
+  | "completed"
   | "failed"
   | "seatCapped"
   | "canceled"
@@ -1202,7 +1204,8 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     headSha,
     baseSha: input.baseSha,
     outOfDate,
-    runEnded: !!input.runEnded,
+    runEnded: !!input.runEnded &&
+      (input.runEnded !== "completed" || runPullRequestOf(input) === "none"),
     pullRequestMoved,
     checks,
     review,
@@ -1225,6 +1228,7 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
             outOfDate,
           }),
           input.runEnded,
+          runPullRequestOf(input),
         ),
         merge,
         input.paused,
@@ -1380,11 +1384,28 @@ export const namesNextStep = (now: NowCard): boolean =>
   now.kind === "stopped" || now.kind === "limit" ||
   now.kind === "checksFailed" || now.kind === "ended";
 
+function runPullRequestOf(
+  input: DeliveryInput,
+): "opened" | "none" | "unknown" {
+  if (input.runPullRequests === null) return "unknown";
+  return (input.runPullRequests ?? input.pullRequests).some((entry) =>
+      entry.runId === input.runId
+    )
+    ? "opened"
+    : "none";
+}
+
 function whenRunEnded(
   now: NowCard,
   ending: RunEnding | null | undefined,
+  pullRequest: "opened" | "none" | "unknown",
 ): NowCard {
   if (!ending) return now;
+  if (ending === "completed") {
+    return now.kind === "checking" && pullRequest === "none"
+      ? { kind: "ended", ending, fix: null }
+      : now;
+  }
   if (now.kind === "checking") return { kind: "ended", ending, fix: null };
   if (now.kind !== "fixing") return now;
   return {

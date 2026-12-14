@@ -177,6 +177,7 @@ export async function stripTypeScriptInBoundary(
     entry: string;
     boundary: readonly string[];
     limitArgs: readonly string[];
+    node: string;
     run: StripRunner;
   }>,
 ): Promise<StrippedCode> {
@@ -198,7 +199,7 @@ export async function stripTypeScriptInBoundary(
       options.codeMount,
       "--",
       ...options.limitArgs,
-      "node",
+      options.node,
       "--no-warnings",
       "--input-type=module",
       "--eval",

@@ -335,18 +335,15 @@
     );
   }
   .ui-toast:has(> .ui-toast__action) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: var(--space-1);
   }
-  .ui-toast > .ui-toast__action {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: start;
-    margin-inline-start: calc(-1 * var(--space-3));
+  .ui-toast:has(> .ui-toast__action) > .ui-toast__icon {
+    margin-block-start: var(--space-0);
   }
-  .ui-toast:has(> .ui-toast__action) > .ui-feedback-dismiss {
-    grid-column: 3;
-    grid-row: 1;
+  .ui-toast:has(> .ui-toast__action) > .ui-toast__content {
+    flex-basis: auto;
   }
   .ui-toast > .ui-toast__action .ui-button {
     border-inline-width: var(--border-none);
@@ -556,10 +553,8 @@
 .ui-help-tip .ui-icon-button:focus-visible {
   color: var(--ink-primary);
 }
-/* On a line of text the 44px target hangs out of the line box, so a name with a
-   tip keeps the same height as one without: rows keep one rhythm. */
 [data-hung-tip] > .ui-help-tip {
-  margin-block: calc(var(--space-2-5) * -1);
+  margin-block: calc((var(--target-min) - 1lh) / -2);
 }
 .ui-help-tip__panel {
   background: var(--popover);

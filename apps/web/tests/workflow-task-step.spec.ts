@@ -7,6 +7,7 @@ import {
   stepEditor,
 } from "./helpers/step-editor.ts";
 import { still } from "./helpers/stills.ts";
+import { openStepSheet, selectStep } from "./helpers/workflow-step-sheet.ts";
 
 registerPageHealth(test);
 
@@ -32,6 +33,7 @@ test.describe("workflow editor: Custom agent task", () => {
     await expect(picker.locator(`[data-pick-step='${TASK}']`))
       .toContainText("An agent follows instructions written for this step.");
     await picker.locator(`[data-pick-step='${TASK}']`).click();
+    await openStepSheet(page);
     await expect(
       page.getByText(
         "Write the instructions. The workflow cannot be published without them.",
@@ -51,7 +53,7 @@ test.describe("workflow editor: Custom agent task", () => {
 
   test("limits and tools under Advanced are saved as shown, and a limit out of range is named", async ({ page }) => {
     const server = await stepEditor(page, { steps: [task({})] });
-    await page.locator("[data-card='ask_agent']").click();
+    await selectStep(page, "ask_agent");
     await page.getByText("Advanced", { exact: true }).click();
     await page.getByRole("combobox", { name: "Time limit" }).selectOption("60");
     const cost = page.getByRole("textbox", {
@@ -97,7 +99,7 @@ test.describe("workflow editor: Custom agent task", () => {
         with: { prompt: "Summarise.", maxTurns: 5, maxCostUsd: 0.125 },
       }],
     });
-    await page.locator("[data-card='ask_agent']").click();
+    await selectStep(page, "ask_agent");
     const time = page.getByRole("combobox", { name: "Time limit" });
     await expect(time).toHaveValue("");
     await expect(page.getByText("Choose a time limit.").first()).toBeVisible();
@@ -124,7 +126,7 @@ test.describe("workflow editor: Custom agent task", () => {
 
   test("a task written in a way the panel cannot show stays in code", async ({ page }) => {
     await stepEditor(page, { steps: [task({ allowedTools: ["Bash"] })] });
-    await page.locator("[data-card='ask_agent']").click();
+    await selectStep(page, "ask_agent");
     await expect(page.getByTestId("task-fields")).toHaveCount(0);
     await expect(page.getByText("written in code").first()).toBeVisible();
   });
@@ -139,7 +141,7 @@ test.describe("workflow editor: a tall step panel", () => {
   test("Advanced scrolls to its last control at 1280x720 and keeps the header clear of the top bar", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await stepEditor(page, { steps: [task({})] });
-    await page.locator("[data-card='ask_agent']").click();
+    await selectStep(page, "ask_agent");
     await page.getByText("Advanced", { exact: true }).click();
     const panel = page.locator("[data-ui-component='sidePanel']");
     const last = panel.locator("input, select, textarea, button").last();

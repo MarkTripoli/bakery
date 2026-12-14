@@ -515,7 +515,7 @@ export function StepApprovalPane(
     <>
       <UI.Panel data-ui-region="step-approval-inline">
         <UI.Stack gap="standard">
-          <UI.Inline variant="between">
+          <UI.Inline variant="between" data-header="dismiss">
             <UI.Heading
               id="step-approval-heading"
               level="section"

@@ -22,6 +22,7 @@ import {
   runActionsTrigger,
 } from "./helpers/run-actions.ts";
 import {
+  backToThread,
   openRunTool,
   rawOutput,
   runState,
@@ -143,6 +144,49 @@ async function mockControlReads(page: Page, status: () => string) {
   await page.route(
     `**/v1/runs/${runId}/steps*`,
     (route) => route.fulfill({ json: { items: [step], nextCursor: null } }),
+  );
+}
+async function quietRunControlsPage(page: Page) {
+  await quietTaskReads(page);
+  await page.route(
+    "**/v1/coordination-plans*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/delivery`,
+    (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "Not Found",
+          status: 404,
+          code: "RESOURCE_NOT_FOUND",
+          detail: "No delivery trace.",
+          requestId: "00000000-0000-4000-8000-000000000112",
+          traceId: "00000000-0000-4000-8000-000000000113",
+          retryable: false,
+        },
+      }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps/*/given*`,
+    (route) =>
+      route.fulfill({
+        json: {
+          stepKey: new URL(route.request().url()).pathname.split("/").at(-2),
+          startedAt: "2026-01-01T00:00:00.000Z",
+          ranAnAgent: false,
+          facts: [],
+          factsOmitted: 0,
+          documents: [],
+          folders: [],
+          documentsHidden: 0,
+          documentsGone: 0,
+          documentsUnchecked: 0,
+        },
+      }),
   );
 }
 const controlSnapshot = (terminal = false) => ({
@@ -914,11 +958,13 @@ test("controls recover one uncertain intent and render completion over a replaye
   });
   await page.goto(`/tasks/${id}`);
   await cancelRun(page);
-  const receipt = page.getByRole("status", { name: "Request sent" });
+  const receipt = page.getByTestId("run-control-receipt");
   await expect(receipt).toContainText("Request outcome unknown.");
   const observedReceipts = timeline(page).locator('[data-scope="control"]');
   await expect(observedReceipts).toHaveCount(1);
-  await expect(observedReceipts.first()).toContainText("Request cancellation");
+  await expect(observedReceipts.first()).toContainText(
+    "Cancellation requested",
+  );
   await expect(observedReceipts.first()).toContainText(
     "Request outcome unknown.",
   );
@@ -929,13 +975,15 @@ test("controls recover one uncertain intent and render completion over a replaye
   await openRunActions(page);
   await expect(runAction(page, "Cancel run")).toHaveCount(0);
   await runAction(page, "Check again").click();
-  await expect(receipt).toContainText("Request admitted.");
-  await expect(receipt).toContainText("does not confirm what the machine did");
+  await expect(receipt).toContainText("Bakery sent your request.");
+  await expect(receipt).toContainText("once the machine acts on it");
   await expect(observedReceipts).toHaveCount(2);
   // The list is newest first.
-  await expect(observedReceipts.first()).toContainText("Request admitted.");
   await expect(observedReceipts.first()).toContainText(
-    "does not confirm what the machine did",
+    "Bakery sent your request.",
+  );
+  await expect(observedReceipts.first()).toContainText(
+    "once the machine acts on it",
   );
   await expect(observedReceipts.first()).not.toHaveAttribute("data-state");
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
@@ -984,14 +1032,14 @@ test("controls reject duplicate pending clicks and keep same intent through retr
     element.click();
   });
   await expect.poll(() => keys.length).toBe(1);
-  await expect(page.getByRole("status", { name: "Request sent" }))
+  await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request pending.");
   release();
-  await expect(page.getByRole("status", { name: "Request sent" }))
+  await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request outcome unknown.");
   await chooseRunAction(page, "Check again");
-  await expect(page.getByRole("status", { name: "Request sent" }))
-    .toContainText("Request admitted.");
+  await expect(page.getByTestId("run-control-receipt"))
+    .toContainText("Bakery sent your request.");
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
@@ -1018,9 +1066,7 @@ for (const status of [403, 409, 422]) {
     });
     await page.goto(`/tasks/${id}`);
     await chooseRunAction(page, "Interrupt the agent");
-    const receipt = page.getByRole("status", {
-      name: "Request sent",
-    });
+    const receipt = page.getByTestId("run-control-receipt");
     await expect(receipt).toContainText(
       status === 403
         ? "not authorized"
@@ -1030,7 +1076,7 @@ for (const status of [403, 409, 422]) {
     );
     const observed = timeline(page).locator('[data-scope="control"]');
     await expect(observed).toHaveCount(1);
-    await expect(observed).toContainText("Request interrupt");
+    await expect(observed).toContainText("Interrupt requested");
     await expect(observed).toContainText(
       status === 403
         ? "not authorized"
@@ -1051,6 +1097,7 @@ test("controls are capability gated, keyboard operable, and offline safe", async
   let posts = 0;
   let runStatus = "paused";
   await mockControlReads(page, () => runStatus);
+  await quietRunControlsPage(page);
   await page.route(`**/v1/runs/${runId}/controls`, (route) => {
     if (route.request().method() !== "GET") {
       posts++;
@@ -1081,10 +1128,12 @@ test("controls are capability gated, keyboard operable, and offline safe", async
   expect(posts).toBe(0);
   await context.setOffline(false);
   await expect(resume).toBeEnabled();
+  await still(page, "run-controls-before-request");
   await resume.focus();
   await resume.press("Enter");
-  await expect(page.getByRole("status", { name: "Request sent" }))
-    .toContainText("Request admitted.");
+  await expect(page.getByTestId("run-control-receipt"))
+    .toContainText("Bakery sent your request.");
+  await still(page, "run-controls-after-request");
   expect(posts).toBe(1);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
     "Current run: Running",
@@ -1140,8 +1189,8 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
   }).click();
   expect(posts).toEqual([]);
   await cancelRun(page);
-  await expect(page.getByRole("status", { name: "Request sent" }))
-    .toContainText("Request admitted.");
+  await expect(page.getByTestId("run-control-receipt"))
+    .toContainText("Bakery sent your request.");
   expect(posts).toEqual([{ action: "cancel" }]);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
     "Current run: Canceled",
@@ -1173,7 +1222,7 @@ test("controls preserve uncertain receipt through a failed parent task refresh",
   });
   await page.goto(`/tasks/${id}`);
   await cancelRun(page);
-  await expect(page.getByRole("status", { name: "Request sent" }))
+  await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request outcome unknown.");
   // While the task could not be refreshed nothing can be sent: no menu.
   await expect(runActionsTrigger(page)).toHaveCount(0);
@@ -1185,8 +1234,8 @@ test("controls preserve uncertain receipt through a failed parent task refresh",
   await openRunActions(page);
   await expect(runAction(page, "Check again")).toBeEnabled();
   await runAction(page, "Check again").click();
-  await expect(page.getByRole("status", { name: "Request sent" }))
-    .toContainText("Request admitted.");
+  await expect(page.getByTestId("run-control-receipt"))
+    .toContainText("Bakery sent your request.");
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
 });
@@ -1754,7 +1803,13 @@ test("a phase review's row says its round and time, and every reviewer's row say
   await expect(passed).not.toContainText("Round 2 of 4");
   await expect(rows.filter({ hasText: fresh })).toHaveCount(3);
   await expect(rows.filter({ hasText: /Round \d/ })).toHaveCount(1);
-  if (isMobile) await expect(page.getByText("No plan yet")).toBeVisible();
+  if (isMobile) {
+    const planCard = page.locator('details[data-ui-region="plan-card"]');
+    if (await planCard.getAttribute("open") === null) {
+      await planCard.locator("summary").click();
+    }
+    await expect(page.getByText("No plan yet")).toBeVisible();
+  }
   await expect(page.getByText("No plan to approve")).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
@@ -1862,6 +1917,7 @@ test("still: a failed step of a known kind says what Bakery was doing and shows 
   await page.getByRole("combobox", { name: "Step" }).selectOption({
     label: "Write task brief",
   });
+  await backToThread(page);
   const details = page.getByRole("button", { name: "Show details" });
   await expect(details).toBeVisible();
   await details.click();
@@ -1870,10 +1926,11 @@ test("still: a failed step of a known kind says what Bakery was doing and shows 
   await expect(fault).toContainText(
     "The skill cache entry's commit record is invalid.",
   );
+  await still(page, "run-failed-show-details");
+  await openRunTool(page);
   await expect(page.getByRole("combobox", { name: "Step" })).toHaveValue(
     "00000000-0000-4000-8000-000000000102",
   );
-  await still(page, "run-failed-show-details");
 });
 
 test("still: a failed step of an unknown kind says Bakery couldn't tell why", async ({ page }) => {
@@ -2094,7 +2151,7 @@ test("cancel losing to completion with ALREADY_TERMINAL renders the server winne
   await expect(timeline(page).locator('[data-scope="run"]')).toHaveCount(0);
   const receipt = timeline(page).locator('[data-scope="control"]');
   await expect(receipt).toHaveCount(1);
-  await expect(receipt).toContainText("Request cancellation");
+  await expect(receipt).toContainText("Cancellation requested");
   await expect(receipt).toContainText("conflicted with current server state");
   await expect(receipt).not.toHaveAttribute("data-state");
   await expect(timeline(page).getByText("Run canceled")).toHaveCount(0);

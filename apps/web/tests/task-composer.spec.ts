@@ -1314,10 +1314,10 @@ test("Start run on a draft task uses its own scoped intent and replays it after 
     ),
   ).toBeVisible();
   const startRun = page.getByRole("button", { name: "Start run", exact: true });
-  await expect(startRun).toBeEnabled();
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
+  await expect(startRun).toBeEnabled();
   await startRun.click();
   await expect(page.getByText("The server did not confirm the run."))
     .toBeVisible();
@@ -1575,18 +1575,22 @@ test("a budget the person typed stays when they switch workflow (#429)", async (
   await expect(field.budget(page)).toHaveValue("7.50");
 });
 
-test("Start run stays enabled with no workflow chosen: pressing it asks for one and sends nothing (#429)", async ({ page }) => {
+test("Start run waits for a workflow and says how to start one", async ({ page }) => {
   const seen = await mockComposer(page, { taskAfterRun: undefined });
   await page.goto(`/tasks/${taskId}`);
   const workflow = page.getByRole("combobox", { name: /^Workflow/ });
   const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  const hint = page.getByText("Pick a workflow to start a run.");
   await expect(workflow).toHaveValue("");
-  await expect(startRun).toBeEnabled();
-  await startRun.click();
-  await expect(page.getByText("Choose a workflow first.")).toBeVisible();
+  await expect(startRun).toBeDisabled();
+  await expect(hint).toBeVisible();
+  await expect(startRun).toHaveAccessibleDescription(
+    "Pick a workflow to start a run.",
+  );
   expect(seen.runs).toHaveLength(0);
   await workflow.selectOption({ label: "Fixed coding" });
-  await expect(page.getByText("Choose a workflow first.")).toHaveCount(0);
+  await expect(startRun).toBeEnabled();
+  await expect(hint).toHaveCount(0);
 });
 
 const GATES_INPUTS = {

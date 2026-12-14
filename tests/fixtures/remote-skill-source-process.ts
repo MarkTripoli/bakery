@@ -1,7 +1,9 @@
+import { readFile } from "node:fs/promises";
+import process from "node:process";
 import { commandOutput } from "../helpers/command-output.ts";
-const root = Deno.args[0];
-const nonce = Deno.args[1];
-if (!root || !nonce || Deno.args.length !== 2) {
+import { serveFetch } from "../helpers/fetch-server.ts";
+const [root, nonce, ...extra] = process.argv.slice(2);
+if (!root || !nonce || extra.length !== 0) {
   throw new Error("FIXTURE_IDENTITY_REQUIRED");
 }
 
@@ -82,13 +84,9 @@ function oversizedBody(): ReadableStream<Uint8Array> {
   });
 }
 
-Deno.serve({
-  hostname: "127.0.0.1",
-  port: 0,
-  onListen({ port }) {
-    console.log(`FIXTURE_PORT=${port}`);
-  },
-}, async (request) => {
+const server = await serveFetch({ hostname: "127.0.0.1", port: 0 }, async (
+  request,
+) => {
   const url = new URL(request.url);
   if (url.pathname.startsWith("/repository.git/")) {
     observations.push(Object.freeze({
@@ -98,7 +96,7 @@ Deno.serve({
     return await gitResponse(request, url);
   }
   if (request.method === "POST" && url.pathname === "/control/git/second") {
-    const commit = (await Deno.readTextFile(`${root}/second-commit`)).trim();
+    const commit = (await readFile(`${root}/second-commit`, "utf8")).trim();
     await runGit([
       "--git-dir",
       `${root}/repository.git`,
@@ -152,7 +150,7 @@ Deno.serve({
   if (request.headers.get("if-match") !== expected) {
     return new Response(null, { status: 412, headers: { etag: expected } });
   }
-  return new Response(await Deno.readFile(`${root}/${selected}`), {
+  return new Response(new Uint8Array(await readFile(`${root}/${selected}`)), {
     status: 200,
     headers: {
       etag: expected,
@@ -160,3 +158,4 @@ Deno.serve({
     },
   });
 });
+console.log(`FIXTURE_PORT=${server.port}`);

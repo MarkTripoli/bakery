@@ -21,6 +21,7 @@ import {
   DeliveryRow,
   DeliveryRows,
 } from "./DeliveryCard.tsx";
+import type { FinishedOffer } from "./run-after-finish.ts";
 import { MoreTriesDialog } from "./MoreTriesDialog.tsx";
 import type { MoreTriesPhase } from "./use-more-tries.ts";
 import {
@@ -89,6 +90,7 @@ export type DeliverySectionViewProps = Readonly<{
   triesOffer: TriesOffer | null;
   onTriesOffer: (offer: TriesOffer | null) => void;
   checkHosts: CheckHostsOffer;
+  finished?: FinishedOffer | null;
 }>;
 
 export type CheckHostsOffer = Readonly<{
@@ -126,6 +128,7 @@ type NowCopy = Readonly<{
     | "readDocuments"
     | "allowHosts"
     | "tellAndAllowHosts"
+    | "finished"
     | null;
 }>;
 
@@ -138,11 +141,16 @@ export type TriesOffer = Readonly<
 function nowCopy(
   t: Translate,
   now: Exclude<NowCard, Readonly<{ kind: "paused" }>>,
-  context: Readonly<{ model: DeliveryModel; moreTries: MoreTriesOffer }>,
+  context: Readonly<{
+    model: DeliveryModel;
+    moreTries: MoreTriesOffer;
+    finished: FinishedOffer | null;
+  }>,
 ): NowCopy {
   const next = t("tasks.delivery.now.nextStep");
   switch (now.kind) {
     case "ended":
+      if (now.ending === "completed") return finishedCopy(t, context.finished);
       return {
         title: now.fix === null
           ? t("tasks.delivery.now.ended.checking.title")
@@ -431,6 +439,30 @@ function stoppedCopy(
   }
 }
 
+function finishedCopy(t: Translate, finished: FinishedOffer | null): NowCopy {
+  const starts = finished?.onStartRun != null;
+  if (finished?.delivers === true) {
+    return {
+      title: t("tasks.delivery.now.ended.stoppedEarly.title"),
+      body: t(
+        starts
+          ? "tasks.delivery.now.ended.body.stoppedEarly"
+          : "tasks.delivery.now.ended.body.stoppedEarlyNoStart",
+      ),
+      action: "finished",
+    };
+  }
+  return {
+    title: t("tasks.delivery.now.ended.completed.title"),
+    body: starts && finished?.workflow != null
+      ? t("tasks.delivery.now.ended.body.completed", {
+        workflow: finished.workflow,
+      })
+      : t("tasks.delivery.now.ended.body.completedNoStart"),
+    action: finished === null ? null : "finished",
+  };
+}
+
 /**
  * The Now card's tone says whose turn it is: success when nothing is waiting,
  * information while Bakery is working, warning when it is the person's turn.
@@ -451,6 +483,8 @@ function nowTone(
     case "mergeUnknown":
     case "mergeWorking":
       return "information";
+    case "ended":
+      return now.ending === "completed" ? "information" : "warning";
     case "mergeBlocked":
     case "mergeNoChecks":
     case "mergeReady":
@@ -460,7 +494,6 @@ function nowTone(
     case "approval":
     case "approvalUnknown":
     case "paused":
-    case "ended":
     case "checksFailed":
     case "stopped":
     case "limit":
@@ -497,6 +530,7 @@ export function DeliverySectionView(
     checkHosts,
     state,
     taskId,
+    finished = null,
   }: DeliverySectionViewProps,
 ) {
   const { translate: t } = useI18n();
@@ -563,6 +597,7 @@ export function DeliverySectionView(
           onRetryApprovals={onRetryApprovals}
           onTellBakery={onTellBakery}
           checkHosts={checkHosts}
+          finished={finished}
         />
       )}
     </DeliveryFrame>
@@ -616,7 +651,9 @@ function ReadyView(
     checkHosts,
     trace,
     taskId,
+    finished,
   }: Readonly<{
+    finished: FinishedOffer | null;
     checkHosts: CheckHostsOffer;
     taskId: string;
     model: DeliveryModel;
@@ -687,7 +724,7 @@ function ReadyView(
     });
   const plainCopy = model.now.kind === "paused"
     ? null
-    : nowCopy(t, model.now, { model, moreTries });
+    : nowCopy(t, model.now, { model, moreTries, finished });
   const otherFailures = blockedChecks !== undefined &&
     model.now.kind === "checksFailed" &&
     blockedChecks.length < model.now.failed;
@@ -1052,8 +1089,40 @@ function ReadyView(
         <OpensInNewTab />
       </DeliveryRouterLink>
     );
+  const finishedStart = copyAction === "finished" &&
+      finished?.onStartRun != null
+    ? (
+      <DeliveryButton
+        data-start="finished"
+        emphasis="default"
+        key="finishedStart"
+        onClick={finished.onStartRun}
+        wide={phone}
+      >
+        {finished.workflow === null || finished.delivers
+          ? t("tasks.run.startNew")
+          : t("tasks.delivery.now.ended.startWith", {
+            workflow: finished.workflow,
+          })}
+      </DeliveryButton>
+    )
+    : null;
+  const finishedChanges = copyAction === "finished" &&
+      finished?.onOpenChanges != null
+    ? (
+      <DeliveryButton
+        key="finishedChanges"
+        onClick={finished.onOpenChanges}
+        wide={phone}
+      >
+        {t("tasks.delivery.now.ended.openChanges")}
+      </DeliveryButton>
+    )
+    : null;
   const phoneActions = !phone
     ? null
+    : copyAction === "finished"
+    ? [finishedChanges, finishedStart]
     : copyAction === "allowHosts"
     ? [allowHostsLink]
     : copyAction === "tellAndAllowHosts"
@@ -1088,6 +1157,8 @@ function ReadyView(
     : null;
   const action = phone
     ? (phoneActions === null ? otherButton : <>{phoneActions}</>)
+    : copyAction === "finished"
+    ? <>{finishedStart}{finishedChanges}</>
     : copyAction === "allowHosts"
     ? allowHostsLink
     : copyAction === "tellAndAllowHosts"

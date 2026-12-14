@@ -1,3 +1,4 @@
+import { runCommand } from "../../scripts/ci/run-command.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { PLUGIN_AUTHORING_KIT_DIGEST } from "@bakery/contracts/plugin-authoring-kit";
@@ -54,12 +55,12 @@ async function versionRow(
 
 async function dockerReady(): Promise<boolean> {
   try {
-    const out = await new Deno.Command("docker", {
-      args: ["image", "inspect", DEFAULT_JOB_IMAGE],
-      stdout: "null",
-      stderr: "null",
-    }).output();
-    return out.code === 0;
+    const out = await runCommand("docker", [
+      "image",
+      "inspect",
+      DEFAULT_JOB_IMAGE,
+    ]);
+    return out.success;
   } catch {
     return false;
   }

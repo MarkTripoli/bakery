@@ -69,7 +69,9 @@ function sendResponse(
     outgoing.end();
     return;
   }
-  Readable.fromWeb(response.body as never).pipe(outgoing);
+  Readable.fromWeb(response.body as never)
+    .once("error", () => outgoing.destroy())
+    .pipe(outgoing);
 }
 
 export async function serveFetch(

@@ -1,3 +1,6 @@
+import { spawnChild } from "../../../scripts/ci/run-command.ts";
+import { nodeScriptArgs } from "../../helpers/node-child.ts";
+import { processEnvironment } from "../../helpers/process-environment.ts";
 import { serve } from "../../../apps/server/src/platform/http-serve.ts";
 import { isNotFound } from "../../helpers/fs-errors.ts";
 import { readFile, rename, writeFile } from "node:fs/promises";
@@ -18,21 +21,15 @@ const ReadySchema = z.object({
 
 export async function startOutputServer(directory: string) {
   const readyPath = `${directory}/server-${crypto.randomUUID()}.json`;
-  const child = new Deno.Command(process.execPath, {
-    args: [
-      "run",
-      "--allow-env",
-      "--allow-read",
-      "--allow-net",
-      "--allow-sys=hostname,uid",
-      `--allow-write=${directory}`,
-      new URL(import.meta.url).pathname,
-      readyPath,
-    ],
-    env: { NODE_ENV: "test" },
-    stdout: "null",
+  const child = spawnChild(process.execPath, [
+    ...nodeScriptArgs(),
+    new URL(import.meta.url).pathname,
+    readyPath,
+  ], {
+    env: { ...processEnvironment(), NODE_ENV: "test" },
+    stdout: "ignore",
     stderr: "inherit",
-  }).spawn();
+  });
   let exited = false;
   const status = child.status.then((value) => {
     exited = true;
@@ -109,6 +106,6 @@ if (import.meta.main) {
     await server.finished;
   } finally {
     process.off("SIGTERM", shutdown);
-    await fixture.close();
+    await fixture.close({ resetToBaseline: false });
   }
 }

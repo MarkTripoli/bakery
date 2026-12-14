@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { upDurableCoreStack } from "../helpers/durable-core/stack.ts";
@@ -79,7 +81,7 @@ async function waitForStart(
 }
 
 async function release(dir: string, jobId: string): Promise<void> {
-  await Deno.writeTextFile(`${dir}/${jobId}.release`, "release\n");
+  await writeFile(`${dir}/${jobId}.release`, "release\n");
 }
 
 type ArtifactVersionRow = {
@@ -125,7 +127,7 @@ test("fixed coding preset executes through real Inngest and the production worke
     | Awaited<ReturnType<typeof launchPresetWorker>>
     | undefined;
   const stateDirs: string[] = [];
-  const scriptedDir = await Deno.makeTempDir({
+  const scriptedDir = await makeTempDir({
     prefix: "bakery-preset-scripted-",
   });
   try {

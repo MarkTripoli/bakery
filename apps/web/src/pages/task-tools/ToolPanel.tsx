@@ -134,6 +134,13 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
         showCloseButton={false}
         aria-describedby={undefined}
         onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          if (
+            document.querySelector(
+              '[data-ui-region="tool-panel"] .ui-popover__content',
+            )
+          ) event.preventDefault();
+        }}
         data-ui-region="tool-panel"
         data-tool={tool}
         className="gap-0 p-0 font-sans data-[side=right]:w-full data-[side=right]:sm:max-w-none"

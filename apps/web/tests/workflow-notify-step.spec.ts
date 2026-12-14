@@ -10,6 +10,11 @@ import {
   stepEditor,
 } from "./helpers/step-editor.ts";
 import { still } from "./helpers/stills.ts";
+import {
+  closeStepSheet,
+  openStepSheet,
+  selectStep,
+} from "./helpers/workflow-step-sheet.ts";
 
 registerPageHealth(test);
 
@@ -23,6 +28,7 @@ test.describe("workflow editor: Notify", () => {
     await expect(picker.locator("[data-pick-step='people.tag']"))
       .toContainText("Tell someone, or ask them, and carry on.");
     await picker.locator("[data-pick-step='people.tag']").click();
+    await openStepSheet(page);
     await expect(field(page, "Who is asked")).toHaveValue("run:starter");
     await expect(page.getByRole("switch", { name: "Wait for an answer" }))
       .toBeDisabled();
@@ -47,7 +53,7 @@ test.describe("workflow editor: Notify", () => {
         with: { recipientRunRole: "starter", intent: "fyi" },
       }],
     });
-    await page.locator("[data-card='ask']").click();
+    await selectStep(page, "ask");
     await field(page, "Who is asked").selectOption(`group:${DESIGNERS}`);
     await field(page, "What they need to do").selectOption("review");
     await expect(page.getByText("Choose the document to review.").first())
@@ -122,7 +128,7 @@ test.describe("workflow editor: Notify", () => {
 
   test("a note with dollar signs survives a reload and other changes", async ({ page }) => {
     const server = await stepEditor(page, { steps: [asking({})] });
-    await page.locator("[data-card='ask']").click();
+    await selectStep(page, "ask");
     const note = page.getByRole("textbox", { name: "Note (optional)" });
     await note.fill("Costs $5 per seat, yes");
     await expect.poll(() => savedInput(server.saves.at(-1), "people.tag"))
@@ -130,7 +136,7 @@ test.describe("workflow editor: Notify", () => {
         note: "Costs $5 per seat, yes",
       });
     await page.reload();
-    await page.locator("[data-card='ask']").click();
+    await selectStep(page, "ask");
     await expect(note).toHaveValue("Costs $5 per seat, yes");
     await note.fill("$5 each");
     await expect.poll(() => savedInput(server.saves.at(-1), "people.tag"))
@@ -150,14 +156,14 @@ test.describe("workflow editor: Notify", () => {
     const server = await stepEditor(page, {
       steps: [DESIGN, waitingReview({ afterHours: 24, recipientId: DANA })],
     });
-    await page.locator("[data-card='ask']").click();
+    await selectStep(page, "ask");
     await field(page, "Ask").selectOption("");
     await expect.poll(() => savedInput(server.saves.at(-1), "people.tag"))
       .toMatchObject({
         ifNobodyAnswers: { afterHours: 24 },
       });
     await page.reload();
-    await page.locator("[data-card='ask']").click();
+    await selectStep(page, "ask");
     await expect(page.getByRole("switch", { name: "If nobody answers" }))
       .toBeChecked();
     await expect(
@@ -169,12 +175,14 @@ test.describe("workflow editor: Notify", () => {
     await stepEditor(page, {
       steps: [DESIGN, waitingReview({ afterHours: 4, recipientId: DANA })],
     });
-    await page.locator("[data-card='ask']").click();
+    await selectStep(page, "ask");
     const nobody = page.getByRole("switch", { name: "If nobody answers" });
     await nobody.uncheck();
-    await page.locator("[data-card='design']").click();
+    await closeStepSheet(page);
+    await selectStep(page, "design");
     await expect(nobody).toHaveCount(0);
-    await page.locator("[data-card='ask']").click();
+    await closeStepSheet(page);
+    await selectStep(page, "ask");
     await nobody.check();
     await expect(field(page, "Ask")).toHaveValue(`person:${DANA}`);
     await expect(field(page, "After")).toHaveValue("4");
@@ -194,7 +202,7 @@ test.describe("workflow editor: Notify", () => {
       await route.fallback();
     });
     await page.reload();
-    await page.locator("[data-card='ask']").click();
+    await selectStep(page, "ask");
     await expect(page.getByTestId("notify-fields"))
       .toContainText("Loading people and groups…");
     await expect(page.getByText("no longer exists")).toHaveCount(0);
@@ -229,7 +237,7 @@ test.describe("workflow editor: Notify", () => {
       await stepEditor(page, {
         steps: [asking({ recipientRunRole: undefined, ...input })],
       });
-      await page.locator("[data-card='ask']").click();
+      await selectStep(page, "ask");
       await expect(page.getByTestId("notify-fields")).toContainText(sentence);
       if (name === "a deleted group") {
         await expect(page.locator("[data-card='ask']"))
@@ -237,6 +245,7 @@ test.describe("workflow editor: Notify", () => {
       }
       await expect(page.locator("[data-card='ask']"))
         .not.toContainText("Needs setup");
+      await closeStepSheet(page);
       await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(
         page.getByRole("alertdialog").getByRole("button", {
@@ -259,7 +268,7 @@ test.describe("workflow editor: Notify", () => {
         },
       }],
     });
-    await page.locator("[data-card='ask']").click();
+    await selectStep(page, "ask");
     await expect(
       page.getByText(
         "This part of the workflow is written in code. You cannot change it here.",

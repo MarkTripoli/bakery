@@ -152,6 +152,15 @@ export function limitArgs(limits: PluginJobLimits): string[] {
   ];
 }
 
+export const WORKER_NODE_MOUNT = "/tmp/bakery-node/node";
+
+export function withWorkerNode(
+  command: readonly string[],
+): readonly string[] {
+  const [program, ...rest] = command;
+  return program === "node" ? [WORKER_NODE_MOUNT, ...rest] : command;
+}
+
 export function withoutJit(command: readonly string[]): readonly string[] {
   const [program, ...rest] = command;
   return program === "node" ? [program, "--jitless", ...rest] : command;
@@ -165,6 +174,7 @@ export type BwrapRuntimeOptions = Readonly<{
   /** Host directories to hide beyond the defaults, such as the worker's state directory. */
   hide?: readonly string[];
   stripRunner?: StripRunner;
+  node?: string;
 }>;
 
 type Output = { code: number; stdout: string; stderr: string };
@@ -209,6 +219,11 @@ export function createBwrapRuntime(
 ): ContainmentRuntime {
   const env = options.env ?? { ...process.env };
   const bin = options.bwrap ?? "bwrap";
+  const workerNode = [
+    "--ro-bind",
+    options.node ?? process.execPath,
+    WORKER_NODE_MOUNT,
+  ];
   const boundary = () =>
     (options.boundary ?? boundaryArgs)({
       hide: options.hide,
@@ -265,8 +280,9 @@ export function createBwrapRuntime(
           codeDir: spec.codeDir,
           codeMount: BWRAP_CODE_MOUNT,
           entry: (spec.command.at(-1) ?? "").slice(BWRAP_CODE_MOUNT.length + 1),
-          boundary: boundary(),
+          boundary: [...boundary(), ...workerNode],
           limitArgs: limitArgs(STRIP_LIMITS),
+          node: WORKER_NODE_MOUNT,
           run: options.stripRunner ??
             ((args, timeoutMs) => runStripStep(bin, args, timeoutMs)),
         })
@@ -275,6 +291,7 @@ export function createBwrapRuntime(
         bin,
         args: [
           ...boundary(),
+          ...(spec.command[0] === "node" ? workerNode : []),
           "--ro-bind",
           stripped?.codeDir ?? spec.codeDir,
           BWRAP_CODE_MOUNT,
@@ -285,9 +302,9 @@ export function createBwrapRuntime(
           BWRAP_CODE_MOUNT,
           "--",
           ...limitArgs(spec.limits),
-          ...withoutJit(
+          ...withWorkerNode(withoutJit(
             stripped ? withStrippedLoader(spec.command) : spec.command,
-          ),
+          )),
         ],
         limits: spec.limits,
         env: { PATH: process.env.PATH ?? JOB_PATH },

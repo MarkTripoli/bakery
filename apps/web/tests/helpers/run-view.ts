@@ -43,7 +43,15 @@ export async function closeTools(page: Page): Promise<void> {
   await expect(panel).toHaveCount(0);
 }
 
+export async function backToThread(page: Page): Promise<void> {
+  const sheet = page.locator(
+    '[role="dialog"] [data-ui-region="tool-panel"], [role="dialog"][data-ui-region="tool-panel"]',
+  );
+  if (await sheet.count() > 0) await closeTools(page);
+}
+
 export async function showRunSteps(page: Page): Promise<void> {
+  await backToThread(page);
   const toggle = runStepsToggle(page);
   await expect(toggle).toBeVisible();
   if (await toggle.getAttribute("aria-expanded") !== "true") {

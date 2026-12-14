@@ -65,10 +65,7 @@ const control = (page, name) => page.getByRole("button", { name, exact: true });
 /** The one "Run actions" menu: only what the server allows is listed. */
 const runActions = (page) => control(page, "Run actions");
 const menuItem = (page, name) =>
-  page.locator(".ui-popover__content").getByRole("button", {
-    name,
-    exact: true,
-  });
+  page.getByRole("menuitem", { name, exact: true });
 async function openMenu(page) {
   const trigger = runActions(page);
   await expect(trigger).toBeVisible({ timeout: 90_000 });
@@ -419,11 +416,11 @@ async function pauseResume(page, input, context) {
     ?.canRequest;
   let paused = false;
   let resumed = false;
-  const receipt = page.getByRole("status", { name: "Request sent" });
+  const receipt = page.getByTestId("run-control-receipt");
   // Admission is not a worker effect: the receipt says admitted, and the run
   // state shown must equal whatever the server reads back.
   const settle = async () => {
-    await expect(receipt).toContainText("Request admitted", {
+    await expect(receipt).toContainText("Bakery sent your request", {
       timeout: 60_000,
     });
     await expectRunMatchesApi(page, get, input.runId);

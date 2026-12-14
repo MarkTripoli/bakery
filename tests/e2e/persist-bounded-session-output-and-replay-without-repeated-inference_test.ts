@@ -23,8 +23,8 @@ async function withOutputFixture<T>(
   let cleanupError: unknown;
   try {
     for (const name of names) {
-      previous[name] = Deno.env.get(name);
-      Deno.env.set(name, values[name]);
+      previous[name] = process.env[name];
+      process.env[name] = values[name];
     }
     result = await withWorkerFixture(callback);
   } catch (error) {
@@ -33,8 +33,8 @@ async function withOutputFixture<T>(
   } finally {
     for (const name of names) {
       const value = previous[name];
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
     try {
       await stack.down();

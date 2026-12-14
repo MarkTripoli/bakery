@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import process from "node:process";
 import { createHash, randomUUID } from "node:crypto";
 import { chromium, expect } from "@playwright/test";
+import { openRunTool, showRunSteps } from "./run-tool-browser.mjs";
 
 async function readInput() {
   let input = "";
@@ -281,6 +282,8 @@ async function run() {
       });
       await page.getByRole("heading", { name: "Seeded durable task", level: 1 })
         .waitFor({ state: "visible", timeout: 20_000 });
+      await openRunTool(page);
+      await showRunSteps(page);
       await expect(page.getByTestId("run-id-row")).toContainText(
         runId.slice(0, 8),
       );
@@ -295,6 +298,8 @@ async function run() {
       if (phase !== "terminal") await trigger.waitFor({ state: "visible" });
       if (phase === "terminal") {
         await page.reload({ waitUntil: "domcontentloaded" });
+        await openRunTool(page);
+        await showRunSteps(page);
         await expect(page.getByTestId("run-id-row")).toContainText(
           runId.slice(0, 8),
         );
@@ -329,7 +334,7 @@ async function run() {
         return;
       }
       await trigger.click();
-      const cancel = page.locator(".ui-popover__content").getByRole("button", {
+      const cancel = page.getByRole("menuitem", {
         name: "Cancel run",
         exact: true,
       });
@@ -385,11 +390,9 @@ async function run() {
       console.error("SEEDED_BROWSER_POST_STATUS", admitted.status());
       assert.equal(admitted.status(), 201);
       const admittedBody = await admitted.json();
-      const receipt = page.getByRole("status", {
-        name: "Request sent",
-      });
+      const receipt = page.getByTestId("run-control-receipt");
       await receipt.waitFor({ state: "visible" });
-      await expect(receipt).toContainText("Request admitted.");
+      await expect(receipt).toContainText("Bakery sent your request.");
       console.error("SEEDED_BROWSER_STEP", phase, "receipt-admitted");
       assert.ok(key, "real UI request did not expose its idempotency key");
       const replay = await page.request.post(

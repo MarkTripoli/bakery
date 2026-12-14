@@ -126,7 +126,7 @@ export function AttachedFiles(
                 key={row.artifact.id}
               >
                 <span className="min-w-32 flex-1 truncate">{name(row)}</span>
-                <div className="text-xs text-muted-foreground tabular-nums">
+                <div className="min-w-24 text-xs text-muted-foreground tabular-nums">
                   {row.current.state === "ready"
                     ? [
                       size(row.current.version.sizeBytes),

@@ -14,6 +14,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { expectReferenceCardUsable } from "./helpers/reference-card.ts";
 import { still } from "./helpers/stills.ts";
+import { presetRead } from "./helpers/preset-read.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 
 registerPageHealth(test);
@@ -3230,14 +3231,21 @@ async function stubSidePanel(page: Page) {
   const empty = (route: Route) => route.fulfill({ json: page_([]) });
   for (
     const pattern of [
+      "**/v1/conversations/*/workflow-definition-proposals*",
       "**/v1/conversations/*/messages*",
       "**/v1/conversations/*/turns*",
       "**/v1/conversations/*/participants*",
       "**/v1/plan-revisions*",
       "**/v1/questions*",
       "**/v1/coordination-plans*",
+      "**/v1/runs?*",
+      `**/v1/tasks/${id}/runs*`,
     ]
   ) await page.route(pattern, empty);
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine*`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
 }
 
 async function stubStillsPage(page: Page) {
@@ -3698,6 +3706,132 @@ for (const [ending, over, body] of RUN_ENDINGS) {
     });
   }
 }
+
+async function offerDeliverPreset(page: Page) {
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: page_([presetRead({
+        id: "deliver-oneshot",
+        revision: 1,
+        digest: "a".repeat(64),
+        nameKey: "workflowPresets.deliverOneshot.name",
+        steps: [{ id: "implement", uses: "harness.implement" }],
+        acceptsTarget: false,
+        defaultBudgetLimitUsd: "5.00",
+        availability: {
+          minimumBudgetLimitUsd: null,
+          status: "ready",
+          reasons: [],
+        },
+      })]),
+    }));
+}
+
+test("a completed run with no checks or pull request says it finished without one", async ({ page }) => {
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  await mockRun(page, { status: "completed" });
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) =>
+      route.fulfill({ json: { ...task, repositoryProfileId: uuid(7) } }),
+  );
+  await mockDelivery(page, CHECKING);
+  await stubSidePanel(page);
+  await offerDeliverPreset(page);
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-now");
+  await expect(now.getByRole("heading")).toHaveText(
+    "Finished without a pull request",
+  );
+  await expect(now).toContainText(
+    "This workflow made the changes but did not check them or open a pull request. Open Changes to see them, or start a new run with Deliver: small change to check them and open one.",
+  );
+  await expect(now).toHaveAttribute("data-variant", "information");
+  await expect(page.getByTestId("delivery-section")).not.toContainText(
+    "Checking the changes",
+  );
+  const review = page.getByTestId("delivery-settled-review");
+  await expect(review).toHaveText("No review ran");
+  await expect(review).toHaveAttribute("data-not-run", "");
+  await expect(now.getByRole("button", { name: "Open Changes" }))
+    .toBeVisible();
+  await still(page, "delivery-completed-no-pull-request");
+  await now.scrollIntoViewIfNeeded();
+  await now.getByRole("button", {
+    name: "Start a new run with Deliver: small change",
+  }).click();
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
+    "deliver-oneshot",
+  );
+  const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  await expect(startRun).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("combobox", { name: /^Workflow/ }))
+    .toBeInViewport({ ratio: 1 });
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await expect(page.getByRole("heading", { name: "Start a run" }))
+      .toBeInViewport();
+  }
+  await expect(startRun).toBeEnabled();
+  await still(page, "delivery-completed-start-deliver");
+});
+
+test("Open Changes on a run that finished without a pull request opens the Changes panel", async ({ page }) => {
+  await mockRun(page, { status: "completed" });
+  await mockDelivery(page, CHECKING);
+  await stubSidePanel(page);
+  await offerDeliverPreset(page);
+  await page.goto(`/tasks/${id}`);
+  await page.getByTestId("delivery-now").getByRole("button", {
+    name: "Open Changes",
+  }).click();
+  await expect(page.locator('[data-tool="changes"]').first()).toBeVisible();
+});
+
+test("a Deliver run that ended before its pull request says it stopped early", async ({ page }) => {
+  await mockRun(page, { status: "completed", presetId: "deliver-lean" });
+  await mockDelivery(page, CHECKING);
+  await stubSidePanel(page);
+  await offerDeliverPreset(page);
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-now");
+  await expect(now.getByRole("heading")).toHaveText(
+    "Stopped before a pull request",
+  );
+  await expect(now).toContainText(
+    "This run ended before it opened a pull request. Read its steps to see where it stopped, or start a new run to try again.",
+  );
+  await expect(now.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
+  await still(page, "delivery-deliver-stopped-before-pull-request");
+});
+
+test("a fixed run whose step shares a Deliver step name still finished without a pull request", async ({ page }) => {
+  await mockRun(page, { status: "completed", presetId: "fixed-coding" });
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) =>
+      route.fulfill({ json: page_([{ ...step, stepKey: "plan_size" }]) }),
+  );
+  await mockDelivery(page, CHECKING);
+  await stubSidePanel(page);
+  await offerDeliverPreset(page);
+  await page.goto(`/tasks/${id}`);
+  await expect(page.getByTestId("delivery-now").getByRole("heading"))
+    .toHaveText("Finished without a pull request");
+});
+
+test("a finished run that ran no checks says none ran", async ({ page }) => {
+  await mockRun(page, { status: "completed" });
+  await mockDelivery(page, { ...CLEAN, checks: [] });
+  await stubSidePanel(page);
+  await page.goto(`/tasks/${id}`);
+  const checks = page.getByTestId("delivery-settled-checks");
+  await expect(checks).toHaveText("No checks ran");
+  await expect(checks).toHaveAttribute("data-not-run", "");
+  await still(page, "delivery-no-checks-ran");
+});
 
 const FIXED_AFTER_REVIEW: Scenario = {
   checks: [{ name: "tests", head: NEW, result: "pending", minute: 3 }],

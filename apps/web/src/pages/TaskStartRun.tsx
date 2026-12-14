@@ -101,9 +101,17 @@ function isListed<Table extends object>(
  * a retry after an unknown outcome replays the same key and body.
  */
 export function TaskStartRun(
-  { task, previousRun = false, startFresh, restart, onCancel }: {
+  {
+    task,
+    previousRun = false,
+    preselectPresetId,
+    startFresh,
+    restart,
+    onCancel,
+  }: {
     task: TaskResponse;
     previousRun?: boolean;
+    preselectPresetId?: string;
     startFresh?: { branch: string | undefined };
     restart?: RestartSettings;
     onCancel?: () => void;
@@ -118,6 +126,7 @@ export function TaskStartRun(
   const fieldId = useId();
   const dock = useRunDock();
   const setStarting = dock?.setStarting;
+  const pickHintId = useId();
   const organizationId = scope.organizationId;
   const principalId = session.identity?.principalId ?? null;
   const key = organizationId !== null && principalId !== null
@@ -169,7 +178,6 @@ export function TaskStartRun(
   const [restartHadPreset, setRestartHadPreset] = useState(false);
   const restartTried = useRef(false);
   const preset = offered?.find((item) => item.id === presetId);
-  const [chooseAsked, setChooseAsked] = useState(false);
   const [budgetAsked, setBudgetAsked] = useState(false);
   const setupRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -183,6 +191,20 @@ export function TaskStartRun(
     const picked = offered?.find((item) => item.id === id);
     if (!budgetTyped) setBudget(picked?.defaultBudgetLimitUsd ?? "");
   };
+  const preselectOffered = preselectPresetId !== undefined &&
+      offered?.some((item) => item.id === preselectPresetId) === true
+    ? preselectPresetId
+    : undefined;
+  useEffect(() => {
+    if (preselectOffered === undefined) return;
+    setPresetId((current) => current === "" ? preselectOffered : current);
+    setBudget((current) =>
+      current !== ""
+        ? current
+        : offered?.find((item) => item.id === preselectOffered)
+          ?.defaultBudgetLimitUsd ?? ""
+    );
+  }, [preselectOffered]);
   // A task whose plan stage waits for a human starts only from the approved,
   // unconsumed approval of its newest plan revision; the server decides.
   const gated = planPolicy(task) === "human_approval";
@@ -208,6 +230,13 @@ export function TaskStartRun(
     : [];
   const profileId = task.repositoryProfileId;
   const profileMissing = !repositoryFree && profileId === null;
+  const startable = !spendPending && preset !== undefined && !profileMissing;
+  const revealed = useRef(false);
+  useEffect(() => {
+    if (!startable || revealed.current || onCancel === undefined) return;
+    revealed.current = true;
+    requestAnimationFrame(revealStartRunSubmit);
+  }, [startable, onCancel]);
   const budgetMissing = spendLimited && !validBudget(budget);
   const blocked = reasons.length > 0 || profileMissing || !preset ||
     budgetMissing || spendPending;
@@ -258,10 +287,7 @@ export function TaskStartRun(
 
   const start = () => {
     if (spendPending) return;
-    if (preset === undefined) {
-      setChooseAsked(true);
-      return;
-    }
+    if (preset === undefined) return;
     if (
       phase !== "idle" && phase !== "conflict" && phase !== "error" &&
       phase !== "forbidden" && phase !== "unlisted"
@@ -379,9 +405,7 @@ export function TaskStartRun(
   const workflowRefusal = isListed(WORKFLOW_FIELD_REFUSALS, shown?.reason)
     ? shown.reason
     : null;
-  const workflowError = chooseAsked && preset === undefined
-    ? t("tasks.startRun.chooseFirst")
-    : workflowRefusal === null
+  const workflowError = workflowRefusal === null
     ? undefined
     : t(WORKFLOW_FIELD_REFUSALS[workflowRefusal]);
   const notice = expiredRace
@@ -447,9 +471,15 @@ export function TaskStartRun(
           type="button"
           size="sm"
           className="rounded-full px-4 pointer-coarse:h-11"
-          aria-describedby={reasons.length > 0 ? setupId : undefined}
+          aria-describedby={reasons.length > 0
+            ? setupId
+            : preset === undefined
+            ? pickHintId
+            : undefined}
+          data-start-run="submit"
           aria-busy={phase === "submitting" || undefined}
-          disabled={phase === "submitting" || spendPending}
+          disabled={phase === "submitting" || spendPending ||
+            preset === undefined || profileMissing}
           onClick={start}
         >
           {phase === "submitting"
@@ -463,7 +493,12 @@ export function TaskStartRun(
     );
   const fields = (
     <div data-ui-region="start-run" className="flex flex-col gap-2 text-sm">
-      <h2 tabIndex={-1} className="sr-only">{t("tasks.startRun.heading")}</h2>
+      <h2
+        tabIndex={-1}
+        className="text-xs font-medium text-foreground outline-none"
+      >
+        {t("tasks.startRun.heading")}
+      </h2>
       {intro === null
         ? null
         : <p className="text-xs text-muted-foreground">{t(intro)}</p>}
@@ -649,6 +684,11 @@ export function TaskStartRun(
           ref={setupRef}
         />
       )}
+      {phase !== "unknown" && preset === undefined && (
+        <p id={pickHintId} className="text-xs text-muted-foreground">
+          {t("tasks.startRun.pickFirst")}
+        </p>
+      )}
       <div
         data-slot="start-run-actions"
         className="flex items-center justify-end gap-2 @md/composer:absolute @md/composer:right-2.5 @md/composer:bottom-2.5"
@@ -669,4 +709,26 @@ export function TaskStartRun(
       <InRunDock place="startFields">{fields}</InRunDock>
     </>
   );
+}
+
+function revealStartRunSubmit() {
+  const form = document.querySelector<HTMLElement>(
+    '[data-ui-region="start-run"]',
+  );
+  const heading = form?.querySelector<HTMLElement>("h2");
+  const submit = form?.querySelector<HTMLElement>('[data-start-run="submit"]');
+  if (!heading || !submit) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ block: "start" });
+  const headingTop = heading.getBoundingClientRect().top;
+  submit.scrollIntoView({ block: "nearest" });
+  const headingPushedOff = heading.getBoundingClientRect().top < headingTop;
+  const workflow = document.getElementById("start-run-preset")?.closest(
+    "label",
+  );
+  if (headingPushedOff && workflow) {
+    workflow.scrollIntoView({ block: "start" });
+    submit.scrollIntoView({ block: "nearest" });
+  }
 }

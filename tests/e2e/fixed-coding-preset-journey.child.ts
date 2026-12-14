@@ -1,3 +1,12 @@
+import { rm, writeFile } from "node:fs/promises";
+import {
+  runCommand,
+  spawnChild,
+  streamText,
+} from "../../scripts/ci/run-command.ts";
+import { processEnvironment } from "../helpers/process-environment.ts";
+import { reservePort } from "../helpers/sso/oidc-issuer.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { upDurableCoreStack } from "../helpers/durable-core/stack.ts";
@@ -51,64 +60,55 @@ type Vite = { origin: string; stop: () => Promise<void> };
  * leaving a blank page on deep links and reloads.
  */
 async function startVite(serverOrigin: string): Promise<Vite> {
-  const outDir = await Deno.makeTempDir({ prefix: "bakery-journey-web-" });
-  const build = await new Deno.Command("pnpm", {
-    args: [
-      "--dir",
-      "apps/web",
-      "exec",
-      "vite",
-      "build",
-      "--mode",
-      "test",
-      "--outDir",
-      outDir,
-      "--emptyOutDir",
-    ],
-    stdout: "null",
-    stderr: "inherit",
-  }).output();
+  const outDir = await makeTempDir({ prefix: "bakery-journey-web-" });
+  const build = await runCommand("pnpm", [
+    "--dir",
+    "apps/web",
+    "exec",
+    "vite",
+    "build",
+    "--mode",
+    "test",
+    "--outDir",
+    outDir,
+    "--emptyOutDir",
+  ], { stderr: "inherit" });
   if (!build.success) {
-    await Deno.remove(outDir, { recursive: true });
+    await rm(outDir, { recursive: true, force: true });
     throw new Error("JOURNEY_WEB_BUILD_FAILED");
   }
-  const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-  const port = (listener.addr as Deno.NetAddr).port;
-  listener.close();
+  const port = await reservePort();
   const origin = `http://127.0.0.1:${port}`;
-  const command = new Deno.Command("setsid", {
-    args: [
-      "pnpm",
-      "--dir",
-      "apps/web",
-      "exec",
-      "vite",
-      "preview",
-      "--outDir",
-      outDir,
-      "--host",
-      "127.0.0.1",
-      "--port",
-      String(port),
-      "--strictPort",
-    ],
+  const command = spawnChild("setsid", [
+    "pnpm",
+    "--dir",
+    "apps/web",
+    "exec",
+    "vite",
+    "preview",
+    "--outDir",
+    outDir,
+    "--host",
+    "127.0.0.1",
+    "--port",
+    String(port),
+    "--strictPort",
+  ], {
     env: {
-      ...Deno.env.toObject(),
+      ...processEnvironment(),
       BAKERY_SERVER_PORT: new URL(serverOrigin).port,
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
+  });
   const group = ownedProcessGroup(command);
-  const stdout = new Response(command.stdout).text();
-  const stderr = new Response(command.stderr).text();
+  const stdout = streamText(command.stdout);
+  const stderr = streamText(command.stderr);
   let stopped = false;
   const stop = async (): Promise<void> => {
     if (stopped) return;
     stopped = true;
     await terminateProcessGroup(group);
     await Promise.all([stdout, stderr]);
-    await Deno.remove(outDir, { recursive: true }).catch(() => undefined);
+    await rm(outDir, { recursive: true, force: true });
   };
   try {
     for (let attempt = 0; attempt < 120; attempt++) {
@@ -169,7 +169,7 @@ async function main() {
     | undefined;
   let worker: Awaited<ReturnType<typeof launchPresetWorker>> | undefined;
   let workerStateDir = "";
-  const harnessDir = await Deno.makeTempDir({
+  const harnessDir = await makeTempDir({
     prefix: "bakery-preset-journey-",
   });
   try {
@@ -202,46 +202,26 @@ async function main() {
       phase: string,
       input: Record<string, unknown>,
     ): Promise<Record<string, unknown>> => {
-      const child = new Deno.Command("node", {
-        args: ["apps/web/tests/helpers/fixed-coding-journey-browser.mjs"],
-        stdin: "piped",
-        stdout: "piped",
-        stderr: "piped",
-      }).spawn();
-      const timer = setTimeout(() => {
-        try {
-          child.kill("SIGKILL");
-        } catch {
-          // The browser driver already exited.
-        }
-      }, BROWSER_TIMEOUT_MS);
-      try {
-        const writer = child.stdin.getWriter();
-        await writer.write(
-          new TextEncoder().encode(
-            JSON.stringify({ ...baseInput, ...input, phase }),
-          ),
-        );
-        await writer.close();
-        const [status, out, err] = await Promise.all([
-          child.status,
-          new Response(child.stdout).text(),
-          new Response(child.stderr).text(),
-        ]);
-        assertEquals(
-          status.code,
-          0,
-          `JOURNEY_BROWSER_PHASE_FAILED:${phase}:${status.code}\n${err}\n${out}`,
-        );
-        const line = out.split("\n").find((value) =>
-          value.startsWith("JOURNEY_RESULT=")
-        );
-        assert(line, `JOURNEY_RESULT missing for ${phase}`);
-        console.log(`JOURNEY_PHASE=${phase}:passed`);
-        return JSON.parse(line.slice("JOURNEY_RESULT=".length));
-      } finally {
-        clearTimeout(timer);
-      }
+      const result = await runCommand("node", [
+        "apps/web/tests/helpers/fixed-coding-journey-browser.mjs",
+      ], {
+        input: new TextEncoder().encode(
+          JSON.stringify({ ...baseInput, ...input, phase }),
+        ),
+        timeoutMs: BROWSER_TIMEOUT_MS,
+      });
+      const out = result.stdout.toString("utf8");
+      assertEquals(
+        result.code,
+        0,
+        `JOURNEY_BROWSER_PHASE_FAILED:${phase}:${result.code}\n${result.stderr}\n${out}`,
+      );
+      const line = out.split("\n").find((value) =>
+        value.startsWith("JOURNEY_RESULT=")
+      );
+      assert(line, `JOURNEY_RESULT missing for ${phase}`);
+      console.log(`JOURNEY_PHASE=${phase}:passed`);
+      return JSON.parse(line.slice("JOURNEY_RESULT=".length));
     };
     const started = async (run: PresetRun): Promise<string> => {
       const jobId = await implementJobId(web, world, run);
@@ -257,7 +237,7 @@ async function main() {
       return jobId;
     };
     const release = async (jobId: string) =>
-      await Deno.writeTextFile(`${harnessDir}/${jobId}.release`, "release\n");
+      await writeFile(`${harnessDir}/${jobId}.release`, "release\n");
     const terminal = (run: PresetRun) =>
       waitForTerminalRun(
         web,

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   assert,
@@ -48,17 +49,17 @@ async function withStackDatabase(work: () => Promise<void>): Promise<void> {
     BAKERY_ADMIN_DATABASE_URL: stack.adminDatabaseUrl,
   };
   const previous = Object.keys(values).map(
-    (name) => [name, Deno.env.get(name)] as const,
+    (name) => [name, process.env[name]] as const,
   );
   try {
     for (const [name, value] of Object.entries(values)) {
-      Deno.env.set(name, value);
+      process.env[name] = value;
     }
     await work();
   } finally {
     for (const [name, value] of previous) {
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
     await stack.down();
   }
@@ -103,7 +104,7 @@ async function turnThroughRealHarness(
   assertEquals((await turn.run).kind, "processed");
   return {
     input: assignment.input as unknown as CoordinatorTurnJobInput,
-    prompt: await Deno.readTextFile(harness.promptPath),
+    prompt: await readFile(harness.promptPath, "utf8"),
   };
 }
 

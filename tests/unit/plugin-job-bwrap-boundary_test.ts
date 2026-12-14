@@ -11,9 +11,12 @@ import { createBwrapRuntime as createRuntime } from "../../apps/worker/src/plugi
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import process from "node:process";
 import {
   boundaryArgs,
   withoutJit,
+  withWorkerNode,
+  WORKER_NODE_MOUNT,
   BWRAP_CODE_MOUNT,
   HIDDEN_DIRS,
   refusalReason,
@@ -184,6 +187,15 @@ test("a node job starts without the JIT, which cannot reserve memory under the d
   ]);
   assertEquals(withoutJit(["sh", "main.sh"]), ["sh", "main.sh"]);
 });
+test("a node job runs the worker's own Node, mounted into the boundary, and other programs stay as named", () => {
+  assertEquals(withWorkerNode(["node", "--jitless", "/tmp/code/main.js"]), [
+    WORKER_NODE_MOUNT,
+    "--jitless",
+    "/tmp/code/main.js",
+  ]);
+  assertEquals(withWorkerNode(["sh", "main.sh"]), ["sh", "main.sh"]);
+});
+
 test("a TypeScript job runs its stripped entry with the loader that finds stripped imports", () => {
   assertEquals(
     withStrippedLoader([
@@ -263,6 +275,14 @@ test("the strip step runs under its own memory and CPU caps and its own time bud
   assertEquals(STRIP_LIMITS.memoryBytes, 1024 * 1024 * 1024);
   assertEquals(calls[0].args.includes(`--data=${1024 * 1024 * 1024}`), true);
   assertEquals(calls[0].args.includes("--cpu=20"), true);
+  const bind = calls[0].args.indexOf(WORKER_NODE_MOUNT);
+  assertEquals(calls[0].args.slice(bind - 2, bind + 1), [
+    "--ro-bind",
+    process.execPath,
+    WORKER_NODE_MOUNT,
+  ]);
+  assertEquals(calls[0].args.lastIndexOf(WORKER_NODE_MOUNT) > bind, true);
+  assertEquals(calls[0].args.includes("node"), false);
   assertEquals(error instanceof PluginCodeRejected, true);
   assertStringIncludes(
     (error as Error).message,

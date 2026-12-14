@@ -44,7 +44,7 @@ export function RevokeSessionsScreen(
   if (state === "notFound") {
     return (
       <UI.SettingsContent data-testid="revoke-sessions-not-found-page">
-        <UI.Panel>
+        <UI.Panel data-testid="revoke-sessions-not-found">
           <UI.EmptyState
             headingLevel={1}
             action={
@@ -52,7 +52,6 @@ export function RevokeSessionsScreen(
                 {translate("auth.settings.sessions.revoke.notFoundBack")}
               </UI.Button>
             }
-            data-testid="revoke-sessions-not-found"
             description={translate(
               "auth.settings.sessions.revoke.notFoundDescription",
             )}

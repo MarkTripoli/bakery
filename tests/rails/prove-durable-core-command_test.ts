@@ -1,12 +1,17 @@
 import { test as nodeTest } from "node:test";
 import {
   chmod,
+  lstat,
   mkdir,
+  mkdtemp,
   readFile,
   realpath,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   assert,
   assertEquals,
@@ -31,6 +36,12 @@ import {
   runDurableCoreProof,
   selectCheckoutLockDirectory,
 } from "../../scripts/prove-durable-core.ts";
+import { commandOutput } from "../helpers/command-output.ts";
+import {
+  type ChildExit,
+  type SpawnedChild,
+  spawnChild,
+} from "../../scripts/ci/run-command.ts";
 
 const DURABLE_CORE_CHILD_ENV = "BAKERY_ISSUE_43_DURABLE_CORE_CHILD";
 const IS_DURABLE_CORE_CHILD = process.env[DURABLE_CORE_CHILD_ENV] === "1";
@@ -54,23 +65,26 @@ const NODE_FLAGS = [
   new URL("../../scripts/node-test/register.mjs", import.meta.url).href,
 ];
 
-function spawnDurableCoreChild(): Deno.ChildProcess {
-  return new Deno.Command("node", {
-    args: [
-      ...NODE_FLAGS,
-      "--test",
-      "--test-force-exit",
-      new URL(import.meta.url).pathname,
-    ],
+function spawnDurableCoreChild(): SpawnedChild {
+  return spawnChild("node", [
+    ...NODE_FLAGS,
+    "--test",
+    "--test-force-exit",
+    new URL(import.meta.url).pathname,
+  ], {
     env: {
-      ...Deno.env.toObject(),
+      ...process.env as Record<string, string>,
       BAKERY_ROOT: REPOSITORY_ROOT,
       TMPDIR: DURABLE_CORE_TEMP_DIRECTORY,
       [DURABLE_CORE_CHILD_ENV]: "1",
     },
     stdout: "inherit",
     stderr: "inherit",
-  }).spawn();
+  });
+}
+
+function hostUid(): number {
+  return process.getuid?.() ?? 0;
 }
 
 if (!IS_DURABLE_CORE_CHILD) {
@@ -112,14 +126,14 @@ registerDurableCoreTest(
 registerDurableCoreTest(
   "durable-core checkout lock directory stays strictly private",
   async () => {
-    const uid = Deno.uid() ?? 0;
+    const uid = hostUid();
     const base = {
       isDirectory: true,
       isFile: false,
       isSymlink: false,
       mode: 0o700,
       uid,
-    } as Deno.FileInfo;
+    } as Parameters<typeof assertOwnedPrivatePath>[0];
     assertOwnedPrivatePath(base, "directory");
     for (
       const unsafe of [
@@ -137,7 +151,7 @@ registerDurableCoreTest(
       );
     }
 
-    const root = await Deno.makeTempDir({ dir: DURABLE_CORE_TEMP_DIRECTORY });
+    const root = await mkdtemp(join(DURABLE_CORE_TEMP_DIRECTORY, "tmp-"));
     try {
       const open = `${root}/open`;
       await mkdir(open, { mode: 0o755 });
@@ -147,11 +161,11 @@ registerDurableCoreTest(
         Error,
         "DURABLE_CORE_CHECKOUT_LOCK_PATH_UNSAFE",
       );
-      assertEquals((await Deno.stat(open)).mode! & 0o777, 0o770);
+      assertEquals((await stat(open)).mode & 0o777, 0o770);
 
       const fresh = `${root}/fresh`;
       await ensureCheckoutLockDirectory(fresh);
-      assertEquals((await Deno.stat(fresh)).mode! & 0o777, 0o700);
+      assertEquals((await stat(fresh)).mode & 0o777, 0o700);
     } finally {
       await rm(root, { recursive: true });
     }
@@ -677,7 +691,7 @@ function fakeRunner(
         };
       }
       if (args.includes("id") && args.includes("-u")) {
-        const uid = Deno.uid() ?? 0;
+        const uid = hostUid();
         return {
           success: true,
           code: 0,
@@ -747,7 +761,7 @@ function fakeRunner(
       if (options.assertFreshNodeModules) {
         let alreadyExists = false;
         try {
-          await Deno.lstat(`${commandOptions.cwd}/node_modules`);
+          await lstat(`${commandOptions.cwd}/node_modules`);
           alreadyExists = true;
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -819,7 +833,7 @@ function spawnLockSmokeChild(
   root: string,
   proofDirectory: string,
   revision: string,
-): Deno.ChildProcess {
+): SpawnedChild {
   const moduleUrl = new URL(
     "../../scripts/prove-durable-core.ts",
     import.meta.url,
@@ -861,36 +875,35 @@ function spawnLockSmokeChild(
     "};",
     "await runDurableCoreProof({ root, proofDirectory, runner });",
   ].join("\n");
-  return new Deno.Command("node", {
-    args: [...NODE_FLAGS, "--input-type=module", "-e", source],
-    cwd: root,
-    env: { BAKERY_ROOT: REPOSITORY_ROOT },
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
+  return spawnChild(
+    "node",
+    [...NODE_FLAGS, "--input-type=module", "-e", source],
+    {
+      cwd: root,
+      env: {
+        ...process.env as Record<string, string>,
+        BAKERY_ROOT: REPOSITORY_ROOT,
+      },
+      stderr: "ignore",
+    },
+  );
 }
 
-function observeLockSmokeChild(child: Deno.ChildProcess): LockSmokeObservation {
-  if (child.stdout === null) throw new Error("LOCK_SMOKE_STDOUT_UNAVAILABLE");
+function observeLockSmokeChild(child: SpawnedChild): LockSmokeObservation {
+  const stdout = child.stdout;
+  if (stdout === null) throw new Error("LOCK_SMOKE_STDOUT_UNAVAILABLE");
   let output = "";
   const readyResolver = Promise.withResolvers<void>();
   const ready = readyResolver.promise;
   let readySeen = false;
   void (async () => {
-    const reader = child.stdout!.getReader();
-    const decoder = new TextDecoder();
-    try {
-      while (true) {
-        const result = await reader.read();
-        if (result.done) break;
-        output += decoder.decode(result.value, { stream: true });
-        if (!readySeen && output.includes("LOCK_READY")) {
-          readySeen = true;
-          readyResolver.resolve();
-        }
+    stdout.setEncoding("utf8");
+    for await (const chunk of stdout) {
+      output += chunk;
+      if (!readySeen && output.includes("LOCK_READY")) {
+        readySeen = true;
+        readyResolver.resolve();
       }
-    } finally {
-      reader.releaseLock();
     }
   })();
   return { ready, output: () => output };
@@ -909,14 +922,10 @@ async function readyWithin(
 }
 
 async function stopLockSmokeChild(
-  child: Deno.ChildProcess | undefined,
-): Promise<Deno.CommandStatus | undefined> {
+  child: SpawnedChild | undefined,
+): Promise<ChildExit | undefined> {
   if (child === undefined) return undefined;
-  try {
-    child.kill("SIGKILL");
-  } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
-  }
+  child.kill("SIGKILL");
   return await child.status;
 }
 async function runExternalCommand(
@@ -928,21 +937,13 @@ async function runExternalCommand(
     readonly stdin?: string;
   },
 ): Promise<DurableCoreCommandResult> {
-  const child = new Deno.Command(command, {
-    args: [...args],
+  const output = await commandOutput(command, {
+    args,
     cwd: options.cwd,
     clearEnv: options.env !== undefined,
     env: options.env,
-    stdin: options.stdin === undefined ? "null" : "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  if (options.stdin !== undefined) {
-    const writer = child.stdin.getWriter();
-    await writer.write(new TextEncoder().encode(options.stdin));
-    await writer.close();
-  }
-  const output = await child.output();
+    input: options.stdin,
+  });
   return {
     success: output.success,
     code: output.code,
@@ -1008,9 +1009,9 @@ async function assertScopedRecoveryTempDirectory(
 async function createIsolatedCheckoutFixture(
   pnpmVersion = FIXTURE_PNPM_VERSION,
 ): Promise<string> {
-  const root = await Deno.makeTempDir({
-    prefix: "bakery-durable-core-rails-checkout-",
-  });
+  const root = await mkdtemp(
+    join(tmpdir(), "bakery-durable-core-rails-checkout-"),
+  );
   const result = await runExternalCommand(
     "git",
     ["init", "--quiet", "--initial-branch=main"],
@@ -1058,9 +1059,9 @@ async function snapshotActualAcl(path: string): Promise<string> {
 registerDurableCoreTest(
   "ordinary and linked worktrees serialize the common Git lock and restore source ACLs",
   async () => {
-    const fixtureDirectory = await Deno.makeTempDir({
-      prefix: "bakery-durable-core-linked-worktrees-",
-    });
+    const fixtureDirectory = await mkdtemp(
+      join(tmpdir(), "bakery-durable-core-linked-worktrees-"),
+    );
     const sourceDirectory = `${fixtureDirectory}/source`;
     const firstRoot = `${fixtureDirectory}/worktree-a`;
     const secondRoot = `${fixtureDirectory}/worktree-b`;
@@ -1203,7 +1204,7 @@ registerDurableCoreTest(
             return {
               success: true,
               code: 0,
-              stdout: `${Deno.uid()}\n`,
+              stdout: `${hostUid()}\n`,
               stderr: "",
             };
           }
@@ -1301,19 +1302,18 @@ registerDurableCoreTest(
       assertEquals(secondAclEvents, []);
       releaseFirstLane.resolve();
       await Promise.all([firstProof, secondProof]);
-      const hostUid = Deno.uid();
-      assert(hostUid !== null);
+      const uid = hostUid();
       for (const root of [firstRoot, secondRoot]) {
         const events = eventsByRoot.get(root) ?? [];
         assert(
           events.some((event) =>
-            event.includes(`exec -T --user ${hostUid} server id -u`)
+            event.includes(`exec -T --user ${uid} server id -u`)
           ),
         );
         assert(
           events.some((event) =>
             event.includes(
-              `exec -T --user ${hostUid} server git -c safe.directory=/workspace`,
+              `exec -T --user ${uid} server git -c safe.directory=/workspace`,
             )
           ),
         );
@@ -1341,14 +1341,14 @@ registerDurableCoreTest(
 registerDurableCoreTest(
   "checkout lock serializes revisions and releases after SIGKILL",
   async () => {
-    const holderProofDirectory = await Deno.makeTempDir({
-      prefix: "bakery-durable-core-lock-holder-",
-    });
-    const contenderProofDirectory = await Deno.makeTempDir({
-      prefix: "bakery-durable-core-lock-contender-",
-    });
-    let holder: Deno.ChildProcess | undefined;
-    let contender: Deno.ChildProcess | undefined;
+    const holderProofDirectory = await mkdtemp(
+      join(tmpdir(), "bakery-durable-core-lock-holder-"),
+    );
+    const contenderProofDirectory = await mkdtemp(
+      join(tmpdir(), "bakery-durable-core-lock-contender-"),
+    );
+    let holder: SpawnedChild | undefined;
+    let contender: SpawnedChild | undefined;
     const root = await createIsolatedCheckoutFixture();
     try {
       holder = spawnLockSmokeChild(root, holderProofDirectory, REVISION);
@@ -1587,9 +1587,9 @@ registerDurableCoreTest(
   "recovery lane scopes temp helpers to the proof directory",
   async () => {
     const { fileSystem } = inMemoryFileSystem();
-    const proofDirectory = await Deno.makeTempDir({
-      prefix: "bakery-durable-core-rails-recovery-tmpdir-",
-    });
+    const proofDirectory = await mkdtemp(
+      join(tmpdir(), "bakery-durable-core-rails-recovery-tmpdir-"),
+    );
     let recoveryEnvironmentChecked = false;
     const baseRunner = fakeRunner(fileSystem, {
       writeBoundaries: true,

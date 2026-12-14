@@ -11,6 +11,10 @@ import {
   type VersionRow,
 } from "./helpers/library-fixture.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import {
+  closeStepSheet,
+  openStepSheet,
+} from "./helpers/workflow-step-sheet.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
 import { workflowPresetById } from "@bakery/contracts/workflow-presets";
@@ -45,20 +49,6 @@ const publishButton = (page: Page) =>
 registerPageHealth(test);
 
 const stepPanel = (page: Page) => page.locator("#editor-step-panel");
-
-async function closeStepSheet(page: Page) {
-  const phone = (page.viewportSize()?.width ?? 0) < 744;
-  if (!phone || !(await stepPanel(page).isVisible())) return;
-  await page.keyboard.press("Escape");
-  await expect(stepPanel(page)).toBeHidden();
-}
-
-async function openStepSheet(page: Page) {
-  const phone = (page.viewportSize()?.width ?? 0) < 744;
-  if (!phone || await stepPanel(page).isVisible()) return;
-  await page.getByTestId("editor-step-bar").click();
-  await expect(stepPanel(page)).toBeVisible();
-}
 
 /**
  * One workflow of the library (design-ux, #66, slice 2): the steps of the

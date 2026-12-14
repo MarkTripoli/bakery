@@ -1,4 +1,8 @@
 import { test } from "node:test";
+import type { Readable } from "node:stream";
+import { spawnChild } from "../../scripts/ci/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
+import process from "node:process";
 import { assert, assertEquals, fail } from "../helpers/assert.ts";
 import {
   reserveProcessLoopbackPort,
@@ -29,7 +33,7 @@ const composeArgs = (projectName: string): string[] => [
 const composeEnv = (): Record<string, string> => {
   const ports = [8000, 8288, 5432].map(() => reserveProcessLoopbackPort());
   return {
-    ...Deno.env.toObject(),
+    ...process.env as Record<string, string>,
     BAKERY_ENV: "development",
     BAKERY_SERVER_PORT: String(ports[0]),
     BAKERY_INNGEST_PORT: String(ports[1]),
@@ -112,19 +116,15 @@ const executeDocker = async (
   env?: Record<string, string>,
   maxOutputChars?: number,
 ): Promise<DockerResult> => {
-  const command = new Deno.Command("docker", {
-    args,
-    cwd: Deno.cwd(),
-    env,
-    stdout: "piped",
-    stderr: "piped",
-  });
   if (maxOutputChars !== undefined) {
-    const child = command.spawn();
-    const readTail = async (stream: ReadableStream<Uint8Array>) => {
+    const child = spawnChild("docker", args, {
+      cwd: process.cwd(),
+      env: env ?? process.env as Record<string, string>,
+    });
+    const readTail = async (stream: Readable | null) => {
       const decoder = new TextDecoder();
       let tail = "";
-      for await (const chunk of stream) {
+      for await (const chunk of stream ?? []) {
         tail = (tail + decoder.decode(chunk, { stream: true })).slice(
           -maxOutputChars / 2,
         );
@@ -138,7 +138,11 @@ const executeDocker = async (
     ]);
     return { success: status.success, output: `${stdout}${stderr}` };
   }
-  const result = await command.output();
+  const result = await commandOutput("docker", {
+    args,
+    cwd: process.cwd(),
+    env,
+  });
   return {
     success: result.success,
     output: `${new TextDecoder().decode(result.stdout)}${

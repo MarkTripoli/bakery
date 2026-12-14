@@ -8,6 +8,11 @@ import {
 import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import {
+  closeStepSheet,
+  openStepSheet,
+  selectStep,
+} from "./helpers/workflow-step-sheet.ts";
 
 registerPageHealth(test);
 
@@ -169,6 +174,7 @@ test.describe("workflow editor: Ask a person", () => {
     await expect(picker.locator("[data-pick-step='human.approval']"))
       .toContainText("The run waits until someone approves.");
     await picker.locator("[data-pick-step='human.approval']").click();
+    await openStepSheet(page);
     await expect(
       page.getByText(
         "This step stops the run and asks a person. The run continues when they answer.",
@@ -198,7 +204,7 @@ test.describe("workflow editor: Ask a person", () => {
 
   test("people are added and removed, and the card says who is asked", async ({ page }) => {
     const server = await editor(page, { steps: [ask({ prompt: "Ship it?" })] });
-    await card(page).click();
+    await selectStep(page, "ask");
     await who(page).selectOption(DANA);
     await expect(card(page)).toContainText("Asks Dana Okafor to approve");
     await who(page).selectOption(LEE);
@@ -231,12 +237,13 @@ test.describe("workflow editor: Ask a person", () => {
     await editor(page, {
       steps: [ask({ prompt: "Ship it?", audience: [GONE] })],
     });
-    await card(page).click();
+    await selectStep(page, "ask");
     const problem =
       "Sam Rivers is no longer a member of Fixture Org. Remove them or choose someone else. A run cannot start while they are the only person asked.";
     await expect(page.getByRole("alert").filter({ hasText: problem }))
       .toBeVisible();
     await still(page, "ask-step-left");
+    await closeStepSheet(page);
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(
@@ -267,6 +274,7 @@ test.describe("workflow editor: Ask a person", () => {
           }),
         }),
     );
+    await closeStepSheet(page);
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await dialog.getByRole("button", { name: "Publish and use" }).click();
@@ -278,6 +286,7 @@ test.describe("workflow editor: Ask a person", () => {
 
   test("Show me on a missing question lands in the question", async ({ page }) => {
     await editor(page, { steps: [ask()] });
+    await closeStepSheet(page);
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Show me" })
       .click();
@@ -289,7 +298,7 @@ test.describe("workflow editor: Ask a person", () => {
       steps: [ask({ prompt: "Ship it?" })],
       membersStatus: 500,
     });
-    await card(page).click();
+    await selectStep(page, "ask");
     await expect(page.getByText("People could not be loaded.")).toBeVisible();
     await expect(who(page)).toBeDisabled();
     server.membersStatus = 200;
@@ -302,7 +311,7 @@ test.describe("workflow editor: Ask a person", () => {
       steps: [ask({ prompt: "Ship it?" })],
       saveDelayMs: 1200,
     });
-    await card(page).click();
+    await selectStep(page, "ask");
     await prompt(page).fill("Ship the release?");
     await prompt(page).blur();
     await expect.poll(() => server.saves.length).toBe(1);
@@ -321,7 +330,7 @@ test.describe("workflow editor: Ask a person", () => {
       steps: [ask({ prompt: "Ship it?" })],
       saveDelayMs: 900,
     });
-    await card(page).click();
+    await selectStep(page, "ask");
     await page.getByRole("checkbox", { name: "Let them request changes" })
       .uncheck();
     await expect.poll(() => server.saves.length).toBe(1);
@@ -338,7 +347,7 @@ test.describe("workflow editor: Ask a person", () => {
 
   test("typing is saved without leaving the box", async ({ page }) => {
     const server = await editor(page, { steps: [ask({ prompt: "Ship it?" })] });
-    await card(page).click();
+    await selectStep(page, "ask");
     await prompt(page).fill("Ship it on Friday?");
     await expect.poll(() => savedInput(server.saves.at(-1))).toEqual({
       prompt: "Ship it on Friday?",
@@ -349,7 +358,7 @@ test.describe("workflow editor: Ask a person", () => {
   test("Escape that cancels a composition keeps the panel open", async ({ page }) => {
     await editor(page, { steps: [ask({ prompt: "Ship it?" })] });
     await page.goto(EDIT);
-    await card(page).click();
+    await selectStep(page, "ask");
     await prompt(page).focus();
     await prompt(page).dispatchEvent("keydown", {
       key: "Escape",
@@ -375,7 +384,7 @@ test.describe("workflow editor: Ask a person", () => {
       await page.getByRole("link", { name: "Edit" }).click();
     }
     await expect(page).toHaveURL(new RegExp(`${EDIT}$`));
-    await card(page).click();
+    await selectStep(page, "ask");
     await prompt(page).fill("Ship it on Friday?");
     await page.evaluate(() => history.back());
     const leave = page.getByRole("alertdialog");
@@ -394,7 +403,7 @@ test.describe("workflow editor: Ask a person", () => {
     const server = await editor(page, {
       steps: [{ id: "brief", uses: "task.brief" }, ask({ prompt: "Ok?" })],
     });
-    await card(page).click();
+    await selectStep(page, "ask");
     await page.getByRole("button", { name: "Delete" }).click();
     await expect.poll(() => server.saves.length).toBe(1);
     await expect(card(page)).toHaveCount(0);
@@ -407,7 +416,7 @@ test.describe("workflow editor: Ask a person", () => {
     await editor(page, {
       steps: [ask({ prompt: "Ok?", audience: [DANA] })],
     });
-    await card(page).click();
+    await selectStep(page, "ask");
     await page.getByRole("button", { name: "Remove Dana Okafor" }).click();
     await expect(who(page)).toBeFocused();
   });
@@ -416,7 +425,7 @@ test.describe("workflow editor: Ask a person", () => {
     await editor(page, {
       steps: [ask({ prompt: "Ok?", audience: ["@design-reviewers"] })],
     });
-    await card(page).click();
+    await selectStep(page, "ask");
     await expect(page.getByTestId("approval-fields")).toHaveCount(0);
     await expect(page.getByText(/written in code/)).toBeVisible();
   });
