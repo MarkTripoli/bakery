@@ -1,19 +1,3 @@
-/**
- * Hand-run recorder for the Claude quota fixtures. Never runs in CI.
- *
- *   node --experimental-transform-types tests/fixtures/claude-stream/record-quota.ts
- *
- * It starts a loopback HTTP stub of `POST /v1/messages` that answers 429
- * (`rate-limit`) or 400 "credit balance is too low" (`billing`), then runs the
- * REAL installed `claude` CLI against it with the adapter's own flags and a
- * synthetic API key, and writes the CLI's stdout verbatim to
- * `quota-<variant>.jsonl` next to this file, with a `quota-<variant>.meta.json`
- * naming the CLI version, exit code and what the recording is.
- *
- * Label: real CLI output against a loopback 429/400 stub; not a real provider
- * quota. A real exhausted-subscription sample needs an exhausted claude.ai plan
- * (owner-gated); no fixture here is hand-edited.
- */
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

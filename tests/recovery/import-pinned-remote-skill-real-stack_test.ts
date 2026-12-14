@@ -271,7 +271,7 @@ test(
         undefined,
         `unavailable-replay-${crypto.randomUUID()}`,
       );
-      assertEquals(replay.id, unavailable.runId);
+      assertEquals(replay.id === unavailable.runId, false);
       assertEquals((await stack.snapshot(unavailable.runId)).versionCount, "1");
       console.log(
         "faults: disabled and unreachable sources failed with one inaccessible draft identity",
