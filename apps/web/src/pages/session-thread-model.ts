@@ -752,7 +752,9 @@ export type ArchiveCounts = Readonly<{ messages: number; tools: number }>;
 
 export function archiveCounts(steps: readonly SessionStep[]): ArchiveCounts {
   return {
-    messages: steps.filter((step) => step.kind === "said").length,
+    messages:
+      steps.filter((step) => step.kind === "said" || step.kind === "result")
+        .length,
     tools: steps.filter((step) => step.kind === "used").length,
   };
 }

@@ -420,16 +420,11 @@ async function privateTempDirectory(prefix: string): Promise<string> {
 }
 
 async function writePrivateFile(path: string, value: string): Promise<void> {
-  const process = new Deno.Command("bash", {
+  const written = await commandOutput("bash", {
     args: ["-c", 'umask 077; cat > "$1"', "bash", path],
-    stdin: "piped",
-    stdout: "null",
-    stderr: "piped",
-  }).spawn();
-  const writer = process.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(value));
-  await writer.close();
-  if (!(await process.status).success) {
+    input: value,
+  });
+  if (!written.success) {
     throw new Error("PRESET_E2E_PRIVATE_FILE_FAILED");
   }
 }

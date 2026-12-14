@@ -5,6 +5,7 @@ import { makeTempDir } from "./temp.ts";
 import { assert } from "@std/assert";
 import { join } from "node:path";
 import { installNodeWrapper } from "./backup-sandbox-release.ts";
+import { serveFetch } from "./fetch-server.ts";
 
 /**
  * #50 AC3: a sandbox for scripts/deploy/recovery-launcher.sh. As in the
@@ -191,9 +192,12 @@ export async function withLauncherSandbox(
  * A stand-in for the API's /health/ready: it answers as the release the
  * target's pointer names would, and a release in `broken` does not answer.
  */
-export function startPointerHealth(target: string, broken: Set<string>) {
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+export async function startPointerHealth(
+  target: string,
+  broken: Set<string>,
+) {
+  const server = await serveFetch(
+    { hostname: "127.0.0.1", port: 0 },
     async (request) => {
       if (new URL(request.url).pathname !== "/health/ready") {
         return new Response("not found", { status: 404 });
@@ -212,7 +216,7 @@ export function startPointerHealth(target: string, broken: Set<string>) {
     },
   );
   return {
-    url: `http://127.0.0.1:${server.addr.port}/health/ready`,
+    url: `http://127.0.0.1:${server.port}/health/ready`,
     stop: () => server.shutdown(),
   };
 }

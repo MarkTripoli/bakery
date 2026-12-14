@@ -567,16 +567,7 @@ async function withStdin(
   args: readonly string[],
   input: string,
 ): Promise<void> {
-  const process = new Deno.Command(command, {
-    args: [...args],
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const writer = process.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(input));
-  await writer.close();
-  const result = await process.output();
+  const result = await commandOutput(command, { args, input });
   if (!result.success) {
     throw new Error(
       `DURABLE_CORE_${command.toUpperCase()}_FAILED:${

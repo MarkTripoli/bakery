@@ -89,7 +89,7 @@ test("the diagnostic report never carries a secret from the host env files or a 
         join(sandbox.etc, "owner.env"),
         `DATABASE_URL=${SECRETS.OWNER_DATABASE_URL}\n`,
       );
-      const health = startPointerHealth(sandbox.target, new Set());
+      const health = await startPointerHealth(sandbox.target, new Set());
       try {
         const result = await sandbox.run(["diagnose"], {
           BAKERY_RECOVERY_HEALTH_URL: health.url,

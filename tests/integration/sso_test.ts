@@ -34,7 +34,7 @@ async function withOidc(
     },
   ) => Promise<void>,
 ) {
-  const issuer = await startOidcIssuer(reservePort());
+  const issuer = await startOidcIssuer(await reservePort());
   const f = await openSsoFixture([issuer.issuer]);
   try {
     await run({ issuer, f });
@@ -123,7 +123,7 @@ test("OIDC: an ID token from the wrong issuer key is not accepted", async () => 
     assertEquals((await registerOidc(f, issuer)).status, 200);
     await markDomainVerified(f, "oidc-acme");
     // A second issuer with a different signing key answers the same JWKS URL.
-    const rogue = await startOidcIssuer(reservePort());
+    const rogue = await startOidcIssuer(await reservePort());
     try {
       await f.pgDatabase.query(
         `update public."ssoProvider" set "oidcConfig" = replace("oidcConfig", $1, $2) where "providerId" = 'oidc-acme'`,
@@ -139,8 +139,8 @@ test("OIDC: an ID token from the wrong issuer key is not accepted", async () => 
 });
 
 test("SAML: a really signed assertion signs the person in; a different signing key is refused", async () => {
-  const idp = await startSamlIdp(reservePort());
-  const rogue = await startSamlIdp(reservePort());
+  const idp = await startSamlIdp(await reservePort());
+  const rogue = await startSamlIdp(await reservePort());
   const f = await openSsoFixture([]);
   try {
     const registered = await registerSaml(f, idp);
@@ -352,7 +352,7 @@ test("audit: every SSO mutation writes exactly one row, refusals none, and no se
 });
 
 test("an issuer that refuses the connection is answered with its discovery code, not a generic server fault", async () => {
-  const unreachable = `http://127.0.0.1:${reservePort()}`;
+  const unreachable = `http://127.0.0.1:${await reservePort()}`;
   const f = await openSsoFixture([unreachable]);
   try {
     const refused = await registerOidc(f, {
@@ -392,7 +392,7 @@ test("provider migration 0012 matches the plugin's own schema", async () => {
 });
 
 test("SAML: signatures are mandatory and every forged or stale assertion is refused", async () => {
-  const idp = await startSamlIdp(reservePort());
+  const idp = await startSamlIdp(await reservePort());
   const f = await openSsoFixture([]);
   try {
     // An admin cannot turn signature checking off, and omitting it means on.

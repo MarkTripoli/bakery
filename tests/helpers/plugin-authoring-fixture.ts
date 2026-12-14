@@ -1,5 +1,8 @@
+import { spawn } from "node:child_process";
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
+import { createInterface } from "node:readline";
 import { makeTempDir } from "./temp.ts";
+import { nodeScriptArgs } from "./node-child.ts";
 import { assertEquals } from "@std/assert";
 import { PLUGIN_AUTHORING_KIT_FILES } from "@bakery/contracts/plugin-authoring-kit";
 import {
@@ -171,51 +174,46 @@ export function localDenoRuntime(): ContainmentRuntime {
     name: "local-deno",
     probe: () => Promise.resolve({ supported: true, runtime: "local-deno" }),
     start(spec) {
-      const [, ...args] = spec.command;
-      const child = new Deno.Command(process.execPath, {
-        args,
+      const [, , ...runArgs] = spec.command;
+      const script = runArgs.slice(
+        runArgs.findIndex((arg) => !arg.startsWith("-")),
+      );
+      const child = spawn(process.execPath, [...nodeScriptArgs(), ...script], {
         cwd: spec.codeDir,
-        clearEnv: true,
         env: {
           NO_COLOR: "1",
           HOME: spec.codeDir,
           DENO_DIR: `${spec.codeDir}/.deno`,
           DENO_NO_UPDATE_CHECK: "1",
+          BAKERY_ROOT: process.env.BAKERY_ROOT ?? process.cwd(),
         },
-        stdin: "piped",
-        stdout: "piped",
-        stderr: "null",
-      }).spawn();
-      const writer = child.stdin.getWriter();
-      const encoder = new TextEncoder();
-      async function* lines() {
-        let buffered = "";
-        for await (
-          const chunk of child.stdout.pipeThrough(new TextDecoderStream())
-        ) {
-          buffered += chunk;
-          let at;
-          while ((at = buffered.indexOf("\n")) >= 0) {
-            yield buffered.slice(0, at);
-            buffered = buffered.slice(at + 1);
-          }
-        }
-        if (buffered.length > 0) yield buffered;
-      }
+        stdio: ["pipe", "pipe", "ignore"],
+      });
+      child.stdin.on("error", () => undefined);
+      const exited = new Promise<{ code: number }>((resolve) => {
+        child.once("close", (code) => resolve({ code: code ?? 1 }));
+        child.once("error", () => resolve({ code: 1 }));
+      });
+      const write = (line: string) =>
+        new Promise<void>((resolve, reject) => {
+          child.stdin.write(
+            line + "\n",
+            (error) => error ? reject(error) : resolve(),
+          );
+        });
       let killed = false;
       return Promise.resolve({
-        write: (line: string) => writer.write(encoder.encode(line + "\n")),
-        lines: lines(),
-        exited: child.status.then((status) => ({ code: status.code })),
-        async kill() {
-          if (killed) return;
+        write,
+        lines: createInterface({ input: child.stdout, crlfDelay: Infinity })[
+          Symbol.asyncIterator
+        ](),
+        exited,
+        kill() {
+          if (killed) return Promise.resolve();
           killed = true;
-          try {
-            child.kill("SIGKILL");
-          } catch {
-            // Already gone.
-          }
-          await writer.close().catch(() => undefined);
+          child.kill("SIGKILL");
+          child.stdin.destroy();
+          return Promise.resolve();
         },
       });
     },

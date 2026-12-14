@@ -39,10 +39,10 @@ import {
 } from "./sso/sso-fixture.ts";
 import { serveFetch } from "./fetch-server.ts";
 
-const issuer = await startOidcIssuer(reservePort());
+const issuer = await startOidcIssuer(await reservePort());
 const f = await openSsoFixture([issuer.issuer]);
 const dns = await startTxtDns();
-const saml = await startSamlIdp(reservePort());
+const saml = await startSamlIdp(await reservePort());
 
 /**
  * The metadata document of the SAML identity provider, as an administrator

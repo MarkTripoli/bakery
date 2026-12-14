@@ -5,6 +5,7 @@ import { isUuid } from "@bakery/contracts/contracts";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
 import {
+  approvalsQueryOptions,
   artifactsListQueryOptions,
   conversationMessagesQueryOptions,
   repositoriesListQueryOptions,
@@ -54,6 +55,7 @@ import { TaskStartRun } from "./TaskStartRun.tsx";
 import { TaskSessionView } from "./task-session-view.tsx";
 import { isContentTask } from "./task-conversation/model.ts";
 import { TaskConversation } from "./task-conversation/TaskConversation.tsx";
+import type { PlanReviewAsk } from "./task-conversation/WorkflowPlan.tsx";
 
 const ArtifactLink = createLink(UI.ArtifactPreview);
 import { useTaskReadSync } from "./task-read-sync.ts";
@@ -68,6 +70,7 @@ import { ShellSlot } from "../shell/shell-slots.tsx";
 import { WorkTabs } from "./WorkTabs.tsx";
 import { DeliveryReportMenu } from "./DeliveryReportMenu.tsx";
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
+import { openStepApproval } from "./task-step-approval/model.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { useTaskLanding } from "../notifications/useTaskLanding.ts";
 import {
@@ -167,6 +170,7 @@ function Detail(
   const api = useBakeryApi();
   const online = useOnline();
   const [reviewingStep, setReviewingStep] = useState(false);
+  const [reviewAsk, setReviewAsk] = useState<PlanReviewAsk>(null);
   const [shownArtifactId, setShownArtifactId] = useState<string | null>(null);
   const reviewStep = () => {
     setReviewingStep(true);
@@ -195,6 +199,22 @@ function Detail(
   // A notification's landing: bring its part into view, say when it is gone,
   // mark the notification read once the part is on screen.
   const landingStep = parseLanding(landing.at);
+  const landingApprovalId = landingStep?.kind === "approval"
+    ? landingStep.id
+    : null;
+  const landingRunId = query.data?.currentRunId ?? null;
+  const landingApprovals = useQuery({
+    ...approvalsQueryOptions(api, scope, id),
+    enabled: landingApprovalId !== null && landingRunId !== null &&
+      scope.organizationId !== null,
+  });
+  const landsOnStepApproval = landingApprovalId !== null &&
+    landingRunId !== null &&
+    openStepApproval(landingApprovals.data?.items ?? [], landingRunId)?.id ===
+      landingApprovalId;
+  useEffect(() => {
+    if (landsOnStepApproval) setReviewingStep(true);
+  }, [landsOnStepApproval]);
   const landingStepId = landingStep?.kind === "step" ? landingStep.id : null;
   const landingMessageId =
     landing.gone === true || landingStep?.kind !== "message"
@@ -275,13 +295,21 @@ function Detail(
             )}
           </>
         }
-        onReviewStep={reviewStep}
+        onReviewStep={() => {
+          setReviewAsk(null);
+          reviewStep();
+        }}
+        onReviewPlan={(ask) => {
+          setReviewAsk(ask);
+          reviewStep();
+        }}
         state={syncConnectivity === "reconnecting" ? "reconnecting" : "ready"}
         renderStepReview={() =>
           reviewingStep && task.currentRunId
             ? (
               <StepApprovalPane
-                key={task.currentRunId}
+                key={`${task.currentRunId}-${reviewAsk ?? "review"}`}
+                initialAsk={reviewAsk}
                 content={isContentTask(task)}
                 description={task.description}
                 taskId={id}
