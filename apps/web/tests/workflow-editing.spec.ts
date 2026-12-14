@@ -79,10 +79,27 @@ test("on a phone a floating message never hides the last step's +", async ({ pag
       uses: "rpi.research",
     })),
   );
+  const nested = await page.locator("ul.ui-outline").first().evaluateHandle(
+    (outer) => {
+      const item = document.createElement("li");
+      const inner = document.createElement("ul");
+      inner.className = "ui-outline";
+      item.append(inner);
+      outer.append(item);
+      return inner;
+    },
+  );
+  const nestedSpacing = () =>
+    nested.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.paddingBlockEnd, style.rowGap];
+    });
+  const spacingBefore = await nestedSpacing();
   await block(page, "research_0").focus();
   await page.keyboard.press("Delete");
   const message = page.locator('[data-ui-component="toast"]');
   await expect(message).toBeVisible();
+  expect(await nestedSpacing()).toEqual(spacingBefore);
   const lastAdd = page.locator("[data-connector]").last();
   await expect.poll(async () => {
     await page.mouse.wheel(0, 4000);
@@ -272,9 +289,10 @@ test("at 430 wide the step opens from a bar under the list instead of squeezing 
   await page.setViewportSize({ width: 430, height: 844 });
   await editor(page, [...STEPS, { id: "ask", uses: "human.approval" }]);
   await block(page, "ask").click();
-  const card = (await page.locator("[data-card='ask']").boundingBox())!;
   const bar = page.getByTestId("editor-step-bar");
   await expect(bar).toHaveText("Step · Ask a person");
+  await page.mouse.wheel(0, 4000);
+  const card = (await page.locator("[data-card='ask']").boundingBox())!;
   const barBox = (await bar.boundingBox())!;
   expect(card.width).toBeGreaterThan(300);
   expect(barBox.y).toBeGreaterThan(card.y + card.height);

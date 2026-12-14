@@ -549,6 +549,13 @@
 .ui-task-detail__composer {
   padding: var(--space-2) var(--space-8) var(--space-5);
 }
+@media (max-width: 743px) {
+  .ui-task-detail__transcript:has([data-ui-region="step-approval-inline"])
+    > .ui-empty-state--centered
+    .ui-empty-state__icon {
+    display: none;
+  }
+}
 .ui-task-detail__pane {
   border-inline-start: var(--border-default) solid var(--border-hairline);
   display: flex;

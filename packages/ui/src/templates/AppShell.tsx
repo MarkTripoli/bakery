@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { Sheet } from "../molecules/Sheet.tsx";
 import { ToastRegionContext } from "../foundations/toast-region.ts";
+import { useToastStackSize } from "../use-toast-stack-size.ts";
 import "../navigation.css";
 
 export type AppShellProps = {
@@ -93,6 +94,7 @@ export function AppShell(
   }: AppShellProps,
 ) {
   const [toastRegion, setToastRegion] = useState<HTMLElement | null>(null);
+  useToastStackSize(toastRegion);
   const skipLink = (
     <a className="bakery-app-shell__skip-link" href={`#${APP_SHELL_MAIN_ID}`}>
       {skipLinkLabel}

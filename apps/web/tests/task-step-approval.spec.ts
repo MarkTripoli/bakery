@@ -682,6 +682,10 @@ test("Close is an icon button in the header, not a footer button", async ({ page
   ).filter({ has: close }).last();
   expect(await edge(holder) - await edge(close)).toBeLessThanOrEqual(32);
   expect((await close.boundingBox())!.width).toBeLessThanOrEqual(48);
+  const heading = (await holder.getByRole("heading", { name: "Signoff" })
+    .boundingBox())!;
+  const asked = (await holder.getByText(/^Asked /).boundingBox())!;
+  expect(asked.y - (heading.y + heading.height)).toBeLessThanOrEqual(32);
   await close.click();
   await expect(pane(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Review the signoff" }))

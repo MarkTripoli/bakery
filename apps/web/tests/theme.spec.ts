@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
@@ -49,6 +50,7 @@ test.describe("theme bootstrap and preference", () => {
     });
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/");
+    await revealShellNavigation(page);
     await page.getByRole("button", { name: "Use light theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect.poll(() =>

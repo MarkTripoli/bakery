@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
+import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import {
@@ -146,8 +147,11 @@ function EditableNotify(
   }
   useEffect(() => {
     if (focus === null) return;
-    globalThis.document.getElementById(focus.field === "from" ? fromId : nextId)
-      ?.focus();
+    focusAfterPaint(() =>
+      globalThis.document.getElementById(
+        focus.field === "from" ? fromId : nextId,
+      )
+    );
   }, [focus, fromId, nextId]);
   const options = (value: string) =>
     [

@@ -109,11 +109,15 @@ const updating = (page: Page) => page.getByTestId("updating-page");
 const announcement = (page: Page) => page.getByTestId("update-announcement");
 const toast = (page: Page) => page.getByTestId("update-toast");
 
+const PHONE_MAX_WIDTH = 743;
+
 const expectToastNearBottom = async (page: Page) => {
   const box = (await toast(page).boundingBox())!;
-  const gap = Math.round(page.viewportSize()!.height - (box.y + box.height));
-  expect(gap).toBeGreaterThanOrEqual(16);
-  expect(gap).toBeLessThanOrEqual(24);
+  const { width, height } = page.viewportSize()!;
+  const gap = Math.round(height - (box.y + box.height));
+  const [least, most] = width <= PHONE_MAX_WIDTH ? [72, 80] : [16, 24];
+  expect(gap).toBeGreaterThanOrEqual(least);
+  expect(gap).toBeLessThanOrEqual(most);
 };
 
 test("before the switch: a bar says Bakery is about to be updated, with nothing to press", async ({ page }) => {
