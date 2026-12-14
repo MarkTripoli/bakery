@@ -1,7 +1,12 @@
 import type { MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { AuthButton, AuthLink } from "../components/auth/auth-controls.tsx";
+import {
+  AuthFooter,
+  AuthFrame,
+  AuthHeading,
+  AuthNotice,
+} from "../components/auth/auth-frame.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthEntryProps } from "./auth-brand.tsx";
 import {
   type InvitationSubjectSummary,
   useInvitationLead,
@@ -41,13 +46,12 @@ export type InvitationScreenProps =
 
 export function InvitationScreen(props: InvitationScreenProps) {
   const { translate } = useI18n();
-  const entry = useAuthEntryProps();
   const lead = useInvitationLead();
 
   if (props.state === "revoked" || props.state === "declined") {
     return (
-      <UI.AuthEntry {...entry}>
-        <UI.AuthHeading
+      <AuthFrame>
+        <AuthHeading
           data-testid={`invitation-${props.state}`}
           description={props.state === "revoked"
             ? translate("auth.invitation.revokedDescription")
@@ -60,13 +64,13 @@ export function InvitationScreen(props: InvitationScreenProps) {
               : "auth.invitation.declined",
           )}
         />
-        <UI.Button
+        <AuthButton
           data-testid="invitation-back-to-sign-in"
           onClick={props.onBackToSignIn}
         >
           {translate("auth.invitation.backToSignIn")}
-        </UI.Button>
-      </UI.AuthEntry>
+        </AuthButton>
+      </AuthFrame>
     );
   }
 
@@ -86,8 +90,8 @@ export function InvitationScreen(props: InvitationScreenProps) {
 
   if (state === "joined") {
     return (
-      <UI.AuthEntry {...entry}>
-        <UI.AuthHeading
+      <AuthFrame>
+        <AuthHeading
           data-testid="invitation-joined"
           description={translate("auth.invitation.roleSummary", {
             role: props.role,
@@ -96,22 +100,22 @@ export function InvitationScreen(props: InvitationScreenProps) {
             organization: organizationName,
           })}
         />
-        <UI.Button
+        <AuthButton
           data-testid="invitation-open-organization"
           onClick={onOpenOrganization}
         >
           {translate("auth.invitation.openOrganization", {
             organization: organizationName,
           })}
-        </UI.Button>
-      </UI.AuthEntry>
+        </AuthButton>
+      </AuthFrame>
     );
   }
 
   if (state === "wrong-account" || state === "accepted") {
     return (
-      <UI.AuthEntry {...entry}>
-        <UI.AuthHeading
+      <AuthFrame>
+        <AuthHeading
           data-testid={`invitation-${state}`}
           description={translate(
             state === "wrong-account"
@@ -126,31 +130,31 @@ export function InvitationScreen(props: InvitationScreenProps) {
         />
         {state === "wrong-account"
           ? (
-            <UI.Button
+            <AuthButton
               data-testid="invitation-switch-account"
               onClick={onSwitchAccount}
             >
               {translate("auth.invitation.switchAccount")}
-            </UI.Button>
+            </AuthButton>
           )
           : (
-            <UI.Button
+            <AuthButton
               data-testid="invitation-open-organization"
               onClick={onOpenOrganization}
             >
               {translate("auth.invitation.openOrganization", {
                 organization: organizationName,
               })}
-            </UI.Button>
+            </AuthButton>
           )}
-      </UI.AuthEntry>
+      </AuthFrame>
     );
   }
 
   const busy = pendingAction !== null;
   return (
-    <UI.AuthEntry {...entry}>
-      <UI.AuthHeading
+    <AuthFrame>
+      <AuthHeading
         data-testid={`invitation-${state}`}
         description={lead.invitedEmail(props)}
         title={translate("auth.invitation.title", {
@@ -158,11 +162,11 @@ export function InvitationScreen(props: InvitationScreenProps) {
         })}
       />
       {failure
-        ? <UI.InlineNotice tone="error">{translate(failure)}</UI.InlineNotice>
+        ? <AuthNotice tone="error">{translate(failure)}</AuthNotice>
         : null}
       {state === "authenticated"
         ? (
-          <UI.Button
+          <AuthButton
             data-testid="invitation-accept"
             disabled={busy}
             loading={pendingAction === "accept"}
@@ -173,29 +177,30 @@ export function InvitationScreen(props: InvitationScreenProps) {
                 ? "auth.common.pendingAction"
                 : "auth.invitation.accept",
             )}
-          </UI.Button>
+          </AuthButton>
         )
         : (
-          <UI.Button
+          <AuthButton
             data-testid="invitation-create-account"
             onClick={onCreateAccount}
           >
             {translate("auth.invitation.createYourAccount")}
-          </UI.Button>
+          </AuthButton>
         )}
-      <UI.Stack gap="none">
+      <AuthFooter>
         {state === "authenticated" ? null : (
-          <UI.Link
+          <AuthLink
             href={signInHref}
             onClick={(event) => {
               event.preventDefault();
               onSignIn();
             }}
+            standalone
           >
             {translate("auth.invitation.alreadyHaveAccount")}
-          </UI.Link>
+          </AuthLink>
         )}
-        <UI.Link
+        <AuthLink
           aria-disabled={busy || undefined}
           data-testid="invitation-decline"
           href="#"
@@ -203,14 +208,15 @@ export function InvitationScreen(props: InvitationScreenProps) {
             event.preventDefault();
             if (!busy) onDecline();
           }}
+          standalone
         >
           {translate(
             pendingAction === "decline"
               ? "auth.common.pendingAction"
               : "auth.invitation.decline",
           )}
-        </UI.Link>
-      </UI.Stack>
-    </UI.AuthEntry>
+        </AuthLink>
+      </AuthFooter>
+    </AuthFrame>
   );
 }

@@ -1,8 +1,18 @@
 import { type MouseEventHandler, useEffect } from "react";
-import * as UI from "@bakery/ui";
 import { SIGN_IN_PATH, TWO_FACTOR_PATH } from "../app/auth-paths.ts";
+import {
+  AuthButton,
+  AuthCodeField,
+  AuthLink,
+} from "../components/auth/auth-controls.tsx";
+import {
+  AuthFooter,
+  AuthForm,
+  AuthFrame,
+  AuthHeading,
+  AuthNotice,
+} from "../components/auth/auth-frame.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthEntryProps } from "./auth-brand.tsx";
 
 export type RecoveryCodeFailure =
   | "invalid"
@@ -29,13 +39,6 @@ export type RecoveryCodeScreenProps = {
 /** Exported so the container can focus the field after a rejected code. */
 export const RECOVERY_CODE_INPUT_ID = "recovery-code";
 
-/**
- * `/sign-in/recovery-code` presenter — Paper `backup-challenge` (auth.js
- * `protectionScreen`): `default`/`invalid`/`loading` share the backup-code
- * form; `no-access` replaces it with a warning notice and a single "Back to
- * sign in" link. `unavailable` is not a Paper artboard: it stays on the form
- * with the same inline notice `/sign-in` uses for its equivalent failure.
- */
 export function RecoveryCodeScreen(
   {
     code,
@@ -50,7 +53,6 @@ export function RecoveryCodeScreen(
   }: RecoveryCodeScreenProps,
 ) {
   const { translate } = useI18n();
-  const entry = useAuthEntryProps();
 
   useEffect(() => {
     if (!focusRecoveryHeading) return;
@@ -64,109 +66,110 @@ export function RecoveryCodeScreen(
 
   if (failure === "no-access") {
     return (
-      <UI.AuthEntry {...entry}>
-        <UI.AuthHeading
+      <AuthFrame>
+        <AuthHeading
           data-testid="recovery-code-no-access"
           description={translate("auth.twoFactor.backup.noAccessDescription")}
           title={translate("auth.twoFactor.backup.noAccessTitle")}
         />
-        <UI.InlineNotice tone="warning">
+        <AuthNotice tone="warning">
           {translate("auth.twoFactor.backup.noAccessNotice")}
-        </UI.InlineNotice>
-        <UI.Link href={SIGN_IN_PATH}>
+        </AuthNotice>
+        <AuthLink href={SIGN_IN_PATH} standalone>
           {translate("auth.twoFactor.backup.backToSignIn")}
-        </UI.Link>
-      </UI.AuthEntry>
+        </AuthLink>
+      </AuthFrame>
     );
   }
   if (failure === "continuation-failed") {
     return (
-      <UI.AuthEntry {...entry}>
-        <UI.AuthHeading
+      <AuthFrame>
+        <AuthHeading
           data-testid="recovery-code-continuation-failed"
           description={translate("auth.signIn.continuationDescription")}
           title={translate("auth.signIn.continuationTitle")}
         />
-        <UI.InlineNotice tone="error">
+        <AuthNotice tone="error">
           {translate("auth.signIn.continuationNotice")}
-        </UI.InlineNotice>
-        <UI.Button loading={pending} onClick={onSubmit}>
+        </AuthNotice>
+        <AuthButton loading={pending} onClick={onSubmit}>
           {translate(
             pending ? "auth.common.pendingAction" : "auth.signIn.tryAgain",
           )}
-        </UI.Button>
-        <UI.Link
+        </AuthButton>
+        <AuthLink
           href={SIGN_IN_PATH}
           onClick={(event) => {
             event.preventDefault();
             onBackToSignIn();
           }}
+          standalone
         >
           {translate("auth.twoFactor.backup.backToSignIn")}
-        </UI.Link>
-      </UI.AuthEntry>
+        </AuthLink>
+      </AuthFrame>
     );
   }
 
   const invalid = failure === "invalid";
   return (
-    <UI.AuthEntry {...entry}>
-      <UI.AuthHeading
+    <AuthFrame>
+      <AuthHeading
         data-testid="recovery-code"
         description={translate("auth.twoFactor.backup.description")}
         title={translate("auth.twoFactor.backup.title")}
       />
       {failure === "unavailable"
         ? (
-          <UI.InlineNotice tone="error">
+          <AuthNotice tone="error">
             {translate("auth.signIn.unavailable")}
-          </UI.InlineNotice>
+          </AuthNotice>
         )
         : null}
-      <form
+      <AuthForm
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
         }}
       >
-        <UI.Stack gap="standard">
-          <UI.Field
-            error={invalid
-              ? translate("auth.twoFactor.backup.invalidCode")
-              : undefined}
-            hint={translate("auth.twoFactor.backup.hint")}
-            htmlFor={RECOVERY_CODE_INPUT_ID}
-            label={translate("auth.twoFactor.backupCode")}
-          >
-            <UI.OneTimeCodeInput
-              id={RECOVERY_CODE_INPUT_ID}
-              invalid={invalid}
-              kind="backup"
-              name="code"
-              onChange={onCodeChange}
-              placeholder={translate("auth.twoFactor.backup.placeholder")}
-              value={code}
-            />
-          </UI.Field>
-          <UI.Button loading={pending} type="submit">
-            {translate(
-              pending ? "auth.common.pendingAction" : "auth.twoFactor.verify",
-            )}
-          </UI.Button>
-        </UI.Stack>
-      </form>
-      <UI.Link href={TWO_FACTOR_PATH} onClick={onUseAuthenticator}>
-        {translate("auth.twoFactor.useAuthenticator")}
-      </UI.Link>
-      <UI.Link
-        href="#"
-        onClick={(event) => {
-          event.preventDefault();
-          onNoBackupCode();
-        }}
-      >
-        {translate("auth.twoFactor.backup.noBackupCode")}
-      </UI.Link>
-    </UI.AuthEntry>
+        <AuthCodeField
+          error={invalid
+            ? translate("auth.twoFactor.backup.invalidCode")
+            : undefined}
+          hint={translate("auth.twoFactor.backup.hint")}
+          id={RECOVERY_CODE_INPUT_ID}
+          kind="backup"
+          label={translate("auth.twoFactor.backupCode")}
+          name="code"
+          onChange={onCodeChange}
+          placeholder={translate("auth.twoFactor.backup.placeholder")}
+          value={code}
+        />
+        <AuthButton loading={pending} type="submit">
+          {translate(
+            pending ? "auth.common.pendingAction" : "auth.twoFactor.verify",
+          )}
+        </AuthButton>
+      </AuthForm>
+      <AuthFooter>
+        <AuthLink
+          href={TWO_FACTOR_PATH}
+          onClick={onUseAuthenticator}
+          standalone
+        >
+          {translate("auth.twoFactor.useAuthenticator")}
+        </AuthLink>
+        <AuthLink
+          href="#"
+          onClick={(event) => {
+            event.preventDefault();
+            onNoBackupCode();
+          }}
+          standalone
+        >
+          {translate("auth.twoFactor.backup.noBackupCode")}
+        </AuthLink>
+      </AuthFooter>
+    </AuthFrame>
   );
 }

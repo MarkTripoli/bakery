@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { AuthButton } from "../components/auth/auth-controls.tsx";
+import {
+  AuthError,
+  AuthFrame,
+  AuthLoading,
+  AuthStack,
+} from "../components/auth/auth-frame.tsx";
 import {
   type ApiFailure,
   authProblemCode,
@@ -215,34 +221,31 @@ export function InvitationPage() {
 
   if (preview.isPending) {
     return (
-      <UI.AuthEntry>
-        <UI.Stack data-testid="invitation-loading" gap="spacious">
+      <AuthFrame>
+        <AuthStack data-testid="invitation-loading">
           <LoadingArea>
-            <UI.Heading level="page" tabIndex={-1}>
-              {translate("shell.states.loadingTitle")}
-            </UI.Heading>
-            <UI.Skeleton shape="text" />
+            <AuthLoading title={translate("shell.states.loadingTitle")} />
           </LoadingArea>
-        </UI.Stack>
-      </UI.AuthEntry>
+        </AuthStack>
+      </AuthFrame>
     );
   }
 
   if (invitation === null) {
     return (
-      <UI.AuthEntry>
-        <UI.ErrorState
+      <AuthFrame>
+        <AuthError
           action={
-            <UI.Button onClick={() => void preview.refetch()}>
+            <AuthButton onClick={() => void preview.refetch()} type="button">
               {translate("core.actions.retry")}
-            </UI.Button>
+            </AuthButton>
           }
           data-testid="invitation-error"
           description={translate("problems.UNKNOWN.description")}
+          headingLevel={1}
           title={translate("problems.UNKNOWN.title")}
-          variant="page"
         />
-      </UI.AuthEntry>
+      </AuthFrame>
     );
   }
 

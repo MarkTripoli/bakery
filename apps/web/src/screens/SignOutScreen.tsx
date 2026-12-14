@@ -1,6 +1,11 @@
-import * as UI from "@bakery/ui";
+import { AuthButton } from "../components/auth/auth-controls.tsx";
+import {
+  AuthActions,
+  AuthFrame,
+  AuthHeading,
+  AuthText,
+} from "../components/auth/auth-frame.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthEntryProps } from "./auth-brand.tsx";
 
 export type SignOutScreenProps = {
   readonly state: "confirm" | "success";
@@ -12,52 +17,46 @@ export type SignOutScreenProps = {
   readonly onSignIn: () => void;
 };
 
-/**
- * `/sign-out` presenter — Paper `signout` (auth.js): `confirm` is the
- * heading, the muted "other work stays active" line and a Cancel/Sign out
- * pair (`.two-actions`); `success` is the heading with a single "Sign in".
- */
 export function SignOutScreen(
   { onCancel, onConfirm, onSignIn, pending, state }: SignOutScreenProps,
 ) {
   const { translate } = useI18n();
-  const entry = useAuthEntryProps();
 
   if (state === "success") {
     return (
-      <UI.AuthEntry {...entry}>
-        <UI.AuthHeading
+      <AuthFrame>
+        <AuthHeading
           data-testid="sign-out-success"
           description={translate("auth.signOut.successDescription")}
           title={translate("auth.signOut.successTitle")}
         />
-        <UI.Button onClick={onSignIn}>
+        <AuthButton onClick={onSignIn} type="button">
           {translate("auth.signOut.signIn")}
-        </UI.Button>
-      </UI.AuthEntry>
+        </AuthButton>
+      </AuthFrame>
     );
   }
 
   return (
-    <UI.AuthEntry {...entry}>
-      <UI.AuthHeading
+    <AuthFrame>
+      <AuthHeading
         data-testid="sign-out-confirm"
         description={translate("auth.sessions.revokeConfirm")}
         title={translate("auth.signOut.confirmTitle")}
       />
-      <UI.Text variant="muted">
+      <AuthText>
         {translate("auth.signOut.stayActiveNotice")}
-      </UI.Text>
-      <UI.Inline variant="actions">
-        <UI.Button onClick={onCancel} variant="secondary">
+      </AuthText>
+      <AuthActions>
+        <AuthButton onClick={onCancel} type="button" variant="outline">
           {translate("auth.signOut.cancel")}
-        </UI.Button>
-        <UI.Button busy={pending} onClick={onConfirm}>
+        </AuthButton>
+        <AuthButton busy={pending} onClick={onConfirm} type="button">
           {translate(
             pending ? "auth.common.pendingAction" : "auth.signOut.confirm",
           )}
-        </UI.Button>
-      </UI.Inline>
-    </UI.AuthEntry>
+        </AuthButton>
+      </AuthActions>
+    </AuthFrame>
   );
 }

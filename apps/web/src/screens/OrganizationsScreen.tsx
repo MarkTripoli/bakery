@@ -1,7 +1,18 @@
-import * as UI from "@bakery/ui";
 import { SIGN_OUT_PATH } from "../app/auth-paths.ts";
+import { AuthButton, AuthLink } from "../components/auth/auth-controls.tsx";
+import {
+  AuthChoice,
+  AuthChoiceList,
+  AuthError,
+  AuthFrame,
+  AuthHeading,
+  AuthLoadingRows,
+  AuthLoadMore,
+  AuthNotice,
+  AuthStack,
+  AuthText,
+} from "../components/auth/auth-frame.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthEntryProps } from "./auth-brand.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 export type OrganizationChoice = {
@@ -41,12 +52,6 @@ export type OrganizationsScreenProps = {
   readonly onLoadMore: () => void;
 };
 
-/**
- * `/organizations` presenter — Paper `organizations` (auth.js L176). With
- * memberships it is the chooser: one selectable row per organization, then
- * "Use a different account". Without them (`empty`, or `removed` after the
- * current one went away) it states why and offers a re-check and sign-out.
- */
 export function OrganizationsScreen(
   {
     creation = "hidden",
@@ -60,12 +65,11 @@ export function OrganizationsScreen(
   }: OrganizationsScreenProps,
 ) {
   const { translate } = useI18n();
-  const entry = useAuthEntryProps();
 
   if (state === "empty" || state === "removed") {
     return (
-      <UI.AuthEntry {...entry}>
-        <UI.AuthHeading
+      <AuthFrame>
+        <AuthHeading
           data-testid={`organizations-${state}`}
           description={translate("auth.organizations.emptyDescription")}
           title={translate(
@@ -74,22 +78,22 @@ export function OrganizationsScreen(
               : "auth.organizations.empty",
           )}
         />
-        <UI.InlineNotice tone="warning">
+        <AuthNotice tone="warning">
           {translate("auth.organizations.noAccessNotice")}
-        </UI.InlineNotice>
-        <UI.Button onClick={onRefresh} variant="secondary">
+        </AuthNotice>
+        <AuthButton onClick={onRefresh} type="button" variant="outline">
           {translate("auth.organizations.refresh")}
-        </UI.Button>
-        <UI.Link href={SIGN_OUT_PATH}>
+        </AuthButton>
+        <AuthLink href={SIGN_OUT_PATH} standalone>
           {translate("auth.organizations.signOut")}
-        </UI.Link>
-      </UI.AuthEntry>
+        </AuthLink>
+      </AuthFrame>
     );
   }
 
   return (
-    <UI.AuthEntry {...entry}>
-      <UI.AuthHeading
+    <AuthFrame>
+      <AuthHeading
         data-paged-heading="organizations"
         data-testid="organizations-page"
         description={translate("auth.organizations.description")}
@@ -97,90 +101,81 @@ export function OrganizationsScreen(
       />
       {forbidden
         ? (
-          <UI.InlineNotice tone="warning">
+          <AuthNotice tone="warning">
             {translate("auth.organizations.forbiddenNotice")}
-          </UI.InlineNotice>
+          </AuthNotice>
         )
         : null}
       {state === "loading"
         ? (
           <LoadingArea>
-            <UI.Stack data-testid="organizations-loading" gap="compact">
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <AuthLoadingRows data-testid="organizations-loading" />
           </LoadingArea>
         )
         : state === "error"
         ? (
-          <UI.ErrorState
+          <AuthError
             action={
-              <UI.Button onClick={onRefresh}>
+              <AuthButton onClick={onRefresh} type="button">
                 {translate("core.actions.retry")}
-              </UI.Button>
+              </AuthButton>
             }
             data-testid="organizations-error"
             description={translate("problems.UNKNOWN.description")}
             title={translate("shell.states.errorTitle")}
-            variant="region"
           />
         )
         : (
-          <UI.DescriptionList
+          <AuthChoiceList
             data-paged-list="organizations"
             data-testid="organizations-list"
           >
             {organizations.map((organization) => (
-              <UI.DescriptionItem
-                action={<UI.IconGlyph name="arrow" size="large" />}
-                description={organization.role ?? undefined}
+              <AuthChoice
+                description={organization.role}
                 initial={organization.initial}
                 key={organization.id}
                 onSelect={() => onSelect(organization.id)}
                 title={organization.name}
               />
             ))}
-          </UI.DescriptionList>
+          </AuthChoiceList>
         )}
       {loadMore
         ? (
-          <UI.CursorControls
-            hasNext
+          <AuthLoadMore
             labels={{
               controls: translate("core.pagination.controls"),
-              end: translate("core.pagination.endOfResults"),
               loadMore: translate("core.pagination.loadMore"),
               loading: translate("core.pagination.loading"),
-              next: translate("core.pagination.next"),
-              previous: translate("core.pagination.previous"),
               retry: translate("core.pagination.retry"),
             }}
             name="organizations"
-            onNext={onLoadMore}
-            onRetry={onLoadMore}
+            onLoadMore={onLoadMore}
             state={loadMore.state}
           />
         )
         : null}
       {creation === "paused"
         ? (
-          <UI.Stack data-testid="organization-creation-paused" gap="compact">
-            <UI.Button
+          <AuthStack data-testid="organization-creation-paused">
+            <AuthButton
               aria-describedby="organization-creation-reason"
               disabled
-              variant="secondary"
+              type="button"
+              variant="outline"
             >
               {translate("features.createOrganization.label")}
-            </UI.Button>
-            <UI.Text id="organization-creation-reason" variant="muted">
+            </AuthButton>
+            <AuthText id="organization-creation-reason">
               {translate("features.createOrganization.paused")}
-            </UI.Text>
-          </UI.Stack>
+            </AuthText>
+          </AuthStack>
         )
         : null}
-      <UI.Link href={SIGN_OUT_PATH}>
+      <AuthLink href={SIGN_OUT_PATH} standalone>
         {translate("auth.organizations.useDifferentAccount")}
-      </UI.Link>
-    </UI.AuthEntry>
+      </AuthLink>
+    </AuthFrame>
   );
 }

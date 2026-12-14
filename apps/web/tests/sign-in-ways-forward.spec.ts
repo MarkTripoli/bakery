@@ -538,7 +538,7 @@ for (
   test(`the invitation names organization, role and email once each at ${size}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto("/__fixtures__/auth/invite-default");
-    const column = page.locator(".ui-auth-entry__column");
+    const column = page.getByRole("main");
     await expect(column.getByRole("heading", { level: 1 })).toHaveText(
       "Join Northstar",
     );
@@ -551,7 +551,7 @@ for (
     expect(text.split("Northstar").length - 1).toBe(1);
     expect(text.match(/\bDeveloper\b/g)?.length).toBe(1);
     expect(text.split("alex@example.com").length - 1).toBe(1);
-    await expect(page.locator(".ui-auth-entry__context")).toHaveCount(0);
+    await expect(page.locator('[data-slot="auth-facts"]')).toHaveCount(0);
     await expect(page.getByTestId("invitation-create-account"))
       .toBeInViewport({ ratio: 1 });
   });
@@ -559,7 +559,7 @@ for (
   test(`register for an invitation keeps its primary button in view at ${size}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto("/__fixtures__/auth/register-default");
-    const column = page.locator(".ui-auth-entry__column");
+    const column = page.getByRole("main");
     await expect(column.getByRole("heading", { level: 1 })).toHaveText(
       "Join Northstar",
     );
