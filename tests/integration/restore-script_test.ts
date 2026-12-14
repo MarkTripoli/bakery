@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { commandOutput } from "../helpers/command-output.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { installNodeWrapper } from "../helpers/backup-sandbox-release.ts";
@@ -116,7 +117,7 @@ async function withSandbox(
       join(set, "skills-src/skills/new.txt"),
       "restored skills",
     );
-    const tar = await new Deno.Command("tar", {
+    const tar = await commandOutput("tar", {
       args: [
         "-czf",
         join(set, "files.tar.gz.age"),
@@ -124,7 +125,7 @@ async function withSandbox(
         join(set, "skills-src"),
         "skills",
       ],
-    }).output();
+    });
     assertEquals(tar.code, 0);
     for (
       const name of ["bakery.dump.age", "inngest.dump.age", "redis.rdb.age"]
@@ -144,7 +145,7 @@ async function withSandbox(
       overrides: Record<string, string | undefined>,
       ...args: string[]
     ) => {
-      const output = await new Deno.Command("bash", {
+      const output = await commandOutput("bash", {
         args: [join(REPO, "scripts/deploy/restore.sh"), ...args],
         clearEnv: true,
         env: {
@@ -161,9 +162,7 @@ async function withSandbox(
             ),
           ),
         },
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
       return {
         code: output.code,
         stdout: new TextDecoder().decode(output.stdout),

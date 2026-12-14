@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { startS3Receiver } from "../helpers/s3-receiver.ts";
@@ -126,7 +128,7 @@ async function runRunnerProcess(
         w.spool,
       ).replaceAll("/etc/bakery/backup.env", w.envFile)
     );
-  const output = await new Deno.Command("node", {
+  const output = await commandOutput(process.execPath, {
     args: [
       ...flags,
       `--allow-fs-read=${repository}tests/helpers/backup-runner-wal-entry.ts`,
@@ -143,9 +145,7 @@ async function runRunnerProcess(
       STUB_BACKUP_ENV: w.envFile,
       PATH: w.bin + ":" + Deno.env.get("PATH"),
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   return {
     code: output.code,
     text: new TextDecoder().decode(output.stdout) +

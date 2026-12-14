@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { commandOutput } from "../helpers/command-output.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { installNodeWrapper } from "../helpers/backup-sandbox-release.ts";
@@ -164,7 +165,7 @@ async function withSandbox(
       join(set, "skills-src/skills/new.txt"),
       "restored skills",
     );
-    const tar = await new Deno.Command("tar", {
+    const tar = await commandOutput("tar", {
       args: [
         "-czf",
         join(set, "files.tar.gz.age"),
@@ -172,7 +173,7 @@ async function withSandbox(
         join(set, "skills-src"),
         "skills",
       ],
-    }).output();
+    });
     assertEquals(tar.code, 0);
     for (
       const name of ["bakery.dump.age", "inngest.dump.age", "redis.rdb.age"]
@@ -196,12 +197,10 @@ async function withSandbox(
     await Deno.writeTextFile(identity, "AGE-SECRET-KEY-FAKE\n");
 
     const run = async (...args: string[]) => {
-      const output = await new Deno.Command("bash", {
+      const output = await commandOutput("bash", {
         args: [join(REPO, "scripts/deploy/restore-to-time.sh"), ...args],
         clearEnv: true,
-        signal: options.timeoutMs
-          ? AbortSignal.timeout(options.timeoutMs)
-          : undefined,
+        timeoutMs: options.timeoutMs,
         env: {
           PATH: `${bin}:/usr/bin:/bin`,
           HOME: dir,
@@ -209,9 +208,7 @@ async function withSandbox(
           BAKERY_BACKUP_SANDBOX: dir,
           BAKERY_ENV: "test",
         },
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
       return {
         code: output.code,
         stdout: new TextDecoder().decode(output.stdout),
@@ -329,11 +326,7 @@ test("pitr-prepare refuses bad input before writing anything", async () => {
     const base = join(dir, "base.tar");
     await Deno.writeTextFile(base, "x");
     const run = async (...a: string[]) => {
-      const o = await new Deno.Command("bash", {
-        args: [script, ...a],
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      const o = await commandOutput("bash", { args: [script, ...a] });
       return { code: o.code, err: new TextDecoder().decode(o.stderr) };
     };
     const full = join(dir, "full");
