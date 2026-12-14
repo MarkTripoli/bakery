@@ -7,6 +7,7 @@ import {
   MoonIcon,
   SunIcon,
   TriangleAlertIcon,
+  UserIcon,
 } from "lucide-react";
 import { LogoMark, useTheme } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
@@ -169,9 +170,10 @@ const ICON = {
 export type AuthNoticeTone = keyof typeof TONE;
 
 export function AuthNotice(
-  { children, tone, ...props }: {
+  { action, children, tone, ...props }: {
     readonly tone: AuthNoticeTone;
     readonly children: ReactNode;
+    readonly action?: ReactNode;
     readonly "data-testid"?: string;
   },
 ) {
@@ -188,7 +190,10 @@ export function AuthNotice(
       {...props}
     >
       <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2.5">
+        <div className="min-w-0">{children}</div>
+        {action}
+      </div>
     </div>
   );
 }
@@ -239,21 +244,36 @@ export function AuthLoadingRows(
   );
 }
 
-export function AuthError(
-  { action, description, headingLevel = 2, title, ...props }: {
-    readonly title: string;
-    readonly description: string;
-    readonly action?: ReactNode;
-    readonly headingLevel?: 1 | 2;
-    readonly "data-testid"?: string;
-  },
+type AuthMessageProps = {
+  readonly title: string;
+  readonly description: string;
+  readonly action?: ReactNode;
+  readonly headingLevel?: 1 | 2;
+  readonly "data-testid"?: string;
+};
+
+export function AuthError(props: AuthMessageProps) {
+  return <AuthMessage {...props} role="alert" slot="auth-error" />;
+}
+
+export function AuthEmpty(props: Omit<AuthMessageProps, "headingLevel">) {
+  return <AuthMessage {...props} slot="auth-empty" />;
+}
+
+function AuthMessage(
+  { action, description, headingLevel = 2, role, slot, title, ...props }:
+    & AuthMessageProps
+    & {
+      readonly role?: "alert";
+      readonly slot: "auth-error" | "auth-empty";
+    },
 ) {
   const Title = headingLevel === 1 ? "h1" : "h2";
   return (
     <section
       className="flex flex-col gap-4 text-center"
-      data-slot="auth-error"
-      role="alert"
+      data-slot={slot}
+      role={role}
       {...props}
     >
       <div className="flex flex-col gap-1.5">
@@ -312,6 +332,19 @@ export function AuthFact(
         <span className="truncate text-sm font-medium">{title}</span>
         <span className="text-xs text-muted-foreground">{caption}</span>
       </div>
+    </div>
+  );
+}
+
+export function AuthIdentity(
+  { email, name }: { readonly name: string; readonly email: string },
+) {
+  return (
+    <div
+      className="rounded-lg border bg-muted/40 p-3 text-left"
+      data-slot="auth-identity"
+    >
+      <AuthFact caption={email} icon={UserIcon} title={name} />
     </div>
   );
 }
@@ -433,7 +466,7 @@ export function AuthLoadMore(
     );
   }
   return (
-    <nav aria-label={`${labels.controls} (loadMore ${state})`}>
+    <nav aria-label={labels.controls}>
       <Button
         className="h-11 w-full"
         data-paged-more={name}

@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
-  AuthHeading,
   IconGlyph,
   Link,
+  PageHeader,
   SettingsContent,
   SettingsSection,
   Stack,
@@ -29,9 +29,11 @@ export const Contract: StoryObj = {
           </Link>
         }
       >
-        <AuthHeading
+        <PageHeader
           description="Review where this account is signed in."
+          flush
           title="Sessions"
+          variant="list"
         />
         <SettingsSection title="Signed-in devices">
           <Text>
@@ -41,27 +43,35 @@ export const Contract: StoryObj = {
         </SettingsSection>
       </SettingsContent>
       <SettingsContent variant="personal">
-        <AuthHeading
+        <PageHeader
           description="Your name, title and photo across Bakery."
+          flush
           title="Profile"
+          variant="list"
         />
       </SettingsContent>
       <SettingsContent variant="preferences">
-        <AuthHeading
+        <PageHeader
           description="Choose how Bakery looks on your devices."
+          flush
           title="Appearance"
+          variant="list"
         />
       </SettingsContent>
       <SettingsContent variant="wide">
-        <AuthHeading
+        <PageHeader
           description="The computers that run your agents."
+          flush
           title="Machines"
+          variant="list"
         />
       </SettingsContent>
       <SettingsContent variant="access">
-        <AuthHeading
+        <PageHeader
           description="What you can do in Platform team."
+          flush
           title="Your access"
+          variant="list"
         />
       </SettingsContent>
     </Stack>

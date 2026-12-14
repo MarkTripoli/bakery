@@ -2,59 +2,108 @@
   "schemaVersion": 1,
   "records": [
     {
-      "kind": "catalog-rule",
-      "identity": "applies:auth-entry:apps/web/src/screens/InvitationScreen.tsx",
-      "baseSha": "bd57ed9cc689e414f9c3a7e634720c3f9574d98d",
-      "rationale": "The screen moved off @bakery/ui onto the shadcn/ui auth frame, so the @bakery/ui auth-entry composition no longer describes it (#1426).",
+      "kind": "catalog-id",
+      "identity": "template.authEntry",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "template.authEntry:contract",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "template.authEntry.contract.paper-auth-entry-light-fine:paper-auth-entry-light-fine",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "template.authEntry.contract.phone-light-coarse:phone-light-coarse",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "template.authEntry.contract.pseudo-locale:pseudo-locale",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "template.authEntry.contract.rtl:rtl",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-context",
+      "identity": "paper-auth-entry-light-fine",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
       "retired": true
     },
     {
       "kind": "catalog-rule",
-      "identity": "applies:auth-entry:apps/web/src/screens/JoinScreen.tsx",
-      "baseSha": "bd57ed9cc689e414f9c3a7e634720c3f9574d98d",
-      "rationale": "The screen moved off @bakery/ui onto the shadcn/ui auth frame, so the @bakery/ui auth-entry composition no longer describes it (#1426).",
+      "identity": "composition:auth-entry",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
       "retired": true
     },
     {
       "kind": "catalog-rule",
-      "identity": "applies:auth-entry:apps/web/src/screens/OrganizationsScreen.tsx",
-      "baseSha": "bd57ed9cc689e414f9c3a7e634720c3f9574d98d",
-      "rationale": "The screen moved off @bakery/ui onto the shadcn/ui auth frame, so the @bakery/ui auth-entry composition no longer describes it (#1426).",
+      "identity": "requires:auth-entry:ui.authHeading",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
       "retired": true
     },
     {
       "kind": "catalog-rule",
-      "identity": "applies:auth-entry:apps/web/src/screens/RecoveryCodeScreen.tsx",
-      "baseSha": "bd57ed9cc689e414f9c3a7e634720c3f9574d98d",
-      "rationale": "The screen moved off @bakery/ui onto the shadcn/ui auth frame, so the @bakery/ui auth-entry composition no longer describes it (#1426).",
+      "identity": "requires:auth-entry:ui.button",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
       "retired": true
     },
     {
       "kind": "catalog-rule",
-      "identity": "applies:auth-entry:apps/web/src/screens/RegisterScreen.tsx",
-      "baseSha": "bd57ed9cc689e414f9c3a7e634720c3f9574d98d",
-      "rationale": "The screen moved off @bakery/ui onto the shadcn/ui auth frame, so the @bakery/ui auth-entry composition no longer describes it (#1426).",
+      "identity": "forbids:auth-entry:template.appShell",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
       "retired": true
     },
     {
       "kind": "catalog-rule",
-      "identity": "applies:auth-entry:apps/web/src/screens/SetupScreen.tsx",
-      "baseSha": "bd57ed9cc689e414f9c3a7e634720c3f9574d98d",
-      "rationale": "The screen moved off @bakery/ui onto the shadcn/ui auth frame, so the @bakery/ui auth-entry composition no longer describes it (#1426).",
+      "identity": "applies:auth-entry:apps/web/src/screens/ReauthScreen.tsx",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthEntry is deleted: every entry screen now renders the shadcn/ui auth frame in apps/web/src/components/auth, so the template, its story cases and its composition rule have nothing left to describe (#1426).",
       "retired": true
     },
     {
-      "kind": "catalog-rule",
-      "identity": "applies:auth-entry:apps/web/src/screens/SignOutScreen.tsx",
-      "baseSha": "bd57ed9cc689e414f9c3a7e634720c3f9574d98d",
-      "rationale": "The screen moved off @bakery/ui onto the shadcn/ui auth frame, so the @bakery/ui auth-entry composition no longer describes it (#1426).",
+      "kind": "catalog-id",
+      "identity": "ui.authHeading",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthHeading is deleted: the entry pages use the auth frame heading and the settings pages use PageHeader, so no application renders it (#1426).",
       "retired": true
     },
     {
-      "kind": "catalog-rule",
-      "identity": "applies:auth-entry:apps/web/src/screens/TwoFactorChallengeScreen.tsx",
-      "baseSha": "bd57ed9cc689e414f9c3a7e634720c3f9574d98d",
-      "rationale": "The screen moved off @bakery/ui onto the shadcn/ui auth frame, so the @bakery/ui auth-entry composition no longer describes it (#1426).",
+      "kind": "required-case",
+      "identity": "ui.authHeading:contract",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthHeading is deleted: the entry pages use the auth frame heading and the settings pages use PageHeader, so no application renders it (#1426).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.authHeading.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "UI.AuthHeading is deleted: the entry pages use the auth frame heading and the settings pages use PageHeader, so no application renders it (#1426).",
       "retired": true
     }
   ]
