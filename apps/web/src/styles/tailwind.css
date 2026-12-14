@@ -37,6 +37,7 @@
 @source "../pages/task-requests/RequestsForYou.tsx";
 @source "../pages/task-waiting/AgentWaiting.tsx";
 @source "../pages/task-tools";
+@source "../pages/task-targets";
 @source "../pages/task-run-dock";
 @source "../pages/task-run-steps";
 @source "../pages/TaskRunSection.tsx";

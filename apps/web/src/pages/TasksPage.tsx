@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createLink, useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
 import * as UI from "@bakery/ui";
+import { LoadFailedState, NothingHereState } from "@/components/states";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   approvalsQueryOptions,
@@ -430,18 +431,13 @@ function Detail(
         ? <NoAccess page={t("tasks.queue.title")} />
         : missing
         ? (
-          <UI.EmptyState
+          <NothingHereState
             title={t("tasks.detail.unavailable.title")}
             description={t("tasks.detail.unavailable.body")}
-            action={
-              <UI.Button
-                variant="secondary"
-                onClick={() => void navigate(leaveDeadEnd({ to: "/tasks" }))}
-              >
-                {t("tasks.detail.unavailable.back")}
-              </UI.Button>
-            }
-            variant="firstUse"
+            action={{
+              label: t("tasks.detail.unavailable.back"),
+              onClick: () => void navigate(leaveDeadEnd({ to: "/tasks" })),
+            }}
           />
         )
         : !online
@@ -685,20 +681,15 @@ function TaskListPage(
     </UI.InlineNotice>
   );
   const failure = (
-    <UI.ErrorState
+    <LoadFailedState
       scene="server-error"
       title={t("tasks.error.title")}
       description={t("tasks.error.description")}
-      action={
-        <UI.Button
-          variant="secondary"
-          disabled={list.retrying}
-          aria-busy={list.retrying || undefined}
-          onClick={list.retry}
-        >
-          {t(list.retrying ? "tasks.live.retrying" : "tasks.live.retry")}
-        </UI.Button>
-      }
+      action={{
+        label: t(list.retrying ? "tasks.live.retrying" : "tasks.live.retry"),
+        onClick: list.retry,
+        busy: list.retrying,
+      }}
     />
   );
   const noneText = list.term
@@ -884,19 +875,16 @@ function TaskArtifacts(
         )
         : failed
         ? forbidden ? <OutputsNoAccess /> : (
-          <UI.ErrorState
+          <LoadFailedState
+            size="panel"
             title={t("tasks.live.artifactsError")}
-            action={
-              <UI.Button
-                variant="secondary"
-                onClick={() => {
-                  if (query.isError) void query.refetch();
-                  attached.retry();
-                }}
-              >
-                {t("tasks.live.retry")}
-              </UI.Button>
-            }
+            action={{
+              label: t("tasks.live.retry"),
+              onClick: () => {
+                if (query.isError) void query.refetch();
+                attached.retry();
+              },
+            }}
           />
         )
         : (

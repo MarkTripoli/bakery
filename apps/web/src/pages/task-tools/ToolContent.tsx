@@ -1,6 +1,13 @@
 import * as UI from "@bakery/ui";
+import { CodeIcon, FileIcon } from "lucide-react";
+import {
+  LoadFailedState,
+  LoadingRows,
+  NothingHereState,
+} from "@/components/states";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { TASK_TOOL_GLYPH, type TaskTool } from "./tools.ts";
+import type { TaskTool } from "./tools.ts";
 import { downloadPatch, type TaskPatch } from "./useTaskPatch.ts";
 import { usePatchReview } from "../file-viewer/use-patch-review.ts";
 
@@ -17,10 +24,10 @@ export function ToolContent(
   const { translate: t } = useI18n();
   if (tool !== "changes") {
     return (
-      <UI.EmptyState
-        layout="centered"
+      <NothingHereState
+        size="panel"
         data-ui-region={`tool-${tool}-empty`}
-        icon={<UI.IconGlyph name={TASK_TOOL_GLYPH[tool]} size="large" />}
+        icon={<FileIcon aria-hidden="true" />}
         title={t(`tasks.tools.${tool}.empty.title`)}
         description={t(`tasks.tools.${tool}.empty.body`)}
       />
@@ -38,39 +45,29 @@ function ChangesContent(
   const review = usePatchReview();
   if (patch.state === "loading") {
     return (
-      <UI.Stack
-        gap="compact"
-        aria-busy="true"
-        role="status"
-        aria-label={t("tasks.tools.changes.loading")}
+      <LoadingRows
+        label={t("tasks.tools.changes.loading")}
         data-ui-region="tool-changes-loading"
-      >
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      />
     );
   }
   if (patch.state === "error") {
     return (
-      <UI.ErrorState
+      <LoadFailedState
+        size="panel"
         data-ui-region="tool-changes-error"
         title={t("tasks.tools.changes.error.title")}
         description={t("tasks.tools.changes.error.body")}
-        action={
-          <UI.Button variant="outline" onClick={patch.retry}>
-            {t("tasks.tools.retry")}
-          </UI.Button>
-        }
+        action={{ label: t("tasks.tools.retry"), onClick: patch.retry }}
       />
     );
   }
   if (patch.state === "empty") {
     return (
-      <UI.EmptyState
-        layout="centered"
+      <NothingHereState
+        size="panel"
         data-ui-region="tool-changes-empty"
-        icon={<UI.IconGlyph name="code" size="large" />}
+        icon={<CodeIcon aria-hidden="true" />}
         title={t("tasks.tools.changes.empty.title")}
         description={t("tasks.tools.changes.empty.body")}
       />
@@ -93,30 +90,41 @@ function ChangesContent(
         size="fill"
         toolbar={running && patch.checkpoint
           ? (
-            <UI.StatusDot
-              tone="information"
-              size="small"
+            <span
               role="status"
+              data-slot="live-mark"
               data-ui-region="tool-changes-live"
+              className="inline-flex items-center gap-1.5 font-sans text-xs text-muted-foreground"
             >
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-sky-500"
+              />
               {t("tasks.tools.changes.live")}
-            </UI.StatusDot>
+            </span>
           )
           : undefined}
       />
     );
   }
   return (
-    <UI.Stack gap="compact" data-ui-region="tool-changes-saved">
-      <UI.Heading level="section">
-        {t("tasks.tools.changes.saved.title")}
-      </UI.Heading>
-      <UI.Text>{t("tasks.tools.changes.saved.body")}</UI.Text>
-      <UI.Inline>
-        <UI.Button variant="outline" onClick={() => downloadPatch(patch)}>
-          {t("tasks.menu.downloadPatch")}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Stack>
+    <div
+      data-slot="changes-saved"
+      data-ui-region="tool-changes-saved"
+      className="flex flex-col items-start gap-2 font-sans text-sm text-foreground"
+    >
+      <h2 className="font-medium">{t("tasks.tools.changes.saved.title")}</h2>
+      <p className="text-muted-foreground">
+        {t("tasks.tools.changes.saved.body")}
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        className="pointer-coarse:h-11"
+        onClick={() => downloadPatch(patch)}
+      >
+        {t("tasks.menu.downloadPatch")}
+      </Button>
+    </div>
   );
 }
