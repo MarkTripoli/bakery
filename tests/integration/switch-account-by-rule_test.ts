@@ -248,3 +248,28 @@ test("account switching: a rule on another pipeline leaves the task in place and
     assertEquals(recorded[0]!.decision.appliedRule, null);
     assertEquals(recorded[0]!.route_continuation_id, null);
   }));
+
+test("account switching: a switch rule with no eligible target is refused, the job fails and billing stays put", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await seedAttempt(fixture, "bug");
+    await seedRoute(fixture, PIN.billingAccountId);
+    const rule = switchRule("bug");
+    await saveRules(fixture, [rule]);
+
+    await failOnQuota(fixture, seeded);
+
+    const job = await jobState(fixture, seeded.assignment.jobId);
+    assertEquals(job.status, "failed");
+    assertEquals(job.billing.billingAccountId, PIN.billingAccountId);
+    const recorded = await decisions(fixture, seeded.assignment.jobId);
+    assertEquals(recorded.length, 1);
+    assertEquals(recorded[0]!.decision.appliedRule?.id, rule.id);
+    assertEquals(recorded[0]!.target_route_id, null);
+    assertEquals(recorded[0]!.route_continuation_id, null);
+    assertEquals(recorded[0]!.refused_reason, "no_allowed_account");
+    const continuations = await fixture.pgDatabase.query(
+      "select id from bakery.route_continuations where job_id = $1",
+      [seeded.assignment.jobId],
+    );
+    assertEquals(continuations.rows.length, 0);
+  }));

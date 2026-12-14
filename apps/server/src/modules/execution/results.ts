@@ -582,10 +582,6 @@ export async function resultRoute(
             resultInput.fence,
           );
         }
-        // What the attempt proves about its provider route: exhausted quota or
-        // an invalid credential, or (completed) that inference really ran.
-        // Through the one incident writer, deduped on the attempt id, in this
-        // transaction so a rolled-back result leaves no route evidence.
         const routeEvidence = await recordAttemptRouteEvidence(transaction, {
           organizationId: attempt.organization_id,
           jobId: attempt.job_id,
