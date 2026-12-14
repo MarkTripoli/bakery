@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { BotIcon } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +21,7 @@ export function TranscriptMessage(
       <article
         data-message-id={id}
         data-variant="system"
-        className="flex scroll-mt-6 items-baseline justify-center gap-2 px-6 text-center text-xs leading-relaxed text-muted-foreground"
+        className="flex scroll-mt-6 items-baseline gap-2 px-1 text-xs leading-relaxed text-muted-foreground"
       >
         <span className="font-medium">{author}</span>
         <span className="min-w-0 break-words whitespace-pre-wrap">
@@ -41,20 +40,33 @@ export function TranscriptMessage(
         data-variant="person"
         data-mine={mine || undefined}
         className={cn(
-          "flex scroll-mt-6 flex-col gap-1",
+          "group/message flex scroll-mt-6 flex-col gap-1",
           mine ? "items-end" : "items-start",
         )}
       >
-        <header className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground/80">{author}</span>
+        <header
+          className={cn(
+            "flex items-center gap-2 px-1 text-xs text-muted-foreground",
+            mine && "sr-only",
+          )}
+        >
+          {mine
+            ? null
+            : (
+              <Avatar size="sm" aria-hidden="true" className="size-5">
+                <AvatarFallback className="text-[10px] text-foreground">
+                  {author.trim().charAt(0).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+            )}
+          <span className="font-medium">{author}</span>
           <time dateTime={dateTime} className="tabular-nums">{time}</time>
         </header>
         <div
+          title={mine ? time : undefined}
           className={cn(
-            "max-w-[85%] rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed break-words whitespace-pre-wrap",
-            mine
-              ? "rounded-br-md bg-primary/[0.07] dark:bg-primary/15"
-              : "rounded-bl-md bg-muted",
+            "max-w-[80%] rounded-2xl px-4 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap",
+            mine ? "bg-muted" : "border border-border/60 bg-background",
           )}
         >
           {children}
@@ -66,18 +78,16 @@ export function TranscriptMessage(
     <article
       data-message-id={id}
       data-variant="agent"
-      className="flex scroll-mt-6 flex-col gap-2"
+      className="flex scroll-mt-6 flex-col gap-1 px-1"
     >
-      <header className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Avatar size="sm" aria-hidden="true" className="size-5 rounded-md">
-          <AvatarFallback className="rounded-md bg-foreground text-background">
-            <BotIcon className="size-3.5" />
-          </AvatarFallback>
-        </Avatar>
-        <span className="font-medium text-foreground">{author}</span>
-        <time dateTime={dateTime} className="tabular-nums">{time}</time>
+      <header className="sr-only">
+        <span>{author}</span>
+        <time dateTime={dateTime}>{time}</time>
       </header>
-      <div className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+      <div
+        title={time}
+        className="text-sm leading-relaxed break-words whitespace-pre-wrap"
+      >
         {children}
       </div>
     </article>

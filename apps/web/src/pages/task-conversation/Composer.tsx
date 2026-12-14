@@ -3,6 +3,7 @@ import { ArrowUpIcon, LoaderCircleIcon, RotateCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { MentionField } from "../../mentions/useMentionField.tsx";
@@ -50,6 +51,7 @@ export function Composer(
     phase !== "forbidden" && !mentionField.refused && !mentionField.blocked;
   const failedOffer = phase === "error" ? mentionField.failed : null;
   const reasonId = `${id}-reason`;
+  const labelled = failedOffer !== null || mentionField.sendLabel !== null;
   const notice = phase === "unknown"
     ? {
       tone: "warning" as const,
@@ -101,7 +103,7 @@ export function Composer(
         {notice && <Notice role="none" tone={notice.tone}>{notice.text}
         </Notice>}
       </div>
-      <div className="relative rounded-2xl border bg-card shadow-xs transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
+      <div className="relative rounded-3xl border bg-card shadow-sm transition-shadow focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
         {mentionField.picker
           ? (
             <div className="absolute inset-x-0 bottom-full z-50 mb-1">
@@ -123,7 +125,7 @@ export function Composer(
           readOnly={locked}
           aria-invalid={tooLong || undefined}
           aria-describedby={tooLong ? `${id}-error` : `${id}-draft`}
-          className="max-h-60 min-h-14 resize-none rounded-2xl border-0 bg-transparent px-4 pt-3 text-[15px] shadow-none focus-visible:ring-0 dark:bg-transparent"
+          className="max-h-60 min-h-12 resize-none rounded-3xl border-0 bg-transparent px-4 pt-3.5 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
           onKeyDown={(event) => {
             mentionField.fieldProps.onKeyDown(event);
             if (event.defaultPrevented) return;
@@ -143,14 +145,13 @@ export function Composer(
             </div>
           )
           : null}
-        <div className="flex flex-wrap items-center gap-2 px-2 pt-1 pb-2">
+        <div className="flex flex-wrap items-center gap-2 px-2.5 pt-1 pb-2.5">
           <ToggleGroup
             type="single"
             size="sm"
-            spacing={0}
-            variant="outline"
+            spacing={1}
             aria-label={t("tasks.conversation.intent.label")}
-            className="*:pointer-coarse:h-11"
+            className="*:rounded-full *:px-3 *:text-xs *:text-muted-foreground *:data-[state=on]:bg-muted *:data-[state=on]:text-foreground *:pointer-coarse:h-11"
             value={intent}
             onValueChange={(value) => {
               if (value === "ask" || value === "discuss") onIntent(value);
@@ -177,7 +178,7 @@ export function Composer(
               <Button
                 type="button"
                 size="sm"
-                className="pointer-coarse:h-11 pointer-coarse:px-4"
+                className="rounded-full px-4 pointer-coarse:h-11"
                 onClick={onRetry}
                 disabled={offline}
               >
@@ -188,8 +189,13 @@ export function Composer(
             : (
               <Button
                 type="submit"
-                size="sm"
-                className="pointer-coarse:h-11 pointer-coarse:px-4"
+                size={labelled ? "sm" : "icon"}
+                className={cn(
+                  "rounded-full",
+                  labelled
+                    ? "px-4 pointer-coarse:h-11"
+                    : "size-9 pointer-coarse:size-11",
+                )}
                 aria-describedby={mentionField.sendReason !== null
                   ? reasonId
                   : undefined}
@@ -204,14 +210,16 @@ export function Composer(
                     />
                   )
                   : <ArrowUpIcon aria-hidden="true" />}
-                {phase === "sending"
-                  ? mentionField.sendLabel !== null
-                    ? t("mentions.offer.sending")
-                    : t("tasks.conversation.composer.sending")
-                  : failedOffer !== null
-                  ? t("mentions.failed.retry")
-                  : mentionField.sendLabel ??
-                    t("tasks.conversation.composer.send")}
+                <span className={labelled ? undefined : "sr-only"}>
+                  {phase === "sending"
+                    ? mentionField.sendLabel !== null
+                      ? t("mentions.offer.sending")
+                      : t("tasks.conversation.composer.sending")
+                    : failedOffer !== null
+                    ? t("mentions.failed.retry")
+                    : mentionField.sendLabel ??
+                      t("tasks.conversation.composer.send")}
+                </span>
               </Button>
             )}
         </div>

@@ -1493,7 +1493,7 @@ test("a draft with no brief offers to write one", async ({ page }) => {
   await expect(brief(page).getByLabel("Brief")).toHaveValue("");
 });
 
-test("a plan that a running run opened stays open when the run ends", async ({ page }) => {
+test("a running run leaves the plan closed, and a plan the reader opened stays open when the run ends", async ({ page }) => {
   await openRun(page, "running", { revisions: world().revisions });
   await page.route(
     (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
@@ -1515,6 +1515,8 @@ test("a plan that a running run opened stays open when the run ends", async ({ p
   ) await page.route(empty, (route) => route.fulfill({ json: page_([]) }));
   await page.reload();
   await expect(conversation(page)).toBeVisible();
+  await expect(planCard(page)).toHaveJSProperty("open", false);
+  await planCard(page).locator("summary").click();
   await expect(planCard(page)).toHaveJSProperty("open", true);
   await page.route(
     `**/v1/runs/${runId}`,
@@ -3285,6 +3287,7 @@ test(
     await controls[0].scrollIntoViewIfNeeded();
     await windowStill(page, "plan-zoom-200-decisions");
     // Axe at 200% zoom in System dark finds nothing the 100% light case lacks.
+    await page.mouse.move(0, 0);
     const zoomAxe = (await new AxeBuilder({ page }).analyze()).violations
       .map((v) => v.id);
     expect(zoomAxe.filter((id) => !lightAxe.includes(id))).toEqual([]);
@@ -4304,6 +4307,67 @@ test(
 );
 
 test(
+  "still: a new task before anything is said",
+  async ({ page }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const phone = testInfo.project.name === "mobile";
+    await page.setViewportSize(
+      phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await open(
+      page,
+      world({ messages: [], revisions: [], approvals: [], questions: [] }),
+    );
+    await expect(page.getByRole("textbox", { name: "Message this task" }))
+      .toBeVisible();
+    await page.waitForTimeout(600);
+    await shootWindow(page, "rework-empty", phone ? "phone" : "desktop");
+  },
+);
+
+test(
+  "recording: a message, the plan and the changes without leaving the task",
+  async ({ browser }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const size = { width: 1440, height: 900 };
+    const context = await browser.newContext({
+      baseURL: testInfo.project.use.baseURL,
+      storageState: testInfo.project.use.storageState,
+      viewport: size,
+      recordVideo: { dir: `${process.env.BAKERY_STILLS_DIR}/recording`, size },
+    });
+    const page = await context.newPage();
+    await mockAuthenticatedSession(page);
+    await openRun(page, "running", { revisions: world().revisions });
+    await quietRun(page);
+    await page.reload();
+    const box = page.getByRole("textbox", { name: "Message this task" });
+    await expect(box).toBeVisible();
+    await page.waitForTimeout(1200);
+    await box.pressSequentially("Keep the retry to three attempts.", {
+      delay: 35,
+    });
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(box).toHaveValue("");
+    await page.waitForTimeout(1200);
+    await planCard(page).locator("summary").click();
+    await expect(planCard(page)).toHaveJSProperty("open", true);
+    await page.waitForTimeout(1500);
+    await planCard(page).locator("summary").click();
+    await page.getByRole("button", { name: "Changes", exact: true }).click();
+    await expect(page.locator('[data-ui-region="tool-panel"]')).toBeVisible();
+    await page.waitForTimeout(2000);
+    await page.getByRole("tab", { name: "Chat" }).click();
+    await page.waitForTimeout(1200);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "More task actions" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.waitForTimeout(1500);
+    await context.close();
+  },
+);
+
+test(
   "still: the task page when it needs an answer",
   async ({ page }, testInfo) => {
     test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
@@ -4385,12 +4449,12 @@ test("still: the Current run line with Details open", async ({ page }) => {
   await still(page, "task-page-run-details");
 });
 
-test("still: the artifact panel with Details open and a patch preview", async ({ page }) => {
+test("still: a patch open in the tool panel", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await openRun(page, "completed");
-  await expect(page.getByText("+new").first()).toBeVisible();
-  await page.getByText("Details", { exact: true }).last().click();
-  await expect(page.getByTestId("artifact-id-row")).toBeVisible();
+  await page.getByRole("link", { name: /Open artifact/ }).first().click();
+  const panel = page.locator('[data-ui-region="tool-panel"]');
+  await expect(panel.getByText("new").first()).toBeVisible();
   await still(page, "task-page-artifact-details");
 });
 

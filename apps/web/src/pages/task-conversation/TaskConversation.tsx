@@ -725,7 +725,7 @@ export function TaskConversation(
   const coordinationOpen = coordinationFor === task.id;
   const setCoordinationOpen = (open: boolean) =>
     setCoordinationFor(open ? task.id : null);
-  const planAutoOpen = planKey > 0 || runActive || planOpen ||
+  const planAutoOpen = planKey > 0 || planOpen ||
     planNeedsAttention || taskRun?.planSignoff === "needed";
   const [planLatched, setPlanLatched] = useState(false);
   useEffect(() => {
@@ -918,9 +918,9 @@ export function TaskConversation(
         ? (
           <details
             data-ui-region="chat-plan"
-            className="group/chat-plan rounded-xl border bg-background text-foreground"
+            className="group/chat-plan rounded-xl border border-transparent text-foreground open:border-border/60 open:bg-card/60"
           >
-            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium outline-none select-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-lg px-1 text-sm text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11 [details[open]>&]:px-3 [details[open]>&]:py-2 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1 truncate">
                 {`${t("tasks.conversation.workflowPlan.chatLabel")} · ${
                   t(`tasks.conversation.plan.status.${revision.status}`)
@@ -931,7 +931,7 @@ export function TaskConversation(
                 className="size-4 text-muted-foreground transition-transform group-open/chat-plan:rotate-180"
               />
             </summary>
-            <div className="flex flex-col gap-4 border-t px-4 pt-3 pb-4">
+            <div className="flex flex-col gap-4 border-t border-border/60 px-4 pt-3 pb-4">
               {plan?.body}
               {plan?.footer && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -1338,22 +1338,29 @@ export function TaskConversation(
             }
           >
             <h2 className="sr-only">{t("tasks.conversation.heading")}</h2>
+            <div
+              data-slot="task-brief"
+              className="flex justify-end empty:hidden has-[form]:justify-stretch"
+            >
+              <div className="max-w-[80%] min-w-0 rounded-2xl bg-muted px-4 py-2 text-sm leading-relaxed empty:hidden has-[form]:max-w-full has-[form]:flex-1 has-[form]:bg-transparent has-[form]:p-0">
+                <TaskBrief
+                  key={task.id}
+                  editable={canWrite && task.status === "draft"}
+                  online={online}
+                  canMoveToMessage={sendPhase !== "sending" &&
+                    sendPhase !== "unknown"}
+                  onMoveToMessage={moveToMessage}
+                  onSaved={refresh}
+                  task={task}
+                />
+              </div>
+            </div>
             <RequestsForYou
               currentRunId={task.currentRunId}
               online={online}
               onReviewStep={() => onReviewStep?.()}
               onShowQuestion={showQuestion}
               taskId={task.id}
-            />
-            <TaskBrief
-              key={task.id}
-              editable={canWrite && task.status === "draft"}
-              online={online}
-              canMoveToMessage={sendPhase !== "sending" &&
-                sendPhase !== "unknown"}
-              onMoveToMessage={moveToMessage}
-              onSaved={refresh}
-              task={task}
             />
             {content && !planHasContent ? null : (
               <details
@@ -1362,14 +1369,14 @@ export function TaskConversation(
                 data-state={planShownOpen ? "open" : "closed"}
                 open={planShownOpen}
                 onToggle={(event) => setPlanToggle(event.currentTarget.open)}
-                className="group/plan rounded-xl border bg-background text-foreground"
+                className="group/plan rounded-xl border border-transparent text-foreground open:border-border/60 open:bg-card/60"
               >
-                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium outline-none select-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-lg px-1 text-sm text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11 [details[open]>&]:px-3 [details[open]>&]:py-2 [&::-webkit-details-marker]:hidden">
                   <ListChecksIcon
                     aria-hidden="true"
                     className="size-4 text-muted-foreground"
                   />
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="min-w-0 truncate">
                     {revision && planDocument === null
                       ? t("tasks.conversation.plan.revision", {
                         revision: String(revision.revision),
@@ -1381,7 +1388,7 @@ export function TaskConversation(
                     className="size-4 text-muted-foreground transition-transform group-open/plan:rotate-180"
                   />
                 </summary>
-                <div className="flex flex-col gap-4 border-t px-4 pt-3 pb-4">
+                <div className="flex flex-col gap-4 border-t border-border/60 px-4 pt-3 pb-4">
                   {planDocument !== null && task.currentRunId !== null && (
                     <WorkflowPlan
                       taskId={task.id}
@@ -1412,7 +1419,6 @@ export function TaskConversation(
               </details>
             )}
             {renderStepReview?.()}
-            <TaskChanges patch={patch} onReview={reviewChanges} />
             {taskContent === undefined ? null : (
               <div
                 data-ui-region="task-content"
@@ -1422,7 +1428,13 @@ export function TaskConversation(
               </div>
             )}
             {transcriptBody}
-            {extras}
+            <div
+              data-slot="task-run"
+              className="flex flex-col gap-5 empty:hidden"
+            >
+              {extras}
+            </div>
+            <TaskChanges patch={patch} onReview={reviewChanges} />
           </TaskFrame>
         </OpenArtifactInPanel.Provider>
       </NowLineProvider>

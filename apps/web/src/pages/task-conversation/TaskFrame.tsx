@@ -58,7 +58,7 @@ export function TaskFrame(
   const heading = (
     <h1
       className={cn(
-        "min-w-0 text-[15px] leading-6 font-semibold tracking-tight text-foreground",
+        "min-w-0 text-sm leading-6 font-medium text-foreground",
         phone ? "break-words" : "truncate",
       )}
     >
@@ -76,7 +76,7 @@ export function TaskFrame(
     >
       <header
         className={cn(
-          "flex min-h-14 shrink-0 gap-2 border-b px-3 md:px-6",
+          "flex min-h-13 shrink-0 gap-2 border-b border-border/60 px-3 md:px-5",
           phone ? "items-start py-1.5" : "items-center",
         )}
       >
@@ -92,7 +92,7 @@ export function TaskFrame(
           {home
             ? (
               <Breadcrumb aria-label={trailLabel} className="min-w-0">
-                <BreadcrumbList className="flex-nowrap text-[15px]">
+                <BreadcrumbList className="flex-nowrap text-sm">
                   <BreadcrumbItem className="shrink-0">
                     <BreadcrumbLink asChild>{home}</BreadcrumbLink>
                   </BreadcrumbItem>
@@ -113,14 +113,14 @@ export function TaskFrame(
         data-slot="task-transcript"
         tabIndex={0}
       >
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-5 pb-10 md:px-8">
+        <div className="mx-auto flex w-full max-w-[46rem] flex-col gap-5 px-4 pt-6 pb-10 md:px-6">
           {context}
           {notices}
           {children}
         </div>
       </div>
       <div className="shrink-0 bg-background">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pt-2 pb-4 md:px-8">
+        <div className="mx-auto flex w-full max-w-[46rem] flex-col gap-2 px-4 pt-2 pb-4 md:px-6">
           {composer}
         </div>
       </div>

@@ -5596,14 +5596,18 @@ test("Simulator follows a refused start to the state the server now reports", as
       reason: "simulator_other_task",
     },
   });
+  const start = panel.getByRole("button", {
+    name: "Start the Android emulator",
+  });
+  await expect(start).toBeEnabled();
+  const pressed = start.click();
   setCurrent(
     simulatorOverview({
       availability: "other_task",
       busyTaskId: SIMULATOR_OTHER_TASK_ID,
     }),
   );
-  await panel.getByRole("button", { name: "Start the Android emulator" })
-    .click();
+  await pressed;
   await expect(panel).toContainText("Another task is using the emulator", {
     timeout: 20_000,
   });

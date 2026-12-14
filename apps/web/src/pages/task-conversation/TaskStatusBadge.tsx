@@ -4,21 +4,19 @@ import { cn } from "@/lib/utils";
 import type { TaskStatusTone, TaskStatusWord } from "./task-status.ts";
 
 const TONE: Readonly<Record<TaskStatusTone, string>> = {
-  active: "bg-sky-500/10 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300",
-  attention:
-    "bg-amber-500/15 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200",
-  done:
-    "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300",
-  failed: "bg-destructive/10 text-destructive dark:bg-destructive/20",
-  quiet: "bg-muted text-foreground/75",
+  active: "text-muted-foreground",
+  attention: "text-amber-800 dark:text-amber-200",
+  done: "text-muted-foreground",
+  failed: "text-destructive",
+  quiet: "text-muted-foreground",
 };
 
 const LINK_HOVER: Readonly<Record<TaskStatusTone, string>> = {
-  active: "[a]:hover:bg-sky-500/20 dark:[a]:hover:bg-sky-400/25",
-  attention: "[a]:hover:bg-amber-500/25 dark:[a]:hover:bg-amber-400/25",
-  done: "[a]:hover:bg-emerald-500/20 dark:[a]:hover:bg-emerald-400/25",
-  failed: "[a]:hover:bg-destructive/20 dark:[a]:hover:bg-destructive/30",
-  quiet: "[a]:hover:bg-muted/80",
+  active: "[a]:hover:bg-muted",
+  attention: "[a]:hover:bg-amber-500/15",
+  done: "[a]:hover:bg-muted",
+  failed: "[a]:hover:bg-destructive/10",
+  quiet: "[a]:hover:bg-muted",
 };
 
 const DOT: Readonly<Record<TaskStatusTone, string>> = {
@@ -48,7 +46,7 @@ export function TaskStatusBadge(
     </>
   );
   const shape = cn(
-    "h-auto min-h-6 max-w-full gap-1.5 rounded-2xl px-2.5 py-0.5 text-left whitespace-normal",
+    "h-auto min-h-6 max-w-full gap-1.5 rounded-md bg-transparent px-1.5 py-0.5 text-left text-xs font-normal whitespace-normal",
     TONE[tone],
   );
   if (href === undefined) {
