@@ -985,7 +985,7 @@ nodeTest(
 );
 
 function permittedToRead(paths: readonly string[]): string[] {
-  return ["--permission", ...paths.map((path) => `--allow-fs-read=${path}`)];
+  return ["--permission", "--allow-worker", ...paths.map((path) => `--allow-fs-read=${path}`)];
 }
 
 async function runChild(
