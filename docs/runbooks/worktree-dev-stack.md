@@ -136,17 +136,34 @@ server fail to start.
 
 ## The full compose stack
 
-For the worker, Inngest and Redis as well (recovery and end-to-end proofs), use
-the compose file under a project name you own and remove it with its volumes:
+For the worker, Inngest and Redis as well (recovery and end-to-end proofs), start
+the compose stack with one command from the worktree root:
 
 ```bash
-docker compose --project-name bakery-<topic>-<hash> -f infra/compose.yaml up -d --wait postgres redis inngest server dispatcher worker
-docker compose --project-name bakery-<topic>-<hash> -f infra/compose.yaml down -v
+scripts/dev-stack.sh up                       # postgres, redis, inngest, server
+scripts/dev-stack.sh up dispatcher worker     # the same plus any services named
+set -a; . "$(scripts/dev-stack.sh env)"; set +a
+WEB_AUTH_SEED_PASSWORD=Browser-Admin-Passw0rd-1 node --import ./scripts/node-test/register.mjs \
+  tests/helpers/web-auth-seed.ts browser-admin@example.test
+BAKERY_REAL_API=1 pnpm --dir apps/web exec playwright test tests/shell.spec.ts \
+  -g "/settings/security renders one h1" --project=desktop --reporter=line --workers=2
+scripts/dev-stack.sh down
 ```
 
-On a host whose user is not uid 1000, set `BAKERY_SERVER_UID` and
-`BAKERY_SERVER_GID` to `id -u` and `id -g` so the server can read the files
-it mounts, such as a `0600` secrets key.
+`up` names the compose project after the worktree (`bakery-dev-<folder>`, or
+`BAKERY_STACK_PROJECT`), picks free ports for Postgres, Inngest, the API and the
+web server, writes them with a fresh `BETTER_AUTH_SECRET` and both database URLs
+to an env file, runs the server as `id -u`:`id -g`, adds the AppArmor overlay
+when the host needs it (next section), and waits until `/health/ready` answers
+200. On a failure it prints the migrate and server logs. `down` removes the
+containers, the volumes and the env file. The same commands work through
+`bin/desktop-run cmd` and `bin/agx32-run cmd`.
+
+Every container that mounts the worktree must be able to read it, so the
+worktree and its parents need at least `0755`: `migrate` runs as uid 1000, and a
+`0700` folder owned by another uid fails with "Cannot find module". With
+compose directly, set `BAKERY_SERVER_UID` and `BAKERY_SERVER_GID` to `id -u`
+and `id -g` on a host whose user is not uid 1000.
 
 If the default Docker socket is denied, look for a rootless engine in the user
 session (`systemctl --user cat <engine>.service`) and set `DOCKER_HOST`; see
@@ -167,4 +184,6 @@ docker compose --project-name <project> -f infra/compose.yaml -f infra/compose.a
 
 The profile allows user namespaces and the mounts the boundary makes, for the
 server container only. Docker refuses to start the container if the profile is
-not loaded.
+not loaded. `scripts/dev-stack.sh up` checks for the profile before it builds
+anything and stops with `STACK_APPARMOR_PROFILE_MISSING` and the two `sudo`
+lines above; loading it is the one step per host that needs root.
