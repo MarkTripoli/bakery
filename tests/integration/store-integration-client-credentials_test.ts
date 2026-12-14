@@ -43,6 +43,7 @@ async function keyFile(): Promise<{ file: string; keyId: string }> {
   const file = join(tmpdir(), `bakery-test-key-${crypto.randomUUID()}`);
   await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
     flag: "wx",
+    mode: 0o600,
   });
   return { file, keyId: "test-key-1" };
 }
