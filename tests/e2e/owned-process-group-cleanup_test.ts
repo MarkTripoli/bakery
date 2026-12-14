@@ -123,7 +123,6 @@ test("owned systemd status publication never exposes staged content", async () =
           MARKER_PATH: markerPath,
           RELEASE_PATH: releasePath,
         },
-        stderr: "ignore",
       },
     );
 
