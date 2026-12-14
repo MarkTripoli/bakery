@@ -4577,7 +4577,7 @@ test(
   "recording: a step opens and the tool panel slides in",
   async ({ browser }, testInfo) => {
     test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
-    test.setTimeout(120_000);
+    test.setTimeout(laneBudgetMs(120_000));
     const phone = testInfo.project.name === "mobile";
     const size = phone
       ? { width: 390, height: 844 }
