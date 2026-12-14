@@ -36,7 +36,6 @@ const REVISION: VerifyBackendRevision = {
   gitSha: "a".repeat(40),
   dirty: false,
   pnpmLockSha256: "b".repeat(64),
-  denoLockSha256: "c".repeat(64),
   images: ["postgres:18-alpine@sha256:" + "d".repeat(64)],
   migrations: { count: 3, checksum: "e".repeat(64) },
 };
@@ -236,7 +235,6 @@ test("revision facts come from this checkout", async () => {
     ]
       .map((byte) => byte.toString(16).padStart(2, "0")).join("");
   assertEquals(revision.pnpmLockSha256, await sha("pnpm-lock.yaml"));
-  assertEquals(revision.denoLockSha256, null);
   const compose = await readFile(root + "/infra/compose.yaml", "utf8");
   assertEquals(revision.images, composeImages(compose));
   assert(revision.images.length > 0);
