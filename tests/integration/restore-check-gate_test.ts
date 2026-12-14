@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { commandOutput } from "../helpers/command-output.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
@@ -104,7 +105,7 @@ async function withCheck(
         TMPDIR: dir,
       };
       if (env !== null) variables.BAKERY_ENV = env;
-      const output = await new Deno.Command("bash", {
+      const output = await commandOutput("bash", {
         args: [
           join(REPO, "scripts/deploy/restore-check.sh"),
           set,
@@ -113,9 +114,7 @@ async function withCheck(
         ],
         clearEnv: true,
         env: variables,
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
       return {
         code: output.code,
         stderr: new TextDecoder().decode(output.stderr),

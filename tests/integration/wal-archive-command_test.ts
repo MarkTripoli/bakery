@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { spawn } from "node:child_process";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { listSpool } from "../../scripts/deploy/backup-runner/wal.ts";
@@ -55,16 +56,16 @@ test("the shipped archive_command never shows a half-copied segment to the runne
       .replaceAll("/wal-spool", spool)
       .replaceAll("%p", source)
       .replaceAll("%f", SEGMENT);
-    const child = new Deno.Command("sh", {
-      args: ["-c", command],
+    const child = spawn("sh", ["-c", command], {
       env: { PATH: `${bin}:/usr/bin:/bin` },
-      stdout: "null",
-      stderr: "piped",
-    }).spawn();
+      stdio: ["ignore", "ignore", "pipe"],
+    });
     let running = true;
-    const status = child.status.then((s) => {
-      running = false;
-      return s;
+    const status = new Promise<{ code: number | null }>((resolve) => {
+      child.on("close", (code) => {
+        running = false;
+        resolve({ code });
+      });
     });
     let sawPartial = false;
     let polls = 0;
