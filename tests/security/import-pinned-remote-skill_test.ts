@@ -32,7 +32,9 @@ import {
   type UstarFixtureEntry,
 } from "../fixtures/remote-skill-source.ts";
 import { serveRefusingGit } from "../helpers/git-refusing-server.ts";
-import { SERVER_GIT_LAUNCHER } from "../../apps/server/src/platform/server-exec.ts";
+import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 import { makeTempDir } from "../helpers/temp.ts";
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
@@ -145,23 +147,15 @@ test("a git fetch that times out leaves no git process behind, under the server'
   );
   const url = `http://127.0.0.1:${server.port}/hung-${crypto.randomUUID()}.git`;
   try {
-    const child = await new Deno.Command(Deno.execPath(), {
+    const child = await commandOutput(process.execPath, {
       args: [
-        "run",
-        `--allow-run=${SERVER_GIT_LAUNCHER}`,
-        "--allow-net",
-        "--allow-read",
-        "--allow-env",
-        "--allow-sys",
-        "--allow-write",
+        ...nodeScriptArgs(),
         new URL("../helpers/git-timeout-restricted.child.ts", import.meta.url)
           .pathname,
         url,
       ],
-      stdout: "piped",
-      stderr: "piped",
-      signal: AbortSignal.timeout(20_000),
-    }).output();
+      timeoutMs: 20_000,
+    });
     assertEquals(
       new TextDecoder().decode(child.stdout).trim(),
       "SOURCE_TIMEOUT",
