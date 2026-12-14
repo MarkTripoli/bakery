@@ -1,3 +1,4 @@
+import { useId } from "react";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SIGN_IN_PATH } from "../app/auth-paths.ts";
@@ -16,13 +17,19 @@ export function SetupScreen(
 ) {
   const { translate } = useI18n();
   const entry = useAuthEntryProps();
+  const loadingHeadingId = useId();
 
   if (state === "probing") {
     return (
       <UI.AuthEntry {...entry}>
         <LoadingArea>
+          <UI.VisuallyHidden as="div">
+            <UI.Heading id={loadingHeadingId} level="page" tabIndex={-1}>
+              {translate("shell.states.loadingTitle")}
+            </UI.Heading>
+          </UI.VisuallyHidden>
           <UI.Stack
-            aria-label={translate("shell.states.loadingTitle")}
+            aria-labelledby={loadingHeadingId}
             data-testid="setup-loading"
             gap="spacious"
             role="status"
