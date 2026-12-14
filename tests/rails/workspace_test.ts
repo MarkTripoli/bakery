@@ -17,6 +17,8 @@ import { dispatchEnvironment } from "../../apps/server/scripts/run-dispatch.ts";
 import { BOOTSTRAP_ENVIRONMENT_NAMES } from "../../apps/server/scripts/bootstrap-database.ts";
 import { authEnvironmentNames } from "../../apps/server/src/platform/auth-task-config.ts";
 import { commandOutput } from "../helpers/command-output.ts";
+import process from "node:process";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 
 const root = decodeURIComponent(new URL("../..", import.meta.url).pathname);
 const read = async (path: string) => await Deno.readTextFile(`${root}${path}`);
@@ -628,13 +630,11 @@ test("root stack rejects malformed web ports before spawning", () => {
 });
 
 test("migration task requires an owner database URL", async () => {
-  const output = await new Deno.Command(Deno.execPath(), {
-    args: ["run", "--allow-env", "apps/server/src/tasks.ts", "migrate"],
+  const output = await commandOutput(process.execPath, {
+    args: [...nodeScriptArgs(), "apps/server/src/tasks.ts", "migrate"],
     cwd: root,
     env: { DATABASE_URL: "" },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   const text = new TextDecoder().decode(output.stderr);
   assert(output.code !== 0);
   assert(text.includes("DATABASE_URL_REQUIRED"));
