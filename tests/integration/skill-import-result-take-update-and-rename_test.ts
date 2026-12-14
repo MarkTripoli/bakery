@@ -4,6 +4,8 @@
  * of an imported skill, and renaming a draft file in one step.
  */
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import {
@@ -280,7 +282,7 @@ test("a skill source is read with its name", async () => {
 });
 
 test("an import's read says what it made, or the code it failed with", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-import-read-" });
+  const root = await makeTempDir({ prefix: "bakery-74-import-read-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const db = f.fixture.pgDatabase;
@@ -346,12 +348,12 @@ test("an import's read says what it made, or the code it failed with", async () 
     );
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("taking a reviewed update imports exactly that revision and keeps following the branch", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-take-update-" });
+  const root = await makeTempDir({ prefix: "bakery-74-take-update-" });
   const source = fakeSource();
   const f = await openPersonalSkillFixture({
     skillFileRoot: root,
@@ -522,12 +524,12 @@ test("taking a reviewed update imports exactly that revision and keeps following
     assertEquals(runsAfter.rows[0].n, runsBefore.rows[0].n);
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("a taken update whose source dropped after reserving is taken again into that version", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-take-retry-" });
+  const root = await makeTempDir({ prefix: "bakery-74-take-retry-" });
   const source = fakeSource();
   const f = await openPersonalSkillFixture({
     skillFileRoot: root,
@@ -629,7 +631,7 @@ test("a taken update whose source dropped after reserving is taken again into th
     ]);
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 

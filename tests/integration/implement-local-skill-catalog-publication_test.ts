@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
+import { readFile, rm } from "node:fs/promises";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import {
@@ -493,7 +495,7 @@ async function sha256(value: string | Uint8Array): Promise<string> {
 }
 
 test("authenticated local skill publication stores deterministic metadata and bytes", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-277-skill-root-" });
+  const root = await makeTempDir({ prefix: "bakery-277-skill-root-" });
   const fixture = await openAuthFixture({ skillFileRoot: root });
   const suffix = crypto.randomUUID();
   const email = `skill-publication-${suffix}@example.test`;
@@ -642,7 +644,7 @@ test("authenticated local skill publication stores deterministic metadata and by
       skillObjectKey(organizationId, published.id, fileSha256),
     );
     assertEquals(
-      await Deno.readFile(`${root}/${file.rows[0].objectKey}`),
+      new Uint8Array(await readFile(`${root}/${file.rows[0].objectKey}`)),
       content,
     );
 
@@ -733,7 +735,7 @@ test("authenticated local skill publication stores deterministic metadata and by
   } finally {
     await cleanupAuthFixture(fixture.pgDatabase, [email]);
     await fixture.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -769,7 +771,7 @@ async function localPublicationUpload(
 }
 
 test("publication releases its transaction before storage and rechecks revoked authority and replay", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-277-staged-root-" });
+  const root = await makeTempDir({ prefix: "bakery-277-staged-root-" });
   const realStore = new SkillFileStore(root);
   const fixtureRef: {
     current?: Awaited<ReturnType<typeof openAuthFixture>>;
@@ -968,12 +970,12 @@ test("publication releases its transaction before storage and rechecks revoked a
     }
     await cleanupAuthFixture(fixture.pgDatabase, [email]);
     await fixture.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("publication locks and rechecks source license before metadata commit", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-277-license-root-" });
+  const root = await makeTempDir({ prefix: "bakery-277-license-root-" });
   const realStore = new SkillFileStore(root);
   const fixtureRef: {
     current?: Awaited<ReturnType<typeof openAuthFixture>>;
@@ -1095,7 +1097,7 @@ test("publication locks and rechecks source license before metadata commit", asy
   } finally {
     await cleanupAuthFixture(fixture.pgDatabase, [email]);
     await fixture.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 

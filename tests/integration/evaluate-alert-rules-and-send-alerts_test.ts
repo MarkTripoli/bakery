@@ -1,4 +1,7 @@
 import { test as nodeTest } from "node:test";
+import { serveFetch } from "../helpers/fetch-server.ts";
+import { makeTempFile } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { createHmac } from "node:crypto";
 import { allowAnyAddress } from "../../apps/server/src/platform/telemetry-destinations/index.ts";
@@ -19,10 +22,10 @@ import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
 type Seen = { headers: Record<string, string>; body: string };
 
-function receiver(status: () => number) {
+async function receiver(status: () => number) {
   const seen: Seen[] = [];
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1" },
     async (request) => {
       // Only a signed alert is the test's traffic: a POST with a body. A host
       // that probes new localhost ports sends empty GETs, which must not count.
@@ -34,7 +37,7 @@ function receiver(status: () => number) {
   );
   return {
     seen,
-    address: `http://127.0.0.1:${server.addr.port}/alerts`,
+    address: `http://127.0.0.1:${server.port}/alerts`,
     close: () => server.shutdown(),
   };
 }
@@ -71,11 +74,11 @@ const types = (hook: { seen: Seen[] }) =>
 nodeTest(
   "a worker that stops fires one alert, repeats are suppressed, and a recovery follows",
   async () => {
-    const keyFile = await Deno.makeTempFile({ prefix: "bakery-alert-eval-" });
-    await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
+    const keyFile = await makeTempFile({ prefix: "bakery-alert-eval-" });
+    await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
     const secretsKey = { file: keyFile, keyId: "alert-evaluator-v1" };
     let answer = 200;
-    const hook = receiver(() => answer);
+    const hook = await receiver(() => answer);
     try {
       await withWorkerFixture(async (fixture) => {
         const database = fixture.pgDatabase;
@@ -260,7 +263,7 @@ nodeTest(
       });
     } finally {
       await hook.close();
-      await Deno.remove(keyFile);
+      await rm(keyFile);
     }
   },
 );

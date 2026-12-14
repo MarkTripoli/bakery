@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
@@ -110,7 +112,7 @@ test("the blob collector waits on the object key that publishing and uploads loc
 });
 
 test("publishing refuses when the bundle bytes went while it waited for the lock", async () => {
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
   try {
@@ -165,7 +167,7 @@ test("publishing refuses when the bundle bytes went while it waited for the lock
       assertEquals(versions.rows.length, 0, "no version names missing bytes");
     }, { skillFileStore: store });
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -231,7 +233,7 @@ async function seedArtifact(fixture: WorkerFixture) {
 }
 
 test("publishing an artifact version refuses when its bytes went while it waited for the lock", async () => {
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
   try {
@@ -302,12 +304,12 @@ test("publishing an artifact version refuses when its bytes went while it waited
       assertEquals(versions.rows.length, 1, "no version names missing bytes");
     }, { skillFileStore: store });
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("a blob sweep that arrives while a publish holds the object lock waits and keeps the bytes", async () => {
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
   try {
@@ -433,6 +435,6 @@ test("a blob sweep that arrives while a publish holds the object lock waits and 
       );
     }, { skillFileStore: store });
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

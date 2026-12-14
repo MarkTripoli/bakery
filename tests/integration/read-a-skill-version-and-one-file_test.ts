@@ -12,6 +12,8 @@
  * refusals below it say what may not be read.
  */
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   canonicalJson,
@@ -193,7 +195,7 @@ async function addViewer(fixture: Fixture): Promise<string> {
 }
 
 test("a person reads one version and one file, and nothing they may not", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-reads-" });
+  const root = await makeTempDir({ prefix: "bakery-74-reads-" });
   const fixture = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const shared = await publishVersion(
@@ -411,7 +413,7 @@ test("a person reads one version and one file, and nothing they may not", async 
       new TextDecoder().decode(markdown).replace("skill", "SKILL"),
     );
     assertEquals(replaced.byteLength, markdown.byteLength);
-    await Deno.writeFile(`${root}/${object.object_key}`, replaced);
+    await writeFile(`${root}/${object.object_key}`, replaced);
     const tampered = await fixture.read(fixture.ownerCookie, path);
     assertEquals(tampered.status, 409, await tampered.clone().text());
     assertEquals(
@@ -420,7 +422,7 @@ test("a person reads one version and one file, and nothing they may not", async 
     );
     // A different length is an object the store will not even trust as stored:
     // refused as unavailable rather than reported as a digest mismatch.
-    await Deno.writeFile(
+    await writeFile(
       `${root}/${object.object_key}`,
       new TextEncoder().encode("# Not the published bytes\n"),
     );
@@ -430,7 +432,7 @@ test("a person reads one version and one file, and nothing they may not", async 
     );
     // Putting the published bytes back makes the read work again, which proves
     // the refusal was about the bytes and not about the file being gone.
-    await Deno.writeFile(`${root}/${object.object_key}`, markdown);
+    await writeFile(`${root}/${object.object_key}`, markdown);
     assertEquals(
       (await fixture.read(fixture.ownerCookie, path)).status,
       200,
@@ -499,6 +501,6 @@ test("a person reads one version and one file, and nothing they may not", async 
     assertEquals(hiddenFile.status, 404, await hiddenFile.clone().text());
   } finally {
     await fixture.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

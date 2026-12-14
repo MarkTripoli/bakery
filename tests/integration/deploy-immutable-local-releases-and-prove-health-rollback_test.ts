@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
+import { readFile, rm } from "node:fs/promises";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -348,7 +350,7 @@ test("the driver moves real deployment rows by what a local target reports, rest
     const database = world.fixture.pgDatabase;
     const organizationId = world.repository.organizationId;
     const repositoryId = world.repository.repositoryId;
-    const root = await Deno.makeTempDir({ prefix: "bakery-release-it-" });
+    const root = await makeTempDir({ prefix: "bakery-release-it-" });
     try {
       const principal = (await database.query<{ id: string }>(
         `select principal_id as id from bakery.organization_memberships
@@ -406,7 +408,7 @@ test("the driver moves real deployment rows by what a local target reports, rest
       // says the new release never took over.
       let stale: string | null = null;
       const served = async (): Promise<string> =>
-        JSON.parse(await Deno.readTextFile(`${root}/current.json`)).commitSha;
+        JSON.parse(await readFile(`${root}/current.json`), "utf8").commitSha;
       // Health evidence is a real artifact version: the column is a foreign key.
       const saveEvidence = async (evidence: unknown): Promise<string> => {
         const artifactId = crypto.randomUUID();
@@ -508,7 +510,7 @@ test("the driver moves real deployment rows by what a local target reports, rest
       assertEquals(deployCalls, 1);
       assertEquals(await served(), SHA(3));
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
       // The fixture deletes runs and artifact versions; rows that point at them go first.
       await database.query(
         `delete from bakery.deployments where organization_id = $1`,
@@ -528,7 +530,7 @@ test("delivery steps prepare, deploy and check health on real rows, and a replay
     const database = world.fixture.pgDatabase;
     const organizationId = world.repository.organizationId;
     const repositoryId = world.repository.repositoryId;
-    const root = await Deno.makeTempDir({ prefix: "bakery-steps-it-" });
+    const root = await makeTempDir({ prefix: "bakery-steps-it-" });
     try {
       const principal = (await database.query<{ id: string }>(
         `select principal_id as id from bakery.organization_memberships
@@ -568,7 +570,7 @@ test("delivery steps prepare, deploy and check health on real rows, and a replay
       );
       // The running app reports the release the pointer names.
       const served = async (): Promise<string> =>
-        JSON.parse(await Deno.readTextFile(`${root}/current.json`)).commitSha;
+        JSON.parse(await readFile(`${root}/current.json`), "utf8").commitSha;
       const calls = { deploy: 0 };
       let loseDeployAnswer = false;
       const targets = {
@@ -770,7 +772,7 @@ test("delivery steps prepare, deploy and check health on real rows, and a replay
         message: "No prepare step of this run produced that release.",
       });
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
       await database.query(
         `delete from bakery.deployments where organization_id = $1`,
         [organizationId],
