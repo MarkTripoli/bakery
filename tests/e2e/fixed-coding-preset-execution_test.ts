@@ -1,3 +1,4 @@
+import { type ChildExit, spawnChild } from "../../scripts/ci/run-command.ts";
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { nodeTestArgs } from "../helpers/node-child.ts";
@@ -6,21 +7,19 @@ const CHILD_TIMEOUT_MS = 600_000;
 const CHILD_KILL_GRACE_MS = 5_000;
 type ChildTimer = number | NodeJS.Timeout;
 
-async function runBounded(command: Deno.Command): Promise<Deno.CommandStatus> {
-  const child = command.spawn();
+async function runBounded(
+  command: string,
+  args: readonly string[],
+): Promise<ChildExit> {
+  const child = spawnChild(command, args, {
+    stdout: "inherit",
+    stderr: "inherit",
+  });
   let killTimer: ChildTimer | undefined;
   const timeoutTimer = setTimeout(() => {
-    try {
-      child.kill("SIGTERM");
-    } catch {
-      // The delegated child already exited.
-    }
+    child.kill("SIGTERM");
     killTimer = setTimeout(() => {
-      try {
-        child.kill("SIGKILL");
-      } catch {
-        // The delegated child exited during its cleanup grace.
-      }
+      child.kill("SIGKILL");
     }, CHILD_KILL_GRACE_MS);
   }, CHILD_TIMEOUT_MS);
   try {
@@ -34,30 +33,24 @@ async function runBounded(command: Deno.Command): Promise<Deno.CommandStatus> {
 test(
   "fixed coding preset executes through real Inngest and the production worker",
   async () => {
-    const dockerHost = Deno.env.get("DOCKER_HOST")?.trim();
+    const dockerHost = process.env.DOCKER_HOST?.trim();
     if (!dockerHost) throw new Error("DOCKER_HOST_REQUIRED");
     const childPath = new URL(
       "./fixed-coding-preset-execution.child.ts",
       import.meta.url,
     ).pathname;
     const ownerUnit = `bakery-preset-execution-${crypto.randomUUID()}.scope`;
-    const status = await runBounded(
-      new Deno.Command("systemd-run", {
-        args: [
-          "--user",
-          "--scope",
-          "--quiet",
-          "--property=Delegate=yes",
-          `--unit=${ownerUnit}`,
-          `--setenv=DOCKER_HOST=${dockerHost}`,
-          `--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`,
-          Deno.execPath(),
-          ...nodeTestArgs(childPath),
-        ],
-        stdout: "inherit",
-        stderr: "inherit",
-      }),
-    );
+    const status = await runBounded("systemd-run", [
+      "--user",
+      "--scope",
+      "--quiet",
+      "--property=Delegate=yes",
+      `--unit=${ownerUnit}`,
+      `--setenv=DOCKER_HOST=${dockerHost}`,
+      `--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`,
+      process.execPath,
+      ...nodeTestArgs(childPath),
+    ]);
     assertEquals(
       status.success,
       true,

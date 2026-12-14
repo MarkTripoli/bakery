@@ -1,3 +1,6 @@
+import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { isNotFound } from "../helpers/fs-errors.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -177,7 +180,7 @@ test("a real worker runs the profile's fixed checks and the server records only 
     | undefined;
   let worker: Awaited<ReturnType<typeof launchPresetWorker>> | undefined;
   let workerStateDir: string | undefined;
-  const scratch = await Deno.makeTempDir({ prefix: "bakery-checks-e2e-" });
+  const scratch = await makeTempDir({ prefix: "bakery-checks-e2e-" });
   const operator = `${scratch}/operator`;
   const authSource = `${scratch}/codex-auth`;
   try {
@@ -201,8 +204,8 @@ test("a real worker runs the profile's fixed checks and the server records only 
       candidate.headSha,
     );
 
-    await Deno.mkdir(authSource, { mode: 0o700 });
-    await Deno.writeTextFile(
+    await mkdir(authSource, { mode: 0o700 });
+    await writeFile(
       `${authSource}/auth.json`,
       '{"note":"placeholder for the e2e proof, not a credential"}\n',
     );
@@ -408,11 +411,9 @@ test("a real worker runs the profile's fixed checks and the server records only 
     ]);
     const leftovers: string[] = [];
     try {
-      for await (const entry of Deno.readDir(`${worker.stateDir}/checks`)) {
-        leftovers.push(entry.name);
-      }
+      leftovers.push(...await readdir(`${worker.stateDir}/checks`));
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) throw error;
+      if (!isNotFound(error)) throw error;
     }
     assertEquals(leftovers, []);
     assertEquals(

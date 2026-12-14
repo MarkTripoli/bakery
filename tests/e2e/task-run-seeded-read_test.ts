@@ -1,3 +1,12 @@
+import { rm, writeFile } from "node:fs/promises";
+import {
+  runCommand,
+  spawnChild,
+  streamText,
+} from "../../scripts/ci/run-command.ts";
+import { processEnvironment } from "../helpers/process-environment.ts";
+import { reservePort } from "../helpers/sso/oidc-issuer.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 import { assertRunArchiveAcceptance } from "./helpers/run-archive-acceptance.ts";
 import { seedRunRepositoryScope } from "./helpers/run-output-scope-seed.ts";
 import { seedRunOutput } from "./helpers/run-output-seed.ts";
@@ -331,65 +340,56 @@ const ANSI_SGR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 async function startVite(
   serverOrigin: string,
 ): Promise<{ origin: string; stop: () => Promise<string> }> {
-  const outDir = await Deno.makeTempDir({ prefix: "bakery-seeded-read-web-" });
-  const build = await new Deno.Command("pnpm", {
-    args: [
-      "--dir",
-      "apps/web",
-      "exec",
-      "vite",
-      "build",
-      "--mode",
-      "test",
-      "--outDir",
-      outDir,
-      "--emptyOutDir",
-    ],
-    stdout: "null",
-    stderr: "inherit",
-  }).output();
+  const outDir = await makeTempDir({ prefix: "bakery-seeded-read-web-" });
+  const build = await runCommand("pnpm", [
+    "--dir",
+    "apps/web",
+    "exec",
+    "vite",
+    "build",
+    "--mode",
+    "test",
+    "--outDir",
+    outDir,
+    "--emptyOutDir",
+  ], { stderr: "inherit" });
   if (!build.success) {
-    await Deno.remove(outDir, { recursive: true });
+    await rm(outDir, { recursive: true, force: true });
     throw new Error("VITE_E2E_BUILD_FAILED");
   }
-  const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-  const port = (listener.addr as Deno.NetAddr).port;
-  listener.close();
+  const port = await reservePort();
   const origin = `http://127.0.0.1:${port}`;
   console.log(`VITE_E2E_PORT=${port}`);
-  const command = new Deno.Command("setsid", {
-    args: [
-      "pnpm",
-      "--dir",
-      "apps/web",
-      "exec",
-      "vite",
-      "preview",
-      "--outDir",
-      outDir,
-      "--host",
-      "127.0.0.1",
-      "--port",
-      String(port),
-      "--strictPort",
-    ],
+  const command = spawnChild("setsid", [
+    "pnpm",
+    "--dir",
+    "apps/web",
+    "exec",
+    "vite",
+    "preview",
+    "--outDir",
+    outDir,
+    "--host",
+    "127.0.0.1",
+    "--port",
+    String(port),
+    "--strictPort",
+  ], {
     env: {
-      ...Deno.env.toObject(),
+      ...processEnvironment(),
       BAKERY_SERVER_PORT: new URL(serverOrigin).port,
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
+  });
   const group = ownedProcessGroup(command);
-  const stdout = new Response(command.stdout).text();
-  const stderr = new Response(command.stderr).text();
+  const stdout = streamText(command.stdout);
+  const stderr = streamText(command.stderr);
   let stopped: Promise<string> | undefined;
   /** Stops the preview server once and returns what it printed. */
   const stop = (): Promise<string> =>
     stopped ??= (async () => {
       await terminateProcessGroup(group);
       const output = (await Promise.all([stdout, stderr])).join("\n");
-      await Deno.remove(outDir, { recursive: true }).catch(() => undefined);
+      await rm(outDir, { recursive: true, force: true });
       console.log("VITE_E2E_PROCESS_GROUP_CLEANUP=passed");
       return output;
     })();
@@ -422,34 +422,26 @@ async function assertSeededRunInBrowser(
   cookie: string,
   phase: "terminal" | "eligible" | "intake",
 ): Promise<string | undefined> {
-  const child = new Deno.Command("node", {
-    args: ["apps/web/tests/helpers/seeded-run-browser.mjs"],
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const writer = child.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(JSON.stringify({
-    baseUrl,
-    fixtureIds: {
-      organizationId: fixture.scope.organizationId,
-      taskId: fixture.taskId,
-      runId: fixture.runId,
-      stepId: fixture.stepId,
-    },
-    sessionCookie: cookie,
-    phase,
-  })));
-  await writer.close();
-  const [status, stdout, stderr] = await Promise.all([
-    child.status,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
+  const result = await runCommand("node", [
+    "apps/web/tests/helpers/seeded-run-browser.mjs",
+  ], {
+    input: new TextEncoder().encode(JSON.stringify({
+      baseUrl,
+      fixtureIds: {
+        organizationId: fixture.scope.organizationId,
+        taskId: fixture.taskId,
+        runId: fixture.runId,
+        stepId: fixture.stepId,
+      },
+      sessionCookie: cookie,
+      phase,
+    })),
+  });
+  const stdout = result.stdout.toString("utf8");
   assertEquals(
-    status.code,
+    result.code,
     0,
-    `Seeded browser helper failed with exit code ${status.code}: ${stderr}`,
+    `Seeded browser helper failed with exit code ${result.code}: ${result.stderr}`,
   );
   console.log(`PHONE_BROWSER_PHASE=${phase}:passed`);
   return stdout.match(/SEEDED_CONTROL_KEY=([^\n]+)/)?.[1];
@@ -602,11 +594,11 @@ test(
     } catch (error) {
       failed = true;
       // Keep owned server diagnostics private; never print cookies or raw logs.
-      const directory = Deno.env.get("TMPDIR");
+      const directory = process.env.TMPDIR;
       if (directory) {
         const path =
           `${directory}/task-intake-server-${crypto.randomUUID()}.log`;
-        await Deno.writeTextFile(path, await stack.logs("server"), {
+        await writeFile(path, await stack.logs("server"), {
           mode: 0o600,
         });
         console.log(`PRIVATE_SERVER_DIAGNOSTIC=${path}`);

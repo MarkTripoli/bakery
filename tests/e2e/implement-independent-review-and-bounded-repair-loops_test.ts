@@ -1,3 +1,4 @@
+import { type ChildExit, spawnChild } from "../../scripts/ci/run-command.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
@@ -35,30 +36,25 @@ const CHILD_KILL_GRACE_MS = 10_000;
 type ChildTimer = number | NodeJS.Timeout;
 
 async function runBounded(
-  command: Deno.Command,
-): Promise<{ status: Deno.CommandStatus; stdout: string; timedOut: boolean }> {
-  const child = command.spawn();
+  command: string,
+  args: readonly string[],
+): Promise<{ status: ChildExit; stdout: string; timedOut: boolean }> {
+  const child = spawnChild(command, args, { stderr: "inherit" });
+  const output = child.stdout;
+  if (!output) throw new Error(`${command}: stdout is not piped`);
   let killTimer: ChildTimer | undefined;
   let timedOut = false;
   const timeoutTimer = setTimeout(() => {
     timedOut = true;
-    try {
-      child.kill("SIGTERM");
-    } catch {
-      // The delegated child already exited.
-    }
+    child.kill("SIGTERM");
     killTimer = setTimeout(() => {
-      try {
-        child.kill("SIGKILL");
-      } catch {
-        // The delegated child exited during its cleanup grace.
-      }
+      child.kill("SIGKILL");
     }, CHILD_KILL_GRACE_MS);
   }, CHILD_TIMEOUT_MS);
   try {
     const [status, stdout] = await Promise.all([
       child.status,
-      relay(child.stdout),
+      relay(output),
     ]);
     return { status, stdout, timedOut };
   } finally {
@@ -355,32 +351,26 @@ test("the real stack migrates the review evidence tables and serves a run's rows
 });
 
 test("a real worker runs the checks and the server records and decides the review and repair loop", async () => {
-  const dockerHost = Deno.env.get("DOCKER_HOST")?.trim();
+  const dockerHost = process.env.DOCKER_HOST?.trim();
   if (!dockerHost) throw new Error("DOCKER_HOST_REQUIRED");
-  const temporaryDirectory = Deno.env.get("TMPDIR")?.trim() || "/tmp";
+  const temporaryDirectory = process.env.TMPDIR?.trim() || "/tmp";
   const childPath = new URL(
     "./implement-independent-review-and-bounded-repair-loops.child.ts",
     import.meta.url,
   ).pathname;
   const ownerUnit = `bakery-review-e2e-${crypto.randomUUID()}.scope`;
-  const { status, stdout, timedOut } = await runBounded(
-    new Deno.Command("systemd-run", {
-      args: [
-        "--user",
-        "--scope",
-        "--quiet",
-        "--property=Delegate=yes",
-        `--unit=${ownerUnit}`,
-        `--setenv=DOCKER_HOST=${dockerHost}`,
-        `--setenv=TMPDIR=${temporaryDirectory}`,
-        `--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`,
-        Deno.execPath(),
-        ...nodeTestArgs(childPath),
-      ],
-      stdout: "piped",
-      stderr: "inherit",
-    }),
-  );
+  const { status, stdout, timedOut } = await runBounded("systemd-run", [
+    "--user",
+    "--scope",
+    "--quiet",
+    "--property=Delegate=yes",
+    `--unit=${ownerUnit}`,
+    `--setenv=DOCKER_HOST=${dockerHost}`,
+    `--setenv=TMPDIR=${temporaryDirectory}`,
+    `--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`,
+    process.execPath,
+    ...nodeTestArgs(childPath),
+  ]);
   if (!status.success) {
     throw new Error(
       `DELEGATED_REVIEW_PROOF_FAILED:${status.code}:${
