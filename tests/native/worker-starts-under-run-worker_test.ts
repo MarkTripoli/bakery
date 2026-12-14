@@ -8,6 +8,8 @@ import {
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { readFileSync } from "node:fs";
+import { spawnChild, streamText } from "../../scripts/ci/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 import {
   HOST_PROFILE_SKIP_REASON,
   LAUNCH_TESTS_SKIPPED,
@@ -54,10 +56,8 @@ test("a worker launched by run-worker.sh reaches its supervisor", {
     await Deno.writeTextFile(stale, "left by an earlier launch\n", {
       mode: 0o500,
     });
-    const worker = new Deno.Command("/usr/bin/bash", {
-      args: ["scripts/run-worker.sh"],
+    const worker = spawnChild("/usr/bin/bash", ["scripts/run-worker.sh"], {
       cwd: WORKER_ROOT,
-      clearEnv: true,
       env: {
         PATH: `${dirname(Deno.execPath())}:/usr/bin:/bin`,
         HOME: base,
@@ -69,16 +69,14 @@ test("a worker launched by run-worker.sh reaches its supervisor", {
         BAKERY_WORKER_CAPABILITIES: "git",
         BAKERY_WORKER_STARTUP_MARKER: "1",
       },
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
-    const errors = new Response(worker.stderr).text();
+    });
+    const errors = streamText(worker.stderr);
     const deadline = setTimeout(() => worker.kill("SIGTERM"), 120_000);
     let printed = "";
     let stopping = false;
     try {
       const decoder = new TextDecoder();
-      for await (const chunk of worker.stdout) {
+      for await (const chunk of worker.stdout ?? []) {
         printed += decoder.decode(chunk, { stream: true });
         if (!stopping && printed.includes(STARTED)) {
           stopping = true;
@@ -153,7 +151,7 @@ exec ${quoted(Deno.execPath())} "\${args[@]}"
 `,
       { mode: 0o700 },
     );
-    const launched = await new Deno.Command("/usr/bin/bash", {
+    const launched = await commandOutput("/usr/bin/bash", {
       args: ["scripts/run-worker.sh"],
       cwd: WORKER_ROOT,
       clearEnv: true,
@@ -171,8 +169,8 @@ exec ${quoted(Deno.execPath())} "\${args[@]}"
         BAKERY_WORKER_MCP_STDIO_PROGRAMS: specs.map((spec) => spec.command)
           .join(","),
       },
-      signal: AbortSignal.timeout(120_000),
-    }).output();
+      timeoutMs: 120_000,
+    });
     const printed = new TextDecoder().decode(launched.stdout);
     const report = printed.split("\n")
       .find((line) => line.startsWith("STDIO_LAUNCH "));
