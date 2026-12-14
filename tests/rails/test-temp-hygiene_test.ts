@@ -1,9 +1,14 @@
 import { test } from "node:test";
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { statSync } from "node:fs";
+import { type ChildProcess, spawn } from "node:child_process";
+import { constants as osConstants } from "node:os";
 import process from "node:process";
 import { assertEquals } from "../helpers/assert.ts";
 import { entriesOf, removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 // #242: test suites leaked `bakery-*` temp dirs into /tmp, which on the rig host
 // is RAM-backed (43,000 entries, an ENOSPC for the rig daemon). The unit lane
@@ -20,7 +25,7 @@ const SUBSET = [
 ];
 
 test("a unit lane run leaves nothing behind in the temp dir", async () => {
-  const base = await Deno.makeTempDir({ prefix: "bkl-" });
+  const base = await makeTempDir({ prefix: "bkl-" });
   try {
     const run = await commandOutput("node", {
       args: [
@@ -53,24 +58,19 @@ test("a unit lane run leaves nothing behind in the temp dir", async () => {
 });
 
 test("the root tool sweeps only a lane root it made, and refuses anything else", async () => {
-  const base = await Deno.makeTempDir({ prefix: "bkl-" });
+  const base = await makeTempDir({ prefix: "bkl-" });
   try {
     const stranger = `${base}/not-a-lane-root`;
     await mkdir(stranger);
     await writeFile(`${stranger}/keep`, "keep");
     const tool = (...args: string[]) =>
-      new Deno.Command(Deno.execPath(), {
+      commandOutput(process.execPath, {
         args: [
-          "run",
-          "--allow-read",
-          `--allow-write=${base}`,
+          ...nodeScriptArgs(),
           "scripts/ci/test-temp-root.ts",
           ...args,
         ],
-        stdin: "null",
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
     assertEquals((await tool("sweep", base, stranger)).code, 2);
     assertEquals(
       entriesOf(stranger),
@@ -109,7 +109,7 @@ test("the root tool sweeps only a lane root it made, and refuses anything else",
 });
 
 async function runUnitLane(files: string[], strict: boolean) {
-  const base = await Deno.makeTempDir({ prefix: "bkl-" });
+  const base = await makeTempDir({ prefix: "bkl-" });
   try {
     const run = await commandOutput("node", {
       args: [
@@ -176,7 +176,7 @@ test("what the preload cannot see is swept from the run's own temp root, reporte
 });
 
 test("a swapped lane root is reported, as a link and never followed, and is not a clean sweep (#268)", async () => {
-  const base = await Deno.makeTempDir({ prefix: "bkl-" });
+  const base = await makeTempDir({ prefix: "bkl-" });
   try {
     const outside = `${base}/outside`;
     await mkdir(`${outside}/inner`, { recursive: true });
@@ -184,26 +184,19 @@ test("a swapped lane root is reported, as a link and never followed, and is not 
     await chmod(`${outside}/inner`, 0o755);
     await chmod(outside, 0o755);
     const link = `${base}/bakery-lane-link`;
-    // The rails lane's write grant is scoped to the temp dir, and Deno refuses a
-    // symlink under a scoped grant, so the link is made by `ln`.
     const made = await commandOutput("ln", {
       args: ["-s", outside, link],
     });
     assertEquals(made.code, 0, new TextDecoder().decode(made.stderr));
-    const run = await new Deno.Command(Deno.execPath(), {
+    const run = await commandOutput(process.execPath, {
       args: [
-        "run",
-        "--allow-read",
-        `--allow-write=${base}`,
+        ...nodeScriptArgs(),
         "scripts/ci/test-temp-root.ts",
         "sweep",
         base,
         link,
       ],
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     assertEquals(run.code, 0, new TextDecoder().decode(run.stderr));
     const report = JSON.parse(new TextDecoder().decode(run.stdout));
     // The swap is reported, not a clean 0: the link was there, and says where
@@ -219,12 +212,12 @@ test("a swapped lane root is reported, as a link and never followed, and is not 
     );
     assertEquals(entriesOf(`${outside}/inner`), ["keep"]);
     assertEquals(
-      (await Deno.stat(outside)).mode! & 0o777,
+      (await stat(outside)).mode! & 0o777,
       0o755,
       "the target's mode was changed",
     );
     assertEquals(
-      (await Deno.stat(`${outside}/inner`)).mode! & 0o777,
+      (await stat(`${outside}/inner`)).mode! & 0o777,
       0o755,
       "a directory below the target was changed",
     );
@@ -233,22 +226,16 @@ test("a swapped lane root is reported, as a link and never followed, and is not 
   }
 });
 
-/** Runs the root tool's `sweep` over `root` with a write grant on `base` only. */
 async function sweepRoot(base: string, root: string) {
-  const run = await new Deno.Command(Deno.execPath(), {
+  const run = await commandOutput(process.execPath, {
     args: [
-      "run",
-      "--allow-read",
-      `--allow-write=${base}`,
+      ...nodeScriptArgs(),
       "scripts/ci/test-temp-root.ts",
       "sweep",
       base,
       root,
     ],
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   return {
     code: run.code,
     stderr: new TextDecoder().decode(run.stderr),
@@ -257,7 +244,7 @@ async function sweepRoot(base: string, root: string) {
 }
 
 test("a lane root that is a file or is gone is reported by kind, not swept as clean (#268)", async () => {
-  const base = await Deno.makeTempDir({ prefix: "bkl-" });
+  const base = await makeTempDir({ prefix: "bkl-" });
   try {
     const file = `${base}/bakery-lane-file`;
     await writeFile(file, "not a directory");
@@ -276,7 +263,7 @@ test("a lane root that is a file or is gone is reported by kind, not swept as cl
 });
 
 test("a sweep whose removal fails still prints its report and says why (#268)", async () => {
-  const base = await Deno.makeTempDir({ prefix: "bkl-" });
+  const base = await makeTempDir({ prefix: "bkl-" });
   try {
     const root = `${base}/bakery-lane-stuck`;
     await mkdir(root);
@@ -297,8 +284,7 @@ test("a sweep whose removal fails still prints its report and says why (#268)", 
       "string",
       "the removal failure is not reported",
     );
-    // The contents went; the root itself could not be unlinked from `base`.
-    assertEquals(Deno.statSync(root).isDirectory, true, "the root is gone");
+    assertEquals(statSync(root).isDirectory(), true, "the root is gone");
   } finally {
     removeTreeSync(base);
   }
@@ -368,6 +354,29 @@ test("the runner reports a lane root it could not remove, and fails a strict run
   );
 });
 
+function closedOutput(
+  child: ChildProcess,
+): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  let stdout = "";
+  let stderr = "";
+  child.stdout?.setEncoding("utf8").on("data", (chunk: string) => {
+    stdout += chunk;
+  });
+  child.stderr?.setEncoding("utf8").on("data", (chunk: string) => {
+    stderr += chunk;
+  });
+  return new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", (code, signal) => {
+      resolve({
+        code: code ?? (signal ? 128 + osConstants.signals[signal] : null),
+        stdout,
+        stderr,
+      });
+    });
+  });
+}
+
 /** Whether a process with this pid is still there. */
 function alive(pid: number): boolean {
   try {
@@ -380,22 +389,23 @@ function alive(pid: number): boolean {
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   test(`a ${signal} to the runner is forwarded to the test process and the lane root is still swept (#254)`, async () => {
-    const base = await Deno.makeTempDir({ prefix: "bkl-" });
+    const base = await makeTempDir({ prefix: "bkl-" });
     let pid = 0;
     try {
-      const runner = new Deno.Command("node", {
-        args: [
+      const runner = spawn(
+        "node",
+        [
           "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
           "scripts/run-tests.ts",
           "unit",
           "tests/unit/fixtures/wait-for-signal.fixture.ts",
         ],
-        env: { TMPDIR: base, BAKERY_TEST_TMP_STRICT: "0" },
-        stdin: "null",
-        stdout: "piped",
-        stderr: "piped",
-      }).spawn();
-      const output = runner.output();
+        {
+          env: { ...process.env, TMPDIR: base, BAKERY_TEST_TMP_STRICT: "0" },
+          stdio: ["ignore", "pipe", "pipe"],
+        },
+      );
+      const output = closedOutput(runner);
       const readyPid = async (entry: string): Promise<number> => {
         const text = await readFile(`${base}/${entry}/ready`, "utf8")
           .catch(() => "");
@@ -424,8 +434,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
         runner.kill("SIGKILL");
         throw new Error(`the runner did not end after a ${signal}`);
       }
-      const text = new TextDecoder().decode(finished.stdout) +
-        new TextDecoder().decode(finished.stderr);
+      const text = finished.stdout + finished.stderr;
       assertEquals(
         finished.code,
         signal === "SIGINT" ? 130 : 143,
@@ -446,26 +455,21 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 }
 
 test("the root tool refuses a lane root named only by its prefix (#254)", async () => {
-  const base = await Deno.makeTempDir({ prefix: "bkl-" });
+  const base = await makeTempDir({ prefix: "bkl-" });
   try {
     for (const name of ["bakery-lane-", "bakery-lane-a-b", "bakery-lane-.."]) {
       const root = `${base}/${name}`;
       await mkdir(root, { recursive: true }).catch(() => {});
       for (const command of ["sweep", "skeleton"]) {
-        const run = await new Deno.Command(Deno.execPath(), {
+        const run = await commandOutput(process.execPath, {
           args: [
-            "run",
-            "--allow-read",
-            `--allow-write=${base}`,
+            ...nodeScriptArgs(),
             "scripts/ci/test-temp-root.ts",
             command,
             base,
             root,
           ],
-          stdin: "null",
-          stdout: "piped",
-          stderr: "piped",
-        }).output();
+        });
         assertEquals(run.code, 2, `${command} ${name} was not refused`);
       }
     }

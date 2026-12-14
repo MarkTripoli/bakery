@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import { expectAdministratorsOnly } from "./helpers/administrators-only.ts";
 import { usageFixture } from "./helpers/usage-fixture.ts";
 import { expectScene } from "./helpers/scene.ts";
+import { boxCentre, textCentre } from "./helpers/centre.ts";
 
 registerPageHealth(test);
 
@@ -297,18 +299,29 @@ for (
       await usageFixture(page, { forbidden: true });
       await page.goto("/installation/usage");
       await expect(
-        page.getByRole("heading", { name: "This page was not found" }),
+        page.getByRole("heading", { name: "Usage is for administrators" }),
       ).toBeVisible();
       await expect(page.locator("[data-ui-component='emptyState']"))
         .toHaveAttribute("data-title-style", "heading");
-      // Title and line share one start edge.
-      const headline = (await page.getByRole("heading", {
-        name: "This page was not found",
-      }).boundingBox())!;
-      const line = (await page.getByText(
-        "It may not exist, or you may not have access to it.",
-      ).boundingBox())!;
-      expect(Math.abs(headline.x - line.x)).toBeLessThan(2);
+      const middle = await boxCentre(
+        page.locator("[data-ui-component='emptyState']"),
+      );
+      expect(Math.abs(
+        await textCentre(
+          page.getByRole("heading", { name: "Usage is for administrators" }),
+        ) - middle,
+      )).toBeLessThan(2);
+      expect(Math.abs(
+        await textCentre(
+          page.getByText("Only an installation administrator can see usage."),
+        ) - middle,
+      )).toBeLessThan(2);
+      await expectAdministratorsOnly(page, {
+        title: "Usage is for administrators",
+        body: "Only an installation administrator can see usage.",
+        pageName: "Usage",
+        phone: viewport.name === "phone",
+      });
       await page.mouse.move(700, 700);
       await still(page, "usage-forbidden");
     });

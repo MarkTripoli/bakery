@@ -122,9 +122,8 @@ for (
       await page.goto("/installation/audit");
       await expect(page.getByRole("heading", { name: "Activity log" }).first())
         .toBeVisible();
-      // "Load older events" is an outline button at its own width, and a time stays on one line.
       const more = page.getByRole("button", { name: "Load older events" });
-      await expect(more).toHaveClass(/ui-button--outline/);
+      await expect(more).toHaveClass(/ui-button--secondary/);
       const moreBox = await more.boundingBox();
       expect(moreBox!.width).toBeLessThan(300);
       if (!isPhone(page)) {

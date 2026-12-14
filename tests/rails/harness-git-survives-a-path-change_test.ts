@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import process from "node:process";
 import { mkdir, writeFile } from "node:fs/promises";
+import { statSync } from "node:fs";
 import { assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
-import { startupProgram } from "../helpers/lane-program.ts";
 import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
+import { makeTempDir } from "../helpers/temp.ts";
 
 // #229: the bounded coding-harness fixture calls `git` through
 // `tests/helpers/harness.ts`. A bare `git` resolves against the PATH of the
@@ -19,8 +21,9 @@ const decoder = new TextDecoder();
 
 const FIXTURE = `
 import { gitText } from "${join(repository, "tests/helpers/harness.ts")}";
-const [mode, shadow] = Deno.args;
-if (mode === "shadow") Deno.env.set("PATH", shadow + ":" + Deno.env.get("PATH"));
+import process from "node:process";
+const [mode, shadow] = process.argv.slice(2);
+if (mode === "shadow") process.env.PATH = shadow + ":" + process.env.PATH;
 try {
   const version = await gitText("${repository}", ["--version"]);
   console.log("ok " + version);
@@ -29,13 +32,10 @@ try {
 }
 `;
 
-// The same node note as tests/rails/refused-spawn-report_test.ts: Deno 2.9 may
-// prepend its own node_compat_bin directory to a PATH it starts with, which
-// would make "the PATH changed" true for a reason unrelated to this test.
 function withNode(path: string): string {
   const hasNode = (directory: string) => {
     try {
-      return Deno.statSync(join(directory, "node")).isFile;
+      return statSync(join(directory, "node")).isFile;
     } catch {
       return false;
     }
@@ -52,7 +52,7 @@ async function withFixture(
     run: (mode: string) => Promise<{ out: string; err: string }>,
   ) => Promise<void>,
 ): Promise<void> {
-  const base = await Deno.makeTempDir({ prefix: "harness-git-" });
+  const base = await makeTempDir({ prefix: "harness-git-" });
   try {
     const shadow = join(base, "shadow-bin");
     await mkdir(shadow);
@@ -63,13 +63,10 @@ async function withFixture(
     const fixture = join(base, "fixture.ts");
     await writeFile(fixture, FIXTURE);
     await body(async (mode) => {
-      const result = await new Deno.Command(startupProgram("deno"), {
+      const result = await commandOutput(process.execPath, {
         args: [
-          "run",
-          "--allow-run=git,/usr/bin/git",
-          "--allow-env",
-          "--allow-read",
-          "--preload",
+          ...nodeScriptArgs(),
+          "--import",
           join(repository, "tests/helpers/temp-cleanup-preload.ts"),
           fixture,
           mode,
@@ -79,12 +76,11 @@ async function withFixture(
           PATH: FIXTURE_PATH,
           BAKERY_TEST_STARTUP_PATH: FIXTURE_PATH,
           BAKERY_TEST_ALLOW_RUN: "git,/usr/bin/git",
+          BAKERY_ROOT: repository,
         },
+        clearEnv: true,
         cwd: repository,
-        stdin: "null",
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
       return {
         out: decoder.decode(result.stdout).trim(),
         err: decoder.decode(result.stderr),

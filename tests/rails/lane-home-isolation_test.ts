@@ -8,10 +8,13 @@ import {
   rm,
   writeFile,
   readFile,
+  stat,
 } from "node:fs/promises";
+import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 
 // #246: the security, integration and e2e lanes start with an empty HOME and no
 // path to the operator's Codex login. This runs the real lane runner over each
@@ -142,21 +145,26 @@ for (const when of ["mid-run", "as soon as the root exists"] as const) {
     const tmp = await mkdtemp(join(tmpdir(), "bkl-"));
     const marker = join(tmp, "marker");
     try {
-      const child = new Deno.Command("node", {
-        args: [
+      const child = spawn(
+        "node",
+        [
           "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
           "scripts/run-tests.ts",
           "security",
           `${FIXTURES}/sleeps.fixture.ts`,
         ],
-        env: laneEnvironment(tmp, { BAKERY_LANE_RUNNER_MARKER: marker }),
-        stdin: "null",
-        stdout: "null",
-        stderr: "null",
-      }).spawn();
+        {
+          env: laneEnvironment(tmp, { BAKERY_LANE_RUNNER_MARKER: marker }),
+          stdio: "ignore",
+        },
+      );
+      const exited = new Promise<number | null>((resolve, reject) => {
+        child.once("error", reject);
+        child.once("close", (code) => resolve(code));
+      });
       if (when === "mid-run") {
         await waitFor(
-          async () => await Deno.stat(marker).then(() => true, () => false),
+          async () => await stat(marker).then(() => true, () => false),
           "the fixture to be running",
         );
       } else {
@@ -167,8 +175,8 @@ for (const when of ["mid-run", "as soon as the root exists"] as const) {
         );
       }
       child.kill("SIGTERM");
-      const status = await child.status;
-      assert(status.code !== 0, "a terminated run is not a pass");
+      const code = await exited;
+      assert(code !== 0, "a terminated run is not a pass");
       assertEquals(
         await laneRoots(tmp),
         [],
@@ -201,18 +209,9 @@ test("the runner refuses to run when it cannot make an isolated root", async () 
 test("the root tool refuses to prepare or sweep anything that is not a lane root, and sweeps one that is", async () => {
   const base = await mkdtemp(join(tmpdir(), "bkl-"));
   const tool = (...args: string[]) =>
-    new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "--allow-read",
-        `--allow-write=${base}`,
-        "scripts/ci/test-temp-root.ts",
-        ...args,
-      ],
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    commandOutput(process.execPath, {
+      args: [...nodeScriptArgs(), "scripts/ci/test-temp-root.ts", ...args],
+    });
   try {
     const stranger = join(base, "not-a-lane-root");
     await mkdir(stranger);
@@ -384,13 +383,13 @@ async function* laneFixtureFiles(directory = "tests"): AsyncGenerator<string> {
     "tests/native",
     "tests/provider",
   ]);
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = `${directory}/${entry.name}`;
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (!skipped.has(path) && entry.name !== "node_modules") {
         yield* laneFixtureFiles(path);
       }
-    } else if (entry.isFile && entry.name.endsWith(".ts")) yield path;
+    } else if (entry.isFile() && entry.name.endsWith(".ts")) yield path;
   }
 }
 

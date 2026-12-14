@@ -12,6 +12,9 @@ import {
   SERVER_REGISTRY,
   WEB_REGISTRY,
 } from "../../scripts/check-integration-boundaries.ts";
+import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 
 const root = new URL("../..", import.meta.url).pathname;
 
@@ -302,18 +305,14 @@ test("the ratchet fails from the command line, not only in process (QA finding)"
   const root = new URL("../..", import.meta.url).pathname;
   const committed = await readFile(`${root}${BOUNDARY_LEDGER_PATH}`, "utf8");
   const run = async (ledger: string, args: string[] = []) => {
-    const output = await new Deno.Command(Deno.execPath(), {
+    const output = await commandOutput(process.execPath, {
       args: [
-        "run",
-        "--allow-read",
-        "--allow-env",
+        ...nodeScriptArgs(),
         `${root}scripts/check-integration-boundaries.ts`,
         ...args,
       ],
       env: { BAKERY_INTEGRATION_LEDGER_JSON: ledger },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     return {
       code: output.code,
       text: new TextDecoder().decode(output.stdout) +

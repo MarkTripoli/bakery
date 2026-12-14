@@ -745,7 +745,6 @@ function RepositoriesSection(
                 ? "settings.connections.repositories.emptyAdd"
                 : "settings.connections.repositories.empty",
             )}
-            align="start"
             layout="centered"
             title={translate("settings.connections.repositories.emptyTitle")}
             titleStyle="heading"
@@ -908,7 +907,7 @@ function PermissionsSection(
               aria-expanded={names}
               onClick={() => setNames(!names)}
               type="button"
-              variant="text"
+              variant="quiet"
             >
               {translate(
                 names

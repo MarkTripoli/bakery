@@ -43,6 +43,8 @@ export function InstallationSettingsNavigation(
   const backupsRefused = backups.isError &&
     isForbiddenFailure(backups.error as never);
   const resolving = updates.isLoading || backups.isLoading;
+  const onPage = (href: string) =>
+    currentPath === href || currentPath.startsWith(`${href}/`);
   return (
     <UI.SectionNavigation
       loading={resolving}
@@ -58,7 +60,7 @@ export function InstallationSettingsNavigation(
           href: "/installation/settings",
           label: translate("settings.installation.title"),
         },
-        ...(backupsRefused ? [] : [{
+        ...(backupsRefused && !onPage("/installation/backups") ? [] : [{
           id: "installation-backups",
           href: "/installation/backups",
           label: translate("installation.backups.title"),
@@ -79,7 +81,7 @@ export function InstallationSettingsNavigation(
             </UI.Inline>
           ),
         }]),
-        ...(updatesRefused ? [] : [{
+        ...(updatesRefused && !onPage("/installation/updates") ? [] : [{
           id: "installation-updates",
           href: "/installation/updates",
           label: translate("installation.updates.title"),

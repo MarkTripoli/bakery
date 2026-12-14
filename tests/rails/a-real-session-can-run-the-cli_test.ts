@@ -19,6 +19,10 @@ import { assert, assertEquals } from "../helpers/assert.ts";
 import { join, dirname } from "node:path";
 import { sessionEnvironment } from "../../apps/worker/src/session-credential-file.ts";
 import { tmpdir } from "node:os";
+import { spawn } from "node:child_process";
+import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 
 const ROOT = new URL(".", import.meta.url).pathname;
 const CLI = join(ROOT, "../../packages/cli/src/main.ts");
@@ -40,41 +44,43 @@ async function standInGateway(): Promise<
   );
   await writeFile(
     script,
-    `const server = Deno.serve({ port: 0, hostname: "127.0.0.1" }, (request) => {
-       const path = new URL(request.url).pathname;
+    `import { createServer } from "node:http";
+     const server = createServer((request, response) => {
+       const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+       response.setHeader("content-type", "application/json");
        if (path === "/v1/session/tools") {
-         return new Response(JSON.stringify({ tools: [{
+         response.end(JSON.stringify({ tools: [{
            name: "storageRoots.list",
            method: "GET",
            path: "/v1/storage/roots",
            scope: "files.read",
            readOnly: true,
-         }] }), { headers: { "content-type": "application/json" } });
+         }] }));
+         return;
        }
        console.error("unexpected path " + path);
-       return new Response(JSON.stringify({ code: "RESOURCE_NOT_FOUND" }), {
-         status: 404,
-         headers: { "content-type": "application/json" },
-       });
+       response.statusCode = 404;
+       response.end(JSON.stringify({ code: "RESOURCE_NOT_FOUND" }));
      });
-     console.log((server.addr as Deno.NetAddr).port);
+     server.listen(0, "127.0.0.1", () => {
+       const address = server.address();
+       console.log(typeof address === "object" && address ? address.port : "");
+     });
    `,
   );
-  const child = new Deno.Command(Deno.execPath(), {
-    args: ["run", "--allow-net", "--quiet", script],
-    env: { BAKERY_TEST_ALLOW_NET: "(all)" },
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const reader = child.stdout.getReader();
-  const decoder = new TextDecoder();
+  const child = spawn(process.execPath, [...nodeScriptArgs(), script], {
+    env: { ...process.env, BAKERY_TEST_ALLOW_NET: "(all)" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const exited = new Promise<void>((resolve) =>
+    child.once("close", () => resolve())
+  );
+  child.stderr.resume();
   let text = "";
-  while (!text.includes("\n")) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    text += decoder.decode(value);
+  for await (const chunk of child.stdout) {
+    text += String(chunk);
+    if (text.includes("\n")) break;
   }
-  reader.releaseLock();
   const port = text.trim().split("\n")[0];
   if (!/^\d+$/.test(port)) {
     child.kill();
@@ -84,7 +90,7 @@ async function standInGateway(): Promise<
     url: `http://127.0.0.1:${port}`,
     async stop() {
       child.kill();
-      await child.status;
+      await exited;
       await rm(dirname(script), { recursive: true });
     },
   };
@@ -114,27 +120,12 @@ test("the CLI runs with exactly the environment the worker gives a session", asy
     await writeFile(credentialFile, assignment.sessionCredential);
     await chmod(credentialFile, 0o600);
 
-    const child = new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "--allow-read",
-        "--allow-env",
-        "--allow-net",
-        "--allow-write",
-        "--quiet",
-        CLI,
-        "tools",
-      ],
+    const { code, stdout, stderr } = await commandOutput(process.execPath, {
+      args: [...nodeScriptArgs(), CLI, "tools"],
       cwd: REPO,
-      // Exactly the worker's two variables. Nothing inherited, so a variable
-      // that happens to be set on the machine running this test cannot rescue
-      // the command.
       env: environment,
-      stdout: "piped",
-      stderr: "piped",
       clearEnv: true,
     });
-    const { code, stdout, stderr } = await child.output();
     const printed = new TextDecoder().decode(stdout);
     const complained = new TextDecoder().decode(stderr);
     assertEquals(code, 0, `${complained}${printed}`);
@@ -165,28 +156,16 @@ test("a session command that needs the network fails only on the network", async
       credentialFile,
       "session-credential-6f1c9a2b4d8e0f37",
     );
-    const child = new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "--allow-read",
-        "--allow-env",
-        "--allow-net",
-        "--allow-write",
-        "--quiet",
-        CLI,
-        "tools",
-      ],
+    const unreachablePort = "http://127.0.0.1:9";
+    const { code, stdout, stderr } = await commandOutput(process.execPath, {
+      args: [...nodeScriptArgs(), CLI, "tools"],
       cwd: REPO,
       env: {
         BAKERY_SESSION_CREDENTIAL_FILE: credentialFile,
-        // A port nothing listens on.
-        BAKERY_URL: "http://127.0.0.1:9",
+        BAKERY_URL: unreachablePort,
       },
-      stdout: "piped",
-      stderr: "piped",
       clearEnv: true,
     });
-    const { code, stdout, stderr } = await child.output();
     const complained = new TextDecoder().decode(stderr);
     assertEquals(code, 1, `${complained}${new TextDecoder().decode(stdout)}`);
     assert(
