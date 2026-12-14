@@ -200,7 +200,7 @@ test("clean tenant creates, publishes, and reads exact local skill bytes and met
         ? skillBytes
         : referenceBytes;
       assertEquals(
-        await readFile(`${root}/${row.objectKey}`),
+        new Uint8Array(await readFile(`${root}/${row.objectKey}`)),
         expectedBytes,
       );
       assertEquals(
