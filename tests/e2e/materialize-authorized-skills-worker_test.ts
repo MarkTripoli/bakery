@@ -297,7 +297,7 @@ test("real network worker client enforces cold, warm, post-copy, corruption, and
 
     const tree = await committedTree(stateDir);
     const cacheEntry = join(tree, "SKILL.md");
-    assertEquals(await readFile(cacheEntry), markdown);
+    assertEquals(new Uint8Array(await readFile(cacheEntry)), markdown);
     await chmod(cacheEntry, 0o600);
     const corrupted = await readFile(cacheEntry);
     corrupted[0] ^= 0xff;
