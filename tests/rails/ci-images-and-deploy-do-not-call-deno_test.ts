@@ -16,17 +16,11 @@ const scannedPathspecs = [
   ":(glob)**/Dockerfile.*",
 ];
 
-const denoAllowedUntilRemoved: Record<string, string> = {
-  ".github/workflows/ci.yml#rails":
-    "codex-test-credentials and harness-git-survives-a-path-change spawn a deno run child, and lane-home-isolation asks deno info when DENO_DIR is unset (#1448)",
-  ".github/workflows/ci.yml#recovery":
-    "fixed-coding-preset, external-effect-executor and materialize-authorized-skills-worker-cache spawn deno run children (#1448)",
-  ".github/workflows/ci.yml#e2e":
-    "no test spawns deno, but the compose stacks stay unproven without it until a CI run shows it unneeded",
+const denoAsRepositoryCheckTool: Record<string, string> = {
   "apps/worker/Dockerfile":
-    "the worker runs deno check on customer repositories; owner decision pending, it stays",
+    "the worker image carries deno only as the tool deno.check.v1 runs on users' repositories",
   "scripts/deploy/bootstrap-host.sh":
-    "the native worker on the host runs deno check on customer repositories; owner decision pending, it stays",
+    "the native worker host carries deno only as the tool deno.check.v1 runs on users' repositories",
 };
 
 const denoUse = /\bdeno\b|denoland|\bDENO_[A-Z_]+/i;
@@ -83,14 +77,14 @@ function repositoryDenoHits(): DenoHit[] {
 
 test("no workflow, image, dev container or deploy script installs or calls deno outside the allowlist", () => {
   const unlisted = repositoryDenoHits()
-    .filter((hit) => !(hit.key in denoAllowedUntilRemoved))
+    .filter((hit) => !(hit.key in denoAsRepositoryCheckTool))
     .map((hit) => `${hit.key}:${hit.line}: ${hit.text}`);
   assertEquals(unlisted, []);
 });
 
 test("every allowlist entry still names a real Deno use, so the list only shrinks", () => {
   const usedKeys = new Set(repositoryDenoHits().map((hit) => hit.key));
-  const stale = Object.keys(denoAllowedUntilRemoved).filter((key) =>
+  const stale = Object.keys(denoAsRepositoryCheckTool).filter((key) =>
     !usedKeys.has(key)
   );
   assertEquals(stale, []);

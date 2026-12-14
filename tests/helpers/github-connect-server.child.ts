@@ -4,9 +4,6 @@
  * GitHub connect flow (apps/web/tests/organization-integrations-fake-github
  * .spec.ts). Nothing reaches github.com.
  *
- * Usage: deno run -A --config deno.json
- *   tests/helpers/github-connect-server.child.ts
- *
  * The API keeps the test public origin (`authTestOrigin`); a caller sends
  * that as Origin. Callback redirects are paths, so they land on whichever
  * web app forwarded the request. Prints one JSON line: the API URL, the

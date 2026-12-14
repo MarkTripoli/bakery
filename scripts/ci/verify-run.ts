@@ -62,7 +62,7 @@ const normalizeGithubApiPath = (value: string): string => {
 // content-shaped exemption is `isWorkspaceLinkOnlyPatch` below, which admits
 // nothing but `workspace:*` links between this repository's own packages.
 // `scripts/` deliberately supersedes `scripts/ci/`: it also covers the
-// scripts every lane's `package.json`/`deno.json` task indirects through
+// scripts every lane's `package.json` task indirects through
 // (`run-tests.ts`,
 // `check-ui-architecture.mjs`, `verify-ui-stories.ts`, `generate-*.ts`,
 // `lint/`, `lib/`). `docs/technical-design/ui-baselines/paper/` is the Paper
@@ -81,7 +81,6 @@ export const GATE_PATH_PREFIXES = [
 // Root-level exact-path gate definition files that a prefix can't express.
 export const GATE_PATH_FILES = [
   ".tool-versions",
-  "deno.lock",
   "pnpm-workspace.yaml",
   "pnpm-lock.yaml",
   "docs/technical-design/ui-baselines/paper-baselines.json",
@@ -90,9 +89,8 @@ export const GATE_PATH_FILES = [
   "docs/technical-design/ui-baselines/enterprise-baselines.json",
 ] as const;
 
-// Basenames gated at any depth: every workspace's package.json and Deno/
-// Turbo/Vite/Vitest config (e.g. `apps/server/deno.json` is the effective
-// config for the API process a lane probes; `apps/web/vite.config.ts`
+// Basenames gated at any depth: every workspace's package.json and
+// Turbo/Vite/Vitest config (`apps/web/vite.config.ts`
 // builds the dev server a lane's Playwright config starts), every
 // Playwright config, every tsconfig variant, and every pnpmfile/npmrc
 // spelling (`.pnpmfile.cjs`, the ESM `.pnpmfile.mjs`, and the bare

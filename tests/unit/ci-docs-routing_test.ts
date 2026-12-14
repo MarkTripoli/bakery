@@ -322,8 +322,6 @@ test("unknown, infra, fixture, helper, baseline and manifest paths fall back to 
       "packages/ui/storybook.config.ts",
       "packages/ui/storybook-static/index.html",
       "docs/technical-design/ui-baselines/web-shell.png",
-      "deno.lock",
-      "deno.json",
       "package.json",
       "pnpm-lock.yaml",
       "pnpm-workspace.yaml",

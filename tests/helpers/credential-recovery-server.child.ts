@@ -1,9 +1,7 @@
 import { serve } from "../../apps/server/src/platform/http-serve.ts";
 import process from "node:process";
 
-// Better Auth reads NODE_ENV at module evaluation through node:process. Keep
-// that compatibility hint in memory so the child retains its exact six-name
-// Deno environment permission and receives no seventh ambient field.
+const fixtureEnvironment = { ...process.env };
 Object.defineProperty(process, "env", {
   value: Object.freeze({ NODE_ENV: "test" }),
   configurable: true,
@@ -34,7 +32,7 @@ type SafeTelemetry = {
 };
 
 function required(name: string): string {
-  const value = process.env[name];
+  const value = fixtureEnvironment[name];
   if (!value) throw new Error(`FIXTURE_ENV_REQUIRED:${name}`);
   return value;
 }

@@ -19,7 +19,6 @@
       auto-fill,
       minmax(var(--layout-section-rail), 1fr)
     );
-  margin: calc(var(--space-1) * -1);
   min-block-size: var(--space-0);
   overflow-y: auto;
   padding: var(--space-1);
@@ -122,7 +121,7 @@
   overflow-wrap: anywhere;
 }
 .ui-option-cards__meta {
-  color: var(--faint);
+  color: var(--muted-foreground);
   flex: none;
   font: var(--text-small);
 }
