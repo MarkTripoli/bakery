@@ -1,5 +1,8 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import { test } from "node:test";
+import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 import {
   assertEquals,
   assertRejects,
@@ -51,7 +54,7 @@ import {
 } from "../../packages/config/src/env.ts";
 
 const { databaseUrl, appDatabaseUrl } = readTestDatabaseConfig(
-  Deno.env.toObject(),
+  process.env as Record<string, string>,
   { requireAdmin: true },
 );
 
@@ -614,19 +617,10 @@ test("event clock cutover drains writers and resumes bounded batches", async () 
       end
       $revoke_connect$;
     `);
-    const resumed = await new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "--allow-env",
-        "--allow-read",
-        "--allow-net",
-        "apps/server/src/tasks.ts",
-        "migrate",
-      ],
+    const resumed = await commandOutput(process.execPath, {
+      args: [...nodeScriptArgs(), "apps/server/src/tasks.ts", "migrate"],
       cwd: new URL("../..", import.meta.url).pathname,
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     assertEquals(
       resumed.success,
       true,

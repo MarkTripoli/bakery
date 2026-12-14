@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { startS3Receiver } from "../helpers/s3-receiver.ts";
@@ -126,7 +128,7 @@ async function runRunnerProcess(
         w.spool,
       ).replaceAll("/etc/bakery/backup.env", w.envFile)
     );
-  const output = await new Deno.Command("node", {
+  const output = await commandOutput(process.execPath, {
     args: [
       ...flags,
       `--allow-fs-read=${repository}tests/helpers/backup-runner-wal-entry.ts`,
@@ -143,9 +145,7 @@ async function runRunnerProcess(
       STUB_BACKUP_ENV: w.envFile,
       PATH: w.bin + ":" + Deno.env.get("PATH"),
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   return {
     code: output.code,
     text: new TextDecoder().decode(output.stdout) +
@@ -171,7 +171,7 @@ test("switch on, under the shipped flags: spooled WAL is encrypted, uploaded, re
     "stray.tmp": "x",
     [SEG1 + ".00000028.backup"]: "label-plaintext",
   });
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   const api = fakeApi({ endpoint: receiver.endpoint, pointInTime: true });
   try {
     const r = await runRunnerProcess(w, api.url);
@@ -218,7 +218,7 @@ test("switch on, under the shipped flags: spooled WAL is encrypted, uploaded, re
 
 test("switch off, under the shipped flags: the spool is only pruned, nothing uploaded or reported", async () => {
   const w = await world({ [SEG1]: "one", [SEG2]: "two" });
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   const api = fakeApi({ endpoint: receiver.endpoint, pointInTime: false });
   try {
     const r = await runRunnerProcess(w, api.url);
@@ -239,7 +239,7 @@ test("switch off, under the shipped flags: the spool is only pruned, nothing upl
 
 test("the destination refuses an upload: the spool is kept, the pass fails, nothing is reported", async () => {
   const w = await world({ [SEG1]: "one", [SEG2]: "two" });
-  const receiver = startS3Receiver({ failPutUnder: "/wal/" });
+  const receiver = await startS3Receiver({ failPutUnder: "/wal/" });
   const api = fakeApi({ endpoint: receiver.endpoint, pointInTime: true });
   try {
     const r = await runRunnerProcess(w, api.url);
@@ -255,7 +255,7 @@ test("the destination refuses an upload: the spool is kept, the pass fails, noth
 
 test("after an off pass prunes WAL, the next on pass reports the window only from a base backup taken after the break", async () => {
   const w = await world({ [SEG1]: "one" });
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   const offApi = fakeApi({ endpoint: receiver.endpoint, pointInTime: false });
   try {
     assertEquals((await runRunnerProcess(w, offApi.url)).code, 0);

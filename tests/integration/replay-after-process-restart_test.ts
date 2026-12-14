@@ -1,5 +1,10 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import { test } from "node:test";
+import type { ChildProcess } from "node:child_process";
+import {
+  spawnNodeScript,
+  waitForStdout,
+} from "../helpers/node-script-process.ts";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
@@ -45,42 +50,23 @@ const fixturePath = new URL(
 ).pathname;
 
 async function startFixture(environment: Record<string, string>): Promise<{
-  child: Deno.ChildProcess;
+  child: ChildProcess;
+  status: Promise<number | null>;
   port: number;
 }> {
-  const child = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--allow-env",
-      "--allow-read",
-      "--allow-net",
-      "--allow-run",
-      fixturePath,
-    ],
-    env: { ...Deno.env.toObject(), ...environment },
-    stdout: "piped",
-    stderr: "inherit",
-  }).spawn();
-  const reader = child.stdout.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  const deadline = performance.now() + 20_000;
-  while (performance.now() < deadline) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const match = /FIXTURE_PORT=(\d+)/.exec(buffer);
-    if (match) {
-      void (async () => {
-        try {
-          while (!(await reader.read()).done) { /* drain */ }
-        } catch { /* pipe closed */ }
-      })();
-      return { child, port: Number(match[1]) };
-    }
+  const running = spawnNodeScript(fixturePath, { env: environment });
+  try {
+    const match = await waitForStdout(running, /FIXTURE_PORT=(\d+)/, 20_000);
+    return {
+      child: running.child,
+      status: running.exited,
+      port: Number(match[1]),
+    };
+  } catch {
+    running.child.kill();
+    await running.exited;
+    throw new Error("FIXTURE_START_FAILED");
   }
-  child.kill();
-  throw new Error("FIXTURE_START_FAILED");
 }
 
 test("a fresh process replays a response committed before response loss", async () => {
@@ -183,7 +169,7 @@ test("a fresh process replays a response committed before response loss", async 
       dropped = true;
     }
     assertEquals(dropped, true);
-    await first.child.status;
+    await first.status;
 
     const committed = await owner`
       select t.id, r.status, r.response_status
@@ -213,7 +199,7 @@ test("a fresh process replays a response committed before response loss", async 
       assertEquals(replayed.id, committedTaskId);
     } finally {
       second.child.kill();
-      await second.child.status;
+      await second.status;
     }
 
     const counts = await owner`

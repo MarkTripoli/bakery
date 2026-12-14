@@ -409,9 +409,18 @@ test("discovered stylesheets consume generated semantic roles", async () => {
       `discovery must exclude ${generatedPath}`,
     );
   }
+  assert(
+    stylesheets.some((stylesheet) =>
+      stylesheet.path === "apps/web/src/styles/tailwind.css" &&
+      stylesheet.policy === "tailwind"
+    ),
+    "discovery must hold the Tailwind stylesheet to the tailwind policy",
+  );
   for (const stylesheet of stylesheets) {
     const expectedPolicy = stylesheet.path.startsWith("packages/ui/")
       ? "shared"
+      : stylesheet.path === "apps/web/src/styles/tailwind.css"
+      ? "tailwind"
       : "consumer";
     assertEquals(
       stylesheet.policy,
@@ -691,6 +700,144 @@ test("tokenized dialog width accepts multiline CSS and rejects raw substitutes",
     validateCss("apps/web/src/theme.css", source, variables, "consumer")
       .some((defect) => defect.message.startsWith("raw structural value")),
   );
+});
+
+const tailwindFixture = [
+  "@layer theme, base, components, utilities;",
+  '@import "tailwindcss/theme.css" layer(theme) theme(inline);',
+  '@import "tailwindcss/utilities.css" layer(utilities) source(none);',
+  '@import "tw-animate-css";',
+  '@source "../components";',
+  '@source "../fixtures/ComponentGallery.tsx";',
+  '@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));',
+  "@custom-variant data-open {",
+  '  &:where([data-state="open"]) {',
+  "    @slot;",
+  "  }",
+  "}",
+  "@theme inline {",
+  '  --font-sans: "Inter", sans-serif;',
+  "  --color-background: var(--shadcn-background);",
+  "  --radius-md: var(--shadcn-radius-md);",
+  "}",
+  ":root,",
+  '[data-theme="light"] {',
+  "  --shadcn-background: oklch(100% 0 0);",
+  "  --shadcn-radius-md: calc(var(--shadcn-radius) * 0.8);",
+  "}",
+  ":root,",
+  "[data-theme] {",
+  "  --aui-ink: var(--shadcn-foreground);",
+  "}",
+  "@layer base {",
+  "  :where([data-slot]) :where(h1, h2),",
+  "  :where(h1, h2):where([data-slot]) {",
+  "    font-size: inherit;",
+  "  }",
+  "}",
+  "",
+].join("\n");
+
+test("the Tailwind stylesheet passes when it stays apart from the old tokens", () => {
+  assertEquals(
+    validateCss(
+      "apps/web/src/styles/tailwind.css",
+      tailwindFixture,
+      new Set(["--color-fg"]),
+      "tailwind",
+    ),
+    [],
+  );
+});
+
+test("the Tailwind stylesheet rejects preflight, wide scans and token leaks", () => {
+  const cases: [string, string][] = [
+    ['@import "tailwindcss";', "import tailwindcss brings the preflight reset"],
+    [
+      '@import "tailwindcss/preflight.css" layer(base);',
+      "import tailwindcss/preflight.css brings the preflight reset",
+    ],
+    [
+      '@import "tailwindcss/utilities.css" layer(utilities);',
+      "import tailwindcss/utilities.css needs source(none)",
+    ],
+    [
+      '@import "tailwindcss/theme.css" layer(theme);',
+      "import tailwindcss/theme.css needs theme(inline)",
+    ],
+    [
+      '@source "../../../../packages/ui/src";',
+      "@source ../../../../packages/ui/src reaches outside the shadcn/ui code",
+    ],
+    ['@source "../pages";', "@source ../pages reaches outside"],
+    [
+      "@theme { --color-card: var(--shadcn-card); }",
+      "use @theme inline",
+    ],
+    [
+      "@theme inline { --color-card: oklch(0% 0 0); }",
+      "theme key --color-card must map to a --shadcn- variable",
+    ],
+    [
+      "@theme inline { --spacing: 0.25rem; }",
+      "theme key --spacing: 0.25rem is not",
+    ],
+    [
+      ":root { --color-fg: var(--shadcn-foreground); }",
+      "Tailwind CSS may not redefine generated variable --color-fg",
+    ],
+    [":root { --aui-ink: black; }", "affectUI hook --aui-ink must map"],
+    [":root { --gutter: 1rem; }", "only --shadcn- and --aui- variables"],
+    [
+      "button { color: var(--shadcn-foreground); }",
+      "rule button must sit in @layer base",
+    ],
+    [
+      "@layer base { h1 { font-size: inherit; } }",
+      "base rule h1 must be scoped to [data-slot]",
+    ],
+    [
+      "@layer base { :where([data-slot]) { color: var(--color-fg); } }",
+      "Tailwind CSS reads only --shadcn- variables, not --color-fg",
+    ],
+    [
+      "@layer components { .card { color: inherit; } }",
+      "unsupported block @layer components",
+    ],
+    ['@plugin "@tailwindcss/typography";', "unsupported statement @plugin"],
+  ];
+  for (const [line, expected] of cases) {
+    const defects = validateCss(
+      "apps/web/src/styles/tailwind.css",
+      `${tailwindFixture}${line}\n`,
+      new Set(["--color-fg"]),
+      "tailwind",
+    );
+    assert(
+      defects.some((defect) => defect.message.startsWith(expected)),
+      `${line} should report "${expected}", got ${
+        JSON.stringify(defects.map((defect) => defect.message))
+      }`,
+    );
+  }
+});
+
+test("Tailwind directives outside the Tailwind stylesheet are rejected", () => {
+  for (const policy of ["shared", "consumer"] as const) {
+    const defects = validateCss(
+      "apps/web/src/pages/page.css",
+      '@import "tailwindcss";\n.a { @apply flex; }\n',
+      new Set(),
+      policy,
+    );
+    assertEquals(
+      defects.map((defect) => defect.message),
+      [
+        'Tailwind belongs in apps/web/src/styles/tailwind.css, not @import "tailwindcss',
+        "Tailwind belongs in apps/web/src/styles/tailwind.css, not @apply",
+      ],
+    );
+  }
 });
 
 test("consumer CSS may not redefine generated semantic variables", () => {

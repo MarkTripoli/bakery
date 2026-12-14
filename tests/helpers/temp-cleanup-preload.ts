@@ -1,6 +1,7 @@
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 import { mutationSite, recordPathMutation } from "./path-mutation-log.ts";
 import { createSpawnFailureReporter } from "./spawn-capability-report.ts";
+import { onSpawnRefusal } from "../../scripts/node-test/spawn-allow.mjs";
 
 /**
  * Preloaded into every test process by `scripts/run-tests.ts` (`--preload`).
@@ -102,33 +103,7 @@ if (holder[INSTALLED] === undefined) {
   const reportRefusedSpawn = createSpawnFailureReporter((text) =>
     console.error(text)
   );
-  const command = Deno.Command.prototype as unknown as Record<
-    string,
-    (...args: unknown[]) => unknown
-  >;
-  for (const name of ["output", "outputSync", "spawn"]) {
-    const original = command[name];
-    if (typeof original !== "function") continue;
-    // Written as a method so that, like the native one, it is named `name` and
-    // has no `prototype` property.
-    command[name] = {
-      [name](this: unknown, ...args: unknown[]): unknown {
-        try {
-          const result = original.apply(this, args);
-          if (result instanceof Promise) {
-            return result.catch((error: unknown) => {
-              reportRefusedSpawn(error);
-              throw error;
-            });
-          }
-          return result;
-        } catch (error) {
-          reportRefusedSpawn(error);
-          throw error;
-        }
-      },
-    }[name];
-  }
+  onSpawnRefusal(reportRefusedSpawn);
 
   const cleanup = () => {
     for (const path of made) {

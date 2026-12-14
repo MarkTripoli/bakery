@@ -8,6 +8,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { boxCentre, textCentre } from "./helpers/centre.ts";
 
 registerPageHealth(test);
 
@@ -352,7 +353,7 @@ for (
       await still(page, "sandbox-table");
     });
 
-    test("page titles start where the form does", async ({ page }) => {
+    test("page titles start where the form does; the all-added note is centred", async ({ page }) => {
       await sandboxFixture(page, {
         providers: [provider({ status: "key_rejected" })],
       });
@@ -392,7 +393,6 @@ for (
       );
       expect(Math.abs(await textLeft(addTitle) - addFormStart))
         .toBeLessThanOrEqual(1);
-      const titleStart = await textLeft(addTitle);
       await sandboxFixture(page, {
         providers: [
           provider(),
@@ -408,7 +408,8 @@ for (
         "Every sandbox provider is already added",
       );
       await expect(allAdded).toBeVisible();
-      expect(Math.abs(await textLeft(allAdded) - titleStart))
+      const emptyState = page.locator("[data-ui-component='emptyState']");
+      expect(Math.abs(await textCentre(allAdded) - await boxCentre(emptyState)))
         .toBeLessThanOrEqual(1);
     });
 

@@ -165,6 +165,7 @@ type State = {
   runStatus: string;
   stepStatus: string;
   push: () => void;
+  tick: () => void;
 };
 
 type OpenOptions = {
@@ -178,6 +179,7 @@ type OpenOptions = {
   target?: (route: Route) => Promise<void>;
   finished?: boolean;
   outputs?: boolean;
+  path?: string;
   teamRows?: (waitingStatus: string) => Record<string, unknown>[];
 };
 
@@ -197,6 +199,7 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     runStatus: "running",
     stepStatus: "waiting",
     push: () => {},
+    tick: () => {},
   };
   await mockAuthenticatedSession(page);
   await page.route(`**/v1/tasks/${id}`, (r) => r.fulfill({ json: task }));
@@ -353,10 +356,27 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
       }));
     });
   });
+  state.tick = () => {
+    const socket = sockets.at(-1);
+    if (!socket) return;
+    sequence += 1;
+    socket.send(JSON.stringify({
+      type: "cursor",
+      requestId: requests.get(socket),
+      cursor: `cursor-${sequence}`,
+      highwater: String(sequence),
+    }));
+  };
   state.push = () => {
     const socket = sockets.at(-1);
     if (!socket) return;
     sequence += 1;
+    socket.send(JSON.stringify({
+      type: "events",
+      requestId: requests.get(socket),
+      events: [],
+      highwater: String(sequence),
+    }));
     socket.send(JSON.stringify({
       type: "cursor",
       requestId: requests.get(socket),
@@ -377,7 +397,7 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
       },
     }));
   await options.prepare?.(page, state);
-  await page.goto(`/tasks/${id}`);
+  await page.goto(options.path ?? `/tasks/${id}`);
   return state;
 }
 
@@ -438,6 +458,37 @@ test("a run waiting at an approval step says so and offers the review", async ({
     .toBeVisible();
   await page.mouse.move(5, 5);
   await still(page, "step-approval-waiting");
+});
+
+test("a notification about a step approval lands on the open review", async ({ page }) => {
+  await open(page, { path: `/tasks/${id}?at=approval:${approvalId}` });
+  await expect(page.locator("#step-approval-heading")).toBeVisible();
+  await expect(page.locator(`[data-approval-id="${approvalId}"]`))
+    .toBeVisible();
+  await page.waitForTimeout(4500);
+  await expect(page.locator("#step-approval-heading")).toBeVisible();
+  await expect(
+    page.getByText("The part this notification was about is no longer here"),
+  ).toHaveCount(0);
+});
+
+test("a live tick with no new events never re-reads the approvals", async ({ page }) => {
+  let reads = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/approvals") reads += 1;
+  });
+  const state = await open(page);
+  await expect(page.getByRole("button", { name: "Review the signoff" }))
+    .toBeVisible();
+  await page.waitForTimeout(500);
+  const settled = reads;
+  for (let tick = 0; tick < 6; tick += 1) {
+    state.tick();
+    await page.waitForTimeout(250);
+  }
+  expect(reads - settled).toBeLessThanOrEqual(1);
+  state.push();
+  await expect.poll(() => reads - settled).toBeGreaterThanOrEqual(1);
 });
 
 test("a Deliver plan sign-off is named for the plan, never for its step key (#429)", async ({ page }) => {
@@ -1869,4 +1920,267 @@ test("the approval pane warns that the file moved before Approve (#446)", async 
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(pane(page)).toHaveCount(0);
   expect(state.decisions).toHaveLength(1);
+});
+
+const planArtifactId = uuid(80);
+const planVersionId = uuid(81);
+const PLAN_TEXT = [
+  "# Plan",
+  "",
+  ...Array.from({ length: 6 }, (_, index) => [
+    `## Phase ${index + 1}: Step ${index + 1} of the export`,
+    `Do part ${index + 1}.`,
+    "",
+  ]).flat(),
+].join("\n");
+
+function planRows(waitingStatus: string) {
+  return [
+    {
+      ...stepRow(doneStepId, "plan", "completed"),
+      output: {
+        artifacts: [{
+          artifactId: planArtifactId,
+          versionId: planVersionId,
+          sha256: "a".repeat(64),
+        }],
+      },
+    },
+    stepRow(waitingStepId, "approve", waitingStatus),
+  ];
+}
+
+async function workflowPlan(
+  page: Page,
+  extract: (route: Route) => Promise<void> = fulfilPlan,
+  options: { signoff?: "none" | "stuck"; chatPlan?: boolean } = {},
+) {
+  return await open(page, {
+    teamRows: planRows,
+    prepare: async (p, state) => {
+      if (options.signoff === "none") state.approvals = [];
+      if (options.chatPlan) {
+        await p.route(
+          "**/v1/plan-revisions*",
+          (r) => r.fulfill({ json: list([chatPlanRevision]) }),
+        );
+      }
+      await p.route(
+        `**/v1/runs/${runId}`,
+        (r) => {
+          const needed = options.signoff === "stuck" ||
+            state.approvals[0]?.status === "open";
+          return r.fulfill({
+            json: {
+              ...run,
+              status: state.runStatus,
+              workflowName: "Deliver: small change",
+              stage: needed || options.signoff === "none"
+                ? "plan"
+                : "implement",
+              ...(options.signoff === "none"
+                ? {}
+                : { planSignoff: needed ? "needed" : "approved" }),
+            },
+          });
+        },
+      );
+      await p.route(
+        `**/v1/artifact-versions/${planVersionId}/extract*`,
+        extract,
+      );
+    },
+  });
+}
+
+const chatPlanRevision = {
+  id: uuid(90),
+  taskId: id,
+  conversationId: uuid(6),
+  revision: 1,
+  body: {
+    title: "Invoice export from the chat",
+    steps: [{
+      id: "s1",
+      title: "Agree the CSV columns",
+      detail: "Pick the columns with finance.",
+    }],
+    repositoryId: uuid(5),
+  },
+  digest: "1".repeat(64),
+  status: "approved",
+  proposedByTurnId: null,
+  supersedesRevision: null,
+  createdAt: "2026-01-01T00:00:10.000Z",
+  updatedAt: "2026-01-01T00:00:10.000Z",
+  version: 1,
+};
+
+function fulfilPlan(route: Route) {
+  return route.fulfill({
+    json: {
+      versionId: planVersionId,
+      sha256: "a".repeat(64),
+      mediaType: "text/markdown",
+      startByte: 0,
+      endByteExclusive: PLAN_TEXT.length,
+      text: PLAN_TEXT,
+      hasMore: false,
+    },
+  });
+}
+
+const planSection = (page: Page) =>
+  page.locator('[data-ui-region="workflow-plan"]');
+
+test("the plan step's plan shows in Plan with its phases and the decision", async ({ page }) => {
+  await workflowPlan(page);
+  const section = planSection(page);
+  await expect(section).toBeVisible();
+  await expect(section).toContainText("Awaiting your decision");
+  await expect(section).toContainText(
+    "From the plan step · Deliver: small change",
+  );
+  await expect(section.locator("li")).toHaveCount(5);
+  await expect(section).toContainText("Do part 1.");
+  await section.getByRole("button", { name: "Show all 6 phases" }).click();
+  await expect(section.locator("li")).toHaveCount(6);
+  await expect(section.getByRole("link", { name: "Open plan.md" }))
+    .toHaveAttribute(
+      "href",
+      `/tasks/${id}/artifacts/${planArtifactId}?version=${planVersionId}`,
+    );
+  await expect(section).toContainText(
+    "The plan needs your approval before Bakery builds.",
+  );
+  await expect(page.getByText("No plan yet")).toHaveCount(0);
+});
+
+test("Approve in the plan decides the open step approval", async ({ page }) => {
+  const state = await workflowPlan(page);
+  const section = planSection(page);
+  await section.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect.poll(() => state.decisions.length).toBe(1);
+  expect(state.decisions[0].body.decision).toBe("approve");
+  await expect(section).toContainText("Approved. The run goes on.");
+  await expect(section.getByRole("button", { name: "Approve", exact: true }))
+    .toHaveCount(0);
+});
+
+test("Request changes in the plan opens the step approval dialog", async ({ page }) => {
+  await workflowPlan(page);
+  await planSection(page).getByRole("button", { name: "Request changes" })
+    .click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+});
+
+test("the stage chip leads to the plan decision", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the phone stage strip shows stage names only");
+  await workflowPlan(page);
+  const chip = page.locator(
+    '[data-ui-region="stage-strip"] a[href="#workflow-plan"]',
+  );
+  await expect(chip).toBeVisible();
+  const before = page.url();
+  await chip.click();
+  await expect(page.locator("#workflow-plan")).toBeInViewport();
+  expect(page.url()).toBe(before);
+});
+
+test("a plan that fails to load still offers the review", async ({ page }) => {
+  await workflowPlan(
+    page,
+    (r) => r.fulfill({ status: 500, json: problem(500, "INTERNAL") }),
+  );
+  const section = planSection(page);
+  await expect(section).toContainText("Bakery could not load the plan.");
+  await section.getByRole("button", { name: "Review the plan" }).click();
+  await expect(pane(page).first()).toBeVisible();
+});
+
+test("the stage chip opens a closed Plan and lands on the decision", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the phone stage strip shows stage names only");
+  await workflowPlan(page);
+  await expect(planSection(page)).toBeVisible();
+  await page.locator('[data-ui-region="plan-card"] summary').first().click();
+  await expect(planSection(page)).toBeHidden();
+  await page.locator('[data-ui-region="stage-strip"] a[href="#workflow-plan"]')
+    .click();
+  await expect(planSection(page)).toBeVisible();
+  await expect(page.locator("#workflow-plan")).toBeInViewport();
+});
+
+test("the decision buttons sit on one row at every width", async ({ page, isMobile }) => {
+  await workflowPlan(page);
+  const decision = page.locator('[data-ui-region="workflow-plan-decision"]');
+  const names = ["Approve", "Request changes", "Reject"];
+  const boxes = await Promise.all(
+    names.map(async (name) =>
+      (await decision.getByRole("button", { name, exact: true })
+        .boundingBox())!
+    ),
+  );
+  expect(boxes[0].x).toBeLessThan(boxes[1].x);
+  expect(boxes[1].x).toBeLessThan(boxes[2].x);
+  expect(Math.round(boxes[1].y)).toBe(Math.round(boxes[0].y));
+  expect(Math.round(boxes[2].y)).toBe(Math.round(boxes[0].y));
+  expect(boxes[0].width).toBeLessThan(300);
+  if (isMobile) {
+    for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test("the run card names the plan decision once and leaves the buttons to Plan", async ({ page }) => {
+  await workflowPlan(page);
+  await expect(planSection(page)).toContainText(
+    "The plan needs your approval before Bakery builds.",
+  );
+  await expect(page.locator('[data-ui-region="run-plan-decision"]'))
+    .toHaveText("Waiting for your plan decision");
+  await expect(page.getByRole("button", { name: "Review the signoff" }))
+    .toHaveCount(0);
+  await expect(
+    page.getByText(
+      "No messages yet. Ask about the plan or say what to change.",
+    ),
+  ).toHaveCount(1);
+});
+
+test("the stage strip reads approved as soon as the plan decision lands", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the phone stage strip shows stage names only");
+  const state = await workflowPlan(page, fulfilPlan, { signoff: "stuck" });
+  const strip = page.locator('[data-ui-region="stage-strip"]');
+  await expect(strip).toContainText("Needs approval");
+  await planSection(page).getByRole("button", { name: "Approve", exact: true })
+    .click();
+  await expect.poll(() => state.decisions.length).toBe(1);
+  await expect(planSection(page)).toContainText("Approved. The run goes on.");
+  await expect(strip).not.toContainText("Needs approval");
+});
+
+test("a plan with no sign-off ahead shows no status badge", async ({ page }) => {
+  await workflowPlan(page, fulfilPlan, { signoff: "none" });
+  const section = planSection(page);
+  await expect(section).toContainText("Do part 1.");
+  await expect(section.locator(".ui-plan-revision__status")).toHaveCount(0);
+  await expect(section.locator('[data-ui-region="workflow-plan-decision"]'))
+    .toHaveCount(0);
+});
+
+test("with a chat plan too, the workflow plan leads and the chat plan stays collapsed", async ({ page }) => {
+  await workflowPlan(page, fulfilPlan, { chatPlan: true });
+  const section = planSection(page);
+  await expect(section).toBeVisible();
+  await expect(section.getByRole("heading")).toHaveCount(0);
+  await expect(page.locator('[data-ui-region="plan-card"] summary').first())
+    .toHaveText("Plan");
+  const chat = page.locator('[data-ui-region="chat-plan"]');
+  await expect(chat).toContainText("Chat plan");
+  await expect(chat).not.toHaveAttribute("open");
+  await expect(page.getByText("Agree the CSV columns")).toBeHidden();
+  const [plan, chatBox] = [
+    await section.boundingBox(),
+    await chat.boundingBox(),
+  ];
+  expect(plan!.y).toBeLessThan(chatBox!.y);
 });

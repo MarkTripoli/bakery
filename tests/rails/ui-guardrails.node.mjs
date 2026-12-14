@@ -204,6 +204,87 @@ test("catalog drives the rule: no replacesElements means no diagnostics", () => 
   });
 });
 
+function writeLibrary(root, module, source) {
+  const dir = join(root, "apps/web/src/components/ui");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${module}.tsx`), source);
+}
+
+const SHADCN_BUTTON =
+  "export function Button(_props: { className?: string; children?: unknown }) { return null; }\n";
+
+test("a module that imports shadcn/ui follows the shadcn rules instead", () => {
+  withWorkspace({}, (root) => {
+    writeLibrary(root, "button", SHADCN_BUTTON);
+    write(
+      root,
+      "gallery.tsx",
+      `import { Button } from "./components/ui/button";\nexport const A = () => <div className="flex gap-2"><Button className="w-full">Go</Button><p>x</p><table /><input /><button>raw</button></div>;\n`,
+    );
+    const found = check(root);
+    assert.deepEqual(found.map((d) => d.rule), ["ui/raw-element-in-app"]);
+    assert.match(
+      found[0].message,
+      /<button> is raw markup; use Button from @\/components\/ui\/button/,
+    );
+  });
+});
+
+test("a shadcn module may not style @bakery/ui components or use style", () => {
+  withWorkspace({}, (root) => {
+    writeLibrary(root, "button", SHADCN_BUTTON);
+    write(
+      root,
+      "mixed.tsx",
+      `${
+        importUi("Text")
+      }import { Button } from "./components/ui/button";\nexport const A = () => <div style={{ color: "red" }}><Text className="x">a</Text><Button>b</Button></div>;\n`,
+    );
+    const found = check(root).filter((d) => d.rule === "ui/no-style-escape");
+    assert.equal(found.length, 2);
+    assert.match(found[0].message, /style is unsupported; use Tailwind/);
+    assert.doesNotMatch(found[1].message, /Tailwind/);
+  });
+});
+
+test("shadcn/ui library files are exempt but may not import @bakery/ui", () => {
+  withWorkspace({}, (root) => {
+    writeLibrary(
+      root,
+      "card",
+      `${
+        importUi("Text")
+      }export const Card = () => <div className="p-4" style={{}}><p>x</p><button /></div>;\n`,
+    );
+    const found = check(root);
+    assert.deepEqual(found.map((d) => d.rule), ["ui/shadcn-imports-bakery-ui"]);
+  });
+});
+
+test("composition: a shadcn module is not held to @bakery/ui compositions", () => {
+  withWorkspace({}, (root) => {
+    mkdirSync(join(root, "apps/web/src/screens"), { recursive: true });
+    writeLibrary(root, "button", SHADCN_BUTTON);
+    write(
+      root,
+      "screens/JoinScreen.tsx",
+      `import { Button } from "../components/ui/button";\n${
+        importUi("Text")
+      }export const A = () => <Button><Text>Join</Text></Button>;\n`,
+    );
+    write(
+      root,
+      "screens/LoginScreen.tsx",
+      `${importUi("Text")}export const A = () => <Text>Sign in</Text>;\n`,
+    );
+    const found = check(root);
+    assert.deepEqual(found.map((d) => [d.rule, d.file]), [[
+      "ui/composition-missing-required",
+      "apps/web/src/screens/LoginScreen.tsx",
+    ]]);
+  });
+});
+
 test("baseline ledger allows listed hits, flags the excess and stale counts", () => {
   const baseline = (count) => [{
     rule: "ui/raw-element-in-app",

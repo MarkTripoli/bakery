@@ -18,6 +18,8 @@ export type StageStripProps = Readonly<{
   compact?: boolean;
   people?: readonly Person[];
   planning?: PlanningOnlyControl;
+  approvalHref?: string;
+  onApproval?: () => void;
 }>;
 
 export type PlanningOnlyControl = Readonly<{
@@ -68,6 +70,8 @@ export function StageStrip(
     hold,
     wait,
     planning,
+    approvalHref,
+    onApproval,
   }: StageStripProps,
 ) {
   const { translate: t } = useI18n();
@@ -86,6 +90,17 @@ export function StageStrip(
     held !== undefined && stage === current
       ? t(`tasks.conversation.stage.${HOLD_KEY[held]}`)
       : t(`tasks.conversation.stage.${WAIT_KEY[wait(stage)]}`);
+  const planningSwitch = planning && (
+    <UI.Switch
+      aria-describedby="stage-planning-only-hint"
+      checked={planning.on}
+      disabled={planning.disabled}
+      onChange={(event) => planning.onChange(event.currentTarget.checked)}
+    >
+      {t("tasks.conversation.stage.planningOnly")}
+    </UI.Switch>
+  );
+
   return (
     <UI.Stack gap="compact" data-ui-region="stage-strip">
       <UI.WorkflowStageStrip
@@ -141,21 +156,20 @@ export function StageStrip(
               }),
             tone: stage === current ? tone : undefined,
             detail: detail(stage),
+            ...(approvalHref !== undefined &&
+                wait(stage) === "needs_approval"
+              ? {
+                href: approvalHref,
+                ...(onApproval === undefined ? {} : { onSelect: onApproval }),
+              }
+              : {}),
             current: stage === current,
           };
         })}
-        trailing={compact || !planning ? undefined : (
-          <UI.Switch
-            aria-describedby="stage-planning-only-hint"
-            checked={planning.on}
-            disabled={planning.disabled}
-            onChange={(event) => planning.onChange(event.currentTarget.checked)}
-          >
-            {t("tasks.conversation.stage.planningOnly")}
-          </UI.Switch>
-        )}
+        trailing={compact ? undefined : planningSwitch}
       />
-      {!compact && planning && (
+      {compact && planningSwitch}
+      {planning && (
         <UI.Text id="stage-planning-only-hint" variant="hint">
           {t(planningOnlyHintKey(planning.on, planning.runCurrent))}
         </UI.Text>

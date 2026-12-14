@@ -436,7 +436,7 @@ test("settings API saves, hides credentials, verifies against the S3 fixture and
 test("the verify probe maps each provider failure to one fixed code", async () => {
   const storage = await openSkillStorageFixture();
   let respond = () => s3Error(403, "AccessDenied");
-  const fake = startFakeS3(() => respond());
+  const fake = await startFakeS3(() => respond());
   try {
     await savedStorage(storage);
     await pointStorage(storage, { endpoint: fake.endpoint });
@@ -482,7 +482,7 @@ test("rotated credentials and a backend switch apply to the next operation witho
     skillFileRoot: root,
     skillStorageProbe: () => Promise.resolve("verified"),
   });
-  const fake = startFakeS3();
+  const fake = await startFakeS3();
   const key = skillObjectKey(
     crypto.randomUUID(),
     crypto.randomUUID(),

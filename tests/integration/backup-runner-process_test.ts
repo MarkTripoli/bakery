@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { startS3Receiver } from "../helpers/s3-receiver.ts";
 
@@ -175,7 +177,7 @@ function fakeApi(options: {
 }
 
 async function runProcess(apiUrl: string, root: string) {
-  const output = await new Deno.Command("node", {
+  const output = await commandOutput(process.execPath, {
     args: await entryArgs(root),
     cwd: `${repository}apps/server`,
     env: {
@@ -184,9 +186,7 @@ async function runProcess(apiUrl: string, root: string) {
       BAKERY_ENV: "test",
       STUB_BACKUPS_ROOT: root,
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   return {
     code: output.code,
     text: new TextDecoder().decode(output.stdout) +
@@ -196,7 +196,7 @@ async function runProcess(apiUrl: string, root: string) {
 
 test("under the shipped flags the runner claims, backs up, uploads, verifies and completes", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   const api = fakeApi({ claim: true, receiverEndpoint: receiver.endpoint });
   try {
     const { code, text } = await runProcess(api.url, root);
@@ -235,7 +235,7 @@ test("under the shipped flags the runner claims, backs up, uploads, verifies and
 
 test("under the shipped flags an idle pass makes one claim and nothing else", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   const api = fakeApi({ claim: false, receiverEndpoint: receiver.endpoint });
   try {
     const { code, text } = await runProcess(api.url, root);
@@ -255,7 +255,7 @@ test("a missing or short credential stops before any request", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
   const api = fakeApi({ claim: true, receiverEndpoint: "http://127.0.0.1:1" });
   try {
-    const output = await new Deno.Command("node", {
+    const output = await commandOutput(process.execPath, {
       args: await entryArgs(root),
       cwd: `${repository}apps/server`,
       env: {
@@ -263,9 +263,7 @@ test("a missing or short credential stops before any request", async () => {
         BAKERY_BACKUP_RUNNER_TOKEN: "too-short",
         STUB_BACKUPS_ROOT: root,
       },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     assertEquals(output.code, 64);
     assertEquals(api.seen.claims, 0);
     assert(

@@ -285,12 +285,27 @@ test("a Deliver run's plan sign-off lands in the task's approvals, and the next 
       assertEquals(stop?.stepKey, "plan_size.stop_before_building");
       await engine.admit(stop!, tooBig.owner);
       const read = await expectJson<
-        { status: string; workflowStop: { reason: string } | null }
+        {
+          status: string;
+          workflowStop: { reason: string } | null;
+          workflowName?: string;
+        }
       >(
         await apiCall(fixture, fixture, "GET", `/v1/runs/${tooBig.run.id}`),
         200,
       );
       assertEquals(read.status, "canceled");
+      const definition = (await database.query<{ name: string }>(
+        `select name from bakery.workflow_definitions
+          where organization_id = $1 and slug = $2`,
+        [
+          fixture.organizationId,
+          WORKFLOW_PRESETS.find((preset) => preset.id === "deliver-oneshot")
+            ?.slug,
+        ],
+      )).rows[0];
+      assert(definition, "the Deliver template is materialized");
+      assertEquals(read.workflowName, definition.name);
       assertEquals(
         read.workflowStop?.reason,
         "The plan has too many phases. Deliver: small change builds one, so start a new run with Deliver: outlined change.",

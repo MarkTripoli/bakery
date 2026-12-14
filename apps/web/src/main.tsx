@@ -3,6 +3,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import * as UI from "@bakery/ui";
+import "./styles/tailwind.css";
 import { createBakeryApiClient } from "./api/client.ts";
 import { ApiProvider } from "./api/context.tsx";
 import { ServerPresentation } from "./app/server-presentation.tsx";

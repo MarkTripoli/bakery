@@ -42,7 +42,7 @@ function StatedRow({ row }: { readonly row: EvidenceRow }) {
         ? (
           <UI.Inline gap="compact">
             <UI.Button
-              variant="text"
+              variant="quiet"
               onClick={() => setAll((previous) => !previous)}
             >
               {all

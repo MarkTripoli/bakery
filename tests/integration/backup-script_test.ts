@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { toolsWithoutNode } from "../helpers/backup-sandbox-release.ts";
@@ -98,10 +101,10 @@ test("a complete set holds every declared store, a manifest and verifies", async
       );
     }
     // The set also passes the checksum tool the restore check uses.
-    const check = await new Deno.Command("sha256sum", {
+    const check = await commandOutput("sha256sum", {
       args: ["--check", "--status", "SHA256SUMS"],
       cwd: set,
-    }).output();
+    });
     assertEquals(check.code, 0);
   });
 });
@@ -238,19 +241,15 @@ test("the verify command accepts a finished set and refuses a tampered one", asy
     const name = /BACKUP_COMPLETED (\S+)/.exec(done.stdout)![1];
     const set = join(box.backups, name);
     const verify = (...extra: string[]) =>
-      new Deno.Command(Deno.execPath(), {
+      commandOutput(process.execPath, {
         args: [
-          "run",
-          "--no-prompt",
-          `--allow-read=${set}`,
+          ...nodeScriptArgs(),
           join(REPO, "scripts/deploy/backup-manifest.ts"),
           "verify",
           set,
           ...extra,
         ],
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
     const good = await verify();
     assertEquals(good.code, 0);
     await Deno.writeTextFile(join(set, "redis.rdb.age"), "tampered");
@@ -350,10 +349,10 @@ async function assertKeptIncomplete(
     );
   }
   // SHA256SUMS still checks out, and the verifier refuses the set with the cause.
-  const check = await new Deno.Command("sha256sum", {
+  const check = await commandOutput("sha256sum", {
     args: ["--check", "--status", "SHA256SUMS"],
     cwd: set,
-  }).output();
+  });
   assertEquals(check.code, 0);
   const verified = await verifyBackupDirectory(set, { allowLegacy: true });
   assertEquals(verified.complete, false);
@@ -406,20 +405,16 @@ test("the verify command can check a key file against the recorded fingerprint",
     const set = join(box.backups, name);
     const keyFile = join(box.dir, "etc/bakery/secrets.key");
     const verify = async (file: string) => {
-      const output = await new Deno.Command(Deno.execPath(), {
+      const output = await commandOutput(process.execPath, {
         args: [
-          "run",
-          "--no-prompt",
-          `--allow-read=${set},${file}`,
+          ...nodeScriptArgs(),
           join(REPO, "scripts/deploy/backup-manifest.ts"),
           "verify",
           set,
           "--key-file",
           file,
         ],
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
       return {
         code: output.code,
         text: new TextDecoder().decode(output.stdout) +

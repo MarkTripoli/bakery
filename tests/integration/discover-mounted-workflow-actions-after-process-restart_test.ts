@@ -1,4 +1,11 @@
 import { test } from "node:test";
+import { createServer } from "node:net";
+import type { AddressInfo } from "node:net";
+import {
+  spawnNodeScript,
+  type NodeScriptProcess,
+  waitForStdout,
+} from "../helpers/node-script-process.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
@@ -23,7 +30,7 @@ const fixturePath = new URL(
 ).pathname;
 
 type RunningServer = {
-  child: Deno.ChildProcess;
+  process: NodeScriptProcess;
   origin: string;
 };
 
@@ -34,56 +41,41 @@ type MetadataSnapshot = {
   detail: unknown;
 };
 
-function reservePort(): number {
-  const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-  try {
-    return (listener.addr as Deno.NetAddr).port;
-  } finally {
-    listener.close();
-  }
+async function reservePort(): Promise<number> {
+  const listener = createServer();
+  await new Promise<void>((resolve) =>
+    listener.listen(0, "127.0.0.1", resolve)
+  );
+  const port = (listener.address() as AddressInfo).port;
+  await new Promise<void>((resolve) => listener.close(() => resolve()));
+  return port;
 }
 
 async function startServer(
   environment: Record<string, string>,
 ): Promise<RunningServer> {
-  const port = reservePort();
+  const port = await reservePort();
   const origin = `http://127.0.0.1:${port}`;
-  const child = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--allow-env",
-      "--allow-read",
-      "--allow-net",
-      fixturePath,
-    ],
+  const running = spawnNodeScript(fixturePath, {
     env: {
-      ...Deno.env.toObject(),
       ...environment,
       FIXTURE_PORT: String(port),
       FIXTURE_PUBLIC_BASE_URL: origin,
     },
-    stdout: "piped",
-    stderr: "inherit",
-  }).spawn();
-  const reader = child.stdout.getReader();
-  const decoder = new TextDecoder();
-  let output = "";
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    output += decoder.decode(value, { stream: true });
-    if (output.includes(`FIXTURE_PORT=${port}`)) {
-      void reader.cancel();
-      return { child, origin };
-    }
+  });
+  try {
+    await waitForStdout(running, new RegExp(`FIXTURE_PORT=${port}`), 120_000);
+  } catch {
+    running.child.kill();
+    await running.exited;
+    throw new Error("FIXTURE_START_FAILED");
   }
-  throw new Error("FIXTURE_START_FAILED");
+  return { process: running, origin };
 }
 
 async function stopServer(server: RunningServer): Promise<void> {
-  server.child.kill("SIGTERM");
-  const status = await server.child.status;
-  assertEquals(status.success, true);
+  server.process.child.kill("SIGTERM");
+  assertEquals(await server.process.exited, 0);
 }
 
 async function getJson(

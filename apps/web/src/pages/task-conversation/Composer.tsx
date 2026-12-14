@@ -95,13 +95,11 @@ export function Composer(
             </UI.InlineNotice>
           )}
           {runActive && phone && (
-            // A phone draws no mode hint, so the run notice has no hint to
-            // replace there: it stays one line above the box.
             <UI.InlineNotice layout="bar" tone="information">
               {t(
                 runPaused
                   ? "tasks.conversation.steering.paused"
-                  : "tasks.conversation.steering.saved",
+                  : "tasks.conversation.steering.savedShort",
               )}
             </UI.InlineNotice>
           )}

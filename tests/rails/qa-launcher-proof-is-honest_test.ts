@@ -246,17 +246,8 @@ test("the shipped worker can read a real file with the launcher's flags", async 
       permission: grant,
       worker,
     });
-    const child = new Deno.Command(node, {
-      args,
-      stdin: "piped",
-      stdout: "piped",
-    }).spawn();
-    const writer = child.stdin.getWriter();
-    await writer.write(new TextEncoder().encode(frame));
-    await writer.close();
-    const out = await new Response(child.stdout).text();
-    await child.status;
-    return out;
+    const { stdout } = await commandOutput(node, { args, input: frame });
+    return new TextDecoder().decode(stdout);
   };
   const described = await run(permission);
   assertEquals(described.includes('"status":"described"'), true, described);
@@ -286,16 +277,8 @@ test("the worker cannot read a repository file the frame does not name", async (
     worker:
       `${repositoryRoot}/apps/server/src/modules/knowledge/probe-worker.ts`,
   });
-  const child = new Deno.Command(node, {
-    args,
-    stdin: "piped",
-    stdout: "piped",
-  }).spawn();
-  const writer = child.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(frame));
-  await writer.close();
-  const out = await new Response(child.stdout).text();
-  await child.status;
+  const { stdout } = await commandOutput(node, { args, input: frame });
+  const out = new TextDecoder().decode(stdout);
   assertEquals(out.includes('"code":"unreadable"'), true, out);
 });
 

@@ -586,6 +586,30 @@ for (
   );
 }
 
+test("every connection tab shows its whole name on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await integrationsFixture(page, registered);
+  await page.goto(PAGE_PATH);
+  const tabs = page.getByRole("tablist", { name: "Connection sections" })
+    .getByRole("tab");
+  await expect(tabs).toHaveText([
+    "App",
+    "Replace credentials",
+    "Provider credentials",
+    "Storage",
+  ]);
+  const list = page.getByRole("tablist", { name: "Connection sections" });
+  const box = (await list.boundingBox())!;
+  for (const tab of await tabs.all()) {
+    const at = (await tab.boundingBox())!;
+    expect(at.x).toBeGreaterThanOrEqual(box.x - 1);
+    expect(at.x + at.width).toBeLessThanOrEqual(box.x + box.width + 1);
+  }
+  expect(await list.evaluate((node) => node.scrollWidth <= node.clientWidth))
+    .toBe(true);
+  await still(page, "integrations-tabs-phone");
+});
+
 test("integrations stays usable at 200% zoom", async ({ page }, testInfo) => {
   test.skip(
     testInfo.project.name === "mobile",

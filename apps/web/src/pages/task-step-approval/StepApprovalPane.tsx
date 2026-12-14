@@ -46,12 +46,14 @@ export function StepApprovalPane(
     runId,
     content = false,
     description = null,
+    initialAsk = null,
     online,
     onClose,
     onDecided,
   }: {
     content?: boolean;
     description?: string | null;
+    initialAsk?: Asking;
     taskId: string;
     runId: string;
     online: boolean;
@@ -67,7 +69,7 @@ export function StepApprovalPane(
     read.approval,
     read.refresh,
   );
-  const [asking, setAsking] = useState<Asking>(null);
+  const [asking, setAsking] = useState<Asking>(initialAsk);
   const [note, setNote] = useState("");
   const [empty, setEmpty] = useState(false);
   const [target, setTarget] = useState<string | null>(null);

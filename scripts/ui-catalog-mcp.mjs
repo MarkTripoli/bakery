@@ -15,7 +15,7 @@ import {
   loadCatalog,
 } from "../packages/ui/catalog/index.ts";
 import { parseRouteReferenceLedger } from "../packages/ui/catalog/route-references.ts";
-import { describeFile } from "./check-ui-architecture.mjs";
+import { describeFile, shadcnComponentFor } from "./check-ui-architecture.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BASELINES = "docs/technical-design/ui-baselines";
@@ -31,7 +31,7 @@ const MANIFESTS = {
 const MAX_MATCHES = 10;
 
 const INSTRUCTIONS =
-  "Bakery UI catalog. Before writing a raw element such as <table>, <p> or <input> in apps/web, call ui_find_component with that element; use the @bakery/ui component it names. Read ui_component for variants, a11y and Paper frames, ui_composition for the required and forbidden component mix of a screen pattern, and ui_route_reference for the Paper frames and golden cases of a route. After editing a module call ui_check_file; it returns exactly the diagnostics the CI architecture check reports for that file.";
+  "Bakery UI. New UI is built from shadcn/ui and Tailwind: the components live in apps/web/src/components/ui, and a module that imports one may style intrinsic elements and shadcn components with Tailwind classes. Existing screens keep @bakery/ui until they are migrated; it takes no new components. Before writing a raw element such as <table>, <p> or <input> in apps/web, call ui_find_component with that element: in a shadcn module use the shadcn component it names, elsewhere the @bakery/ui component. Read ui_component for variants, a11y and Paper frames, ui_composition for the required and forbidden @bakery/ui mix of an existing screen pattern, and ui_route_reference for the Paper frames and golden cases of a route. After editing a module call ui_check_file; it returns exactly the diagnostics the CI architecture check reports for that file.";
 
 class ToolError extends Error {}
 
@@ -177,6 +177,7 @@ function findComponent({ need, element, level, role }) {
   return {
     total: matches.length,
     matches: matches.slice(0, MAX_MATCHES).map(summarize),
+    shadcn: element ? shadcnComponentFor(element) : null,
   };
 }
 
@@ -309,7 +310,7 @@ const TOOLS = [
     name: "ui_find_component",
     title: "Find a UI component",
     description:
-      "Rank catalog components for a need or a raw element. Call before writing raw markup in apps/web.",
+      "Rank @bakery/ui catalog components for a need or a raw element, and name the shadcn/ui component that replaces the element in new code. Call before writing raw markup in apps/web.",
     schema: FindComponentInput,
     run: findComponent,
   },

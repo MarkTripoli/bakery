@@ -104,7 +104,6 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
             {translate(`${A}rule.notFound.back`)}
           </UI.Button>
         }
-        align="start"
         description={translate(`${A}channel.notFound.body`)}
         inset="page"
         layout="centered"

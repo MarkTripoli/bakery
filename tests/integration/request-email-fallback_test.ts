@@ -25,7 +25,7 @@ async function open(script: SmtpScript = {}) {
   const fixture = await openSocketFixture();
   const asked = await addMember(fixture, "Asked", "developer");
   const run = await seedRun(fixture);
-  const smtp = serveSmtp(script);
+  const smtp = await serveSmtp(script);
   await fixture.pgDatabase.query(
     "delete from bakery.installation_email_settings where id = 'installation'",
   );

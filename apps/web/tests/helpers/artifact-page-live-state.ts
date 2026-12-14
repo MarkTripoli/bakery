@@ -100,7 +100,14 @@ async function mockEvents(
     connections: () => sockets.length,
     push: () => {
       const socket = sockets.at(-1);
-      if (socket) cursor(socket);
+      if (!socket) return;
+      socket.send(JSON.stringify({
+        type: "events",
+        requestId: requests.get(socket),
+        events: [],
+        highwater: String(sequence + 1),
+      }));
+      cursor(socket);
     },
     drop: () => sockets.at(-1)?.close(),
     reject: () => {

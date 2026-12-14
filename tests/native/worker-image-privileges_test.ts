@@ -4,6 +4,7 @@ import {
   assertEquals,
   assertStringIncludes,
 } from "../helpers/assert.ts";
+import { commandOutput } from "../helpers/command-output.ts";
 
 const REPOSITORY = new URL("../../", import.meta.url).pathname;
 const COMPOSE = await Deno.readTextFile(`${REPOSITORY}infra/compose.yaml`);
@@ -31,17 +32,15 @@ test(
   { skip: Deno.env.get("BAKERY_TEST_DOCKER") !== "1" },
   async () => {
     const tag = "bakery-worker-privileges-test:local";
-    const build = await new Deno.Command("docker", {
+    const build = await commandOutput("docker", {
       args: ["build", "-q", "-f", "apps/worker/Dockerfile", "-t", tag, "."],
       cwd: REPOSITORY,
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     assertEquals(build.code, 0, new TextDecoder().decode(build.stderr));
     try {
       const probe =
         "exec setpriv --reuid=1000 --regid=1000 --clear-groups sh -c 'id -u; grep ^CapEff /proc/self/status; grep ^CapBnd /proc/self/status'";
-      const run = await new Deno.Command("docker", {
+      const run = await commandOutput("docker", {
         args: [
           "run",
           "--rm",
@@ -60,9 +59,7 @@ test(
           "-c",
           probe,
         ],
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
       const text = new TextDecoder().decode(run.stdout);
       assertEquals(run.code, 0, new TextDecoder().decode(run.stderr));
       const lines = text.trim().split("\n");
@@ -70,7 +67,7 @@ test(
       assertEquals(lines[1].split(/\s+/)[1], "0000000000000000");
       assert(lines[2].split(/\s+/)[1] !== undefined);
     } finally {
-      await new Deno.Command("docker", { args: ["rmi", "-f", tag] }).output();
+      await commandOutput("docker", { args: ["rmi", "-f", tag] });
     }
   },
 );

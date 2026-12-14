@@ -726,7 +726,7 @@ export function AuditEventsPage({ scope: audience }: {
                         void events.fetchNextPage();
                       }}
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                     >
                       {translate("settings.audit.loadMore")}
                     </UI.Button>

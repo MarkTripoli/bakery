@@ -86,6 +86,7 @@ test("handshake, ping and tools/list expose five described read-only tools", asy
   assert.equal(init.serverInfo.name, "bakery-ui");
   assert.match(init.instructions, /ui_find_component/);
   assert.match(init.instructions, /ui_check_file/);
+  assert.match(init.instructions, /shadcn\/ui/);
   assert.deepEqual(replies.get(2).result, {});
   const { tools } = replies.get(3).result;
   assert.deepEqual(tools.map((tool) => tool.name), TOOL_NAMES);
@@ -107,10 +108,16 @@ test("ui_find_component maps a raw element to its catalog component", async () =
     call(3, "ui_find_component", { need: "button", level: "atom" }),
     call(4, "ui_find_component", {}),
     call(5, "ui_find_component", { level: "galaxy" }),
+    call(6, "ui_find_component", { element: "button" }),
   ]);
   const found = replies.get(2).result;
   assert.equal(found.isError, false);
   assert.equal(found.structuredContent.matches[0].id, "ui.dataTable");
+  assert.equal(found.structuredContent.shadcn, null);
+  assert.deepEqual(replies.get(6).result.structuredContent.shadcn, {
+    component: "Button",
+    module: "@/components/ui/button",
+  });
   assert.deepEqual(JSON.parse(found.content[0].text), found.structuredContent);
   assert.equal(
     replies.get(3).result.structuredContent.matches[0].level,

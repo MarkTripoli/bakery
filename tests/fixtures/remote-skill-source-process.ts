@@ -1,3 +1,4 @@
+import { commandOutput } from "../helpers/command-output.ts";
 const root = Deno.args[0];
 const nonce = Deno.args[1];
 if (!root || !nonce || Deno.args.length !== 2) {
@@ -11,8 +12,8 @@ const observations: Array<Readonly<{ path: string; ifMatch: string | null }>> =
 const encoder = new TextEncoder();
 
 async function runGit(args: readonly string[]): Promise<void> {
-  const result = await new Deno.Command("/usr/bin/git", {
-    args: [...args],
+  const result = await commandOutput("/usr/bin/git", {
+    args,
     clearEnv: true,
     env: {
       PATH: "/usr/bin:/bin",
@@ -21,10 +22,7 @@ async function runGit(args: readonly string[]): Promise<void> {
       GIT_CONFIG_NOSYSTEM: "1",
       GIT_CONFIG_GLOBAL: "/dev/null",
     },
-    stdin: "null",
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  });
   if (!result.success) throw new Error("FIXTURE_GIT_CONTROL_FAILED");
 }
 
@@ -46,21 +44,12 @@ function cgiEnvironment(request: Request, url: URL): Record<string, string> {
   };
 }
 
-function ignore(): void {}
-
 async function gitResponse(request: Request, url: URL): Promise<Response> {
-  const child = new Deno.Command(gitBackend, {
+  const output = await commandOutput(gitBackend, {
     clearEnv: true,
     env: cgiEnvironment(request, url),
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "null",
-  }).spawn();
-  const body = new Uint8Array(await request.arrayBuffer());
-  const writer = child.stdin.getWriter();
-  if (body.byteLength > 0) await writer.write(body).catch(ignore);
-  await writer.close().catch(ignore);
-  const output = await child.output();
+    input: new Uint8Array(await request.arrayBuffer()),
+  });
   if (!output.success) return new Response(null, { status: 500 });
   const text = new TextDecoder("latin1").decode(output.stdout);
   const separator = text.includes("\r\n\r\n") ? "\r\n\r\n" : "\n\n";

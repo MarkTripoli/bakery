@@ -160,7 +160,7 @@ async function remoteBranch(remote: Remote, branch: string) {
 test("a delivery.push_run_branch step pushes the run's bundle as a branch, and the pull request takes the task's title", async () => {
   const fixture = await openGitHubAppFixture();
   const remote = await openRemote();
-  const served = serveChallengedGitRepositories(
+  const served = await serveChallengedGitRepositories(
     remote.root,
     (authorization) => passwordOf(authorization) !== null,
   );

@@ -30,6 +30,8 @@ import {
 } from "../../packages/worker-bootstrap/src/index.ts";
 import { serve as serveHttp } from "../../apps/server/src/platform/http-serve.ts";
 import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 
 const SECRET = "bk_setup_8f3a1c5e9d7b2a4f";
 const DAY = 24 * 60 * 60 * 1000;
@@ -379,21 +381,15 @@ async function cli(
   args: string[],
   env: Record<string, string> = {},
 ) {
-  const child = new Deno.Command(Deno.execPath(), {
-    args: ["run", "--allow-all", ENTRY, ...args, "--root", root],
+  const output = await commandOutput(process.execPath, {
+    args: [...nodeScriptArgs(), ENTRY, ...args, "--root", root],
     env: {
       HOME: join(root, ".."),
       BAKERY_TEST_RELEASE_CONFIG: JSON.stringify(config(releases)),
       ...env,
     },
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const writer = child.stdin.getWriter();
-  await writer.write(new TextEncoder().encode("y\n"));
-  await writer.close();
-  const output = await child.output();
+    input: "y\n",
+  });
   return {
     code: output.code,
     text: new TextDecoder().decode(output.stdout) +

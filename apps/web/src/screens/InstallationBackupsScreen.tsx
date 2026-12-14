@@ -11,6 +11,7 @@ import type {
 } from "../api/client.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { AdministratorsOnly } from "./AdministratorsOnly.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import {
   RunnerKeyDialog,
@@ -200,17 +201,11 @@ export function InstallationBackupsScreen(
 
   if (state === "notFound") {
     return (
-      <UI.SettingsContent data-page="installation-backups" variant="wide">
-        <UI.EmptyState
-          headingLevel={1}
-          align="start"
-          description={translate("installation.backups.notFound.body")}
-          layout="centered"
-          title={translate("installation.backups.notFound.title")}
-          titleStyle="heading"
-          variant="filtered"
-        />
-      </UI.SettingsContent>
+      <AdministratorsOnly
+        body="installation.backups.notFound.body"
+        page="installation-backups"
+        title="installation.backups.notFound.title"
+      />
     );
   }
 

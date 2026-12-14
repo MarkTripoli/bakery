@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
-import { MAX_ARTIFACT_BYTES } from "@bakery/contracts/contracts";
+import { z } from "zod";
+import {
+  contractSchemas,
+  MAX_ARTIFACT_BYTES,
+} from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { AuthorizedActionContext } from "../auth/application/authority.ts";
@@ -178,11 +182,34 @@ function readsTheTask(context: ActionContext): boolean {
     (authority as { artifactGrant?: unknown }).artifactGrant === undefined;
 }
 
+type ListedArtifactType = z.infer<
+  typeof contractSchemas.Artifact
+>["artifactType"];
+
+function contractArtifactTypes(): readonly ListedArtifactType[] {
+  const artifact = contractSchemas.Artifact;
+  const field = artifact instanceof z.ZodObject
+    ? artifact.shape.artifactType
+    : undefined;
+  if (!(field instanceof z.ZodEnum)) {
+    throw new Error("Artifact contract has no artifactType enum");
+  }
+  return field.options as ListedArtifactType[];
+}
+
+export const LISTED_ARTIFACT_TYPES = contractArtifactTypes();
+
+const listed: ReadonlySet<string> = new Set(LISTED_ARTIFACT_TYPES);
+
+export function listedArtifactType(stored: string): ListedArtifactType {
+  return listed.has(stored) ? stored as ListedArtifactType : "other";
+}
+
 function artifact(row: ArtifactRow) {
   return {
     id: row.id,
     taskId: row.task_id,
-    artifactType: row.artifact_type,
+    artifactType: listedArtifactType(row.artifact_type),
     name: row.name,
     currentVersionId: row.current_version_id,
     pinnedAt: row.pinned_at === null ? null : iso(row.pinned_at),

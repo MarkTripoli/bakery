@@ -8,7 +8,9 @@ import {
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import { expectAdministratorsOnly } from "./helpers/administrators-only.ts";
 import { expectScene } from "./helpers/scene.ts";
+import { boxCentre, textCentre } from "./helpers/centre.ts";
 
 registerPageHealth(test);
 
@@ -867,35 +869,48 @@ for (
         page.locator('[data-ui-component="errorState"]'),
         "server-error",
       );
-      const titleX = (await page.getByRole("heading", {
-        name: "Updates",
-        level: 1,
-      }).boundingBox())!.x;
       await expect(page.getByRole("button", { name: "Try again" }))
         .toBeVisible();
+      const alertBox = (await page.locator("[data-ui-component='errorState']")
+        .boundingBox())!;
+      const cardBox =
+        (await page.locator("[data-page='installation-updates'] .ui-panel")
+          .first().boundingBox())!;
+      expect(Math.abs(
+        (alertBox.x - cardBox.x) -
+          (cardBox.x + cardBox.width - alertBox.x - alertBox.width),
+      )).toBeLessThan(2);
       await page.mouse.move(5, 5);
       await still(page, "updates-error");
       await page.unrouteAll({ behavior: "ignoreErrors" });
       await updatesFixture(page, { statusCode: 403 });
       await page.goto("/installation/updates");
       await expect(
-        page.getByRole("heading", { name: "This page was not found" }),
+        page.getByRole("heading", { name: "Updates are for administrators" }),
       )
         .toBeVisible();
-      // The no-access title reads as a title, as on Usage.
       await expect(
         page.locator("[data-ui-component='emptyState']"),
       ).toHaveAttribute("data-title-style", "heading");
-      // Title and line start at the page column's edge, where Updates' title sits.
-      const headline = (await page.getByRole("heading", {
-        name: "This page was not found",
-      }).boundingBox())!;
-      const line = (await page.getByText(
-        "It may not exist, or you may not have access to it.",
-      ).boundingBox())!;
-      expect(Math.abs(headline.x - titleX)).toBeLessThan(2);
-      expect(Math.abs(line.x - titleX)).toBeLessThan(2);
-      await expect(page.getByRole("link", { name: "Updates" })).toHaveCount(0);
+      const middle = await boxCentre(
+        page.locator("[data-ui-component='emptyState']"),
+      );
+      expect(Math.abs(
+        await textCentre(
+          page.getByRole("heading", { name: "Updates are for administrators" }),
+        ) - middle,
+      )).toBeLessThan(2);
+      expect(Math.abs(
+        await textCentre(
+          page.getByText("Only an installation administrator can see updates."),
+        ) - middle,
+      )).toBeLessThan(2);
+      await expectAdministratorsOnly(page, {
+        title: "Updates are for administrators",
+        body: "Only an installation administrator can see updates.",
+        pageName: "Updates",
+        phone: viewport.name === "phone",
+      });
       await page.mouse.move(5, 5);
       await still(page, "updates-forbidden");
     });

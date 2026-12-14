@@ -16,13 +16,13 @@ export type PlanRevisionSummaryProps =
     stepsLabel: string;
     steps: readonly PlanRevisionStep[];
     /** Translated revision label, for example "Revision 2". */
-    revision: string;
+    revision: ReactNode;
     /** Translated lifecycle label and its tone. */
-    status: {
+    status?: {
       label: string;
       tone: "warning" | "neutral" | "success" | "destructive";
     };
-    title: ReactNode;
+    title?: ReactNode;
     /** `muted` quiets an obsolete revision's steps. */
     state?: "current" | "muted";
   };
@@ -44,15 +44,17 @@ export function PlanRevisionSummary(
       data-variant="default"
     >
       <header className="ui-plan-revision__header">
-        <h3>{title}</h3>
+        {title === undefined ? null : <h3>{title}</h3>}
         <div className="ui-plan-revision__meta">
           <span>{revision}</span>
-          <span
-            className={`ui-plan-revision__status ui-plan-revision__status--${status.tone}`}
-          >
-            <span aria-hidden="true" className="ui-plan-revision__dot" />
-            {status.label}
-          </span>
+          {status === undefined ? null : (
+            <span
+              className={`ui-plan-revision__status ui-plan-revision__status--${status.tone}`}
+            >
+              <span aria-hidden="true" className="ui-plan-revision__dot" />
+              {status.label}
+            </span>
+          )}
         </div>
       </header>
       <ol aria-label={stepsLabel} className="ui-plan-revision__steps">

@@ -24,7 +24,11 @@ import dgram from "node:dgram";
 import dns from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
 import { isLocalIpc, netRefusal, permissionState } from "./lane-grants.mjs";
-import { resolveOnPath, spawnRefusal } from "./spawn-allow.mjs";
+import {
+  announceSpawnRefusal,
+  resolveOnPath,
+  spawnRefusal,
+} from "./spawn-allow.mjs";
 
 class NotFound extends Error {
   name = "NotFound";
@@ -387,7 +391,10 @@ function tempFilePath(options) {
 
 function assertMayRun(command) {
   const refusal = spawnRefusal(command);
-  if (refusal !== undefined) throw new NotCapable(refusal);
+  if (refusal === undefined) return;
+  const error = new NotCapable(refusal);
+  announceSpawnRefusal(error);
+  throw error;
 }
 
 function standardStream(name) {
@@ -432,7 +439,6 @@ class Command {
     });
   }
   #spawnChecked() {
-    assertMayRun(this.command);
     const child = this.#spawn();
     child.on("error", () => {});
     if (child.pid === undefined) {
@@ -449,13 +455,17 @@ class Command {
     return await new ChildProcess(this.#spawnChecked()).output();
   }
   outputSync() {
-    assertMayRun(this.command);
     const { options } = this;
     const result = spawnSync(this.command, options.args ?? [], {
       cwd: options.cwd,
       env: commandEnv(options),
       input: options.stdin === "piped" ? "" : undefined,
     });
+    if (result.error?.code === "ENOENT") {
+      throw new NotFound(
+        `No such file or directory (os error 2): ${this.command}`,
+      );
+    }
     return {
       success: result.status === 0,
       code: result.status ?? 1,

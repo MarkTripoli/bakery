@@ -7,9 +7,9 @@
 .ui-segmented-control__item,
 .ui-tabs__tab,
 .ui-search-field__input,
-select,
-textarea,
-input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
+select:where(:not([data-slot])),
+textarea:where(:not([data-slot])),
+input:not([type="hidden"], [type="radio"], [type="checkbox"]):where(:not([data-slot])) {
   min-block-size: var(--target-min);
   min-inline-size: var(--target-min);
 }

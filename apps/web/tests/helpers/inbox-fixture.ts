@@ -301,7 +301,14 @@ export async function inboxStream(page: Page) {
   });
   stream.push = () => {
     const socket = sockets.at(-1);
-    if (socket) cursor(socket);
+    if (!socket) return;
+    socket.send(JSON.stringify({
+      type: "events",
+      requestId: requests.get(socket),
+      events: [],
+      highwater: String(sequence + 1),
+    }));
+    cursor(socket);
   };
   return stream;
 }

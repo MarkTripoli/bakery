@@ -4,6 +4,7 @@
  * The compose project owns persistent Postgres/Redis volumes. Engine and server
  * restarts are separate process restarts; no Hono/router reconstruction is used.
  */
+import { commandOutput } from "../helpers/command-output.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import { writePlanRun } from "../../apps/server/src/modules/workflow-adapter/plan-admission.ts";
@@ -203,13 +204,7 @@ async function docker(
   args: string[],
   env: Record<string, string>,
 ): Promise<CommandResult> {
-  const result = await new Deno.Command("docker", {
-    args,
-    cwd: Deno.cwd(),
-    env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const result = await commandOutput("docker", { args, env });
   return {
     success: result.success,
     output: `${new TextDecoder().decode(result.stdout)}${
