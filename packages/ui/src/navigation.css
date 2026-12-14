@@ -1095,6 +1095,13 @@ a.bakery-application-rail__link:hover {
   border-start-start-radius: var(--corner-xl);
 }
 
+@media (max-width: 743px) {
+  .bakery-app-shell:not([data-appearance]) .bakery-app-shell__header {
+    background: linear-gradient(var(--popover), var(--popover))
+      var(--background);
+  }
+}
+
 .bakery-app-shell--rail[data-inspector]:not([data-appearance])
   .bakery-app-shell__header {
   border-start-end-radius: var(--radius-none);
