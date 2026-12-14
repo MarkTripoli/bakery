@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import {
@@ -15,9 +18,7 @@ import {
 import { authTestOrigin } from "../helpers/auth.ts";
 
 test("clean tenant creates, publishes, and reads exact local skill bytes and metadata", async () => {
-  const root = await Deno.makeTempDir({
-    prefix: "bakery-277-phase3-integration-",
-  });
+  const root = await mkdtemp(join(tmpdir(), "bakery-277-phase3-integration-"));
   const realStore = new SkillFileStore(root);
   let context:
     | Awaited<ReturnType<typeof openPublicationTestContext>>
@@ -199,7 +200,7 @@ test("clean tenant creates, publishes, and reads exact local skill bytes and met
         ? skillBytes
         : referenceBytes;
       assertEquals(
-        await Deno.readFile(`${root}/${row.objectKey}`),
+        await readFile(`${root}/${row.objectKey}`),
         expectedBytes,
       );
       assertEquals(
@@ -252,12 +253,12 @@ test("clean tenant creates, publishes, and reads exact local skill bytes and met
     assertEquals(storageOperations.length, callsBeforeReplay);
   } finally {
     await context?.close(true);
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("publication route owns the encoded, decoded, manifest, and file-count bounds", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-277-phase3-limits-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-277-phase3-limits-"));
   let context:
     | Awaited<ReturnType<typeof openPublicationTestContext>>
     | undefined;
@@ -346,12 +347,12 @@ test("publication route owns the encoded, decoded, manifest, and file-count boun
     assertEquals(await sha256(largeBytes), accepted.manifest.files[0].sha256);
   } finally {
     await context?.close(true);
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("publication API rejects full Unicode case-fold path collisions", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-277-case-fold-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-277-case-fold-"));
   let context:
     | Awaited<ReturnType<typeof openPublicationTestContext>>
     | undefined;
@@ -369,6 +370,6 @@ test("publication API rejects full Unicode case-fold path collisions", async () 
     );
   } finally {
     await context?.close(true);
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

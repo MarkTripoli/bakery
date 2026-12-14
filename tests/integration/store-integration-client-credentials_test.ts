@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { rm, writeFile } from "node:fs/promises";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
@@ -37,8 +40,10 @@ const SECRET = "lin_oauth_secret_one";
 const NEXT_SECRET = "lin_oauth_secret_two";
 
 async function keyFile(): Promise<{ file: string; keyId: string }> {
-  const file = await Deno.makeTempFile({ prefix: "bakery-test-key-" });
-  await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)));
+  const file = join(tmpdir(), `bakery-test-key-${crypto.randomUUID()}`);
+  await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+    flag: "wx",
+  });
   return { file, keyId: "test-key-1" };
 }
 
@@ -235,7 +240,7 @@ test("client credentials: a first save seals the secret, and nothing readable or
     try {
       await cleanup(fixture);
     } finally {
-      await Deno.remove(secretsKey.file);
+      await rm(secretsKey.file);
       await fixture.close();
     }
   }
@@ -315,7 +320,7 @@ test("client credentials: a replacement is the next revision of the same secret,
     try {
       await cleanup(fixture);
     } finally {
-      await Deno.remove(secretsKey.file);
+      await rm(secretsKey.file);
       await fixture.close();
     }
   }
@@ -376,7 +381,7 @@ test("client credentials: a stale, missing or unexpected version changes nothing
     try {
       await cleanup(fixture);
     } finally {
-      await Deno.remove(secretsKey.file);
+      await rm(secretsKey.file);
       await fixture.close();
     }
   }
@@ -424,7 +429,7 @@ test("client credentials: two first saves cannot both win, and the loser leaves 
     try {
       await cleanup(fixture);
     } finally {
-      await Deno.remove(secretsKey.file);
+      await rm(secretsKey.file);
       await fixture.close();
     }
   }
@@ -523,7 +528,7 @@ test("client credentials: a provider's row sits beside GitHub's in the shared ta
     try {
       await cleanup(fixture);
     } finally {
-      await Deno.remove(secretsKey.file);
+      await rm(secretsKey.file);
       await fixture.close();
     }
   }

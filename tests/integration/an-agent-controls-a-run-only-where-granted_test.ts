@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import process from "node:process";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
@@ -124,7 +125,7 @@ test("an agent never controls its own run", () =>
       console.error(
         "FAIL: cancelling the agent's own run did not return; is the own-work guard missing?",
       );
-      Deno.exit(1);
+      process.exit(1);
     }, 60_000);
     const response = await cancel(session, session.own.runId).finally(() =>
       clearTimeout(watchdog)

@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { mkdtemp, rm } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { openPersonalSkillFixture } from "../helpers/private-skill-fixture.ts";
@@ -59,7 +62,7 @@ function caller(f: Awaited<ReturnType<typeof openPersonalSkillFixture>>) {
 }
 
 test("an organization gets Bakery's skills on its first list, once, locked and copyable", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-global-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-74-global-"));
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const call = caller(f);
@@ -159,12 +162,12 @@ test("an organization gets Bakery's skills on its first list, once, locked and c
     ]);
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("an organization skill that already holds the slug is not replaced by Bakery's", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-global-slug-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-74-global-slug-"));
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const created = await f.post(f.ownerCookie, "/v1/skills", {
@@ -180,7 +183,7 @@ test("an organization skill that already holds the slug is not replaced by Baker
     );
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -196,7 +199,7 @@ test("without a skill file store nothing is installed and the list still works",
 });
 
 test("a skill that takes the slug between the passes is kept, and the list still works", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-global-race-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-74-global-race-"));
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const database = f.fixture.pgDatabase;
@@ -246,11 +249,11 @@ test("a skill that takes the slug between the passes is kept, and the list still
     );
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 test("rolling Bakery's skill back to an earlier package after an upgrade lists that version as active", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-global-rollback-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-74-global-rollback-"));
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const call = caller(f);
@@ -348,12 +351,12 @@ test("rolling Bakery's skill back to an earlier package after an upgrade lists t
     assertEquals(await updatedEvents(), eventsBeforeRollback + 1);
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("many first lists at once on a fresh organization all succeed and install once", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-burst-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-74-burst-"));
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const call = caller(f);
@@ -376,6 +379,6 @@ test("many first lists at once on a fresh organization all succeed and install o
     );
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

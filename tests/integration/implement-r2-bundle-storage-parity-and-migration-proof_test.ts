@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { proveSkillObjectMigrationCli } from "../helpers/skill-object-migration-cli.ts";
 import { SkillFileStoreError } from "../../apps/server/src/modules/catalog/storage-port.ts";
@@ -68,7 +71,7 @@ async function databaseS3Store(
 
 test("pinned S3 fixture returns 412; both adapters satisfy immutable contract and verified migration", async () => {
   const fixture = await openSkillS3Fixture();
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-"));
   let storage: SkillStorageFixture | undefined;
   let database: Awaited<ReturnType<typeof databaseS3Store>> | undefined;
   try {
@@ -103,7 +106,7 @@ test("pinned S3 fixture returns 412; both adapters satisfy immutable contract an
     const filesystem = new SkillFileStore(root);
     await skillObjectStoreContract(
       filesystem,
-      (key, bytes) => Deno.writeFile(`${root}/${key}`, bytes),
+      (key, bytes) => writeFile(`${root}/${key}`, bytes),
     );
     await skillObjectStoreContract(opened.store, async (key, bytes) => {
       await fixture.client.send(
@@ -162,7 +165,7 @@ test("pinned S3 fixture returns 412; both adapters satisfy immutable contract an
       try {
         await fixture.close();
       } finally {
-        await Deno.remove(root, { recursive: true });
+        await rm(root, { recursive: true });
       }
     }
   }
@@ -170,9 +173,9 @@ test("pinned S3 fixture returns 412; both adapters satisfy immutable contract an
 
 test("lost S3 publication response leaves bytes inaccessible; retry publishes same verified objects", async () => {
   const fixture = await openSkillS3Fixture();
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-"));
   const keyFile = `${root}.key`;
-  await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const secretsKey = { file: keyFile, keyId: "lost-response-key-v1" };
@@ -259,15 +262,15 @@ test("lost S3 publication response leaves bytes inaccessible; retry publishes sa
       try {
         await fixture.close();
       } finally {
-        await Deno.remove(root, { recursive: true });
-        await Deno.remove(keyFile);
+        await rm(root, { recursive: true });
+        await rm(keyFile);
       }
     }
   }
 });
 
 test("migration pause refuses live writers and verifies database references while drained", async () => {
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-"));
   const context = await openPublicationTestContext({ root });
   const database = openDatabase(readTestDatabaseConfig().databaseUrl);
   let contextClosed = false;
@@ -305,7 +308,7 @@ test("migration pause refuses live writers and verifies database references whil
   } finally {
     if (!contextClosed) await context.close(true);
     await closeDatabase(database);
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -475,7 +478,7 @@ test("the verify probe maps each provider failure to one fixed code", async () =
 });
 
 test("rotated credentials and a backend switch apply to the next operation without a restart", async () => {
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "bakery-"));
   // The fake answers 404 to everything, so the rotation probe is stubbed;
   // the probe itself is proven against the S3 fixtures elsewhere.
   const storage = await openSkillStorageFixture({
@@ -540,7 +543,7 @@ test("rotated credentials and a backend switch apply to the next operation witho
   } finally {
     await fake.close();
     await storage.finish();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 

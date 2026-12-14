@@ -1,5 +1,6 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import { test } from "node:test";
+import process from "node:process";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   closeDatabase,
@@ -34,7 +35,7 @@ import {
   readTestDatabaseResetOptions,
 } from "../../packages/config/src/env.ts";
 
-const { databaseUrl } = readTestDatabaseConfig(Deno.env.toObject(), {
+const { databaseUrl } = readTestDatabaseConfig(process.env, {
   requireAdmin: true,
 });
 const SCHEMA_MIGRATION = "0071_organization_default_locale_optional";

@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import { createServer } from "node:net";
+import type { AddressInfo } from "node:net";
+import process from "node:process";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { guardedLookup } from "../../apps/server/src/modules/execution/provider-egress.ts";
 import { httpsProbeTransport } from "../../apps/server/src/modules/execution/provider-probe.ts";
@@ -17,19 +20,15 @@ test("an HTTPS_PROXY in the environment is not used: the guarded lookup still re
   // administrator-typed endpoint could reach an internal address through it. The
   // listener below stands in for such a proxy: if the probe used it, it would
   // receive a connection, and the lookup below would never be asked.
-  const proxy = Deno.listen({ hostname: "127.0.0.1", port: 0 });
   let proxied = 0;
-  const accepting = (async () => {
-    try {
-      for await (const connection of proxy) {
-        proxied += 1;
-        connection.close();
-      }
-    } catch {
-      // The listener was closed.
-    }
-  })();
-  const port = (proxy.addr as Deno.NetAddr).port;
+  const proxy = createServer((connection) => {
+    proxied += 1;
+    connection.destroy();
+  });
+  await new Promise<void>((resolve) =>
+    proxy.listen(0, "127.0.0.1", () => resolve())
+  );
+  const port = (proxy.address() as AddressInfo).port;
   const saved = new Map<string, string | undefined>();
   const names = [
     "HTTPS_PROXY",
@@ -42,12 +41,12 @@ test("an HTTPS_PROXY in the environment is not used: the guarded lookup still re
     "no_proxy",
   ];
   for (const name of names) {
-    saved.set(name, Deno.env.get(name));
-    Deno.env.delete(name);
+    saved.set(name, process.env[name]);
+    delete process.env[name];
   }
-  Deno.env.set("HTTPS_PROXY", `http://127.0.0.1:${port}`);
-  Deno.env.set("https_proxy", `http://127.0.0.1:${port}`);
-  Deno.env.set("HTTP_PROXY", `http://127.0.0.1:${port}`);
+  process.env["HTTPS_PROXY"] = `http://127.0.0.1:${port}`;
+  process.env["https_proxy"] = `http://127.0.0.1:${port}`;
+  process.env["HTTP_PROXY"] = `http://127.0.0.1:${port}`;
   try {
     let lookups = 0;
     const transport = httpsProbeTransport({
@@ -65,10 +64,9 @@ test("an HTTPS_PROXY in the environment is not used: the guarded lookup still re
     assertEquals(proxied, 0);
   } finally {
     for (const [name, value] of saved) {
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
-    proxy.close();
-    await accepting;
+    await new Promise<void>((resolve) => proxy.close(() => resolve()));
   }
 });
