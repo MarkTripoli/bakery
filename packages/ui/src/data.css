@@ -2847,7 +2847,8 @@
   .ui-notification-row[data-actions="true"] .ui-notification-row__when {
     display: inline;
   }
-  body:has(.ui-notification-frame[data-state="selecting"]) .ui-toast-region {
+  body:has([data-ui-component="notificationListFrame"][data-state="selecting"])
+    .ui-toast-region {
     inset-block-end: calc(
       var(--space-16) + var(--space-12) + var(--space-3) +
         env(safe-area-inset-bottom)
