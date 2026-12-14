@@ -1,3 +1,4 @@
+import type { RemoteAddress } from "../helpers/fetch-server.ts";
 import { test } from "node:test";
 import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import { createHash } from "node:crypto";
@@ -11,7 +12,7 @@ import {
 import { authTestOrigin } from "../helpers/auth.ts";
 
 /** A distinct client address per test, so the per-address limit never couples tests. */
-function client(): { remoteAddr: Deno.NetAddr } {
+function client(): { remoteAddr: RemoteAddress } {
   const octet = () => Math.floor(Math.random() * 250) + 1;
   return {
     remoteAddr: {
@@ -42,7 +43,7 @@ async function issueUrl(f: InstallationFixture) {
 
 async function redeem(
   f: InstallationFixture,
-  env: { remoteAddr: Deno.NetAddr },
+  env: { remoteAddr: RemoteAddress },
   token: string,
   newPassword: string,
 ) {

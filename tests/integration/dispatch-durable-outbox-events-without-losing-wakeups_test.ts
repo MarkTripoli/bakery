@@ -1,3 +1,4 @@
+import { serveFetch } from "../helpers/fetch-server.ts";
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { createOutboxDispatcher } from "../../apps/server/src/platform/outbox-dispatcher.ts";
@@ -16,8 +17,8 @@ test("outbox dispatcher leases, retries, and terminally classifies deliveries", 
   const received: EngineEvent[] = [];
   let failuresRemaining = 0;
   let malformedAcknowledgement = false;
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0 },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1" },
     async (request) => {
       const event = await request.json() as EngineEvent;
       received.push(event);
@@ -33,7 +34,7 @@ test("outbox dispatcher leases, retries, and terminally classifies deliveries", 
     },
   );
   try {
-    const baseUrl = `http://${server.addr.hostname}:${server.addr.port}`;
+    const baseUrl = `http://127.0.0.1:${server.port}`;
     const engine = createInngestEventClient({ baseUrl, eventKey: "test" });
     const first = createOutboxDispatcher({ database: appPg, engine });
     const second = createOutboxDispatcher({ database: appPg, engine });

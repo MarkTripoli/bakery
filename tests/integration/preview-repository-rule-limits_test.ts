@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test as nodeTest } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
@@ -356,7 +357,7 @@ nodeTest(
       );
       assertEquals(alone.status, 200, await alone.clone().text());
       assertEquals((await alone.json() as Preview).counts.repositories, 8000);
-      const before = Deno.memoryUsage().rss;
+      const before = process.memoryUsage().rss;
       const started = performance.now();
       const previews = Array.from(
         { length: 6 },
@@ -385,7 +386,7 @@ nodeTest(
         return response.status;
       }));
       const elapsed = performance.now() - started;
-      const rssDelta = (Deno.memoryUsage().rss - before) / 1_000_000;
+      const rssDelta = (process.memoryUsage().rss - before) / 1_000_000;
       console.log(
         `LOAD parallel=6 repos=8000 totalMs=${elapsed.toFixed(0)} ` +
           `orgBReadMs=${reads.map((ms) => ms.toFixed(0)).join("/")} ` +

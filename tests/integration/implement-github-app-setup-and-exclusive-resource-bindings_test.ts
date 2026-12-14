@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { resolveOrganizationActor } from "../../apps/server/src/modules/auth/adapters/authority-postgres.ts";
@@ -450,7 +451,7 @@ test("a storage failure after conversion keeps the converted App id and slug", a
   await withFixture(async (f) => {
     const start = await started(f);
     const { code, app } = f.github.issueCode();
-    await Deno.remove(f.secretsKey.file);
+    await rm(f.secretsKey.file);
     const response = await callback(f, { code, state: start.state });
     assertEquals(
       response.headers.get("location"),
@@ -494,7 +495,7 @@ test("a failed conversion consumes the state and stores nothing", async () => {
 
 test("begin refuses when no secrets key is mounted", async () => {
   await withFixture(async (f) => {
-    await Deno.remove(f.secretsKey.file);
+    await rm(f.secretsKey.file);
     const response = await begin(f);
     assertEquals(response.status, 409);
     assertEquals((await response.json()).code, "STATE_CONFLICT");

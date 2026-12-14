@@ -1,3 +1,4 @@
+import { serveFetch } from "../helpers/fetch-server.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { request as httpRequest } from "node:http";
@@ -25,10 +26,10 @@ type Seen = {
   body: string;
 };
 
-function receiver(answer: () => string) {
+async function receiver(answer: () => string) {
   const seen: Seen[] = [];
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1" },
     async (request) => {
       const url = new URL(request.url);
       seen.push({
@@ -42,7 +43,7 @@ function receiver(answer: () => string) {
       return new Response(answer(), { status: 200 });
     },
   );
-  return { seen, port: server.addr.port, close: () => server.shutdown() };
+  return { seen, port: server.port, close: () => server.shutdown() };
 }
 
 /** The https request options sent as http, to the address the lookup returns. */
@@ -67,7 +68,7 @@ const vettedLoopback = (dialed: string[]) =>
 };
 
 test("a pinned send keeps the path, query, Host, headers and body, and dials only the lookup's address", async () => {
-  const hook = receiver(() => "ok");
+  const hook = await receiver(() => "ok");
   const dialed: string[] = [];
   try {
     const pinned = createPinnedFetch({
@@ -106,7 +107,7 @@ test("a pinned send keeps the path, query, Host, headers and body, and dials onl
 });
 
 test("the OTLP test send reaches /v1/traces through the pinned fetch", async () => {
-  const hook = receiver(() => "{}");
+  const hook = await receiver(() => "{}");
   const dialed: string[] = [];
   try {
     const outcome = await otlpProvider.probe(
@@ -134,7 +135,7 @@ test("the OTLP test send reaches /v1/traces through the pinned fetch", async () 
 });
 
 test("a long answer is cut at the cap and the send still succeeds", async () => {
-  const hook = receiver(() => "x".repeat(200_000));
+  const hook = await receiver(() => "x".repeat(200_000));
   try {
     const pinned = createPinnedFetch({
       lookup: vettedLoopback([]) as never,

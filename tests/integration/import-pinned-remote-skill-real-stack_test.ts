@@ -1,8 +1,10 @@
+import { readFile } from "node:fs/promises";
+import process from "node:process";
 import { test } from "node:test";
 import { assertEquals, assertMatch } from "../helpers/assert.ts";
 import { startRealSkillImportStack } from "../fixtures/real-skill-import-stack.ts";
 
-const enabled = Deno.env.get("BAKERY_IMPORT_STACK_LOCKED") === "1";
+const enabled = process.env.BAKERY_IMPORT_STACK_LOCKED === "1";
 
 test(
   "real API dispatches one pinned Git import through PostgreSQL, Inngest, and filesystem",
@@ -69,7 +71,7 @@ test(
           `^organizations/${stack.organizationId}/skill-versions/${persisted.skillVersionId}/sha256/[0-9a-f]{64}$`,
         ),
       );
-      const object = await Deno.readFile(
+      const object = await readFile(
         `${stack.root}/skill-store/${files[0].objectKey}`,
       );
       assertEquals(new TextDecoder().decode(object), "# Remote skill\n");

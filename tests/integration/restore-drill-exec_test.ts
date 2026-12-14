@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
@@ -22,7 +23,7 @@ test("the real exec reports exit codes, output and stdin, and hands a child only
     "piped in",
   );
   // The runner's credential is in this process's environment but never reaches a child.
-  Deno.env.set("BAKERY_BACKUP_RUNNER_TOKEN", "must-not-reach-a-child");
+  process.env.BAKERY_BACKUP_RUNNER_TOKEN = "must-not-reach-a-child";
   try {
     const seen = await exec([
       "bash",
@@ -31,7 +32,7 @@ test("the real exec reports exit codes, output and stdin, and hands a child only
     ]);
     assertEquals(seen.stdout.trim(), "absent");
   } finally {
-    Deno.env.delete("BAKERY_BACKUP_RUNNER_TOKEN");
+    delete process.env.BAKERY_BACKUP_RUNNER_TOKEN;
   }
   assert(CHILD_ENV_NAMES.includes("PATH"));
   assert(

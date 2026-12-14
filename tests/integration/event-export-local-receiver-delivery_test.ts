@@ -1,3 +1,4 @@
+import { serveFetch } from "../helpers/fetch-server.ts";
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { dispatchEventExport } from "../../apps/server/src/modules/integrations/event-export-dispatch.ts";
@@ -76,8 +77,8 @@ async function deliver(
 test("the configured local receiver gets a real signed delivery over http", async () => {
   const received: { path: string; body: string; delivery: string | null }[] =
     [];
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1" },
     async (request) => {
       received.push({
         path: new URL(request.url).pathname,
@@ -88,7 +89,7 @@ test("the configured local receiver gets a real signed delivery over http", asyn
     },
   );
   try {
-    const origin = `http://127.0.0.1:${server.addr.port}`;
+    const origin = `http://127.0.0.1:${server.port}`;
     const result = await deliver(origin, { origin });
     assertEquals(result.ok, true);
     assertEquals(received.length, 1);
@@ -105,15 +106,15 @@ test("the configured local receiver gets a real signed delivery over http", asyn
 
 test("a loopback http destination is refused when it is not the configured receiver", async () => {
   let hits = 0;
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1" },
     () => {
       hits += 1;
       return new Response(null, { status: 202 });
     },
   );
   try {
-    const origin = `http://127.0.0.1:${server.addr.port}`;
+    const origin = `http://127.0.0.1:${server.port}`;
     const unset = await deliver(origin, undefined);
     const other = await deliver(origin, { origin: "http://127.0.0.1:1" });
     assertEquals(unset.ok, false);
