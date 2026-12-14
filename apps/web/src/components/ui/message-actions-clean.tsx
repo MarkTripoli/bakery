@@ -171,7 +171,7 @@ const Speaker = () => (
 );
 const icons = {
   copy:
-    "M5.5 2A1.5 1.5 0 0 0 4 3.5V4h5A3 3 0 0 1 12 7v5h.5a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 12.5 2h-7ZM3.5 5A1.5 1.5 0 0 0 2 6.5v6A1.5 1.5 0 0 0 3.5 14H9a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 9 5H3.5Z",
+    "M7 5.5h6A1.5 1.5 0 0 1 14.5 7v6a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 13V7A1.5 1.5 0 0 1 7 5.5ZM10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5",
   check:
     "M1.5 8a6.5 6.5 0 1 1 13 0 6.5 6.5 0 0 1-13 0Zm8.9-1.2a.5.5 0 0 0-.8-.6L7.44 9.23 6.35 8.15a.5.5 0 1 0-.7.7l1.5 1.5a.5.5 0 0 0 .76-.06l2.5-3.5Z",
   tick: "M3.5 8.5 6.5 11.5 12.5 4.5",
@@ -440,7 +440,7 @@ export function MessageActions({
         children: (
           <span className="ui-mac__icon ui-mac__morph">
             <span className="ui-mac__layer" data-on={copied ? undefined : ""}>
-              <Glyph d={icons.copy} solid />
+              <Glyph d={icons.copy} />
             </span>
             <span
               className="ui-mac__layer ui-mac__layer--check"

@@ -4481,10 +4481,103 @@ test("a message is copied whole from the action under it", async ({ page, contex
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+const copyBar = (message: Locator) => message.locator(".ui-mac__bar");
+
+const animationName = (target: Locator) =>
+  target.evaluate((element) => getComputedStyle(element).animationName);
+
+test("copy lines up with the outer edge of your message and of a teammate's", async ({ page }) => {
+  await open(page);
+  const mine = page.locator('[data-variant="person"][data-mine]').filter({
+    hasText: "Let's make onboarding feel straightforward.",
+  });
+  const theirs = page.locator('[data-variant="person"]:not([data-mine])')
+    .filter({ hasText: "Please show missing checks together." });
+  for (const message of [mine, theirs]) {
+    await message.scrollIntoViewIfNeeded();
+    await message.hover();
+    await expect(copyBar(message)).toHaveCSS("opacity", "1");
+  }
+  const edges = async (message: Locator) => {
+    const bubble = (await message.locator(":scope > div").first()
+      .boundingBox())!;
+    const glyph = (await message.locator(
+      ".ui-mac__btn--copy .ui-mac__layer[data-on] .ui-mac__glyph",
+    ).boundingBox())!;
+    return {
+      left: glyph.x - bubble.x,
+      right: bubble.x + bubble.width - (glyph.x + glyph.width),
+    };
+  };
+  expect(Math.abs((await edges(mine)).right)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await edges(theirs)).left)).toBeLessThanOrEqual(2);
+  expect((await edges(mine)).left).toBeGreaterThan(20);
+  expect((await edges(theirs)).right).toBeGreaterThan(20);
+});
+
+test(
+  "copy shows on hover on a desktop and is a full touch target on a phone",
+  async ({ page }, testInfo) => {
+    await open(page);
+    const message = page.locator('[data-variant="agent"]').filter({
+      hasText: "I reviewed the repository profile.",
+    });
+    await message.scrollIntoViewIfNeeded();
+    const button = message.getByRole("button", { name: "Copy message" });
+    if (testInfo.project.name === "mobile") {
+      await expect(copyBar(message)).toHaveCSS("opacity", "1");
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      return;
+    }
+    await page.mouse.move(0, 0);
+    await expect(copyBar(message)).toHaveCSS("opacity", "0");
+    await message.hover();
+    await expect(copyBar(message)).toHaveCSS("opacity", "1");
+    await page.mouse.move(0, 0);
+    await expect(copyBar(message)).toHaveCSS("opacity", "0");
+    await button.focus();
+    await expect(copyBar(message)).toHaveCSS("opacity", "1");
+  },
+);
+
+test("steps and messages slide in, and stay still when motion is reduced", async ({ page }) => {
+  await openRun(page, "running", { revisions: world().revisions });
+  await quietRun(page);
+  const step = page.locator('[data-ui-component="runTimeline"] > li').first();
+  const message = page.locator("[data-ui-message]").first();
+  await page.reload();
+  await expect(step).toBeVisible();
+  expect(await animationName(step)).not.toBe("none");
+  expect(await animationName(message)).not.toBe("none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(step).toBeVisible();
+  expect(await animationName(step)).toBe("none");
+  expect(await animationName(message)).toBe("none");
+});
+
+test("a step group that is folded and opened again does not replay the slide", async ({ page }) => {
+  await openRun(page, "running", { revisions: world().revisions });
+  await quietRun(page);
+  await page.reload();
+  const step = page.locator('[data-ui-component="runTimeline"] > li').first();
+  const toggle = page.locator('[data-slot="run-steps-toggle"]');
+  await expect(step).toHaveAttribute("data-entering", "true");
+  await toggle.click();
+  await expect(step).toHaveCount(0);
+  await toggle.click();
+  await expect(step).toBeVisible();
+  await expect(step).not.toHaveAttribute("data-entering");
+  expect(await animationName(step)).toBe("none");
+});
+
 test(
   "recording: a step opens and the tool panel slides in",
   async ({ browser }, testInfo) => {
     test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    test.setTimeout(120_000);
     const phone = testInfo.project.name === "mobile";
     const size = phone
       ? { width: 390, height: 844 }

@@ -1,4 +1,4 @@
-import { isValidElement, type ReactNode } from "react";
+import { isValidElement, type ReactNode, useEffect, useState } from "react";
 import {
   BanIcon,
   ChevronRightIcon,
@@ -19,6 +19,7 @@ import {
   ToolCallCard,
   type ToolCallStatus,
 } from "@/components/ui/tool-call-card-clean";
+import { ENTER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type RunStepRow = Omit<RunTimelineEvent, "description"> & {
@@ -52,13 +53,16 @@ const OPEN_STATUSES: ReadonlySet<RowStatus> = new Set([
 const GROUP =
   "flex min-h-7 w-fit cursor-pointer items-center gap-1.5 rounded-md px-1 text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11";
 
-const ENTER =
-  "animate-in duration-300 slide-in-from-bottom-2 motion-reduce:animate-none";
-
 const FOLD =
   "overflow-hidden data-closed:animate-collapsible-up data-open:animate-collapsible-down motion-reduce:animate-none";
 
-function Row({ row }: Readonly<{ row: RunStepRow }>) {
+function Row(
+  { row, shown }: Readonly<{ row: RunStepRow; shown: Set<string> }>,
+) {
+  const [entering] = useState(() => !shown.has(row.id));
+  useEffect(() => {
+    shown.add(row.id);
+  }, [shown, row.id]);
   const scope = row.scope ?? "step";
   const status = row.status ?? (scope === "control" ? undefined : "queued");
   const more = (row.more ?? []).filter((part) =>
@@ -71,7 +75,8 @@ function Row({ row }: Readonly<{ row: RunStepRow }>) {
       data-scope={scope}
       data-state={status}
       data-tone={row.tone}
-      className={cn("min-w-0", ENTER)}
+      data-entering={entering || undefined}
+      className={cn("min-w-0", entering && ENTER)}
     >
       <ToolCallCard
         name={row.title}
@@ -147,6 +152,7 @@ export function RunStepRows(
     children?: ReactNode;
   }>,
 ) {
+  const [shown] = useState(() => new Set<string>());
   return (
     <div data-ui-region="run-steps" className="flex flex-col gap-1">
       <div
@@ -176,7 +182,7 @@ export function RunStepRows(
             data-ui-component="runTimeline"
             className="flex flex-col gap-2 p-0.5"
           >
-            {rows.map((row) => <Row key={row.id} row={row} />)}
+            {rows.map((row) => <Row key={row.id} row={row} shown={shown} />)}
           </ol>
           {earlier === undefined
             ? null
@@ -197,7 +203,9 @@ export function RunStepRows(
                     data-ui-component="runTimeline"
                     className="flex flex-col gap-2 p-0.5"
                   >
-                    {earlier.rows.map((row) => <Row key={row.id} row={row} />)}
+                    {earlier.rows.map((row) => (
+                      <Row key={row.id} row={row} shown={shown} />
+                    ))}
                   </ol>
                 </CollapsibleContent>
               </Collapsible>

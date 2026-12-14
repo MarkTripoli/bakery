@@ -1,5 +1,4 @@
-import { useId, useState } from "react";
-import { StepItem, StepList } from "@bakery/ui";
+import { type ReactNode, useId, useState } from "react";
 import { LoaderCircleIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,6 +57,40 @@ const BADGE_TONE = {
   rejected: "neutral",
   superseded: "neutral",
 } as const;
+
+function ProposedList(
+  { label, children }: Readonly<{ label: string; children: ReactNode }>,
+) {
+  return (
+    <ol aria-label={label} className="flex flex-col gap-2">
+      {children}
+    </ol>
+  );
+}
+
+function ProposedItem(
+  { mark, statusLabel, title, summary }: Readonly<{
+    mark: ReactNode;
+    statusLabel: string;
+    title: ReactNode;
+    summary?: string;
+  }>,
+) {
+  return (
+    <li data-state="upcoming" className="flex min-w-0 items-start gap-2.5">
+      <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-xs text-muted-foreground tabular-nums">
+        <span aria-hidden="true">{mark}</span>
+        <span className="sr-only">{statusLabel}</span>
+      </span>
+      <div className="flex min-w-0 flex-col gap-0.5 break-words">
+        <div>{title}</div>
+        {summary
+          ? <div className="text-xs text-muted-foreground">{summary}</div>
+          : null}
+      </div>
+    </li>
+  );
+}
 
 export function ProposalCard(
   {
@@ -180,7 +213,7 @@ export function ProposalCard(
       data-slot="proposal-card"
       data-proposal-id={proposal.id}
       data-state={state}
-      className="flex flex-col gap-3 font-sans text-sm text-foreground"
+      className="flex flex-col gap-3 rounded-xl border border-border/60 bg-background p-4 font-sans text-sm text-foreground"
     >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-medium">
@@ -232,12 +265,11 @@ export function ProposalCard(
         </p>
       )}
       {listedChanges.length > 0 && (
-        <StepList label={t("tasks.conversation.proposal.changesLabel")}>
+        <ProposedList label={t("tasks.conversation.proposal.changesLabel")}>
           {listedChanges.map((item) => (
-            <StepItem
+            <ProposedItem
               key={`${item.kind}-${item.id}`}
-              status="upcoming"
-              marker={CHANGE_MARK[item.kind]}
+              mark={CHANGE_MARK[item.kind]}
               statusLabel={t("tasks.conversation.proposal.stepStatus")}
               title={
                 <span className="inline-flex flex-wrap items-center gap-2">
@@ -254,7 +286,7 @@ export function ProposalCard(
               summary={detailText(item.detail)}
             />
           ))}
-        </StepList>
+        </ProposedList>
       )}
       {diff && !collapsed && changes.items.length > STEPS_SHOWN_FIRST &&
         !showAllChanges && (
@@ -280,17 +312,16 @@ export function ProposalCard(
         </Button>
       )}
       {listed.length > 0 && (
-        <StepList label={t("tasks.conversation.proposal.stepsLabel")}>
+        <ProposedList label={t("tasks.conversation.proposal.stepsLabel")}>
           {listed.map((step, index) => (
-            <StepItem
+            <ProposedItem
               key={`${step.id}-${index}`}
-              status="upcoming"
               statusLabel={t("tasks.conversation.proposal.stepStatus")}
-              number={index + 1}
+              mark={index + 1}
               title={step.title}
             />
           ))}
-        </StepList>
+        </ProposedList>
       )}
       {state !== "rejected" && state !== "superseded" &&
         steps.length > STEPS_SHOWN_FIRST && !showAll && (

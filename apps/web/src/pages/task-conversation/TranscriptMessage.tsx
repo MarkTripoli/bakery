@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { MessageActions } from "@/components/ui/message-actions-clean";
+import { ENTER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
@@ -14,9 +15,6 @@ export type TranscriptMessageProps = Readonly<{
   text?: string;
   children: ReactNode;
 }>;
-
-const ENTER =
-  "animate-in duration-300 slide-in-from-bottom-2 motion-reduce:animate-none";
 
 function CopyAction(
   { text, align }: Readonly<{ text: string; align?: "end" }>,

@@ -375,7 +375,9 @@ function TaskBriefForm(
           type="text"
           aria-describedby={titleMissing ? titleErrorId : undefined}
           aria-invalid={titleMissing || undefined}
-          className="pointer-coarse:h-11"
+          aria-required={!locked || undefined}
+          required={!locked}
+          className="focus-visible:border-input pointer-coarse:h-11"
           onChange={(event) =>
             setTitle(event.target.value.slice(0, TITLE_LIMIT))}
           readOnly={locked}
