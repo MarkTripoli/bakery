@@ -1,3 +1,5 @@
+import { readFile, writeFile, mkdir, chmod, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
@@ -18,22 +20,22 @@ const NAME = "20261120T030000Z-00000000-0000-4000-8000-000000000001";
 async function withRoot<T>(
   run: (root: string, script: (body: string) => Promise<string>) => Promise<T>,
 ): Promise<T> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-runner-step-" });
+  const dir = await makeTempDir({ prefix: "bakery-runner-step-" });
   try {
     const root = `${dir}/backups`;
-    await Deno.mkdir(root);
+    await mkdir(root);
     const script = async (body: string) => {
       const path = `${dir}/backup.sh`;
-      await Deno.writeTextFile(
+      await writeFile(
         path,
         `#!/usr/bin/env bash\nset -euo pipefail\n${body}\n`,
       );
-      await Deno.chmod(path, 0o755);
+      await chmod(path, 0o755);
       return path;
     };
     return await run(root, script);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 
@@ -46,13 +48,13 @@ async function writeCompleteSet(
   manifest = true,
   cutoff?: Cutoff,
 ): Promise<void> {
-  await Deno.mkdir(directory);
+  await mkdir(directory);
   for (const store of STORES) {
     // Optional stores (the point-in-time base backup) are absent by default.
     if (store.file === null || !store.required || skip.includes(store.file)) {
       continue;
     }
-    await Deno.writeTextFile(
+    await writeFile(
       join(directory, store.file),
       store.file === "release.json"
         ? JSON.stringify({ format: 1, active: { sha: "c".repeat(40) } })
@@ -80,7 +82,7 @@ const announce = (name: string) => `printf 'BACKUP_COMPLETED %s\\n' "${name}"`;
 test("a successful script's complete set is read back with sizes, sorted, and a total", async () => {
   await withRoot(async (root, script) => {
     await writeCompleteSet(`${root}/${NAME}`);
-    await Deno.mkdir(`${root}/${NAME}/not-a-file`);
+    await mkdir(`${root}/${NAME}/not-a-file`);
     const path = await script(announce(NAME));
     const artifact = await runBackupScript({
       script: path,
@@ -115,7 +117,7 @@ test("a finished set missing a declared store is refused as incomplete_set", asy
     // The script claims success, but the set is missing Redis: the runner
     // reads the manifest check, not the script's word.
     await writeCompleteSet(`${root}/${NAME}`);
-    await Deno.remove(`${root}/${NAME}/redis.rdb.age`);
+    await rm(`${root}/${NAME}/redis.rdb.age`);
     const path = await script(announce(NAME));
     const error = await assertRejects(
       () => runBackupScript({ script: path, root, secrets: secrets() }),
@@ -130,7 +132,7 @@ test("a finished set missing a declared store is refused as incomplete_set", asy
 test("a set with no manifest is refused as incomplete_set", async () => {
   await withRoot(async (root, script) => {
     await writeCompleteSet(`${root}/${NAME}`, [], false);
-    await Deno.writeTextFile(`${root}/${NAME}/SHA256SUMS`, "x");
+    await writeFile(`${root}/${NAME}/SHA256SUMS`, "x");
     const path = await script(announce(NAME));
     const error = await assertRejects(
       () => runBackupScript({ script: path, root, secrets: secrets() }),
@@ -251,7 +253,7 @@ test("a script that exits 0 without naming a real set is refused", async () => {
     await assertRejects(() =>
       runBackupScript({ script: missing, root, secrets: secrets() })
     );
-    await Deno.mkdir(`${root}/${NAME}`);
+    await mkdir(`${root}/${NAME}`);
     const error = await assertRejects(
       () => readArtifact(root, NAME),
       StepError,
@@ -321,7 +323,7 @@ test("the script is handed the database cutoff as one JSON value, and the set ca
       cutoff: CUTOFF,
     });
     assertEquals(artifact.name, NAME);
-    assertEquals(JSON.parse(await Deno.readTextFile(seen)), CUTOFF);
+    assertEquals(JSON.parse(await readFile(seen, "utf8")), CUTOFF);
   });
 });
 
@@ -340,7 +342,7 @@ test("with no cutoff the script gets none, and a host-clock set is still accepte
       secrets: secrets(),
     });
     assertEquals(artifact.name, NAME);
-    assertEquals(await Deno.readTextFile(seen), "UNSET");
+    assertEquals(await readFile(seen, "utf8"), "UNSET");
   });
 });
 

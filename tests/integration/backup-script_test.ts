@@ -1,3 +1,4 @@
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { test } from "node:test";
 import process from "node:process";
 import { commandOutput } from "../helpers/command-output.ts";
@@ -57,7 +58,7 @@ test("a complete set holds every declared store, a manifest and verifies", async
     ]);
     // `latest` names the set; no half-written directory is left behind.
     assertEquals(
-      (await Deno.readTextFile(join(box.backups, "latest"))).trim(),
+      (await readFile(join(box.backups, "latest"), "utf8")).trim(),
       set,
     );
     assertEquals(
@@ -69,7 +70,7 @@ test("a complete set holds every declared store, a manifest and verifies", async
       true,
     );
     const manifest = JSON.parse(
-      await Deno.readTextFile(join(set, "manifest.json")),
+      await readFile(join(set, "manifest.json"), "utf8"),
     ) as Manifest;
     assertEquals(manifest.references, { skillFiles: 7, blobs: 2 });
     assertEquals(manifest.release.sha, "b".repeat(40));
@@ -90,7 +91,7 @@ test("a complete set holds every declared store, a manifest and verifies", async
       [...raw].map((b) => b.toString(16).padStart(2, "0")).join(""),
     ];
     for (const file of await entries(set)) {
-      const text = await Deno.readTextFile(join(set, file));
+      const text = await readFile(join(set, file), "utf8");
       for (const needle of needles) {
         assert(!text.includes(needle), `${file} holds the key`);
       }
@@ -119,7 +120,7 @@ test("with Restore to any minute on, the set also holds a base backup; off, the 
     );
     assert((await entries(onSet)).includes("base.tar.age"));
     const onManifest = JSON.parse(
-      await Deno.readTextFile(join(onSet, "manifest.json")),
+      await readFile(join(onSet, "manifest.json"), "utf8"),
     ) as Manifest;
     assertEquals(
       onManifest.stores.find((s) => s.id === "postgres-base-backup")?.status,
@@ -135,7 +136,7 @@ test("with Restore to any minute on, the set also holds a base backup; off, the 
     );
     assert(!(await entries(offSet)).includes("base.tar.age"));
     const offManifest = JSON.parse(
-      await Deno.readTextFile(join(offSet, "manifest.json")),
+      await readFile(join(offSet, "manifest.json"), "utf8"),
     ) as Manifest;
     assertEquals(
       offManifest.stores.find((s) => s.id === "postgres-base-backup")?.status,
@@ -155,7 +156,7 @@ test("with Restore to any minute on, a failed base backup is reported, and the s
     const name = /BACKUP_COMPLETED (\S+)/.exec(result.stdout)?.[1];
     assert(name, result.stdout + result.stderr);
     const manifest = JSON.parse(
-      await Deno.readTextFile(join(box.backups, name, "manifest.json")),
+      await readFile(join(box.backups, name, "manifest.json"), "utf8"),
     ) as Manifest;
     assertEquals(
       manifest.stores.find((s) => s.id === "postgres-base-backup")?.status,
@@ -166,8 +167,8 @@ test("with Restore to any minute on, a failed base backup is reported, and the s
 
 test("a failed Redis save leaves no set, no latest and exits 70", async () => {
   await withSandbox({}, async (box) => {
-    await Deno.mkdir(box.backups, { recursive: true });
-    await Deno.writeTextFile(join(box.backups, "latest"), "/previous-set\n");
+    await mkdir(box.backups, { recursive: true });
+    await writeFile(join(box.backups, "latest"), "/previous-set\n");
     const result = await box.run({
       FAKE_REDIS_SAVE: "ERR background save in progress",
     });
@@ -178,7 +179,7 @@ test("a failed Redis save leaves no set, no latest and exits 70", async () => {
     // Nothing became a backup, and the previous `latest` is untouched.
     assertEquals(await entries(box.backups), ["latest"]);
     assertEquals(
-      (await Deno.readTextFile(join(box.backups, "latest"))).trim(),
+      (await readFile(join(box.backups, "latest"), "utf8")).trim(),
       "/previous-set",
     );
   });
@@ -214,7 +215,7 @@ test("a host with no secrets key records the exclusion and still completes", asy
     assertEquals(result.code, 0, result.stderr);
     const name = /BACKUP_COMPLETED (\S+)/.exec(result.stdout)![1];
     const manifest = JSON.parse(
-      await Deno.readTextFile(join(box.backups, name, "manifest.json")),
+      await readFile(join(box.backups, name, "manifest.json"), "utf8"),
     ) as Manifest;
     const key = manifest.stores.find((s) => s.id === "secrets-key-identity");
     assertEquals(key?.status, "excluded");
@@ -252,12 +253,12 @@ test("the verify command accepts a finished set and refuses a tampered one", asy
       });
     const good = await verify();
     assertEquals(good.code, 0);
-    await Deno.writeTextFile(join(set, "redis.rdb.age"), "tampered");
+    await writeFile(join(set, "redis.rdb.age"), "tampered");
     const bad = await verify();
     assertEquals(bad.code, 70);
     assert(new TextDecoder().decode(bad.stderr).includes("redis"));
     // A set with no manifest fails closed unless legacy sets are allowed.
-    await Deno.remove(join(set, "manifest.json"));
+    await rm(join(set, "manifest.json"));
     const legacy = await verify();
     assertEquals(legacy.code, 70);
     assert(new TextDecoder().decode(legacy.stderr).includes("no_manifest"));
@@ -309,18 +310,18 @@ async function assertKeptIncomplete(
     assert(!(await entries(box.backups)).includes("latest"));
   } else {
     assertEquals(
-      (await Deno.readTextFile(join(box.backups, "latest"))).trim(),
+      (await readFile(join(box.backups, "latest"), "utf8")).trim(),
       previousLatest,
     );
   }
   const set = join(box.backups, name);
   // The dumps are there, encrypted exactly as a normal run writes them.
   assertEquals(
-    await Deno.readTextFile(join(set, "bakery.dump.age")),
+    await readFile(join(set, "bakery.dump.age"), "utf8"),
     "AGE-FAKE-ENCRYPTED\ndump of bakery\n",
   );
   assertEquals(
-    await Deno.readTextFile(join(set, "inngest.dump.age")),
+    await readFile(join(set, "inngest.dump.age"), "utf8"),
     "AGE-FAKE-ENCRYPTED\ndump of inngest\n",
   );
   const files = await entries(set);
@@ -337,14 +338,14 @@ async function assertKeptIncomplete(
   assert(!files.includes("manifest.json"));
   // The marker says it is incomplete and why, and holds no secret.
   const marker = JSON.parse(
-    await Deno.readTextFile(join(set, INCOMPLETE_FILE)),
+    await readFile(join(set, INCOMPLETE_FILE), "utf8"),
   ) as { complete: boolean; cause: string; detail: string };
   assertEquals(marker.complete, false);
   assertEquals(marker.cause, "manifest_builder_missing");
   assert(marker.detail.includes("take another backup"));
   for (const file of files) {
     assert(
-      !(await Deno.readTextFile(join(set, file))).includes(KEY_MATERIAL),
+      !(await readFile(join(set, file), "utf8")).includes(KEY_MATERIAL),
       `${file} holds the key`,
     );
   }
@@ -363,12 +364,12 @@ async function assertKeptIncomplete(
 
 test("with the release checkout missing the dumps are still taken, kept as an incomplete set, never latest", async () => {
   await withSandbox({}, async (box) => {
-    await Deno.mkdir(box.backups, { recursive: true });
-    await Deno.writeTextFile(
+    await mkdir(box.backups, { recursive: true });
+    await writeFile(
       join(box.backups, "latest"),
       "/previous-good-set\n",
     );
-    await Deno.remove(join(box.opt, "background"), { recursive: true });
+    await rm(join(box.opt, "background"), { recursive: true });
     const result = await box.run();
     await assertKeptIncomplete(box, result, "/previous-good-set");
   });
@@ -376,7 +377,7 @@ test("with the release checkout missing the dumps are still taken, kept as an in
 
 test("with Node missing the dumps are still taken, kept as an incomplete set, never latest", async () => {
   await withSandbox({}, async (box) => {
-    await Deno.remove(join(box.bin, "node"));
+    await rm(join(box.bin, "node"));
     const tools = await toolsWithoutNode(box.dir);
     const result = await box.run({ PATH: `${box.bin}:${tools}` });
     await assertKeptIncomplete(box, result, null);
@@ -385,12 +386,12 @@ test("with Node missing the dumps are still taken, kept as an incomplete set, ne
 
 test("an incomplete set names the stores that also failed", async () => {
   await withSandbox({}, async (box) => {
-    await Deno.remove(join(box.opt, "background"), { recursive: true });
+    await rm(join(box.opt, "background"), { recursive: true });
     const result = await box.run({ FAKE_REDIS_SAVE: "ERR" });
     assertEquals(result.code, 70, result.stderr);
     const name = (await entries(box.backups)).find((n) => n !== "latest")!;
     const marker = JSON.parse(
-      await Deno.readTextFile(join(box.backups, name, INCOMPLETE_FILE)),
+      await readFile(join(box.backups, name, INCOMPLETE_FILE), "utf8"),
     ) as { failedStores: string[] };
     assertEquals(marker.failedStores, ["redis"]);
     assert(!(await entries(join(box.backups, name))).includes("redis.rdb.age"));
@@ -423,7 +424,7 @@ test("the verify command can check a key file against the recorded fingerprint",
     };
     assertEquals((await verify(keyFile)).code, 0);
     const other = join(box.dir, "other.key");
-    await Deno.writeTextFile(other, "a different key");
+    await writeFile(other, "a different key");
     const wrong = await verify(other);
     assertEquals(wrong.code, 70);
     assert(wrong.text.includes("key_mismatch"), wrong.text);
@@ -458,7 +459,7 @@ test("a database cutoff from the runner is recorded in the manifest, with its ce
     assert(name, result.stdout);
     const set = join(box.backups, name);
     const manifest = JSON.parse(
-      await Deno.readTextFile(join(set, "manifest.json")),
+      await readFile(join(set, "manifest.json"), "utf8"),
     ) as Manifest;
     assertEquals(manifest.format, 2);
     assertEquals(manifest.cutoff, RUNNER_CUTOFF);
@@ -480,7 +481,7 @@ test("with no runner cutoff the manifest records the host clock, marked weaker",
     assert(name, result.stdout);
     const set = join(box.backups, name);
     const manifest = JSON.parse(
-      await Deno.readTextFile(join(set, "manifest.json")),
+      await readFile(join(set, "manifest.json"), "utf8"),
     ) as Manifest;
     assertEquals(manifest.format, 2);
     assertEquals(manifest.cutoff?.source, "host-clock");
@@ -525,8 +526,8 @@ test("a cutoff that is not valid fails the backup loudly, leaves no set and keep
   ];
   for (const [name, cutoff, word] of bad) {
     await withSandbox({}, async (box) => {
-      await Deno.mkdir(box.backups, { recursive: true });
-      await Deno.writeTextFile(join(box.backups, "latest"), "/previous-set\n");
+      await mkdir(box.backups, { recursive: true });
+      await writeFile(join(box.backups, "latest"), "/previous-set\n");
       const result = await box.run({ BAKERY_BACKUP_CUTOFF: cutoff });
       assertEquals(result.code, 70, `${name}: ${result.stderr}`);
       assert(result.stderr.includes("BACKUP_INCOMPLETE"), name);
@@ -535,7 +536,7 @@ test("a cutoff that is not valid fails the backup loudly, leaves no set and keep
       // Nothing became a backup, and the previous `latest` is untouched.
       assertEquals(await entries(box.backups), ["latest"], name);
       assertEquals(
-        (await Deno.readTextFile(join(box.backups, "latest"))).trim(),
+        (await readFile(join(box.backups, "latest"), "utf8")).trim(),
         "/previous-set",
         name,
       );
