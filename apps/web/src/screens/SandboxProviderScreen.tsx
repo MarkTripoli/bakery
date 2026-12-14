@@ -122,7 +122,6 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
               {translate(`${S}back`)}
             </UI.Button>
           }
-          align="start"
           description={translate(copy.body)}
           headingLevel={1}
           layout="centered"

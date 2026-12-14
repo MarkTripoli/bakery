@@ -3337,7 +3337,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .ui-settings-content[data-page="installation-monitoring"] .ui-tabs__list,
-  .ui-settings-content[data-page="installation-alerts"] .ui-tabs__list {
+  .ui-settings-content[data-page="installation-alerts"] .ui-tabs__list,
+  .ui-settings-content[data-page="installation-integrations"] .ui-tabs__list {
     flex-wrap: wrap;
     overflow-x: visible;
   }

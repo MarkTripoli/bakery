@@ -316,7 +316,7 @@ export function VersionChangeDialog(
         )}
         {onShowOrigin === undefined ? null : (
           <UI.Inline gap="compact">
-            <UI.Button variant="outline" onClick={onShowOrigin}>
+            <UI.Button variant="secondary" onClick={onShowOrigin}>
               {translate("settings.plugins.update.origin", {
                 version: to.versionName,
               })}
