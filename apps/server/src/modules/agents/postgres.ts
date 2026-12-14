@@ -27,6 +27,10 @@ import {
 } from "./default-agents.ts";
 import { getSpendSettings, putSpendSettings } from "./spend-settings.ts";
 import {
+  getAccountSwitchingRules,
+  putAccountSwitchingRules,
+} from "./account-switching-rules.ts";
+import {
   assertMayPublishDefinition,
   DefinitionKind,
 } from "../auth/application/definition-publish-grants.ts";
@@ -610,6 +614,8 @@ export function createAgentsHandlers(secret: string): AgentsActionHandlers {
     putDefaults: putAgentDefaults,
     getSpendSettings,
     putSpendSettings,
+    getAccountSwitchingRules,
+    putAccountSwitchingRules,
     createAgent: createAgentDefinition,
     updateAgent: updateAgentDefinition,
     activateVersion: activateAgentVersion,

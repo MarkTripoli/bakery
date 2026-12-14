@@ -1,8 +1,17 @@
 # 26. Rules that set behaviour
 
-Status: proposed for the owner's agreement (#1524). The rule model and its
-evaluation are built; storing rules, the settings screen and the automatic
-switch inside a running pipeline are not.
+Status: proposed for the owner's agreement (#1524). The rule model, its
+evaluation and the stored rules are built; the settings screen and the
+automatic switch inside a running pipeline are not.
+
+## Where rules are stored
+
+An organization keeps its account switching rules, organization and pipeline
+rules together, in `bakery.organization_account_switching_rules`. An admin
+reads them with `GET /v1/account-switching-rules` and replaces the whole list
+with `PUT /v1/account-switching-rules` (If-Match with the version once saved,
+audited as `accountSwitchingRules.put`). An organization that never saved
+rules reads an empty list at version 0, so Bakery never switches accounts.
 
 ## What a rule is
 

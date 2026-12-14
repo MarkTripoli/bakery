@@ -2870,6 +2870,50 @@
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/account-switching-rules",
+      "action": "accountSwitchingRules.get",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "organizationContext": "required_authenticated_context",
+      "input": "Empty",
+      "output": "AccountSwitchingRules",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Definitions",
+      "method": "PUT",
+      "path": "/v1/account-switching-rules",
+      "action": "accountSwitchingRules.put",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "organizationContext": "required_authenticated_context",
+      "input": "AccountSwitchingRulesPut",
+      "output": "AccountSwitchingRules",
+      "event": "",
+      "mcp": null,
+      "idempotency": "Idempotency-Key required; If-Match with the current version once the rules were saved",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "UNPROCESSABLE",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Definitions",
       "method": "POST",
       "path": "/v1/agents/{id}/versions",
       "action": "agentVersions.create",
