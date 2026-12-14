@@ -1,3 +1,6 @@
+import { rm, writeFile } from "node:fs/promises";
+import { runCommand } from "../../scripts/ci/run-command.ts";
+import { processEnvironment } from "../helpers/process-environment.ts";
 /**
  * Real Inngest proof: a scripted coordinator turn asks a durable question, a
  * client answers it over HTTP, and exactly one follow-up turn resumes the
@@ -32,17 +35,13 @@ async function docker(
   args: string[],
   env: Record<string, string>,
 ): Promise<Result> {
-  const result = await new Deno.Command("docker", {
-    args,
-    cwd: Deno.cwd(),
+  const result = await runCommand("docker", args, {
+    cwd: process.cwd(),
     env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   return {
     success: result.success,
-    output: new TextDecoder().decode(result.stdout) +
-      new TextDecoder().decode(result.stderr),
+    output: result.stdout.toString("utf8") + result.stderr.toString("utf8"),
   };
 }
 
@@ -70,7 +69,7 @@ test("real Inngest resumes a conversation exactly once after a question is answe
   const bakeryPassword = `turns-bakery-${crypto.randomUUID()}`;
   const eventKey = `turns-event-${crypto.randomUUID()}`;
   const env: Record<string, string> = {
-    ...Deno.env.toObject(),
+    ...processEnvironment(),
     BAKERY_ENV: "test",
     BAKERY_SCRIPTED_COORDINATOR_DIR:
       "/workspace/tests/fixtures/scripted-coordinator",
@@ -205,7 +204,7 @@ test("real Inngest resumes a conversation exactly once after a question is answe
     const scriptPath =
       `tests/fixtures/scripted-coordinator/${seed.conversationId}.json`;
     scriptFile = scriptPath;
-    await Deno.writeTextFile(
+    await writeFile(
       scriptPath,
       JSON.stringify({
         effects: [{
@@ -243,7 +242,7 @@ test("real Inngest resumes a conversation exactly once after a question is answe
       );
     }
     // The resumed turn replies instead of asking again.
-    await Deno.writeTextFile(
+    await writeFile(
       scriptPath,
       JSON.stringify({
         effects: [{ type: "reply", body: "Deploying to staging." }],
@@ -291,7 +290,7 @@ test("real Inngest resumes a conversation exactly once after a question is answe
     assert(turn.ok);
   } finally {
     try {
-      if (scriptFile) await Deno.remove(scriptFile).catch(() => undefined);
+      if (scriptFile) await rm(scriptFile, { force: true });
       if (database) {
         try {
           await cleanupSeededOrganizations({ pgDatabase: database });
