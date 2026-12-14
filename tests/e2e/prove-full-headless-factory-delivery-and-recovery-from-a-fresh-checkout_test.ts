@@ -39,8 +39,6 @@ test(
       `--unit=${ownerUnit}`,
       ...(dockerHost ? [`--setenv=DOCKER_HOST=${dockerHost}`] : []),
       `--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`,
-      // Read by the compose stack at boot, so every later restart keeps them.
-      // The scripted coordinator is a test-only executor.
       "--setenv=BAKERY_ENV=test",
       `--setenv=BAKERY_SCRIPTED_COORDINATOR_DIR=${SCRIPTED_COORDINATOR_DIR}`,
       `--setenv=BAKERY_SECRETS_KEY_FILE=${SECRETS_KEY_FILE}`,
