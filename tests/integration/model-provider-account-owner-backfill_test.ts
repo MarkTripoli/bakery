@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
@@ -22,7 +23,7 @@ import {
   readTestDatabaseResetOptions,
 } from "../../packages/config/src/env.ts";
 
-const { databaseUrl } = readTestDatabaseConfig(Deno.env.toObject(), {
+const { databaseUrl } = readTestDatabaseConfig(process.env, {
   requireAdmin: true,
 });
 const OWNER_SCHEMA_MIGRATION = "0387_model_provider_account_owner";

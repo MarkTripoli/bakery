@@ -1,6 +1,14 @@
 import { commandOutput } from "../helpers/command-output.ts";
 import { createHash } from "node:crypto";
-import { chmod, mkdir, symlink, truncate, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  rm,
+  symlink,
+  truncate,
+  writeFile,
+} from "node:fs/promises";
+import process from "node:process";
 import { join } from "node:path";
 import {
   doctor,
@@ -14,15 +22,15 @@ import {
  * security test as its own process (this script creates the `current` link and
  * the FIFO, which the security lane's scoped permissions do not allow in-process).
  *
- * Usage: deno run -A worker-bootstrap-hostile-root.ts <pairing|release|binary> <fifo|devzero|sparse|directory> <empty-root>
+ * Usage: node worker-bootstrap-hostile-root.ts <pairing|release|binary> <fifo|devzero|sparse|directory> <empty-root>
  */
-const [which, hostile, root] = Deno.args;
+const [which, hostile, root] = process.argv.slice(2);
 const BINARY = new TextEncoder().encode(
   "#!/bin/sh\necho bakery worker 1.2.3\n",
 );
 const release = join(root, "releases", "1.2.3-linux-x64");
 await chmod(root, 0o700);
-await mkdir(release, { recursive: true });
+await mkdir(release, { recursive: true, mode: 0o700 });
 await writeFile(join(release, "bakery-worker"), BINARY, { mode: 0o755 });
 await writeFile(
   join(release, "release.json"),
@@ -61,7 +69,7 @@ const target = which === "pairing"
   : which === "release"
   ? join(release, "release.json")
   : join(release, "bakery-worker");
-await Deno.remove(target);
+await rm(target);
 if (hostile === "fifo") {
   const made = await commandOutput("mkfifo", { args: [target] });
   if (!made.success) throw new Error("mkfifo failed");
@@ -88,5 +96,5 @@ console.log(JSON.stringify({
   installation: report.installation,
   pairing: report.pairing.state,
   checks: Object.fromEntries(checks.map((check) => [check.id, check.status])),
-  rss: Deno.memoryUsage().rss,
+  rss: process.memoryUsage().rss,
 }));

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
@@ -61,8 +62,9 @@ type JsonSchema = {
 // Read the published document rather than the in-memory Zod map: contracts.json
 // is the artifact a consumer generates a client from, so a schema that only
 // exists in the builder is not published at all.
-const schemas = ((await Deno.readTextFile(
+const schemas = ((await readFile(
   new URL("../../packages/contracts/generated/contracts.json", import.meta.url),
+  "utf8",
 ).then(JSON.parse)) as { schemas: Record<string, JsonSchema> }).schemas;
 
 function schemaOf(name: string): JsonSchema {

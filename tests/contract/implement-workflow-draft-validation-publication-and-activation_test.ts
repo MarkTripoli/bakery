@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
@@ -19,8 +20,9 @@ type Json = Record<string, unknown>;
 
 const readJson = async (name: string): Promise<Json> =>
   JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(`../../docs/technical-design/${name}`, import.meta.url),
+      "utf8",
     ),
   ) as Json;
 

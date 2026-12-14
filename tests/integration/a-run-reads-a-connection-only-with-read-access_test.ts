@@ -1,6 +1,7 @@
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -51,7 +52,7 @@ type Disk = Readonly<{
 }>;
 
 async function connectionOnDisk(fx: CoordinationFixture): Promise<Disk> {
-  const root = await Deno.makeTempDir({ prefix: "bakery-run-read-scope-" });
+  const root = await makeTempDir({ prefix: "bakery-run-read-scope-" });
   const connectionId = crypto.randomUUID();
   await seedRigIntegration(fx.ownerPg, {
     organizationId: fx.organizationId,
@@ -172,7 +173,7 @@ test("a member who cannot read connections cannot bind one to a run", async () =
     await startAs(fx, WITH_READ, taskId, body, disk.deps);
     assertEquals(await runsOf(fx, taskId), 1);
   } finally {
-    await Deno.remove(disk.root, { recursive: true });
+    await rm(disk.root, { recursive: true });
     await fx.close();
   }
 });
@@ -196,7 +197,7 @@ test("a member who cannot read connections cannot name a connection file as a ru
     await startAs(fx, WITH_READ, taskId, body, disk.deps);
     assertEquals(await runsOf(fx, taskId), 1);
   } finally {
-    await Deno.remove(disk.root, { recursive: true });
+    await rm(disk.root, { recursive: true });
     await fx.close();
   }
 });

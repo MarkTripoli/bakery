@@ -1,3 +1,4 @@
+import { makeTempDir } from "../helpers/temp.ts";
 /**
  * The server's side of the probe wall (#437 slice 2).
  *
@@ -16,7 +17,7 @@ import { assert, assertEquals } from "../helpers/assert.ts";
 import { probeArtifactBytes } from "../../apps/server/src/modules/knowledge/probe.ts";
 import { PNG_FRAME, writeStub } from "../helpers/probe-stub-launcher.ts";
 
-const dir = await Deno.makeTempDir({ prefix: "bakery-probe-test-" });
+const dir = await makeTempDir({ prefix: "bakery-probe-test-" });
 
 /** A stub whose probe branch is the shell given here. */
 async function stub(name: string, body: string): Promise<string> {

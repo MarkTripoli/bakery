@@ -98,6 +98,14 @@ async function expectSelectedParent(page: Page, path: string) {
     await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
     return;
   }
+  if (path === "/settings/machines" || path.startsWith("/settings/machines/")) {
+    const machinesPath = path.replace(/^\/settings/, "");
+    await expect(page).toHaveURL((url) =>
+      decodeURIComponent(url.pathname) === machinesPath
+    );
+    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+    return;
+  }
   if (
     path.startsWith("/settings/") || path === "/organization/settings" ||
     path === "/organization/storage"

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
@@ -17,7 +18,7 @@ import { createWorkflowActionRoutes } from "../../apps/server/src/modules/workfl
 type Json = Record<string, unknown>;
 
 const readJson = async (path: string): Promise<Json> =>
-  JSON.parse(await Deno.readTextFile(new URL(path, import.meta.url))) as Json;
+  JSON.parse(await readFile(new URL(path, import.meta.url), "utf8")) as Json;
 
 const catalog = await readJson("../../docs/technical-design/api-catalog.json");
 const transport = await readJson(

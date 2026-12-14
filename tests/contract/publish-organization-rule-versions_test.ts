@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
@@ -161,11 +162,12 @@ test("read outputs expose the version, digest and author", () => {
 
 test("generated JSON schema types every rule key option with descriptions", async () => {
   const generated = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../packages/contracts/generated/contracts.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   ) as { schemas: Record<string, Record<string, unknown>> };
   const schema = generated.schemas.RepositoryRuleVersionCreate as {

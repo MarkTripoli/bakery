@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import { serveFetch } from "../helpers/fetch-server.ts";
+import { makeTempFile } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
@@ -38,10 +41,10 @@ const RULES = [
   "export_loss",
 ];
 
-function receiver(status: () => number) {
+async function receiver(status: () => number) {
   const seen: { type: string }[] = [];
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1" },
     async (request) => {
       // Only POSTs are the test's traffic; a host may probe new local ports.
       if (request.method !== "POST") {
@@ -53,19 +56,19 @@ function receiver(status: () => number) {
   );
   return {
     seen,
-    address: `http://127.0.0.1:${server.addr.port}/alerts`,
+    address: `http://127.0.0.1:${server.port}/alerts`,
     close: () => server.shutdown(),
   };
 }
 
 test("an administrator reads and tunes the alert rules, pages the history and sends a test alert", async () => {
-  const keyFile = await Deno.makeTempFile({
+  const keyFile = await makeTempFile({
     prefix: "bakery-alert-rules-key-",
   });
-  await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
+  await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
   const secretsKey = { file: keyFile, keyId: "alert-rules-v1" };
   let answer = 200;
-  const hook = receiver(() => answer);
+  const hook = await receiver(() => answer);
   const f = await openInstallationFixture(true, {
     secretsKey,
     alertChannels: {
@@ -342,6 +345,6 @@ test("an administrator reads and tunes the alert rules, pages the history and se
     await f.pgDatabase.query("delete from bakery.alert_events");
     await hook.close();
     await f.finish();
-    await Deno.remove(keyFile);
+    await rm(keyFile);
   }
 });

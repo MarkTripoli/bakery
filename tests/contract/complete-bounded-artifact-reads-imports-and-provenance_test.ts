@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assertEquals, assertExists, assertThrows } from "../helpers/assert.ts";
 import transport from "../../packages/contracts/generated/transport-schemas.ts";
@@ -132,7 +133,7 @@ test("artifact import and extraction catalog contracts", () => {
 
 test("checked-in import OpenAPI headers and statuses match HTTP", async () => {
   const generated = JSON.parse(
-    await Deno.readTextFile("packages/contracts/generated/contracts.json"),
+    await readFile("packages/contracts/generated/contracts.json", "utf8"),
   ) as {
     openapi: {
       paths: Record<string, Record<string, GeneratedOperation>>;

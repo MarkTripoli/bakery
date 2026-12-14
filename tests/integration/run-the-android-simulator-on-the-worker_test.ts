@@ -5,6 +5,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -137,7 +138,7 @@ function alive(pid: number): boolean {
 
 async function pidOf(file: string): Promise<number> {
   for (let attempt = 0; attempt < 100; attempt++) {
-    const text = await Deno.readTextFile(file).catch(() => "");
+    const text = await readFile(file, "utf8").catch(() => "");
     if (text.trim() !== "") return Number(text);
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
@@ -402,7 +403,7 @@ test("a machine that is not set up reports why and starts nothing", async () => 
     );
     assertEquals(outcome.status, "failed");
     assertEquals(recorded.progress.at(-1)!.failureCode, state);
-    assertEquals(await Deno.stat(pidFile).catch(() => null), null);
+    assertEquals(await stat(pidFile).catch(() => null), null);
   }
 });
 

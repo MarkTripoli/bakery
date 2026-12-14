@@ -1,3 +1,5 @@
+import { makeTempFile } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -37,8 +39,8 @@ type Body = Record<string, unknown>;
 const SECRET = "mcp_discovery_canary_token_0123456789";
 
 async function keyFile() {
-  const file = await Deno.makeTempFile({ prefix: "bakery-mcp-key-" });
-  await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)));
+  const file = await makeTempFile({ prefix: "bakery-mcp-key-" });
+  await writeFile(file, crypto.getRandomValues(new Uint8Array(32)));
   return { file, keyId: "mcp-discovery-key-1" };
 }
 
@@ -172,7 +174,7 @@ async function withFixture(
       await removeMcpSecrets(f);
       await f.finish();
     } finally {
-      await Deno.remove(secretsKey.file);
+      await rm(secretsKey.file);
     }
   }
 }

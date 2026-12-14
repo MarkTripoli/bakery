@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
+import process from "node:process";
+import { permissionState } from "../../scripts/node-test/lane-grants.mjs";
 import {
   assert,
   assertEquals,
@@ -14,11 +17,10 @@ import { get as httpsGet } from "node:https";
 import { connect } from "node:net";
 import { Worker } from "node:worker_threads";
 
-const queryRun = (command: string) =>
-  Deno.permissions.querySync({ name: "run", command }).state;
+const queryRun = (command: string) => permissionState({ name: "run", command });
 
 const realCliOptIn =
-  (Deno.env.get("BAKERY_PROVIDER_REAL_CLI") ?? "").trim().length > 0;
+  (process.env.BAKERY_PROVIDER_REAL_CLI ?? "").trim().length > 0;
 
 test(
   "provider lane holds restricted run grants and no network" +
@@ -28,13 +30,13 @@ test(
   { skip: realCliOptIn },
   () => {
     assertFalse(
-      Deno.permissions.querySync({ name: "run" }).state === "granted",
+      permissionState({ name: "run" }) === "granted",
       "bare --allow-run would hide an unexpected host binary",
     );
     assertEquals(queryRun("/usr/bin/setsid"), "granted");
     assertEquals(queryRun("/usr/bin/kill"), "granted");
     assertFalse(
-      Deno.permissions.querySync({ name: "net" }).state === "granted",
+      permissionState({ name: "net" }) === "granted",
       "provider lane must not hold --allow-net",
     );
   },
@@ -138,7 +140,7 @@ test("provider lane refuses node child processes outside its run grant", {
 });
 
 test("ci.yml never opts the provider lane into real CLIs", async () => {
-  const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
+  const workflow = await readFile(".github/workflows/ci.yml", "utf8");
   assertFalse(workflow.includes("BAKERY_PROVIDER_REAL_CLI"));
   assert(workflow.includes("pnpm test:provider"));
 });

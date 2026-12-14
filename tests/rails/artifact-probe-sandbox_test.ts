@@ -1,5 +1,5 @@
+import { readFile, stat } from "node:fs/promises";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
 import process from "node:process";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { ARTIFACT_PROBE_UNIT_PROPERTIES } from "../../apps/server/src/modules/knowledge/probe.ts";
@@ -285,8 +285,8 @@ test("a host without a user bus reports the sandbox as unavailable", async () =>
     { exit: 69 },
     "the host is reported before the parent",
   );
-  const bus = Deno.build.os === "linux" &&
-    await Deno.stat(`/run/user/${Deno.uid()}/bus`).then(() => true).catch(
+  const bus = process.platform === "linux" &&
+    await stat(`/run/user/${process.getuid?.()}/bus`).then(() => true).catch(
       () => false,
     );
   if (bus) return;

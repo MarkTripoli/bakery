@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { test } from "node:test";
 import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
@@ -28,7 +30,7 @@ const locator = "https://example.com/retry-skills.tar.gz";
 type Harness = Awaited<ReturnType<typeof openHarness>>;
 
 async function openHarness(skillSourceAdapter?: SkillSourceAdapter) {
-  const root = await Deno.makeTempDir({ prefix: "bakery-import-retry-" });
+  const root = await makeTempDir({ prefix: "bakery-import-retry-" });
   const store = new SkillFileStore(root);
   await store.initialize();
   const fixture = await openAuthFixture({
@@ -86,7 +88,7 @@ async function openHarness(skillSourceAdapter?: SkillSourceAdapter) {
   const close = async () => {
     await cleanupAuthFixture(fixture.pgDatabase, [email]);
     await fixture.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   };
   const checkUpdate = async (skillId: string) => {
     const response = await fixture.app.fetch(authRequest(

@@ -5,6 +5,7 @@ import {
   dispatchEnvironment,
 } from "../../apps/server/scripts/run-dispatch.ts";
 import process from "node:process";
+import { readFile } from "node:fs/promises";
 import { commandOutput } from "../helpers/command-output.ts";
 
 type ComposeService = {
@@ -187,7 +188,7 @@ test("local stack pins services and isolates worker credentials", async () => {
     );
   }
   assertEquals(services.worker?.build?.dockerfile, "apps/worker/Dockerfile");
-  const workerDockerfile = await Deno.readTextFile("apps/worker/Dockerfile");
+  const workerDockerfile = await readFile("apps/worker/Dockerfile", "utf8");
   assert(
     /^FROM node:24\.23\.0-trixie-slim@sha256:[0-9a-f]{64}$/m.test(
       workerDockerfile,
@@ -197,7 +198,7 @@ test("local stack pins services and isolates worker credentials", async () => {
   const serverBuild = services.server?.build;
   assertEquals(serverBuild?.dockerfile, "apps/server/Dockerfile");
   assertEquals(serverBuild?.target, "tooling");
-  const serverDockerfile = await Deno.readTextFile("apps/server/Dockerfile");
+  const serverDockerfile = await readFile("apps/server/Dockerfile", "utf8");
   assert(
     /^FROM node:24\.[0-9.]+-[a-z]+-slim@sha256:[0-9a-f]{64} AS tooling$/m.test(
       serverDockerfile,
@@ -205,7 +206,7 @@ test("local stack pins services and isolates worker credentials", async () => {
     "the server tooling image must use a digest-pinned Node 24 base",
   );
   const serverScripts = JSON.parse(
-    await Deno.readTextFile("apps/server/package.json"),
+    await readFile("apps/server/package.json", "utf8"),
   ).scripts as Record<string, string>;
   for (const name of ["probe-runner", "agent-releases", "storage-purges"]) {
     const task = services[name];
@@ -302,18 +303,16 @@ test("local stack pins services and isolates worker credentials", async () => {
     "http://127.0.0.1:18000",
   );
   const devcontainer = JSON.parse(
-    await Deno.readTextFile(".devcontainer/devcontainer.json"),
+    await readFile(".devcontainer/devcontainer.json", "utf8"),
   ) as { dockerComposeFile?: string[] };
   assertEquals(devcontainer.dockerComposeFile, [
     "../infra/compose.yaml",
     "docker-compose.override.yml",
   ]);
-  const dockerfile = await Deno.readTextFile(".devcontainer/Dockerfile");
+  const dockerfile = await readFile(".devcontainer/Dockerfile", "utf8");
   assert(dockerfile.includes("FROM node:24.23.0-trixie-slim@sha256:"));
   assert(!dockerfile.toLowerCase().includes("deno"));
-  const pnpmInstaller = await Deno.readTextFile(
-    ".devcontainer/install-pnpm.sh",
-  );
+  const pnpmInstaller = await readFile(".devcontainer/install-pnpm.sh", "utf8");
   assert(pnpmInstaller.includes("sha512sum --check --status -"));
   assertEquals(
     [...pnpmInstaller.matchAll(/^\s+sha512=([0-9a-f]{128})$/gm)].map((
@@ -331,14 +330,15 @@ test("local stack pins services and isolates worker credentials", async () => {
       "apps/web/Dockerfile",
     ]
   ) {
-    const image = await Deno.readTextFile(path);
+    const image = await readFile(path, "utf8");
     assert(
       /sh \/tmp\/install-pnpm\.sh \/usr\/local/.test(image),
       `${path} must install pnpm through the checksum-verifying installer`,
     );
   }
-  const override = await Deno.readTextFile(
+  const override = await readFile(
     ".devcontainer/docker-compose.override.yml",
+    "utf8",
   );
   assert(override.includes("image: bakery-b01-02-devcontainer:local"));
   assert(override.includes("context: ../.devcontainer"));

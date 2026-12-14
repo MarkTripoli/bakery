@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { buildPackage } from "../../packages/contracts/src/library-packages.ts";
@@ -259,7 +261,7 @@ async function sha256(value: string | Uint8Array): Promise<string> {
 
 test("skills and agents travel, workflows are rebound to the new ids, and nothing from the source leaks", async () => {
   await resetDatabase();
-  const root = await Deno.makeTempDir({ prefix: "bakery-426-skill-store-" });
+  const root = await makeTempDir({ prefix: "bakery-426-skill-store-" });
   const fixture = await openAuthFixture({
     databaseConfig,
     skillFileRoot: root,
@@ -511,7 +513,7 @@ test("skills and agents travel, workflows are rebound to the new ids, and nothin
     );
   } finally {
     await fixture.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
@@ -545,7 +547,7 @@ const publish = async (org: Org, workflowId: string, draftId: string) =>
 
 test("a real workflow that names a skill and an agent goes through export and import by id, and another organization cannot export it", async () => {
   await resetDatabase();
-  const root = await Deno.makeTempDir({ prefix: "bakery-426-real-flow-" });
+  const root = await makeTempDir({ prefix: "bakery-426-real-flow-" });
   const fixture = await openAuthFixture({
     databaseConfig,
     skillFileRoot: root,
@@ -789,7 +791,7 @@ test("a real workflow that names a skill and an agent goes through export and im
     assert(newSkill !== skillVersion.id && newAgent !== agentVersion.id);
   } finally {
     await fixture.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
     // The next integration file starts from the users this file made.
     await resetDatabase();
   }

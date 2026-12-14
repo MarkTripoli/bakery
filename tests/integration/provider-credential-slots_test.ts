@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -29,9 +31,9 @@ import { createProviderCredentialPort } from "../../apps/server/src/modules/inte
 import { openSocketFixture } from "../helpers/events-socket.ts";
 
 async function keyFile() {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-slots-" });
+  const directory = await makeTempDir({ prefix: "bakery-slots-" });
   const file = `${directory}/key`;
-  await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   return { directory, secretsKey: { file, keyId: "provider-slots-key-v1" } };
@@ -145,7 +147,7 @@ test("an installation's sealed secret slots are read only for its enabled connec
         ],
       );
     }
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
     await fixture.close();
   }
 });

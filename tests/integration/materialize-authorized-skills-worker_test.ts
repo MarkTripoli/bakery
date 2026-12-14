@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import {
   assert,
@@ -52,7 +54,7 @@ function workerClient(fixture: WorkerFixture, credential: string) {
 }
 
 test("persisted exact pins authorize staged manifest and file reads through the real worker API", async () => {
-  const root = await Deno.makeTempDir({
+  const root = await makeTempDir({
     prefix: "bakery-279-authorized-reads-",
   });
   const realStore = new SkillFileStore(root);
@@ -522,6 +524,6 @@ test("persisted exact pins authorize staged manifest and file reads through the 
       await closeWorkerScope(fixture, foreignScope).catch(() => undefined);
     }
     await closeWorkerFixture(fixture);
-    await Deno.remove(root, { recursive: true }).catch(() => undefined);
+    await rm(root, { recursive: true }).catch(() => undefined);
   }
 });

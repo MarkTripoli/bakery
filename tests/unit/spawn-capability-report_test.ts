@@ -26,6 +26,10 @@ import process from "node:process";
 import { tmpdir } from "node:os";
 import { after, test } from "node:test";
 
+function notCapable(message: string): Error {
+  return Object.assign(new Error(message), { name: "NotCapable" });
+}
+
 // #229: a refused spawn used to say only `Requires run access to "git"`. These
 // pin what it says now: the PATH the lane started with against the PATH now,
 // where the program resolves in each, and that the text is bounded and cannot
@@ -182,7 +186,7 @@ test("candidatesAlong lists where a program is found, in PATH order, with where 
 test("gatherSpawnFacts reads the process and the PATHs it is given", async () => {
   const root = await tempRoot();
   await writeFile(join(root, "zzprog"), "#!/bin/sh\n");
-  const error = new Deno.errors.NotCapable(
+  const error = notCapable(
     'Requires run access to "zzprog", run again with the --allow-run flag\nstack',
   );
   const facts = gatherSpawnFacts(error, {
@@ -220,7 +224,7 @@ test("the reporter reports a refused spawn once, in full for the first few, and 
   const refusals = Array.from(
     { length: FULL_REPORTS_PER_PROCESS + 3 },
     () =>
-      new Deno.errors.NotCapable(
+      notCapable(
         'Requires run access to "git", run again with the --allow-run flag',
       ),
   );
@@ -240,7 +244,7 @@ test("the reporter reports a refused spawn once, in full for the first few, and 
   assertStringIncludes(written.at(-1) ?? "", "(3 not reported in full");
 
   const before = written.length;
-  report(new Deno.errors.NotCapable('Requires env access to "PATH"'));
+  report(notCapable('Requires env access to "PATH"'));
   report(new Error('Requires run access to "git"'));
   report("Requires run access to");
   report(undefined);
@@ -256,7 +260,7 @@ test("the reporter never throws into the spawn it describes", () => {
       throw new Error("the facts are unreadable");
     },
   );
-  report(new Deno.errors.NotCapable('Requires run access to "git"'));
+  report(notCapable('Requires run access to "git"'));
 });
 
 // QA of #304: tests refuse `/nonexistent/kill` on purpose, so a healthy run must
@@ -272,14 +276,14 @@ test("a refusal for an absolute path that is not on disk prints nothing and does
   );
   for (let index = 0; index < FULL_REPORTS_PER_PROCESS + 2; index += 1) {
     report(
-      new Deno.errors.NotCapable(
+      notCapable(
         'Requires run access to "/nonexistent/kill", run again with the --allow-run flag',
       ),
     );
   }
   assertEquals(written, [], "a deliberate refusal was reported");
   report(
-    new Deno.errors.NotCapable(
+    notCapable(
       'Requires run access to "git", run again with the --allow-run flag',
     ),
   );
@@ -295,10 +299,10 @@ test("a refusal for an absolute path that exists, and for a bare name, is still 
     (path) => path === "/usr/bin/present",
   );
   report(
-    new Deno.errors.NotCapable('Requires run access to "/usr/bin/present"'),
+    notCapable('Requires run access to "/usr/bin/present"'),
   );
-  report(new Deno.errors.NotCapable('Requires run access to "git"'));
-  report(new Deno.errors.NotCapable('Requires run access to "no-such-bare"'));
+  report(notCapable('Requires run access to "git"'));
+  report(notCapable('Requires run access to "no-such-bare"'));
   assertEquals(written.length, 3);
 });
 
@@ -314,10 +318,10 @@ test("by default a path is on disk when it can be read, a symlink included", asy
     () => baseFacts,
   );
   for (const path of [file, join(root, "link"), join(root, "dangling")]) {
-    report(new Deno.errors.NotCapable(`Requires run access to "${path}"`));
+    report(notCapable(`Requires run access to "${path}"`));
   }
   report(
-    new Deno.errors.NotCapable(`Requires run access to "${root}/missing"`),
+    notCapable(`Requires run access to "${root}/missing"`),
   );
   assertEquals(
     written.length,
@@ -358,7 +362,7 @@ test("when it cannot be told whether a path is on disk the refusal is reported",
       () => baseFacts,
     );
     report(
-      new Deno.errors.NotCapable(
+      notCapable(
         `Requires run access to "${join(locked, "program")}"`,
       ),
     );

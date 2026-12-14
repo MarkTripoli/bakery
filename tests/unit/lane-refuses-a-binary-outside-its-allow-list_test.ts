@@ -5,6 +5,7 @@ import {
   spawnAllowed,
 } from "../../scripts/node-test/spawn-allow.mjs";
 import process from "node:process";
+import { spawnSync } from "node:child_process";
 
 const SEARCH_PATH = "/usr/bin:/bin";
 const GIT_ONLY = { kind: "list", entries: ["git", "/usr/bin/git"] };
@@ -35,14 +36,13 @@ test("a lane refuses to spawn a binary outside its list and still runs one on it
   try {
     let refusal: unknown;
     try {
-      new Deno.Command("sh", { args: ["-c", "true"] }).outputSync();
+      spawnSync("sh", ["-c", "true"]);
     } catch (error) {
       refusal = error;
     }
     assertEquals((refusal as Error | undefined)?.name, "NotCapable");
-    const listed = new Deno.Command("git", { args: ["--version"] })
-      .outputSync();
-    assertEquals(listed.code, 0);
+    const listed = spawnSync("git", ["--version"]);
+    assertEquals(listed.status, 0);
   } finally {
     if (previous === undefined) delete process.env.BAKERY_TEST_ALLOW_RUN;
     else process.env.BAKERY_TEST_ALLOW_RUN = previous;

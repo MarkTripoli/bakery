@@ -34,7 +34,7 @@ test("a node eval child takes typed source from outside the repository", () => {
   const printed = spawnSync(
     "node",
     nodeEvalArgs(
-      'const label: string = "EVAL_RAN"; console.log(label, Deno.pid > 0);',
+      'const label: string = "EVAL_RAN"; console.log(label, process.pid > 0);',
     ),
     { cwd: "/", encoding: "utf8", env: { PATH: process.env.PATH } },
   );

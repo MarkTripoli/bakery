@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { openPgDatabase } from "../../apps/server/src/platform/database.ts";
@@ -58,7 +59,7 @@ function ensureMigrated(): Promise<void> {
 }
 
 function required(name: string): string {
-  const value = Deno.env.get(name)?.trim();
+  const value = process.env[name]?.trim();
   if (!value) throw new Error(`${name}_REQUIRED`);
   return value;
 }

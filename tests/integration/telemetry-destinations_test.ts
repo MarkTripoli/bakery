@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import { serveFetch } from "../helpers/fetch-server.ts";
+import { makeTempFile } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { createServerTelemetry } from "../../apps/server/src/platform/telemetry.ts";
 import {
@@ -29,10 +32,10 @@ type Seen = { path: string; authorization: string | null; body: string };
 
 const TOKEN = "otlp_canary_token_9d3f71a2c4";
 
-function receiver(status: () => number) {
+async function receiver(status: () => number) {
   const seen: Seen[] = [];
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1" },
     async (request) => {
       // Only POSTs are the test's traffic. A host that probes new localhost ports
       // (mini1 does) sends empty GETs to "/", which must not count as a delivery.
@@ -49,7 +52,7 @@ function receiver(status: () => number) {
   );
   return {
     seen,
-    address: `http://127.0.0.1:${server.addr.port}`,
+    address: `http://127.0.0.1:${server.port}`,
     close: () => server.shutdown(),
   };
 }
@@ -63,8 +66,8 @@ async function until(check: () => boolean | Promise<boolean>, ms = 8_000) {
 }
 
 test("an administrator manages OpenTelemetry destinations that really receive measurements", async () => {
-  const keyFile = await Deno.makeTempFile({ prefix: "bakery-telemetry-key-" });
-  await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
+  const keyFile = await makeTempFile({ prefix: "bakery-telemetry-key-" });
+  await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
   const secretsKey = { file: keyFile, keyId: "telemetry-destinations-v1" };
   const registry = createProviderRegistry([otlpProvider]);
   const fast = {
@@ -85,8 +88,8 @@ test("an administrator manages OpenTelemetry destinations that really receive me
     current: undefined,
   };
   let answer = 200;
-  const collector = receiver(() => answer);
-  const other = receiver(() => 200);
+  const collector = await receiver(() => answer);
+  const other = await receiver(() => 200);
   const f = await openInstallationFixture(true, {
     secretsKey,
     telemetryDestinations: {
@@ -574,6 +577,6 @@ test("an administrator manages OpenTelemetry destinations that really receive me
       ]
     ) await f.pgDatabase.query(statement);
     await f.finish();
-    await Deno.remove(keyFile);
+    await rm(keyFile);
   }
 });

@@ -1,3 +1,4 @@
+import { makeTempDir } from "../helpers/temp.ts";
 /**
  * The sandbox must prove it is sealed before the server hands it a file
  * (#437 slice 2).
@@ -30,7 +31,7 @@ import {
   writeStub,
 } from "../helpers/probe-stub-launcher.ts";
 
-const dir = await Deno.makeTempDir({ prefix: "bakery-probe-preflight-" });
+const dir = await makeTempDir({ prefix: "bakery-probe-preflight-" });
 const input = { path: "/tmp/whatever", sizeBytes: 16 };
 
 /** A lock so each test starts from "the host has not been asked yet". */

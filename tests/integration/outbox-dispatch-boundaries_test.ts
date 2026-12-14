@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { serveFetch } from "../helpers/fetch-server.ts";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createOutboxDispatcher } from "../../apps/server/src/platform/outbox-dispatcher.ts";
 import {
@@ -12,24 +13,24 @@ import {
 
 test("Inngest event client rejects redirects before forwarding the credential", async () => {
   let redirectedRequestReceived = false;
-  const destination = Deno.serve(
-    { hostname: "127.0.0.1", port: 0 },
+  const destination = await serveFetch(
+    { hostname: "127.0.0.1" },
     () => {
       redirectedRequestReceived = true;
       return Response.json({ ids: ["engine-redirected"], status: 200 });
     },
   );
-  const redirector = Deno.serve(
-    { hostname: "127.0.0.1", port: 0 },
+  const redirector = await serveFetch(
+    { hostname: "127.0.0.1" },
     () =>
       Response.redirect(
-        `http://127.0.0.1:${(destination.addr as Deno.NetAddr).port}`,
+        `http://127.0.0.1:${destination.port}`,
         307,
       ),
   );
   try {
     const client = createInngestEventClient({
-      baseUrl: `http://127.0.0.1:${(redirector.addr as Deno.NetAddr).port}`,
+      baseUrl: `http://127.0.0.1:${redirector.port}`,
       eventKey: "credential-must-not-follow",
     });
     await assertRejects(
@@ -52,7 +53,7 @@ test("Inngest event client rejects redirects before forwarding the credential", 
 test("final-attempt uncertain delivery is parked for reconciliation", async () => {
   const fixture = await openOutboxTestFixture();
   let received = 0;
-  const server = Deno.serve({ hostname: "127.0.0.1", port: 0 }, () => {
+  const server = await serveFetch({ hostname: "127.0.0.1" }, () => {
     received++;
     return Response.json({ ids: [" "], status: 200 });
   });
@@ -65,7 +66,7 @@ test("final-attempt uncertain delivery is parked for reconciliation", async () =
     const dispatcher = createOutboxDispatcher({
       database: fixture.appPg,
       engine: createInngestEventClient({
-        baseUrl: `http://${server.addr.hostname}:${server.addr.port}`,
+        baseUrl: `http://127.0.0.1:${server.port}`,
         eventKey: "test",
       }),
       maxAttempts: 1,
@@ -94,15 +95,15 @@ test("final-attempt uncertain delivery is parked for reconciliation", async () =
 test("ambiguous HTTP rejection is parked for reconciliation", async () => {
   const fixture = await openOutboxTestFixture();
   let responseStatus = 408;
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0 },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1" },
     () => new Response("ambiguous", { status: responseStatus }),
   );
   try {
     const dispatcher = createOutboxDispatcher({
       database: fixture.appPg,
       engine: createInngestEventClient({
-        baseUrl: `http://${server.addr.hostname}:${server.addr.port}`,
+        baseUrl: `http://127.0.0.1:${server.port}`,
         eventKey: "test",
       }),
       maxAttempts: 1,

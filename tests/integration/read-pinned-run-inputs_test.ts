@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
@@ -168,7 +170,7 @@ test("a worker reads the bytes its run pinned, and only its own run's", () =>
   }));
 
 test("a worker reads a pinned version whose bytes live in the blob store (#446)", async () => {
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
   try {
@@ -176,7 +178,7 @@ test("a worker reads a pinned version whose bytes live in the blob store (#446)"
       await readsBlobBackedPin(fixture, new ScopedOrganizationBlobStore(store));
     }, { skillFileStore: store });
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 

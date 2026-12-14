@@ -1,5 +1,5 @@
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
 import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   blobReferenceKinds,
@@ -35,9 +35,9 @@ type ForeignKey = Readonly<{
 async function migrationFiles(): Promise<readonly string[]> {
   const files: string[] = [];
   const walk = async (path: string) => {
-    for await (const entry of Deno.readDir(path)) {
+    for (const entry of await readdir(path, { withFileTypes: true })) {
       const full = `${path}/${entry.name}`;
-      if (entry.isDirectory) {
+      if (entry.isDirectory()) {
         if (entry.name === "node_modules") continue;
         await walk(full);
       } else if (entry.name.endsWith(".sql")) {

@@ -1,4 +1,7 @@
 import { test } from "node:test";
+import { serveFetch } from "../helpers/fetch-server.ts";
+import { makeTempFile } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { createHmac } from "node:crypto";
 import { createPublicHttpsPolicy } from "../../apps/server/src/platform/telemetry-destinations/index.ts";
@@ -30,10 +33,10 @@ type Channel = {
   lastAnswerReason: string | null;
 };
 
-function receiver(status: () => number) {
+async function receiver(status: () => number) {
   const seen: Seen[] = [];
-  const server = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const server = await serveFetch(
+    { hostname: "127.0.0.1" },
     async (request) => {
       // Only POSTs are the test's traffic. A host that probes new localhost ports
       // (mini1 does) sends empty requests that must not count as deliveries.
@@ -49,7 +52,7 @@ function receiver(status: () => number) {
   );
   return {
     seen,
-    address: `http://127.0.0.1:${server.addr.port}/alerts`,
+    address: `http://127.0.0.1:${server.port}/alerts`,
     close: () => server.shutdown(),
   };
 }
@@ -67,11 +70,11 @@ function verifies(seen: Seen, secret: string): boolean {
 }
 
 test("an administrator manages signed webhook alert channels that really receive a message", async () => {
-  const keyFile = await Deno.makeTempFile({ prefix: "bakery-alerts-key-" });
-  await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
+  const keyFile = await makeTempFile({ prefix: "bakery-alerts-key-" });
+  await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
   const secretsKey = { file: keyFile, keyId: "alert-channels-v1" };
   let answer = 200;
-  const hook = receiver(() => answer);
+  const hook = await receiver(() => answer);
   const publicPolicy = createPublicHttpsPolicy();
   const dependencies = {
     secretsKey: secretsKey as typeof secretsKey | undefined,
@@ -386,6 +389,6 @@ test("an administrator manages signed webhook alert channels that really receive
   } finally {
     await hook.close();
     await f.finish();
-    await Deno.remove(keyFile);
+    await rm(keyFile);
   }
 });

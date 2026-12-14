@@ -1,6 +1,7 @@
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { dirname, join } from "node:path";
 import { Hono } from "hono";
+import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { createExecutionRoutes } from "../../apps/server/src/modules/execution/routes.ts";
 import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
 import {
@@ -689,6 +690,22 @@ test("executor faults name the skill cache failure kind the server can show", ()
   ) as Record<string, unknown>;
   assertEquals(fault.code, "WORKER_EXECUTION_FAILED");
   assertEquals(fault.failureKind, "skill_cache");
+  for (
+    const failureKind of ["skill_cache", "skill_cache_integrity"] as const
+  ) {
+    const report = contractSchemas.WorkerResult.safeParse({
+      leaseToken: "lease-token-for-a-failed-attempt",
+      fence: "1",
+      localSeq: "1",
+      status: "failed",
+      fault: errorFault(
+        "WORKER_EXECUTION_FAILED",
+        "The worker executor failed: SKILL_CACHE_CONTENT_INVALID.",
+        failureKind,
+      ),
+    });
+    assertEquals(report.success, true, JSON.stringify(report.error?.issues));
+  }
 });
 
 test("recovery removes only exact stale owners and preserves active or unknown foreign supervisor state", async () => {

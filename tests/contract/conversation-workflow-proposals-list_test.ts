@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
@@ -5,7 +7,7 @@ import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 // Issue #39: the contract for finding a conversation's workflow proposals.
 
 const catalog = JSON.parse(
-  await Deno.readTextFile("docs/technical-design/api-catalog.json"),
+  await readFile("docs/technical-design/api-catalog.json", "utf8"),
 ) as { actions: Array<Record<string, unknown>> };
 
 const proposal = {
@@ -88,7 +90,7 @@ test("a proposal page carries items and nextCursor, and each proposal names its 
     })
   );
   const schemas = JSON.parse(
-    Deno.readTextFileSync("docs/technical-design/transport-schemas.json"),
+    readFileSync("docs/technical-design/transport-schemas.json", "utf8"),
   ) as {
     outputs: Record<string, { fieldDescriptions: Record<string, string> }>;
   };

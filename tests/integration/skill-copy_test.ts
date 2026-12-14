@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
@@ -48,7 +50,7 @@ async function sha256(value: string | Uint8Array): Promise<string> {
 }
 
 test("copying a skill carries its active version and records where it came from", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-42-skill-copy-" });
+  const root = await makeTempDir({ prefix: "bakery-42-skill-copy-" });
   const fixture = await openAuthFixture({ skillFileRoot: root });
   const suffix = crypto.randomUUID();
   const email = `skill-copy-admin-${suffix}@example.test`;
@@ -406,6 +408,6 @@ test("copying a skill carries its active version and records where it came from"
   } finally {
     await cleanupAuthFixture(fixture.pgDatabase, [email, otherEmail]);
     await fixture.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

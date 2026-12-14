@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
@@ -26,7 +27,7 @@ import { createPostgresMcpPinnedStatePort } from "../../apps/server/src/modules/
 // `adminDatabaseUrl` is only present when the config is asked for it. The seed
 // below needs it: disabling reference checks is a superuser operation, and the
 // runtime role a lane supplies is not a superuser.
-const databaseConfig = readTestDatabaseConfig(Deno.env.toObject(), {
+const databaseConfig = readTestDatabaseConfig(process.env, {
   requireAdmin: true,
 });
 const DIGEST_A = "a".repeat(64);

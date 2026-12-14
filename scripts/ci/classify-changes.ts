@@ -305,11 +305,6 @@ export const AFFECTED_LANES_TABLE: readonly AffectedPathRule[] = [
     lanes: [],
   },
   {
-    key: "tests/compatibility/",
-    prefixes: ["tests/compatibility/"],
-    lanes: ["integration_tests"],
-  },
-  {
     key: "tests/connected/",
     prefixes: ["tests/connected/"],
     lanes: [

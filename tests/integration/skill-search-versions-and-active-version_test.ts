@@ -5,6 +5,8 @@
  * workflow pin.
  */
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
@@ -181,7 +183,7 @@ test("a skill's description is kept and returned by get and list", async () => {
 });
 
 test("a skill's versions are listed newest first, to whoever can see the skill", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-versions-" });
+  const root = await makeTempDir({ prefix: "bakery-74-versions-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const skill = await json<Skill>(
@@ -232,12 +234,12 @@ test("a skill's versions are listed newest first, to whoever can see the skill",
     assertEquals((await f.read(f.adminCookie, path)).status, 404);
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });
 
 test("an older published version can be put in use, explicitly and once, and no workflow pin moves", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-active-" });
+  const root = await makeTempDir({ prefix: "bakery-74-active-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
     const skill = await json<Skill>(
@@ -392,6 +394,6 @@ test("an older published version can be put in use, explicitly and once, and no 
     assert((await bakery.text()).includes("global_skill_is_read_only"));
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

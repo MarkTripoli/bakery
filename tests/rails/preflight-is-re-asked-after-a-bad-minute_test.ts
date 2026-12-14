@@ -1,3 +1,4 @@
+import { makeTempDirSync } from "../helpers/temp.ts";
 /**
  * A "not sealed" preflight answer is not a life sentence (#437 slice 2 review).
  *
@@ -22,7 +23,7 @@ import {
   writeStub,
 } from "../helpers/probe-stub-launcher.ts";
 
-const dir = Deno.makeTempDirSync({ prefix: "bakery-preflight-retry-" });
+const dir = makeTempDirSync({ prefix: "bakery-preflight-retry-" });
 const input = { path: `${dir}/blob.bin`, sizeBytes: 16 };
 
 test("an unsealed answer is re-asked after the window, and sealed is kept", async () => {

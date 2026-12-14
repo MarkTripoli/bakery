@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import type { ZodType } from "zod";
@@ -17,7 +18,7 @@ import {
 } from "../../apps/server/src/modules/conversation/coordinator.ts";
 
 const catalog = JSON.parse(
-  await Deno.readTextFile("docs/technical-design/api-catalog.json"),
+  await readFile("docs/technical-design/api-catalog.json", "utf8"),
 ) as { actions: Array<Record<string, unknown>> };
 
 test("every implemented conversation action is a catalog action with permission and organization context", () => {
@@ -56,7 +57,7 @@ test("coordinator effect schemas carry meaningful descriptions", () => {
 
 test("conversation turn contract exposes the closed lifecycle", async () => {
   const schemas = JSON.parse(
-    await Deno.readTextFile("docs/technical-design/transport-schemas.json"),
+    await readFile("docs/technical-design/transport-schemas.json", "utf8"),
   ) as { outputs: { ConversationTurn: { fieldTypes: { status: string } } } };
   assertEquals(
     schemas.outputs.ConversationTurn.fieldTypes.status,

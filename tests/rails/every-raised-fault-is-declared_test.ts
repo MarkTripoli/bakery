@@ -1,5 +1,5 @@
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
 import { assertEquals } from "../helpers/assert.ts";
 
 /**
@@ -22,9 +22,9 @@ const root = new URL("../../", import.meta.url);
 async function* serverSources(): AsyncGenerator<string> {
   const base = new URL("apps/server/src/", root);
   async function* walk(dir: URL): AsyncGenerator<string> {
-    for await (const entry of Deno.readDir(dir)) {
-      const child = new URL(entry.name + (entry.isDirectory ? "/" : ""), dir);
-      if (entry.isDirectory) yield* walk(child);
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const child = new URL(entry.name + (entry.isDirectory() ? "/" : ""), dir);
+      if (entry.isDirectory()) yield* walk(child);
       else if (entry.name.endsWith(".ts")) yield await readFile(child, "utf8");
     }
   }

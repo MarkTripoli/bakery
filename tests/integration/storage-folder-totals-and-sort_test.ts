@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -251,7 +252,7 @@ test("the backfill counts folders that have no total yet", () =>
       [fixture.organizationId],
     );
     const database = openDatabase(
-      readDatabaseConfig(Deno.env.toObject(), "owner").url,
+      readDatabaseConfig(process.env, "owner").url,
       1,
     );
     const connection = await database.reserve();

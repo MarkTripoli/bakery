@@ -1,3 +1,4 @@
+import { readFile, stat } from "node:fs/promises";
 import { test } from "node:test";
 import {
   assert,
@@ -12,7 +13,7 @@ import { commandOutput } from "../helpers/command-output.ts";
 
 const root = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 const read = (path: string): Promise<string> =>
-  Deno.readTextFile(`${root}${path}`);
+  readFile(`${root}${path}`, "utf8");
 
 /** Strips full-line shell/Dockerfile/Caddyfile comments. */
 const withoutComments = (text: string): string =>
@@ -110,7 +111,7 @@ test("ignore patterns are anchored the way Docker reads them", async () => {
 test("ignore rules keep every build-time read and drop the rest", async () => {
   for (const path of keptPaths) {
     if (path !== ".bakery-release-sha") {
-      await Deno.stat(`${root}${path}`);
+      await stat(`${root}${path}`);
     }
     for (const file of [".dockerignore", ".railwayignore"]) {
       assertEquals(
@@ -237,13 +238,13 @@ test("the secrets key lives in the node user's home everywhere it is named", asy
 });
 
 test("the pnpm installer the server image runs needs no Deno", async () => {
-  const installer = await Deno.readTextFile(".devcontainer/install-pnpm.sh");
+  const installer = await readFile(".devcontainer/install-pnpm.sh", "utf8");
   assertEquals(/\bdeno\b|\bDeno\b/.test(installer), false);
   assert(installer.includes("node --input-type=module --eval"));
 });
 
 test("the server image gives the skill file root the private mode the server requires", async () => {
-  const dockerfile = await Deno.readTextFile("apps/server/Dockerfile");
+  const dockerfile = await readFile("apps/server/Dockerfile", "utf8");
   assert(
     dockerfile.includes(
       "install -d -o 1000 -g 1000 -m 0700 /var/lib/bakery/skills",

@@ -1,5 +1,6 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import { test } from "node:test";
+import process from "node:process";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
@@ -47,7 +48,7 @@ type ArchiveClient = {
 };
 const { databaseUrl, appDatabaseUrl, adminDatabaseUrl } =
   readTestDatabaseConfig(
-    Deno.env.toObject(),
+    process.env,
     { requireAdmin: true },
   );
 

@@ -61,7 +61,7 @@ const MISSING_KILL_HELPER = "/nonexistent/bakery-kill";
  *
  * These two cases assert what the runner does when the group CANNOT be
  * signalled, and until now they relied on the unit lane never granting
- * Deno.kill: under `deno test -A` the real kill succeeded, the teardown came
+ * a process kill: under a lane with every grant the real kill succeeded, the teardown came
  * back confirmed, and both cases failed with a NOT_FAILED payload describing a
  * run that had completed normally. A test whose result depends on a permission
  * grant is not testing the code, and green-by-denial is green for the wrong

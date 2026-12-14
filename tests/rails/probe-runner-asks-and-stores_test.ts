@@ -1,3 +1,5 @@
+import { readFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 /**
  * The probe runner (#437 slice 4).
  *
@@ -12,7 +14,6 @@
  * stub in a temporary directory is not on it.
  */
 import { test } from "node:test";
-import { rm } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { forgetSandboxPreflight } from "../../apps/server/src/modules/knowledge/probe.ts";
 import {
@@ -179,7 +180,7 @@ const cleared = (database: ReturnType<typeof fakeDatabase>) =>
 
 test("a runner with nowhere to spool says so instead of refusing every subject", async () => {
   forgetSandboxPreflight();
-  const dir = await Deno.makeTempDir();
+  const dir = await makeTempDir();
   try {
     // The shipped defect this guards: the task passed no probe options, so every
     // bytes-fed subject was refused as "the host is unavailable" and the runner
@@ -223,8 +224,8 @@ test("a runner with nowhere to spool says so instead of refusing every subject",
 
 test("a host with no sandbox claims nothing, so no request burns an attempt", async () => {
   forgetSandboxPreflight();
-  const dir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
+  const dir = await makeTempDir();
+  const spoolDir = await makeTempDir();
   try {
     // The failure this guards against is subtle and permanent: a tick that
     // claimed anyway would spend one attempt per request per tick, abandon the
@@ -269,8 +270,8 @@ test("a host with no sandbox claims nothing, so no request burns an attempt", as
 
 test("a sandbox that dies mid-tick stops the tick instead of spending attempts", async () => {
   forgetSandboxPreflight();
-  const dir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
+  const dir = await makeTempDir();
+  const spoolDir = await makeTempDir();
   try {
     // The preflight passes -- the host looks healthy -- and then systemd fails to
     // build the unit for the real probe. Calling that "unreadable" would store a
@@ -308,8 +309,8 @@ test("a sandbox that dies mid-tick stops the tick instead of spending attempts",
 
 test("a sealed sandbox's answer is stored against the blob and the request is cleared", async () => {
   forgetSandboxPreflight();
-  const dir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
+  const dir = await makeTempDir();
+  const spoolDir = await makeTempDir();
   try {
     const launcher = await writeStub(dir, "sealed", {
       selfTest: SEALED,
@@ -347,8 +348,8 @@ const THUMBNAIL_FRAME =
 
 test("an image is asked for its thumbnail in a second request, and the thumbnail is stored with the answer", async () => {
   forgetSandboxPreflight();
-  const dir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
+  const dir = await makeTempDir();
+  const spoolDir = await makeTempDir();
   try {
     const launcher = await writeStub(dir, "image", {
       selfTest: SEALED,
@@ -366,7 +367,7 @@ esac`,
       { limit: 1 },
     );
     assertEquals(result.answered, 1);
-    const requests = (await Deno.readTextFile(dir + "/requests")).trim()
+    const requests = (await readFile(dir + "/requests", "utf8")).trim()
       .split("\n");
     assertEquals(requests.length, 2);
     assert(!requests[0].includes("thumbnail"));
@@ -390,8 +391,8 @@ esac`,
 
 test("a file that is not an image is never asked for a thumbnail", async () => {
   forgetSandboxPreflight();
-  const dir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
+  const dir = await makeTempDir();
+  const spoolDir = await makeTempDir();
   try {
     const launcher = await writeStub(dir, "text", {
       selfTest: SEALED,
@@ -406,7 +407,7 @@ printf '%s' '${TEXT_FRAME}'`,
       { limit: 1 },
     );
     assertEquals(result.answered, 1);
-    const requests = (await Deno.readTextFile(dir + "/requests")).trim()
+    const requests = (await readFile(dir + "/requests", "utf8")).trim()
       .split("\n");
     assertEquals(requests.length, 1);
     assert(!requests[0].includes("thumbnail"));
@@ -423,8 +424,8 @@ printf '%s' '${TEXT_FRAME}'`,
 
 test("an inline version is keyed on itself, because nothing shares its bytes", async () => {
   forgetSandboxPreflight();
-  const dir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
+  const dir = await makeTempDir();
+  const spoolDir = await makeTempDir();
   try {
     const launcher = await writeStub(dir, "sealed-inline", {
       selfTest: SEALED,
@@ -456,8 +457,8 @@ test("an inline version is keyed on itself, because nothing shares its bytes", a
 
 test("an inline artifact version is its own subject, from backfill to stored answer", async () => {
   forgetSandboxPreflight();
-  const dir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
+  const dir = await makeTempDir();
+  const spoolDir = await makeTempDir();
   try {
     const launcher = await writeStub(dir, "sealed-artifact", {
       selfTest: SEALED,
@@ -700,8 +701,8 @@ test("a stored answer is readable for both subject shapes", async () => {
 
 test("with no store, the blob subject waits and the inline one is answered", async () => {
   forgetSandboxPreflight();
-  const dir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
+  const dir = await makeTempDir();
+  const spoolDir = await makeTempDir();
   const statements: Statement[] = [];
   // A queue with one subject of each kind, in that order: the blob first, so a
   // tick that stopped at the first unreadable row would answer nothing at all.

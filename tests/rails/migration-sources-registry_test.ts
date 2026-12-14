@@ -1,5 +1,5 @@
+import { readFile, readdir, stat } from "node:fs/promises";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
@@ -15,13 +15,13 @@ const SERVER_PACKAGE = JSON.parse(
 async function* sqlFiles(directory: string): AsyncGenerator<string> {
   let entries;
   try {
-    entries = await Array.fromAsync(Deno.readDir(directory));
+    entries = await readdir(directory, { withFileTypes: true });
   } catch {
     return;
   }
   for (const entry of entries) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (entry.name === "node_modules" || entry.name === ".git") continue;
       yield* sqlFiles(path);
     } else if (entry.name.endsWith(".sql")) {
@@ -102,8 +102,8 @@ test("every bakery migration directory is registered (rail B3)", async () => {
 test("every registered source points at a directory that exists", async () => {
   for (const source of BAKERY_MIGRATION_SOURCES) {
     const path = new URL(source.root).pathname;
-    const stat = await Deno.stat(path).catch(() => null);
-    assert(stat?.isDirectory === true, `${path} is registered but absent`);
+    const found = await stat(path).catch(() => null);
+    assert(found?.isDirectory() === true, `${path} is registered but absent`);
   }
 });
 
@@ -213,9 +213,13 @@ test("no provider package ships SQL or a migration", async () => {
 test("a provider package contains no data-changing statement", async () => {
   const statement = /\b(?:insert\s+into|update\s+\w+\s+set|delete\s+from)\b/i;
   for (
-    const entry of await Array.fromAsync(Deno.readDir(join(root, "packages")))
+    const entry of await readdir(join(root, "packages"), {
+      withFileTypes: true,
+    })
   ) {
-    if (!entry.isDirectory || !entry.name.startsWith("integration-")) continue;
+    if (!entry.isDirectory() || !entry.name.startsWith("integration-")) {
+      continue;
+    }
     for await (const file of filesUnder(join(root, "packages", entry.name))) {
       const text = await readFile(file, "utf8");
       assert(
@@ -229,13 +233,13 @@ test("a provider package contains no data-changing statement", async () => {
 async function* filesUnder(directory: string): AsyncGenerator<string> {
   let entries;
   try {
-    entries = await Array.fromAsync(Deno.readDir(directory));
+    entries = await readdir(directory, { withFileTypes: true });
   } catch {
     return;
   }
   for (const entry of entries) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (entry.name === "node_modules") continue;
       yield* filesUnder(path);
     } else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) {

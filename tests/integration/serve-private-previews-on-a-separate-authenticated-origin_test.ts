@@ -1,4 +1,10 @@
 import { test } from "node:test";
+import { createServer } from "node:net";
+import type { AddressInfo } from "node:net";
+import {
+  serve,
+  upgradeWebSocket,
+} from "../../apps/server/src/platform/http-serve.ts";
 import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { signSessionCookie } from "../helpers/auth.ts";
 import { serveApp } from "../helpers/serve-app.ts";
@@ -821,15 +827,13 @@ type Seen = {
 };
 
 /** A stand-in for the app a worker runs: a real server on a local port. */
-function startApp(
+async function startApp(
   respond: (request: Request, seen: Seen[]) => Response | Promise<Response>,
 ) {
   const seen: Seen[] = [];
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen() {},
-  }, async (request) => {
+  const server = await serve({ hostname: "127.0.0.1", port: 0 }, async (
+    request,
+  ) => {
     const url = new URL(request.url);
     seen.push({
       method: request.method,
@@ -840,7 +844,7 @@ function startApp(
     return await respond(request, seen);
   });
   return {
-    port: (server.addr as Deno.NetAddr).port,
+    port: server.port,
     seen,
     close: async () => {
       await closeTunnels();
@@ -911,7 +915,7 @@ async function registerAt(
 
 test("a grant posted to the preview's own origin opens a session that proxies to the registered app", () =>
   withWorkerFixture(async (fixture) => {
-    const app = startApp((request) => {
+    const app = await startApp((request) => {
       const url = new URL(request.url);
       return new Response(`app:${request.method}:${url.pathname}`, {
         headers: { "content-type": "text/plain" },
@@ -960,7 +964,7 @@ test("a grant posted to the preview's own origin opens a session that proxies to
 
 test("the session lasts the length that was asked for, separate from the grant", () =>
   withWorkerFixture(async (fixture) => {
-    const app = startApp(() => new Response("ok"));
+    const app = await startApp(() => new Response("ok"));
     try {
       const { preview } = await registerAt(fixture, "host-session", app.port);
       const opened = await openOrigin(fixture, preview.id, 120);
@@ -988,7 +992,7 @@ test("the session lasts the length that was asked for, separate from the grant",
 
 test("a grant is consumed once and an expired, foreign or mis-posted grant opens nothing", () =>
   withWorkerFixture(async (fixture) => {
-    const app = startApp(() => new Response("ok"));
+    const app = await startApp(() => new Response("ok"));
     try {
       const { preview } = await registerAt(fixture, "host-grant", app.port);
       const grantFor = async () =>
@@ -1105,7 +1109,7 @@ test("a grant is consumed once and an expired, foreign or mis-posted grant opens
 
 test("every refusal shows the same page, whatever the reason", () =>
   withWorkerFixture(async (fixture) => {
-    const app = startApp(() => new Response("secret app"));
+    const app = await startApp(() => new Response("secret app"));
     try {
       const { preview, assignment, job } = await registerAt(
         fixture,
@@ -1255,8 +1259,8 @@ test("every refusal shows the same page, whatever the reason", () =>
 
 test("nothing in a request chooses the upstream host, port or path off the origin", () =>
   withWorkerFixture(async (fixture) => {
-    const app = startApp(() => new Response("ok"));
-    const other = startApp(() => new Response("wrong app"));
+    const app = await startApp(() => new Response("ok"));
+    const other = await startApp(() => new Response("wrong app"));
     try {
       const { preview } = await registerAt(fixture, "host-ssrf", app.port);
       const opened = await openOrigin(fixture, preview.id);
@@ -1314,7 +1318,7 @@ test("nothing in a request chooses the upstream host, port or path off the origi
 
 test("a redirect is never followed and may only lead back into the same origin", () =>
   withWorkerFixture(async (fixture) => {
-    const app = startApp((request) => {
+    const app = await startApp((request) => {
       const path = new URL(request.url).pathname;
       const to = (location: string) =>
         new Response(null, { status: 302, headers: { location } });
@@ -1364,7 +1368,7 @@ test("a redirect is never followed and may only lead back into the same origin",
 
 test("an app's cookie stays on its own origin and cannot reach sibling previews", () =>
   withWorkerFixture(async (fixture) => {
-    const app = startApp((request) => {
+    const app = await startApp((request) => {
       if (new URL(request.url).pathname === "/login") {
         const headers = new Headers();
         headers.append("set-cookie", "mine=1; Path=/; HttpOnly");
@@ -1404,7 +1408,7 @@ test("an app's cookie stays on its own origin and cannot reach sibling previews"
 
 test("a silent app reads as not answering, never as the refusal and never with its address", () =>
   withWorkerFixture(async (fixture) => {
-    const app = startApp(() => new Response("ok"));
+    const app = await startApp(() => new Response("ok"));
     const { preview } = await registerAt(fixture, "host-silent", app.port);
     const opened = await openOrigin(fixture, preview.id);
     await app.close();
@@ -1420,7 +1424,7 @@ test("a silent app reads as not answering, never as the refusal and never with i
 
 test("a grantor who is no longer an active developer cannot keep using the preview", () =>
   withWorkerFixture(async (fixture) => {
-    const app = startApp(() => new Response("ok"));
+    const app = await startApp(() => new Response("ok"));
     const colleague = await addDeveloper(fixture);
     try {
       const { preview } = await registerAt(fixture, "host-member", app.port);
@@ -1463,7 +1467,7 @@ test("a grantor who is no longer an active developer cannot keep using the previ
 
 test("a revoked grant ends its session even if the session row was not touched", () =>
   withWorkerFixture(async (fixture) => {
-    const app = startApp(() => new Response("ok"));
+    const app = await startApp(() => new Response("ok"));
     try {
       const { preview } = await registerAt(
         fixture,
@@ -1492,7 +1496,7 @@ test("a revoked grant ends its session even if the session row was not touched",
 
 test("the grantor is re-authorized on every use: a demoted grantor cannot exchange a grant or keep a session", () =>
   withWorkerFixture(async (fixture) => {
-    const app = startApp(() => new Response("ok"));
+    const app = await startApp(() => new Response("ok"));
     const colleague = await addDeveloper(fixture);
     try {
       const { preview } = await registerAt(fixture, "host-reauth", app.port);
@@ -1639,10 +1643,13 @@ test("a registration and a person's stop tell the run's task, once each, and not
 // ---- WebSocket through the preview's own origin ----------------------------
 
 /** A free port, so the preview origin can name the port a real listener has. */
-function freePort(): number {
-  const probe = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-  const port = (probe.addr as Deno.NetAddr).port;
-  probe.close();
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) =>
+    probe.listen(0, "127.0.0.1", () => resolve())
+  );
+  const port = (probe.address() as AddressInfo).port;
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
   return port;
 }
 
@@ -1654,25 +1661,23 @@ type SocketApp = {
 };
 
 /** A stand-in app whose sockets echo, and say what they were asked with. */
-function startSocketApp(protocol?: string): SocketApp {
+async function startSocketApp(protocol?: string): Promise<SocketApp> {
   const seen: SocketApp["seen"] = [];
   const sockets: WebSocket[] = [];
-  const server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, (
-    request,
-  ) => {
+  const server = await serve({ hostname: "127.0.0.1", port: 0 }, (request) => {
     const url = new URL(request.url);
     // Read before the upgrade: the request is closed once it is answered.
     seen.push({
       path: `${url.pathname}${url.search}`,
       headers: new Headers(request.headers),
     });
-    const { socket, response } = Deno.upgradeWebSocket(request, { protocol });
+    const { socket, response } = upgradeWebSocket(request, { protocol });
     sockets.push(socket);
     socket.onmessage = (event) => socket.send(event.data);
     return response;
   });
   return {
-    port: (server.addr as Deno.NetAddr).port,
+    port: server.port,
     seen,
     sockets,
     close: async () => {
@@ -1717,14 +1722,14 @@ function closedWith(socket: WebSocket, ms: number): Promise<number | null> {
 }
 
 /** Runs a fixture whose preview origin is a real, listening port. */
-function withSocketFixture(
+async function withSocketFixture(
   run: (
     fixture: WorkerFixture,
     wsUrl: (path?: string) => string,
     origin: string,
   ) => Promise<void>,
 ) {
-  const port = freePort();
+  const port = await freePort();
   const previewOriginHere = `http://localhost:${port}`;
   return withWorkerFixture(async (fixture) => {
     const front = await serveApp(fixture.app, port);
@@ -1743,7 +1748,7 @@ function withSocketFixture(
 
 test("a socket opens on the preview's own origin, reaches the registered app and carries messages both ways", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
-    const app = startSocketApp("vite-hmr");
+    const app = await startSocketApp("vite-hmr");
     try {
       const { preview } = await registerAt(fixture, "sock-open", app.port);
       const opened = await openOrigin(fixture, preview.id);
@@ -1784,10 +1789,10 @@ test("a socket opens on the preview's own origin, reaches the registered app and
 test("an app that greets on open reaches the browser, in order", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
     const greetings = ["hello-1", "hello-2"];
-    const server = Deno.serve(
-      { hostname: "127.0.0.1", port: 0, onListen() {} },
+    const server = await serve(
+      { hostname: "127.0.0.1", port: 0 },
       (request) => {
-        const { socket, response } = Deno.upgradeWebSocket(request);
+        const { socket, response } = upgradeWebSocket(request);
         socket.onopen = () => {
           for (const frame of greetings) socket.send(frame);
         };
@@ -1799,7 +1804,7 @@ test("an app that greets on open reaches the browser, in order", () =>
       const { preview } = await registerAt(
         fixture,
         "sock-greet",
-        (server.addr as Deno.NetAddr).port,
+        server.port,
       );
       const opened = await openOrigin(fixture, preview.id);
       const socket = new WebSocket(
@@ -1832,7 +1837,7 @@ test("an app that greets on open reaches the browser, in order", () =>
 
 test("a socket is refused without the session, from another origin, or when it is not a plain upgrade", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
-    const app = startSocketApp();
+    const app = await startSocketApp();
     try {
       const { preview } = await registerAt(fixture, "sock-refuse", app.port);
       const opened = await openOrigin(fixture, preview.id);
@@ -1873,7 +1878,7 @@ test("a socket is refused without the session, from another origin, or when it i
 
 test("a silent app reads as not answering and opens no socket", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
-    const gone = startSocketApp();
+    const gone = await startSocketApp();
     const port = gone.port;
     await gone.close();
     const { preview } = await registerAt(fixture, "sock-silent", port);
@@ -1886,7 +1891,7 @@ test("a silent app reads as not answering and opens no socket", () =>
 
 test("a stopped preview closes its open sockets", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
-    const app = startSocketApp();
+    const app = await startSocketApp();
     try {
       const { preview } = await registerAt(fixture, "sock-stop", app.port);
       const opened = await openOrigin(fixture, preview.id);
@@ -1914,7 +1919,7 @@ test("a stopped preview closes its open sockets", () =>
 
 test("a grantor who loses the role ends their open sockets", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
-    const app = startSocketApp();
+    const app = await startSocketApp();
     const colleague = await addDeveloper(fixture);
     try {
       const { preview } = await registerAt(fixture, "sock-role", app.port);
@@ -1953,7 +1958,7 @@ test("a grantor who loses the role ends their open sockets", () =>
 
 test("one preview holds a bounded number of sockets", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
-    const app = startSocketApp();
+    const app = await startSocketApp();
     const open: WebSocket[] = [];
     try {
       const { preview } = await registerAt(fixture, "sock-cap", app.port);

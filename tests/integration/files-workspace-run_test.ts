@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import process from "node:process";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { projectWorkspaceFoldersBackfill } from "../../apps/server/src/modules/knowledge/migrations/data/0413_project_workspace_folders.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
@@ -299,7 +300,7 @@ test("a project made before folders were created with it can hold a workspace af
     await expectJson(await createFolder(), 404);
 
     const database = openDatabase(
-      readDatabaseConfig(Deno.env.toObject(), "owner").url,
+      readDatabaseConfig(process.env, "owner").url,
       1,
     );
     const connection = await database.reserve();
@@ -911,7 +912,7 @@ async function whileFileIsHeld<T>(
   meanwhile: () => Promise<void>,
 ): Promise<T> {
   const database = openPgDatabase(
-    readDatabaseConfig(Deno.env.toObject(), "owner").url,
+    readDatabaseConfig(process.env, "owner").url,
     1,
   );
   const held = Promise.withResolvers<void>();
@@ -986,7 +987,7 @@ test("purging a folder while a capture is open leaves no snapshot rows for its f
     await putFile(fixture, `${folder}/sub/inner.txt`, "one");
     await putFile(fixture, `${folder}/keep.txt`, "keep");
     const database = openPgDatabase(
-      readDatabaseConfig(Deno.env.toObject(), "owner").url,
+      readDatabaseConfig(process.env, "owner").url,
       1,
     );
     const taken = Promise.withResolvers<void>();
@@ -1079,7 +1080,7 @@ test("a file that arrives during a capture and is purged once the pins are writt
       [run.id, key.stepKey],
     );
     const database = openPgDatabase(
-      readDatabaseConfig(Deno.env.toObject(), "owner").url,
+      readDatabaseConfig(process.env, "owner").url,
       1,
     );
     const purges: number[] = [];
@@ -1395,7 +1396,7 @@ test("two workers claiming at once cannot both take a folder (#450)", () =>
     const one = await registeredWorker(fixture, { name: "one", slots: 1 });
     const two = await registeredWorker(fixture, { name: "two", slots: 1 });
     const database = openPgDatabase(
-      readDatabaseConfig(Deno.env.toObject(), "owner").url,
+      readDatabaseConfig(process.env, "owner").url,
       1,
     );
     const held = Promise.withResolvers<void>();

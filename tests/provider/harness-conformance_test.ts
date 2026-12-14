@@ -1,4 +1,5 @@
 import { test as nodeTest } from "node:test";
+import { permissionState } from "../../scripts/node-test/lane-grants.mjs";
 import { stat, writeFile, readFile, rm } from "node:fs/promises";
 import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import { join } from "node:path";
@@ -461,19 +462,11 @@ const usageTruth: Scenario = async (adapter) => {
 
 const MISSING_KILL_HELPER = "/nonexistent/bakery-kill";
 
-/**
- * Scenario 8: when the group cannot be signaled (helper missing, and the
- * lane grants no broad run permission for Deno.kill) the adapter must say so:
- * an abort is unknown-termination, a timeout is a non-retryable teardown
- * fault. Needs the restricted lane grants, so it skips under a broad grant.
- */
 const unconfirmedTeardown: Scenario = async (adapter) => {
-  const broad = Deno.permissions.querySync({ name: "run" }).state ===
-    "granted";
+  const broad = permissionState({ name: "run" }) === "granted";
   if (broad) {
-    // Real-CLI opt-in grants all run access, so Deno.kill always works.
     console.warn(
-      `[${adapter.name}] skipped: broad --allow-run makes Deno.kill succeed`,
+      `[${adapter.name}] skipped: broad --allow-run makes process.kill succeed`,
     );
     return { unconfirmed: true };
   }

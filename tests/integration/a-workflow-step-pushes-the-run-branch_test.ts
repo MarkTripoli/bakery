@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   enabledConnection,
@@ -35,7 +37,7 @@ type Remote = {
 };
 
 async function openRemote(): Promise<Remote> {
-  const root = await Deno.makeTempDir({ prefix: "push-run-branch-it-" });
+  const root = await makeTempDir({ prefix: "push-run-branch-it-" });
   const remote = `${root}/remote.git`;
   const work = `${root}/work`;
   await gitText(root, ["init", "-q", "--bare", "-b", "main", remote]);
@@ -43,12 +45,12 @@ async function openRemote(): Promise<Remote> {
   await gitText(root, ["init", "-q", "-b", "main", work]);
   await gitText(work, ["config", "user.email", "run@bakery.local"]);
   await gitText(work, ["config", "user.name", "Run"]);
-  await Deno.writeTextFile(`${work}/base.txt`, "base");
+  await writeFile(`${work}/base.txt`, "base");
   await gitText(work, ["add", "-A"]);
   await gitText(work, ["commit", "-q", "-m", "base"]);
   const baseSha = await gitText(work, ["rev-parse", "HEAD"]);
   await gitText(work, ["push", "-q", remote, "main"]);
-  await Deno.writeTextFile(`${work}/change.txt`, "change");
+  await writeFile(`${work}/change.txt`, "change");
   await gitText(work, ["add", "-A"]);
   await gitText(work, ["commit", "-q", "-m", "change"]);
   const headSha = await gitText(work, ["rev-parse", "HEAD"]);
@@ -63,10 +65,10 @@ async function openRemote(): Promise<Remote> {
       "refs/bakery/candidate",
       `^${base}`,
     ]);
-    return await Deno.readFile(file);
+    return new Uint8Array(await readFile(file));
   };
   const bundle = await bundleSince(baseSha, headSha);
-  await Deno.writeTextFile(`${work}/change.txt`, "repaired");
+  await writeFile(`${work}/change.txt`, "repaired");
   await gitText(work, ["commit", "-q", "-a", "-m", "repair"]);
   const repairedSha = await gitText(work, ["rev-parse", "HEAD"]);
   const repairBundle = await bundleSince(headSha, repairedSha);
@@ -300,6 +302,6 @@ test("a delivery.push_run_branch step pushes the run's bundle as a branch, and t
     }
     await served.close();
     await fixture.finish();
-    await Deno.remove(remote.root, { recursive: true });
+    await rm(remote.root, { recursive: true });
   }
 });

@@ -1,3 +1,5 @@
+import { makeTempFile } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   assert,
@@ -50,8 +52,8 @@ type Harness = {
 async function withSandboxHarness(
   work: (harness: Harness) => Promise<void>,
 ): Promise<void> {
-  const keyFile = await Deno.makeTempFile({ prefix: "bakery-sandbox-key-" });
-  await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
+  const keyFile = await makeTempFile({ prefix: "bakery-sandbox-key-" });
+  await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
   let health: LocalFakeProviderHealth = "ok";
   let destroyFailures = 0;
   const port = createLocalFakeExecutionEnvironmentPort({
@@ -145,7 +147,7 @@ async function withSandboxHarness(
     });
   } finally {
     await port.close();
-    await Deno.remove(keyFile);
+    await rm(keyFile);
   }
 }
 

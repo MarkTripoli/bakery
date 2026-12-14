@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import process from "node:process";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { openInstallationFixture } from "../helpers/installation-settings.ts";
 import {
@@ -28,7 +29,7 @@ async function seedAudit(
 test("purge_audit_events deletes only expired, unreferenced rows of one organization within max_rows", async () => {
   const f = await openInstallationFixture();
   const admin = openPgDatabase(
-    readTestDatabaseConfig(Deno.env.toObject(), { requireAdmin: true })
+    readTestDatabaseConfig(process.env, { requireAdmin: true })
       .adminDatabaseUrl,
   );
   const evidenceId = crypto.randomUUID();

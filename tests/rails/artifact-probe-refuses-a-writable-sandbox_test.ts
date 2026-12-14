@@ -1,3 +1,4 @@
+import { makeTempDirSync } from "../helpers/temp.ts";
 /**
  * The filesystem preflight (#437 slice 2, PM's decision 03:51Z).
  *
@@ -26,7 +27,7 @@ import {
   writeStub,
 } from "../helpers/probe-stub-launcher.ts";
 
-const dir = Deno.makeTempDirSync({ prefix: "bakery-fs-preflight-" });
+const dir = makeTempDirSync({ prefix: "bakery-fs-preflight-" });
 const input = { path: `${dir}/blob.bin`, sizeBytes: 16 };
 
 function fresh(): void {

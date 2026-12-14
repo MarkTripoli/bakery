@@ -1,5 +1,5 @@
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
 import { assertEquals } from "../helpers/assert.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -14,8 +14,8 @@ const root = new URL("../../", import.meta.url);
 async function registeredRoutes(): Promise<Set<string>> {
   const routes = new Set<string>();
   const modules = new URL("apps/server/src/modules/", root);
-  for await (const entry of Deno.readDir(modules)) {
-    if (!entry.isDirectory) continue;
+  for (const entry of await readdir(modules, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
     const file = new URL(`${entry.name}/routes.ts`, modules);
     let text: string;
     try {

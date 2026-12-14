@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import process from "node:process";
 import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { executeTaskBrief } from "../../apps/worker/src/task-brief.ts";
@@ -252,9 +253,9 @@ for (const fault of ["none", "storage-full", "backup-hold"] as Fault[]) {
       };
       try {
         if (fault === "storage-full") {
-          Deno.env.set("BAKERY_ARTIFACT_DATA_DIRECTORY", "/tmp");
-          Deno.env.set("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT", "0.0001");
-          Deno.env.set("BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT", "0.0002");
+          process.env["BAKERY_ARTIFACT_DATA_DIRECTORY"] = "/tmp";
+          process.env["BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT"] = "0.0001";
+          process.env["BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT"] = "0.0002";
         }
         if (fault === "backup-hold") await holdInstallation(fixture.pgDatabase);
         const first = await attempt();
@@ -268,9 +269,9 @@ for (const fault of ["none", "storage-full", "backup-hold"] as Fault[]) {
           assertEquals(during.documents, []);
         }
       } finally {
-        Deno.env.delete("BAKERY_ARTIFACT_DATA_DIRECTORY");
-        Deno.env.delete("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT");
-        Deno.env.delete("BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT");
+        delete process.env["BAKERY_ARTIFACT_DATA_DIRECTORY"];
+        delete process.env["BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT"];
+        delete process.env["BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT"];
         await clearInstallationMaintenance(fixture.pgDatabase);
       }
       if (fault !== "none") assertEquals(await attempt(), "returned");

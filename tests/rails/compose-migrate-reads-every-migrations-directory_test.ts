@@ -1,5 +1,5 @@
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
 import { assert } from "../helpers/assert.ts";
 
 // Every entry point that runs `apps/server/src/tasks.ts migrate` (or boots the
@@ -38,8 +38,8 @@ const ENTRY_POINTS = [
 /** Every directory under apps/server/src that holds a `migrations` child. */
 async function migrationRoots(dir: URL, prefix = ""): Promise<string[]> {
   const roots: string[] = [];
-  for await (const entry of Deno.readDir(dir)) {
-    if (!entry.isDirectory) continue;
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
     const child = new URL(`${entry.name}/`, dir);
     const relative = `${prefix}${entry.name}`;
     if (entry.name === "migrations") {

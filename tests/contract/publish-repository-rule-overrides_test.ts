@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
@@ -201,11 +202,12 @@ test("effective output is typed with all five rule keys and provenance", async (
 
 test("generated JSON schema types every effective rule key with descriptions", async () => {
   const generated = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../packages/contracts/generated/contracts.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   ) as { schemas: Record<string, Record<string, unknown>> };
   const schema = generated.schemas.RepositoryEffectiveRules as {

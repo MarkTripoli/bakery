@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { chmod, rm } from "node:fs/promises";
 import { test as nodeTest } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -54,8 +56,8 @@ type JobProjection = Readonly<{
 nodeTest(
   "authenticated run admission freezes agent pins and job admission projects only frozen context",
   async (test) => {
-    const root = await Deno.makeTempDir({ prefix: "bakery-pin-producer-" });
-    await Deno.chmod(root, 0o700);
+    const root = await makeTempDir({ prefix: "bakery-pin-producer-" });
+    await chmod(root, 0o700);
     const context = await openPublicationTestContext({ root });
     const { fixture, organizationId, principalId } = context;
     const database = fixture.pgDatabase;
@@ -1130,7 +1132,7 @@ nodeTest(
         ).catch(() => undefined);
       }
       await context.close(true);
-      await Deno.remove(root, { recursive: true }).catch(() => undefined);
+      await rm(root, { recursive: true }).catch(() => undefined);
     }
   },
 );
