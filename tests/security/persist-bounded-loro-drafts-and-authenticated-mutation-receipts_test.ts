@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { LoroDoc } from "loro-crdt";
+import { spawn } from "node:child_process";
+import { Readable } from "node:stream";
 import {
   createDraftIsolation,
   type DraftIsolation,
@@ -259,9 +261,10 @@ type DirectNamespacePrerequisiteDiagnostic = {
   policyBoundary: NamespacePolicyBoundaryObservation;
 };
 
+type ProbeStatus = { success: boolean; code: number; signal: string | null };
 type BoundedProbeOutput = { output: Uint8Array; overflow: boolean };
 type BoundedProbeResult = {
-  status: Deno.CommandStatus;
+  status: ProbeStatus;
   stdout: BoundedProbeOutput;
   stderr: BoundedProbeOutput;
   timedOut: boolean;
@@ -297,38 +300,36 @@ async function runBoundedProbe(
   executable: string,
   args: readonly string[],
 ): Promise<BoundedProbeExecution> {
-  let child: Deno.ChildProcess;
-  try {
-    child = new Deno.Command(executable, {
-      args: [...args],
-      clearEnv: true,
-      env: { LC_ALL: "C" },
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
-  } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return { status: "missing" };
-    if (
-      error instanceof Deno.errors.PermissionDenied ||
-      error instanceof Deno.errors.NotCapable
-    ) return { status: "permission-denied" };
-    return { status: "failed" };
+  const child = spawn(executable, [...args], {
+    env: { LC_ALL: "C" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const spawnFailure = await new Promise<string | undefined>((resolve) => {
+    child.once("spawn", () => resolve(undefined));
+    child.once("error", (error: NodeJS.ErrnoException) => resolve(error.code));
+  });
+  if (spawnFailure === "ENOENT") return { status: "missing" };
+  if (spawnFailure === "EACCES" || spawnFailure === "EPERM") {
+    return { status: "permission-denied" };
   }
+  if (spawnFailure !== undefined) return { status: "failed" };
+  const exited = new Promise<ProbeStatus>((resolve) =>
+    child.once(
+      "close",
+      (code, signal) =>
+        resolve({ success: code === 0, code: code ?? 1, signal }),
+    )
+  );
   let timedOut = false;
   const timeout = setTimeout(() => {
     timedOut = true;
-    try {
-      child.kill("SIGKILL");
-    } catch {
-      // Probe already exited.
-    }
+    child.kill("SIGKILL");
   }, DIRECT_NAMESPACE_PROBE_TIMEOUT_MS);
   try {
     const [stdout, stderr, status] = await Promise.all([
-      readBoundedProbeOutput(child.stdout.getReader()),
-      readBoundedProbeOutput(child.stderr.getReader()),
-      child.status,
+      readBoundedProbeOutput(Readable.toWeb(child.stdout).getReader()),
+      readBoundedProbeOutput(Readable.toWeb(child.stderr).getReader()),
+      exited,
     ]);
     return {
       status: "started",

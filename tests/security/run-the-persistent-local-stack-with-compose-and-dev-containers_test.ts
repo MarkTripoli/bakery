@@ -4,6 +4,8 @@ import {
   createDispatchLaunch,
   dispatchEnvironment,
 } from "../../apps/server/scripts/run-dispatch.ts";
+import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
 
 type ComposeService = {
   image?: string;
@@ -88,14 +90,14 @@ const readCompose = async (
   extraFiles: string[] = [],
 ): Promise<Record<string, unknown>> => {
   const environment: Record<string, string> = {
-    ...Deno.env.toObject(),
+    ...process.env as Record<string, string>,
     BETTER_AUTH_SECRET: "bakery-compose-security-test-secret",
   };
   for (const [name, value] of Object.entries(overrides)) {
     if (value === undefined) delete environment[name];
     else environment[name] = value;
   }
-  const result = await new Deno.Command("docker", {
+  const result = await commandOutput("docker", {
     args: [
       "compose",
       "--profile",
@@ -107,11 +109,10 @@ const readCompose = async (
       "--format",
       "json",
     ],
-    cwd: Deno.cwd(),
+    cwd: process.cwd(),
     env: environment,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+    clearEnv: true,
+  });
   if (!result.success) {
     throw new Error(
       "Docker/Compose is unavailable; security validation fails closed: " +
