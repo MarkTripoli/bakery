@@ -88,6 +88,30 @@ test("the files are written readable by the job user, and removing them leaves n
     assertEquals([...readdirSync(parent, { withFileTypes: true })].length, 0);
   }));
 
+test("nested directories and files stay readable under a strict umask", () =>
+  inTemp(async (parent) => {
+    const previous = process.umask(0o077);
+    try {
+      const code = await materializePluginCode({
+        entry: "jobs/deep/nested/run.js",
+        files: [{
+          path: "jobs/deep/nested/run.js",
+          contentBase64: b64("run()"),
+        }],
+      }, parent);
+      for (const dir of ["", "/jobs", "/jobs/deep", "/jobs/deep/nested"]) {
+        assertEquals((await stat(code.dir + dir)).mode! & 0o777, 0o755, dir);
+      }
+      assertEquals(
+        (await stat(`${code.dir}/jobs/deep/nested/run.js`)).mode! & 0o777,
+        0o644,
+      );
+      await code.remove();
+    } finally {
+      process.umask(previous);
+    }
+  }));
+
 test("a hostile or malformed response writes nothing at all", () =>
   inTemp(async (parent) => {
     const ok = { path: "main.js", contentBase64: b64("x") };
