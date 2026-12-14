@@ -39,10 +39,12 @@ export function Participants({ people }: ParticipantsProps) {
           >
             <Avatar
               size="sm"
+              role="img"
+              aria-label={person.name}
               data-you={person.you ? "true" : undefined}
               className="ring-2 ring-background"
             >
-              <AvatarFallback aria-hidden="true">
+              <AvatarFallback aria-hidden="true" className="text-foreground">
                 {initials(person.name)}
               </AvatarFallback>
             </Avatar>

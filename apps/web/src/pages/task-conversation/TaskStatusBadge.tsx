@@ -10,7 +10,7 @@ const TONE: Readonly<Record<TaskStatusTone, string>> = {
   done:
     "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300",
   failed: "bg-destructive/10 text-destructive dark:bg-destructive/20",
-  quiet: "bg-muted text-muted-foreground",
+  quiet: "bg-muted text-foreground/75",
 };
 
 const DOT: Readonly<Record<TaskStatusTone, string>> = {

@@ -20,7 +20,6 @@ import {
   ListChecksIcon,
   LoaderCircleIcon,
 } from "lucide-react";
-import * as UI from "@bakery/ui";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -50,7 +49,7 @@ import { useLiveEvents } from "../../api/use-live-events.ts";
 import { useConnectivity } from "../../app/connectivity.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import { WORK_HOME } from "../../shell/breadcrumb-paths.ts";
-import { ShellFlushMain, ShellSlot } from "../../shell/shell-slots.tsx";
+import { ShellFlushMain } from "../../shell/shell-slots.tsx";
 import { NowLineOutlet, NowLineProvider } from "../now-line-slot.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useSession } from "../../app/session-context.tsx";
@@ -672,6 +671,11 @@ export function TaskConversation(
       status: statusText,
     })
     : statusText;
+  const statusBadge = (
+    <TaskStatusBadge tone={taskStatusTone(statusWord)} word={statusWord}>
+      {statusLabel}
+    </TaskStatusBadge>
+  );
   const [coordinationFor, setCoordinationFor] = useState<string | null>(null);
   const coordinationOpen = coordinationFor === task.id;
   const setCoordinationOpen = (open: boolean) =>
@@ -1009,27 +1013,11 @@ export function TaskConversation(
     >
       <NowLineProvider>
         <OpenArtifactInPanel.Provider value={openArtifact}>
-          <ShellFlushMain inset="page" phoneHeader="page" />
-          {!phone && (
-            <ShellSlot name="breadcrumbs">
-              <UI.Breadcrumbs
-                items={[
-                  {
-                    href: WORK_HOME,
-                    label: (
-                      <>
-                        {t("shell.navigation.work")}
-                        <UI.VisuallyHidden>
-                          {t("tasks.live.back")}
-                        </UI.VisuallyHidden>
-                      </>
-                    ),
-                  },
-                  ...(task.title ? [{ label: task.title }] : []),
-                ]}
-              />
-            </ShellSlot>
-          )}
+          <ShellFlushMain
+            inset="page"
+            phoneHeader="page"
+            desktopHeader="page"
+          />
           {desktop ? null : toolPanel}
           {coordinationLink && (
             <Sheet open={coordinationOpen} onOpenChange={setCoordinationOpen}>
@@ -1071,15 +1059,24 @@ export function TaskConversation(
                 </Button>
               )
               : undefined}
+            home={phone
+              ? undefined
+              : (
+                <Link to={WORK_HOME} activeOptions={{ exact: true }}>
+                  {t("shell.navigation.work")}
+                  <span className="sr-only">{t("tasks.live.back")}</span>
+                </Link>
+              )}
+            trailLabel={t("shell.navigation.breadcrumb")}
             title={task.title}
-            status={
-              <TaskStatusBadge
-                tone={taskStatusTone(statusWord)}
-                word={statusWord}
-              >
-                {statusLabel}
-              </TaskStatusBadge>
-            }
+            status={phone
+              ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {statusBadge}
+                  <Participants people={people} />
+                </div>
+              )
+              : statusBadge}
             trailing={
               <>
                 {phone ? null : <Participants people={people} />}
@@ -1118,7 +1115,6 @@ export function TaskConversation(
                     </p>
                   )
                   : null}
-                {phone ? <Participants people={people} /> : null}
                 <TaskFromIssue taskId={task.id} />
                 {task.currentRunId !== null && (
                   <StartedByAgent
@@ -1290,7 +1286,7 @@ export function TaskConversation(
                 data-state={planShownOpen ? "open" : "closed"}
                 open={planShownOpen}
                 onToggle={(event) => setPlanToggle(event.currentTarget.open)}
-                className="group/plan rounded-xl border bg-card text-card-foreground"
+                className="group/plan rounded-xl border bg-background text-foreground"
               >
                 <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium outline-none select-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
                   <ListChecksIcon

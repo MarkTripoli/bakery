@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
 import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
@@ -18,6 +25,8 @@ export type TaskFrameProps = Readonly<{
   phone: boolean;
   busy: boolean;
   leading?: ReactNode;
+  home?: ReactNode;
+  trailLabel: string;
   title: ReactNode;
   status: ReactNode;
   trailing: ReactNode;
@@ -34,6 +43,7 @@ export function TaskFrame(
     children,
     composer,
     context,
+    home,
     label,
     leading,
     notices,
@@ -41,9 +51,20 @@ export function TaskFrame(
     phone,
     status,
     title,
+    trailLabel,
     trailing,
   }: TaskFrameProps,
 ) {
+  const heading = (
+    <h1
+      className={cn(
+        "min-w-0 text-[15px] leading-6 font-semibold tracking-tight text-foreground",
+        phone ? "break-words" : "truncate",
+      )}
+    >
+      {title}
+    </h1>
+  );
   const conversation = (
     <article
       role="region"
@@ -53,12 +74,36 @@ export function TaskFrame(
       data-slot="task-frame"
       className="flex h-full min-h-0 w-full min-w-0 flex-col bg-background font-sans text-foreground"
     >
-      <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-3 md:px-6">
+      <header
+        className={cn(
+          "flex min-h-14 shrink-0 gap-2 border-b px-3 md:px-6",
+          phone ? "items-start py-1.5" : "items-center",
+        )}
+      >
         {leading}
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <h1 className="min-w-0 truncate text-[15px] leading-6 font-semibold tracking-tight">
-            {title}
-          </h1>
+        <div
+          className={cn(
+            "flex min-w-0 flex-1",
+            phone
+              ? "flex-col items-start gap-1 py-1.5"
+              : "items-center gap-2.5",
+          )}
+        >
+          {home
+            ? (
+              <Breadcrumb aria-label={trailLabel} className="min-w-0">
+                <BreadcrumbList className="flex-nowrap text-[15px]">
+                  <BreadcrumbItem className="shrink-0">
+                    <BreadcrumbLink asChild>{home}</BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem aria-current="page" className="min-w-0">
+                    {heading}
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
+            )
+            : heading}
           {status}
         </div>
         <div className="flex shrink-0 items-center gap-1">{trailing}</div>
@@ -86,7 +131,7 @@ export function TaskFrame(
       data-slot="task-page"
       className={cn(
         "flex w-full min-w-0",
-        phone ? "h-dvh" : "h-[calc(100dvh_-_var(--layout-header))]",
+        phone ? "h-dvh" : "h-full",
       )}
     >
       {panel

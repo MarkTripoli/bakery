@@ -63,13 +63,27 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
         <TabsList
           variant="line"
           aria-label={t("tasks.tools.heading")}
-          className="no-scrollbar min-w-0 justify-start overflow-x-auto"
+          className={desktop
+            ? "no-scrollbar min-w-0 justify-start overflow-x-auto"
+            : "grid h-auto min-w-0 flex-1 grid-cols-5"}
         >
-          {TASK_TOOLS.map((id) => (
-            <TabsTrigger key={id} value={id} className="flex-none">
-              {t(`tasks.tools.${id}.label`)}
-            </TabsTrigger>
-          ))}
+          {TASK_TOOLS.map((id) => {
+            const Icon = TOOL_ICON[id];
+            return (
+              <TabsTrigger
+                key={id}
+                value={id}
+                className={desktop
+                  ? "flex-none"
+                  : "h-auto min-w-0 flex-col gap-1 px-0.5 py-1.5 text-xs"}
+              >
+                {desktop ? null : <Icon aria-hidden="true" />}
+                <span className="max-w-full truncate">
+                  {t(`tasks.tools.${id}.label`)}
+                </span>
+              </TabsTrigger>
+            );
+          })}
         </TabsList>
         <Button
           variant="ghost"
@@ -86,7 +100,7 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
         <TabsContent
           key={id}
           value={id}
-          className="min-h-0 flex-1 overflow-y-auto p-4"
+          className="min-h-0 flex-1 flex-col overflow-y-auto p-4 data-[state=active]:flex"
         >
           {content(id)}
         </TabsContent>

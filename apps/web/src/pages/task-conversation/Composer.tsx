@@ -139,7 +139,7 @@ export function Composer(
             </div>
           )
           : null}
-        <div className="flex items-center gap-2 px-2 pb-2">
+        <div className="flex flex-wrap items-center gap-2 px-2 pt-1 pb-2">
           <ToggleGroup
             type="single"
             size="sm"

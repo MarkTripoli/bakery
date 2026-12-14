@@ -158,7 +158,8 @@ export function usePlanRevision(
     });
   if (revision === null) return { body: null, footer: null };
   const partsBody = (
-    <UI.PaneSection
+    <UI.Stack
+      gap="comfortable"
       data-ui-region="plan-revision"
       data-approval-id={approvalId}
       data-revision={revision}
@@ -292,7 +293,7 @@ export function usePlanRevision(
           })}
         </UI.Text>
       </UI.AlertDialog>
-    </UI.PaneSection>
+    </UI.Stack>
   );
   // An unknown outcome whose approval is no longer open to this person has
   // nothing to retry; refreshing reads the recorded outcome.

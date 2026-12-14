@@ -35,6 +35,8 @@ type ShellSlotsValue = {
   /** `page` when the mounted page draws its own phone header, not the shell. */
   phoneHeader: "shell" | "page";
   setPhoneHeader: (owner: "shell" | "page") => void;
+  desktopHeader: "shell" | "page";
+  setDesktopHeader: (owner: "shell" | "page") => void;
   activeNavigation: string | null;
   setActiveNavigation: (id: string | null) => void;
 };
@@ -59,6 +61,9 @@ export function ShellSlotsProvider({ children }: { children: ReactNode }) {
     "padded",
   );
   const [phoneHeader, setPhoneHeader] = useState<"shell" | "page">("shell");
+  const [desktopHeader, setDesktopHeader] = useState<"shell" | "page">(
+    "shell",
+  );
   const [activeNavigation, setActiveNavigation] = useState<string | null>(
     null,
   );
@@ -104,6 +109,8 @@ export function ShellSlotsProvider({ children }: { children: ReactNode }) {
     setMainInset,
     phoneHeader,
     setPhoneHeader,
+    desktopHeader,
+    setDesktopHeader,
     activeNavigation,
     setActiveNavigation,
   }), [
@@ -114,6 +121,7 @@ export function ShellSlotsProvider({ children }: { children: ReactNode }) {
     inspectorSize,
     mainInset,
     phoneHeader,
+    desktopHeader,
     activeNavigation,
   ]);
   return (
@@ -161,14 +169,21 @@ export function ShellSlot(
  * compact bar), so the shell drops its top bar on phones.
  */
 export function ShellFlushMain(
-  { inset = "flush", phoneHeader = "shell" }: {
+  { desktopHeader = "shell", inset = "flush", phoneHeader = "shell" }: {
     inset?: "flush" | "page" | "pageWide";
     phoneHeader?: "shell" | "page";
+    desktopHeader?: "shell" | "page";
   },
 ) {
   const slots = useContext(ShellSlotsContext);
   const setMainInset = slots?.setMainInset;
   const setPhoneHeader = slots?.setPhoneHeader;
+  const setDesktopHeader = slots?.setDesktopHeader;
+  useLayoutEffect(() => {
+    if (!setDesktopHeader) return;
+    setDesktopHeader(desktopHeader);
+    return () => setDesktopHeader("shell");
+  }, [desktopHeader, setDesktopHeader]);
   useLayoutEffect(() => {
     if (!setMainInset) return;
     setMainInset(inset);

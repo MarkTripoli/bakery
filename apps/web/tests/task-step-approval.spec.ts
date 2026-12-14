@@ -1588,7 +1588,9 @@ test("a lost save that landed moves focus to the saved line and announces it (#4
   saves.target = savedTarget;
   saves.reread();
   const line = page.locator('[data-ui-region="target-outcome"]');
-  await expect(line).toHaveText("Saved as version 4 of report.md.");
+  await expect(line).toHaveText(
+    "Saved as version 4 of report.md. (opens in a new tab)",
+  );
   await expect(line).toBeFocused();
   await expect(line).toHaveAttribute("role", "status");
   await expect(line).toHaveAttribute("aria-live", "polite");
@@ -1624,7 +1626,9 @@ test("a lost save found while the person types leaves focus in the message box (
   await keepsTyping(page, async () => {
     saves.target = savedTarget;
     saves.reread();
-    await expect(line).toHaveText("Saved as version 4 of report.md.");
+    await expect(line).toHaveText(
+      "Saved as version 4 of report.md. (opens in a new tab)",
+    );
   });
   await expect(line).toHaveAttribute("aria-live", "polite");
 });

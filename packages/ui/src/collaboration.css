@@ -190,7 +190,8 @@
 
 /* Task surfaces keep full touch targets for every input and action, including
    fine-pointer desktop use. Descendant shared controls consume this token. */
-.ui-task-detail {
+.ui-task-detail,
+[data-slot="task-page"] {
   --target-min: var(--target-coarse);
 }
 

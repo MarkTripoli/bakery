@@ -3075,8 +3075,14 @@ async function surfaces(page: Page) {
         border: style.borderTopColor,
       };
     };
-    const luminance = (rgb: string) => {
-      const [r, g, b] = (rgb.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    const luminance = (color: string) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 1;
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
       return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
     };
     const shell = read("body");
@@ -4154,6 +4160,103 @@ test("still: the task page at the window top and the very bottom", async ({ page
     }
   }
 });
+
+async function shootWindow(page: Page, name: string, device: string) {
+  const directory = process.env.BAKERY_STILLS_DIR ?? "";
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(400);
+    await page.screenshot({
+      path: `${directory}/${name}-${device}-${scheme}.png`,
+    });
+  }
+}
+
+async function quietRun(page: Page) {
+  await page.route("**/v1/tasks?*", (route) =>
+    route.fulfill({
+      json: page_([
+        { ...baseTask, status: "active", currentRunId: runId },
+        ...[
+          ["91", "Fix the flaky checkout test", "completed"],
+          ["92", "Write the release notes for 1.0", "waiting_input"],
+          ["93", "Upgrade the worker image", "failed"],
+        ].map(([suffix, title, status]) => ({
+          ...baseTask,
+          id: `00000000-0000-4000-8000-0000000009${suffix}`,
+          title,
+          status,
+          currentRunId: null,
+        })),
+      ]),
+    }));
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  for (
+    const empty of [
+      "**/v1/pull-requests?*",
+      "**/v1/merge-attempts?*",
+      `**/v1/runs/${runId}/checks*`,
+      `**/v1/runs/${runId}/reviews*`,
+      `**/v1/runs/${runId}/delivery-decisions*`,
+      `**/v1/runs/${runId}/route-continuations`,
+    ]
+  ) await page.route(empty, (route) => route.fulfill({ json: page_([]) }));
+}
+
+test(
+  "still: the task page while its run works, with tools and the menu",
+  async ({ page }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const phone = testInfo.project.name === "mobile";
+    const device = phone ? "phone" : "desktop";
+    await page.setViewportSize(
+      phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await openRun(page, "running", { revisions: world().revisions });
+    await quietRun(page);
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: "Message this task" }))
+      .toBeVisible();
+    await page.waitForTimeout(800);
+    await shootWindow(page, "rework-running", device);
+    await page.getByRole("button", {
+      name: phone ? "Tools" : "Changes",
+      exact: true,
+    }).click();
+    await expect(page.locator('[data-ui-region="tool-panel"]')).toBeVisible();
+    if (phone) await page.getByRole("tab", { name: "Changes" }).click();
+    await page.waitForTimeout(600);
+    await shootWindow(page, "rework-tools", device);
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-ui-region="tool-panel"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "More task actions" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await shootWindow(page, "rework-menu", device);
+  },
+);
+
+test(
+  "still: the task page when it needs an answer",
+  async ({ page }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const phone = testInfo.project.name === "mobile";
+    await page.setViewportSize(
+      phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await open(page);
+    await expect(page.getByRole("textbox", { name: "Message this task" }))
+      .toBeVisible();
+    await page.waitForTimeout(800);
+    await shootWindow(page, "rework-needs-you", phone ? "phone" : "desktop");
+  },
+);
 
 test("still: a blocked run that waits on one task", async ({ page }) => {
   await openRun(page, "blocked", {}, [], {
@@ -5246,21 +5349,11 @@ test("a person the writer may not give access to can be chosen: the block names 
     "Ask Dana Lee or Omar Haddad, or remove the mention to send.",
   );
   await expect(reason).toBeVisible();
-  // The reason is a line of its own: the footnote text after it starts below it.
-  const below = await reason.evaluate((element) => {
-    let node: Node | null = element.nextSibling;
-    while (
-      node !== null &&
-      !(node.nodeType === Node.TEXT_NODE &&
-        (node.textContent ?? "").trim() !== "")
-    ) node = node.nextSibling;
-    if (node === null) throw new Error("no footnote text after the reason");
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    return range.getClientRects()[0].top -
-      element.getBoundingClientRect().bottom;
-  });
-  expect(below).toBeGreaterThanOrEqual(-1);
+  const sendBox = await send.boundingBox();
+  const reasonBox = await reason.boundingBox();
+  expect(reasonBox!.y).toBeGreaterThanOrEqual(
+    sendBox!.y + sendBox!.height - 1,
+  );
   await page.mouse.move(700, 100);
   await still(page, "mentions-cannot-share");
   await page.getByRole("button", { name: "Ask Dana Lee" }).click();
@@ -5467,7 +5560,7 @@ test("when the server fails while giving access, nothing is lost and the button 
   ).toBeVisible();
   await expect(box).toHaveValue("Hi @Sam Patel ");
   if ((page.viewportSize()?.width ?? 1440) >= 744) {
-    const modes = await page.getByRole("group", { name: "Message intent" })
+    const modes = await page.getByRole("radiogroup", { name: "Message intent" })
       .boundingBox();
     const retry = await page.getByRole("button", {
       name: "Try again: give access and send",
