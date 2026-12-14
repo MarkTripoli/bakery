@@ -2,6 +2,8 @@
  * Real Inngest proof: the outbox dispatcher delivers conversation.turn_changed
  * to a running server whose test-only scripted coordinator executes each turn.
  */
+import { runCommand } from "../../scripts/ci/run-command.ts";
+import { processEnvironment } from "../helpers/process-environment.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
@@ -29,17 +31,13 @@ async function docker(
   args: string[],
   env: Record<string, string>,
 ): Promise<Result> {
-  const result = await new Deno.Command("docker", {
-    args,
-    cwd: Deno.cwd(),
+  const result = await runCommand("docker", args, {
+    cwd: process.cwd(),
     env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   return {
     success: result.success,
-    output: new TextDecoder().decode(result.stdout) +
-      new TextDecoder().decode(result.stderr),
+    output: result.stdout.toString("utf8") + result.stderr.toString("utf8"),
   };
 }
 
@@ -66,7 +64,7 @@ test("real Inngest executes queued coordinator turns serially and honors the pin
   const bakeryPassword = `turns-bakery-${crypto.randomUUID()}`;
   const eventKey = `turns-event-${crypto.randomUUID()}`;
   const env: Record<string, string> = {
-    ...Deno.env.toObject(),
+    ...processEnvironment(),
     BAKERY_ENV: "test",
     BAKERY_SCRIPTED_COORDINATOR_DIR:
       "/workspace/tests/fixtures/scripted-coordinator",

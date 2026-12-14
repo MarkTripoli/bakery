@@ -1,3 +1,4 @@
+import { runCommand } from "../../../scripts/ci/run-command.ts";
 import { assertEquals } from "@std/assert";
 
 export async function assertRunOutputState(options: {
@@ -8,33 +9,24 @@ export async function assertRunOutputState(options: {
   state: string;
   evidenceDir: string;
 }): Promise<void> {
-  const child = new Deno.Command("node", {
-    args: ["apps/web/tests/helpers/run-output-parity-browser.mjs"],
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const writer = child.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(JSON.stringify({
-    baseUrl: options.baseUrl,
-    fixtureIds: {
-      organizationId: options.organizationId,
-      taskId: options.taskId,
-    },
-    sessionCookie: options.sessionCookie,
-    state: options.state,
-    evidenceDir: options.evidenceDir,
-  })));
-  await writer.close();
-  const [status, stderr] = await Promise.all([
-    child.status,
-    new Response(child.stderr).text(),
-    new Response(child.stdout).text(),
-  ]);
+  const result = await runCommand("node", [
+    "apps/web/tests/helpers/run-output-parity-browser.mjs",
+  ], {
+    input: new TextEncoder().encode(JSON.stringify({
+      baseUrl: options.baseUrl,
+      fixtureIds: {
+        organizationId: options.organizationId,
+        taskId: options.taskId,
+      },
+      sessionCookie: options.sessionCookie,
+      state: options.state,
+      evidenceDir: options.evidenceDir,
+    })),
+  });
   assertEquals(
-    status.code,
+    result.code,
     0,
-    `Production run state failed (${options.state}): ${stderr}`,
+    `Production run state failed (${options.state}): ${result.stderr}`,
   );
   console.log(`PRODUCTION_RUN_STATE=${options.state}:passed`);
 }
