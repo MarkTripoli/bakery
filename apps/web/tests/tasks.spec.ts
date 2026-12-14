@@ -2005,11 +2005,10 @@ test(
     ) {
       await expect(raw).not.toHaveAttribute("open", "");
     }
-    // The run notice replaces the mode hint inside the box on a wide screen; a
-    // phone has no hint, so its notice keeps the line above the box.
     const composer = page.locator('[data-ui-region="composer"]');
-    await expect(composer.getByText(/^A run is in progress\./)).toBeVisible();
     if (testInfo.project.name === "desktop") {
+      await expect(composer.getByText(/^A run is in progress\./))
+        .toBeVisible();
       await expect(composer.locator(".ui-message-composer__hint"))
         .toContainText(
           "A run is in progress.",
@@ -2026,6 +2025,9 @@ test(
         list.x + list.width - 8,
       );
     } else {
+      await expect(composer.locator(".ui-inline-notice")).toHaveText(
+        "Run in progress. The agent reads this at its next step.",
+      );
       // A phone: the heading, the badge and Run actions share the first row,
       // the button at its end; the line of text goes under them.
       const trigger = (await runActionsTrigger(page).boundingBox())!;
