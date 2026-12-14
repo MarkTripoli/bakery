@@ -1,3 +1,7 @@
+import { runCommand } from "../../scripts/ci/run-command.ts";
+import { rm } from "node:fs/promises";
+import { readdirSync } from "node:fs";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
@@ -33,16 +37,12 @@ import type { BrokerClaims } from "../../apps/server/src/modules/catalog/plugin-
  * Needs Docker and an `alpine` image, and skips without them.
  */
 
-const IMAGE = Deno.env.get("BAKERY_PLUGIN_TEST_IMAGE") ?? "alpine:latest";
+const IMAGE = process.env["BAKERY_PLUGIN_TEST_IMAGE"] ?? "alpine:latest";
 const CAPS = [...workerFixtureCapabilities, "plugin.job.contained"];
 
 async function dockerReady(): Promise<boolean> {
   try {
-    const out = await new Deno.Command("docker", {
-      args: ["image", "inspect", IMAGE],
-      stdout: "null",
-      stderr: "null",
-    }).output();
+    const out = await runCommand("docker", ["image", "inspect", IMAGE]);
     return out.code === 0;
   } catch {
     return false;
@@ -121,7 +121,7 @@ async function scenario(
     workerSessionId: worker.registration.workerSessionId,
     workerSessionGeneration: worker.registration.workerSessionGeneration,
   };
-  const parent = await Deno.makeTempDir({ prefix: "plugin-e2e-" });
+  const parent = await makeTempDir({ prefix: "plugin-e2e-" });
   const deps: PluginJobDeps = {
     runtime: createDockerRuntime({ env: { [DOCKER_FLAG]: "1" }, image: IMAGE }),
     codeParent: parent,
@@ -153,7 +153,7 @@ async function scenario(
     installId,
     assignment: assignment as unknown as JobAssignment,
     deps,
-    cleanup: () => Deno.remove(parent, { recursive: true }),
+    cleanup: () => rm(parent, { recursive: true }),
   };
 }
 
@@ -310,18 +310,18 @@ dockerTest(
         controller.abort();
         const outcome = await running;
         assertEquals(outcome.status, "canceled");
-        assertEquals([...Deno.readDirSync(deps.codeParent)].length, 0);
-        const left = await new Deno.Command("docker", {
-          args: [
-            "ps",
-            "-a",
-            "--filter",
-            `name=bakery-plugin-job-`,
-            "--format",
-            "{{.Names}}",
-          ],
-          stdout: "piped",
-        }).output();
+        assertEquals(
+          [...readdirSync(deps.codeParent, { withFileTypes: true })].length,
+          0,
+        );
+        const left = await runCommand("docker", [
+          "ps",
+          "-a",
+          "--filter",
+          `name=bakery-plugin-job-`,
+          "--format",
+          "{{.Names}}",
+        ]);
         assert(new TextDecoder().decode(left.stdout).trim() === "");
       } finally {
         await cleanup();

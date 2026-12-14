@@ -1,3 +1,6 @@
+import { runCommand } from "../../scripts/ci/run-command.ts";
+import { readFile, writeFile, rm, readdir } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { NATIVE_OUTPUT_DETAIL_PREFIX } from "./helpers/native-output-child-diagnostics.ts";
 import {
@@ -41,24 +44,26 @@ const sandboxEvalArgs = (source: string) => [
   "--eval",
   source,
 ];
-const reportPath = Deno.env.get("BAKERY_NATIVE_OUTPUT_REPORT")?.trim();
+const reportPath = process.env["BAKERY_NATIVE_OUTPUT_REPORT"]?.trim();
 if (!reportPath) throw new Error("BAKERY_NATIVE_OUTPUT_REPORT_REQUIRED");
 
 async function sourceIdentity(): Promise<{ head: string; diffSha256: string }> {
-  const headResult = await new Deno.Command("git", {
-    args: ["rev-parse", "HEAD"],
-    stdout: "piped",
-    stderr: "null",
-  }).output();
-  const diffResult = await new Deno.Command("git", {
-    args: ["diff", "--binary", "HEAD", "--", ".", ":(exclude).agents/tasks"],
-    stdout: "piped",
-    stderr: "null",
-  }).output();
+  const headResult = await runCommand("git", ["rev-parse", "HEAD"]);
+  const diffResult = await runCommand("git", [
+    "diff",
+    "--binary",
+    "HEAD",
+    "--",
+    ".",
+    ":(exclude).agents/tasks",
+  ]);
   if (!headResult.success || !diffResult.success) {
     throw new Error("NATIVE_OUTPUT_SOURCE_IDENTITY_FAILED");
   }
-  const digest = await crypto.subtle.digest("SHA-256", diffResult.stdout);
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new Uint8Array(diffResult.stdout),
+  );
   return {
     head: new TextDecoder().decode(headResult.stdout).trim(),
     diffSha256: [...new Uint8Array(digest)].map((byte) =>
@@ -122,19 +127,19 @@ async function withDatabaseEnvironment<T>(
   work: () => Promise<T>,
 ): Promise<T> {
   const previous = {
-    DATABASE_URL: Deno.env.get("DATABASE_URL"),
-    BAKERY_APP_DATABASE_URL: Deno.env.get("BAKERY_APP_DATABASE_URL"),
-    BAKERY_ADMIN_DATABASE_URL: Deno.env.get("BAKERY_ADMIN_DATABASE_URL"),
+    DATABASE_URL: process.env["DATABASE_URL"],
+    BAKERY_APP_DATABASE_URL: process.env["BAKERY_APP_DATABASE_URL"],
+    BAKERY_ADMIN_DATABASE_URL: process.env["BAKERY_ADMIN_DATABASE_URL"],
   };
-  Deno.env.set("DATABASE_URL", ownerDatabaseUrl);
-  Deno.env.set("BAKERY_APP_DATABASE_URL", appDatabaseUrl);
-  Deno.env.delete("BAKERY_ADMIN_DATABASE_URL");
+  process.env["DATABASE_URL"] = ownerDatabaseUrl;
+  process.env["BAKERY_APP_DATABASE_URL"] = appDatabaseUrl;
+  delete process.env["BAKERY_ADMIN_DATABASE_URL"];
   try {
     return await work();
   } finally {
     for (const [name, value] of Object.entries(previous)) {
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
   }
 }
@@ -177,7 +182,7 @@ async function runWorker(fixture: WorkerFixture, cgroupRoot: string) {
     fixture.organizationId,
     fixture.principalId,
   );
-  const stateDir = await Deno.makeTempDir({
+  const stateDir = await makeTempDir({
     prefix: "bakery-native-output-main-",
   });
   const registrationStore = new RegistrationStore(
@@ -216,7 +221,7 @@ async function runWorker(fixture: WorkerFixture, cgroupRoot: string) {
       if (path.endsWith("/events") && body.includes('"job.output"')) {
         assertEquals(body.includes(secret), false);
         assertEquals(
-          (await Deno.readTextFile(`${stateDir}/spool.json`)).includes(secret),
+          (await readFile(`${stateDir}/spool.json`, "utf8")).includes(secret),
           false,
         );
       }
@@ -245,8 +250,8 @@ async function runWorker(fixture: WorkerFixture, cgroupRoot: string) {
       return response;
     },
   });
-  const previousFixture = Deno.env.get("BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE");
-  Deno.env.set("BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE", "1");
+  const previousFixture = process.env["BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE"];
+  process.env["BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE"] = "1";
   const run = workerMain({
     config,
     client,
@@ -373,18 +378,18 @@ async function runWorker(fixture: WorkerFixture, cgroupRoot: string) {
     supervisor?.requestStop("NATIVE_OUTPUT_E2E_COMPLETE");
     await settleWorker(run, "happy-path");
     if (previousFixture === undefined) {
-      Deno.env.delete("BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE");
+      delete process.env["BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE"];
     } else {
-      Deno.env.set("BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE", previousFixture);
+      process.env["BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE"] = previousFixture;
     }
-    await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+    await rm(stateDir, { recursive: true }).catch(() => undefined);
   }
 }
 
 async function boundaryDirectoryCount(root: string): Promise<number> {
   let count = 0;
-  for await (const entry of Deno.readDir(root)) {
-    if (entry.isDirectory && entry.name.startsWith("bakery-native-")) count++;
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (entry.isDirectory() && entry.name.startsWith("bakery-native-")) count++;
   }
   return count;
 }
@@ -431,7 +436,7 @@ async function runMainFailureScenario(
     fixture.organizationId,
     fixture.principalId,
   );
-  const stateDir = await Deno.makeTempDir({
+  const stateDir = await makeTempDir({
     prefix: `bakery-native-output-${mode}-`,
   });
   const registrationStore = new RegistrationStore(
@@ -513,7 +518,7 @@ async function runMainFailureScenario(
     terminationGraceMs: 1_000,
     actions: [{
       action: "harness.implement",
-      executable: Deno.execPath(),
+      executable: process.execPath,
       args: sandboxEvalArgs(actionScript),
     }],
   });
@@ -784,7 +789,7 @@ async function runMainFailureScenario(
     releaseTotalDrainWrite();
     supervisor?.requestStop(`NATIVE_OUTPUT_${mode.toUpperCase()}_COMPLETE`);
     await settleWorker(run, mode);
-    await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+    await rm(stateDir, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -807,7 +812,7 @@ async function startReplacementRuntime(
   label: "original" | "successor",
   fetcher: WorkerFetcher,
 ): Promise<ReplacementRuntime> {
-  const stateDir = await Deno.makeTempDir({
+  const stateDir = await makeTempDir({
     prefix: `bakery-native-output-replacement-${label}-`,
   });
   const registrationStore = new RegistrationStore(
@@ -835,7 +840,7 @@ async function startReplacementRuntime(
     terminationGraceMs: 1_000,
     actions: [{
       action: "harness.implement",
-      executable: Deno.execPath(),
+      executable: process.execPath,
       args: sandboxEvalArgs(actionScript),
     }],
   });
@@ -880,7 +885,7 @@ async function startReplacementRuntime(
       try {
         await settleWorker(run, `replacement-${label}`);
       } finally {
-        await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+        await rm(stateDir, { recursive: true }).catch(() => undefined);
       }
     },
   };
@@ -952,8 +957,9 @@ async function proveProducerReplacement(
       () => Promise.resolve(responseDropped && replayObserved ? true : null),
       "NATIVE_OUTPUT_REPLACEMENT_REPLAY_TIMEOUT",
     );
-    const originalSpool = await Deno.readTextFile(
+    const originalSpool = await readFile(
       `${originalRuntime.stateDir}/spool.json`,
+      "utf8",
     );
     assertEquals(originalSpool.includes("carry-"), false);
     assertEquals(originalSpool.includes("safe-before"), false);
@@ -1104,7 +1110,7 @@ async function proveInspectionByteIdentity(
       principalId: fixture.principalId,
     },
   );
-  const stateDir = await Deno.makeTempDir({
+  const stateDir = await makeTempDir({
     prefix: "bakery-native-output-inspection-",
   });
   let supervisor: { requestStop(reason?: string): void } | undefined;
@@ -1299,7 +1305,7 @@ async function proveInspectionByteIdentity(
     supervisor?.requestStop("NATIVE_OUTPUT_INSPECTION_COMPLETE");
     await settleWorker(run, "inspection");
     await harness.close();
-    await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+    await rm(stateDir, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -1358,7 +1364,7 @@ assert(cancellationResult);
 assert(inspectionResult);
 assert(replacementResult);
 assert(totalDrainResult);
-await Deno.writeTextFile(
+await writeFile(
   reportPath,
   `${
     JSON.stringify(

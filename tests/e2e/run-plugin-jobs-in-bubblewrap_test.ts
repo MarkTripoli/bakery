@@ -1,3 +1,5 @@
+import { writeFile, mkdir, stat, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import {
   assert,
@@ -69,7 +71,7 @@ test("off by default, and a host that cannot contain says why instead of running
     assertEquals(end.kind, "unsupported");
     // The job never started, so nothing it would have done exists.
     assertEquals(
-      await Deno.stat("/tmp/ran-uncontained").then(() => true, () => false),
+      await stat("/tmp/ran-uncontained").then(() => true, () => false),
       false,
     );
   }
@@ -87,8 +89,8 @@ bwrapTest(
 );
 
 async function job(script: string): Promise<string> {
-  const dir = await Deno.makeTempDir({ prefix: "plugin-bwrap-" });
-  await Deno.writeTextFile(`${dir}/main.sh`, script);
+  const dir = await makeTempDir({ prefix: "plugin-bwrap-" });
+  await writeFile(`${dir}/main.sh`, script);
   return dir;
 }
 
@@ -180,7 +182,7 @@ const FORGED = `forged-${crypto.randomUUID()}`;
 bwrapTest(
   "a job starts with a minimal environment and none of the worker's own",
   async () => {
-    Deno.env.set("QA_FAKE_SECRET", FORGED);
+    process.env["QA_FAKE_SECRET"] = FORGED;
     try {
       const dir = await job(
         `echo "{\\"result\\":{\\"names\\":\\"$(env | cut -d= -f1 | sort | tr '\\n' ' ')\\"}}"`,
@@ -210,7 +212,7 @@ bwrapTest(
         );
       }
     } finally {
-      Deno.env.delete("QA_FAKE_SECRET");
+      delete process.env["QA_FAKE_SECRET"];
     }
   },
 );
@@ -248,7 +250,7 @@ async function readsStateFile(hide: readonly string[]) {
 bwrapTest(
   "a directory named to hide, such as the worker's state directory, is hidden from a job",
   async () => {
-    await Deno.stat(STAND_IN_FILE);
+    await stat(STAND_IN_FILE);
     // Not hidden by default, so the job reads it. This is what keeps the next
     // assertion from passing for the wrong reason.
     assertEquals(await readsStateFile([]), "read");
@@ -311,7 +313,7 @@ bwrapTest(
   async () => {
     // A file the lane can read and the boundary does not hide by default,
     // standing in for the worker's registration or secrets.key.
-    await Deno.stat("/etc/passwd");
+    await stat("/etc/passwd");
     assertEquals(await readsFile([], "/etc/passwd"), "read");
     // Named as a secret file: covered by an empty file.
     assertEquals(await readsFile(["/etc/passwd"], "/etc/passwd"), "hidden");
@@ -323,9 +325,9 @@ bwrapTest(
 bwrapTest(
   "the default job command runs a JavaScript entry inside the default limits",
   async () => {
-    const codeDir = await Deno.makeTempDir();
+    const codeDir = await makeTempDir();
     try {
-      await Deno.writeTextFile(`${codeDir}/main.js`, 'console.log("job ran")');
+      await writeFile(`${codeDir}/main.js`, 'console.log("job ran")');
       const job = await createBwrapRuntime({ env: ENV }).start({
         name: "default-command",
         codeDir,
@@ -337,7 +339,7 @@ bwrapTest(
       assertEquals(lines, ["job ran"]);
       await job.kill();
     } finally {
-      await Deno.remove(codeDir, { recursive: true });
+      await rm(codeDir, { recursive: true });
     }
   },
 );
@@ -346,12 +348,12 @@ async function runEntry(
   files: Record<string, string>,
   entry: string,
 ): Promise<{ code: number | null; lines: string[] }> {
-  const codeDir = await Deno.makeTempDir();
+  const codeDir = await makeTempDir();
   try {
     for (const [name, text] of Object.entries(files)) {
       const folder = name.split("/").slice(0, -1).join("/");
-      if (folder) await Deno.mkdir(`${codeDir}/${folder}`, { recursive: true });
-      await Deno.writeTextFile(`${codeDir}/${name}`, text);
+      if (folder) await mkdir(`${codeDir}/${folder}`, { recursive: true });
+      await writeFile(`${codeDir}/${name}`, text);
     }
     const job = await createBwrapRuntime({ env: ENV }).start({
       name: "typescript-job",
@@ -364,7 +366,7 @@ async function runEntry(
     await job.kill();
     return { code, lines };
   } finally {
-    await Deno.remove(codeDir, { recursive: true });
+    await rm(codeDir, { recursive: true });
   }
 }
 
@@ -403,9 +405,9 @@ bwrapTest(
 bwrapTest(
   "a TypeScript entry that cannot be read as TypeScript fails to start and is never run as written",
   async () => {
-    const codeDir = await Deno.makeTempDir();
+    const codeDir = await makeTempDir();
     try {
-      await Deno.writeTextFile(
+      await writeFile(
         `${codeDir}/main.ts`,
         'const value: = ;\nconsole.log("ran as written");\n',
       );
@@ -419,7 +421,7 @@ bwrapTest(
       assertStringIncludes(error.message, "TYPESCRIPT_STRIP_FAILED");
       assertStringIncludes(error.message, "main.ts");
     } finally {
-      await Deno.remove(codeDir, { recursive: true });
+      await rm(codeDir, { recursive: true });
     }
   },
 );

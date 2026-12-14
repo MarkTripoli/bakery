@@ -1,3 +1,5 @@
+import { writeFile, mkdir, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 /**
  * #50: the complete headless factory on ONE real stack (compose server,
  * worker-dispatch, Postgres, real Inngest, the production worker with the
@@ -273,7 +275,7 @@ async function main(): Promise<void> {
   let substitute: SubstituteWorker | undefined;
   const scriptFiles: string[] = [];
   const stateDirs: string[] = [];
-  const harnessDir = await Deno.makeTempDir({
+  const harnessDir = await makeTempDir({
     prefix: "bakery-full-acceptance-",
   });
   try {
@@ -314,7 +316,7 @@ async function main(): Promise<void> {
       return jobId;
     };
     const release = async (jobId: string) =>
-      await Deno.writeTextFile(harnessDir + "/" + jobId + ".release", "go\n");
+      await writeFile(harnessDir + "/" + jobId + ".release", "go\n");
     const terminal = (run: PresetRun) =>
       waitForTerminalRun(live, world, run, TERMINAL_TIMEOUT_MS, alive);
 
@@ -680,7 +682,7 @@ async function main(): Promise<void> {
     await seedQuestionTask(harness as never, seed);
     const scriptPath = SCRIPT_DIRECTORY + "/" + seed.conversationId + ".json";
     scriptFiles.push(scriptPath);
-    await Deno.writeTextFile(
+    await writeFile(
       scriptPath,
       JSON.stringify({
         effects: [{
@@ -715,7 +717,7 @@ async function main(): Promise<void> {
         (error as Error).message + ":" + JSON.stringify(await turnRows()),
       );
     });
-    await Deno.writeTextFile(
+    await writeFile(
       scriptPath,
       JSON.stringify({ effects: [{ type: "reply", body: "Shipping it." }] }),
     );
@@ -984,8 +986,8 @@ async function main(): Promise<void> {
       loopAgents,
     );
     const codexAuth = harnessDir + "/codex-auth";
-    await Deno.mkdir(codexAuth, { mode: 0o700 });
-    await Deno.writeTextFile(
+    await mkdir(codexAuth, { mode: 0o700 });
+    await writeFile(
       codexAuth + "/auth.json",
       '{"note":"placeholder for the e2e proof, not a credential"}\n',
     );
@@ -1057,7 +1059,7 @@ async function main(): Promise<void> {
     substitute?.stop();
     if (worker) await stopPresetWorker(worker).catch(() => undefined);
     for (const path of scriptFiles) {
-      await Deno.remove(path).catch(() => undefined);
+      await rm(path).catch(() => undefined);
     }
     if (owner) await closePgDatabase(owner).catch(() => undefined);
     await lease?.release().catch(() => undefined);

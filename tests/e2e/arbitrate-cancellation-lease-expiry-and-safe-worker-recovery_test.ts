@@ -1,3 +1,6 @@
+import { processEnvironment } from "../helpers/process-environment.ts";
+import type { Readable, Writable } from "node:stream";
+import { type SpawnedChild, spawnChild } from "../../scripts/ci/run-command.ts";
 import { test } from "node:test";
 import {
   createSupervisorPhaseTracker,
@@ -16,27 +19,19 @@ type BoundedChildResult = {
 };
 
 async function runBoundedChild(
-  command: Deno.Command,
+  child: SpawnedChild,
 ): Promise<BoundedChildResult> {
-  const child = command.spawn();
   const startedAt = performance.now();
   const phases = createSupervisorPhaseTracker();
-  // The child's output still reaches this process's; the phase lines it prints
-  // are remembered so a timeout can name where the child was.
   const forward = async (
-    stream: ReadableStream<Uint8Array>,
-    sink: WritableStream<Uint8Array>,
+    stream: Readable | null,
+    sink: Writable,
   ): Promise<void> => {
-    const [forwarded, observed] = stream.tee();
     const decoder = new TextDecoder();
-    await Promise.all([
-      forwarded.pipeTo(sink, { preventClose: true }),
-      (async () => {
-        for await (const chunk of observed) {
-          phases.push(decoder.decode(chunk, { stream: true }));
-        }
-      })(),
-    ]);
+    for await (const chunk of stream ?? []) {
+      sink.write(chunk);
+      phases.push(decoder.decode(chunk as Uint8Array, { stream: true }));
+    }
   };
   let timeout: string | undefined;
   let killTimer: ChildTimer | undefined;
@@ -46,24 +41,16 @@ async function runBoundedChild(
       performance.now() - startedAt,
       phases.last(),
     );
-    try {
-      child.kill("SIGTERM");
-    } catch {
-      // The child may have exited between the timer and kill.
-    }
+    child.kill("SIGTERM");
     killTimer = setTimeout(() => {
-      try {
-        child.kill("SIGKILL");
-      } catch {
-        // The child may have exited after the graceful kill.
-      }
+      child.kill("SIGKILL");
     }, CHILD_KILL_GRACE_MS);
   }, CHILD_TIMEOUT_MS);
   try {
     const [status] = await Promise.all([
       child.status,
-      forward(child.stdout, Deno.stdout.writable),
-      forward(child.stderr, Deno.stderr.writable),
+      forward(child.stdout, process.stdout),
+      forward(child.stderr, process.stderr),
     ]);
     return { success: status.success, code: status.code, timeout };
   } finally {
@@ -77,16 +64,13 @@ test("permissioned child runs the persisted public supervisor e2e", async () => 
     "./supervisor-real-stack.child.ts",
     import.meta.url,
   ).pathname;
-  const temporaryDirectory = Deno.env.get("TMPDIR") ??
-    Deno.env.get("TMP") ??
-    Deno.env.get("TEMP") ??
+  const temporaryDirectory = process.env["TMPDIR"] ??
+    process.env["TMP"] ??
+    process.env["TEMP"] ??
     "/tmp";
   const result = await runBoundedChild(
-    new Deno.Command(Deno.execPath(), {
-      args: nodeTestArgs(testPath),
-      env: { ...Deno.env.toObject(), TMPDIR: temporaryDirectory },
-      stdout: "piped",
-      stderr: "piped",
+    spawnChild(process.execPath, nodeTestArgs(testPath), {
+      env: { ...processEnvironment(), TMPDIR: temporaryDirectory },
     }),
   );
   if (!result.success) {

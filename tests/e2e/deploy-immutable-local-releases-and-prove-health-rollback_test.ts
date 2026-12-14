@@ -1,3 +1,6 @@
+import { serve } from "../../apps/server/src/platform/http-serve.ts";
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
@@ -27,21 +30,20 @@ test("a release serves the exact revision, an unhealthy one is rolled back, and 
     const database = world.fixture.pgDatabase;
     const organizationId = world.repository.organizationId;
     const repositoryId = world.repository.repositoryId;
-    const root = await Deno.makeTempDir({ prefix: "bakery-e2e-delivery-" });
+    const root = await makeTempDir({ prefix: "bakery-e2e-delivery-" });
     const releaseRoot = join(root, "releases");
     const artifactsDir = join(root, "artifacts");
-    await Deno.mkdir(artifactsDir);
+    await mkdir(artifactsDir);
     const pointerPath = join(releaseRoot, "current.json");
     // The running app: it serves the revision the pointer names, unless told it is stuck.
     let stuckOn: string | null = null;
-    const app = Deno.serve(
-      { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+    const app = await serve(
+      { hostname: "127.0.0.1", port: 0 },
       async () => {
         let version = stuckOn;
         if (version === null) {
           try {
-            version =
-              JSON.parse(await Deno.readTextFile(pointerPath)).commitSha;
+            version = JSON.parse(await readFile(pointerPath, "utf8")).commitSha;
           } catch {
             return new Response("{}", { status: 503 });
           }
@@ -49,7 +51,7 @@ test("a release serves the exact revision, an unhealthy one is rolled back, and 
         return Response.json({ version, state: "ok" });
       },
     );
-    const healthUrl = `http://127.0.0.1:${app.addr.port}/health/ready`;
+    const healthUrl = `http://127.0.0.1:${app.port}/health/ready`;
     const served = async (): Promise<string> =>
       (await (await fetch(healthUrl)).json()).version;
     try {
@@ -130,7 +132,7 @@ test("a release serves the exact revision, an unhealthy one is rolled back, and 
       /** One release through the three steps; `name` keeps the step keys apart. */
       const release = async (name: string, commit: string) => {
         await merge(commit);
-        await Deno.writeTextFile(
+        await writeFile(
           join(artifactsDir, `${commit}.artifact`),
           `build of ${commit}`,
         );
@@ -227,7 +229,7 @@ test("a release serves the exact revision, an unhealthy one is rolled back, and 
       assertEquals(await served(), A);
     } finally {
       await app.shutdown();
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
       await database.query(
         `delete from bakery.deployments where organization_id = $1`,
         [organizationId],
