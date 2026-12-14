@@ -1408,6 +1408,18 @@
     "path": "/__fixtures__/auth/reauth-long-copy"
   },
   {
+    "id": "fixture-auth:refusal-forbidden",
+    "path": "/__fixtures__/auth/refusal-forbidden"
+  },
+  {
+    "id": "fixture-auth:refusal-auth-required",
+    "path": "/__fixtures__/auth/refusal-auth-required"
+  },
+  {
+    "id": "fixture-auth:refusal-factor-required",
+    "path": "/__fixtures__/auth/refusal-factor-required"
+  },
+  {
     "id": "fixture-settings",
     "path": "/__fixtures__/settings"
   },

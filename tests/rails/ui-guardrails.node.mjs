@@ -23,8 +23,8 @@ const NODE_MODULES = fileURLToPath(
 const BASELINES = "docs/technical-design/ui-baselines";
 
 const COMPONENTS = {
-  atoms: ["Text", "Button", "AuthHeading", "Checkbox", "TextInput"],
-  templates: ["AuthEntry", "AppShell"],
+  atoms: ["Text", "Button", "PageHeader", "Checkbox", "TextInput"],
+  templates: ["SettingsContent", "AppShell"],
   organisms: ["DataTable"],
 };
 
@@ -32,11 +32,11 @@ const CATALOG = {
   entries: [
     ["ui.text", "Text", ["p"]],
     ["ui.button", "Button", ["button"]],
-    ["ui.authHeading", "AuthHeading", []],
+    ["ui.pageHeader", "PageHeader", []],
     ["ui.textInput", "TextInput", ["input"]],
     ["ui.checkbox", "Checkbox", ["input"]],
     ["ui.dataTable", "DataTable", ["table"]],
-    ["template.authEntry", "AuthEntry", []],
+    ["template.settingsContent", "SettingsContent", []],
     ["template.appShell", "AppShell", []],
   ].map(([id, name, replacesElements]) => ({
     id,
@@ -46,15 +46,15 @@ const CATALOG = {
   })),
   compositions: [
     {
-      id: "auth-entry",
-      appliesTo: ["template.authEntry"],
-      requires: [{ anyOf: ["ui.authHeading"] }, { anyOf: ["ui.button"] }],
+      id: "settings-content",
+      appliesTo: ["template.settingsContent"],
+      requires: [{ anyOf: ["ui.pageHeader"] }, { anyOf: ["ui.button"] }],
       forbids: ["template.appShell"],
     },
     {
       id: "auth-screen",
       appliesTo: ["apps/web/src/screens/*Screen.tsx"],
-      requires: [{ anyOf: ["ui.authHeading"] }],
+      requires: [{ anyOf: ["ui.pageHeader"] }],
       forbids: [],
     },
     {
@@ -348,8 +348,8 @@ test("composition: every missing required group is named once per module", () =>
       root,
       "screen.tsx",
       `${
-        importUi("AuthEntry", "Text")
-      }export const A = () => <AuthEntry><Text>x</Text></AuthEntry>;\n`,
+        importUi("SettingsContent", "Text")
+      }export const A = () => <SettingsContent><Text>x</Text></SettingsContent>;\n`,
     );
     const found = check(root);
     assert.deepEqual(found.map((d) => d.rule), [
@@ -357,7 +357,7 @@ test("composition: every missing required group is named once per module", () =>
     ]);
     assert.match(
       found[0].message,
-      /auth-entry requires one of ui\.authHeading/,
+      /settings-content requires one of ui\.pageHeader/,
     );
     assert.match(found[0].message, /one of ui\.button/);
   });
@@ -399,8 +399,8 @@ test("composition: forbidden component is reported at its use", () => {
       root,
       "screen.tsx",
       `${
-        importUi("AuthEntry", "AuthHeading", "Button", "AppShell")
-      }export const A = () => (\n  <AuthEntry><AuthHeading /><Button /><AppShell /></AuthEntry>\n);\n`,
+        importUi("SettingsContent", "PageHeader", "Button", "AppShell")
+      }export const A = () => (\n  <SettingsContent><PageHeader /><Button /><AppShell /></SettingsContent>\n);\n`,
     );
     const found = check(root);
     assert.deepEqual(found.map((d) => d.rule), ["ui/composition-forbidden"]);
@@ -415,8 +415,8 @@ test("composition: satisfied module, unrelated module and absent globs pass", ()
       root,
       "screen.tsx",
       `${
-        importUi("AuthEntry", "AuthHeading", "Button")
-      }export const A = () => <AuthEntry><AuthHeading /><Button /></AuthEntry>;\n`,
+        importUi("SettingsContent", "PageHeader", "Button")
+      }export const A = () => <SettingsContent><PageHeader /><Button /></SettingsContent>;\n`,
     );
     write(
       root,
@@ -457,7 +457,7 @@ test("composition: glob-targeted composition passes a screen and fails one missi
     write(
       root,
       "screens/GoodScreen.tsx",
-      `${importUi("AuthHeading")}export const A = () => <AuthHeading />;\n`,
+      `${importUi("PageHeader")}export const A = () => <PageHeader />;\n`,
     );
     write(
       root,
@@ -477,7 +477,9 @@ test("checkFile returns the full-check diagnostics for that file only", () => {
     write(
       root,
       "b.tsx",
-      `${importUi("AuthEntry")}export const B = () => <AuthEntry />;\n`,
+      `${
+        importUi("SettingsContent")
+      }export const B = () => <SettingsContent />;\n`,
     );
     write(root, "clean.tsx", "export const C = () => <span />;\n");
     const all = check(root);

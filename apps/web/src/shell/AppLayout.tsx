@@ -524,15 +524,6 @@ function ShellFrame() {
       slots.claimed.has("inspector"),
   );
 
-  /**
-   * `AuthEntry` (rendered by every public auth screen, plus `/organizations`
-   * for a signed-in principal with no usable membership) is a full-page
-   * template that already supplies its own `<main>` landmark, logo and
-   * status region. Wrapping it in `AppShell` — which renders its own
-   * `<main>` and header — would nest two `<main>` landmarks and duplicate
-   * the wordmark; AUTH-FLOWS.md's approved `focused`/`context`
-   * compositions have no header bar at all.
-   */
   if (isAuthEntryPath(pathname)) {
     return <Outlet />;
   }

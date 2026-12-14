@@ -575,9 +575,7 @@ test(
     const line = now(page);
     await expect(line).toContainText("Implement: Running run_tests…");
     await still(page, "run-section-other-step-now", undefined, {
-      scrollTo: thread(page).or(
-        page.getByText("This step has no agent session."),
-      ).first(),
+      scrollTo: line,
     });
     await line.getByRole("button").click();
     await expect(thread(page)).toBeVisible();

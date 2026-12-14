@@ -1451,6 +1451,7 @@ export const routeCoverage = [
     states: [
       "accepted",
       "authenticated",
+      "auth-required",
       "joined",
       "blocked",
       "canceled",
@@ -1465,6 +1466,7 @@ export const routeCoverage = [
       "error",
       "existing",
       "expired",
+      "factor-required",
       "failed",
       "forbidden",
       "github-disabled",

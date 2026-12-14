@@ -542,7 +542,7 @@ test.describe("what agents did, in the run record", () => {
     await expect(row(page, "Started by Agent")).toHaveCount(0);
 
     const axe = await new AxeBuilder({ page })
-      .include(".ui-run-timeline")
+      .include('[data-ui-component="runTimeline"]')
       .include('[data-ui-region="started-by-agent"]')
       .analyze();
     expect(axe.violations).toEqual([]);
@@ -562,7 +562,7 @@ test.describe("what agents did, in the run record", () => {
       await page.setViewportSize(
         phone ? { width: 390, height: 2000 } : { width: 1440, height: 1400 },
       );
-      await page.locator(".ui-run-timeline").screenshot({
+      await page.locator('[data-ui-component="runTimeline"]').screenshot({
         path: `${EVIDENCE}/run-record--${suffix}.png`,
         animations: "disabled",
       });

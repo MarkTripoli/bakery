@@ -2,6 +2,7 @@ import {
   type ComponentProps,
   type MouseEventHandler,
   type ReactNode,
+  useId,
   useState,
 } from "react";
 import {
@@ -93,10 +94,11 @@ export function AuthTextField(
 }
 
 export function AuthPasswordField(
-  { error, hint, id, label, onChange, revealLabels, ...input }:
+  { error, hint, id, invalid = false, label, onChange, revealLabels, ...input }:
     & AuthInputProps
     & {
       readonly autoComplete: "current-password" | "new-password";
+      readonly invalid?: boolean;
       readonly revealLabels: { readonly hide: string; readonly show: string };
     },
 ) {
@@ -108,7 +110,7 @@ export function AuthPasswordField(
         <Input
           {...input}
           aria-describedby={describedBy(id, error, hint)}
-          aria-invalid={error !== undefined || undefined}
+          aria-invalid={error !== undefined || invalid || undefined}
           className={cn(FIELD_INPUT, "pr-11")}
           id={id}
           onChange={(event) => onChange(event.target.value)}
@@ -207,12 +209,14 @@ export function AuthSelectField(
     readonly onChange: (value: string) => void;
   },
 ) {
+  const hintId = useId();
   return (
     <div className="flex flex-col gap-2 text-left" data-slot="auth-field">
       <label className="flex flex-col gap-2 text-sm leading-none font-medium">
         {label}
         <span className="relative flex">
           <select
+            aria-describedby={hintId}
             className="h-11 w-full min-w-0 appearance-none rounded-md border border-input bg-transparent pr-9 pl-2.5 text-base font-normal shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30"
             disabled={disabled}
             name={name}
@@ -231,7 +235,7 @@ export function AuthSelectField(
           />
         </span>
       </label>
-      <p className={FIELD_HINT}>{hint}</p>
+      <p className={FIELD_HINT} id={hintId}>{hint}</p>
     </div>
   );
 }
@@ -243,16 +247,21 @@ export function AuthButton(
     className,
     disabled = false,
     loading = false,
+    width = "full",
     ...props
   }:
     & Omit<ComponentProps<typeof Button>, "size">
-    & { readonly busy?: boolean; readonly loading?: boolean },
+    & {
+      readonly busy?: boolean;
+      readonly loading?: boolean;
+      readonly width?: "full" | "content";
+    },
 ) {
   return (
     <Button
       {...props}
       aria-busy={loading || busy || undefined}
-      className={cn("h-11 w-full", className)}
+      className={cn("h-11", width === "full" && "w-full", className)}
       disabled={disabled || loading || busy}
       size="lg"
     >
@@ -271,7 +280,7 @@ export function AuthButton(
 
 export function AuthLink(
   { children, className, standalone = false, ...props }: {
-    readonly href: string;
+    readonly href?: string | undefined;
     readonly children: ReactNode;
     readonly className?: string;
     readonly standalone?: boolean;

@@ -4465,6 +4465,171 @@ test(
   },
 );
 
+test("a message is copied whole from the action under it", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  const message = page.locator('[data-variant="agent"]').filter({
+    hasText: "I reviewed the repository profile.",
+  });
+  await message.hover();
+  await message.getByRole("button", { name: "Copy message" }).click();
+  await expect(message.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(
+      "I reviewed the repository profile. The plan adds a readiness check.",
+    );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+const copyBar = (message: Locator) => message.locator(".ui-mac__bar");
+
+const animationName = (target: Locator) =>
+  target.evaluate((element) => getComputedStyle(element).animationName);
+
+test("copy lines up with the outer edge of your message and of a teammate's", async ({ page }) => {
+  await open(page);
+  const mine = page.locator('[data-variant="person"][data-mine]').filter({
+    hasText: "Let's make onboarding feel straightforward.",
+  });
+  const theirs = page.locator('[data-variant="person"]:not([data-mine])')
+    .filter({ hasText: "Please show missing checks together." });
+  for (const message of [mine, theirs]) {
+    await message.scrollIntoViewIfNeeded();
+    await message.hover();
+    await expect(copyBar(message)).toHaveCSS("opacity", "1");
+  }
+  const edges = async (message: Locator) => {
+    const bubble = (await message.locator(":scope > div").first()
+      .boundingBox())!;
+    const glyph = (await message.locator(
+      ".ui-mac__btn--copy .ui-mac__layer[data-on] .ui-mac__glyph",
+    ).boundingBox())!;
+    return {
+      left: glyph.x - bubble.x,
+      right: bubble.x + bubble.width - (glyph.x + glyph.width),
+    };
+  };
+  expect(Math.abs((await edges(mine)).right)).toBeLessThanOrEqual(2);
+  expect(Math.abs((await edges(theirs)).left)).toBeLessThanOrEqual(2);
+  expect((await edges(mine)).left).toBeGreaterThan(20);
+  expect((await edges(theirs)).right).toBeGreaterThan(20);
+});
+
+test(
+  "copy shows on hover on a desktop and is a full touch target on a phone",
+  async ({ page }, testInfo) => {
+    await open(page);
+    const message = page.locator('[data-variant="agent"]').filter({
+      hasText: "I reviewed the repository profile.",
+    });
+    await message.scrollIntoViewIfNeeded();
+    const button = message.getByRole("button", { name: "Copy message" });
+    if (testInfo.project.name === "mobile") {
+      await expect(copyBar(message)).toHaveCSS("opacity", "1");
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      return;
+    }
+    await page.mouse.move(0, 0);
+    await expect(copyBar(message)).toHaveCSS("opacity", "0");
+    await message.hover();
+    await expect(copyBar(message)).toHaveCSS("opacity", "1");
+    await page.mouse.move(0, 0);
+    await expect(copyBar(message)).toHaveCSS("opacity", "0");
+    await button.focus();
+    await expect(copyBar(message)).toHaveCSS("opacity", "1");
+  },
+);
+
+test("steps and messages slide in, and stay still when motion is reduced", async ({ page }) => {
+  await openRun(page, "running", { revisions: world().revisions });
+  await quietRun(page);
+  const step = page.locator('[data-ui-component="runTimeline"] > li').first();
+  const message = page.locator("[data-ui-message]").first();
+  await page.reload();
+  await expect(step).toBeVisible();
+  expect(await animationName(step)).not.toBe("none");
+  expect(await animationName(message)).not.toBe("none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(step).toBeVisible();
+  expect(await animationName(step)).toBe("none");
+  expect(await animationName(message)).toBe("none");
+});
+
+test("a step group that is folded and opened again does not replay the slide", async ({ page }) => {
+  await openRun(page, "running", { revisions: world().revisions });
+  await quietRun(page);
+  await page.reload();
+  const step = page.locator('[data-ui-component="runTimeline"] > li').first();
+  const toggle = page.locator('[data-slot="run-steps-toggle"]');
+  await expect(step).toHaveAttribute("data-entering", "true");
+  await toggle.click();
+  await expect(step).toHaveCount(0);
+  await toggle.click();
+  await expect(step).toBeVisible();
+  await expect(step).not.toHaveAttribute("data-entering");
+  expect(await animationName(step)).toBe("none");
+});
+
+test(
+  "recording: a step opens and the tool panel slides in",
+  async ({ browser }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    test.setTimeout(laneBudgetMs(120_000));
+    const phone = testInfo.project.name === "mobile";
+    const size = phone
+      ? { width: 390, height: 844 }
+      : { width: 1440, height: 900 };
+    const device = phone ? "phone" : "desktop";
+    const context = await browser.newContext({
+      baseURL: testInfo.project.use.baseURL,
+      storageState: testInfo.project.use.storageState,
+      viewport: size,
+      hasTouch: phone,
+      recordVideo: {
+        dir: `${process.env.BAKERY_STILLS_DIR}/recording-steps-${device}`,
+        size,
+      },
+    });
+    const page = await context.newPage();
+    await mockAuthenticatedSession(page);
+    await openRun(page, "running", { revisions: world().revisions });
+    await quietRun(page);
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: "Message this task" }))
+      .toBeVisible();
+    const step = page.locator(
+      '[data-ui-component="runTimeline"] > li [data-slot="collapsible-trigger"]',
+    ).first();
+    await step.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1000);
+    if (!phone) {
+      await page.locator('[data-variant="agent"]').first().hover();
+      await page.waitForTimeout(400);
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.screenshot({
+        path: `${process.env.BAKERY_STILLS_DIR}/message-copy-desktop-light.png`,
+      });
+    }
+    await shootWindow(page, "step-card-closed", device);
+    await step.click();
+    await expect(step).toHaveAttribute("aria-expanded", "true");
+    await page.waitForTimeout(1200);
+    await shootWindow(page, "step-card-open", device);
+    await page.getByRole("button", {
+      name: phone ? "Tools" : "Run",
+      exact: true,
+    }).click();
+    await expect(page.locator('[data-ui-region="tool-panel"]')).toBeVisible();
+    await page.waitForTimeout(1500);
+    await page.getByRole("tab", { name: "Changes" }).click();
+    await page.waitForTimeout(1500);
+    await context.close();
+  },
+);
+
 test(
   "still: the task page when it needs an answer",
   async ({ page }, testInfo) => {

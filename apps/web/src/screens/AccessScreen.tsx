@@ -75,13 +75,15 @@ export function AccessScreen(
   );
   return (
     <UI.SettingsContent data-testid="access-settings" variant="access">
-      <UI.AuthHeading
+      <UI.PageHeader
         description={organizationName === ""
           ? translate("access.description.noOrganization")
           : translate("access.description", {
             organization: organizationName,
           })}
+        flush
         title={translate("access.title")}
+        variant="list"
       />
       <SecurityAsyncBoundary
         emptyAction={

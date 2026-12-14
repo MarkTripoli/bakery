@@ -1,7 +1,8 @@
 import { useDisplayedOutputDownload } from "./use-displayed-output-download.ts";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Combobox, RunIdentity, type RunIdentityProps } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import type { JobAttemptRead, OutputStream } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -165,9 +166,14 @@ export function StreamOutput(
       title: t("tasks.run.output.notice.reconnecting"),
       description: t("tasks.run.output.notice.reconnectingDescription"),
       action: (
-        <UI.Button variant="outline" onClick={reconnect}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="pointer-coarse:h-11"
+          onClick={reconnect}
+        >
           {t("tasks.run.action.reconnect")}
-        </UI.Button>
+        </Button>
       ),
     }
     : state === "reset" || state === "truncated" || state === "interrupted"
@@ -182,9 +188,14 @@ export function StreamOutput(
       ),
       action: state === "interrupted"
         ? (
-          <UI.Button variant="outline" onClick={reload}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="pointer-coarse:h-11"
+            onClick={reload}
+          >
             {t("tasks.run.action.reload")}
-          </UI.Button>
+          </Button>
         )
         : undefined,
     }
@@ -192,7 +203,7 @@ export function StreamOutput(
   const selection = (
     <>
       {records.length > 1 && (
-        <UI.Combobox
+        <Combobox
           label={t("tasks.run.identity.select")}
           value={attempt?.id ?? ""}
           options={[
@@ -213,7 +224,7 @@ export function StreamOutput(
       )}
     </>
   );
-  const identity: UI.RunIdentityProps = {
+  const identity: RunIdentityProps = {
     title: t("tasks.run.identity.title"),
     worker: attempt?.workerName ?? null,
     attempt: attempt
@@ -246,27 +257,36 @@ export function StreamOutput(
         }),
       action: outcome === "exit" || outcome === "completed"
         ? (
-          <UI.Button
+          <Button
             variant="outline"
+            size="sm"
+            className="pointer-coarse:h-11"
             onClick={() => focusEvidence("task-run-artifacts")}
           >
             {t("tasks.run.action.artifacts")}
-          </UI.Button>
+          </Button>
         )
         : outcome === "timeout"
         ? (
-          <UI.Button
+          <Button
             variant="outline"
+            size="sm"
+            className="pointer-coarse:h-11"
             onClick={() => focusEvidence("runTimeline")}
           >
             {t("tasks.run.action.details")}
-          </UI.Button>
+          </Button>
         )
         : outcome === "lost-lease"
         ? (
-          <UI.Button variant="outline" onClick={reload}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="pointer-coarse:h-11"
+            onClick={reload}
+          >
             {t("tasks.run.action.reload")}
-          </UI.Button>
+          </Button>
         )
         : undefined,
       description: outcome === "quota" && attempt?.isCurrent && quotaWords
@@ -293,28 +313,39 @@ export function StreamOutput(
   const pagination = (
     <>
       {attemptCursor && (
-        <UI.Button onClick={() => setAttemptCursor(undefined)}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start pointer-coarse:h-11"
+          onClick={() => setAttemptCursor(undefined)}
+        >
           {t("tasks.run.revision.first")}
-        </UI.Button>
+        </Button>
       )}
       {attempts.data?.nextCursor && !attempts.isError && (
-        <UI.Button
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start pointer-coarse:h-11"
           onClick={() =>
             setAttemptCursor(attempts.data?.nextCursor ?? undefined)}
         >
           {t("projects.onboarding.pagination.next")}
-        </UI.Button>
+        </Button>
       )}
     </>
   );
   if (unread) {
     return (
-      <UI.Stack>
+      <div
+        data-slot="run-output-unread"
+        className="flex flex-col gap-2 font-sans text-sm text-foreground"
+      >
         {selection}
-        <UI.RunIdentity {...identity} />
+        <RunIdentity {...identity} />
         <OfflineRead />
         {pagination}
-      </UI.Stack>
+      </div>
     );
   }
   return (

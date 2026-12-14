@@ -5008,6 +5008,28 @@ test("the side chat names the agent that answers and lets an administrator chang
   );
 });
 
+test(
+  "the answering agent opens in a popover on a desktop and a bottom sheet on a phone",
+  async ({ page }, testInfo) => {
+    const { panel } = await openChatTab(page, { role: "admin" });
+    await panel.locator('[data-slot="chat-footnote"]').getByRole("button", {
+      name: "Change",
+    }).click();
+    const picker = page.locator('[data-ui-region="answering-agent-picker"]');
+    await expect(picker).toBeVisible();
+    await expect(picker.getByRole("combobox", { name: "Answering agent" }))
+      .toBeVisible();
+    if (testInfo.project.name !== "mobile") {
+      await expect(picker).toHaveAttribute("data-slot", "popover-content");
+      return;
+    }
+    await expect(picker).toHaveAttribute("data-slot", "sheet-content");
+    await expect(picker).toHaveAttribute("data-side", "bottom");
+    await expect(page.getByRole("dialog", { name: "Answering agent" }))
+      .toBeVisible();
+  },
+);
+
 test("the side chat shows a member who answers and no way to change it", async ({ page }) => {
   const { panel } = await openChatTab(page, { role: "member" });
   const footnote = panel.locator('[data-slot="chat-footnote"]');

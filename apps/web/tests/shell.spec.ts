@@ -49,6 +49,7 @@ const AUTH_FIXTURE_SCREENS = [
   "passkeys",
   "passkey-add",
   "reauth",
+  "refusal",
   "profile",
   "appearance",
   "your-access",

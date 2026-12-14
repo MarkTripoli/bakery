@@ -5,6 +5,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 
 const AUTH_REQUIRED_PROBLEM = {
@@ -196,11 +197,94 @@ test.describe("route guard", () => {
         }),
     );
 
+    if ((page.viewportSize()?.width ?? 0) > 743) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
     await page.goto("/organizations");
 
-    await expect(page.getByTestId("forbidden-state")).toBeVisible();
+    const refusal = page.locator('[data-slot="auth-frame"]').getByTestId(
+      "forbidden-state",
+    );
+    await expect(refusal.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(refusal.getByRole("button")).toBeVisible();
     await expect(page).toHaveURL("/organizations");
+    await still(page, "auth-card-session-no-access");
   });
+
+  for (
+    const refusal of [
+      {
+        state: "auth-required",
+        testId: "auth-required",
+        title: "Sign in required",
+        description: "Sign in to continue to this Bakery page.",
+        problem: AUTH_REQUIRED_PROBLEM,
+        destination: "/sign-in",
+      },
+      {
+        state: "factor-required",
+        testId: "auth-factor-required",
+        title: "Second factor required",
+        description: "A second authentication factor is required to continue.",
+        problem: {
+          ...AUTH_REQUIRED_PROBLEM,
+          type: "https://bakery.example/problems/auth-factor-required",
+          status: 403,
+          code: "AUTH_FACTOR_REQUIRED",
+        },
+        destination: "/sign-in/two-factor",
+      },
+    ] as const
+  ) {
+    test(`the ${refusal.state} notice is one heading in the auth card with no action`, async ({ page }) => {
+      await page.goto(`/__fixtures__/auth/refusal-${refusal.state}`);
+      const notice = page.locator('[data-slot="auth-frame"]').getByTestId(
+        refusal.testId,
+      );
+      await expect(notice.getByRole("heading", { level: 1 })).toHaveText(
+        refusal.title,
+      );
+      await expect(notice).toContainText(refusal.description);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      await expect(notice.getByRole("button")).toHaveCount(0);
+      await expect(notice.getByRole("link")).toHaveCount(0);
+    });
+
+    test(`/organizations shows the ${refusal.state} notice in the auth card, then leaves`, async ({ page }) => {
+      await mockAuthenticatedSession(page);
+      await page.route(
+        "**/v1/organizations**",
+        (route) =>
+          route.request().method() === "GET"
+            ? route.fulfill({
+              status: refusal.problem.status,
+              headers: { "content-type": "application/problem+json" },
+              body: JSON.stringify(refusal.problem),
+            })
+            : route.continue(),
+      );
+      await page.addInitScript((testId) => {
+        const seen: string[] = [];
+        Object.assign(globalThis, { refusalHeadingsSeen: seen });
+        new MutationObserver(() => {
+          const heading = document.querySelector(
+            `[data-slot="auth-frame"] [data-testid="${testId}"] h1`,
+          );
+          if (heading?.textContent) seen.push(heading.textContent);
+        }).observe(document, { childList: true, subtree: true });
+      }, refusal.testId);
+
+      await page.goto("/organizations");
+
+      await expect(page).toHaveURL(refusal.destination);
+      expect(
+        await page.evaluate(() =>
+          (globalThis as unknown as { refusalHeadingsSeen: string[] })
+            .refusalHeadingsSeen
+        ),
+      ).toContain(refusal.title);
+    });
+  }
 });
 
 const CURRENT_SESSION = {

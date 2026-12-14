@@ -231,19 +231,19 @@ test("ui_find_component finds the task session components by need", async () => 
 test("ui_composition answers by id, by file and with no selector", async () => {
   const { replies } = await converse([
     ...handshake,
-    call(2, "ui_composition", { id: "auth-entry" }),
+    call(2, "ui_composition", { id: "settings" }),
     call(3, "ui_composition", {
-      file: "apps/web/src/screens/ReauthScreen.tsx",
+      file: "apps/web/src/screens/SecurityHubScreen.tsx",
     }),
     call(4, "ui_composition", {}),
     call(5, "ui_composition", { id: "missing" }),
   ]);
-  const [authEntry] = replies.get(2).result.structuredContent.compositions;
-  assert.equal(authEntry.id, "auth-entry");
-  assert(authEntry.forbids.includes("template.appShell"));
+  const [settings] = replies.get(2).result.structuredContent.compositions;
+  assert.equal(settings.id, "settings");
+  assert(settings.forbids.includes("template.appShell"));
   assert.deepEqual(
     replies.get(3).result.structuredContent.compositions.map((c) => c.id),
-    ["auth-entry"],
+    ["settings"],
   );
   assert(replies.get(4).result.structuredContent.compositions.length >= 2);
   assert.equal(replies.get(5).result.isError, true);

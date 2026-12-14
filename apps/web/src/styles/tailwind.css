@@ -40,11 +40,16 @@
 @source "../pages/task-run-dock";
 @source "../pages/task-run-steps";
 @source "../pages/TaskRunSection.tsx";
+@source "../pages/TaskRunOutput.tsx";
+@source "../pages/TaskRunOutputStream.tsx";
+@source "../pages/TaskRunRevision.tsx";
+@source "../pages/TaskRunStepReview.tsx";
 @source "../pages/TaskRunControls.tsx";
 @source "../pages/TaskStartRun.tsx";
 @source "../pages/TaskRunArtifactCard.tsx";
 @source "../pages/task-attachments/AttachedFiles.tsx";
 @source "../pages/task-delivery";
+@source "../pages/task-handover/HandOver.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

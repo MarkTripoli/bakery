@@ -17,7 +17,7 @@ export type NoticeProps = Readonly<{
   tone?: NoticeTone;
   action?: ReactNode;
   children: ReactNode;
-  role?: "alert" | "status" | "none";
+  role?: "alert" | "status" | "note" | "none";
   id?: string;
   "data-ui-region"?: string;
   "data-testid"?: string;

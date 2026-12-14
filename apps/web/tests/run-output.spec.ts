@@ -1287,7 +1287,9 @@ test("a failed step with no output stream still shows its outcome", async ({ pag
   await expect(empty).toBeVisible();
   // Scope to the output panel's notice; the timeline also renders "Failed".
   await expect(
-    page.locator(".ui-inline-notice--warning").filter({ hasText: /^Failed$/ }),
+    page.locator('[data-slot="alert"][data-tone="warning"]').filter({
+      hasText: /^Failed$/,
+    }),
   ).toBeVisible();
 });
 
