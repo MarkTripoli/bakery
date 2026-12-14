@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { decodeWorkflowYaml } from "../../../packages/contracts/src/workflow-compiler/mod.ts";
 
 const DOC = new URL(
@@ -22,7 +23,7 @@ export function strictYaml(text: string): unknown {
 
 /** First fenced yaml block after the "## Workflow DSL" heading of doc 06. */
 export async function specimenYamlText(): Promise<string> {
-  const text = await Deno.readTextFile(DOC);
+  const text = await readFile(DOC, "utf8");
   const start = text.indexOf("\n## Workflow DSL");
   if (start < 0) throw new Error("Workflow DSL heading not found");
   const open = text.indexOf("```yaml\n", start);

@@ -15,7 +15,7 @@ test("relay prints a child stream and keeps a copy", () => {
   const result = evaluate(`
     import { relay } from "${relayUrl}";
     const copy = await relay(new Blob(["relayed\\n"]).stream());
-    await Deno.stderr.write(new TextEncoder().encode("copy:" + copy));
+    process.stderr.write("copy:" + copy);
   `);
   assertEquals(result.stdout, "relayed\n");
   assertEquals(result.stderr, "copy:relayed\n");
@@ -23,8 +23,9 @@ test("relay prints a child stream and keeps a copy", () => {
 
 test("a stream pipes into stdout and stderr more than once", () => {
   const result = evaluate(`
+    import { Writable } from "node:stream";
     for (const line of ["first\\n", "second\\n"]) {
-      for (const sink of [Deno.stdout.writable, Deno.stderr.writable]) {
+      for (const sink of [Writable.toWeb(process.stdout), Writable.toWeb(process.stderr)]) {
         await new Blob([line]).stream().pipeTo(sink, { preventClose: true });
       }
     }

@@ -5,7 +5,7 @@ import {
 import { issueNumberFromRef } from "../../../apps/server/src/modules/integrations/ticket-reads.ts";
 /**
  * Shared fixtures for the issue 82 lanes. This is not a test module: it only
- * exports, and it registers no `Deno.test`.
+ * exports, and it registers no test.
  *
  * - `createMemoryTicketReader` is an in-memory `TicketSourceReader` with
  *   scripted answers and a call log; it never touches GitHub.
