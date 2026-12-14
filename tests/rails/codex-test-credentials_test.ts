@@ -6,7 +6,6 @@ import { assert, assertEquals } from "../helpers/assert.ts";
 import { join, posix } from "node:path";
 import { CODEX_TEST_AUTH_DIR_ENV } from "../helpers/codex-harness.ts";
 import { commandOutput } from "../helpers/command-output.ts";
-import { nodeEvalArgs } from "../helpers/node-child.ts";
 
 // #207: nothing in the tests may reach the operator's own Codex login except
 // through the one door in tests/helpers/codex-harness.ts, which requires an
@@ -28,7 +27,7 @@ nodeTest(
       JSON.stringify(helper.href)
     };\nconsole.log(JSON.stringify(await codexHarnessAvailable()));`;
     const output = await commandOutput(process.execPath, {
-      args: [...permittedToRead([REPO]), ...nodeEvalArgs(code)],
+      args: [...permittedToRead([REPO]), ...hookedEvalArgs(code)],
       env: {
         HOME: sentinel,
         CODEX_HOME: `${sentinel}/.codex`,
@@ -984,6 +983,25 @@ nodeTest(
   },
 );
 
+const RESOLVE_HOOKS = new URL(
+  "scripts/node-test/resolve-hooks.mjs",
+  `file://${REPO}`,
+).href;
+
+function hookedEvalArgs(source: string): string[] {
+  return [
+    "--experimental-transform-types",
+    "--no-warnings",
+    "--import",
+    `data:text/javascript,import{register}from"node:module";register(${
+      JSON.stringify(RESOLVE_HOOKS)
+    });`,
+    "--input-type=module-typescript",
+    "--eval",
+    source,
+  ];
+}
+
 function permittedToRead(paths: readonly string[]): string[] {
   return [
     "--permission",
@@ -999,7 +1017,7 @@ async function runChild(
   { readonly success: boolean; readonly out: string; readonly err: string }
 > {
   const output = await commandOutput(process.execPath, {
-    args: [...permittedToRead(readablePaths), ...nodeEvalArgs(code)],
+    args: [...permittedToRead(readablePaths), ...hookedEvalArgs(code)],
   });
   return {
     success: output.success,
