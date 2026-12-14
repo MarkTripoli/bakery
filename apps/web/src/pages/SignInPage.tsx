@@ -1,7 +1,6 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
 import { PASSWORD_POLICY } from "@bakery/contracts/auth-provider-client";
 import { type AuthProblemCode, authProblemCode } from "../api/client.ts";
@@ -41,7 +40,12 @@ import { useQueryScopeController } from "../app/query-scope-context.tsx";
 import type { SessionContinuationResult } from "../app/session.ts";
 import { useSessionController } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthEntryProps } from "../screens/auth-brand.tsx";
+import { AuthLink } from "../components/auth/auth-controls.tsx";
+import {
+  AuthFrame,
+  AuthLoading,
+  AuthStack,
+} from "../components/auth/auth-frame.tsx";
 import { useInvitationSignInProps } from "../screens/invitation-sign-in.tsx";
 import { signInWithPasskey } from "../app/passkey-sign-in.ts";
 import { browserCredentials } from "../app/webauthn.ts";
@@ -174,7 +178,6 @@ export function SignInPage(
   },
 ) {
   const { locale, translate } = useI18n();
-  const entry = useAuthEntryProps();
   const api = useBakeryApi();
   const session = useSessionController();
   const queryScope = useQueryScopeController();
@@ -531,20 +534,20 @@ export function SignInPage(
   // brand shell first and swapping columns once the summary arrives.
   if (movingOn === "two-factor" || (invitation !== null && preview.isPending)) {
     return (
-      <UI.AuthEntry
-        {...entry}
-      >
-        <UI.Stack data-testid="sign-in-two-factor" gap="spacious">
-          {offline && movingOn === null ? <OfflineRead /> : (
-            <>
-              <UI.Heading level="page" tabIndex={-1}>
-                {translate("shell.states.loadingTitle")}
-              </UI.Heading>
-              <UI.Skeleton shape="text" />
-            </>
+      <AuthFrame>
+        {offline && movingOn === null
+          ? (
+            <AuthStack data-testid="sign-in-two-factor">
+              <OfflineRead />
+            </AuthStack>
+          )
+          : (
+            <AuthLoading
+              data-testid="sign-in-two-factor"
+              title={translate("shell.states.loadingTitle")}
+            />
           )}
-        </UI.Stack>
-      </UI.AuthEntry>
+      </AuthFrame>
     );
   }
 
@@ -612,9 +615,9 @@ export function SignInPage(
       {...(invited === null ? {} : {
         ...invitationSignIn,
         footer: (
-          <UI.Link href={registerHref} onClick={onRegister}>
+          <AuthLink href={registerHref} onClick={onRegister}>
             {translate("auth.invitationSignIn.needAccount")}
-          </UI.Link>
+          </AuthLink>
         ),
       })}
       email={invitedEmail ?? email}

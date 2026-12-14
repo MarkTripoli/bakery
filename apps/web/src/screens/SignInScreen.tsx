@@ -1,9 +1,22 @@
 import { useEffect } from "react";
 import type { MouseEventHandler, ReactNode } from "react";
+import { KeyRoundIcon } from "lucide-react";
 import type { MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthEntryProps } from "./auth-brand.tsx";
+import {
+  AuthButton,
+  AuthLink,
+  AuthPasswordField,
+  AuthTextField,
+} from "../components/auth/auth-controls.tsx";
+import {
+  AuthDivider,
+  AuthFooter,
+  AuthForm,
+  AuthFrame,
+  AuthHeading,
+  AuthNotice,
+} from "../components/auth/auth-frame.tsx";
 
 /** `focusFirstInvalidField` targets these; the page and the screen agree. */
 export const SIGN_IN_EMAIL_FIELD_ID = "sign-in-email";
@@ -84,12 +97,6 @@ const CONTINUATION_COPY = {
   notice: "auth.signIn.continuationNotice",
 } as const satisfies Record<"title" | "description" | "notice", MessageKey>;
 
-/**
- * `/sign-in` in every shape Paper draws it: the password form, the three
- * recovery dead-ends the provider can force, and the expired-session
- * interstitial. Pure presenter — the page owns submission, navigation and
- * failure classification.
- */
 export function SignInScreen(
   {
     description = "auth.signIn.description",
@@ -134,7 +141,6 @@ export function SignInScreen(
   }: SignInScreenProps,
 ) {
   const { translate } = useI18n();
-  const entry = useAuthEntryProps();
 
   useEffect(() => {
     if (!focusRecoveryHeading || state === "form") return;
@@ -145,212 +151,190 @@ export function SignInScreen(
 
   if (state === "expired") {
     return (
-      <UI.AuthEntry {...entry}>
-        <UI.AuthHeading
+      <AuthFrame>
+        <AuthHeading
           data-testid="sign-in-expired"
           description={translate("auth.sessionExpired.description")}
           title={translate("auth.sessionExpired.title")}
         />
         {returnKept
           ? (
-            <UI.InlineNotice tone="information">
+            <AuthNotice tone="information">
               {translate("auth.expired.notice")}
-            </UI.InlineNotice>
+            </AuthNotice>
           )
           : null}
-        <UI.Button onClick={onSignInAgain}>
+        <AuthButton onClick={onSignInAgain}>
           {translate("auth.expired.signInAgain")}
-        </UI.Button>
-        <UI.Link
+        </AuthButton>
+        <AuthLink
           href="#"
           onClick={(event) => {
             event.preventDefault();
             onUseDifferentAccount();
           }}
+          standalone
         >
           {translate("auth.expired.useDifferentAccount")}
-        </UI.Link>
-      </UI.AuthEntry>
+        </AuthLink>
+      </AuthFrame>
     );
   }
 
   if (state !== "form") {
     return (
-      <UI.AuthEntry {...entry}>
-        <UI.AuthHeading
+      <AuthFrame>
+        <AuthHeading
           data-testid={`sign-in-${state}`}
           description={translate(CONTINUATION_COPY.description)}
           title={translate(CONTINUATION_COPY.title)}
         />
-        <UI.InlineNotice tone="warning">
+        <AuthNotice tone="warning">
           {translate(CONTINUATION_COPY.notice)}
-        </UI.InlineNotice>
-        <UI.Button loading={pending} onClick={onRetry}>
+        </AuthNotice>
+        <AuthButton loading={pending} onClick={onRetry}>
           {translate("auth.signIn.tryAgain")}
-        </UI.Button>
-        <UI.Link
+        </AuthButton>
+        <AuthLink
           href="#"
           onClick={(event) => {
             event.preventDefault();
             onBackToSignIn();
           }}
+          standalone
         >
           {translate("auth.signIn.backToSignIn")}
-        </UI.Link>
-      </UI.AuthEntry>
+        </AuthLink>
+      </AuthFrame>
     );
   }
 
   return (
-    <UI.AuthEntry {...entry}>
-      <UI.AuthHeading
+    <AuthFrame>
+      <AuthHeading
         data-testid={variant === "context" ? "sign-in-invite" : "sign-in"}
         description={descriptionText ?? translate(description)}
         title={translate(title, titleParams)}
       />
       {notice
-        ? (
-          <UI.InlineNotice tone="information">
-            {translate(notice)}
-          </UI.InlineNotice>
-        )
+        ? <AuthNotice tone="information">{translate(notice)}</AuthNotice>
         : null}
       {onPasskeySignIn
         ? (
           <>
             {passkeyFailure
               ? (
-                <UI.InlineNotice
-                  data-testid="sign-in-passkey-failure"
-                  tone="error"
-                >
+                <AuthNotice data-testid="sign-in-passkey-failure" tone="error">
                   {translate(passkeyFailure)}
-                </UI.InlineNotice>
+                </AuthNotice>
               )
               : null}
-            <UI.Button
+            <AuthButton
               data-testid="sign-in-passkey"
               disabled={pending || offline}
               loading={passkeyPending}
               onClick={onPasskeySignIn}
-              variant="secondary"
+              type="button"
+              variant="outline"
             >
-              <UI.IconGlyph name="lock" />
+              {passkeyPending ? null : <KeyRoundIcon aria-hidden="true" />}
               {translate(
                 passkeyPending
                   ? "auth.signIn.passkeyPending"
                   : "auth.signIn.passkey",
               )}
-            </UI.Button>
-            <UI.Divider
+            </AuthButton>
+            <AuthDivider
               data-testid="sign-in-password-divider"
               label={translate("auth.signIn.passwordDivider")}
             />
           </>
         )
         : null}
-      <form
-        noValidate
+      <AuthForm
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
         }}
       >
-        <UI.Stack gap="standard">
-          <UI.Field
-            error={emailInvalid ? translate(emailError) : undefined}
-            htmlFor={SIGN_IN_EMAIL_FIELD_ID}
-            label={translate("auth.signIn.email")}
-            state={emailReadOnly ? "readonly" : "default"}
-          >
-            <UI.TextInput
-              autoComplete="email"
-              id={SIGN_IN_EMAIL_FIELD_ID}
-              invalid={emailInvalid}
-              name="email"
-              onChange={onEmailChange}
-              placeholder={emailReadOnly
-                ? undefined
-                : translate("auth.signIn.emailPlaceholder")}
-              readOnly={emailReadOnly}
-              required={!emailReadOnly}
-              type="email"
-              value={email}
-            />
-          </UI.Field>
-          <UI.Field
-            error={passwordInvalid
-              ? translate(passwordError, passwordErrorParams)
-              : undefined}
-            htmlFor={SIGN_IN_PASSWORD_FIELD_ID}
-            label={translate("auth.signIn.password")}
-          >
-            <UI.PasswordInput
-              autoComplete="current-password"
-              id={SIGN_IN_PASSWORD_FIELD_ID}
-              invalid={passwordInvalid}
-              name="password"
-              onChange={onPasswordChange}
-              placeholder={translate("auth.signIn.passwordPlaceholder")}
-              required
-              revealLabels={{
-                hide: translate("auth.signIn.hidePassword"),
-                show: translate("auth.signIn.showPassword"),
-              }}
-              value={password}
-            />
-          </UI.Field>
-          {failure
-            ? (
-              <UI.InlineNotice data-testid="sign-in-failure" tone={failureTone}>
-                {failureLink === undefined
-                  ? translate(failure, failureParams)
-                  : translate(failure, {
-                    ...failureParams,
-                    address: failureLink.text,
-                  }).split(failureLink.text).flatMap((part, index) =>
-                    index === 0 ? [part] : [
-                      <UI.Link
-                        href={failureLink.href}
-                        key={index}
-                        variant="sentence"
-                      >
-                        {failureLink.text}
-                      </UI.Link>,
-                      part,
-                    ]
-                  )}
-              </UI.InlineNotice>
-            )
-            : null}
-          <UI.Button
-            data-testid="sign-in-submit"
-            disabled={passkeyPending || offline}
-            loading={pending}
-            type="submit"
-          >
-            {translate(pending ? "auth.common.pendingAction" : submitLabel)}
-          </UI.Button>
-        </UI.Stack>
-      </form>
-      <UI.Inline variant="between">
-        <UI.Link
+        <AuthTextField
+          autoComplete="email"
+          error={emailInvalid ? translate(emailError) : undefined}
+          id={SIGN_IN_EMAIL_FIELD_ID}
+          label={translate("auth.signIn.email")}
+          name="email"
+          onChange={onEmailChange}
+          placeholder={emailReadOnly
+            ? undefined
+            : translate("auth.signIn.emailPlaceholder")}
+          readOnly={emailReadOnly}
+          required={!emailReadOnly}
+          type="email"
+          value={email}
+        />
+        <AuthPasswordField
+          autoComplete="current-password"
+          error={passwordInvalid
+            ? translate(passwordError, passwordErrorParams)
+            : undefined}
+          id={SIGN_IN_PASSWORD_FIELD_ID}
+          label={translate("auth.signIn.password")}
+          name="password"
+          onChange={onPasswordChange}
+          placeholder={translate("auth.signIn.passwordPlaceholder")}
+          required
+          revealLabels={{
+            hide: translate("auth.signIn.hidePassword"),
+            show: translate("auth.signIn.showPassword"),
+          }}
+          value={password}
+        />
+        {failure
+          ? (
+            <AuthNotice data-testid="sign-in-failure" tone={failureTone}>
+              {failureLink === undefined
+                ? translate(failure, failureParams)
+                : translate(failure, {
+                  ...failureParams,
+                  address: failureLink.text,
+                }).split(failureLink.text).flatMap((part, index) =>
+                  index === 0 ? [part] : [
+                    <AuthLink href={failureLink.href} key={index}>
+                      {failureLink.text}
+                    </AuthLink>,
+                    part,
+                  ]
+                )}
+            </AuthNotice>
+          )
+          : null}
+        <AuthButton
+          data-testid="sign-in-submit"
+          disabled={passkeyPending || offline}
+          loading={pending}
+          type="submit"
+        >
+          {translate(pending ? "auth.common.pendingAction" : submitLabel)}
+        </AuthButton>
+      </AuthForm>
+      <AuthFooter>
+        <AuthLink
           data-testid="sign-in-forgot-password"
           href={forgotPasswordHref}
           onClick={onForgotPassword}
-          variant="sentence"
+          standalone
         >
           {translate("auth.signIn.forgotPassword")}
-        </UI.Link>
+        </AuthLink>
         {footer ?? (
-          <UI.Text variant="hint">
+          <span>
             {translate("auth.signIn.noAccount")}{" "}
-            <UI.Link href={registerHref} onClick={onRegister}>
+            <AuthLink href={registerHref} onClick={onRegister}>
               {translate("auth.signIn.howToGetOne")}
-            </UI.Link>
-          </UI.Text>
+            </AuthLink>
+          </span>
         )}
-      </UI.Inline>
-    </UI.AuthEntry>
+      </AuthFooter>
+    </AuthFrame>
   );
 }

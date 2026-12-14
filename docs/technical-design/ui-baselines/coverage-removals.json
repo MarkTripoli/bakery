@@ -1,4 +1,12 @@
 {
   "schemaVersion": 1,
-  "records": []
+  "records": [
+    {
+      "kind": "catalog-rule",
+      "identity": "applies:auth-entry:apps/web/src/screens/SignInScreen.tsx",
+      "baseSha": "18184c67f13bb5fddd4494fc27d31344e81ae344",
+      "rationale": "The sign-in screen moved off @bakery/ui onto shadcn/ui, so the @bakery/ui auth-entry composition no longer describes it (#1426).",
+      "retired": true
+    }
+  ]
 }
