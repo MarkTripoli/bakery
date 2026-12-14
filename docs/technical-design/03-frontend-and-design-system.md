@@ -574,7 +574,7 @@ observable behavior and contract failure.
 Every authenticated product route renders inside `AppShell`
 (`packages/ui/src/templates/AppShell.tsx`), composed in
 `apps/web/src/shell/AppLayout.tsx`. Auth entry routes and `/organizations`
-keep their own `AuthEntry` layouts and never show the shell. The shell follows
+keep their own auth frame (`apps/web/src/components/auth/auth-frame.tsx`) and never show the shell. The shell follows
 the enterprise Paper frames 5J-0 (desktop work queue) and E8-0 (phone work
 queue); `UI-CONTRACT.md` assigns the profiles.
 

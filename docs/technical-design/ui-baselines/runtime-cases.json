@@ -49,22 +49,6 @@
       "zoom": 1,
       "interaction": "load"
     },
-    "paper-auth-entry-light-fine": {
-      "viewport": {
-        "width": 1440,
-        "height": 960
-      },
-      "dpr": 1,
-      "theme": "light",
-      "storedPreference": "light",
-      "pointer": "fine",
-      "locale": "en-US",
-      "direction": "ltr",
-      "timezone": "UTC",
-      "reducedMotion": "no-preference",
-      "zoom": 1,
-      "interaction": "load"
-    },
     "desktop-light-fine": {
       "viewport": {
         "width": 1280,
@@ -545,38 +529,6 @@
       "context": "desktop-light-fine"
     },
     {
-      "id": "template.authEntry.contract.paper-auth-entry-light-fine",
-      "catalogId": "template.authEntry",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-templates-authentry--contract",
-      "context": "paper-auth-entry-light-fine"
-    },
-    {
-      "id": "template.authEntry.contract.phone-light-coarse",
-      "catalogId": "template.authEntry",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-templates-authentry--contract",
-      "context": "phone-light-coarse",
-      "assertions": [
-        "containment",
-        "target-size"
-      ]
-    },
-    {
-      "id": "template.authEntry.contract.pseudo-locale",
-      "catalogId": "template.authEntry",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-templates-authentry--contract",
-      "context": "pseudo-locale"
-    },
-    {
-      "id": "template.authEntry.contract.rtl",
-      "catalogId": "template.authEntry",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-templates-authentry--contract",
-      "context": "rtl"
-    },
-    {
       "id": "template.formWithSummary.contract.desktop-light-fine",
       "catalogId": "template.formWithSummary",
       "requiredCaseId": "contract",
@@ -777,13 +729,6 @@
       "catalogId": "ui.artifactViewer",
       "requiredCaseId": "contract",
       "storyId": "bakery-organisms-artifactviewer--contract",
-      "context": "desktop-light-fine"
-    },
-    {
-      "id": "ui.authHeading.contract.desktop-light-fine",
-      "catalogId": "ui.authHeading",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-authheading--contract",
       "context": "desktop-light-fine"
     },
     {

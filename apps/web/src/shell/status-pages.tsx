@@ -14,7 +14,7 @@ const MAINTENANCE_RETRY_MS = 15_000;
 const RECONNECTING_RETRY_MS = 5_000;
 const COPIED_MS = 2_500;
 
-function useWorkPath(): string {
+export function useWorkPath(): string {
   const router = useRouter();
   return Object.hasOwn(router.routesByPath, "/tasks") ? "/tasks" : "/";
 }

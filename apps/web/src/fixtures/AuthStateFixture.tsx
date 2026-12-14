@@ -30,6 +30,7 @@ import { passwordSpecimens } from "./auth/password.tsx";
 import { passkeysSpecimens } from "./auth/passkeys.tsx";
 import { passkeyAddSpecimens } from "./auth/passkey-add.tsx";
 import { reauthSpecimens } from "./auth/reauth.tsx";
+import { refusalSpecimens } from "./auth/refusal.tsx";
 
 type Specimens = Readonly<Record<string, () => JSX.Element>>;
 
@@ -80,6 +81,7 @@ const registry: Specimens = {
   ...prefixed("passkeys", passkeysSpecimens),
   ...prefixed("passkey-add", passkeyAddSpecimens),
   ...prefixed("reauth", reauthSpecimens),
+  ...prefixed("refusal", refusalSpecimens),
 };
 
 export const authFixtureStates: readonly string[] = Object.keys(registry);

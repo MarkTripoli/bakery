@@ -2217,8 +2217,9 @@ test.describe("connected clients and consent", () => {
     const organization = page.getByLabel("Organization");
     await expect(organization).toHaveValue(/a1$/);
     expect(await chevronOffCentre(organization)).toBeLessThan(1);
-    await expect(page.getByText("Only this organization is included"))
-      .toBeVisible();
+    await expect(organization).toHaveAccessibleDescription(
+      "Only this organization is included in the grant.",
+    );
     await organization.selectOption({ label: "Harbor Labs · Admin" });
     await expect(page.getByText("Your organization")).toBeVisible();
     await expect(page.getByText("Harbor Labs", { exact: true })).toBeVisible();
