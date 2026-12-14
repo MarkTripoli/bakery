@@ -31,7 +31,7 @@ const baseSha = "b".repeat(40);
 const workflowSha = "c".repeat(40);
 const runId = "123456789";
 const runAttempt = "2";
-const dependencies = "deno:2.9.8,node:24.23.0,pnpm:12.23.0";
+const dependencies = "node:24.23.0,pnpm:12.23.0";
 
 const readWorkflow = (name: string) =>
   readFile(`.github/workflows/${name}`, "utf8");
