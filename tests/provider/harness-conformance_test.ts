@@ -462,12 +462,6 @@ const usageTruth: Scenario = async (adapter) => {
 
 const MISSING_KILL_HELPER = "/nonexistent/bakery-kill";
 
-/**
- * Scenario 8: when the group cannot be signaled (helper missing, and the
- * lane grants no broad run permission for process.kill) the adapter must say so:
- * an abort is unknown-termination, a timeout is a non-retryable teardown
- * fault. Needs the restricted lane grants, so it skips under a broad grant.
- */
 const unconfirmedTeardown: Scenario = async (adapter) => {
   const broad = permissionState({ name: "run" }) === "granted";
   if (broad) {
