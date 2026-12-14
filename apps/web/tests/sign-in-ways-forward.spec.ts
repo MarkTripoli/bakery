@@ -437,7 +437,7 @@ test("the theme switch sits at the end of the header row, away from the form", a
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/__fixtures__/auth/login-github-disabled");
   const toggle = page.getByRole("button", { name: /theme/i }).first();
-  const pane = page.locator(".ui-auth-entry__header");
+  const pane = page.locator('[data-slot="auth-header"]');
   await expect(toggle).toBeVisible();
   const [toggleBox, paneBox] = await Promise.all([
     toggle.boundingBox(),
@@ -574,8 +574,8 @@ for (
 test("the mark and name sit centred above the card at 390px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/__fixtures__/auth/login-default");
-  const brand = await page.locator(".ui-auth-entry__brand").boundingBox();
-  const card = await page.locator(".ui-auth-entry__column .ui-panel")
+  const brand = await page.locator('[data-slot="auth-brand"]').boundingBox();
+  const card = await page.locator('[data-slot="auth-frame"] [data-slot="card"]')
     .boundingBox();
   expect(brand).not.toBeNull();
   expect(card).not.toBeNull();
