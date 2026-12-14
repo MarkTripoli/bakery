@@ -1,3 +1,10 @@
+import { processEnvironment } from "../helpers/process-environment.ts";
+import { type AddressInfo, createServer } from "node:net";
+import {
+  runCommand,
+  spawnChild,
+  streamText,
+} from "../../scripts/ci/run-command.ts";
 import { test } from "node:test";
 import { assertEquals, assertExists } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
@@ -17,6 +24,17 @@ import {
   stopAfter,
   terminateProcessGroup,
 } from "./helpers/process-group.ts";
+
+function unusedLoopbackPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const listener = createServer();
+    listener.once("error", reject);
+    listener.listen(0, "127.0.0.1", () => {
+      const address = listener.address() as AddressInfo;
+      listener.close(() => resolve(address.port));
+    });
+  });
+}
 
 type Scope = { principalId: string; organizationId: string };
 
@@ -218,13 +236,12 @@ async function seedArtifact(
 async function startVite(
   serverOrigin: string,
 ): Promise<{ origin: string; stop: () => Promise<void> }> {
-  const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-  const port = (listener.addr as Deno.NetAddr).port;
-  listener.close();
+  const port = await unusedLoopbackPort();
   const origin = `http://127.0.0.1:${port}`;
   console.log(`ARTIFACT_VITE_E2E_PORT=${port}`);
-  const command = new Deno.Command("setsid", {
-    args: [
+  const command = spawnChild(
+    "setsid",
+    [
       "pnpm",
       "--dir",
       "apps/web",
@@ -237,16 +254,16 @@ async function startVite(
       String(port),
       "--strictPort",
     ],
-    env: {
-      ...Deno.env.toObject(),
-      BAKERY_SERVER_PORT: new URL(serverOrigin).port,
+    {
+      env: {
+        ...processEnvironment(),
+        BAKERY_SERVER_PORT: new URL(serverOrigin).port,
+      },
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
+  );
   const group = ownedProcessGroup(command);
-  const stdout = new Response(command.stdout).text();
-  const stderr = new Response(command.stderr).text();
+  const stdout = streamText(command.stdout);
+  const stderr = streamText(command.stderr);
   let stopped = false;
   const stop = async (): Promise<void> => {
     if (stopped) return;
@@ -276,38 +293,33 @@ async function proveInPhoneBrowser(
   fixture: ArtifactFixture,
   cookie: string,
 ): Promise<void> {
-  const child = new Deno.Command("node", {
-    args: ["apps/web/tests/helpers/task-artifact-linked-read-browser.mjs"],
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const writer = child.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(JSON.stringify({
-    baseUrl,
-    fixture: {
-      organizationId: fixture.scope.organizationId,
-      taskId: fixture.taskId,
-      wrongTaskId: fixture.wrongTaskId,
-      artifactId: fixture.artifactId,
-      versionId: fixture.versionId,
-      artifactName: fixture.artifactName,
-      contentText: fixture.contentText,
-      sha256: fixture.sha256,
-      sizeBytes: fixture.content.byteLength,
+  const result = await runCommand(
+    "node",
+    ["apps/web/tests/helpers/task-artifact-linked-read-browser.mjs"],
+    {
+      input: new TextEncoder().encode(JSON.stringify({
+        baseUrl,
+        fixture: {
+          organizationId: fixture.scope.organizationId,
+          taskId: fixture.taskId,
+          wrongTaskId: fixture.wrongTaskId,
+          artifactId: fixture.artifactId,
+          versionId: fixture.versionId,
+          artifactName: fixture.artifactName,
+          contentText: fixture.contentText,
+          sha256: fixture.sha256,
+          sizeBytes: fixture.content.byteLength,
+        },
+        sessionCookie: cookie,
+      })),
     },
-    sessionCookie: cookie,
-  })));
-  await writer.close();
-  const [status, stdout, stderr] = await Promise.all([
-    child.status,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
+  );
+  const stdout = result.stdout.toString("utf8");
+  const stderr = result.stderr.toString("utf8");
   assertEquals(
-    status.code,
+    result.code,
     0,
-    `Artifact browser helper failed with exit code ${status.code}: ${stderr}`,
+    `Artifact browser helper failed with exit code ${result.code}: ${stderr}`,
   );
   assertEquals(stdout.includes("ARTIFACT_PHONE_BROWSER_PROOF=passed"), true);
 }
@@ -329,8 +341,9 @@ async function proveLiveArtifactBrowsers(
         "artifact-preview-live",
       ]
     ) {
-      const result = await new Deno.Command("pnpm", {
-        args: [
+      const result = await runCommand(
+        "pnpm",
+        [
           "--filter",
           "@bakery/web",
           "exec",
@@ -343,36 +356,36 @@ async function proveLiveArtifactBrowsers(
           `--output=../../artifacts/ui-baseline/test-results/artifact-live-${project}-${spec}`,
           "--workers=2",
         ],
-        env: {
-          ...Deno.env.toObject(),
-          BASE_URL: baseUrl,
-          BAKERY_REAL_API: "1",
-          BAKERY_ARTIFACT_EMAIL: credentials.email,
-          BAKERY_ARTIFACT_PASSWORD: credentials.password,
-          BAKERY_ARTIFACT_SESSION_COOKIE: credentials.sessionCookie,
-          BAKERY_ARTIFACT_ORGANIZATION_ID: fixture.scope.organizationId,
-          BAKERY_ARTIFACT_TASK_ID: fixture.taskId,
-          BAKERY_ARTIFACT_ID: fixture.artifactId,
-          BAKERY_ARTIFACT_VERSION_ID: fixture.versionId,
-          BAKERY_ARTIFACT_SHA256: fixture.sha256,
-          BAKERY_REVIEW_ARTIFACT_ID: review.reviewArtifactId,
-          BAKERY_REVIEW_VERSION1_ID: review.reviewVersion1Id,
-          BAKERY_REVIEW_VERSION2_ID: review.reviewVersion2Id,
-          BAKERY_REVIEW_VERSION1_TEXT: review.reviewVersion1Text.trim(),
-          BAKERY_REVIEW_VERSION2_TEXT: review.reviewVersion2Text.trim(),
-          BAKERY_EXPIRED_TASK_ID: review.expiredTaskId,
-          BAKERY_EXPIRED_ARTIFACT_ID: review.expiredArtifactId,
-          BAKERY_EXPIRED_SHA256: review.expiredSha256,
-          BAKERY_DENIED_SESSION_COOKIE: review.deniedSessionCookie,
-          BAKERY_ARTIFACT_PREVIEW_ORIGIN: previewOrigin,
-          BAKERY_PREVIEW_TASK_ID: review.previewTaskId,
-          BAKERY_PREVIEW_ARTIFACT_ID: review.previewArtifactId,
-          BAKERY_PREVIEW_VERSION_ID: review.previewVersionId,
-          BAKERY_PREVIEW_HEADING: review.previewHeading,
+        {
+          env: {
+            ...processEnvironment(),
+            BASE_URL: baseUrl,
+            BAKERY_REAL_API: "1",
+            BAKERY_ARTIFACT_EMAIL: credentials.email,
+            BAKERY_ARTIFACT_PASSWORD: credentials.password,
+            BAKERY_ARTIFACT_SESSION_COOKIE: credentials.sessionCookie,
+            BAKERY_ARTIFACT_ORGANIZATION_ID: fixture.scope.organizationId,
+            BAKERY_ARTIFACT_TASK_ID: fixture.taskId,
+            BAKERY_ARTIFACT_ID: fixture.artifactId,
+            BAKERY_ARTIFACT_VERSION_ID: fixture.versionId,
+            BAKERY_ARTIFACT_SHA256: fixture.sha256,
+            BAKERY_REVIEW_ARTIFACT_ID: review.reviewArtifactId,
+            BAKERY_REVIEW_VERSION1_ID: review.reviewVersion1Id,
+            BAKERY_REVIEW_VERSION2_ID: review.reviewVersion2Id,
+            BAKERY_REVIEW_VERSION1_TEXT: review.reviewVersion1Text.trim(),
+            BAKERY_REVIEW_VERSION2_TEXT: review.reviewVersion2Text.trim(),
+            BAKERY_EXPIRED_TASK_ID: review.expiredTaskId,
+            BAKERY_EXPIRED_ARTIFACT_ID: review.expiredArtifactId,
+            BAKERY_EXPIRED_SHA256: review.expiredSha256,
+            BAKERY_DENIED_SESSION_COOKIE: review.deniedSessionCookie,
+            BAKERY_ARTIFACT_PREVIEW_ORIGIN: previewOrigin,
+            BAKERY_PREVIEW_TASK_ID: review.previewTaskId,
+            BAKERY_PREVIEW_ARTIFACT_ID: review.previewArtifactId,
+            BAKERY_PREVIEW_VERSION_ID: review.previewVersionId,
+            BAKERY_PREVIEW_HEADING: review.previewHeading,
+          },
         },
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      );
       const decoder = new TextDecoder();
       const output = `${decoder.decode(result.stdout)}${
         decoder.decode(result.stderr)
@@ -490,11 +503,11 @@ test(
       assertExists(connectedRoles.find(({ role }) => role === "bakery_app"));
       console.log("OWNED_POSTGRES_AUTH=owner:bakery,server:bakery_app");
 
-      const build = await new Deno.Command("pnpm", {
-        args: ["--filter", "@bakery/web", "build"],
-        stdout: "inherit",
-        stderr: "inherit",
-      }).spawn().status;
+      const build = await spawnChild(
+        "pnpm",
+        ["--filter", "@bakery/web", "build"],
+        { stdout: "inherit", stderr: "inherit" },
+      ).status;
       assertEquals(build.code, 0, "Artifact web production build failed");
       vite = await startVite(stack.origin);
       // The app is served on 127.0.0.1 (the Vite origin) and previews on

@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { createAuthProvider } from "../../apps/server/src/modules/auth/index.ts";
@@ -155,16 +157,16 @@ async function withIssue42DatabaseEnvironment<T>(
     BAKERY_APP_DATABASE_URL: stack.appDatabaseUrl,
   };
   for (const name of names) {
-    previous[name] = Deno.env.get(name);
-    Deno.env.set(name, values[name]);
+    previous[name] = process.env[name];
+    process.env[name] = values[name];
   }
   try {
     return await callback();
   } finally {
     for (const name of names) {
       const value = previous[name];
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
   }
 }
@@ -263,7 +265,7 @@ test("public supervisor run recovers durable interrupt and lost result ACK", () 
     const worker = await registeredWorker(fixture, {
       name: "issue42-real-supervisor",
     });
-    const stateDir = await Deno.makeTempDir({
+    const stateDir = await makeTempDir({
       prefix: "issue42-real-supervisor-",
     });
     try {
@@ -478,7 +480,7 @@ test("public supervisor run recovers durable interrupt and lost result ACK", () 
       assertEquals(recoveredSupervisor.fatalReason, null);
     } finally {
       phase("supervisor-recovery", "cleanup");
-      await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+      await rm(stateDir, { recursive: true }).catch(() => undefined);
     }
   });
 });
@@ -488,7 +490,7 @@ test("real stack restarts quarantine the lost attempt and reject terminal claims
     jobCompletionTimeout: "10s",
   });
   const stack = realStack.stack;
-  const stateDir = await Deno.makeTempDir({
+  const stateDir = await makeTempDir({
     prefix: "issue42-real-stack-lifecycle-",
   });
   try {
@@ -623,7 +625,7 @@ test("real stack restarts quarantine the lost attempt and reject terminal claims
     assertEquals((await stack.readWorkflowState(seed)).runStatus, "failed");
   } finally {
     phase("stack-restart", "cleanup");
-    await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
+    await rm(stateDir, { recursive: true }).catch(() => undefined);
     await realStack.cleanup();
   }
 });

@@ -1,5 +1,5 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 /**
  * Writes a plugin job's code to disk for a contained runtime (#29, B14.02).
@@ -102,12 +102,9 @@ export async function materializePluginCode(
     await chmod(dir, 0o755);
     for (const [path, bytes] of decoded) {
       const target = `${dir}/${path}`;
-      const slash = target.lastIndexOf("/");
-      await mkdir(target.slice(0, slash), {
-        recursive: true,
-        mode: 0o755,
-      });
+      await makeReadableDirectories(dirname(target));
       await writeFile(target, bytes, { flag: "wx", mode: 0o644 });
+      await chmod(target, 0o644);
     }
   } catch (error) {
     await rm(dir, { recursive: true }).catch(() => undefined);
@@ -118,4 +115,13 @@ export async function materializePluginCode(
     entry: response.entry,
     remove: () => rm(dir, { recursive: true }).catch(() => undefined),
   };
+}
+
+async function makeReadableDirectories(target: string): Promise<void> {
+  const firstCreated = await mkdir(target, { recursive: true, mode: 0o755 });
+  if (firstCreated === undefined) return;
+  for (let path = target;; path = dirname(path)) {
+    await chmod(path, 0o755);
+    if (path === firstCreated) return;
+  }
 }

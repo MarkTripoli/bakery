@@ -1,3 +1,6 @@
+import { runCommand } from "../../scripts/ci/run-command.ts";
+import { writeFile, chmod, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import {
   assert,
@@ -23,7 +26,7 @@ import {
  * so when they cannot run rather than passing without proving anything.
  */
 
-const IMAGE = Deno.env.get("BAKERY_PLUGIN_TEST_IMAGE") ?? "alpine:latest";
+const IMAGE = process.env["BAKERY_PLUGIN_TEST_IMAGE"] ?? "alpine:latest";
 const ENV = { [DOCKER_FLAG]: "1" };
 const LIMITS: PluginJobLimits = {
   cpus: 1,
@@ -36,11 +39,7 @@ const LIMITS: PluginJobLimits = {
 
 async function dockerReady(): Promise<boolean> {
   try {
-    const out = await new Deno.Command("docker", {
-      args: ["image", "inspect", IMAGE],
-      stdout: "null",
-      stderr: "null",
-    }).output();
+    const out = await runCommand("docker", ["image", "inspect", IMAGE]);
     return out.code === 0;
   } catch {
     return false;
@@ -51,13 +50,13 @@ const ready = await dockerReady();
 // runner does not collect one per job.
 const tempDirs: string[] = [];
 async function makeTemp(prefix: string): Promise<string> {
-  const dir = await Deno.makeTempDir({ prefix });
+  const dir = await makeTempDir({ prefix });
   tempDirs.push(dir);
   return dir;
 }
 async function removeTemps(): Promise<void> {
   for (const dir of tempDirs.splice(0)) {
-    await Deno.remove(dir, { recursive: true }).catch(() => undefined);
+    await rm(dir, { recursive: true }).catch(() => undefined);
   }
 }
 const dockerTest = (name: string, fn: () => Promise<void>) =>
@@ -71,11 +70,11 @@ const dockerTest = (name: string, fn: () => Promise<void>) =>
 
 async function job(script: string): Promise<string> {
   const dir = await makeTemp("plugin-job-");
-  await Deno.writeTextFile(`${dir}/main.sh`, script);
+  await writeFile(`${dir}/main.sh`, script);
   // A bind mount keeps host permissions, and the job runs as an unprivileged
   // user, so the code directory has to be readable by it.
-  await Deno.chmod(dir, 0o755);
-  await Deno.chmod(`${dir}/main.sh`, 0o644);
+  await chmod(dir, 0o755);
+  await chmod(`${dir}/main.sh`, 0o644);
   return dir;
 }
 
@@ -114,10 +113,14 @@ function run(
 }
 
 async function containerExists(name: string): Promise<boolean> {
-  const out = await new Deno.Command("docker", {
-    args: ["ps", "-a", "--filter", `name=${name}`, "--format", "{{.Names}}"],
-    stdout: "piped",
-  }).output();
+  const out = await runCommand("docker", [
+    "ps",
+    "-a",
+    "--filter",
+    `name=${name}`,
+    "--format",
+    "{{.Names}}",
+  ]);
   return new TextDecoder().decode(out.stdout).trim().length > 0;
 }
 
@@ -315,16 +318,15 @@ dockerTest(
 async function inspectWhileRunning(name: string) {
   // Twenty seconds: under load Docker takes several seconds to start one.
   for (let waited = 0; waited < 200; waited++) {
-    const out = await new Deno.Command("docker", {
-      args: ["ps", "-q", "--filter", `name=${name}`],
-      stdout: "piped",
-    }).output();
+    const out = await runCommand("docker", [
+      "ps",
+      "-q",
+      "--filter",
+      `name=${name}`,
+    ]);
     const id = new TextDecoder().decode(out.stdout).trim();
     if (id.length > 0) {
-      const inspect = await new Deno.Command("docker", {
-        args: ["inspect", id],
-        stdout: "piped",
-      }).output();
+      const inspect = await runCommand("docker", ["inspect", id]);
       return JSON.parse(new TextDecoder().decode(inspect.stdout))[0];
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -376,7 +378,7 @@ dockerTest(
       ].join("\n"),
     );
     // Writable by anyone on the host, so only the read-only mount refuses a write.
-    await Deno.chmod(dir, 0o777);
+    await chmod(dir, 0o777);
     const { go } = run(dir);
     const end = await go();
     assertEquals(end.kind, "result");
@@ -409,11 +411,15 @@ dockerTest(
   "a job named like a container that already exists does not touch it, and same-named jobs do not collide",
   async () => {
     const decoy = `bakery-plugin-test-decoy-${crypto.randomUUID().slice(0, 8)}`;
-    const started = await new Deno.Command("docker", {
-      args: ["run", "-d", "--name", decoy, IMAGE, "sleep", "60"],
-      stdout: "null",
-      stderr: "null",
-    }).output();
+    const started = await runCommand("docker", [
+      "run",
+      "-d",
+      "--name",
+      decoy,
+      IMAGE,
+      "sleep",
+      "60",
+    ]);
     assertEquals(started.code, 0);
     try {
       const dir = await job(`sleep 2; echo '{"result":1}'`);
@@ -437,11 +443,7 @@ dockerTest(
       assertEquals(b.kind, "result");
       assertEquals(await containerExists(decoy), true);
     } finally {
-      await new Deno.Command("docker", {
-        args: ["rm", "-fv", decoy],
-        stdout: "null",
-        stderr: "null",
-      }).output();
+      await runCommand("docker", ["rm", "-fv", decoy]);
     }
   },
 );
@@ -568,10 +570,14 @@ dockerTest(
 );
 
 async function countNamed(prefix: string): Promise<number> {
-  const out = await new Deno.Command("docker", {
-    args: ["ps", "-a", "--filter", `name=${prefix}`, "--format", "{{.Names}}"],
-    stdout: "piped",
-  }).output();
+  const out = await runCommand("docker", [
+    "ps",
+    "-a",
+    "--filter",
+    `name=${prefix}`,
+    "--format",
+    "{{.Names}}",
+  ]);
   return new TextDecoder().decode(out.stdout).split("\n").filter((n) =>
     n.length > 0
   ).length;
@@ -602,7 +608,7 @@ dockerTest(
     // way a daemon's in-flight create does.
     const dir = await makeTemp("slow-docker-");
     const wrapper = `${dir}/docker`;
-    await Deno.writeTextFile(
+    await writeFile(
       wrapper,
       [
         "#!/bin/sh",
@@ -613,7 +619,7 @@ dockerTest(
         "esac",
       ].join("\n") + "\n",
     );
-    await Deno.chmod(wrapper, 0o755);
+    await chmod(wrapper, 0o755);
     const code = await job(`sleep 30`);
     const runtime = createDockerRuntime({
       env: ENV,

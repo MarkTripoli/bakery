@@ -1,5 +1,12 @@
 import { Command } from "@bakery/config/process";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -28,6 +35,7 @@ import { copyFile, lstat, mkdir, readdir, readFile, writeFile } from "node:fs/pr
 import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
 const suffix = { ts: ".js", mts: ".mjs", cts: ".cjs" };
+process.umask(0o022);
 const [source, target, jobEntry] = process.argv.slice(1);
 const fail = (code, path, cause) => {
   process.stderr.write(code + ":" + path.slice(target.length + 1) + (cause ? " (" + cause + ")" : "") + "\\n");
@@ -188,7 +196,10 @@ export async function stripTypeScriptInBoundary(
     const hookDir = join(base, "hook");
     await mkdir(codeDir);
     await mkdir(hookDir);
+    await chmod(codeDir, 0o755);
+    await chmod(hookDir, 0o755);
     await writeFile(join(hookDir, HOOK_FILE), LOAD_HOOK);
+    await chmod(join(hookDir, HOOK_FILE), 0o644);
     const result = await options.run([
       ...options.boundary,
       "--ro-bind",
