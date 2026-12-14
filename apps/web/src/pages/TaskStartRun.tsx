@@ -189,14 +189,6 @@ export function TaskStartRun(
           ?.defaultBudgetLimitUsd ?? ""
     );
   }, [preselectOffered]);
-  const preselected = preselectOffered !== undefined &&
-    presetId === preselectOffered;
-  useEffect(() => {
-    if (!preselected) return;
-    document.querySelector<HTMLElement>(
-      '[data-ui-region="start-run"] [data-start-run="submit"]',
-    )?.scrollIntoView({ block: "nearest" });
-  }, [preselected]);
   // A task whose plan stage waits for a human starts only from the approved,
   // unconsumed approval of its newest plan revision; the server decides.
   const gated = planPolicy(task) === "human_approval";
@@ -222,6 +214,13 @@ export function TaskStartRun(
     : [];
   const profileId = task.repositoryProfileId;
   const profileMissing = !repositoryFree && profileId === null;
+  const startable = !spendPending && preset !== undefined && !profileMissing;
+  const revealed = useRef(false);
+  useEffect(() => {
+    if (!startable || revealed.current || onCancel === undefined) return;
+    revealed.current = true;
+    requestAnimationFrame(revealStartRunSubmit);
+  }, [startable, onCancel]);
   const budgetMissing = spendLimited && !validBudget(budget);
   const blocked = reasons.length > 0 || profileMissing || !preset ||
     budgetMissing || spendPending;
@@ -589,4 +588,26 @@ export function TaskStartRun(
       </UI.Stack>
     )
     : form;
+}
+
+function revealStartRunSubmit() {
+  const form = document.querySelector<HTMLElement>(
+    '[data-ui-region="start-run"]',
+  );
+  const heading = form?.querySelector<HTMLElement>("h2");
+  const submit = form?.querySelector<HTMLElement>('[data-start-run="submit"]');
+  if (!heading || !submit) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ block: "start" });
+  const headingTop = heading.getBoundingClientRect().top;
+  submit.scrollIntoView({ block: "nearest" });
+  const headingPushedOff = heading.getBoundingClientRect().top < headingTop;
+  const workflow = document.getElementById("start-run-preset")?.closest(
+    "label",
+  );
+  if (headingPushedOff && workflow) {
+    workflow.scrollIntoView({ block: "start" });
+    submit.scrollIntoView({ block: "nearest" });
+  }
 }

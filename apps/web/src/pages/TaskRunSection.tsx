@@ -278,27 +278,6 @@ function PlacementNotice(
   );
 }
 
-function revealStartRunSubmit(heading: HTMLElement, patience: number) {
-  requestAnimationFrame(() => {
-    const submit = document.querySelector<HTMLElement>(
-      '[data-ui-region="start-run"] [data-start-run="submit"]',
-    );
-    if (submit !== null && !submit.matches(":disabled")) {
-      heading.scrollIntoView({ block: "start" });
-      const headingTop = heading.getBoundingClientRect().top;
-      submit.scrollIntoView({ block: "nearest" });
-      const headingPushedOff = heading.getBoundingClientRect().top < headingTop;
-      const workflow = document.getElementById("start-run-preset")?.closest(
-        "label",
-      );
-      if (headingPushedOff && workflow) {
-        workflow.scrollIntoView({ block: "start" });
-        submit.scrollIntoView({ block: "nearest" });
-      }
-    } else if (patience > 0) revealStartRunSubmit(heading, patience - 1);
-  });
-}
-
 function FailureDetails(
   { fault, onShow }: {
     readonly fault: StepFault;
@@ -412,13 +391,9 @@ export function TaskRunSection(
   const openForm = (kind: "new" | "fresh" | "restart") => {
     setOpened(kind);
     focusAfterPaint(() => {
-      const form = document.querySelector<HTMLElement>(
-        '[data-ui-region="start-run"]',
+      return document.querySelector<HTMLElement>(
+        '[data-ui-region="start-run"] h2',
       );
-      form?.scrollIntoView({ block: "nearest" });
-      const heading = form?.querySelector<HTMLElement>("h2");
-      if (heading) revealStartRunSubmit(heading, 30);
-      return heading;
     });
   };
   const closeForm = (kind: "new" | "fresh") => {
@@ -1103,7 +1078,8 @@ export function TaskRunSection(
           })
           : ended.kind === "unexplained" && !failedOutput.isLoading
           ? t(unexplainedFailureKey({
-            readsOutput: !guest,
+            readsOutput: !guest &&
+              (failedOutput.data?.items.length ?? 0) > 0,
             startsRuns: offersNewRun,
           }))
           : undefined;

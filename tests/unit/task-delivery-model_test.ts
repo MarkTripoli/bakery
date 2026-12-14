@@ -1622,6 +1622,18 @@ test("a completed run whose task has only an earlier run's pull request finished
   );
 });
 
+test("a completed run with a pull request and running checks shows the checks running", () => {
+  const model = deliveryModel(input({
+    runEnded: "completed",
+    pullRequests: [
+      pullRequest({ providerNumber: 7, runId: RUN, status: "open" }),
+    ],
+    checks: [check({ id: "c0", checkId: "k0", result: "pending" })],
+  }));
+  assertEquals(model.runEnded, false);
+  assertEquals(model.checks.running, 1);
+});
+
 test("a completed run never turns a fixing card into an ended one", () => {
   const fixing = {
     reviews: [review({ status: "changes_requested" })],

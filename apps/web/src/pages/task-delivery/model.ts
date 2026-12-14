@@ -1204,7 +1204,8 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     headSha,
     baseSha: input.baseSha,
     outOfDate,
-    runEnded: !!input.runEnded,
+    runEnded: !!input.runEnded &&
+      (input.runEnded !== "completed" || runPullRequestOf(input) === "none"),
     pullRequestMoved,
     checks,
     review,
