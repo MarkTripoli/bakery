@@ -1,5 +1,5 @@
 export async function relay(
-  stream: ReadableStream<Uint8Array>,
+  stream: AsyncIterable<Uint8Array>,
 ): Promise<string> {
   const decoder = new TextDecoder();
   let text = "";

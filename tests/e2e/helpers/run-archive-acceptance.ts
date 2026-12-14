@@ -1,3 +1,4 @@
+import { runCommand } from "../../../scripts/ci/run-command.ts";
 import { rm } from "node:fs/promises";
 import { makeTempDir } from "../../helpers/temp.ts";
 import { assert, assertEquals } from "@std/assert";
@@ -119,15 +120,10 @@ export async function assertRunArchiveAcceptance(stack: Stack, options: {
     assertEquals(stream.archive, "archived");
     assert(stream.segments.length > 1);
     const browser = async (phase: string) => {
-      const child = new Deno.Command("node", {
-        args: ["apps/web/tests/helpers/run-archive-browser.mjs"],
-        stdin: "piped",
-        stdout: "piped",
-        stderr: "piped",
-      }).spawn();
-      const writer = child.stdin.getWriter();
-      await writer.write(
-        new TextEncoder().encode(
+      const result = await runCommand("node", [
+        "apps/web/tests/helpers/run-archive-browser.mjs",
+      ], {
+        input: new TextEncoder().encode(
           JSON.stringify({
             ...options,
             taskId: job.taskId,
@@ -137,10 +133,8 @@ export async function assertRunArchiveAcceptance(stack: Stack, options: {
             phase,
           }),
         ),
-      );
-      await writer.close();
-      const result = await child.output();
-      assertEquals(result.code, 0, new TextDecoder().decode(result.stderr));
+      });
+      assertEquals(result.code, 0, result.stderr.toString("utf8"));
       console.log("RUN_ARCHIVE_BROWSER=" + phase + ":passed");
     };
     await browser("retained");

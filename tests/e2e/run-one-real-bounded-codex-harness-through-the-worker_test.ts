@@ -1,3 +1,4 @@
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
@@ -38,7 +39,7 @@ test(
   () =>
     withWorkerFixture(async (fixture) => {
       const scratch = await prepareScratchRepository("bakery-issue58-e2e-");
-      const stateDir = await Deno.makeTempDir({
+      const stateDir = await makeTempDir({
         prefix: "bakery-issue58-e2e-state-",
       });
 

@@ -46,7 +46,9 @@ export async function terminateProcessGroup(
   await group.exited;
 }
 
-export function ownedProcessGroup(command: Deno.ChildProcess): ProcessGroup {
+export function ownedProcessGroup(
+  command: Readonly<{ pid: number; status: Promise<unknown> }>,
+): ProcessGroup {
   const send = (name: "TERM" | "KILL" | "0") =>
     commandOutput("kill", {
       args: [`-${name}`, `-${command.pid}`],
