@@ -382,7 +382,7 @@ export function ChatComposer(props: ChatComposerProps) {
       </div>
       <div
         data-slot="chat-footnote"
-        className="ui-message-composer__footnote px-1 text-xs text-muted-foreground"
+        className="px-1 text-xs text-muted-foreground"
       >
         {unavailable
           ? t("tasks.chat.composer.loadFirst")

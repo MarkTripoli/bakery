@@ -674,7 +674,7 @@ export function TaskConversation(
       : !runEnded);
   const signoffOpen = planSignoff === "needed" && runApproval.approval !== null;
   const hold = stageHold(task, questions.data?.items ?? [], Date.now()) ??
-    (signoffOpen ? "approval" : undefined);
+    (runApproval.approval !== null ? "approval" : undefined);
   const ending = content ? undefined : stageEnding(taskRun, task.stopped);
   const statusWord = taskStatusOf({
     status: task.status,

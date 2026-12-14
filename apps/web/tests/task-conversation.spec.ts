@@ -4286,6 +4286,89 @@ async function quietRun(page: Page) {
   ) await page.route(empty, (route) => route.fulfill({ json: page_([]) }));
 }
 
+async function seedRunOutput(page: Page) {
+  await page.route("**/v1/output-streams?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [stepStream(stepFixture.id)],
+        nextCursor: null,
+        encodedBytes: 32,
+      },
+    }));
+  await page.route(
+    `**/v1/jobs/${contentUuid(81)}/attempts?*`,
+    (route) => route.fulfill({ json: page_([]) }),
+  );
+  await page.routeWebSocket("**/v1/events?*", (socket) => {
+    socket.onMessage((message) => {
+      const frame = JSON.parse(String(message));
+      if (frame.type !== "output.subscribe") return;
+      const sent = stepOutputBatch(frame.requestId);
+      socket.send(JSON.stringify({
+        ...sent,
+        batch: {
+          ...sent.batch,
+          parts: [{
+            ...sent.batch.parts[0],
+            text:
+              "Pushed rig/onboarding to origin\nOpened the pull request\nWaiting for the checks to start\n",
+          }],
+        },
+      }));
+    });
+  });
+}
+
+const sideChatId = "00000000-0000-4000-8000-0000000009c1";
+
+async function seedSideChat(page: Page) {
+  await page.route(
+    "**/v1/conversations",
+    (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+          status: 201,
+          json: {
+            id: sideChatId,
+            applicationId: null,
+            repositoryId: null,
+            title: baseTask.title,
+            createdBy: principalId,
+            archivedAt: null,
+            createdAt: baseTask.createdAt,
+            updatedAt: baseTask.createdAt,
+            version: 1,
+          },
+        })
+        : route.fallback(),
+  );
+  for (const read of ["messages", "turns"]) {
+    await page.route(
+      `**/v1/conversations/${sideChatId}/${read}*`,
+      (route) => route.fulfill({ json: page_([]) }),
+    );
+  }
+  await page.route(
+    "**/v1/agent-defaults/options*",
+    (route) => route.fulfill({ json: page_([]) }),
+  );
+  await page.route("**/v1/agent-defaults", (route) =>
+    route.fulfill({
+      json: {
+        writer: null,
+        reviewer: null,
+        answering: null,
+        answerer: {
+          agentId: "00000000-0000-4000-8000-000000000401",
+          name: "Drafting agent",
+          state: "ready",
+          model: "gpt-6.2-sol",
+        },
+        version: 1,
+      },
+    }));
+}
+
 test(
   "still: the task page while its run works, with tools and the menu",
   async ({ page }, testInfo) => {
@@ -4352,6 +4435,7 @@ test(
     await mockAuthenticatedSession(page);
     await openRun(page, "running", { revisions: world().revisions });
     await quietRun(page);
+    await seedSideChat(page);
     await page.reload();
     const box = page.getByRole("textbox", { name: "Message this task" });
     await expect(box).toBeVisible();
@@ -4370,6 +4454,7 @@ test(
     await expect(page.locator('[data-ui-region="tool-panel"]')).toBeVisible();
     await page.waitForTimeout(2000);
     await page.getByRole("tab", { name: "Chat" }).click();
+    await expect(page.getByText("Ask the agent on the side")).toBeVisible();
     await page.waitForTimeout(1200);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "More task actions" }).click();
@@ -4405,11 +4490,12 @@ test(
     );
     await openRun(page, "running", { revisions: world().revisions });
     await quietRun(page);
+    await seedRunOutput(page);
     await page.reload();
     await expect(page.getByRole("textbox", { name: "Message this task" }))
       .toBeVisible();
     await openRunTool(page);
-    await expect(rawOutput(page)).toBeVisible();
+    await expect(rawOutput(page)).toContainText("Opened the pull request");
     await page.waitForTimeout(600);
     await shootWindow(page, "rework-run-tool", phone ? "phone" : "desktop");
   },
@@ -4462,6 +4548,9 @@ test("a phone header keeps the status and the people on one line", async ({ page
         (statusBox.y + statusBox.height / 2),
     ),
   ).toBeLessThan(8);
+  if (
+    process.env.BAKERY_STILLS_DIR && test.info().project.name === "mobile"
+  ) await shootWindow(page, "rework-people", "phone");
 });
 
 test(
@@ -4494,7 +4583,11 @@ test(
     await page.setViewportSize(
       phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     );
-    const start = await openStartRun(page, { status: "ready", reasons: [] });
+    const start = await openStartRun(
+      page,
+      { status: "ready", reasons: [] },
+      { questions: [] },
+    );
     await start.scrollIntoViewIfNeeded();
     await page.waitForTimeout(600);
     await shootWindow(page, "rework-start-run", phone ? "phone" : "desktop");
@@ -7394,7 +7487,7 @@ async function expectContentStage(
   page: Page,
   number: number,
   name: string,
-  wait: "Automatic" | "Human approval",
+  wait: "Automatic" | "Human approval" | "Waiting for approval",
 ) {
   if (isPhone(page)) {
     await expect(stageStrip(page)).toContainText(`${name} · ${wait}`);
@@ -7640,7 +7733,7 @@ test.describe("a written content task", () => {
         ],
       },
     );
-    await expectContentStage(page, 3, "Approve", "Human approval");
+    await expectContentStage(page, 3, "Approve", "Waiting for approval");
     await expect(page.getByText(REVISED_TEXT).first()).toBeVisible();
     await expect(page.getByText(DRAFT_TEXT)).toHaveCount(0);
     await expect(page.getByText(REVIEW_TEXT)).toHaveCount(0);

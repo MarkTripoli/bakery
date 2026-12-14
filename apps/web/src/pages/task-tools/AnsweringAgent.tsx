@@ -3,6 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { Button } from "@/components/ui/button";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
@@ -204,14 +209,15 @@ export function AnsweringAgentChooser(
       onSaved={() => setOpen(false)}
     />
   );
+  const secondary = appearance === "secondary";
   if (phone) {
     return (
       <>
         <Button
           type="button"
-          variant={appearance === "secondary" ? "outline" : "link"}
+          variant={secondary ? "outline" : "link"}
           size="sm"
-          className={appearance === "secondary"
+          className={secondary
             ? "h-11"
             : "-my-4 h-auto px-1 py-4 text-xs underline"}
           onClick={() => setOpen(true)}
@@ -232,17 +238,23 @@ export function AnsweringAgentChooser(
     );
   }
   return (
-    <UI.Popover
-      floating
-      label={label}
-      onOpenChange={setOpen}
-      open={open}
-      trigger={trigger}
-      triggerAppearance={appearance === "secondary" ? "toolbar" : "plain"}
-      variant="interactive"
-    >
-      {form}
-    </UI.Popover>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant={secondary ? "outline" : "link"}
+          size="sm"
+          className={secondary
+            ? "pointer-coarse:h-11"
+            : "h-auto p-0 text-xs underline pointer-coarse:-my-4 pointer-coarse:px-1 pointer-coarse:py-4"}
+        >
+          {trigger}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" aria-label={label} className="w-80">
+        {form}
+      </PopoverContent>
+    </Popover>
   );
 }
 

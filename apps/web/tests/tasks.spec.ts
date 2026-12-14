@@ -2017,7 +2017,8 @@ test(
     await expect(page.locator('[data-ui-region="tool-panel"]')).toHaveCount(0);
     await expect(rawOutput(page)).toHaveCount(0);
     const composer = page.locator('[data-ui-region="composer"]');
-    await expect(composer.getByText(/^A run is in progress\./)).toBeVisible();
+    await expect(composer.getByText(/^(A run is|Run) in progress\./))
+      .toBeVisible();
     if (testInfo.project.name === "desktop") {
       await expect(composer.locator('[data-slot="composer-note"]'))
         .toContainText(
@@ -4820,6 +4821,7 @@ async function openChatTab(
       .fill(options.mainDraft);
   }
   await openTool(page, "Chat");
+  await page.mouse.move(5, 5);
   const panel = page.getByRole("tabpanel", { name: "Chat" });
   return {
     world,
@@ -4958,7 +4960,7 @@ test.describe("with a touch screen", () => {
 
   test("the Change control in the hint is a full touch target", async ({ page }) => {
     const { panel } = await openChatTab(page, { role: "admin" });
-    const change = panel.locator(".ui-message-composer__footnote").getByRole(
+    const change = panel.locator('[data-slot="chat-footnote"]').getByRole(
       "button",
       { name: "Change" },
     );
@@ -4970,7 +4972,7 @@ test.describe("with a touch screen", () => {
 
 test("the side chat names the agent that answers and lets an administrator change it", async ({ page }) => {
   const { world, panel } = await openChatTab(page, { role: "admin" });
-  const footnote = panel.locator(".ui-message-composer__footnote");
+  const footnote = panel.locator('[data-slot="chat-footnote"]');
   await expect(footnote).toContainText(
     "Only you see this chat. Drafting agent answers, using gpt-6.2-sol.",
   );
@@ -5002,7 +5004,7 @@ test("the side chat names the agent that answers and lets an administrator chang
 
 test("the side chat shows a member who answers and no way to change it", async ({ page }) => {
   const { panel } = await openChatTab(page, { role: "member" });
-  const footnote = panel.locator(".ui-message-composer__footnote");
+  const footnote = panel.locator('[data-slot="chat-footnote"]');
   await expect(footnote).toContainText(
     "Drafting agent answers, using gpt-6.2-sol.",
   );

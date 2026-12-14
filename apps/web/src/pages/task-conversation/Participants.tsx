@@ -28,7 +28,7 @@ export function Participants({ people, limit }: ParticipantsProps) {
       role="list"
       aria-label={t("tasks.conversation.participants.label")}
       data-ui-region="participants"
-      className="flex shrink-0 items-center -space-x-1.5"
+      className="flex shrink-0 items-center -space-x-0.5"
     >
       {shown.map((person) => {
         const name = person.you && !person.named

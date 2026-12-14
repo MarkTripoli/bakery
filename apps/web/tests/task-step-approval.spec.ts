@@ -456,6 +456,9 @@ test("a run waiting at an approval step says so and offers the review", async ({
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Review the signoff" }))
     .toBeVisible();
+  const status = page.locator('[data-ui-region="task-status"]');
+  await expect(status).toContainText("Waiting for approval");
+  await expect(status).toHaveAttribute("data-status", "needsYou");
   await page.mouse.move(5, 5);
   await still(page, "step-approval-waiting");
 });
