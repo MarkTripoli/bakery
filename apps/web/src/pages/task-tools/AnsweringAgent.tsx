@@ -211,9 +211,7 @@ export function AnsweringAgentChooser(
           type="button"
           variant={appearance === "secondary" ? "outline" : "link"}
           size="sm"
-          className={appearance === "secondary"
-            ? "h-11"
-            : "h-auto px-1 py-3 text-xs"}
+          className={appearance === "secondary" ? "h-11" : "h-11 px-1 text-xs"}
           onClick={() => setOpen(true)}
         >
           {trigger}

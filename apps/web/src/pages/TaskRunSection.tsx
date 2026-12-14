@@ -1807,7 +1807,9 @@ export function TaskRunSection(
               </Button>
             )}
           >
-            {t(forbidden ? "tasks.live.forbidden" : "tasks.run.loadFailed")}
+            <h2 className="font-medium">
+              {t(forbidden ? "tasks.live.forbidden" : "tasks.run.loadFailed")}
+            </h2>
           </Notice>
         )
         : validRun && run.data
