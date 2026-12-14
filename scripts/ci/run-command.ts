@@ -16,7 +16,7 @@ export type CommandOptions = Readonly<{
   cwd?: string | URL;
   stderr?: "pipe" | "inherit";
   input?: Uint8Array;
-  signal?: AbortSignal;
+  timeoutMs?: number;
 }>;
 
 export function runCommand(
@@ -28,7 +28,8 @@ export function runCommand(
     const child = spawn(command, [...args], {
       env: options.env,
       cwd: options.cwd,
-      signal: options.signal,
+      timeout: options.timeoutMs,
+      killSignal: "SIGKILL",
       stdio: [
         options.input === undefined ? "ignore" : "pipe",
         "pipe",

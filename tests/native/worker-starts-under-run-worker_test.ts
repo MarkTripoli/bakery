@@ -169,7 +169,7 @@ exec ${quoted(Deno.execPath())} "\${args[@]}"
         BAKERY_WORKER_MCP_STDIO_PROGRAMS: specs.map((spec) => spec.command)
           .join(","),
       },
-      signal: AbortSignal.timeout(120_000),
+      timeoutMs: 120_000,
     });
     const printed = new TextDecoder().decode(launched.stdout);
     const report = printed.split("\n")

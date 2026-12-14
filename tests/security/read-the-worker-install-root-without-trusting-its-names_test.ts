@@ -8,6 +8,9 @@ import {
   UnreadableRecord,
 } from "../../packages/worker-bootstrap/src/index.ts";
 import { spawnSync } from "node:child_process";
+import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 
 // #18 (security): the install root is a directory anyone with write access to
 // it could have changed. `status` and `doctor` read three things from it (the
@@ -22,6 +25,7 @@ const FIXTURE =
   new URL("../fixtures/worker-bootstrap-hostile-root.ts", import.meta.url)
     .pathname;
 const MAX_MS = 3_000;
+const HUNG_FIXTURE_KILL_MS = 15_000;
 const MAX_RSS = 400 * 1024 * 1024;
 
 type Result = {
@@ -35,21 +39,10 @@ type Result = {
 async function run(which: string, hostile: string): Promise<Result> {
   const root = await mkdtemp(join(tmpdir(), "bakery-hostile-root-"));
   try {
-    const child = new Deno.Command(Deno.execPath(), {
-      args: ["run", "--allow-all", FIXTURE, which, hostile, root],
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
-    // A command that hangs is killed here, which fails the case.
-    const timer = setTimeout(() => {
-      try {
-        child.kill("SIGKILL");
-      } catch {
-        // already gone
-      }
-    }, 15_000);
-    const output = await child.output();
-    clearTimeout(timer);
+    const output = await commandOutput(process.execPath, {
+      args: [...nodeScriptArgs(), FIXTURE, which, hostile, root],
+      timeoutMs: HUNG_FIXTURE_KILL_MS,
+    });
     assert(
       output.success,
       `${which}/${hostile}: ${new TextDecoder().decode(output.stderr)}`,
