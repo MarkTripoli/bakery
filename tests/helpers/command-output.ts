@@ -11,6 +11,7 @@ export async function commandOutput(
     readonly clearEnv?: boolean;
     readonly cwd?: string | URL;
     readonly input?: Uint8Array | string;
+    readonly signal?: AbortSignal;
   } = {},
 ): Promise<
   { code: number; success: boolean; stdout: Uint8Array; stderr: Uint8Array }
@@ -20,6 +21,7 @@ export async function commandOutput(
     options.args ?? [],
     {
       cwd: options.cwd,
+      signal: options.signal,
       input: typeof options.input === "string"
         ? new TextEncoder().encode(options.input)
         : options.input,

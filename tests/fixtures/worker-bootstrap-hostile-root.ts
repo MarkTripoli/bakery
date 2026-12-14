@@ -1,3 +1,4 @@
+import { commandOutput } from "../helpers/command-output.ts";
 import { createHash } from "node:crypto";
 import { chmod, mkdir, symlink, truncate, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -62,7 +63,7 @@ const target = which === "pairing"
   : join(release, "bakery-worker");
 await Deno.remove(target);
 if (hostile === "fifo") {
-  const made = await new Deno.Command("mkfifo", { args: [target] }).output();
+  const made = await commandOutput("mkfifo", { args: [target] });
   if (!made.success) throw new Error("mkfifo failed");
 } else if (hostile === "devzero") {
   await symlink("/dev/zero", target);

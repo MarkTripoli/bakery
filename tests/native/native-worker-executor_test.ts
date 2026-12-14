@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { dirname, join } from "node:path";
 import { NativeOutputCapture } from "../../apps/worker/src/native-output.ts";
@@ -22,6 +23,8 @@ import {
   NativeExecutorError,
 } from "../../apps/worker/src/executor.ts";
 import { nodeFixtureArguments } from "../helpers/native-fixture-runtime.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
+import { type SpawnedChild, spawnChild } from "../../scripts/ci/run-command.ts";
 import { denoCheckInspection } from "../helpers/deno-check-inspection.ts";
 import { RepositoryInspectionReportSchema } from "../../packages/contracts/src/repository-inspection.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
@@ -174,17 +177,17 @@ function descriptorInspectionAction(
     descriptorScript,
     "const input = new Uint8Array(1);",
     "const stdinRead = await Deno.stdin.read(input);",
-    "const detached = new Deno.Command(Deno.execPath(), {",
-    `  args: ["eval", ${JSON.stringify(descendantScript)}],`,
-    '  detached: true, stdin: "null", stdout: "null", stderr: "null",',
-    "}).spawn();",
+    `const detached = childProcess.spawn(process.execPath, ["-e", scriptOf(${
+      JSON.stringify(descendantScript)
+    })], { detached: true, stdio: "ignore" });`,
+    'const detachedClosed = new Promise((resolve) => detached.once("close", resolve));',
     "let descendantObserved = false;",
     "for (let attempt = 0; attempt < 100; attempt++) {",
     `  try { await Deno.stat(${marker}); descendantObserved = true; break; } catch {`,
     "    const { promise, resolve } = Promise.withResolvers(); setTimeout(resolve, 10); await promise;",
     "  }",
     "}",
-    "await detached.status;",
+    "await detachedClosed;",
     `const descendantObservation = JSON.parse(await Deno.readTextFile(${marker}));`,
     "await Deno.stdout.write(new TextEncoder().encode(JSON.stringify({",
     "  pid: Deno.pid,",
@@ -211,20 +214,14 @@ async function recoverCrashWindow(
   const markerPath = `${directory}/window.json`;
   const childPath =
     new URL("./native-worker-executor-child.ts", import.meta.url).pathname;
-  const worker = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--no-check",
-      "--allow-all",
-      childPath,
-      cgroupRoot!,
-      directory,
-      markerPath,
-      crashWindow,
-    ],
-    stdout: "null",
-    stderr: "inherit",
-  }).spawn();
+  const worker = spawnChild(process.execPath, [
+    ...nodeScriptArgs(),
+    childPath,
+    cgroupRoot!,
+    directory,
+    markerPath,
+    crashWindow,
+  ], { stdout: "ignore", stderr: "inherit" });
   try {
     await waitForFile(markerPath);
     const sidecarDirectory = `${directory}/native-executions`;
@@ -260,11 +257,7 @@ async function recoverCrashWindow(
     }
     assertEquals(remaining, []);
   } finally {
-    try {
-      worker.kill("SIGKILL");
-    } catch {
-      // The worker already exited.
-    }
+    worker.kill("SIGKILL");
     await worker.status.catch(() => undefined);
     await Deno.remove(directory, { recursive: true }).catch(() => undefined);
   }
@@ -273,8 +266,7 @@ async function recoverCrashWindow(
 function detachedDescendantAction(): NativeActionDefinition {
   const descendantScript = JSON.stringify("setInterval(() => {}, 1000);");
   const script = [
-    `const detached = new Deno.Command(Deno.execPath(), {`,
-    `args: ["eval", ${descendantScript}], detached: true, stdout: "null", stderr: "null"}).spawn();`,
+    `const detached = childProcess.spawn(process.execPath, ["-e", scriptOf(${descendantScript})], { detached: true, stdio: "ignore" });`,
     "await Deno.stdout.write(new TextEncoder().encode(JSON.stringify({",
     "  parent: Deno.pid,",
     "  detached: detached.pid,",
@@ -476,19 +468,18 @@ nativeTest(
     const parentEnvCanary = `parent-env-${crypto.randomUUID()}`;
     const previousCanary = Deno.env.get(PARENT_ENV_CANARY);
     let parentFile: Deno.FsFile | undefined;
-    let controlProcess: Deno.ChildProcess | undefined;
+    let controlProcess: SpawnedChild | undefined;
     let listener: Deno.Listener | undefined;
     try {
       Deno.env.set(PARENT_ENV_CANARY, parentEnvCanary);
       await Deno.writeTextFile(parentFilePath, parentFileCanary);
       const before = await readProcFdTargets();
       parentFile = await Deno.open(parentFilePath, { read: true });
-      controlProcess = new Deno.Command(Deno.execPath(), {
-        args: ["-e", "setInterval(() => {}, 1000);"],
-        stdin: "piped",
-        stdout: "null",
-        stderr: "null",
-      }).spawn();
+      controlProcess = spawnChild(
+        process.execPath,
+        ["-e", "setInterval(() => {}, 1000);"],
+        { stdin: "pipe", stdout: "ignore", stderr: "ignore" },
+      );
       listener = Deno.listen({
         transport: "tcp",
         hostname: "127.0.0.1",
@@ -612,11 +603,7 @@ nativeTest(
       parentFile?.close();
       listener?.close();
       if (controlProcess) {
-        try {
-          controlProcess.kill("SIGKILL");
-        } catch {
-          // The control process already exited.
-        }
+        controlProcess.kill("SIGKILL");
         await controlProcess.status.catch(() => undefined);
       }
       if (previousCanary === undefined) {
@@ -707,8 +694,8 @@ nativeTest(
         'if (roots.length !== 1) throw new Error("AUTHORIZED_ROOT_COUNT");',
         "const root = roots[0];",
         'const entry = await Deno.readTextFile(root + "/SKILL.md");',
-        'const run = await new Deno.Command(root + "/bin/run.sh", { stdout: "piped", stderr: "piped" }).output();',
-        'if (!run.success) throw new Error("AUTHORIZED_ROOT_EXECUTION_FAILED");',
+        'const run = childProcess.spawnSync(root + "/bin/run.sh", { stdio: ["ignore", "pipe", "pipe"] });',
+        'if (run.status !== 0) throw new Error("AUTHORIZED_ROOT_EXECUTION_FAILED");',
         "await Deno.stdout.write(new TextEncoder().encode(JSON.stringify({",
         "  entry,",
         "  run: new TextDecoder().decode(run.stdout),",
@@ -856,11 +843,11 @@ nativeTest(
     const directory = await Deno.makeTempDir({
       prefix: "bakery-native-cgroup-",
     });
-    const unrelated = new Deno.Command(Deno.execPath(), {
-      args: ["-e", "setInterval(() => {}, 1000);"],
-      stdout: "null",
-      stderr: "null",
-    }).spawn();
+    const unrelated = spawnChild(
+      process.execPath,
+      ["-e", "setInterval(() => {}, 1000);"],
+      { stdout: "ignore", stderr: "ignore" },
+    );
     const observed: Uint8Array[] = [];
     const output: NativeOutputSink = {
       write(channel, chunk) {
@@ -922,19 +909,13 @@ nativeTest(
     const childPath =
       new URL("./native-worker-executor-child.ts", import.meta.url)
         .pathname;
-    const worker = new Deno.Command(Deno.execPath(), {
-      args: [
-        "run",
-        "--no-check",
-        "--allow-all",
-        childPath,
-        cgroupRoot!,
-        directory,
-        markerPath,
-      ],
-      stdout: "null",
-      stderr: "inherit",
-    }).spawn();
+    const worker = spawnChild(process.execPath, [
+      ...nodeScriptArgs(),
+      childPath,
+      cgroupRoot!,
+      directory,
+      markerPath,
+    ], { stdout: "ignore", stderr: "inherit" });
     try {
       await waitForFile(markerPath);
       const sidecarDirectory = `${directory}/native-executions`;
@@ -959,11 +940,7 @@ nativeTest(
       }).initialize!();
       assertEquals(await pathExists(identity.cgroupPath), false);
     } finally {
-      try {
-        worker.kill("SIGKILL");
-      } catch {
-        // The worker already exited.
-      }
+      worker.kill("SIGKILL");
       await worker.status.catch(() => undefined);
       await Deno.remove(directory, { recursive: true }).catch(() => undefined);
     }
