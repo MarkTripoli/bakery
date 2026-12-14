@@ -404,7 +404,11 @@ export function TaskStartRun(
     );
   }
   const form = (
-    <UI.Stack data-ui-region="start-run" gap="compact">
+    <UI.Stack
+      data-task-detail-focus={onCancel === undefined ? undefined : ""}
+      data-ui-region="start-run"
+      gap="compact"
+    >
       <UI.Heading level="section">{t("tasks.startRun.heading")}</UI.Heading>
       {intro === null ? null : <UI.Text>{t(intro)}</UI.Text>}
       {restartRefused
