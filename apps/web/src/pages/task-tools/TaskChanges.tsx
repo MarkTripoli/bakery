@@ -1,5 +1,4 @@
 import { ChevronRightIcon, FileDiffIcon } from "lucide-react";
-import { formatNumber } from "@bakery/i18n";
 import { markInvisible } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -13,11 +12,10 @@ export function TaskChanges(
     onReview: (file: number) => void;
   }>,
 ) {
-  const { translate: t, locale } = useI18n();
+  const { translate: t } = useI18n();
   if (patch.state !== "ready") return null;
   const files = patch.files;
   if (files !== null && files.length === 0) return null;
-  const count = (value: number) => formatNumber(value, locale);
   return (
     <section
       data-ui-region="task-changes"
@@ -36,11 +34,9 @@ export function TaskChanges(
           {files === null ? t("tasks.tools.changes.saved.title") : t(
             "tasks.changes.summary",
             {
-              files: count(files.length),
-              added: count(files.reduce((sum, file) => sum + file.added, 0)),
-              removed: count(
-                files.reduce((sum, file) => sum + file.removed, 0),
-              ),
+              files: files.length,
+              added: files.reduce((sum, file) => sum + file.added, 0),
+              removed: files.reduce((sum, file) => sum + file.removed, 0),
             },
           )}
         </p>
@@ -74,8 +70,8 @@ export function TaskChanges(
                     {file.binary
                       ? t("tasks.fileViewer.diff.binary")
                       : t("tasks.changes.fileCounts", {
-                        added: count(file.added),
-                        removed: count(file.removed),
+                        added: file.added,
+                        removed: file.removed,
                       })}
                   </span>
                 </Button>
@@ -84,7 +80,7 @@ export function TaskChanges(
             {files.length > SHOWN_FILES && (
               <li className="px-3 py-1 text-xs text-muted-foreground">
                 {t("tasks.changes.more", {
-                  count: count(files.length - SHOWN_FILES),
+                  count: files.length - SHOWN_FILES,
                 })}
               </li>
             )}

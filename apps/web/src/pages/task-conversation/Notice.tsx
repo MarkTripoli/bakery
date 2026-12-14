@@ -20,6 +20,7 @@ export type NoticeProps = Readonly<{
   role?: "alert" | "status" | "none";
   id?: string;
   "data-ui-region"?: string;
+  "data-testid"?: string;
 }>;
 
 export function Notice(

@@ -460,6 +460,19 @@ test("a run waiting at an approval step says so and offers the review", async ({
   await still(page, "step-approval-waiting");
 });
 
+test("a phone keeps the waiting status on one line beside its sentence", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const state = page.locator('[data-slot="run-state"]');
+  await expect(state).toHaveText("Waiting for you");
+  expect((await state.boundingBox())!.height).toBeLessThan(28);
+  const review = page.getByRole("button", { name: "Review the signoff" });
+  await expect(review).toBeVisible();
+  const row = (await page.locator('[data-slot="run-status"]').boundingBox())!;
+  const reviewBox = (await review.boundingBox())!;
+  expect(reviewBox.x - row.x).toBeLessThan(12);
+});
+
 test("a notification about a step approval lands on the open review", async ({ page }) => {
   await open(page, { path: `/tasks/${id}?at=approval:${approvalId}` });
   await expect(page.locator("#step-approval-heading")).toBeVisible();

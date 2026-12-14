@@ -1,6 +1,11 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { IN_NEW_TAB, OpensInNewTab } from "./elsewhere.tsx";
 import type { MessageKey, Translator } from "@bakery/i18n";
 import type { AgentDefaultChoice } from "../../api/client.ts";
@@ -14,6 +19,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { Notice } from "../task-conversation/Notice.tsx";
 import {
   agentOptionLabel,
   agentsByName,
@@ -41,6 +47,7 @@ export function AnsweringAgentForm(
   const [picked, setPicked] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome>("idle");
   const [pending, setPending] = useState(false);
+  const selectId = useId();
   const agents = agentsByName(options.data?.items ?? [], locale);
   const firstReady = agents.find((agent) => agent.state === "ready");
   const current = defaults.data?.answering ?? defaults.data?.answerer ?? null;
@@ -96,70 +103,86 @@ export function AnsweringAgentForm(
   };
 
   return (
-    <UI.Stack gap="compact" data-ui-region="answering-agent-form">
+    <div
+      data-ui-region="answering-agent-form"
+      className="flex flex-col items-start gap-2 text-sm text-foreground"
+    >
       {outcome === "changed"
-        ? (
-          <UI.InlineNotice tone="warning">
-            {t("settings.defaultAgents.changed")}
-          </UI.InlineNotice>
-        )
+        ? <Notice tone="warning">{t("settings.defaultAgents.changed")}</Notice>
         : null}
-      {nobody ? <UI.Text>{t("tasks.chat.unconfigured.none")}</UI.Text> : (
+      {nobody ? <p>{t("tasks.chat.unconfigured.none")}</p> : (
         <>
-          {intro === undefined ? null : <UI.Text>{t(intro)}</UI.Text>}
-          <UI.Combobox
-            disabled={loading || pending}
-            label={t("tasks.chat.answerer.label")}
-            labelHidden={labelHidden}
-            name="answering"
-            onChange={(event) => {
-              setPicked(event.currentTarget.value);
-              setOutcome("idle");
-            }}
-            options={loading
-              ? [{
-                label: t("tasks.chat.unconfigured.loading"),
-                value: "",
-              }]
-              : agents.map((agent) => ({
-                disabled: agent.state !== "ready",
-                label: agentOptionLabel(agent, t),
-                value: agent.agentId,
-              }))}
-            value={value}
-          />
+          {intro === undefined ? null : <p>{t(intro)}</p>}
+          <div className="flex w-full flex-col gap-1">
+            <label
+              htmlFor={selectId}
+              className={labelHidden
+                ? "sr-only"
+                : "text-xs font-medium text-muted-foreground"}
+            >
+              {t("tasks.chat.answerer.label")}
+            </label>
+            <NativeSelect
+              id={selectId}
+              name="answering"
+              className="w-full"
+              disabled={loading || pending}
+              value={value}
+              onChange={(event) => {
+                setPicked(event.currentTarget.value);
+                setOutcome("idle");
+              }}
+            >
+              {loading
+                ? (
+                  <NativeSelectOption value="">
+                    {t("tasks.chat.unconfigured.loading")}
+                  </NativeSelectOption>
+                )
+                : agents.map((agent) => (
+                  <NativeSelectOption
+                    key={agent.agentId}
+                    value={agent.agentId}
+                    disabled={agent.state !== "ready"}
+                  >
+                    {agentOptionLabel(agent, t)}
+                  </NativeSelectOption>
+                ))}
+            </NativeSelect>
+          </div>
           {chosen !== null && chosen.state !== "ready"
             ? (
-              <UI.InlineNotice tone="warning">
+              <Notice tone="warning">
                 {t(unusableWarning("answering", chosen.state), {
                   agent: chosen.name,
                 })}
-              </UI.InlineNotice>
+              </Notice>
             )
             : null}
           {outcome === "failed"
             ? (
-              <UI.InlineNotice tone="error">
+              <Notice tone="error">
                 {t("tasks.chat.unconfigured.saveError")}
-              </UI.InlineNotice>
+              </Notice>
             )
             : null}
-          <UI.Button
-            disabled={loading || value === ""}
-            loading={pending}
-            onClick={() => void save()}
+          <Button
             type="button"
-            variant="primary"
+            size="sm"
+            className="pointer-coarse:h-11"
+            disabled={loading || value === "" || pending}
+            aria-busy={pending || undefined}
+            onClick={() => void save()}
           >
             {t(saveLabel)}
-          </UI.Button>
+          </Button>
         </>
       )}
       <RouterLink to={DEFAULT_AGENTS_PATH} variant="sentence" {...IN_NEW_TAB}>
         {t("tasks.chat.unconfigured.more")}
         <OpensInNewTab />
       </RouterLink>
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -184,13 +207,17 @@ export function AnsweringAgentChooser(
   if (phone) {
     return (
       <>
-        <UI.Button
-          onClick={() => setOpen(true)}
+        <Button
           type="button"
-          variant={appearance}
+          variant={appearance === "secondary" ? "outline" : "link"}
+          size="sm"
+          className={appearance === "secondary"
+            ? "h-11"
+            : "h-auto px-1 py-3 text-xs"}
+          onClick={() => setOpen(true)}
         >
           {trigger}
-        </UI.Button>
+        </Button>
         <UI.Sheet
           onCancel={(event) => event.stopPropagation()}
           onClose={(event) => event.stopPropagation()}
@@ -258,7 +285,7 @@ function hintWithModel(t: Translator, agent: string, model: string) {
   return (
     <>
       {before}
-      <UI.DataText fit variant="identifier">{model}</UI.DataText>
+      <span className="font-mono whitespace-nowrap">{model}</span>
       {after}
     </>
   );

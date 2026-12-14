@@ -59,7 +59,7 @@ export function TaskFrame(
     <h1
       className={cn(
         "min-w-0 text-sm leading-6 font-medium text-foreground",
-        phone ? "break-words" : "truncate",
+        phone ? "col-start-2 row-start-1 break-words" : "truncate",
       )}
     >
       {title}
@@ -76,18 +76,17 @@ export function TaskFrame(
     >
       <header
         className={cn(
-          "flex min-h-13 shrink-0 gap-2 border-b border-border/60 px-3 md:px-5",
-          phone ? "items-start py-1.5" : "items-center",
+          "min-h-13 shrink-0 border-b border-border/60 px-3 md:px-5",
+          phone
+            ? "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 py-1.5"
+            : "flex items-center gap-2",
         )}
       >
         {leading}
         <div
-          className={cn(
-            "flex min-w-0 flex-1",
-            phone
-              ? "flex-col items-start gap-1 py-1.5"
-              : "items-center gap-2.5",
-          )}
+          className={phone
+            ? "contents"
+            : "flex min-w-0 flex-1 items-center gap-2.5"}
         >
           {home
             ? (
@@ -104,9 +103,22 @@ export function TaskFrame(
               </Breadcrumb>
             )
             : heading}
-          {status}
+          {phone
+            ? (
+              <div className="col-span-2 col-start-2 row-start-2 flex min-w-0 pb-1">
+                {status}
+              </div>
+            )
+            : status}
         </div>
-        <div className="flex shrink-0 items-center gap-1">{trailing}</div>
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-1",
+            phone && "col-start-3 row-start-1",
+          )}
+        >
+          {trailing}
+        </div>
       </header>
       <div
         className="relative min-h-0 flex-1 overflow-y-auto"

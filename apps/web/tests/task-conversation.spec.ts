@@ -21,6 +21,7 @@ import {
   openRunTool,
   rawOutput,
   runState,
+  runTool,
   runStepsToggle,
   showRunSteps,
 } from "./helpers/run-view.ts";
@@ -4413,6 +4414,55 @@ test(
     await shootWindow(page, "rework-run-tool", phone ? "phone" : "desktop");
   },
 );
+
+test("the thread view reaches the Run tool and its raw output", async ({ page }) => {
+  await openRun(page, "running", { revisions: world().revisions });
+  await quietRun(page);
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Message this task" }))
+    .toBeVisible();
+  await expect(runTool(page)).toHaveCount(0);
+  const updates = page.getByRole("status", { name: "Run updates" });
+  await expect(updates).toHaveAttribute("aria-live", "polite");
+  await expect(updates).toHaveAttribute("aria-atomic", "true");
+  await expect(updates).not.toBeEmpty();
+  const run = await openRunTool(page);
+  await expect(run).toBeVisible();
+  await expect(rawOutput(page)).toBeVisible();
+  await expect(rawOutput(page).getByRole("heading", { name: "Raw output" }))
+    .toBeVisible();
+});
+
+test("a phone header keeps the status and the people on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const others = ["Robin Reviewer", "Sam Tester", "Kit Planner"].map((
+    displayName,
+    index,
+  ) => ({
+    principalId: `00000000-0000-4000-8000-0000000009a${index}`,
+    principalType: "human",
+    displayName,
+  }));
+  await open(page, world({ participants: [me, teammate, ...others] }));
+  const status = page.locator('[data-ui-region="task-status"]');
+  const people = page.locator('[data-ui-region="participants"]');
+  await expect(status).toBeVisible();
+  await expect(people.getByRole("listitem")).toHaveCount(3);
+  const more = people.locator("[data-participants-more]");
+  await expect(more).toContainText("+3");
+  await expect(more).toContainText("Robin Reviewer");
+  const statusBox = (await status.boundingBox())!;
+  const peopleBox = (await people.boundingBox())!;
+  expect(statusBox.height).toBeLessThan(32);
+  expect(peopleBox.x).toBeGreaterThanOrEqual(statusBox.x + statusBox.width);
+  expect(peopleBox.x + peopleBox.width).toBeLessThanOrEqual(390);
+  expect(
+    Math.abs(
+      peopleBox.y + peopleBox.height / 2 -
+        (statusBox.y + statusBox.height / 2),
+    ),
+  ).toBeLessThan(8);
+});
 
 test(
   "still: a finished run, folded and with its steps shown",

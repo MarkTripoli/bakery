@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import type { WorkflowDefinitionProposalResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -16,6 +16,7 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import { MakeCopyDialog } from "../library/MakeCopyDialog.tsx";
 import { versionSource } from "../library/copy-workflow.ts";
+import { Notice } from "./Notice.tsx";
 import { invalidateProposals } from "./useProposalDecisions.ts";
 
 export function ProposalManagedTarget(
@@ -53,9 +54,9 @@ export function ProposalManagedTarget(
 
   if (copyId !== null) {
     return (
-      <UI.InlineNotice tone="information">
-        <UI.Stack gap="compact">
-          <UI.Text>
+      <Notice tone="information">
+        <div className="flex flex-col items-start gap-2">
+          <p>
             {existing.data === undefined
               ? t("tasks.conversation.proposal.locked.hasCopyLoading", {
                 organization: organizationName,
@@ -64,7 +65,7 @@ export function ProposalManagedTarget(
                 organization: organizationName,
                 copy: existing.data.name,
               })}
-          </UI.Text>
+          </p>
           <RouterLink
             to="/library/workflows/$workflowId"
             params={{ workflowId: copyId }}
@@ -73,15 +74,15 @@ export function ProposalManagedTarget(
             {t("tasks.conversation.proposal.locked.openCopy")}
             <OpensInNewTab />
           </RouterLink>
-        </UI.Stack>
-      </UI.InlineNotice>
+        </div>
+      </Notice>
     );
   }
   if (!canCopy) {
     return (
-      <UI.InlineNotice tone="information">
+      <Notice tone="information">
         {t("library.builtIn.page.memberNotice")}
-      </UI.InlineNotice>
+      </Notice>
     );
   }
   const failed = source.isError || versions.isError;
@@ -89,14 +90,17 @@ export function ProposalManagedTarget(
     (source.isPending || versions.isPending);
   return (
     <>
-      <UI.InlineNotice
+      <Notice
         tone={failed ? "error" : "warning"}
         action={sourceUnread ? <OfflineRead /> : (
-          <UI.Button
+          <Button
             variant="outline"
+            size="sm"
+            className="pointer-coarse:h-11"
             disabled={!failed && (source.data === undefined ||
               version === undefined)}
-            loading={!failed && (source.isPending || versions.isPending)}
+            aria-busy={!failed && (source.isPending || versions.isPending) ||
+              undefined}
             onClick={() => {
               if (failed) {
                 void source.refetch();
@@ -109,7 +113,7 @@ export function ProposalManagedTarget(
             {failed
               ? t("tasks.conversation.proposal.retry")
               : t("tasks.conversation.proposal.locked.copy")}
-          </UI.Button>
+          </Button>
         )}
       >
         {failed
@@ -118,7 +122,7 @@ export function ProposalManagedTarget(
             name: source.data?.name ?? proposal.name,
             organization: organizationName,
           })}
-      </UI.InlineNotice>
+      </Notice>
       {copying && source.data !== undefined && version !== undefined
         ? (
           <MakeCopyDialog

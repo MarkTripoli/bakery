@@ -3391,6 +3391,7 @@ test("the Changes card marks hidden characters in a file path", async ({ page })
   const card = page.locator('[data-ui-region="task-changes"]');
   await expect(card).toContainText("src/<U+202E>gpj.ts");
   await expect(card).not.toContainText("\u202e");
+  await expect(card).toContainText("1 file changed · 1 line added, 1 removed");
 });
 
 test("the viewer shows the first 1 MB of a longer patch as a diff", async ({ page }) => {

@@ -28,9 +28,10 @@ const DOT: Readonly<Record<TaskStatusTone, string>> = {
 };
 
 export function TaskStatusBadge(
-  { children, href, onSelect, tone, word }: Readonly<{
+  { children, href, oneLine = false, onSelect, tone, word }: Readonly<{
     tone: TaskStatusTone;
     word: TaskStatusWord;
+    oneLine?: boolean;
     href?: string;
     onSelect?: () => void;
     children: ReactNode;
@@ -40,13 +41,20 @@ export function TaskStatusBadge(
     <>
       <span
         aria-hidden="true"
-        className={cn("size-1.5 rounded-full", DOT[tone])}
+        className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])}
       />
-      <span className="min-w-0 wrap-break-word">{children}</span>
+      <span
+        className={oneLine ? "min-w-0 truncate" : "min-w-0 wrap-break-word"}
+      >
+        {children}
+      </span>
     </>
   );
   const shape = cn(
-    "h-auto min-h-6 max-w-full gap-1.5 rounded-md bg-transparent px-1.5 py-0.5 text-left text-xs font-normal whitespace-normal",
+    "h-auto min-h-6 max-w-full gap-1.5 rounded-md bg-transparent px-1.5 py-0.5 text-left text-xs font-normal",
+    oneLine
+      ? "min-w-0 shrink justify-start whitespace-nowrap"
+      : "whitespace-normal",
     TONE[tone],
   );
   if (href === undefined) {

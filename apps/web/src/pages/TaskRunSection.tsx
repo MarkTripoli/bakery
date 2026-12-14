@@ -9,8 +9,10 @@ import {
   useState,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { type RunTimelineEvent, shortReference } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Notice } from "./task-conversation/Notice.tsx";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -168,9 +170,12 @@ const ENDED_RUN_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 const LINE = "text-sm text-muted-foreground";
+const TEXT = "text-sm text-foreground";
+const SENTENCE_LINK =
+  "rounded-sm underline underline-offset-3 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function rowOf(
-  { description, ...event }: UI.RunTimelineEvent,
+  { description, ...event }: RunTimelineEvent,
 ): RunStepRow {
   return { ...event, summary: description };
 }
@@ -247,14 +252,14 @@ function BlockedNotice(
 ) {
   const { translate: t } = useI18n();
   if (run.blockedReason === null || run.blockedReason === undefined) {
-    return <UI.Text>{t("tasks.run.blockedWaiting")}</UI.Text>;
+    return <p className={TEXT}>{t("tasks.run.blockedWaiting")}</p>;
   }
   if (run.blockedReason !== "dependency_incomplete") {
-    return <UI.Text>{t("tasks.run.blockedUnknownWhy")}</UI.Text>;
+    return <p className={TEXT}>{t("tasks.run.blockedUnknownWhy")}</p>;
   }
   const tasks = run.blockingTasks ?? [];
   if (tasks.length === 0) {
-    return <UI.Text>{t("tasks.run.blockedWaiting")}</UI.Text>;
+    return <p className={TEXT}>{t("tasks.run.blockedWaiting")}</p>;
   }
   const link = (task: (typeof tasks)[number]) => (
     <RouterLink
@@ -267,31 +272,26 @@ function BlockedNotice(
   );
   if (tasks.length === 1) {
     return (
-      <UI.Text>
+      <p className={TEXT}>
         {withLink(
           t("tasks.run.blockedWaitingForOne", { task: LINK_SLOT }),
           link(tasks[0]),
         )}
-      </UI.Text>
+      </p>
     );
   }
   return (
-    <UI.Stack gap="compact">
-      <UI.Text>
+    <div className="flex flex-col gap-2">
+      <p className={TEXT}>
         {t("tasks.run.blockedWaitingForMany", { count: tasks.length })}
-      </UI.Text>
-      <UI.Stack gap="tight" role="list">
-        {tasks.map((task) => (
-          <UI.Inline key={task.id} role="listitem">
-            {link(task)}
-          </UI.Inline>
-        ))}
-      </UI.Stack>
+      </p>
+      <ul className="flex flex-col gap-0.5 text-sm">
+        {tasks.map((task) => <li key={task.id}>{link(task)}</li>)}
+      </ul>
       {tasks.length < MAX_BLOCKING_TASKS
         ? null
-        : <UI.Text variant="muted">{t("tasks.run.blockedWaitingMore")}
-        </UI.Text>}
-    </UI.Stack>
+        : <p className={LINE}>{t("tasks.run.blockedWaitingMore")}</p>}
+    </div>
   );
 }
 
@@ -303,15 +303,15 @@ function PlacementNotice(
     ? t("tasks.run.placement.noPermittedAccount", { machines: LINK_SLOT })
     : t("tasks.run.placement.noMachineOnline", { machines: LINK_SLOT });
   return (
-    <UI.Text>
+    <p className={TEXT}>
       {withLink(
         message,
-        <UI.Link variant="sentence" href="/machines" {...IN_NEW_TAB}>
+        <a href="/machines" className={SENTENCE_LINK} {...IN_NEW_TAB}>
           {t("shell.navigation.machines")}
           <OpensInNewTab />
-        </UI.Link>,
+        </a>,
       )}
-    </UI.Text>
+    </p>
   );
 }
 
@@ -324,38 +324,40 @@ function FailureDetails(
   const { translate: t } = useI18n();
   const [shown, setShown] = useState(false);
   return (
-    <UI.Stack data-failure="details" gap="compact">
-      <UI.Inline>
-        <UI.Button
-          aria-expanded={shown}
-          onClick={() => {
-            if (!shown) onShow();
-            setShown(!shown);
-          }}
-          variant="text"
-        >
-          {t(
-            shown
-              ? "tasks.run.action.hideDetails"
-              : "tasks.run.action.showDetails",
-          )}
-        </UI.Button>
-      </UI.Inline>
+    <div data-failure="details" className="flex flex-col items-start gap-2">
+      <Button
+        aria-expanded={shown}
+        onClick={() => {
+          if (!shown) {
+            onShow();
+          }
+          setShown(!shown);
+        }}
+        size="sm"
+        variant="link"
+        className="h-auto px-0 pointer-coarse:min-h-11"
+      >
+        {t(
+          shown
+            ? "tasks.run.action.hideDetails"
+            : "tasks.run.action.showDetails",
+        )}
+      </Button>
       {shown
         ? (
-          <UI.Stack data-failure="fault" gap="compact">
-            <UI.Text variant="muted">
+          <div data-failure="fault" className="flex flex-col gap-2">
+            <p className={LINE}>
               {t("tasks.run.failure.code", {
                 code: fault.code ?? t("tasks.run.failure.noCode"),
               })}
-            </UI.Text>
-            <UI.Text>
+            </p>
+            <p className={`${TEXT} wrap-break-word`}>
               {fault.message ?? t("tasks.run.failure.noMessage")}
-            </UI.Text>
-          </UI.Stack>
+            </p>
+          </div>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -467,7 +469,7 @@ export function TaskRunSection(
     `${scope.sessionGeneration}:${scope.organizationId}:${taskId}:${runId}`;
   const [receipts, setReceipts] = useState<{
     authority: string;
-    events: UI.RunTimelineEvent[];
+    events: RunTimelineEvent[];
   }>({ authority, events: [] });
   const run = useQuery({
     ...runQueryOptions(api, scope, runId),
@@ -840,7 +842,7 @@ export function TaskRunSection(
     : (
       <>
         {opened === null
-          ? actionsUnknown ? <UI.Skeleton shape="control" /> : (
+          ? actionsUnknown ? <Skeleton className="h-9 w-32" /> : (
             <>
               {offersFresh
                 ? (
@@ -1013,7 +1015,7 @@ export function TaskRunSection(
           <Button
             variant="link"
             size="xs"
-            className="pointer-coarse:h-11"
+            className="px-0 pointer-coarse:h-11"
             onClick={onReviewStep}
           >
             {copy.review}
@@ -1046,7 +1048,7 @@ export function TaskRunSection(
           <Button
             variant="link"
             size="xs"
-            className="pointer-coarse:h-11"
+            className="px-0 pointer-coarse:h-11"
             onClick={onReviewStep}
           >
             {copy.review}
@@ -1222,12 +1224,13 @@ export function TaskRunSection(
           );
         if (pullRequestsUnread) {
           return (
-            <UI.InlineNotice
+            <Notice
               action={
                 <Button
                   onClick={() => void finishedPullRequests.refetch()}
                   size="xs"
                   variant="outline"
+                  className="pointer-coarse:h-11"
                 >
                   {t("core.actions.retry")}
                 </Button>
@@ -1236,7 +1239,7 @@ export function TaskRunSection(
               tone="error"
             >
               {t("tasks.run.finished.pullRequestsUnread")}
-            </UI.InlineNotice>
+            </Notice>
           );
         }
         if (!endedWithoutPullRequest || !mayStartRuns) return null;
@@ -1533,7 +1536,7 @@ export function TaskRunSection(
         <InRunDock place="status">
           <span
             data-slot="run-state"
-            className="font-medium text-foreground"
+            className="shrink-0 font-medium whitespace-nowrap text-foreground"
           >
             {statusWord}
           </span>
@@ -1576,27 +1579,27 @@ export function TaskRunSection(
         ? null
         : (
           <div className={`flex flex-col ${offerGap}`}>
-            <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
+            <Notice tone="warning" data-ui-region="run-stopped">
               {timeStop === null
-                ? <UI.Text>{stop.reason}</UI.Text>
+                ? <p>{stop.reason}</p>
                 : (
-                  <UI.Stack gap="compact">
-                    <UI.Text variant="strong">{timeStop.title}</UI.Text>
-                    <UI.Text>{timeStop.body}</UI.Text>
-                  </UI.Stack>
+                  <div className="flex flex-col gap-1">
+                    <p className="font-medium">{timeStop.title}</p>
+                    <p>{timeStop.body}</p>
+                  </div>
                 )}
-            </UI.InlineNotice>
+            </Notice>
             {restartOffer}
           </div>
         )}
       {phase === undefined ? null : (
-        <UI.Text variant="muted">
+        <p className={LINE}>
           {t("tasks.run.phase", {
             number: phase.number,
             total: phase.total,
             title: phase.title,
           })}
-        </UI.Text>
+        </p>
       )}
       {activeRun && (
         <TargetResult
@@ -1660,11 +1663,13 @@ export function TaskRunSection(
           />
         )
         : null}
-      <UI.VisuallyHidden
-        role={threadShown ? undefined : "status"}
-        aria-live={threadShown ? undefined : "polite"}
-        aria-atomic={threadShown ? undefined : "true"}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
         aria-label={t("tasks.run.updates")}
+        data-slot="run-updates"
+        className="sr-only"
       >
         {validRun && run.data
           ? (
@@ -1693,7 +1698,7 @@ export function TaskRunSection(
                   </>
                 )
                 : null}
-              {stepUpdate && !steps.isError && !invalidSteps
+              {stepUpdate && !threadShown && !steps.isError && !invalidSteps
                 ? (
                   <>
                     . {t("tasks.run.stepUpdate")}: {stepUpdate.name} —{" "}
@@ -1704,7 +1709,7 @@ export function TaskRunSection(
             </>
           )
           : null}
-      </UI.VisuallyHidden>
+      </div>
       {validRun && run.data
         ? (
           <RunRulesChangedNotice
@@ -1734,28 +1739,38 @@ export function TaskRunSection(
             : undefined}
         >
           {(cursors.length > 1 || !!steps.data?.nextCursor) && (
-            <UI.CursorControls
-              variant="previousNext"
-              state={steps.isFetching ? "loading" : "ready"}
-              hasPrevious={cursors.length > 1}
-              hasNext={!steps.isError && !invalidSteps &&
-                !!steps.data?.nextCursor}
-              onPrevious={() => setCursors(cursors.slice(0, -1))}
-              onNext={() => {
-                if (steps.data?.nextCursor) {
-                  setCursors([...cursors, steps.data.nextCursor]);
-                }
-              }}
-              labels={{
-                controls: t("tasks.run.timeline"),
-                end: t("projects.onboarding.pagination.endOfResults"),
-                loadMore: t("projects.onboarding.pagination.loadMore"),
-                loading: t("projects.onboarding.pagination.loading"),
-                next: t("projects.onboarding.pagination.next"),
-                previous: t("projects.onboarding.pagination.previous"),
-                retry: t("tasks.live.retry"),
-              }}
-            />
+            <nav
+              aria-label={t("tasks.run.timeline")}
+              aria-busy={steps.isFetching || undefined}
+              data-slot="run-step-pages"
+              className="flex items-center gap-2 pt-1"
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                className="pointer-coarse:h-11"
+                disabled={cursors.length <= 1 || steps.isFetching}
+                onClick={() => setCursors(cursors.slice(0, -1))}
+              >
+                {t("projects.onboarding.pagination.previous")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="pointer-coarse:h-11"
+                disabled={steps.isFetching || steps.isError || invalidSteps ||
+                  !steps.data?.nextCursor}
+                onClick={() => {
+                  if (steps.data?.nextCursor) {
+                    setCursors([...cursors, steps.data.nextCursor]);
+                  }
+                }}
+              >
+                {steps.isFetching
+                  ? t("projects.onboarding.pagination.loading")
+                  : t("projects.onboarding.pagination.next")}
+              </Button>
+            </nav>
           )}
         </RunStepRows>
       )}
@@ -1763,27 +1778,37 @@ export function TaskRunSection(
       {run.isPending
         ? (
           <LoadingArea>
-            <UI.Stack
+            <div
               aria-busy="true"
               aria-label={t("tasks.session.state.loading")}
-              gap="standard"
+              role="status"
+              className="flex flex-col gap-4"
             >
-              {[0, 1, 2].map((row) => <UI.Skeleton shape="row" key={row} />)}
-            </UI.Stack>
+              {[0, 1, 2].map((row) => (
+                <Skeleton className="h-4 w-full" key={row} />
+              ))}
+            </div>
           </LoadingArea>
         )
         : run.isError || mismatch
         ? (
-          <UI.ErrorState
-            title={t(
-              forbidden ? "tasks.live.forbidden" : "tasks.run.loadFailed",
-            )}
-            action={!forbidden && (
-              <UI.Button onClick={() => void run.refetch()}>
+          <Notice
+            role="alert"
+            tone="error"
+            data-ui-region="run-load-failed"
+            action={forbidden ? undefined : (
+              <Button
+                size="xs"
+                variant="outline"
+                className="pointer-coarse:h-11"
+                onClick={() => void run.refetch()}
+              >
                 {t("tasks.live.retry")}
-              </UI.Button>
+              </Button>
             )}
-          />
+          >
+            {t(forbidden ? "tasks.live.forbidden" : "tasks.run.loadFailed")}
+          </Notice>
         )
         : validRun && run.data
         ? (
@@ -1791,36 +1816,38 @@ export function TaskRunSection(
             {steps.isPending
               ? (
                 <LoadingArea>
-                  <UI.Text>{t("tasks.inbox.loading")}</UI.Text>
+                  <p className={LINE} role="status">
+                    {t("tasks.inbox.loading")}
+                  </p>
                 </LoadingArea>
               )
               : steps.isError || invalidSteps
               ? (
-                <UI.InlineNotice tone={forbidden ? "error" : "warning"}>
-                  <UI.Stack gap="compact">
-                    <UI.Text>
-                      {t(
-                        forbidden ? "tasks.live.forbidden" : "tasks.live.error",
-                      )}
-                    </UI.Text>
-                    {!forbidden && (
-                      <UI.Inline gap="compact">
-                        <UI.Button
-                          variant="outline"
-                          onClick={() => void steps.refetch()}
-                        >
-                          {t("tasks.live.retry")}
-                        </UI.Button>
-                      </UI.Inline>
-                    )}
-                  </UI.Stack>
-                </UI.InlineNotice>
+                <Notice
+                  tone={forbidden ? "error" : "warning"}
+                  data-ui-region="run-steps-failed"
+                  action={forbidden ? undefined : (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      className="pointer-coarse:h-11"
+                      onClick={() => void steps.refetch()}
+                    >
+                      {t("tasks.live.retry")}
+                    </Button>
+                  )}
+                >
+                  {t(forbidden ? "tasks.live.forbidden" : "tasks.live.error")}
+                </Notice>
               )
               : (
                 <>
                   {steps.data.items.length > 0 && (
                     <>
-                      <UI.Stack gap="none" data-landing-step={selectedStepId}>
+                      <div
+                        data-landing-step={selectedStepId}
+                        className="flex flex-col"
+                      >
                         <SessionStepThread
                           key={selectedStepId}
                           stepId={selectedStepId}
@@ -1847,7 +1874,7 @@ export function TaskRunSection(
                           highlightedItemId={itemParam ?? undefined}
                           rawOutput={null}
                         />
-                      </UI.Stack>
+                      </div>
                       {nowLinePublished ? null : nowLine}
                     </>
                   )}
@@ -2005,26 +2032,26 @@ export function TaskRunSection(
               >
                 {t("tasks.run.details")}
               </h3>
-              <UI.Text data-testid="run-id-row">
+              <p data-testid="run-id-row">
                 {t("tasks.run.id")}{" "}
                 <ReferenceLink kind="run" value={run.data.id} />
-              </UI.Text>
+              </p>
               {(run.data.workspaceBaseSha ?? run.data.baseSha) === null
                 ? null
                 : (
-                  <UI.Text>
+                  <p>
                     <ReferenceText
                       known={knownCommits([
                         run.data.workspaceBaseSha ?? run.data.baseSha,
                       ])}
                       text={t("tasks.run.startedFrom", {
-                        sha: UI.shortReference(
+                        sha: shortReference(
                           "commit",
                           (run.data.workspaceBaseSha ?? run.data.baseSha)!,
                         ),
                       })}
                     />
-                  </UI.Text>
+                  </p>
                 )}
               <RunRulesDetails
                 finished={run.data.finishedAt !== null}
@@ -2034,13 +2061,13 @@ export function TaskRunSection(
               />
               {usage
                 ? (
-                  <UI.Text>
+                  <p>
                     {t("tasks.run.output.usage", {
                       input: usage.inputTokens ?? t("tasks.run.unknown"),
                       output: usage.outputTokens ?? t("tasks.run.unknown"),
                       cost: usage.costUsd ?? t("tasks.run.unknown"),
                     })}
-                  </UI.Text>
+                  </p>
                 )
                 : null}
             </section>

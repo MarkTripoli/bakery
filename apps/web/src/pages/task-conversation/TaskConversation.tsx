@@ -721,6 +721,7 @@ export function TaskConversation(
         ? `#${WORKFLOW_PLAN_ID}`
         : undefined}
       onSelect={openWorkflowPlan}
+      oneLine={phone}
     >
       {statusLabel}
     </TaskStatusBadge>
@@ -1167,9 +1168,12 @@ export function TaskConversation(
                 title={task.title}
                 status={phone
                   ? (
-                    <div className="flex max-w-full flex-wrap items-center gap-2">
+                    <div
+                      data-slot="task-status-line"
+                      className="flex min-w-0 flex-1 items-center gap-2"
+                    >
                       {statusBadge}
-                      <Participants people={people} />
+                      <Participants people={people} limit={3} />
                     </div>
                   )
                   : <div className="flex shrink-0">{statusBadge}</div>}
@@ -1281,7 +1285,7 @@ export function TaskConversation(
                   >
                     <div
                       data-slot="run-status"
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 [&:not(:has([data-run-dock]>*)):not(:has(.ui-session-now))]:hidden"
+                      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1 [&:not(:has([data-run-dock]>*)):not(:has(.ui-session-now))]:hidden"
                     >
                       <NowLineOutlet />
                       <RunDockOutlet place="status">
