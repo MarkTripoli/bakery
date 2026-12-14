@@ -25,6 +25,7 @@ import {
   DELIVERY_DECISIONS,
   REVIEW_LOOP_LIMITS,
 } from "./review-evidence.ts";
+import { AccountSwitchingRulesSchema } from "./behaviour-rules.ts";
 import {
   type EffectiveRepositoryRuleEntry,
   EffectiveRepositoryRuleEntrySchema,
@@ -1313,6 +1314,12 @@ function primitive(
         REPOSITORY_RULE_ENTRY_LIMIT,
       ).describe("Proposed repository entries, at most one per rule key."),
     }).strict().describe("Proposed repository rule overrides.");
+  }
+  if (
+    path === "AccountSwitchingRulesPut.rules" ||
+    path === "AccountSwitchingRules.rules"
+  ) {
+    schema = AccountSwitchingRulesSchema;
   }
   if (
     path === "RepositoryEffectiveRules.entries" ||

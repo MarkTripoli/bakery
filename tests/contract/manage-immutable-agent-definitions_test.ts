@@ -19,6 +19,8 @@ import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
 import transport from "../../packages/contracts/generated/transport-schemas.ts";
 
 const expectedActions = [
+  "accountSwitchingRules.get",
+  "accountSwitchingRules.put",
   "agentDefaults.get",
   "agentDefaults.listOptions",
   "agentDefaults.put",
@@ -47,7 +49,7 @@ const expectedCapabilities = [
   "web",
 ];
 
-test("agent registry implements exactly the twelve catalog management actions", () => {
+test("agent registry implements exactly the fourteen catalog management actions", () => {
   const unavailable = () => Promise.reject(new Error("not called"));
   const registry = createAgentsActionRegistry(
     {} as PgDatabase,
@@ -59,6 +61,8 @@ test("agent registry implements exactly the twelve catalog management actions", 
       putDefaults: unavailable,
       getSpendSettings: unavailable,
       putSpendSettings: unavailable,
+      getAccountSwitchingRules: unavailable,
+      putAccountSwitchingRules: unavailable,
       createAgent: unavailable,
       updateAgent: unavailable,
       activateVersion: unavailable,
@@ -75,7 +79,7 @@ test("agent registry implements exactly the twelve catalog management actions", 
   assertEquals(
     catalogActions.filter(({ action }) => expectedActions.includes(action))
       .map(({ organizationContext }) => organizationContext),
-    Array(12).fill("required_authenticated_context"),
+    Array(expectedActions.length).fill("required_authenticated_context"),
   );
 });
 

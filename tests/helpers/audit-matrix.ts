@@ -2197,6 +2197,29 @@ export async function runAuditMatrix(
       }),
     },
     {
+      operation: "accountSwitchingRules.put",
+      failure: () =>
+        developerCall("PUT", "/v1/account-switching-rules", {
+          body: { rules: [] },
+        }),
+      success: async () => {
+        const current = await json(
+          await adminCall("GET", "/v1/account-switching-rules"),
+        );
+        const response = await adminCall("PUT", "/v1/account-switching-rules", {
+          body: { rules: current.rules },
+          headers: current.version === 0
+            ? {}
+            : { "If-Match": `"${current.version}"` },
+        });
+        return {
+          response,
+          organizationId: f.organizationId,
+          resourceId: f.organizationId,
+        };
+      },
+    },
+    {
       operation: "spendSettings.put",
       failure: () =>
         developerCall("PUT", "/v1/spend-settings", {

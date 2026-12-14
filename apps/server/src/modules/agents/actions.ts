@@ -49,6 +49,14 @@ export type AgentsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.SpendSettingsPut>,
   ) => Promise<z.output<typeof contractSchemas.SpendSettings>>;
+  getAccountSwitchingRules: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.Empty>,
+  ) => Promise<z.output<typeof contractSchemas.AccountSwitchingRules>>;
+  putAccountSwitchingRules: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.AccountSwitchingRulesPut>,
+  ) => Promise<z.output<typeof contractSchemas.AccountSwitchingRules>>;
   createAgent: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.NamedDefinitionCreate>,
@@ -203,6 +211,25 @@ export function createAgentsActionRegistry(
     policy: commandPolicy,
     explicitIdempotency: "key",
     handler: handlers.putSpendSettings,
+  });
+  registry.register({
+    name: AgentImplementedAction.AccountSwitchingRulesGet,
+    method: HttpMethod.Get,
+    path: "/v1/account-switching-rules",
+    input: contractSchemas.Empty,
+    output: contractSchemas.AccountSwitchingRules,
+    policy: { ...queryPolicy, access: ActionAccess.Admin },
+    handler: handlers.getAccountSwitchingRules,
+  });
+  registry.register({
+    name: AgentImplementedAction.AccountSwitchingRulesPut,
+    method: HttpMethod.Put,
+    path: "/v1/account-switching-rules",
+    input: contractSchemas.AccountSwitchingRulesPut,
+    output: contractSchemas.AccountSwitchingRules,
+    policy: commandPolicy,
+    explicitIdempotency: "key",
+    handler: handlers.putAccountSwitchingRules,
   });
 
   assertRegisteredActions(registry);
