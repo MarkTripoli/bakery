@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
 import { effectiveAccessQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
@@ -30,7 +32,6 @@ export function AgentWaiting(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const cache = useQueryClient();
-  const navigate = useNavigate();
   const { translate: t, locale } = useI18n();
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
@@ -132,28 +133,16 @@ export function AgentWaiting(
       key={machine.workerHostId}
       variant="sentence"
       href={`/machines/${machine.workerHostId}`}
-      onClick={(event) => {
-        event.preventDefault();
-        void navigate({
-          to: "/machines/$machineId",
-          params: { machineId: machine.workerHostId },
-          search: {},
-        });
-      }}
+      {...IN_NEW_TAB}
     >
       {machine.name}
+      <OpensInNewTab />
     </UI.Link>
   );
   const openMachines = (label: string) => (
-    <UI.Link
-      variant="sentence"
-      href="/machines"
-      onClick={(event) => {
-        event.preventDefault();
-        void navigate({ to: "/machines" });
-      }}
-    >
+    <UI.Link variant="sentence" href="/machines" {...IN_NEW_TAB}>
       {label}
+      <OpensInNewTab />
     </UI.Link>
   );
 
@@ -174,13 +163,15 @@ export function AgentWaiting(
                   machine: notice.machine.name,
                 })}
               </UI.Text>
-              <UI.Button
-                disabled={working}
+              <Button
+                size="sm"
                 variant="outline"
+                className="pointer-coarse:h-11"
+                disabled={working}
                 onClick={() => void change(notice.machine, false)}
               >
                 {t("tasks.agentWait.undo")}
-              </UI.Button>
+              </Button>
             </UI.Inline>
           )
           : notice.text}
@@ -220,15 +211,20 @@ export function AgentWaiting(
     ? undefined
     : only !== null
     ? (
-      <UI.Button
+      <Button
         data-testid="agent-wait-turn-on"
+        size="sm"
+        variant="outline"
+        className="h-auto min-h-8 py-1 text-left whitespace-normal pointer-coarse:min-h-11"
+        aria-busy={working || undefined}
         disabled={working}
-        loading={working}
-        variant="secondary"
         onClick={() => void change(only, true)}
       >
+        {working && (
+          <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+        )}
         {t("tasks.agentWait.turnOn", { agent, machine: only.name })}
-      </UI.Button>
+      </Button>
     )
     : (
       <UI.Popover
@@ -258,17 +254,17 @@ export function AgentWaiting(
       </UI.Popover>
     );
   return (
-    <UI.Stack gap="standard" data-testid="agent-wait">
-      <UI.AlertBanner
-        action={action}
+    <div data-slot="agent-wait" data-testid="agent-wait">
+      <div
         data-testid="agent-wait-card"
-        tone="warning"
+        role="status"
+        className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-xl border border-border/60 bg-card/60 px-3 py-2.5 text-sm text-foreground"
       >
-        <UI.Stack gap="tight">
-          <UI.Heading level="subsection">
+        <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+          <h3 className="text-sm font-medium">
             {t("tasks.agentWait.title", { agent })}
-          </UI.Heading>
-          <UI.Text>
+          </h3>
+          <p className="text-sm">
             {wait.machines.length === 0
               ? (
                 <>
@@ -291,26 +287,33 @@ export function AgentWaiting(
                   })} {names}
                 </>
               )}
-          </UI.Text>
-          <UI.Text variant="muted">
+          </p>
+          <p className="text-xs text-muted-foreground">
             {t("tasks.agentWait.second", { agent })}
-          </UI.Text>
-          {isAdmin
-            ? null
-            : (
-              <UI.Text variant="muted" data-testid="agent-wait-admin-only">
-                {t("tasks.agentWait.adminOnly", { agent })}
-              </UI.Text>
-            )}
+          </p>
+          {isAdmin ? null : (
+            <p
+              data-testid="agent-wait-admin-only"
+              className="text-xs text-muted-foreground"
+            >
+              {t("tasks.agentWait.adminOnly", { agent })}
+            </p>
+          )}
           {notice?.tone === "error"
             ? (
-              <UI.InlineNotice tone="warning" data-testid="agent-wait-error">
+              <p
+                data-testid="agent-wait-error"
+                className="text-xs text-destructive"
+              >
                 {notice.text}
-              </UI.InlineNotice>
+              </p>
             )
             : null}
-        </UI.Stack>
-      </UI.AlertBanner>
-    </UI.Stack>
+        </div>
+        {action === undefined
+          ? null
+          : <div className="ml-auto shrink-0">{action}</div>}
+      </div>
+    </div>
   );
 }

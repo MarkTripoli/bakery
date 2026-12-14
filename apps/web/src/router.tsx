@@ -83,6 +83,7 @@ import {
 } from "./shell/SettingsShellSlots.tsx";
 import { OrganizationSettingsPage } from "./pages/OrganizationSettingsPage.tsx";
 import { OrganizationDefaultAgentsPage } from "./pages/OrganizationDefaultAgentsPage.tsx";
+import { AccountSwitchingRulesPage } from "./pages/AccountSwitchingRulesPage.tsx";
 import { OrganizationStoragePage } from "./pages/OrganizationStoragePage.tsx";
 import {
   InstallationIntegrationsPage,
@@ -1127,6 +1128,12 @@ export const routeCoverage = [
   {
     id: "settings-organization-repository-rules",
     path: "/settings/organization/repository-rules",
+    classification: "production",
+    states: ["loading", "default", "empty", "error", "forbidden"],
+  },
+  {
+    id: "settings-organization-account-switching",
+    path: "/settings/organization/account-switching",
     classification: "production",
     states: ["loading", "default", "empty", "error", "forbidden"],
   },
@@ -2686,6 +2693,15 @@ const organizationDefaultAgentsRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+const organizationAccountSwitchingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/organization/account-switching",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: AccountSwitchingRulesPage,
+  errorComponent: ProtectedRouteError,
+});
+
 const organizationRepositoryRulesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/organization/repository-rules",
@@ -3721,6 +3737,7 @@ const routeTree = rootRoute.addChildren([
   pluginFrameRoute,
   organizationDefaultAgentsRoute,
   organizationRepositoryRulesRoute,
+  organizationAccountSwitchingRoute,
   repositoryRoute,
   repositoryRulesRoute,
   organizationRepositoryRuleEditorRoute,

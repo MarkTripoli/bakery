@@ -190,7 +190,8 @@
 
 /* Task surfaces keep full touch targets for every input and action, including
    fine-pointer desktop use. Descendant shared controls consume this token. */
-.ui-task-detail {
+.ui-task-detail,
+[data-slot="task-page"] {
   --target-min: var(--target-coarse);
 }
 
@@ -2977,82 +2978,6 @@ button.ui-activity-line__row:hover {
     inline-size: 100%;
   }
 }
-[data-ui-region="tool-chat"] {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-block-size: var(--space-0);
-  padding-inline: var(--space-4);
-}
-[data-ui-region="tool-panel"].ui-sheet [data-ui-region="tool-chat"] {
-  padding-inline: var(--space-0);
-}
-[data-ui-region="tool-chat-thread"] {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-block-size: var(--space-0);
-  overflow-y: auto;
-}
-[data-ui-region="tool-chat-thread"] > .ui-stack {
-  margin-block-start: auto;
-}
-[data-ui-region="tool-chat-thread"]
-  .ui-conversation-message[data-variant="person"] {
-  align-self: flex-end;
-  max-inline-size: 85%;
-}
-[data-ui-region="tool-chat-suggestions"] .ui-button {
-  inline-size: 100%;
-  white-space: normal;
-}
-[data-ui-region="tool-chat-dots"] {
-  display: inline-flex;
-  gap: var(--space-1);
-  margin-inline-start: var(--space-2);
-}
-[data-ui-region="tool-chat-dots"] > span {
-  animation: ui-chat-dot calc(var(--duration-transition) * 5)
-    var(--ease-standard) infinite alternate;
-  background: var(--ink-secondary);
-  block-size: var(--space-1);
-  border-radius: var(--radius-circle);
-  inline-size: var(--space-1);
-}
-[data-ui-region="tool-chat-dots"] > span:nth-child(2) {
-  animation-delay: var(--duration-transition);
-}
-[data-ui-region="tool-chat-dots"] > span:nth-child(3) {
-  animation-delay: calc(var(--duration-transition) * 2);
-}
-@keyframes ui-chat-dot {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0.32;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-ui-region="tool-chat-dots"] > span {
-    animation: none;
-  }
-}
-[data-ui-region="tool-chat-send-to-task"] {
-  align-self: flex-start;
-}
-[data-ui-region="tool-chat-send-to-task"][aria-disabled="true"] {
-  cursor: not-allowed;
-}
-[data-ui-region="tool-chat-not-sent"] {
-  justify-content: flex-end;
-}
-@media (max-width: 743px) {
-  [data-ui-region="tool-chat-send-to-task"] {
-    min-block-size: var(--target-coarse);
-  }
-}
 [data-ui-region="tool-preview-ready"] {
   flex: 1 1 auto;
   min-block-size: var(--space-0);
@@ -3128,4 +3053,44 @@ form[data-ui-region="task-brief"] {
 [data-ui-region="task-content"] > .ui-session-pane > .ui-session-pane__footer {
   border-block-start: var(--border-none);
   padding: var(--space-0);
+}
+
+[data-slot="task-run"] .ui-disclosure__summary {
+  color: var(--ink-secondary);
+  font: var(--text-small);
+}
+[data-slot="task-run"] .ui-disclosure__summary:hover {
+  color: var(--ink-primary);
+}
+[data-slot="task-run"]
+  .ui-session-thread
+  .ui-conversation-message[data-appearance="card"] {
+  background: var(--muted);
+  border: var(--border-none);
+  border-radius: var(--radius-sheet);
+  inline-size: fit-content;
+  margin-inline-start: auto;
+  max-inline-size: 80%;
+}
+[data-slot="task-run"] .ui-session-thread__work {
+  border-inline-start: var(--border-none);
+  margin-inline-start: var(--space-0);
+  padding-inline-start: var(--space-0);
+}
+[data-slot="task-run"] .ui-run-timeline__event {
+  border-inline-start: var(--border-none);
+  color: var(--ink-secondary);
+  font: var(--text-small);
+  padding: var(--space-1) var(--space-1);
+}
+[data-slot="task-run"] .ui-run-timeline__event strong {
+  color: var(--ink-primary);
+  font: var(--text-small-medium);
+}
+[data-slot="task-run"] .ui-panel {
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-card);
+}
+[data-slot="task-run"] .ui-combobox {
+  max-inline-size: var(--layout-field-short);
 }

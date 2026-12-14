@@ -8,6 +8,7 @@ import type { MembershipPage } from "./access-client.ts";
 import { withStoredOutlineSignOff } from "./stored-outline-sign-off.ts";
 import type {
   AgentDefaultChoicePage,
+  AccountSwitchingRules,
   AgentDefaults,
   AgentDefinitionResponse,
   AgentVersionResponse,
@@ -2547,6 +2548,24 @@ export function spendSettingsQueryOptions(
     queryFn: async ({ signal }) =>
       unwrap(
         await client.spendSettings.get({
+          organizationId: requireOrganization(scope),
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function accountSwitchingRulesQueryOptions(
+  client: Pick<BakeryApiClient, "accountSwitchingRules">,
+  scope: ApiScope,
+) {
+  return queryOptions<AccountSwitchingRules, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "accountSwitchingRules.get", {}),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.accountSwitchingRules.get({
           organizationId: requireOrganization(scope),
           signal,
         }),

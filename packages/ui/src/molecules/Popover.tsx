@@ -311,7 +311,8 @@ export function Popover(
       {floating && panel !== null
         ? createPortal(
           panel,
-          triggerRef.current?.closest("dialog") ?? document.body,
+          triggerRef.current?.closest("dialog, [role='dialog']") ??
+            document.body,
         )
         : panel}
     </span>

@@ -65,10 +65,7 @@ const control = (page, name) => page.getByRole("button", { name, exact: true });
 /** The one "Run actions" menu: only what the server allows is listed. */
 const runActions = (page) => control(page, "Run actions");
 const menuItem = (page, name) =>
-  page.locator(".ui-popover__content").getByRole("button", {
-    name,
-    exact: true,
-  });
+  page.getByRole("menuitem", { name, exact: true });
 async function openMenu(page) {
   const trigger = runActions(page);
   await expect(trigger).toBeVisible({ timeout: 90_000 });

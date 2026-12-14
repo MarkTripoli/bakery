@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { openRunTool } from "./helpers/run-view.ts";
 import {
   check,
   CHECKS_A,
@@ -11,8 +12,6 @@ import {
   STEP_VERIFY,
 } from "./helpers/run-rules-world.ts";
 
-// The run's own Details, not the Delivery card's, which comes first on the page.
-const details = (page: Page) => page.locator("#run-details > summary");
 const block = (page: Page) => page.getByTestId("run-rules");
 
 test.describe("Rules this run used", () => {
@@ -26,7 +25,7 @@ test.describe("Rules this run used", () => {
     // Closed: nothing is added to the run header.
     await expect(page.getByTestId("run-rules-changed-notice")).toHaveCount(0);
     await expect(block(page)).toBeHidden();
-    await details(page).click();
+    await openRunTool(page);
     await expect(block(page)).toContainText("Rules this run used");
     await expect(block(page)).toContainText(
       "Fixed when the run started. Editing the rules does not change a run in progress.",
@@ -82,7 +81,7 @@ test.describe("Rules this run used", () => {
       ],
       currentDigest: RULES_B,
     });
-    await details(page).click();
+    await openRunTool(page);
     await expect(page.getByTestId("run-rules-comparison")).toContainText(
       "This run used the rules it started with.",
     );
@@ -99,7 +98,7 @@ test.describe("Rules this run used", () => {
       ],
       currentDigest: RULES_B,
     });
-    await details(page).click();
+    await openRunTool(page);
     const rows = page.getByTestId("run-rules-fingerprint");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText(RULES_B.slice(0, 12));
@@ -115,7 +114,7 @@ test.describe("Rules this run used", () => {
 
   test("a repository whose settings name no checks says so, and keeps the version and Open rules", async ({ page }) => {
     await openRun(page, { checks: [], hasFixedPolicy: false });
-    await details(page).click();
+    await openRunTool(page);
     await expect(page.getByTestId("run-rules-state")).toHaveText(
       "This repository's settings name no checks, so runs here record no rules fingerprint.",
     );
@@ -128,7 +127,7 @@ test.describe("Rules this run used", () => {
 
   test("with no check recorded, a running run says none has run yet and a finished one says none ran", async ({ page }) => {
     await openRun(page, { checks: [] });
-    await details(page).click();
+    await openRunTool(page);
     await expect(page.getByTestId("run-rules-state")).toHaveText(
       "No check has run yet, so the rules for this run are not recorded.",
     );
@@ -136,7 +135,7 @@ test.describe("Rules this run used", () => {
 
   test("a finished run with no check never says yet", async ({ page }) => {
     await openRun(page, { finished: true, checks: [] });
-    await details(page).click();
+    await openRunTool(page);
     const text = await page.getByTestId("run-rules-state").innerText();
     expect(text).toBe(
       "No check ran in this run, so no rules fingerprint was recorded.",
@@ -151,7 +150,7 @@ test.describe("Rules this run used", () => {
       ],
       currentDigest: null,
     });
-    await details(page).click();
+    await openRunTool(page);
     await expect(page.getByTestId("run-rules-fingerprint")).toBeVisible();
     await expect(page.getByTestId("run-rules-comparison")).toHaveCount(0);
     await expect(block(page)).not.toContainText("Same as the rules");
@@ -160,7 +159,7 @@ test.describe("Rules this run used", () => {
 
   test("a failed read says so with Try again, and a refused read says there is no access", async ({ page }) => {
     const world = await openRun(page, { checksStatus: 500 });
-    await details(page).click();
+    await openRunTool(page);
     await expect(block(page)).toContainText(
       "The rules this run used could not be loaded.",
     );
@@ -196,15 +195,13 @@ test.describe("Rules this run used", () => {
         "href",
         new RegExp(`/projects/repositories/${REPOSITORY_ID}/rules$`),
       );
-    // No run was made up: still a draft with a Start run to try again.
-    await expect(page.getByRole("heading", { name: "Current run" }))
-      .toHaveCount(0);
+    await expect(page.locator('[data-ui-region="task-run"]')).toHaveCount(0);
     await expect(start).toBeVisible();
   });
 
   test("a read the person may not make says they have no access", async ({ page }) => {
     await openRun(page, { checksStatus: 403 });
-    await details(page).click();
+    await openRunTool(page);
     await expect(block(page)).toContainText(
       "You do not have access to see which rules this run used.",
     );

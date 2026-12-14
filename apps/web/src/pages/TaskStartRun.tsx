@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import type { RunCreate, TaskResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -29,7 +30,19 @@ import {
   presetCopy,
   validBudget,
 } from "./task-composer-labels.ts";
-import { WorkflowChoice } from "./WorkflowChoice.tsx";
+import { LoaderCircleIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { Notice } from "./task-conversation/Notice.tsx";
+import {
+  InRunDock,
+  useOfferStartRun,
+  useRunDock,
+} from "./task-run-dock/run-dock.tsx";
 import {
   approvalFor,
   latestRevision,
@@ -110,6 +123,9 @@ export function TaskStartRun(
   const cache = useQueryClient();
   const { translate: t } = useI18n();
   const setupId = useId();
+  const fieldId = useId();
+  const dock = useRunDock();
+  const setStarting = dock?.setStarting;
   const pickHintId = useId();
   const organizationId = scope.organizationId;
   const principalId = session.identity?.principalId ?? null;
@@ -352,6 +368,18 @@ export function TaskStartRun(
   const restartRefused = restart !== undefined && (restartPrefilled ||
     phase === "conflict" || phase === "error" || phase === "forbidden");
 
+  const formShown = restart === undefined || restartRefused ||
+    phase === "unknown";
+  useEffect(() => {
+    if (!formShown || setStarting === undefined) return;
+    setStarting(true);
+    return () => setStarting(false);
+  }, [formShown, setStarting]);
+  const expired = gated && gate?.status === "expired";
+  useOfferStartRun(
+    dock !== null && formShown && !expired && offered?.length !== 0,
+  );
+
   const briefWritten = refusal?.reason === "brief_required" &&
     task.description.trim() !== "";
   const standing = phase === "forbidden" || briefWritten ? null : refusal;
@@ -359,14 +387,14 @@ export function TaskStartRun(
     ? standing.reason
     : null;
   const expiredRace = standing?.reason === "approval_expired";
-  if (gated && gate?.status === "expired") {
+  if (expired) {
     return expiredRace
       ? (
-        <UI.Stack data-ui-region="start-run" gap="compact">
-          <UI.InlineNotice role="none" tone="warning">
+        <div data-ui-region="start-run" className="flex flex-col gap-2">
+          <Notice role="none" tone="warning">
             {t("tasks.startRun.refused.approvalExpired")}
-          </UI.InlineNotice>
-        </UI.Stack>
+          </Notice>
+        </div>
       )
       : null;
   }
@@ -394,122 +422,237 @@ export function TaskStartRun(
     : profileMissing
     ? { tone: "information" as const, text: t("tasks.startRun.noProfile") }
     : null;
-  if (restart !== undefined && !restartRefused && phase !== "unknown") {
+  if (!formShown) {
     return (
-      <UI.Stack data-ui-region="start-run" gap="compact">
-        <UI.Text data-restart="starting" role="status">
+      <p
+        data-ui-region="start-run"
+        className="text-sm text-muted-foreground"
+      >
+        <span data-restart="starting" role="status">
           {t("tasks.startRun.restarting")}
-        </UI.Text>
-      </UI.Stack>
+        </span>
+      </p>
     );
   }
-  const form = (
-    <UI.Stack
-      data-task-detail-focus={onCancel === undefined ? undefined : ""}
-      data-ui-region="start-run"
-      gap="compact"
-    >
-      <UI.Heading level="section">{t("tasks.startRun.heading")}</UI.Heading>
-      {intro === null ? null : <UI.Text>{t(intro)}</UI.Text>}
+  const items = (offered ?? []).map((item) => {
+    const words = presetCopy(t, item.id);
+    return { id: item.id, title: words.title, description: words.description };
+  });
+  const chosen = items.find((item) => item.id === presetId);
+  const budgetError = budgetAsked && budgetMissing
+    ? t("tasks.startRun.budgetInvalid")
+    : undefined;
+  const actions = phase === "unknown"
+    ? (
+      <Button
+        type="button"
+        size="sm"
+        className="rounded-full px-4 pointer-coarse:h-11"
+        onClick={retry}
+      >
+        {t("tasks.startRun.retry")}
+      </Button>
+    )
+    : (
+      <>
+        {onCancel === undefined ? null : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="rounded-full px-3 pointer-coarse:h-11"
+            disabled={phase === "submitting"}
+            onClick={onCancel}
+          >
+            {t("tasks.startRun.cancel")}
+          </Button>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          className="rounded-full px-4 pointer-coarse:h-11"
+          aria-describedby={reasons.length > 0
+            ? setupId
+            : preset === undefined
+            ? pickHintId
+            : undefined}
+          data-start-run="submit"
+          aria-busy={phase === "submitting" || undefined}
+          disabled={phase === "submitting" || spendPending ||
+            preset === undefined || profileMissing}
+          onClick={start}
+        >
+          {phase === "submitting"
+            ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+            : null}
+          {phase === "submitting"
+            ? t("tasks.startRun.starting")
+            : t("tasks.startRun.action")}
+        </Button>
+      </>
+    );
+  const fields = (
+    <div data-ui-region="start-run" className="flex flex-col gap-2 text-sm">
+      <h2
+        tabIndex={-1}
+        className="text-xs font-medium text-foreground outline-none"
+      >
+        {t("tasks.startRun.heading")}
+      </h2>
+      {intro === null
+        ? null
+        : <p className="text-xs text-muted-foreground">{t(intro)}</p>}
       {restartRefused
         ? (
-          <UI.InlineNotice
-            data-restart="prefilled"
-            role="status"
-            tone="information"
-          >
-            {!restartHadPreset
-              ? t("tasks.startRun.restartChooseWorkflow")
-              : t("tasks.startRun.restartPrefilled")}
-          </UI.InlineNotice>
+          <div data-restart="prefilled" role="status">
+            <Notice role="none" tone="information">
+              {!restartHadPreset
+                ? t("tasks.startRun.restartChooseWorkflow")
+                : t("tasks.startRun.restartPrefilled")}
+            </Notice>
+          </div>
         )
         : null}
-      {startFresh === undefined ? null : (
-        <UI.Text variant="muted">
-          {startFresh.branch === undefined
-            ? t("tasks.startRun.freshDefault")
-            : t("tasks.startRun.fresh", { branch: startFresh.branch })}
-        </UI.Text>
-      )}
-      <WorkflowChoice
-        disabled={phase === "submitting"}
-        error={workflowError}
-        id="start-run-preset"
-        items={(offered ?? []).map((item) => {
-          const words = presetCopy(t, item.id);
-          return {
-            id: item.id,
-            title: words.title,
-            ...(words.description === undefined
-              ? {}
-              : { description: words.description }),
-          };
-        })}
-        label={labels.workflow}
-        onChange={choose}
-        placeholder={t("tasks.startRun.choose")}
-        value={presetId}
-      />
-      {preset && spendLimited && (
-        <UI.Field
-          error={budgetAsked && budgetMissing
-            ? t("tasks.startRun.budgetInvalid")
-            : undefined}
-          hint={labels.budgetHint}
-          htmlFor="start-run-budget"
-          label={labels.budget}
-        >
-          <UI.TextInput
-            autoComplete="off"
-            id="start-run-budget"
-            inputMode="decimal"
-            name="budget"
-            onChange={(value) => {
-              setBudgetTyped(true);
-              setBudget(value);
-            }}
-            readOnly={phase === "submitting"}
-            type="text"
-            value={budget}
-          />
-        </UI.Field>
-      )}
-      <div aria-atomic="true" aria-live="polite" role="status">
-        {notice && (
-          <UI.InlineNotice
-            ref={profileRef}
-            role="none"
-            tabIndex={-1}
-            tone={notice.tone}
+      {startFresh === undefined
+        ? null
+        : (
+          <p className="text-xs text-muted-foreground">
+            {startFresh.branch === undefined
+              ? t("tasks.startRun.freshDefault")
+              : t("tasks.startRun.fresh", { branch: startFresh.branch })}
+          </p>
+        )}
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <label
+            htmlFor="start-run-preset"
+            className="text-xs font-medium text-muted-foreground"
           >
-            {notice.text}
-          </UI.InlineNotice>
+            {labels.workflow}
+          </label>
+          <NativeSelect
+            id="start-run-preset"
+            size="sm"
+            required
+            disabled={phase === "submitting"}
+            aria-invalid={workflowError === undefined ? undefined : true}
+            aria-describedby={workflowError === undefined
+              ? undefined
+              : `${fieldId}-workflow`}
+            value={chosen === undefined ? "" : chosen.id}
+            onChange={(event) =>
+              choose(event.target.value)}
+          >
+            {chosen === undefined
+              ? (
+                <NativeSelectOption disabled value="">
+                  {t("tasks.startRun.choose")}
+                </NativeSelectOption>
+              )
+              : null}
+            {items.map((item) => (
+              <NativeSelectOption key={item.id} value={item.id}>
+                {item.title}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        {preset && spendLimited && (
+          <div className="flex min-w-0 flex-col gap-1">
+            <label
+              htmlFor="start-run-budget"
+              className="text-xs font-medium text-muted-foreground"
+            >
+              {labels.budget}
+            </label>
+            <Input
+              autoComplete="off"
+              id="start-run-budget"
+              inputMode="decimal"
+              name="budget"
+              className="h-8 w-32 pointer-coarse:h-11"
+              aria-invalid={budgetError === undefined ? undefined : true}
+              aria-describedby={`${fieldId}-budget`}
+              onChange={(event) => {
+                setBudgetTyped(true);
+                setBudget(event.target.value);
+              }}
+              readOnly={phase === "submitting"}
+              type="text"
+              value={budget}
+            />
+          </div>
+        )}
+      </div>
+      <p
+        id={`${fieldId}-workflow`}
+        className="text-xs text-muted-foreground empty:hidden"
+      >
+        {workflowError === undefined
+          ? chosen?.description
+          : (
+            <span role="alert" className="text-destructive">
+              {workflowError}
+            </span>
+          )}
+      </p>
+      {preset && spendLimited && (
+        <p
+          id={`${fieldId}-budget`}
+          className="text-xs text-muted-foreground"
+        >
+          {budgetError === undefined
+            ? labels.budgetHint
+            : (
+              <span role="alert" className="text-destructive">
+                {budgetError}
+              </span>
+            )}
+        </p>
+      )}
+      <div
+        aria-atomic="true"
+        aria-live="polite"
+        role="status"
+        className="flex flex-col gap-2 empty:-mt-2"
+      >
+        {notice && (
+          <div
+            ref={profileRef}
+            tabIndex={-1}
+            data-slot="start-run-notice"
+            className="rounded-lg outline-ring focus:outline-2 focus:outline-solid"
+          >
+            <Notice role="none" tone={notice.tone}>{notice.text}</Notice>
+          </div>
         )}
         {shown !== null && explained && (
-          <UI.InlineNotice role="none" tone="warning">
-            <UI.Stack gap="compact">
-              <UI.Text>
+          <Notice role="none" tone="warning">
+            <span className="flex flex-col gap-1">
+              <span>
                 {explained === "attachments_failed" &&
                     attachedCount !== undefined
                   ? t("tasks.startRun.refused.attachmentsFailedCounted", {
                     count: attachedCount,
                   })
                   : t(EXPLAINED_REFUSALS[explained])}
-              </UI.Text>
+              </span>
               {explained === "source_policy_changed" &&
                 task.repositoryId !== null && (
                 <RouterLink
                   params={{ repositoryId: task.repositoryId }}
                   to="/projects/repositories/$repositoryId/rules"
+                  {...IN_NEW_TAB}
                 >
                   {t("tasks.run.rules.open")}
+                  <OpensInNewTab />
                 </RouterLink>
               )}
-            </UI.Stack>
-          </UI.InlineNotice>
+            </span>
+          </Notice>
         )}
         {shown !== null && !explained && workflowRefusal === null && (
-          <UI.InlineNotice role="none" tone="error">
+          <Notice role="none" tone="error">
             {labels.setupRequired[
               shown.code as keyof typeof labels.setupRequired
             ] ?? labels.setupRequired[
@@ -522,13 +665,13 @@ export function TaskStartRun(
                   : null}
               </>
             )}
-          </UI.InlineNotice>
+          </Notice>
         )}
       </div>
       {gated && approvalId === undefined && (
-        <UI.Text variant="hint">
+        <p className="text-xs text-muted-foreground">
           {t("tasks.startRun.needsApproval")}
-        </UI.Text>
+        </p>
       )}
       {reasons.length > 0 && (
         <UI.TaskSetupNotice
@@ -541,57 +684,31 @@ export function TaskStartRun(
           ref={setupRef}
         />
       )}
-      {phase === "unknown"
-        ? (
-          <UI.Button onClick={retry} variant="primary">
-            {t("tasks.startRun.retry")}
-          </UI.Button>
-        )
-        : (
-          <UI.Inline variant="stack">
-            <UI.Button
-              aria-describedby={reasons.length > 0
-                ? setupId
-                : preset === undefined
-                ? pickHintId
-                : undefined}
-              data-start-run="submit"
-              disabled={phase === "submitting" || spendPending ||
-                preset === undefined || profileMissing}
-              loading={phase === "submitting"}
-              onClick={start}
-              variant="primary"
-            >
-              {phase === "submitting"
-                ? t("tasks.startRun.starting")
-                : t("tasks.startRun.action")}
-            </UI.Button>
-            {onCancel === undefined ? null : (
-              <UI.Button
-                disabled={phase === "submitting"}
-                onClick={onCancel}
-                variant="secondary"
-              >
-                {t("tasks.startRun.cancel")}
-              </UI.Button>
-            )}
-          </UI.Inline>
-        )}
       {phase !== "unknown" && preset === undefined && (
-        <UI.Text id={pickHintId} variant="hint">
+        <p id={pickHintId} className="text-xs text-muted-foreground">
           {t("tasks.startRun.pickFirst")}
-        </UI.Text>
+        </p>
       )}
-    </UI.Stack>
+      <div
+        data-slot="start-run-actions"
+        className="flex items-center justify-end gap-2 @md/composer:absolute @md/composer:right-2.5 @md/composer:bottom-2.5"
+      >
+        {actions}
+      </div>
+    </div>
   );
-  return restartRefused
-    ? (
-      <UI.Stack gap="spacious">
-        <UI.Divider />
-        {form}
-      </UI.Stack>
-    )
-    : form;
+  if (dock === null) {
+    return (
+      <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-card/60 p-3">
+        {fields}
+      </div>
+    );
+  }
+  return (
+    <>
+      <InRunDock place="startFields">{fields}</InRunDock>
+    </>
+  );
 }
 
 function revealStartRunSubmit() {

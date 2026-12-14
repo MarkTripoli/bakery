@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 const DOCUMENTS_SHOWN = 5;
@@ -31,11 +32,13 @@ export function DocumentList(
           <UI.Link
             variant="sentence"
             href={`/files/versions/${document.versionId}`}
+            {...IN_NEW_TAB}
           >
             {t("tasks.run.handover.documentVersion", {
               name: document.name,
               version: document.revision,
             })}
+            <OpensInNewTab />
           </UI.Link>
           {document.detail === undefined
             ? null

@@ -17362,6 +17362,25 @@
       ],
       "description": "Turns the organization's spend limits on or off."
     },
+    "AccountSwitchingRulesPut": {
+      "fields": [
+        {
+          "name": "rules",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 262144
+          },
+          "description": "Every account switching rule of the organization and its pipelines, replacing the stored list; an empty list turns account switching off."
+        }
+      ],
+      "configSchema": "rules: AccountSwitchingRule[] (at most 200), the strict schema AccountSwitchingRulesSchema defines in @bakery/contracts/behaviour-rules. Unknown keys, unknown conditions or account kinds, a lock on a pipeline rule and a switch that names no account kind are rejected.",
+      "rules": [
+        "Admin only. Idempotency-Key required; If-Match with the current version once the rules were saved. The change is audited as accountSwitchingRules.put.",
+        "Two rules with the same id answer 422 UNPROCESSABLE with reason account_switching_rule_duplicate at rules.N.id and nothing is written."
+      ],
+      "description": "Replaces the organization's account switching rules. With no rule Bakery never moves a task to another account."
+    },
     "SandboxProviderListQuery": {
       "fields": [
         {
@@ -44431,6 +44450,21 @@
       "fieldDescriptions": {
         "enforceLimits": "True when model work needs a billing policy, a price and a budget reservation; false, the default, when it needs none of them.",
         "version": "Version to send as If-Match when saving; 0 when the setting was never saved."
+      }
+    },
+    "AccountSwitchingRules": {
+      "fields": [
+        "rules",
+        "version"
+      ],
+      "fieldTypes": {
+        "rules": "json",
+        "version": "integer"
+      },
+      "description": "The account switching rules of an organization and its pipelines. An empty list, the default, means Bakery never moves a task to another account.",
+      "fieldDescriptions": {
+        "rules": "Every stored account switching rule, organization rules and pipeline rules together.",
+        "version": "Version to send as If-Match when saving; 0 when the rules were never saved."
       }
     },
     "SandboxProvider": {

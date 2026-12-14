@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import type { TicketTaskLinkResponse } from "../api/client.ts";
 import {
@@ -20,7 +20,6 @@ function IssueLine(
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
-  const navigate = useNavigate();
   const { translate } = useI18n();
   const issue = useQuery({
     ...externalTicketQueryOptions(api, scope, link.externalTicketId),
@@ -42,15 +41,10 @@ function IssueLine(
       <UI.Link
         href={`/tasks/issues/${row.id}`}
         variant="quiet"
-        onClick={(event) => {
-          event.preventDefault();
-          void navigate({
-            to: "/tasks/issues/$issueId",
-            params: { issueId: row.id },
-          });
-        }}
+        {...IN_NEW_TAB}
       >
         {reference} {snapshot.title}
+        <OpensInNewTab />
       </UI.Link>
       <UI.Link
         href={row.safeUrl}

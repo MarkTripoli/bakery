@@ -3,13 +3,24 @@ import { OutputsNoAccess } from "../../app/no-access.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import * as UI from "@bakery/ui";
+import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import type { MessageKey } from "@bakery/i18n";
-import { RouterLink } from "../../app/router-link.tsx";
 import { blockedHostCopy } from "./blocked-host-copy.ts";
 import { DeliveryBody } from "./DeliveryBody.tsx";
+import {
+  DeliveryButton,
+  type DeliveryEmphasis,
+  DeliveryFrame,
+  DeliveryLink,
+  DeliveryNow,
+  DeliveryRouterLink,
+  DeliveryRow,
+  DeliveryRows,
+} from "./DeliveryCard.tsx";
 import type { FinishedOffer } from "./run-after-finish.ts";
 import { MoreTriesDialog } from "./MoreTriesDialog.tsx";
 import type { MoreTriesPhase } from "./use-more-tries.ts";
@@ -524,15 +535,12 @@ export function DeliverySectionView(
 ) {
   const { translate: t } = useI18n();
   const heading = t("tasks.delivery.heading");
+  const nowShown = state === "ready" && model !== null && model.visible &&
+    model.now.kind !== "paused";
   return (
-    <UI.PaneSection
-      aria-label={heading}
-      data-testid="delivery-section"
-      heading="strong"
-      title={heading}
-    >
-      <UI.Stack>
-        {state === "loading" && (
+    <DeliveryFrame heading={heading} headingShown={!nowShown}>
+      {state === "loading" && (
+        <DeliveryRow>
           <LoadingArea>
             <UI.Stack aria-label={t("tasks.delivery.loading")} role="status">
               <UI.Skeleton shape="surface" />
@@ -540,53 +548,59 @@ export function DeliverySectionView(
               <UI.Skeleton shape="row" />
             </UI.Stack>
           </LoadingArea>
-        )}
-        {state === "error" && (
+        </DeliveryRow>
+      )}
+      {state === "error" && (
+        <DeliveryRow>
           <UI.ErrorState
             action={
-              <UI.Button onClick={onRetry}>
+              <DeliveryButton onClick={onRetry}>
                 {t("tasks.delivery.error.retry")}
-              </UI.Button>
+              </DeliveryButton>
             }
             data-span="column"
             description={t("tasks.delivery.error.description")}
             title={t("tasks.delivery.error.title")}
             variant="region"
           />
-        )}
-        {state === "forbidden" && <OutputsNoAccess />}
-        {state === "ready" && model !== null && (
-          <ReadyView
-            taskId={taskId}
-            decisionPhase={decisionPhase}
-            lastUpdated={lastUpdated}
-            mayGiveMoreTries={mayGiveMoreTries}
-            trace={trace}
-            mergePhase={mergePhase}
-            mergeTarget={mergeTarget}
-            model={model}
-            moreTriesPhase={moreTriesPhase}
-            onClearMoreTries={onClearMoreTries}
-            onGiveMoreTries={onGiveMoreTries}
-            onTriesOffer={onTriesOffer}
-            triesOffer={triesOffer}
-            offline={offline}
-            onCheckAgain={onCheckAgain}
-            goBackPhase={goBackPhase}
-            onClearGoBack={onClearGoBack}
-            onClearMerge={onClearMerge}
-            onDecide={onDecide}
-            onGoBack={onGoBack}
-            onMerge={onMerge}
-            onOpenRules={onOpenRules}
-            onRetryApprovals={onRetryApprovals}
-            onTellBakery={onTellBakery}
-            checkHosts={checkHosts}
-            finished={finished}
-          />
-        )}
-      </UI.Stack>
-    </UI.PaneSection>
+        </DeliveryRow>
+      )}
+      {state === "forbidden" && (
+        <DeliveryRow>
+          <OutputsNoAccess />
+        </DeliveryRow>
+      )}
+      {state === "ready" && model !== null && (
+        <ReadyView
+          taskId={taskId}
+          decisionPhase={decisionPhase}
+          lastUpdated={lastUpdated}
+          mayGiveMoreTries={mayGiveMoreTries}
+          trace={trace}
+          mergePhase={mergePhase}
+          mergeTarget={mergeTarget}
+          model={model}
+          moreTriesPhase={moreTriesPhase}
+          onClearMoreTries={onClearMoreTries}
+          onGiveMoreTries={onGiveMoreTries}
+          onTriesOffer={onTriesOffer}
+          triesOffer={triesOffer}
+          offline={offline}
+          onCheckAgain={onCheckAgain}
+          goBackPhase={goBackPhase}
+          onClearGoBack={onClearGoBack}
+          onClearMerge={onClearMerge}
+          onDecide={onDecide}
+          onGoBack={onGoBack}
+          onMerge={onMerge}
+          onOpenRules={onOpenRules}
+          onRetryApprovals={onRetryApprovals}
+          onTellBakery={onTellBakery}
+          checkHosts={checkHosts}
+          finished={finished}
+        />
+      )}
+    </DeliveryFrame>
   );
 }
 
@@ -864,116 +878,125 @@ function ReadyView(
     ? "tasks.delivery.release.dialog.error"
     : null;
   const goBackDisabled = offline || goingBack;
-  const goBackButton = (variant: "primary" | "outline") => (
-    <UI.Button
+  const goBackButton = (emphasis: DeliveryEmphasis, wide: boolean) => (
+    <DeliveryButton
       disabled={goBackDisabled}
+      emphasis={emphasis}
       key="goBack"
       onClick={openGoBack}
-      variant={variant}
+      wide={wide}
     >
       {t("tasks.delivery.release.goBack.button")}
-    </UI.Button>
+    </DeliveryButton>
   );
 
   const mergeDisabled = offline || mergeWorking;
-  const mergeButton = (variant: "primary" | "secondary", again = false) =>
+  const mergeButton = (emphasis: DeliveryEmphasis, again = false) =>
     !mayDo(trace, "merge", true) ? null : (
-      <UI.Button
+      <DeliveryButton
         disabled={mergeDisabled}
+        emphasis={emphasis}
         key="merge"
         onClick={openMerge}
-        variant={variant}
+        wide={phone}
       >
         {t(
           again
             ? "tasks.delivery.merge.again.button"
             : "tasks.delivery.merge.button",
         )}
-      </UI.Button>
+      </DeliveryButton>
     );
   const checkAgainButton = !mayDo(trace, "reconcile_merge", true)
     ? null
     : (
-      <UI.Button
+      <DeliveryButton
+        busy={mergeWorking}
         disabled={mergeDisabled}
+        emphasis="default"
         key="checkAgain"
-        loading={mergeWorking}
         onClick={() => void checkAgain()}
-        variant="primary"
+        wide={phone}
       >
         {t("tasks.delivery.merge.checkAgain.button")}
-      </UI.Button>
+      </DeliveryButton>
     );
   const openOnGitHub = merge === null ? null : (
-    <UI.Link
+    <DeliveryLink
       href={merge.url}
       key="openOnGitHub"
       rel="noreferrer"
       target="_blank"
-      variant="button"
+      wide={phone}
     >
       {t("tasks.delivery.afterApproval.openOnGitHub")}
       <span aria-hidden="true">↗</span>
-    </UI.Link>
+    </DeliveryLink>
   );
-  // A person who was refused cannot decide, so the answers go away for them.
   const canDecide = copyAction === "decide" && decisionPhase !== "forbidden";
   const answerDisabled = offline || deciding;
   const approveButton = (
-    <UI.Button
+    <DeliveryButton
       disabled={answerDisabled}
+      emphasis="default"
       key="approve"
       onClick={() => openDialog("approve")}
-      variant="primary"
+      tall
+      wide={phone}
     >
       {t("tasks.delivery.approval.approve")}
-    </UI.Button>
+    </DeliveryButton>
   );
   const changesButton = (
-    <UI.Button
+    <DeliveryButton
       disabled={answerDisabled}
       key="changes"
       onClick={() => openDialog("changes")}
-      variant="outline"
+      tall
+      wide={phone}
     >
       {t("tasks.delivery.approval.requestChanges")}
-    </UI.Button>
+    </DeliveryButton>
   );
   const rejectButton = (
-    <UI.Button
+    <DeliveryButton
       disabled={answerDisabled}
+      emphasis="destructive"
       key="reject"
       onClick={() => openDialog("reject")}
-      variant="destructive-outline"
+      tall
+      wide={phone}
     >
       {t("tasks.delivery.approval.reject")}
-    </UI.Button>
+    </DeliveryButton>
   );
   const retryButton = (
-    <UI.Button key="retry" onClick={onRetryApprovals} variant="outline">
+    <DeliveryButton key="retry" onClick={onRetryApprovals} wide={phone}>
       {t("core.actions.retry")}
-    </UI.Button>
+    </DeliveryButton>
   );
-  // The slice-1 buttons (Tell Bakery, Open rules) keep their place on every screen.
   const tells = copyAction === "tell" || copyAction === "tellAndAllowHosts";
   const otherButton = tells || copyAction === "rules"
     ? (
-      <UI.Button
+      <DeliveryButton
         key="tell"
         disabled={offline && tells}
+        emphasis={tells ? "default" : "ghost"}
         onClick={tells ? onTellBakery : onOpenRules}
-        variant={tells ? "primary" : "text"}
+        wide={phone}
       >
         {t(
           tells ? "tasks.delivery.now.tell" : "tasks.delivery.now.openRules",
         )}
-      </UI.Button>
+      </DeliveryButton>
     )
     : null;
   const moreTriesButton = (
-    <UI.Button
+    <DeliveryButton
       disabled={offline}
+      emphasis="default"
       key="moreTries"
+      wide={phone}
       onClick={() => {
         onClearMoreTries();
         onTriesOffer(
@@ -984,30 +1007,29 @@ function ReadyView(
           },
         );
       }}
-      variant="primary"
     >
       {t("tasks.delivery.moreTries.button")}
-    </UI.Button>
+    </DeliveryButton>
   );
   const tellOutlineButton = (
-    <UI.Button
+    <DeliveryButton
       disabled={offline}
       key="tell"
       onClick={onTellBakery}
-      variant="outline"
+      wide={phone}
     >
       {t("tasks.delivery.now.tell")}
-    </UI.Button>
+    </DeliveryButton>
   );
   const chooseNextLink = (
-    <RouterLink
+    <DeliveryRouterLink
       key="chooseNext"
       search={{ repository: model.repositoryId ?? undefined }}
       to="/tasks/issues"
-      variant="button"
+      wide={phone}
     >
       {t("tasks.delivery.chooseNext.button")}
-    </RouterLink>
+    </DeliveryRouterLink>
   );
   const stopped = model.now.kind === "stopped" ? model.now : undefined;
   const dispute = stopped?.dispute;
@@ -1030,67 +1052,71 @@ function ReadyView(
   ].flatMap(({ key, artifactId, label }) =>
     artifactId
       ? [
-        <RouterLink
-          key={key}
-          params={{ taskId, artifactId }}
-          to="/tasks/$taskId/artifacts/$artifactId"
-        >
+        <PanelArtifactLink key={key} taskId={taskId} artifactId={artifactId}>
           {t(label)}
-        </RouterLink>,
+        </PanelArtifactLink>,
       ]
       : []
   );
   const stillBlocked = blockedCopy?.stillBlocked ?? [];
-  const allowHostsLink = checkHosts.repositoryId === null ? null : (
-    <RouterLink
-      key="allowHosts"
-      params={{ repositoryId: checkHosts.repositoryId }}
-      search={{
-        check: undefined,
-        settings: undefined,
-        hosts: "allow",
-        ...(stillBlocked.length === 0 ? {} : { host: stillBlocked.join(",") }),
-      }}
-      to="/projects/repositories/$repositoryId"
-      variant={copyAction === "tellAndAllowHosts" ? "button" : "primaryButton"}
-    >
-      {t(
-        (stillBlocked.length === 0
-          ? "tasks.checks.blockedHost.open"
-          : stillBlocked.length === 1
-          ? "tasks.checks.blockedHost.allow.one"
-          : "tasks.checks.blockedHost.allow.many") as never,
-        { host: stillBlocked[0] ?? "" },
-      )}
-    </RouterLink>
-  );
+  const allowHostsLink = checkHosts.repositoryId === null
+    ? null
+    : (
+      <DeliveryRouterLink
+        key="allowHosts"
+        params={{ repositoryId: checkHosts.repositoryId }}
+        search={{
+          check: undefined,
+          settings: undefined,
+          hosts: "allow",
+          ...(stillBlocked.length === 0
+            ? {}
+            : { host: stillBlocked.join(",") }),
+        }}
+        to="/projects/repositories/$repositoryId"
+        emphasis={copyAction === "tellAndAllowHosts" ? "outline" : "default"}
+        wide={phone}
+        {...IN_NEW_TAB}
+      >
+        {t(
+          (stillBlocked.length === 0
+            ? "tasks.checks.blockedHost.open"
+            : stillBlocked.length === 1
+            ? "tasks.checks.blockedHost.allow.one"
+            : "tasks.checks.blockedHost.allow.many") as never,
+          { host: stillBlocked[0] ?? "" },
+        )}
+        <OpensInNewTab />
+      </DeliveryRouterLink>
+    );
   const finishedStart = copyAction === "finished" &&
       finished?.onStartRun != null
     ? (
-      <UI.Button
+      <DeliveryButton
         data-start="finished"
+        emphasis="default"
         key="finishedStart"
         onClick={finished.onStartRun}
-        variant="primary"
+        wide={phone}
       >
         {finished.workflow === null || finished.delivers
           ? t("tasks.run.startNew")
           : t("tasks.delivery.now.ended.startWith", {
             workflow: finished.workflow,
           })}
-      </UI.Button>
+      </DeliveryButton>
     )
     : null;
   const finishedChanges = copyAction === "finished" &&
       finished?.onOpenChanges != null
     ? (
-      <UI.Button
+      <DeliveryButton
         key="finishedChanges"
         onClick={finished.onOpenChanges}
-        variant="secondary"
+        wide={phone}
       >
         {t("tasks.delivery.now.ended.openChanges")}
-      </UI.Button>
+      </DeliveryButton>
     )
     : null;
   const phoneActions = !phone
@@ -1102,7 +1128,7 @@ function ReadyView(
     : copyAction === "tellAndAllowHosts"
     ? [allowHostsLink, otherButton]
     : copyAction === "goBack"
-    ? [goBackButton("primary")]
+    ? [goBackButton("default", true)]
     : copyAction === "chooseNext"
     ? [chooseNextLink]
     : copyAction === "tellAndMoreTries"
@@ -1112,9 +1138,9 @@ function ReadyView(
     : copyAction === "readDocuments"
     ? documentLinks.length === 0 ? null : documentLinks
     : copyAction === "merge"
-    ? [mergeButton("primary")]
+    ? [mergeButton("default")]
     : copyAction === "mergeAgain"
-    ? [mergeButton("primary", true)]
+    ? [mergeButton("default", true)]
     : copyAction === "openOnGitHub"
     ? [openOnGitHub]
     : copyAction === "checkAgain"
@@ -1122,57 +1148,48 @@ function ReadyView(
     : copyAction === "refused"
     ? [
       openOnGitHub,
-      merge?.startable === true ? mergeButton("secondary") : null,
+      merge?.startable === true ? mergeButton("outline") : null,
     ]
     : canDecide
     ? [rejectButton, changesButton, approveButton]
     : copyAction === "retryApprovals"
     ? [retryButton]
     : null;
-  // Beside the text where they fit and under it where they do not; on a phone
-  // the answers are full width and stacked, with the primary last.
   const action = phone
-    ? (phoneActions === null ? otherButton : (
-      // In the banner's action slot, so the buttons span the banner, however many.
-      <UI.Inline data-testid="delivery-now-actions" gap="compact">
-        {phoneActions}
-      </UI.Inline>
-    ))
+    ? (phoneActions === null ? otherButton : <>{phoneActions}</>)
     : copyAction === "finished"
-    ? <UI.Inline>{finishedStart}{finishedChanges}</UI.Inline>
+    ? <>{finishedStart}{finishedChanges}</>
     : copyAction === "allowHosts"
     ? allowHostsLink
     : copyAction === "tellAndAllowHosts"
-    ? <UI.Inline>{allowHostsLink}{otherButton}</UI.Inline>
+    ? <>{allowHostsLink}{otherButton}</>
     : copyAction === "goBack"
-    ? goBackButton("primary")
+    ? goBackButton("default", false)
     : copyAction === "chooseNext"
     ? chooseNextLink
     : copyAction === "tellAndMoreTries"
-    ? <UI.Inline>{tellOutlineButton}{moreTriesButton}</UI.Inline>
+    ? <>{tellOutlineButton}{moreTriesButton}</>
     : copyAction === "moreTries"
     ? moreTriesButton
     : copyAction === "readDocuments"
-    ? documentLinks.length === 0 ? null : <UI.Inline>{documentLinks}</UI.Inline>
+    ? documentLinks.length === 0 ? null : <>{documentLinks}</>
     : copyAction === "merge"
-    ? mergeButton("primary")
+    ? mergeButton("default")
     : copyAction === "mergeAgain"
-    ? mergeButton("primary", true)
+    ? mergeButton("default", true)
     : copyAction === "openOnGitHub"
     ? openOnGitHub
     : copyAction === "checkAgain"
     ? checkAgainButton
     : copyAction === "refused"
     ? (
-      <UI.Inline>
+      <>
         {openOnGitHub}
-        {merge?.startable === true ? mergeButton("secondary") : null}
-      </UI.Inline>
+        {merge?.startable === true ? mergeButton("outline") : null}
+      </>
     )
     : copyAction === "decide"
-    ? canDecide
-      ? <UI.Inline>{approveButton}{changesButton}{rejectButton}</UI.Inline>
-      : null
+    ? canDecide ? <>{approveButton}{changesButton}{rejectButton}</> : null
     : copyAction === "retryApprovals"
     ? retryButton
     : otherButton;
@@ -1239,102 +1256,100 @@ function ReadyView(
   const noticeAbove = noRecord || MERGE_REFUSAL_ABOVE.has(mergePhase);
   const mergeNoticeElement = mergeNotice !== null && !mergeOpen
     ? (
-      <UI.InlineNotice
-        data-testid="delivery-merge-notice"
-        id={MERGE_NOTICE_ID}
-        role="status"
-        tabIndex={-1}
-        {...mergeNoticeProps}
-      >
-        <ReferenceText
-          known={known}
-          text={t(
-            noRecord ? "tasks.delivery.merge.notice.noRecord" : mergeNotice,
-            noticeArgs,
-          )}
-        />
-      </UI.InlineNotice>
-    )
-    : null;
-  const nowContent = copy === null ? null : (
-    <>
-      <UI.Heading id={NOW_TITLE_ID} level="subsection" tabIndex={-1}>
-        {blockedCopy === null
-          ? <ReferenceText known={known} text={copy.title} />
-          : copy.title}
-      </UI.Heading>
-      {copy.body === "" ? null : (
-        <UI.Text>
-          {blockedCopy === null
-            ? <ReferenceText known={known} text={copy.body} />
-            : copy.body}
-        </UI.Text>
-      )}
-      {blockedOutput.length === 0 ? null : (
-        <UI.Disclosure
-          summary={t("tasks.checks.blockedHost.output" as never)}
-        >
-          <UI.Stack gap="compact">
-            {blockedOutput.map((output) => (
-              <UI.Link
-                key={output.versionId}
-                href={`/files/versions/${output.versionId}`}
-              >
-                {output.name}
-              </UI.Link>
-            ))}
-          </UI.Stack>
-        </UI.Disclosure>
-      )}
-      {offline && (
-        <UI.Text>
-          {t("tasks.delivery.offline")}
-          {lastUpdated !== null &&
-            ` ${t("tasks.delivery.lastUpdated", { time: lastUpdated })}`}
-        </UI.Text>
-      )}
-    </>
-  );
-  return (
-    <>
-      {noticeAbove && mergeNoticeElement}
-      {copy === null || !model.visible ? null : (
-        <UI.AlertBanner
-          action={action}
-          actionLayout="stretch"
-          data-approval-id={model.approval?.id}
-          data-testid="delivery-now"
-          tone={nowTone(model.now)}
-        >
-          {nowContent}
-        </UI.AlertBanner>
-      )}
-      {refusal !== null && dialog === null && (
-        // Nothing failed when a decision lost or the answer is unknown, and a
-        // refusal is an explanation: all three are information. Only a decision
-        // that could not be sent is an error.
+      <DeliveryRow>
         <UI.InlineNotice
-          data-testid="delivery-approval-notice"
-          id={NOTICE_ID}
+          data-testid="delivery-merge-notice"
+          id={MERGE_NOTICE_ID}
           role="status"
           tabIndex={-1}
-          {...noticeProps}
+          {...mergeNoticeProps}
         >
-          {t(refusal)}
+          <ReferenceText
+            known={known}
+            text={t(
+              noRecord ? "tasks.delivery.merge.notice.noRecord" : mergeNotice,
+              noticeArgs,
+            )}
+          />
         </UI.InlineNotice>
-      )}
-      {!noticeAbove && mergeNoticeElement}
-      {nothingDelivered ? null : (
-        <DeliveryBody
-          goBackButton={release?.status === "healthy" &&
-              release.goBack === "offer"
-            ? goBackButton("outline")
-            : null}
-          model={model}
-          onOpenRules={onOpenRules}
-          trace={trace}
-        />
-      )}
+      </DeliveryRow>
+    )
+    : null;
+  const working = model.now.kind === "checking" ||
+    model.now.kind === "fixing" || model.now.kind === "mergeWorking";
+  return (
+    <>
+      <DeliveryRows>
+        {noticeAbove && mergeNoticeElement}
+        {copy === null || !model.visible ? null : (
+          <DeliveryNow
+            actions={action}
+            approvalId={model.approval?.id}
+            body={copy.body === ""
+              ? null
+              : blockedCopy === null
+              ? <ReferenceText known={known} text={copy.body} />
+              : copy.body}
+            busy={working}
+            extra={blockedOutput.length === 0 ? null : (
+              <UI.Disclosure
+                summary={t("tasks.checks.blockedHost.output" as never)}
+              >
+                <UI.Stack gap="compact">
+                  {blockedOutput.map((output) => (
+                    <UI.Link
+                      key={output.versionId}
+                      href={`/files/versions/${output.versionId}`}
+                      {...IN_NEW_TAB}
+                    >
+                      {output.name}
+                      <OpensInNewTab />
+                    </UI.Link>
+                  ))}
+                </UI.Stack>
+              </UI.Disclosure>
+            )}
+            note={offline
+              ? `${t("tasks.delivery.offline")}${
+                lastUpdated === null
+                  ? ""
+                  : ` ${t("tasks.delivery.lastUpdated", { time: lastUpdated })}`
+              }`
+              : null}
+            phone={phone}
+            title={blockedCopy === null
+              ? <ReferenceText known={known} text={copy.title} />
+              : copy.title}
+            titleId={NOW_TITLE_ID}
+            tone={nowTone(model.now)}
+          />
+        )}
+        {refusal !== null && dialog === null && (
+          <DeliveryRow>
+            <UI.InlineNotice
+              data-testid="delivery-approval-notice"
+              id={NOTICE_ID}
+              role="status"
+              tabIndex={-1}
+              {...noticeProps}
+            >
+              {t(refusal)}
+            </UI.InlineNotice>
+          </DeliveryRow>
+        )}
+        {!noticeAbove && mergeNoticeElement}
+        {nothingDelivered ? null : (
+          <DeliveryBody
+            goBackButton={release?.status === "healthy" &&
+                release.goBack === "offer"
+              ? goBackButton("outline", false)
+              : null}
+            model={model}
+            onOpenRules={onOpenRules}
+            trace={trace}
+          />
+        )}
+      </DeliveryRows>
       <UI.AlertDialog
         cancelAction={
           <UI.Button

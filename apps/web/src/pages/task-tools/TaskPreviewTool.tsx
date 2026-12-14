@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "./elsewhere.tsx";
 import type {
   RepositoryPreviewCommandResponse,
   RepositoryResponse,
@@ -62,8 +63,10 @@ function CommandFormView(
         params={{ repositoryId: repository.id }}
         search={{ check: undefined, settings: true }}
         to="/projects/repositories/$repositoryId"
+        {...IN_NEW_TAB}
       >
         {translate("tasks.preview.command.form.settings" as never)}
+        <OpensInNewTab />
       </RouterLink>
     </UI.Stack>
   );

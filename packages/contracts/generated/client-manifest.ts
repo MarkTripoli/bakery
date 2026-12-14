@@ -2925,6 +2925,52 @@ export const clientManifest = {
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/account-switching-rules",
+      "action": "accountSwitchingRules.get",
+      "access": "Developer",
+      "permission": "organization:read",
+      "input": "Empty",
+      "output": "AccountSwitchingRules",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "PUT",
+      "path": "/v1/account-switching-rules",
+      "action": "accountSwitchingRules.put",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "input": "AccountSwitchingRulesPut",
+      "output": "AccountSwitchingRules",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; If-Match with the current version once the rules were saved",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "UNPROCESSABLE",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
       "method": "POST",
       "path": "/v1/agents/{id}/versions",
       "action": "agentVersions.create",
@@ -23203,6 +23249,8 @@ export const clientManifest = {
             "agentDefaults.put",
             "spendSettings.get",
             "spendSettings.put",
+            "accountSwitchingRules.get",
+            "accountSwitchingRules.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -40360,6 +40408,129 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Turns the organization's spend limits on or off."
+    },
+    "AccountSwitchingRulesPut": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "rules": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable identifier of the rule."
+              },
+              "behaviour": {
+                "type": "string",
+                "const": "accountSwitching",
+                "description": "The behaviour this rule sets: whether a task moves to another account."
+              },
+              "scope": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "const": "organization",
+                        "description": "The rule applies to every pipeline in the organization."
+                      }
+                    },
+                    "required": [
+                      "level"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A rule set by the organization."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "const": "pipeline",
+                        "description": "The rule applies to one pipeline only."
+                      },
+                      "pipeline": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "Stable key of the delivery pipeline the rule belongs to, such as a bug or feature pipeline."
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "pipeline"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A rule set on one delivery pipeline."
+                  }
+                ],
+                "description": "Where a rule comes from and what it reaches."
+              },
+              "when": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "usage_limit_reached",
+                    "rate_limited",
+                    "credential_invalid",
+                    "provider_unavailable"
+                  ],
+                  "description": "What has to happen to the account a task runs on for the rule to apply: its usage limit reached, a rate limit, a rejected credential, or the provider not answering."
+                },
+                "description": "The conditions that make the rule apply; any one is enough."
+              },
+              "switchAccount": {
+                "type": "boolean",
+                "description": "True moves the task to another allowed account; false keeps it where it is and waits."
+              },
+              "switchTo": {
+                "maxItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "organization_api_key",
+                    "requester_subscription"
+                  ],
+                  "description": "Which accounts a switch may move to: an organization API key, or a subscription owned by the person who asked for the task."
+                },
+                "description": "Accounts a switch may move to, in the order they are tried. Empty when the rule keeps the task in place."
+              },
+              "locked": {
+                "type": "boolean",
+                "description": "An organization rule that pipelines cannot change. Only organization rules can be locked."
+              }
+            },
+            "required": [
+              "id",
+              "behaviour",
+              "scope",
+              "when",
+              "switchAccount",
+              "switchTo",
+              "locked"
+            ],
+            "additionalProperties": false,
+            "description": "A rule that decides whether a task moves to another account when the one it runs on cannot serve it."
+          },
+          "description": "Every account switching rule of the organization and its pipelines, replacing the stored list; an empty list turns account switching off. AccountSwitchingRulesPut.rules must contain at most 262144 UTF-8 bytes.",
+          "x-utf8-max-bytes": 262144
+        }
+      },
+      "required": [
+        "rules"
+      ],
+      "additionalProperties": false,
+      "description": "Replaces the organization's account switching rules. With no rule Bakery never moves a task to another account."
     },
     "SandboxProviderListQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -57545,6 +57716,8 @@ export const clientManifest = {
                   "agentDefaults.put",
                   "spendSettings.get",
                   "spendSettings.put",
+                  "accountSwitchingRules.get",
+                  "accountSwitchingRules.put",
                   "agentVersions.create",
                   "agents.activateVersion",
                   "agentVersions.list",
@@ -85839,6 +86012,8 @@ export const clientManifest = {
             "agentDefaults.put",
             "spendSettings.get",
             "spendSettings.put",
+            "accountSwitchingRules.get",
+            "accountSwitchingRules.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -145247,6 +145422,135 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Whether the organization limits what model work may spend."
+    },
+    "AccountSwitchingRules": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "rules": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable identifier of the rule."
+              },
+              "behaviour": {
+                "type": "string",
+                "const": "accountSwitching",
+                "description": "The behaviour this rule sets: whether a task moves to another account."
+              },
+              "scope": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "const": "organization",
+                        "description": "The rule applies to every pipeline in the organization."
+                      }
+                    },
+                    "required": [
+                      "level"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A rule set by the organization."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "const": "pipeline",
+                        "description": "The rule applies to one pipeline only."
+                      },
+                      "pipeline": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "Stable key of the delivery pipeline the rule belongs to, such as a bug or feature pipeline."
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "pipeline"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A rule set on one delivery pipeline."
+                  }
+                ],
+                "description": "Where a rule comes from and what it reaches."
+              },
+              "when": {
+                "minItems": 1,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "usage_limit_reached",
+                    "rate_limited",
+                    "credential_invalid",
+                    "provider_unavailable"
+                  ],
+                  "description": "What has to happen to the account a task runs on for the rule to apply: its usage limit reached, a rate limit, a rejected credential, or the provider not answering."
+                },
+                "description": "The conditions that make the rule apply; any one is enough."
+              },
+              "switchAccount": {
+                "type": "boolean",
+                "description": "True moves the task to another allowed account; false keeps it where it is and waits."
+              },
+              "switchTo": {
+                "maxItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "organization_api_key",
+                    "requester_subscription"
+                  ],
+                  "description": "Which accounts a switch may move to: an organization API key, or a subscription owned by the person who asked for the task."
+                },
+                "description": "Accounts a switch may move to, in the order they are tried. Empty when the rule keeps the task in place."
+              },
+              "locked": {
+                "type": "boolean",
+                "description": "An organization rule that pipelines cannot change. Only organization rules can be locked."
+              }
+            },
+            "required": [
+              "id",
+              "behaviour",
+              "scope",
+              "when",
+              "switchAccount",
+              "switchTo",
+              "locked"
+            ],
+            "additionalProperties": false,
+            "description": "A rule that decides whether a task moves to another account when the one it runs on cannot serve it."
+          },
+          "description": "Every stored account switching rule, organization rules and pipeline rules together."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Version to send as If-Match when saving; 0 when the rules were never saved."
+        }
+      },
+      "required": [
+        "rules",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "The account switching rules of an organization and its pipelines. An empty list, the default, means Bakery never moves a task to another account."
     },
     "SandboxProvider": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

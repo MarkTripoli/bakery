@@ -417,6 +417,10 @@
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/provider/0001_better_auth.sql"
       },
+      "account_switching_decisions": {
+        "module": "work",
+        "migration": "apps/server/src/modules/work/migrations/bakery/0451_account_switching_decisions.sql"
+      },
       "agent_file_grants": {
         "module": "knowledge",
         "migration": "apps/server/src/modules/knowledge/migrations/bakery/0263_agent_file_grants.sql"
@@ -748,6 +752,10 @@
       "organization_roles": {
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/bakery/0100_organization_roles.sql"
+      },
+      "organization_account_switching_rules": {
+        "module": "agents",
+        "migration": "apps/server/src/modules/agents/migrations/bakery/0450_organization_account_switching_rules.sql"
       },
       "organization_spend_settings": {
         "module": "agents",

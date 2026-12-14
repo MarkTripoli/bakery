@@ -13,6 +13,7 @@ import {
   type Target,
 } from "./helpers/notification-world.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { openRunTool } from "./helpers/run-view.ts";
 import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
@@ -353,18 +354,13 @@ test.describe("Opening a notification", () => {
     });
     await open(page);
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?`));
-    await expect(page.getByRole("combobox", { name: "Step" })).toHaveValue(
-      stepB,
-    );
     const thread = page.locator(`[data-landing-step="${stepB}"]`);
     await expect(thread).toHaveAttribute("data-landed", "true");
     await oneBoxWithRoom(page, thread);
-    // Room above the thread: its Step label is on screen, not under the header.
-    const selector = await page.getByRole("combobox", { name: "Step" })
+    const landed = await thread.boundingBox();
+    const scroller = await page.locator('[data-slot="task-transcript"]')
       .boundingBox();
-    const scroller = await page.locator(".ui-task-detail__transcript")
-      .boundingBox();
-    expect(selector!.y - scroller!.y).toBeGreaterThanOrEqual(32);
+    expect(landed!.y - scroller!.y).toBeGreaterThanOrEqual(32);
     await shellLeavesLandingFocus(page);
     await expect(announcer(page)).toHaveCount(1);
     // Read once the place is on screen, and the read marker leaves the address.
@@ -382,6 +378,10 @@ test.describe("Opening a notification", () => {
       timeout: 6000,
     });
     await landedStill(page, "landing-step", thread);
+    await openRunTool(page);
+    await expect(page.getByRole("combobox", { name: "Step" })).toHaveValue(
+      stepB,
+    );
   });
 
   test("a finished or failed task with no part: the Current run section is in view", async ({ page }) => {
@@ -448,8 +448,7 @@ test.describe("Opening a notification", () => {
     await expect(notice).toBeVisible();
     await expect(page.locator("[data-landed]")).toHaveCount(0);
     await expect.poll(() => reads.length).toBe(1);
-    // At the top, right under the stages, above everything else on the page.
-    const stages = await page.getByRole("list", { name: "Workflow stages" })
+    const stages = await page.locator('[data-ui-region="task-status"]')
       .boundingBox();
     const at = await notice.boundingBox();
     const run = await page.getByRole("heading", { name: "Current run" })

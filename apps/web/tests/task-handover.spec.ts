@@ -3,6 +3,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { goOffline } from "./helpers/go-offline.ts";
+import {
+  closeTools,
+  openRunTool,
+  showRunStepDetails,
+} from "./helpers/run-view.ts";
 
 registerPageHealth(test);
 
@@ -1474,6 +1479,7 @@ test.describe("what a step was given", () => {
       asked: [],
     });
     await open(page, w);
+    await showRunStepDetails(page);
     const passes = page.getByRole("button", {
       name: /^What it was given: Implement, /,
     });
@@ -1481,11 +1487,13 @@ test.describe("what a step was given", () => {
     await expect(passes.first()).toHaveAccessibleName(/Implement, pass 2, /);
     await expect(passes.last()).toHaveAccessibleName(/Implement, pass 1, /);
     const steps = page.getByRole("list", { name: "Run steps" });
+    await openRunTool(page);
     for (const name of ["Implement, pass 1", "Implement, pass 2"]) {
       await expect(steps.getByText(name, { exact: true })).toBeVisible();
       await expect(page.getByRole("option", { name, exact: true }))
         .toHaveCount(1);
     }
+    await closeTools(page);
     await expect.poll(() => new Set(w.asked)).toEqual(
       new Set([stepId, earlierStepId]),
     );

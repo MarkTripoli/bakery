@@ -6,6 +6,7 @@ import {
   test,
 } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { showRunSteps } from "./helpers/run-view.ts";
 import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
@@ -878,7 +879,8 @@ test("a team run names each visit by seat and turn, the last as deciding, and lo
       teamStep(5, "files@2.summarize", "forEach", 2),
     ],
   });
-  const steps = page.getByRole("list", { name: "Run steps" });
+  await showRunSteps(page);
+  const steps = page.getByRole("list", { name: "Run steps" }).first();
   await expect(steps).toContainText("Writer · decides");
   await page.getByText(/^Earlier steps/).click();
   for (
@@ -1320,7 +1322,7 @@ test("with several machines the first three are named, the rest are counted, and
     "Claude Code is turned off on all 5 machines that have it:",
   );
   await expect(agentCard(page)).toContainText(
-    "Mac mini, Build box, and Linux runner and 2 more",
+    /Mac mini\s*\(opens in a new tab\), Build box\s*\(opens in a new tab\), and Linux runner\s*\(opens in a new tab\) and 2 more\s*\(opens in a new tab\)/,
   );
   await expect(agentCard(page).getByRole("link", { name: "Mac mini" }))
     .toHaveAttribute("href", `/machines/${HOSTS[0].workerHostId}`);

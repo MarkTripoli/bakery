@@ -4,6 +4,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { openRunTool, rawOutput } from "./helpers/run-view.ts";
 import { still } from "./helpers/stills.ts";
 const id = "00000000-0000-4000-8000-000000000012";
 const runId = "00000000-0000-4000-8000-000000000020";
@@ -166,20 +167,9 @@ const attempt = {
     usage: null,
   },
 };
-/**
- * Opens the task page and then the step's Raw output. A step with no agent
- * session keeps its output under that link, closed until someone opens it.
- */
 async function gotoRun(page: Page) {
   await page.goto(`/tasks/${id}`);
-  const summary = page.locator("details > summary", { hasText: "Raw output" })
-    .first();
-  const shown = await summary.waitFor({ state: "visible", timeout: 10_000 })
-    .then(() => true, () => false);
-  if (shown) {
-    const details = summary.locator("..");
-    if ((await details.getAttribute("open")) === null) await summary.click();
-  }
+  await openRunTool(page);
 }
 
 async function prepare(page: Page) {
@@ -302,9 +292,7 @@ test(
       .toBeVisible();
     await expect(page.getByText("Persisted description", { exact: true }))
       .toBeVisible();
-    // No artifact yet: the output view is the page and no pane sits beside it.
-    await expect(page.locator('[data-ui-component="runOutputView"]'))
-      .toBeVisible();
+    await expect(rawOutput(page)).toBeVisible();
     await expect(page.locator('[data-ui-component="artifactPane"]'))
       .toHaveCount(0);
     expect(subscriptions[0]?.after).toBeNull();
@@ -711,9 +699,12 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   // The revision card says "Version 3"; the artifact version picker also has
   // an option with that text, so look inside the card.
   await expect(
-    page.getByRole("region", { name: "Changes" }).getByText("Version 3", {
-      exact: true,
-    }),
+    page.locator('[data-ui-component="revisionSummary"]').getByText(
+      "Version 3",
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
   const fingerprint = page.getByTestId("fingerprint-row");
   await expect(fingerprint).toContainText("Fingerprint");
@@ -723,17 +714,17 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   await still(
     page,
     "run-revision",
-    page.getByRole("region", { name: "Changes" }),
+    page.locator('[data-ui-component="revisionSummary"]'),
   );
   await expect(page.getByText("Patch: 1 file · +1 −1")).toHaveCount(0);
   await expect(page.getByText("1 file, +1 −1", { exact: true }))
     .toBeVisible();
-  const viewer = page.getByRole("region", { name: "Changes" }).locator(
+  const viewer = page.locator('[data-ui-component="revisionSummary"]').locator(
     '[data-ui-component="artifactViewer"]',
   );
   await expect(viewer).toContainText("+<script>unsafe()</script>");
   await expect(viewer).toHaveCSS("border-top-width", "0px");
-  const range = page.getByRole("region", { name: "Changes" });
+  const range = page.locator('[data-ui-component="revisionSummary"]');
   await expect(range).toContainText(
     `From ${"c".repeat(7)} to ${"b".repeat(7)}`,
   );
@@ -776,7 +767,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
     page.getByText("The changes could not be loaded.", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Changes" }).locator(
+    page.locator('[data-ui-component="revisionSummary"]').locator(
       '[data-ui-component="artifactViewer"]',
     ),
   ).toHaveCount(0);
@@ -886,10 +877,10 @@ for (
     await expect(
       page.getByRole("heading", { name: scenario.title, exact: true }),
     ).toBeVisible();
-    await expect(page.getByText("atlas-01", { exact: true }).first())
+    await expect(page.getByRole("link", { name: /^atlas-01\b/ }).first())
       .toBeVisible();
     // The machine named in the identity line is a link to its page.
-    await expect(page.getByRole("link", { name: "atlas-01", exact: true }))
+    await expect(page.getByRole("link", { name: /^atlas-01\b/ }))
       .toHaveAttribute("href", /^\/machines\/[0-9a-f-]{36}$/);
     await expect(page.getByText("Try 2", { exact: true })).toBeVisible();
     // What the machine is doing is said in words, never as a lease.
@@ -994,7 +985,7 @@ test("three timed-out attempts end on the timeout heading with the history kept"
       { exact: true },
     ),
   ).toBeVisible();
-  await expect(page.getByText("atlas-01", { exact: true }).first())
+  await expect(page.getByRole("link", { name: /^atlas-01\b/ }).first())
     .toBeVisible();
   await expect(
     page.getByRole("combobox", { name: "Try", exact: true })
@@ -1025,7 +1016,7 @@ test("printed output cannot invent quota or replace trusted worker identity", as
       }),
   );
   await gotoRun(page);
-  await expect(page.getByText("atlas-01", { exact: true }).first())
+  await expect(page.getByRole("link", { name: /^atlas-01\b/ }).first())
     .toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Provider quota exceeded", exact: true }),
@@ -1181,16 +1172,18 @@ test("current attempt selection returns from historical pages", async ({ page })
   });
   await page.routeWebSocket("**/v1/events?*", () => {});
   await gotoRun(page);
-  await expect(page.getByText("atlas-01", { exact: true }).first())
+  await expect(page.getByRole("link", { name: /^atlas-01\b/ }).first())
     .toBeVisible();
   const identity = page.getByRole("region", { name: "Where this ran" });
   await expect(identity).toContainText("Ran on atlas-01");
   // The machine is named once, by the line with its link: no badge repeats it.
-  await expect(identity.getByText("atlas-01", { exact: true })).toHaveCount(1);
+  await expect(identity.getByRole("link", { name: /^atlas-01\b/ })).toHaveCount(
+    1,
+  );
   await still(page, "run-identity", identity);
   await page.locator("button:enabled").filter({ hasText: /^Next$/ }).click();
   // The name shows in the attempt badge and as the machine link.
-  await expect(page.getByText("historical-worker", { exact: true }).first())
+  await expect(page.getByRole("link", { name: /^historical-worker\b/ }).first())
     .toBeVisible();
   await expect(identity).toContainText(
     "Recorded try · ran on historical-worker",
@@ -1198,9 +1191,9 @@ test("current attempt selection returns from historical pages", async ({ page })
   await still(page, "run-identity-recorded", identity);
   await page.getByRole("combobox", { name: "Try", exact: true })
     .selectOption("");
-  await expect(page.getByText("atlas-01", { exact: true }).first())
+  await expect(page.getByRole("link", { name: /^atlas-01\b/ }).first())
     .toBeVisible();
-  await expect(page.getByText("historical-worker", { exact: true }))
+  await expect(page.getByRole("link", { name: /^historical-worker\b/ }))
     .toHaveCount(0);
 });
 
@@ -1228,8 +1221,7 @@ test("verified provider receipt renders known usage without guessing missing val
   );
   await page.routeWebSocket("**/v1/events?*", () => {});
   await page.goto(`/tasks/${id}`);
-  // Usage that is known sits under the run's Details.
-  await page.locator("#run-details > summary").click();
+  await openRunTool(page);
   await expect(
     page.getByText(
       "Provider usage: 128 input tokens · 64 output tokens · USD 0.012",
@@ -1269,7 +1261,7 @@ test("output step defaults to the running step, not an empty earlier step", asyn
       },
     });
   });
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(page.getByRole("combobox", { name: "Step" })).toHaveValue(
     stepId,
   );
@@ -1394,9 +1386,6 @@ test("a run without an admission pin shows the workspace base it started from", 
     }));
   await page.routeWebSocket("**/v1/events?*", () => {});
   await gotoRun(page);
-  // No change is recorded, so there is no Changes card; the commit the run
-  // started from is a line of the run's Details, in its short form.
-  await page.getByText("Run details", { exact: true }).first().click();
   const started = page.getByText(/^Started from commit /);
   await expect(started).toHaveText("Started from commit ddddddd");
   // Short form only: the full 40-character commit is not the label.

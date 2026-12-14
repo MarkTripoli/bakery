@@ -1,5 +1,10 @@
 import { type ReactNode, useId, useState } from "react";
 import * as UI from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { Notice } from "./Notice.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { formatDate } from "@bakery/i18n";
 import type { ExpiredApproval, PlanBody, PlanRefusal } from "./model.ts";
@@ -157,46 +162,70 @@ export function usePlanRevision(
       days: String(expired.days),
     });
   if (revision === null) return { body: null, footer: null };
+  const revisionLabel = t("tasks.conversation.plan.revision", {
+    revision: String(revision),
+  });
+  const busy = phase === "deciding"
+    ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+    : null;
   const partsBody = (
-    <UI.PaneSection
+    <div
+      data-slot="plan-revision"
       data-ui-region="plan-revision"
       data-approval-id={approvalId}
       data-revision={revision}
       data-status={shown}
       aria-label={t("tasks.conversation.plan.heading")}
       role="region"
+      className="flex flex-col gap-3 text-sm text-foreground"
     >
       {refusal !== "newer" && (obsoleteNotice !== null || obsolete) && (
-        <UI.InlineNotice layout="bar" icon="caution" tone="warning">
+        <Notice tone="warning">
           {t("tasks.conversation.plan.obsolete", {
             revision: String(obsoleteNotice ?? revision),
           })}
-        </UI.InlineNotice>
+        </Notice>
       )}
       {expiredText !== null && !obsolete && (
-        <UI.InlineNotice tone="neutral">{expiredText}</UI.InlineNotice>
+        <Notice tone="neutral">{expiredText}</Notice>
       )}
-      <UI.PlanRevisionSummary
-        title={body.title}
-        revision={t("tasks.conversation.plan.revision", {
-          revision: String(revision),
-        })}
-        status={{
-          label: t(`tasks.conversation.plan.status.${shown}`),
-          tone: shown === "proposed"
-            ? "warning"
-            : shown === "approved"
-            ? "success"
-            : shown === "rejected"
-            ? "destructive"
-            : "neutral",
-        }}
-        stepsLabel={t("tasks.conversation.plan.steps")}
-        steps={body.steps}
-        state={obsolete ? "muted" : "current"}
-      />
+      <div
+        data-state={obsolete ? "muted" : "current"}
+        className="flex flex-col gap-2"
+      >
+        <p className="text-xs text-muted-foreground">
+          <span>{revisionLabel}</span>
+          <span aria-hidden="true">{" · "}</span>
+          <span data-slot="plan-status">
+            {t(`tasks.conversation.plan.status.${shown}`)}
+          </span>
+        </p>
+        {body.title === ""
+          ? null
+          : <h3 className="text-sm font-medium">{body.title}</h3>}
+        <ol
+          aria-label={t("tasks.conversation.plan.steps")}
+          className={cn(
+            "flex flex-col gap-1.5 text-sm",
+            obsolete && "text-muted-foreground",
+          )}
+        >
+          {body.steps.map((step, index) => (
+            <li key={step.id} className="flex flex-col">
+              <span>{`${index + 1}. ${step.title}`}</span>
+              {step.detail
+                ? (
+                  <span className="text-xs text-muted-foreground">
+                    {step.detail}
+                  </span>
+                )
+                : null}
+            </li>
+          ))}
+        </ol>
+      </div>
       {decided !== null && refusal !== "decided" && (
-        <UI.InlineNotice tone="success">
+        <Notice tone="information">
           {t(
             decidedBy === null
               ? `tasks.conversation.plan.decided.${
@@ -211,54 +240,72 @@ export function usePlanRevision(
               }`,
             { revision: String(revision), name: decidedBy ?? "" },
           )}
-        </UI.InlineNotice>
+        </Notice>
       )}
       {!approvalOpen && status === "proposed" && decided === null &&
         !paused && refusal === null && expired === null && (
-        <UI.InlineNotice tone="neutral">
+        <p className="text-xs text-muted-foreground" role="status">
           {t("tasks.conversation.plan.noApproval")}
-        </UI.InlineNotice>
+        </p>
       )}
       {needsDecision && !mayDecide && !obsolete && (
-        <UI.InlineNotice tone="neutral">
+        <p className="text-xs text-muted-foreground" role="status">
           {t("tasks.conversation.plan.awaiting")}
-        </UI.InlineNotice>
+        </p>
       )}
       {obsolete && onRefresh && (
-        <UI.Stack gap="compact">
-          <UI.Button disabled>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" className="pointer-coarse:h-11" disabled>
             {t("tasks.conversation.plan.approve", {
               revision: String(revision),
             })}
-          </UI.Button>
-          <UI.Button variant="outline" onClick={onRefresh}>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="pointer-coarse:h-11"
+            onClick={onRefresh}
+          >
             {t("tasks.conversation.refresh")}
-          </UI.Button>
-        </UI.Stack>
+          </Button>
+        </div>
       )}
-      <div aria-atomic="true" aria-live="polite" role="status">
+      <div
+        aria-atomic="true"
+        aria-live="polite"
+        role="status"
+        className="empty:-mt-3"
+      >
         {notice && (
-          <UI.InlineNotice role="none" tone={notice.tone}>
+          <Notice role="none" tone={notice.tone}>
             {notice.text}
-          </UI.InlineNotice>
+          </Notice>
         )}
       </div>
       {decidable && asking && (
-        <UI.Field
-          htmlFor={`${id}-comment`}
-          label={t("tasks.conversation.plan.comment")}
-          hint={t("tasks.conversation.plan.commentHint")}
-          variant="textarea"
-        >
-          <textarea
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor={`${id}-comment`}
+            className="text-xs font-medium text-foreground"
+          >
+            {t("tasks.conversation.plan.comment")}
+          </label>
+          <Textarea
             id={`${id}-comment`}
             name="comment"
             rows={3}
+            aria-describedby={`${id}-comment-hint`}
             value={comment}
             readOnly={locked}
             onChange={(event) => setComment(event.currentTarget.value)}
           />
-        </UI.Field>
+          <p
+            id={`${id}-comment-hint`}
+            className="text-xs text-muted-foreground"
+          >
+            {t("tasks.conversation.plan.commentHint")}
+          </p>
+        </div>
       )}
       <UI.AlertDialog
         cancelAction={
@@ -292,76 +339,98 @@ export function usePlanRevision(
           })}
         </UI.Text>
       </UI.AlertDialog>
-    </UI.PaneSection>
+    </div>
   );
-  // An unknown outcome whose approval is no longer open to this person has
-  // nothing to retry; refreshing reads the recorded outcome.
   const footer = !decidable && phase === "unknown" && onRefresh
     ? (
-      <UI.Button variant="outline" onClick={onRefresh}>
+      <Button
+        size="sm"
+        variant="outline"
+        className="pointer-coarse:h-11"
+        onClick={onRefresh}
+      >
         {t("tasks.conversation.refresh")}
-      </UI.Button>
+      </Button>
     )
     : decidable
     ? phase === "unknown"
       ? (
-        <UI.Button onClick={onRetry} disabled={offline}>
+        <Button
+          size="sm"
+          className="pointer-coarse:h-11"
+          onClick={onRetry}
+          disabled={offline}
+        >
           {t("tasks.conversation.plan.retry")}
-        </UI.Button>
+        </Button>
       )
       : asking
       ? (
         <>
-          <UI.Button
+          <Button
+            size="sm"
+            className="pointer-coarse:h-11"
+            aria-busy={phase === "deciding" || undefined}
             disabled={locked || offline || comment.trim() === ""}
-            loading={phase === "deciding"}
             onClick={() => onDecide("request_changes", comment.trim())}
           >
+            {busy}
             {t("tasks.conversation.plan.sendChanges")}
-          </UI.Button>
-          <UI.Button
+          </Button>
+          <Button
+            size="sm"
             variant="outline"
+            className="pointer-coarse:h-11"
             disabled={locked}
             onClick={() => setAsking(false)}
           >
             {t("tasks.conversation.plan.cancelChanges")}
-          </UI.Button>
+          </Button>
         </>
       )
       : redecidable
       ? (
-        <UI.Button
+        <Button
+          size="sm"
+          className="pointer-coarse:h-11"
+          aria-busy={phase === "deciding" || undefined}
           disabled={locked || offline}
-          loading={phase === "deciding"}
           onClick={() => onDecide("approve", undefined)}
         >
+          {busy}
           {t("tasks.conversation.plan.approveAgain")}
-        </UI.Button>
+        </Button>
       )
       : (
         <>
-          <UI.Button
+          <Button
+            size="sm"
+            className="pointer-coarse:h-11"
             disabled={locked || offline}
             onClick={() => onDecide("approve", undefined)}
           >
             {t("tasks.conversation.plan.approve", {
               revision: String(revision),
             })}
-          </UI.Button>
-          <UI.Button
+          </Button>
+          <Button
+            size="sm"
             variant="outline"
+            className="pointer-coarse:h-11"
             disabled={locked || offline}
             onClick={() => setAsking(true)}
           >
             {t("tasks.conversation.plan.requestChanges")}
-          </UI.Button>
-          <UI.Button
-            variant="destructive-outline"
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive pointer-coarse:h-11"
             disabled={locked || offline}
             onClick={() => setRejecting(true)}
           >
             {t("tasks.conversation.plan.reject")}
-          </UI.Button>
+          </Button>
         </>
       )
     : null;

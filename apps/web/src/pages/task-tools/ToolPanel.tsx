@@ -1,10 +1,36 @@
 import { type ReactNode, useEffect } from "react";
-import * as UI from "@bakery/ui";
+import {
+  FileDiffIcon,
+  FileTextIcon,
+  type LucideIcon,
+  MessageSquareIcon,
+  MonitorIcon,
+  PanelRightIcon,
+  SmartphoneIcon,
+  SquareTerminalIcon,
+  XIcon,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "cn";
 import { useShellViewport } from "../../app/responsive.ts";
-import { ShellSlot } from "../../shell/shell-slots.tsx";
-import { useToolPanelWidth } from "../../shell/tool-panel-width.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { TASK_TOOL_GLYPH, TASK_TOOLS, type TaskTool } from "./tools.ts";
+import { TASK_TOOLS, type TaskTool } from "./tools.ts";
+
+const TOOL_ICON: Readonly<Record<TaskTool, LucideIcon>> = {
+  chat: MessageSquareIcon,
+  preview: MonitorIcon,
+  simulator: SmartphoneIcon,
+  changes: FileDiffIcon,
+  artifacts: FileTextIcon,
+  run: SquareTerminalIcon,
+};
 
 export type ToolPanelProps = Readonly<{
   tool: TaskTool | null;
@@ -15,14 +41,12 @@ export type ToolPanelProps = Readonly<{
 
 export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
   const { translate: t } = useI18n();
-  const viewport = useShellViewport();
-  const desktop = viewport === "desktop";
-  const sheetWidth = useToolPanelWidth(viewport === "tablet" && tool !== null);
+  const desktop = useShellViewport() === "desktop";
   useEffect(() => {
     if (!desktop || tool === null) return;
     const close = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open], [role=dialog]")) return;
       onClose();
     };
     globalThis.addEventListener("keydown", close);
@@ -30,62 +54,108 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
   }, [desktop, onClose, tool]);
   if (tool === null) return null;
   const tabs = (
-    <UI.Tabs
-      aria-label={t("tasks.tools.heading")}
-      selectedId={tool}
-      onSelect={(id) => {
+    <Tabs
+      value={tool}
+      onValueChange={(id) => {
         const next = TASK_TOOLS.find((candidate) => candidate === id);
         if (next) onTool(next);
       }}
-      tabs={TASK_TOOLS.map((id) => ({
-        id,
-        label: t(`tasks.tools.${id}.label`),
-        content: content(id),
-      }))}
-      trailing={desktop
-        ? (
-          <UI.IconButton
-            label={t("tasks.tools.close")}
-            onClick={onClose}
-            variant="compact"
-          >
-            <UI.IconGlyph name="close" />
-          </UI.IconButton>
-        )
-        : undefined}
-    />
+      className="flex h-full min-h-0 flex-col gap-0"
+    >
+      <div className="flex min-h-14 shrink-0 items-center gap-2 border-b px-3">
+        <TabsList
+          variant="line"
+          aria-label={t("tasks.tools.heading")}
+          className={desktop
+            ? "no-scrollbar min-w-0 justify-start overflow-x-auto"
+            : "h-auto w-auto min-w-0 flex-1 justify-between"}
+        >
+          {TASK_TOOLS.map((id) => {
+            const Icon = TOOL_ICON[id];
+            return (
+              <TabsTrigger
+                key={id}
+                value={id}
+                title={desktop ? undefined : t(`tasks.tools.${id}.label`)}
+                className={cn(
+                  "hover:text-foreground/80 data-active:hover:text-foreground dark:hover:text-foreground/80 dark:data-active:hover:text-foreground",
+                  desktop ? "flex-none" : "size-11 flex-none p-0",
+                )}
+              >
+                {desktop
+                  ? null
+                  : <Icon aria-hidden="true" className="size-5" />}
+                <span className={desktop ? undefined : "sr-only"}>
+                  {t(`tasks.tools.${id}.label`)}
+                </span>
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="ml-auto pointer-coarse:size-11"
+          aria-label={t("tasks.tools.close")}
+          title={t("tasks.tools.close")}
+          onClick={onClose}
+        >
+          <XIcon aria-hidden="true" />
+        </Button>
+      </div>
+      {TASK_TOOLS.map((id) => (
+        <TabsContent
+          key={id}
+          value={id}
+          className="min-h-0 flex-1 flex-col overflow-y-auto p-4 data-[state=active]:flex"
+        >
+          {content(id)}
+        </TabsContent>
+      ))}
+    </Tabs>
   );
   if (desktop) {
     return (
-      <ShellSlot name="inspector" size="tool">
-        <UI.Stack
-          gap="none"
-          role="complementary"
-          aria-label={t("tasks.tools.heading")}
-          data-ui-region="tool-panel"
-          data-tool={tool}
-        >
-          {tabs}
-        </UI.Stack>
-      </ShellSlot>
+      <aside
+        aria-label={t("tasks.tools.heading")}
+        data-ui-region="tool-panel"
+        data-tool={tool}
+        className="flex h-full min-h-0 flex-col bg-background font-sans text-foreground"
+      >
+        {tabs}
+      </aside>
     );
   }
   return (
-    <UI.Sheet
+    <Sheet
       open
+      modal={false}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={t("tasks.tools.heading")}
-      dismissLabel={t("tasks.tools.close")}
-      variant="side"
-      inlineSize={sheetWidth.width}
-      edgeControl={sheetWidth.handle}
-      data-ui-region="tool-panel"
-      data-tool={tool}
     >
-      {tabs}
-    </UI.Sheet>
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        aria-describedby={undefined}
+        onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          if (
+            document.querySelector(
+              '[data-ui-region="tool-panel"] .ui-popover__content',
+            )
+          ) event.preventDefault();
+        }}
+        data-ui-region="tool-panel"
+        data-tool={tool}
+        className="gap-0 p-0 font-sans data-[side=right]:w-full data-[side=right]:sm:max-w-none"
+      >
+        <SheetHeader className="sr-only">
+          <SheetTitle>{t("tasks.tools.heading")}</SheetTitle>
+        </SheetHeader>
+        {tabs}
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -98,41 +168,46 @@ export function ToolButtons(
   const { translate: t } = useI18n();
   const viewport = useShellViewport();
   if (viewport === "desktop" && tool !== null) return null;
+  if (viewport === "phone") {
+    return (
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t("tasks.tools.heading")}
+        title={t("tasks.tools.heading")}
+        aria-haspopup="dialog"
+        className="pointer-coarse:size-11"
+        data-ui-region="tool-buttons"
+        onClick={() => onTool(tool ?? TASK_TOOLS[0])}
+      >
+        <PanelRightIcon aria-hidden="true" />
+      </Button>
+    );
+  }
   return (
-    <UI.Inline
-      gap="compact"
+    <div
       role="group"
       aria-label={t("tasks.tools.heading")}
       data-ui-region="tool-buttons"
+      className="flex items-center gap-0.5"
     >
       {TASK_TOOLS.map((id) => {
-        const label = t(`tasks.tools.${id}.label`);
-        const toggle = () => onTool(tool === id ? null : id);
-        return viewport !== "desktop"
-          ? (
-            <UI.IconButton
-              key={id}
-              label={label}
-              title={t(`tasks.tools.${id}.hint`)}
-              aria-pressed={tool === id}
-              onClick={toggle}
-            >
-              <UI.IconGlyph name={TASK_TOOL_GLYPH[id]} />
-            </UI.IconButton>
-          )
-          : (
-            <UI.Button
-              key={id}
-              variant="quiet"
-              title={t(`tasks.tools.${id}.hint`)}
-              aria-pressed={tool === id}
-              onClick={toggle}
-            >
-              <UI.IconGlyph name={TASK_TOOL_GLYPH[id]} />
-              {label}
-            </UI.Button>
-          );
+        const Icon = TOOL_ICON[id];
+        return (
+          <Button
+            key={id}
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t(`tasks.tools.${id}.label`)}
+            title={t(`tasks.tools.${id}.hint`)}
+            aria-pressed={tool === id}
+            className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground pointer-coarse:size-11"
+            onClick={() => onTool(tool === id ? null : id)}
+          >
+            <Icon aria-hidden="true" />
+          </Button>
+        );
       })}
-    </UI.Inline>
+    </div>
   );
 }

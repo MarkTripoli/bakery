@@ -85,6 +85,11 @@ export const productionOrganizationRoutes = [
     href: "/settings/organization/repository-rules",
   },
   {
+    id: "settings-organization-account-switching",
+    label: <I18nText id="shell.navigation.accountSwitching" />,
+    href: "/settings/organization/account-switching",
+  },
+  {
     id: "settings-organization-integrations",
     label: <I18nText id="shell.navigation.organizationIntegrations" />,
     href: "/settings/organization/integrations",
@@ -145,6 +150,8 @@ const SECTION_LABEL_KEYS: Readonly<Record<string, MessageKey>> = {
   "/settings/organization/plugins": "shell.navigation.plugins",
   "/settings/organization/default-agents": "shell.navigation.defaultAgents",
   "/settings/organization/repository-rules": "shell.navigation.repositoryRules",
+  "/settings/organization/account-switching":
+    "shell.navigation.accountSwitching",
   "/settings/organization/integrations":
     "shell.navigation.organizationIntegrations",
   "/settings/audit": "shell.navigation.audit",

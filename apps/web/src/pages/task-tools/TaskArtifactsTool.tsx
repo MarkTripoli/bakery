@@ -20,9 +20,10 @@ import {
 } from "../task-attachments/current-version.ts";
 
 export function TaskArtifactsTool(
-  { taskId, openId, onOpen }: Readonly<{
+  { taskId, openId, openVersion = null, onOpen }: Readonly<{
     taskId: string;
     openId: string | null;
+    openVersion?: string | null;
     onOpen: (artifactId: string | null) => void;
   }>,
 ) {
@@ -87,8 +88,9 @@ export function TaskArtifactsTool(
   if (open) {
     return (
       <ArtifactInPanel
-        key={open.id}
+        key={`${open.id}:${openVersion ?? ""}`}
         artifact={open}
+        openVersion={openVersion}
         artifacts={artifacts}
         taskId={taskId}
         onOpen={onOpen}
@@ -168,10 +170,11 @@ function ArtifactRow(
 }
 
 function ArtifactInPanel(
-  { artifact, artifacts, taskId, onOpen }: Readonly<{
+  { artifact, artifacts, taskId, openVersion, onOpen }: Readonly<{
     artifact: ArtifactResponse;
     artifacts: readonly ArtifactResponse[];
     taskId: string;
+    openVersion: string | null;
     onOpen: (artifactId: string | null) => void;
   }>,
 ) {
@@ -181,7 +184,7 @@ function ArtifactInPanel(
   const versions = useQuery(
     artifactVersionsQueryOptions(api, scope, artifact.id),
   );
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(openVersion);
   const items = versions.data?.items ?? [];
   const latest = items.find((item) => item.id === artifact.currentVersionId);
   const pinned = items.find((item) => item.id === picked);

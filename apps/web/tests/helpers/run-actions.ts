@@ -4,17 +4,14 @@ import { expect, type Locator, type Page } from "@playwright/test";
  * The run's actions live in one "Run actions" menu (#57): Resume is the one
  * primary button of a paused run; Pause, Interrupt, Cancel and "Check again"
  * are menu entries, and only what the server allows is listed. The entries are
- * plain buttons in the popover.
+ * menu items.
  */
 export const runActionsTrigger = (page: Page): Locator =>
   page.getByRole("button", { name: "Run actions", exact: true });
 
 /** One entry of the open menu: "Pause run", "Interrupt the agent", "Cancel run", "Check again". */
 export const runAction = (page: Page, name: string): Locator =>
-  page.locator(".ui-popover__content").getByRole("button", {
-    name,
-    exact: true,
-  });
+  page.getByRole("menuitem", { name, exact: true });
 
 export async function openRunActions(page: Page): Promise<void> {
   const trigger = runActionsTrigger(page);

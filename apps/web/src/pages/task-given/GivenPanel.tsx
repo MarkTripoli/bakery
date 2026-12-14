@@ -1,5 +1,6 @@
 import { useState } from "react";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { capitalized, formatDate, formatNumber } from "@bakery/i18n";
 import { DOCUMENT_VERDICT_METADATA } from "@bakery/contracts/artifact-kinds";
 import type { StepGivenResponse } from "../../api/client.ts";
@@ -206,8 +207,10 @@ function Facts(
                     search={{ tab: "memory", fact: fact.memoryId }}
                     to="/library"
                     variant="sentence"
+                    {...IN_NEW_TAB}
                   >
                     {t("tasks.run.given.seeFact")}
+                    <OpensInNewTab />
                   </RouterLink>
                 )
                 : null}

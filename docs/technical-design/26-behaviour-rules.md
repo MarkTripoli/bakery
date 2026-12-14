@@ -1,8 +1,17 @@
 # 26. Rules that set behaviour
 
-Status: proposed for the owner's agreement (#1524). The rule model and its
-evaluation are built; storing rules, the settings screen and the automatic
-switch inside a running pipeline are not.
+Status: proposed for the owner's agreement (#1524). The rule model, its
+evaluation, the stored rules and the switch inside a running pipeline are
+built; the settings screen is not.
+
+## Where rules are stored
+
+An organization keeps its account switching rules, organization and pipeline
+rules together, in `bakery.organization_account_switching_rules`. An admin
+reads them with `GET /v1/account-switching-rules` and replaces the whole list
+with `PUT /v1/account-switching-rules` (If-Match with the version once saved,
+audited as `accountSwitchingRules.put`). An organization that never saved
+rules reads an empty list at version 0, so Bakery never switches accounts.
 
 ## What a rule is
 
@@ -35,9 +44,22 @@ It reuses the inheritance and lock idea of
 5. When several rules at the deciding level apply, the lowest id decides and
    the others with a different effect are listed in `shadowedRules`.
 
-The decision is meant to be recorded on the task once stored rules land
-(proposed, not built yet): the outcome (`no_rule`, `stay`, `switch`), the
-condition, the rule that applied and where it came from.
+## When rules are evaluated
+
+When an attempt fails because its account reached its usage limit or its
+credential was rejected (`apps/server/src/modules/execution/account-switch.ts`,
+called from the worker result), Bakery reads the organization's stored rules
+and evaluates them for the task's pipeline, which is its task type (`bug`,
+`feature`, ...). An organization with no stored rules is not evaluated and
+nothing is recorded.
+
+Each evaluation is recorded on the task in
+`bakery.account_switching_decisions`: the outcome (`no_rule`, `stay`,
+`switch`), the condition, the rule that applied and where it came from, the
+target route and the route continuation when the switch happened, or the
+reason it could not. It is audited as `accountSwitching.decided`. A switch
+moves only to another account on the same provider and model, and the step is
+queued again on the new account.
 
 ## Which account a switch moves to
 

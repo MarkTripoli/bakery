@@ -1,6 +1,29 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import {
+  CopyIcon,
+  DownloadIcon,
+  EllipsisIcon,
+  LinkIcon,
+  NetworkIcon,
+  SquareIcon,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   runControlCapabilitiesQueryOptions,
@@ -9,26 +32,44 @@ import {
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { downloadPatch, type TaskPatch } from "./useTaskPatch.ts";
+import {
+  type PlanningOnlyControl,
+  PlanningOnlyItem,
+} from "../task-conversation/PlanningOnly.tsx";
+import { cn } from "@/lib/utils";
 
-type Notice = "idCopied" | "linkCopied" | "copyFailed" | "stopFailed" | null;
+type MenuNotice =
+  | "idCopied"
+  | "linkCopied"
+  | "copyFailed"
+  | "stopFailed"
+  | null;
 
 export function TaskMenu(
-  { coordinationHref, patch, reference, runId, taskId }: Readonly<{
+  { onCoordination, patch, planning, reference, runId, taskId }: Readonly<{
     taskId: string;
     reference: string;
     runId: string | null;
     patch: TaskPatch;
-    coordinationHref: string | null;
+    onCoordination: (() => void) | null;
+    planning?: PlanningOnlyControl;
   }>,
 ) {
   const { translate: t } = useI18n();
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const cache = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [confirmStop, setConfirmStop] = useState(false);
   const [stopping, setStopping] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<MenuNotice>(null);
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = globalThis.setTimeout(
+      () => setNotice(null),
+      notice === "idCopied" || notice === "linkCopied" ? 2_500 : 6_000,
+    );
+    return () => globalThis.clearTimeout(timer);
+  }, [notice]);
   const run = useQuery({
     ...runQueryOptions(api, scope, runId ?? ""),
     enabled: runId !== null && scope.organizationId !== null,
@@ -43,7 +84,7 @@ export function TaskMenu(
     capabilities.data?.actions.some((item) =>
       item.action === "cancel" && item.canRequest
     ) === true;
-  const copy = async (text: string, done: Notice) => {
+  const copy = async (text: string, done: MenuNotice) => {
     try {
       await navigator.clipboard.writeText(text);
       setNotice(done);
@@ -68,91 +109,111 @@ export function TaskMenu(
         queryKey[0] === "protected" && queryKey[2] === scope.organizationId,
     });
   };
-  const items: UI.MenuItem[] = [
-    {
-      id: "taskId",
-      label: t("tasks.menu.copyTaskId", { reference }),
-    },
-    { id: "link", label: t("tasks.menu.copyLink") },
-    {
-      id: "patch",
-      label: t("tasks.menu.downloadPatch"),
-      disabled: patch.state !== "ready",
-    },
-    ...(coordinationHref === null ? [] : [{
-      id: "coordination",
-      label: t("tasks.conversation.coordination.link"),
-      href: coordinationHref,
-    }]),
-    ...(canStop ? [{ id: "stop", label: t("tasks.menu.stop") }] : []),
-  ];
-  const select = (id: string) => {
-    setOpen(false);
-    if (id === "taskId") void copy(taskId, "idCopied");
-    else if (id === "link") {
-      void copy(globalThis.location.href, "linkCopied");
-    } else if (id === "patch" && patch.state === "ready") downloadPatch(patch);
-    else if (id === "stop") setConfirmStop(true);
-  };
   return (
-    <>
-      <UI.Popover
-        align="end"
-        floating
-        label={t("tasks.menu.label")}
-        open={open}
-        onOpenChange={setOpen}
-        trigger={<UI.IconGlyph name="menu" />}
-        triggerAppearance="toolbar"
-        triggerLabel={t("tasks.menu.label")}
-        triggerTitle={t("tasks.menu.label")}
-        variant="interactive"
-        data-ui-region="task-menu"
-      >
-        <UI.Menu
+    <div className="relative flex">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("tasks.menu.label")}
+            title={t("tasks.menu.label")}
+            className="pointer-coarse:size-11"
+            data-ui-region="task-menu"
+          >
+            <EllipsisIcon aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
           aria-label={t("tasks.menu.label")}
-          items={items}
-          onSelect={select}
-        />
-      </UI.Popover>
-      <UI.VisuallyHidden aria-live="polite" as="div" role="status">
-        {notice === "idCopied" || notice === "linkCopied"
-          ? t(`tasks.menu.${notice}`)
-          : null}
-      </UI.VisuallyHidden>
-      {notice === "copyFailed" || notice === "stopFailed"
-        ? (
-          <UI.InlineNotice tone="warning">
-            {t(`tasks.menu.${notice}`)}
-          </UI.InlineNotice>
-        )
-        : null}
-      <UI.AlertDialog
-        open={confirmStop}
-        onOpenChange={setConfirmStop}
-        state="open"
-        variant="destructive"
-        title={t("tasks.controls.cancelDialog.title")}
-        cancelAction={
-          <UI.Button
-            variant="secondary"
-            onClick={() => setConfirmStop(false)}
+          className="w-72"
+        >
+          <DropdownMenuItem onSelect={() => void copy(taskId, "idCopied")}>
+            <CopyIcon aria-hidden="true" />
+            {t("tasks.menu.copyTaskId", { reference })}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => void copy(globalThis.location.href, "linkCopied")}
           >
-            {t("tasks.controls.cancelDialog.keep")}
-          </UI.Button>
-        }
-        confirmAction={
-          <UI.Button
-            variant="destructive"
-            disabled={stopping}
-            onClick={() => void stop()}
+            <LinkIcon aria-hidden="true" />
+            {t("tasks.menu.copyLink")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={patch.state !== "ready"}
+            onSelect={() => {
+              if (patch.state === "ready") downloadPatch(patch);
+            }}
           >
-            {t("tasks.controls.cancelDialog.confirm")}
-          </UI.Button>
-        }
+            <DownloadIcon aria-hidden="true" />
+            {t("tasks.menu.downloadPatch")}
+          </DropdownMenuItem>
+          {onCoordination === null
+            ? null
+            : (
+              <DropdownMenuItem onSelect={() => onCoordination()}>
+                <NetworkIcon aria-hidden="true" />
+                {t("tasks.conversation.coordination.link")}
+              </DropdownMenuItem>
+            )}
+          {planning
+            ? (
+              <>
+                <DropdownMenuSeparator />
+                <PlanningOnlyItem control={planning} />
+              </>
+            )
+            : null}
+          {canStop
+            ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setConfirmStop(true)}
+                >
+                  <SquareIcon aria-hidden="true" />
+                  {t("tasks.menu.stop")}
+                </DropdownMenuItem>
+              </>
+            )
+            : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <span
+        aria-live="polite"
+        role="status"
+        className={notice === null ? "sr-only" : cn(
+          "absolute top-full right-0 z-50 mt-1.5 w-max max-w-64 rounded-md border bg-popover px-2.5 py-1.5 text-xs leading-snug shadow-md",
+          notice === "copyFailed" || notice === "stopFailed"
+            ? "text-destructive"
+            : "text-popover-foreground",
+        )}
       >
-        <UI.Text>{t("tasks.controls.cancelDialog.body")}</UI.Text>
-      </UI.AlertDialog>
-    </>
+        {notice === null ? null : t(`tasks.menu.${notice}`)}
+      </span>
+      <Dialog open={confirmStop} onOpenChange={setConfirmStop}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{t("tasks.controls.cancelDialog.title")}</DialogTitle>
+            <DialogDescription>
+              {t("tasks.controls.cancelDialog.body")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setConfirmStop(false)}>
+              {t("tasks.controls.cancelDialog.keep")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={stopping}
+              onClick={() => void stop()}
+            >
+              {t("tasks.controls.cancelDialog.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
