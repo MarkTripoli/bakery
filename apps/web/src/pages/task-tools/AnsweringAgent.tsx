@@ -213,7 +213,7 @@ export function AnsweringAgentChooser(
           size="sm"
           className={appearance === "secondary"
             ? "h-11"
-            : "inline h-auto px-1 py-4 text-xs underline"}
+            : "-my-4 h-auto px-1 py-4 text-xs underline"}
           onClick={() => setOpen(true)}
         >
           {trigger}
