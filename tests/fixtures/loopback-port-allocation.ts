@@ -37,7 +37,6 @@ function randomBandPort(): number {
   return LOOPBACK_PORT_BAND_START + Math.floor(Math.random() * span);
 }
 
-/** Binds a candidate to prove it is free, then releases it. */
 export type LoopbackBind = (port: number) => void;
 
 export function bindLoopbackCandidate(port: number): void {
