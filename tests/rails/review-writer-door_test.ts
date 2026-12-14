@@ -1,5 +1,5 @@
+import { readFile, readdir, stat } from "node:fs/promises";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { extname, join, posix, relative } from "node:path";
 
@@ -124,13 +124,13 @@ export function reviewTableWriteViolations(
 
 async function sourceFiles(directory: string): Promise<string[]> {
   const files: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (!skipDirectories.has(entry.name)) {
         files.push(...await sourceFiles(path));
       }
-    } else if (entry.isFile && sourceExtensions.has(extname(entry.name))) {
+    } else if (entry.isFile() && sourceExtensions.has(extname(entry.name))) {
       files.push(path);
     }
   }
@@ -156,7 +156,7 @@ async function productionFiles(): Promise<
   const files: { repositoryPath: string; path: string }[] = [];
   for (const directory of productionRoots) {
     // The community build deletes ee/, so an absent root has nothing to scan.
-    if (!await Deno.stat(join(root, directory)).then(() => true, () => false)) {
+    if (!await stat(join(root, directory)).then(() => true, () => false)) {
       continue;
     }
     for (const path of await sourceFiles(join(root, directory))) {
@@ -467,7 +467,7 @@ test("the import detector still sees the finalizer import the store", async () =
     `${path} no longer imports ${storeFile}; update the rail`,
   );
   assert(
-    await Deno.stat(join(root, storeFile)).then(() => true, () => false),
+    await stat(join(root, storeFile)).then(() => true, () => false),
     `${storeFile} moved; update the rail`,
   );
 });

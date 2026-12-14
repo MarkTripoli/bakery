@@ -1,3 +1,4 @@
+import { readFile, readdir, stat } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { createRequire } from "node:module";
@@ -21,7 +22,7 @@ import process from "node:process";
 import { nodeScriptArgs } from "../helpers/node-child.ts";
 
 const root = decodeURIComponent(new URL("../..", import.meta.url).pathname);
-const read = async (path: string) => await Deno.readTextFile(`${root}${path}`);
+const read = async (path: string) => await readFile(`${root}${path}`, "utf8");
 const runPnpmScript = async (command: string): Promise<void> => {
   const result = await commandOutput("pnpm", {
     args: [command],
@@ -63,11 +64,13 @@ test("lint gate names every workspace package directory", async () => {
   const rootPackage = JSON.parse(await read("package.json"));
   const directories: string[] = [];
   for (const parent of ["apps", "packages"]) {
-    for await (const entry of Deno.readDir(`${root}${parent}`)) {
-      if (!entry.isDirectory) continue;
+    for (
+      const entry of await readdir(`${root}${parent}`, { withFileTypes: true })
+    ) {
+      if (!entry.isDirectory()) continue;
       const path = `${parent}/${entry.name}`;
       try {
-        await Deno.stat(`${root}${path}/package.json`);
+        await stat(`${root}${path}/package.json`);
       } catch {
         continue;
       }
@@ -641,7 +644,7 @@ test("migration task requires an owner database URL", async () => {
 });
 
 test("createsuperuser reads only its declared environment variables", async () => {
-  const args = Deno.build.os === "linux"
+  const args = process.platform === "linux"
     ? [
       "-q",
       "-c",
@@ -660,7 +663,7 @@ test("createsuperuser reads only its declared environment variables", async () =
     args,
     cwd: root,
     env: {
-      ...Deno.env.toObject(),
+      ...process.env,
       DATABASE_URL: "postgres://bakery@example.test:1/bakery",
       BAKERY_ENV: "development",
       INNGEST_URL: "http://127.0.0.1:8288",
@@ -681,7 +684,7 @@ test("dispatch starts without auth imports or unrestricted environment access", 
     args: ["--filter", "@bakery/server", "dispatch"],
     cwd: root,
     env: {
-      ...Deno.env.toObject(),
+      ...process.env,
       BAKERY_APP_DATABASE_URL: "postgres://bakery_app@127.0.0.1:1/bakery",
       BAKERY_ENV: "test",
       INNGEST_URL: "http://127.0.0.1:1",
@@ -942,8 +945,10 @@ test("backend CI requires the auth browser lane and its evidence", async () => {
 test("every required-checks policy names the exact workflow it targets", async () => {
   const policyDir = "scripts/ci";
   const policyFiles: string[] = [];
-  for await (const entry of Deno.readDir(`${root}${policyDir}`)) {
-    if (entry.isFile && /^required-checks.*\.json$/.test(entry.name)) {
+  for (
+    const entry of await readdir(`${root}${policyDir}`, { withFileTypes: true })
+  ) {
+    if (entry.isFile() && /^required-checks.*\.json$/.test(entry.name)) {
       policyFiles.push(`${policyDir}/${entry.name}`);
     }
   }

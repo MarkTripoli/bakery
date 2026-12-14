@@ -1,5 +1,5 @@
+import { readFile, readdir, stat } from "node:fs/promises";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
 import { implementedActions } from "../../packages/contracts/src/implemented-actions.ts";
@@ -167,10 +167,10 @@ function declaredPluginOperations(source: string): string[] {
 test("every plugin audit operation declared by an auth plugin is in the audit matrix", async () => {
   const root = new URL("../../apps/server/src/modules/auth/", import.meta.url);
   const files: string[] = [];
-  for await (const entry of Deno.readDir(root)) {
-    if (!entry.isDirectory) continue;
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
     const file = new URL(`${entry.name}/operations.ts`, root);
-    if (await Deno.stat(file).then(() => true, () => false)) {
+    if (await stat(file).then(() => true, () => false)) {
       files.push(await readFile(file, "utf8"));
     }
   }

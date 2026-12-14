@@ -1,3 +1,4 @@
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { readdir, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -76,8 +77,8 @@ async function withHost(
   body: (host: { launcherDir: string; spoolDir: string }) => Promise<void>,
 ) {
   forgetSandboxPreflight();
-  const launcherDir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
+  const launcherDir = await makeTempDir();
+  const spoolDir = await makeTempDir();
   try {
     await body({ launcherDir, spoolDir });
   } finally {

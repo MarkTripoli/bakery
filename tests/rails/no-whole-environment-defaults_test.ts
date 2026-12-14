@@ -1,5 +1,5 @@
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
-import { readFile } from "node:fs/promises";
 import { assertEquals } from "../helpers/assert.ts";
 import { readCoordinatorEnv } from "../../apps/server/src/modules/conversation/coordinator.ts";
 
@@ -28,9 +28,9 @@ function isComment(line: string): boolean {
 async function* sources(
   directory: string,
 ): AsyncGenerator<{ path: string; text: string }> {
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = `${directory}${entry.name}`;
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       yield* sources(`${path}/`);
       continue;
     }
