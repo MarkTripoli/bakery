@@ -4239,6 +4239,7 @@ test("still: the task page at the window top and the very bottom", async ({ page
 
 async function shootWindow(page: Page, name: string, device: string) {
   const directory = process.env.BAKERY_STILLS_DIR ?? "";
+  await page.mouse.move(5, 5);
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.waitForTimeout(400);

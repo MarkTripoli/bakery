@@ -18,6 +18,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "cn";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { TASK_TOOLS, type TaskTool } from "./tools.ts";
@@ -76,7 +77,10 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
                 key={id}
                 value={id}
                 title={desktop ? undefined : t(`tasks.tools.${id}.label`)}
-                className={desktop ? "flex-none" : "size-11 flex-none p-0"}
+                className={cn(
+                  "hover:text-foreground/80 data-active:hover:text-foreground dark:hover:text-foreground/80 dark:data-active:hover:text-foreground",
+                  desktop ? "flex-none" : "size-11 flex-none p-0",
+                )}
               >
                 {desktop
                   ? null
