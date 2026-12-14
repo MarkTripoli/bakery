@@ -1,12 +1,17 @@
 import { useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -109,6 +114,7 @@ export function AnsweringAgentForm(
 
   return (
     <div
+      data-slot="answering-agent-form"
       data-ui-region="answering-agent-form"
       className="flex flex-col items-start gap-2 text-sm text-foreground"
     >
@@ -224,16 +230,20 @@ export function AnsweringAgentChooser(
         >
           {trigger}
         </Button>
-        <UI.Sheet
-          onCancel={(event) => event.stopPropagation()}
-          onClose={(event) => event.stopPropagation()}
-          onKeyDown={(event) => event.stopPropagation()}
-          onOpenChange={setOpen}
-          open={open}
-          title={label}
-        >
-          {form}
-        </UI.Sheet>
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetContent
+            side="bottom"
+            showCloseButton={false}
+            aria-describedby={undefined}
+            data-ui-region="answering-agent-picker"
+            className="max-h-[85dvh] gap-0 overflow-y-auto font-sans"
+          >
+            <SheetHeader>
+              <SheetTitle>{label}</SheetTitle>
+            </SheetHeader>
+            <div className="px-4 pb-4">{form}</div>
+          </SheetContent>
+        </Sheet>
       </>
     );
   }
@@ -251,7 +261,12 @@ export function AnsweringAgentChooser(
           {trigger}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label={label} className="w-80">
+      <PopoverContent
+        align="start"
+        aria-label={label}
+        data-ui-region="answering-agent-picker"
+        className="w-80"
+      >
         {form}
       </PopoverContent>
     </Popover>

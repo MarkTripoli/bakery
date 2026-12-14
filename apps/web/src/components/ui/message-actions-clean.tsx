@@ -55,7 +55,22 @@ export type MessageActionsProps = {
   speakDuration?: number;
   quiet?: boolean;
   label?: string;
+  labels?: Partial<MessageActionLabels>;
+  align?: "start" | "end";
+  flush?: boolean;
   className?: string;
+};
+
+export type MessageActionLabels = {
+  copy: string;
+  copied: string;
+  copyMessage: string;
+};
+
+const DEFAULT_LABELS: MessageActionLabels = {
+  copy: "Copy",
+  copied: "Copied",
+  copyMessage: "Copy message",
 };
 
 const reduced = () =>
@@ -209,9 +224,13 @@ export function MessageActions({
   speakDuration,
   quiet = true,
   label = "Message actions",
+  labels,
+  align,
+  flush = false,
   className,
 }: MessageActionsProps) {
   const uid = useId();
+  const copyWords = { ...DEFAULT_LABELS, ...labels };
   const actions = cleanActions(actionsProp);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -295,7 +314,7 @@ export function MessageActions({
     }
     onCopy?.(text);
     setCopied(Date.now());
-    announce("Copied");
+    announce(copyWords.copied);
   };
 
   const [spin, setSpin] = useState(0);
@@ -413,8 +432,8 @@ export function MessageActions({
     if (key === "copy") {
       return button({
         key: "copy",
-        tip: copied ? "Copied" : "Copy",
-        labelText: copied ? "Copied" : "Copy message",
+        tip: copied ? copyWords.copied : copyWords.copy,
+        labelText: copied ? copyWords.copied : copyWords.copyMessage,
         onClick: copy,
         flash: Boolean(copied),
         extra: { "data-done": copied ? "" : undefined },
@@ -570,6 +589,8 @@ export function MessageActions({
       className={["ui-mac", className].filter(Boolean).join(" ")}
       data-quiet={quiet ? "" : undefined}
       data-active={active ? "" : undefined}
+      data-align={align}
+      data-flush={flush ? "" : undefined}
     >
       <style href="ui-message-actions-clean" precedence="default">
         {css}
@@ -725,6 +746,8 @@ const css = `
 .ui-mac[data-quiet][data-active] .ui-mac__bar,
 .ui-mac[data-quiet][data-hot] .ui-mac__bar { opacity: 1; }
 
+.ui-mac[data-align="end"] .ui-mac__bar { justify-content: flex-end; }
+.ui-mac[data-flush] .ui-mac__bar { margin-inline: -6px; }
 .ui-mac__item { position: relative; display: inline-flex; flex: none; }
 .ui-mac__btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: calc(var(--aui-radius-sm, 5px) + 1px); color: var(--ui-mac-icon); transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
 .ui-mac__btn:hover { background: var(--ui-mac-wash); color: var(--ui-mac-ink); }
@@ -821,7 +844,8 @@ const css = `
 
 @media (pointer: coarse) {
   .ui-mac[data-quiet] .ui-mac__bar { opacity: 1; }
-  .ui-mac__btn { width: 36px; height: 36px; }
+  .ui-mac__btn { width: 44px; height: 44px; }
+  .ui-mac[data-flush] .ui-mac__bar { margin: -8px -14px; }
   .ui-mac__step { width: 28px; height: 36px; }
   .ui-mac__chip, .ui-mac__send { height: 34px; padding-top: 7px; padding-bottom: 7px; }
   .ui-mac__close { width: 32px; height: 32px; }

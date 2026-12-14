@@ -1,16 +1,13 @@
 import { isValidElement, type ReactNode } from "react";
 import {
   BanIcon,
-  CheckIcon,
   ChevronRightIcon,
   CircleDashedIcon,
   ClockIcon,
   CornerDownRightIcon,
-  LoaderCircleIcon,
   type LucideIcon,
   MinusIcon,
   OctagonAlertIcon,
-  XIcon,
 } from "lucide-react";
 import type { RunTimelineEvent } from "@bakery/ui";
 import {
@@ -18,6 +15,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  ToolCallCard,
+  type ToolCallStatus,
+} from "@/components/ui/tool-call-card-clean";
 import { cn } from "@/lib/utils";
 
 export type RunStepRow = Omit<RunTimelineEvent, "description"> & {
@@ -27,12 +28,15 @@ export type RunStepRow = Omit<RunTimelineEvent, "description"> & {
 
 type RowStatus = NonNullable<RunTimelineEvent["status"]>;
 
-const STATUS_ICON: Readonly<Record<RowStatus, LucideIcon>> = {
+const CARD_STATUS: Readonly<Partial<Record<RowStatus, ToolCallStatus>>> = {
+  active: "running",
+  complete: "success",
+  failed: "error",
+};
+
+const IDLE_ICON: Readonly<Partial<Record<RowStatus, LucideIcon>>> = {
   queued: CircleDashedIcon,
-  active: LoaderCircleIcon,
   waiting: ClockIcon,
-  failed: XIcon,
-  complete: CheckIcon,
   canceled: BanIcon,
   skipped: MinusIcon,
   blocked: OctagonAlertIcon,
@@ -45,68 +49,14 @@ const OPEN_STATUSES: ReadonlySet<RowStatus> = new Set([
   "blocked",
 ]);
 
-function RowLine(
-  { row, expandable }: Readonly<{ row: RunStepRow; expandable: boolean }>,
-) {
-  const scope = row.scope ?? "step";
-  const status = row.status ?? (scope === "control" ? undefined : "queued");
-  const Icon = status === undefined ? CornerDownRightIcon : STATUS_ICON[status];
-  return (
-    <>
-      <Icon
-        aria-hidden="true"
-        className={cn(
-          "size-3.5 shrink-0 text-muted-foreground",
-          status === "failed" && "text-destructive",
-          status === "active" && "motion-safe:animate-spin",
-        )}
-      />
-      <strong
-        data-slot="run-step-title"
-        className={cn(
-          "min-w-0 shrink-0 truncate font-medium text-foreground max-w-[60%]",
-          row.tone === "muted" && "font-normal text-muted-foreground",
-        )}
-      >
-        {row.title}
-      </strong>
-      <span
-        data-slot="run-step-summary"
-        className={cn(
-          "min-w-0 flex-1 text-muted-foreground",
-          expandable &&
-            "truncate group-data-[state=open]/step:whitespace-normal",
-        )}
-      >
-        {row.summary}
-      </span>
-      {row.time
-        ? (
-          <time
-            dateTime={row.time}
-            className="shrink-0 text-xs text-muted-foreground tabular-nums"
-          >
-            {row.timeLabel ?? row.time}
-          </time>
-        )
-        : null}
-      {expandable
-        ? (
-          <ChevronRightIcon
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/step:rotate-90"
-          />
-        )
-        : null}
-    </>
-  );
-}
-
-const ROW =
-  "flex min-h-7 w-full items-baseline gap-2 rounded-md px-1 py-1 text-start text-sm pointer-coarse:min-h-11 pointer-coarse:items-center";
-
 const GROUP =
   "flex min-h-7 w-fit cursor-pointer items-center gap-1.5 rounded-md px-1 text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11";
+
+const ENTER =
+  "animate-in duration-300 fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none";
+
+const FOLD =
+  "overflow-hidden data-closed:animate-collapsible-up data-open:animate-collapsible-down motion-reduce:animate-none";
 
 function Row({ row }: Readonly<{ row: RunStepRow }>) {
   const scope = row.scope ?? "step";
@@ -115,59 +65,57 @@ function Row({ row }: Readonly<{ row: RunStepRow }>) {
     part !== null && part !== undefined && part !== false
   );
   const expandable = more.length > 0 || Boolean(row.reason);
+  const Idle = status === undefined ? CornerDownRightIcon : IDLE_ICON[status];
   return (
     <li
       data-scope={scope}
       data-state={status}
       data-tone={row.tone}
-      className="min-w-0"
+      className={cn("min-w-0", ENTER)}
     >
-      {expandable
-        ? (
-          <Collapsible
-            defaultOpen={Boolean(row.reason) ||
-              (status !== undefined && OPEN_STATUSES.has(status))}
-          >
-            <CollapsibleTrigger
-              className={cn(
-                ROW,
-                "group/step cursor-pointer outline-none select-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50",
-              )}
+      <ToolCallCard
+        name={row.title}
+        summary={row.summary}
+        icon={null}
+        status={(status && CARD_STATUS[status]) ?? "idle"}
+        statusIcon={Idle ? <Idle aria-hidden="true" /> : undefined}
+        statusLabel={row.time
+          ? <time dateTime={row.time}>{row.timeLabel ?? row.time}</time>
+          : null}
+        announce={null}
+        mono={false}
+        wrap
+        tone={row.tone}
+        collapsible={expandable}
+        defaultOpen={Boolean(row.reason) ||
+          (status !== undefined && OPEN_STATUSES.has(status))}
+      >
+        <div
+          data-slot="run-step-more"
+          className="flex flex-col items-start gap-1.5 text-sm text-muted-foreground"
+        >
+          {more.map((part, position) => (
+            <div
+              key={isValidElement(part) && part.key !== null
+                ? part.key
+                : position}
+              className="max-w-full min-w-0"
             >
-              <RowLine row={row} expandable />
-            </CollapsibleTrigger>
-            <CollapsibleContent
-              data-slot="run-step-more"
-              className="flex flex-col items-start gap-1.5 pt-1 pb-2 pl-6.5 text-sm text-muted-foreground"
-            >
-              {more.map((part, position) => (
-                <div
-                  key={isValidElement(part) && part.key !== null
-                    ? part.key
-                    : position}
-                  className="max-w-full min-w-0"
-                >
-                  {part}
-                </div>
-              ))}
-              {row.reason
-                ? (
-                  <div
-                    data-slot="run-step-reason"
-                    className="max-w-full min-w-0 text-foreground"
-                  >
-                    {row.reason}
-                  </div>
-                )
-                : null}
-            </CollapsibleContent>
-          </Collapsible>
-        )
-        : (
-          <div className={ROW}>
-            <RowLine row={row} expandable={false} />
-          </div>
-        )}
+              {part}
+            </div>
+          ))}
+          {row.reason
+            ? (
+              <div
+                data-slot="run-step-reason"
+                className="max-w-full min-w-0 text-foreground"
+              >
+                {row.reason}
+              </div>
+            )
+            : null}
+        </div>
+      </ToolCallCard>
     </li>
   );
 }
@@ -221,12 +169,12 @@ export function RunStepRows(
           />
           {summary}
         </CollapsibleTrigger>
-        <CollapsibleContent>
+        <CollapsibleContent className={FOLD}>
           <ol
             aria-label={label}
             data-state={connectivity}
             data-ui-component="runTimeline"
-            className="flex flex-col"
+            className="flex flex-col gap-2 p-0.5"
           >
             {rows.map((row) => <Row key={row.id} row={row} />)}
           </ol>
@@ -243,11 +191,11 @@ export function RunStepRows(
                   />
                   {earlier.summary}
                 </CollapsibleTrigger>
-                <CollapsibleContent>
+                <CollapsibleContent className={FOLD}>
                   <ol
                     aria-label={earlier.label}
                     data-ui-component="runTimeline"
-                    className="flex flex-col"
+                    className="flex flex-col gap-2 p-0.5"
                   >
                     {earlier.rows.map((row) => <Row key={row.id} row={row} />)}
                   </ol>

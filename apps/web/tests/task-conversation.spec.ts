@@ -4466,6 +4466,54 @@ test(
 );
 
 test(
+  "recording: a step opens and the tool panel slides in",
+  async ({ browser }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const phone = testInfo.project.name === "mobile";
+    const size = phone
+      ? { width: 390, height: 844 }
+      : { width: 1440, height: 900 };
+    const device = phone ? "phone" : "desktop";
+    const context = await browser.newContext({
+      baseURL: testInfo.project.use.baseURL,
+      storageState: testInfo.project.use.storageState,
+      viewport: size,
+      hasTouch: phone,
+      recordVideo: {
+        dir: `${process.env.BAKERY_STILLS_DIR}/recording-steps-${device}`,
+        size,
+      },
+    });
+    const page = await context.newPage();
+    await mockAuthenticatedSession(page);
+    await openRun(page, "running", { revisions: world().revisions });
+    await quietRun(page);
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: "Message this task" }))
+      .toBeVisible();
+    const step = page.locator(
+      '[data-ui-component="runTimeline"] > li [data-slot="collapsible-trigger"]',
+    ).first();
+    await step.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1000);
+    await shootWindow(page, "step-card-closed", device);
+    await step.click();
+    await expect(step).toHaveAttribute("aria-expanded", "true");
+    await page.waitForTimeout(1200);
+    await shootWindow(page, "step-card-open", device);
+    await page.getByRole("button", {
+      name: phone ? "Tools" : "Run",
+      exact: true,
+    }).click();
+    await expect(page.locator('[data-ui-region="tool-panel"]')).toBeVisible();
+    await page.waitForTimeout(1500);
+    await page.getByRole("tab", { name: "Changes" }).click();
+    await page.waitForTimeout(1500);
+    await context.close();
+  },
+);
+
+test(
   "still: the task page when it needs an answer",
   async ({ page }, testInfo) => {
     test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");

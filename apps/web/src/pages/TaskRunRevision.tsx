@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import {
+  ArtifactViewer,
+  Combobox,
+  RevisionSummary,
+  shortReference,
+  summarizePatch,
+} from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   artifactsListQueryOptions,
@@ -73,7 +80,10 @@ export function TaskRunRevision(
     if (counted === undefined) onFiles?.(null);
   }, [counted === undefined, onFiles]);
   return (
-    <UI.Stack>
+    <div
+      data-slot="run-revision"
+      className="flex flex-col gap-2 font-sans text-sm text-foreground"
+    >
       {counted && onFiles
         ? (
           <RunFileCount
@@ -88,7 +98,7 @@ export function TaskRunRevision(
         ? (
           <>
             {items.length > 1 && (
-              <UI.Combobox
+              <Combobox
                 label={t("tasks.run.revision.artifact")}
                 options={items.map((artifact) => ({
                   label: artifact.name,
@@ -113,20 +123,32 @@ export function TaskRunRevision(
       {(artifacts.isError || steps.isError) &&
         (refuses(artifacts.error ?? steps.error)
           ? refusalShownBeside ? null : <OutputsNoAccess />
-          : <UI.Text>{t("tasks.run.revision.unavailable")}</UI.Text>)}
+          : (
+            <p className="text-muted-foreground">
+              {t("tasks.run.revision.unavailable")}
+            </p>
+          ))}
       {cursor && (
-        <UI.Button onClick={() => setCursor(undefined)}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start pointer-coarse:h-11"
+          onClick={() => setCursor(undefined)}
+        >
           {t("tasks.run.revision.first")}
-        </UI.Button>
+        </Button>
       )}
       {artifacts.data?.nextCursor && !artifacts.isError && (
-        <UI.Button
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start pointer-coarse:h-11"
           onClick={() => setCursor(artifacts.data?.nextCursor ?? undefined)}
         >
           {t("projects.onboarding.pagination.next")}
-        </UI.Button>
+        </Button>
       )}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -162,7 +184,10 @@ function PatchRevisions(
     ? []
     : versionsOfRun(versions.data?.items ?? [], artifactId, stepIds);
   return (
-    <UI.Stack>
+    <div
+      data-slot="run-revision-patches"
+      className="flex flex-col gap-2 font-sans text-sm text-foreground"
+    >
       {candidates.length === 0
         ? null
         : candidates.map((version) => (
@@ -174,21 +199,31 @@ function PatchRevisions(
           />
         ))}
       {versions.isError && (
-        <UI.Text>{t("tasks.run.revision.unavailable")}</UI.Text>
+        <p className="text-muted-foreground">
+          {t("tasks.run.revision.unavailable")}
+        </p>
       )}
       {cursor && (
-        <UI.Button onClick={() => setCursor(undefined)}>
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start pointer-coarse:h-11"
+          onClick={() => setCursor(undefined)}
+        >
           {t("tasks.run.revision.first")}
-        </UI.Button>
+        </Button>
       )}
       {versions.data?.nextCursor && !versions.isError && (
-        <UI.Button
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start pointer-coarse:h-11"
           onClick={() => setCursor(versions.data?.nextCursor ?? undefined)}
         >
           {t("projects.onboarding.pagination.next")}
-        </UI.Button>
+        </Button>
       )}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -247,7 +282,7 @@ function RunFileCount(
   const content = usePatchText(taskId, version);
   const files = content.isError || content.data === undefined
     ? null
-    : UI.summarizePatch(content.data)?.files ?? null;
+    : summarizePatch(content.data)?.files ?? null;
   useEffect(() => {
     onFiles(files);
   }, [files, onFiles]);
@@ -266,12 +301,12 @@ function PatchContent(
   const [open, setOpen] = useState(false);
   const content = usePatchText(taskId, version);
   const shortCommit = (sha: string | null) =>
-    sha === null ? t("tasks.run.unknown") : UI.shortReference("commit", sha);
+    sha === null ? t("tasks.run.unknown") : shortReference("commit", sha);
   const summary = content.isError || content.data === undefined
     ? null
-    : UI.summarizePatch(content.data);
+    : summarizePatch(content.data);
   return (
-    <UI.RevisionSummary
+    <RevisionSummary
       variant="row"
       title={t("tasks.run.revision.title")}
       baseRevision={(version.subjectBaseSha ?? baseSha)?.slice(0, 7) ?? null}
@@ -284,25 +319,30 @@ function PatchContent(
         })
         : null}
       action={
-        <UI.Button
-          variant="text"
+        <Button
+          variant="ghost"
+          size="sm"
+          className="pointer-coarse:h-11"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
           {t(open ? "tasks.run.revision.hideDiff" : "tasks.run.revision.diff")}
-        </UI.Button>
+        </Button>
       }
     >
       {open && (
-        <>
-          <UI.Text variant="muted">
+        <div
+          data-slot="run-revision-details"
+          className="flex flex-col gap-2 font-sans text-sm text-foreground"
+        >
+          <p className="text-muted-foreground">
             {t("tasks.run.revision.disclaimer")}
-          </UI.Text>
-          <UI.Text>
+          </p>
+          <p>
             {t("tasks.run.revision.version", { revision: version.revision })}
-          </UI.Text>
+          </p>
           <FingerprintRow fingerprint={version.sha256} />
-          <UI.Text>
+          <p>
             <ReferenceText
               known={knownCommits([
                 version.subjectBaseSha ?? baseSha,
@@ -313,29 +353,29 @@ function PatchContent(
                 to: shortCommit(version.subjectHeadSha),
               })}
             />
-          </UI.Text>
+          </p>
           {version.sizeBytes > 1024 * 1024
-            ? <UI.Text>{t("tasks.run.revision.tooLarge")}</UI.Text>
+            ? <p>{t("tasks.run.revision.tooLarge")}</p>
             : content.isError
-            ? <UI.Text>{t("tasks.run.revision.unavailable")}</UI.Text>
+            ? <p>{t("tasks.run.revision.unavailable")}</p>
             : content.isPending
             ? (
               <LoadingArea>
-                <UI.Text>{t("tasks.run.output.loading")}</UI.Text>
+                <p className="text-muted-foreground">
+                  {t("tasks.run.output.loading")}
+                </p>
               </LoadingArea>
             )
             : (
-              <>
-                <UI.ArtifactViewer
-                  content={textContent("patch", content.data, labels)}
-                  frame="bare"
-                  label={t("tasks.run.revision.patch")}
-                  size="full"
-                />
-              </>
+              <ArtifactViewer
+                content={textContent("patch", content.data, labels)}
+                frame="bare"
+                label={t("tasks.run.revision.patch")}
+                size="full"
+              />
             )}
-        </>
+        </div>
       )}
-    </UI.RevisionSummary>
+    </RevisionSummary>
   );
 }
