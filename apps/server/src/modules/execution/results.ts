@@ -71,6 +71,7 @@ import {
 import { finalizeOutputTranscript } from "./output-transcript.ts";
 import { withServerWrittenDocument } from "./step-record.ts";
 import { recordAttemptRouteEvidence } from "./attempt-route-evidence.ts";
+import { applyAccountSwitchingRules } from "./account-switch.ts";
 
 export async function renewLease(
   context: Context,
@@ -581,11 +582,7 @@ export async function resultRoute(
             resultInput.fence,
           );
         }
-        // What the attempt proves about its provider route: exhausted quota or
-        // an invalid credential, or (completed) that inference really ran.
-        // Through the one incident writer, deduped on the attempt id, in this
-        // transaction so a rolled-back result leaves no route evidence.
-        await recordAttemptRouteEvidence(transaction, {
+        const routeEvidence = await recordAttemptRouteEvidence(transaction, {
           organizationId: attempt.organization_id,
           jobId: attempt.job_id,
           attemptId: attempt.id,
@@ -593,7 +590,21 @@ export async function resultRoute(
           fault: faultPayload,
           observedAt: new Date(),
         });
-        const retryQueued = mayRequeue &&
+        const accountSwitch =
+          resultInput.status === "failed" && !usageSettled && !coordinatorJob
+            ? await applyAccountSwitchingRules(transaction, {
+              organizationId: attempt.organization_id,
+              jobId: attempt.job_id,
+              attemptId: attempt.id,
+              principalId: identity.host.principal_id,
+              fault: faultPayload,
+              routeEvidence,
+              requestId: metadata.requestId,
+              traceId: metadata.traceId,
+            })
+            : null;
+        const switchedAccount = accountSwitch?.routeContinuationId != null;
+        const retryQueued = (mayRequeue || switchedAccount) &&
           await requeueRetryableAttemptFailure(transaction, {
             organizationId: attempt.organization_id,
             jobId: attempt.job_id,
@@ -614,6 +625,7 @@ export async function resultRoute(
               jobId: attempt.job_id,
               status: resultInput.status,
               retryQueued: true,
+              accountSwitchingDecisionId: accountSwitch?.id ?? null,
             },
           });
           return { ack, replayed: false, grantIds: transcriptGrantIds };

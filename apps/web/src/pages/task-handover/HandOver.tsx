@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { formatDate } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -648,8 +649,10 @@ function Given(
                     {check.evidenceVersionId === null ? null : (
                       <UI.Link
                         href={`/files/versions/${check.evidenceVersionId}`}
+                        {...IN_NEW_TAB}
                       >
                         {t("tasks.run.handover.checkEvidence")}
+                        <OpensInNewTab />
                       </UI.Link>
                     )}
                   </UI.Inline>

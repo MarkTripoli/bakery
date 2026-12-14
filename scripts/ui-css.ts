@@ -163,10 +163,24 @@ const tailwindImports = new Map<string, string | null>([
   ["tw-animate-css", null],
 ]);
 
-const tailwindSourceDirectories = ["apps/web/src/components/"];
+const tailwindSourceDirectories = [
+  "apps/web/src/components/",
+  "apps/web/src/pages/task-conversation/",
+  "apps/web/src/pages/task-tools/",
+  "apps/web/src/pages/task-run-dock/",
+  "apps/web/src/pages/task-run-steps/",
+  "apps/web/src/pages/task-delivery/",
+];
 
 const tailwindSourceFiles = new Set([
   "apps/web/src/fixtures/ComponentGallery.tsx",
+  "apps/web/src/pages/task-requests/RequestsForYou.tsx",
+  "apps/web/src/pages/task-waiting/AgentWaiting.tsx",
+  "apps/web/src/pages/TaskRunSection.tsx",
+  "apps/web/src/pages/TaskRunControls.tsx",
+  "apps/web/src/pages/TaskStartRun.tsx",
+  "apps/web/src/pages/TaskRunArtifactCard.tsx",
+  "apps/web/src/pages/task-attachments/AttachedFiles.tsx",
 ]);
 
 const tailwindRootSelectors = new Set([

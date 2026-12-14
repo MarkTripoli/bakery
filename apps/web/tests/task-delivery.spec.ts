@@ -16,6 +16,7 @@ import { expectReferenceCardUsable } from "./helpers/reference-card.ts";
 import { still } from "./helpers/stills.ts";
 import { presetRead } from "./helpers/preset-read.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
+import { openRunTool } from "./helpers/run-view.ts";
 
 registerPageHealth(test);
 
@@ -1109,8 +1110,9 @@ for (
     const now = page.getByTestId("delivery-section").getByTestId(
       "delivery-now",
     );
-    await expect(page.locator('[data-ui-region="stage-strip"]'))
-      .toContainText("Review · Failed here");
+    await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+      "Review · Failed",
+    );
     await expect(now).toContainText("The review asked for changes");
     await expect(now).toContainText(
       `The review of the built work asked for changes, so it can't merge. ${next}`,
@@ -4027,8 +4029,8 @@ test("a long accepted-anyway line wraps beside its icon, not under it", async ({
     },
   });
   const line = section.getByTestId("delivery-review-accepted");
-  const icon = (await line.locator(".ui-icon").first().boundingBox())!;
-  const text = (await line.locator(".ui-text").last().boundingBox())!;
+  const icon = (await line.locator("svg").first().boundingBox())!;
+  const text = (await line.locator('[data-led="text"]').boundingBox())!;
   expect(text.x).toBeGreaterThanOrEqual(icon.x + icon.width - 1);
   expect(text.height).toBeGreaterThan(24);
 });
@@ -4722,7 +4724,7 @@ for (const scheme of ["light", "dark"] as const) {
       await mockDelivery(page, CLEAN);
       await stubStillsPage(page);
       await page.goto(`/tasks/${id}`);
-      await page.getByText("Run details", { exact: true }).first().click();
+      await openRunTool(page);
       const row = page.getByTestId("run-id-row");
       await expect(row).toContainText("Run ID");
       await row.scrollIntoViewIfNeeded();
@@ -4991,9 +4993,9 @@ test.describe("a check that needed a host it may not reach", () => {
     for (const [width, height] of [[1440, 900], [390, 844]]) {
       await page.setViewportSize({ width: width!, height: height! });
       await expect(allow).toBeVisible();
-      await expect(allow).toHaveAttribute("data-variant", "button");
+      await expect(allow).toHaveAttribute("data-variant", "outline");
       await expect(tell).toBeVisible();
-      await expect(tell).toHaveAttribute("data-variant", "primary");
+      await expect(tell).toHaveAttribute("data-variant", "default");
     }
     expect(await allow.getAttribute("href")).toContain("host=jsr.io");
   });

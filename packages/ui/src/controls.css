@@ -168,6 +168,9 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]):where(:not([data-s
 .ui-link--external::after {
   content: " ↗";
 }
+.ui-link[data-opens="tab"]::after {
+  content: " ↗" / "";
+}
 .ui-link--external[data-new-tab="spoken"] {
   gap: var(--space-1);
   white-space: nowrap;

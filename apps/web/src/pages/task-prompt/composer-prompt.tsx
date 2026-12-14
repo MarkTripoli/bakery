@@ -12,6 +12,7 @@ import {
 import type { Translator } from "@bakery/i18n";
 import type { SkillListResponse } from "../../api/client.ts";
 import { RouterLink } from "../../app/router-link.tsx";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { isUnreadable, linkSegments } from "./link-chips.ts";
 import { referenceMenu, type TagSearch } from "./reference-menu.tsx";
 
@@ -173,8 +174,9 @@ function skillMenu(
       : [{ label: t("tasks.composer.prompt.skills"), items }],
     empty: t("tasks.composer.prompt.skillsEmpty", { query }),
     footer: (
-      <RouterLink search={{ tab: "skills" }} to="/library">
+      <RouterLink search={{ tab: "skills" }} to="/library" {...IN_NEW_TAB}>
         {t("tasks.composer.prompt.skillsFooter")}
+        <OpensInNewTab />
       </RouterLink>
     ),
     keys: t("tasks.composer.prompt.keys"),

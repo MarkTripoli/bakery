@@ -9,7 +9,15 @@ import { focusAfterPaint } from "../app/focus.ts";
 import { runControlCapabilitiesQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useShellViewport } from "../app/responsive.ts";
+import { ChevronDownIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { InRunDock } from "./task-run-dock/run-dock.tsx";
 
 type Receipt =
   | "idle"
@@ -54,7 +62,6 @@ export function TaskRunControls(
   const scope = useProtectedScope();
   const cache = useQueryClient();
   const { translate: t, locale, timeZone } = useI18n();
-  const phone = useShellViewport() === "phone";
   const capabilities = useQuery({
     ...runControlCapabilitiesQueryOptions(api, scope, runId),
     enabled: enabled && scope.organizationId !== null,
@@ -259,69 +266,86 @@ export function TaskRunControls(
 
   return (
     <>
-      {/* One group, so Resume run and the menu wrap together, never apart. */}
       {(showResume || items.length > 0) && (
-        <UI.Inline
-          // A lone menu sits at the end of the first row on a phone too.
-          data-buttons={showResume ? "two" : "one"}
-          data-placement="end"
-          gap="compact"
-        >
-          {showResume && (
-            <UI.Button
-              disabled={busy}
-              onClick={() => void submit("resume")}
-              variant="primary"
-            >
-              {t("tasks.controls.menu.resume")}
-            </UI.Button>
-          )}
-          {items.length > 0 && (
-            <UI.Popover
-              // The trigger is at the end of the run line, so the panel lines
-              // up with its end edge; with Resume run beside it on a phone, the pair wraps
-              // to the line start.
-              align={phone && showResume ? "start" : "end"}
-              floating
-              floatingAlign={phone && showResume ? "start" : "end"}
-              label={t("tasks.controls.menu.label")}
-              onOpenChange={setMenuOpen}
-              open={menuOpen}
-              trigger={t("tasks.controls.menu.label")}
-              triggerAppearance="toolbar"
-              variant="interactive"
-            >
-              <UI.Menu
-                aria-label={t("tasks.controls.menu.label")}
-                items={items}
-                onSelect={onSelect}
-              />
-            </UI.Popover>
-          )}
-        </UI.Inline>
+        <InRunDock place="actions">
+          <div
+            data-buttons={showResume ? "two" : "one"}
+            data-placement="end"
+            className="flex items-center gap-1"
+          >
+            {showResume && (
+              <Button
+                size="sm"
+                className="pointer-coarse:h-11"
+                disabled={busy}
+                onClick={() => void submit("resume")}
+              >
+                {t("tasks.controls.menu.resume")}
+              </Button>
+            )}
+            {items.length > 0 && (
+              <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs text-muted-foreground pointer-coarse:h-11"
+                  >
+                    {t("tasks.controls.menu.label")}
+                    <ChevronDownIcon aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  side="top"
+                  aria-label={t("tasks.controls.menu.label")}
+                  data-ui-region="run-actions"
+                  className="font-sans"
+                >
+                  {items.map((item) => (
+                    <DropdownMenuItem
+                      key={item.id}
+                      disabled={item.disabled}
+                      variant={"tone" in item ? "destructive" : "default"}
+                      className="pointer-coarse:min-h-11"
+                      onSelect={() => onSelect(item.id)}
+                    >
+                      {item.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+        </InRunDock>
       )}
-      <UI.VisuallyHidden
+      <span
         aria-atomic="true"
         aria-live="polite"
         data-testid="run-control-receipt"
         role="status"
+        className="sr-only"
       >
         {receipt !== "idle" ? t(receiptLabels[receipt]) : null}
-      </UI.VisuallyHidden>
+      </span>
       {refreshFailed && (
-        <UI.Text variant="caption">{t("tasks.controls.refreshFailed")}</UI.Text>
+        <p className="text-xs text-muted-foreground">
+          {t("tasks.controls.refreshFailed")}
+        </p>
       )}
-      {restartNote === null
-        ? null
-        : (
-          <UI.Text data-restart="note" role="status" variant="caption">
-            {t(
-              restartNote === "unknown"
-                ? "tasks.controls.restartUnknown"
-                : "tasks.controls.restartUnavailable",
-            )}
-          </UI.Text>
-        )}
+      {restartNote === null ? null : (
+        <p
+          data-restart="note"
+          role="status"
+          className="text-xs text-muted-foreground"
+        >
+          {t(
+            restartNote === "unknown"
+              ? "tasks.controls.restartUnknown"
+              : "tasks.controls.restartUnavailable",
+          )}
+        </p>
+      )}
       <UI.AlertDialog
         cancelAction={
           <UI.Button

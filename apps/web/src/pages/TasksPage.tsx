@@ -37,7 +37,7 @@ import { useTaskStepNames } from "./use-task-step-names.ts";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
 import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
-import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
+import { TaskRunFiles } from "./TaskRunArtifactCard.tsx";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
 import { useOpenArtifactInPanel } from "./task-tools/open-artifact.ts";
 import { preferredDeliverPreset } from "./task-delivery/run-after-finish.ts";
@@ -913,27 +913,13 @@ function TaskArtifacts(
             )}
             {presentation === "run"
               ? outputs.length > 0 && (
-                <UI.Panel data-ui-region="task-files">
-                  <UI.Stack gap="compact">
-                    <UI.Heading level="section">
-                      {t("tasks.run.artifacts.heading")}
-                    </UI.Heading>
-                    <UI.Stack gap="none" role="list">
-                      {outputs.map((artifact) => (
-                        <div key={artifact.id} role="listitem">
-                          <TaskRunArtifactCard
-                            artifactShownAbove={shownAbove}
-                            taskId={taskId}
-                            artifact={artifact}
-                            onView={() =>
-                              view(artifact)}
-                            titleOf={titleOf}
-                          />
-                        </div>
-                      ))}
-                    </UI.Stack>
-                  </UI.Stack>
-                </UI.Panel>
+                <TaskRunFiles
+                  artifactShownAbove={shownAbove}
+                  artifacts={outputs}
+                  onView={view}
+                  taskId={taskId}
+                  titleOf={titleOf}
+                />
               )
               : outputs.map((artifact) => (
                 <TaskOutputLink

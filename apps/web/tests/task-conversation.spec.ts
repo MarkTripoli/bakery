@@ -17,6 +17,14 @@ import { firstRender } from "./helpers/first-render.ts";
 import { createHash } from "node:crypto";
 import { shot } from "./helpers/real-api.ts";
 import { fitWindow, still, wideWindow, windowStill } from "./helpers/stills.ts";
+import {
+  openRunTool,
+  rawOutput,
+  runState,
+  runTool,
+  runStepsToggle,
+  showRunSteps,
+} from "./helpers/run-view.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 
@@ -791,6 +799,15 @@ async function showPlan(page: Page) {
   await expect(card).toHaveJSProperty("open", true);
 }
 
+async function planningSwitch(page: Page) {
+  const toggle = page.getByRole("menuitemcheckbox", { name: "Planning only" });
+  if (!(await toggle.isVisible())) {
+    await page.getByRole("button", { name: "More task actions" }).click();
+  }
+  await expect(toggle).toBeVisible();
+  return toggle;
+}
+
 async function hidePlan(page: Page) {
   const card = planCard(page);
   if (await card.evaluate((node) => (node as HTMLDetailsElement).open)) {
@@ -813,46 +830,35 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [1024, 1280]) {
-  test(`the stage chips wrap, and nothing is cut or covered, at ${width}px`, async ({ page }) => {
+  test(`the header keeps the title, status and actions inside the page at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page);
-    const strip = page.locator('[data-ui-component="workflowStageStrip"]');
-    await expect(strip).toBeVisible();
-    const stripBox = (await strip.boundingBox())!;
-    const chips = strip.locator("li");
-    await expect(chips).toHaveCount(4);
-    const boxes: { x: number; y: number; width: number; height: number }[] = [];
-    for (let index = 0; index < 4; index++) {
-      const chip = chips.nth(index);
-      boxes.push((await chip.boundingBox())!);
-      // Every line of text inside a chip lies within the chip.
-      expect(
-        await chip.evaluate((element) => {
-          const frame = element.getBoundingClientRect();
-          return [...element.querySelectorAll("*")].every((child) => {
-            const box = child.getBoundingClientRect();
-            return box.right <= frame.right + 1 && box.left >= frame.left - 1;
-          });
-        }),
-        `chip ${index + 1} keeps its text`,
-      ).toBe(true);
-      expect(boxes[index].x + boxes[index].width).toBeLessThanOrEqual(
-        stripBox.x + stripBox.width + 1,
+    const header = page.locator('[data-ui-region="task-conversation"] header')
+      .first();
+    const status = page.locator('[data-ui-region="task-status"]');
+    await expect(status).toBeVisible();
+    const headerBox = (await header.boundingBox())!;
+    for (
+      const part of [
+        page.getByRole("heading", { level: 1 }),
+        status,
+        page.getByRole("button", { name: "More task actions" }),
+      ]
+    ) {
+      const box = (await part.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(headerBox.x - 1);
+      expect(box.x + box.width).toBeLessThanOrEqual(
+        headerBox.x + headerBox.width + 1,
+      );
+      expect(box.y + box.height).toBeLessThanOrEqual(
+        headerBox.y + headerBox.height + 1,
       );
     }
-    // The Planning only switch is on no chip.
-    const toggle = (await strip.getByText("Planning only").boundingBox())!;
-    for (const [index, box] of boxes.entries()) {
-      const covers = toggle.x < box.x + box.width - 1 &&
-        toggle.x + toggle.width > box.x + 1 &&
-        toggle.y < box.y + box.height - 1 &&
-        toggle.y + toggle.height > box.y + 1;
-      expect(covers, `the switch covers chip ${index + 1}`).toBe(false);
-    }
+    await expect(page.locator('[data-ui-region="stage-strip"]')).toHaveCount(0);
   });
 }
 
-test("renders the transcript with attribution, plan, question and stage strip", async ({ page }) => {
+test("renders the transcript with attribution, plan, question and status", async ({ page }) => {
   await open(page);
   await showPlan(page);
   const transcript = page.getByRole("log", { name: "Conversation transcript" });
@@ -879,16 +885,8 @@ test("renders the transcript with attribution, plan, question and stage strip", 
     .toBeVisible();
   await expect(page.getByText("Which repositories should we import?"))
     .toBeVisible();
-  const strip = page.locator('[data-ui-region="stage-strip"]');
-  await expect(strip.locator('[data-stage="plan"]')).toHaveAttribute(
-    "aria-current",
-    "step",
-  );
-  await expect(strip.locator('[data-stage="plan"]')).toContainText(
-    "Waiting for an answer",
-  );
-  await expect(strip.locator('[data-stage="implement"]')).toContainText(
-    "Automatic",
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Plan · Waiting for an answer",
   );
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
@@ -1504,7 +1502,7 @@ test("a draft with no brief offers to write one", async ({ page }) => {
   await expect(brief(page).getByLabel("Brief")).toHaveValue("");
 });
 
-test("a plan that a running run opened stays open when the run ends", async ({ page }) => {
+test("a running run leaves the plan closed, and a plan the reader opened stays open when the run ends", async ({ page }) => {
   await openRun(page, "running", { revisions: world().revisions });
   await page.route(
     (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
@@ -1526,6 +1524,8 @@ test("a plan that a running run opened stays open when the run ends", async ({ p
   ) await page.route(empty, (route) => route.fulfill({ json: page_([]) }));
   await page.reload();
   await expect(conversation(page)).toBeVisible();
+  await expect(planCard(page)).toHaveJSProperty("open", false);
+  await planCard(page).locator("summary").click();
   await expect(planCard(page)).toHaveJSProperty("open", true);
   await page.route(
     `**/v1/runs/${runId}`,
@@ -1731,15 +1731,17 @@ test("a failed save says so and keeps the form", async ({ page }) => {
   await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
 });
 
-test("a phone wraps the tool buttons so none is cut off", async ({ page }) => {
+test("a phone opens every tool from one header button", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
-  const row = page.locator('[data-ui-region="tool-buttons"]');
-  await expect(row.getByRole("button")).toHaveCount(5);
-  const rights = await row.getByRole("button").evaluateAll((buttons) =>
-    buttons.map((button) => Math.round(button.getBoundingClientRect().right))
-  );
-  expect(Math.max(...rights)).toBeLessThanOrEqual(390);
+  const tools = page.locator('[data-ui-region="tool-buttons"]');
+  await expect(tools).toHaveAccessibleName("Tools");
+  const box = await tools.boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  await tools.click();
+  await expect(
+    page.locator('[data-ui-region="tool-panel"]').getByRole("tab"),
+  ).toHaveCount(6);
 });
 
 test("a phone shows the whole title and one line of where it lives", async ({ page }) => {
@@ -1787,7 +1789,9 @@ test("a phone shows the whole title and one line of where it lives", async ({ pa
       }),
   );
   await open(page, world({ task: { ...baseTask, title } }));
-  const heading = page.locator(".ui-task-detail__main > header h1");
+  const heading = page.locator(
+    '[data-ui-region="task-conversation"] > header h1',
+  );
   await expect(heading).toHaveText(title);
   expect(
     await heading.evaluate((element) =>
@@ -1797,7 +1801,7 @@ test("a phone shows the whole title and one line of where it lives", async ({ pa
         element.closest("header")!.getBoundingClientRect().bottom + 1
     ),
   ).toBe(true);
-  const where = page.locator(".ui-task-detail__subtitle");
+  const where = page.locator('[data-slot="task-subtitle"]');
   const context = where.locator("span");
   await expect(context).toHaveAttribute(
     "title",
@@ -2545,15 +2549,14 @@ test("a conflicting answer shows the conflict and the recorded answer", async ({
   await page.getByRole("button", { name: "Send answer" }).click();
   await expect(page.getByText("Someone already answered")).toBeVisible();
   await expect(page.getByText("Choose repositories").last()).toBeVisible();
-  await expect(page.locator(".ui-question-card__status")).toHaveText(
+  await expect(page.locator('[data-slot="question-status"]')).toHaveText(
     "Answered",
   );
 });
 
 test("planning-only toggles through tasks.update with the task version", async ({ page }) => {
   const state = await open(page);
-  await showPlan(page);
-  const toggle = page.getByRole("switch", { name: "Planning only" });
+  const toggle = await planningSwitch(page);
   await expect(toggle).not.toBeChecked();
   await toggle.check({ force: true });
   await expect.poll(() => state.patches.length).toBe(1);
@@ -2563,9 +2566,7 @@ test("planning-only toggles through tasks.update with the task version", async (
   });
   await expect(toggle).toBeChecked();
   await page.reload();
-  await showPlan(page);
-  await expect(page.getByRole("switch", { name: "Planning only" }))
-    .toBeChecked();
+  await expect(await planningSwitch(page)).toBeChecked();
 });
 
 test("unsupported steering is explicit in the run controls while a run is active", async ({ page, isMobile }) => {
@@ -2720,14 +2721,15 @@ test(
   },
 );
 
-test("a finished run invites discussing the results", async ({ page }) => {
+test("a finished run keeps the composer open with no extra bar", async ({ page }) => {
   await open(
     page,
     world({
       task: { ...baseTask, status: "completed", currentRunId: runId },
     }),
   );
-  await expect(page.getByText("The run has finished.")).toBeVisible();
+  await expect(page.locator('[data-ui-region="task-status"]')).toBeVisible();
+  await expect(page.getByText("The run has finished.")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Message this task" }))
     .toBeEnabled();
 });
@@ -2865,9 +2867,8 @@ test.describe("route states", () => {
     const state = await open(page);
     await expect(page.getByText("Let's make onboarding")).toBeVisible();
     state.messagesStatus = 500;
-    await showPlan(page);
-    await page.getByLabel("Planning only").focus();
-    await hidePlan(page);
+    await (await planningSwitch(page)).focus();
+    await page.keyboard.press("Escape");
     await page.evaluate(() => globalThis.dispatchEvent(new Event("focus")));
     await expect(page.getByText("This conversation changed elsewhere"))
       .toBeVisible({ timeout: 10_000 });
@@ -3033,52 +3034,33 @@ test(
       page.getByRole("button", { name: "Reject", exact: true }),
       page.getByRole("button", { name: "Send answer" }),
     ]);
-    // The switch's touch target is its label (Switch.tsx makes the label the
-    // frame), not the 16px input inside it: measure the label, and prove it by
-    // tapping its edge.
-    const planning = page.getByRole("switch", { name: "Planning only" });
-    const frame = planning.locator("xpath=ancestor::label[1]");
-    await frame.scrollIntoViewIfNeeded();
-    const frameBox = await frame.boundingBox();
-    expect(frameBox, "the switch's label has a box").not.toBeNull();
-    expect(frameBox!.height).toBeGreaterThanOrEqual(44);
-    expect(frameBox!.width).toBeGreaterThanOrEqual(44);
+    const planning = await planningSwitch(page);
+    await check([planning]);
     const before = await planning.isChecked();
-    await frame.click({
-      position: { x: frameBox!.width - 2, y: frameBox!.height / 2 },
+    const planningBox = await planning.boundingBox();
+    await planning.click({
+      position: { x: planningBox!.width - 4, y: planningBox!.height / 2 },
     });
     await expect(planning).toBeChecked({ checked: !before });
   },
 );
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`the planning-only switch shows a visible track in ${scheme}`, async ({ page }) => {
+  test(`the planning-only item shows its check mark in ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await open(page);
-    await showPlan(page);
-    const toggle = page.getByRole("switch", { name: "Planning only" });
-    await toggle.scrollIntoViewIfNeeded();
-    const track = () =>
-      toggle.evaluate((element) => {
-        const style = getComputedStyle(element, "::before");
-        return {
-          appearance: getComputedStyle(element).appearance,
-          background: style.backgroundColor,
-          width: style.width,
-        };
-      });
-    const off = await track();
-    expect(off.appearance).toBe("none");
-    expect(off.width).toBe("32px");
+    const toggle = await planningSwitch(page);
+    const mark = toggle.locator(
+      '[data-slot="dropdown-menu-checkbox-item-indicator"] svg',
+    );
+    await expect(mark).toHaveCount(0);
     const directory = process.env.BAKERY_FS26_SHOTS;
-    const area = page.locator('[data-ui-region="stage-strip"]');
+    const area = page.locator('[data-ui-region="planning-only"]');
     if (directory) {
       await area.screenshot({ path: `${directory}/switch-${scheme}-off.png` });
     }
     await toggle.check({ force: true });
-    await expect.poll(async () => (await track()).background).not.toBe(
-      off.background,
-    );
+    await expect(mark).toBeVisible();
     if (directory) {
       await area.screenshot({ path: `${directory}/switch-${scheme}-on.png` });
     }
@@ -3105,8 +3087,14 @@ async function surfaces(page: Page) {
         border: style.borderTopColor,
       };
     };
-    const luminance = (rgb: string) => {
-      const [r, g, b] = (rgb.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    const luminance = (color: string) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 1;
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
       return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
     };
     const shell = read("body");
@@ -3554,8 +3542,7 @@ test.describe("participants and live updates", () => {
       .toBeVisible();
     await expect(approve(page, 3)).toHaveCount(0);
     await expect(page.getByText("Answered by Dana Teammate")).toBeVisible();
-    await expect(page.getByRole("switch", { name: "Planning only" }))
-      .toBeChecked();
+    await expect(await planningSwitch(page)).toBeChecked();
   });
 
   test("scopes learnt while the live socket is still connecting are all subscribed", async ({ page }) => {
@@ -3577,9 +3564,8 @@ test.describe("participants and live updates", () => {
     await expect.poll(() => scopesByConnection(stream)).toEqual([
       shellAndConversationScopes(),
     ]);
-    const toggle = page.getByRole("switch", { name: "Planning only" });
+    const toggle = await planningSwitch(page);
     await expect(toggle).not.toBeChecked();
-    // The teammate turns planning-only on: delivered by the live event.
     state.task = { ...state.task, planningOnly: true, version: 4 };
     stream.push();
     await expect(toggle).toBeChecked();
@@ -3646,7 +3632,7 @@ test.describe("participants and live updates", () => {
     await expect(page.getByText("Someone already answered")).toBeVisible();
     await expect(page.getByText("Answered by Dana Teammate")).toBeVisible();
     await expect(page.getByText("Choose repositories")).toBeVisible();
-    await expect(page.locator(".ui-question-card__status")).toHaveText(
+    await expect(page.locator('[data-slot="question-status"]')).toHaveText(
       "Answered",
     );
     expect(state.answers).toHaveLength(1);
@@ -3952,30 +3938,53 @@ test("a blocked run has one status, the reason, and no 'no steps' text", async (
   }
 });
 
-test("the stage strip stays on Plan while a run has not started building (#429)", async ({ page }) => {
+test("Stop task in the task menu cancels the run after a confirm", async ({ page }) => {
+  await openRun(page, "running");
+  const sent: unknown[] = [];
+  await page.route(`**/v1/runs/${runId}/controls`, (route) => {
+    if (route.request().method() !== "POST") {
+      return route.fallback();
+    }
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: runFixture("running") });
+  });
+  const menu = page.getByRole("button", { name: "More task actions" });
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Stop task" }).click();
+  const confirm = page.getByRole("dialog", { name: "Cancel this run?" });
+  await confirm.getByRole("button", { name: "Keep running" }).click();
+  await expect(confirm).toHaveCount(0);
+  expect(sent).toEqual([]);
+
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Stop task" }).click();
+  await confirm.getByRole("button", { name: "Cancel run" }).click();
+  await expect(confirm).toHaveCount(0);
+  expect(sent).toEqual([{ action: "cancel" }]);
+});
+
+test("the status says Queued while the run waits for a machine", async ({ page }) => {
+  await openRun(page, "queued", {}, [], { stage: "plan" });
+  const pill = page.locator('[data-ui-region="task-status"]');
+  await expect(pill).toHaveText("Plan · Queued");
+  await expect(pill).toHaveAttribute("data-status", "queued");
+});
+
+test("the status stays on Plan while a run has not started building (#429)", async ({ page }) => {
   await openRun(page, "running", {}, [stepFixture], { stage: "plan" });
-  const strip = page.locator('[data-ui-region="stage-strip"]');
-  if ((page.viewportSize()?.width ?? 1280) >= 744) {
-    await expect(strip).toContainText("2 · Plan · Current stage");
-    await expect(strip).not.toContainText("Implement · Current stage");
-  } else {
-    await expect(strip).toContainText("Plan · Automatic");
-  }
-  await expect(strip.locator('[data-stage="plan"]')).toHaveAttribute(
-    "aria-current",
-    "step",
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Plan · Working",
   );
 });
 
 for (
-  const { title, status, questions, run, card, phone, warns } of [
+  const { title, status, questions, run, line, warns } of [
     {
       title: "an open sign-off reads waiting for approval",
       status: "waiting_input",
       questions: [question({ kind: "approval", runId })],
       run: { stage: "plan", planSignoff: "needed" },
-      card: "Waiting for approval",
-      phone: "Plan · Waiting for approval",
+      line: "Plan · Waiting for approval",
       warns: true,
     },
     {
@@ -3983,51 +3992,46 @@ for (
       status: "waiting_input",
       questions: [question({ runId })],
       run: { stage: "plan", planSignoff: "needed" },
-      card: "Waiting for an answer",
-      phone: "Plan · Waiting for an answer",
+      line: "Plan · Waiting for an answer",
       warns: true,
     },
     {
-      title: "a lapsed sign-off reads needs approval, with no warning",
+      title: "a lapsed sign-off reads working, with no warning",
       status: "running",
       questions: [
         question({ kind: "approval", runId, expiresAt: stamp(1) }),
       ],
       run: { stage: "plan", planSignoff: "needed" },
-      card: "Needs approval",
-      phone: "Plan · Needs approval",
+      line: "Plan · Working",
       warns: false,
     },
     {
-      title: "a sign-off still ahead reads needs approval",
+      title: "a sign-off still ahead reads working",
       status: "running",
       questions: [],
       run: { stage: "plan", planSignoff: "needed" },
-      card: "Needs approval",
-      phone: "Plan · Needs approval",
+      line: "Plan · Working",
       warns: false,
     },
     {
-      title: "a given sign-off reads approved once the build runs",
+      title: "a given sign-off reads implement once the build runs",
       status: "running",
       questions: [],
       run: { stage: "implement", planSignoff: "approved" },
-      card: "Approved",
-      phone: "Implement · Automatic",
+      line: "Implement · Working",
       warns: false,
     },
     {
-      title: "a run with no sign-off reads automatic",
+      title: "a run with no sign-off reads working",
       status: "running",
       questions: [],
       run: { stage: "plan" },
-      card: "Automatic",
-      phone: "Plan · Automatic",
+      line: "Plan · Working",
       warns: false,
     },
   ] as const
 ) {
-  test(`the stage strip: ${title} (#429)`, async ({ page }) => {
+  test(`the status line: ${title} (#429)`, async ({ page }) => {
     await openRun(
       page,
       status,
@@ -4043,54 +4047,24 @@ for (
       [stepFixture],
       run,
     );
-    const strip = page.locator('[data-ui-region="stage-strip"]');
-    const plan = strip.locator('[data-stage="plan"]');
-    if ((page.viewportSize()?.width ?? 1280) >= 744) {
-      await expect(plan).toContainText(card);
-    } else {
-      await expect(strip).toContainText(phone);
-    }
-    if (warns) {
-      await expect(plan).toHaveAttribute("data-tone", "warning");
-    } else {
-      await expect(strip.locator('[data-tone="warning"]')).toHaveCount(0);
-    }
+    const pill = page.locator('[data-ui-region="task-status"]');
+    await expect(pill).toHaveText(line);
+    await expect(pill).toHaveAttribute(
+      "data-status",
+      warns ? "needsYou" : "working",
+    );
   });
 }
-
-test("the stage strip: a task that chose to approve the plan says so before its run (#429)", async ({ page }) => {
-  test.skip(
-    (page.viewportSize()?.width ?? 1280) < 744,
-    "the phone strip names only the current stage",
-  );
-  await open(
-    page,
-    world({
-      task: {
-        ...baseTask,
-        currentRunId: null,
-        approvalPolicy: { plan: "automatic", gates: "plan" },
-      },
-      revisions: [],
-      approvals: [],
-      questions: [],
-    }),
-  );
-  await expect(
-    page.locator('[data-ui-region="stage-strip"] [data-stage="plan"]'),
-  ).toContainText("Needs approval");
-});
 
 test("Current run has one status badge, and the run id sits under Details", async ({ page }) => {
   await openRun(page, "running");
   const heading = page.getByRole("heading", { name: "Current run" });
   await expect(heading).toBeVisible();
-  await expect(page.getByText("Running", { exact: true }).first())
-    .toBeVisible();
-  // The id is not on the page until Details is opened, and then it is short.
+  await expect(runState(page)).toHaveText("Running");
+  await expect(page.getByText("Running", { exact: true })).toHaveCount(1);
   const row = page.getByTestId("run-id-row");
   await expect(row).toBeHidden();
-  await page.getByText("Run details", { exact: true }).first().click();
+  await openRunTool(page);
   await expect(row).toBeVisible();
   await expect(row).toContainText("Run ID");
   await expect(row).toContainText(runId.slice(0, 8));
@@ -4110,6 +4084,7 @@ test("a part of the page that did not load is a warning notice with an outline T
 
 test("the Planning only hint is visible under the switch", async ({ page }) => {
   await open(page);
+  await planningSwitch(page);
   await expect(
     page.getByText("Turn on to stop after the plan, so no run starts."),
   ).toBeVisible();
@@ -4117,10 +4092,7 @@ test("the Planning only hint is visible under the switch", async ({ page }) => {
 
 test("the Planning only hint says no run starts once the switch is on", async ({ page }) => {
   await open(page, world({ task: { ...baseTask, planningOnly: true } }));
-  await showPlan(page);
-  await expect(
-    page.getByRole("switch", { name: "Planning only" }),
-  ).toHaveAccessibleDescription(
+  await expect(await planningSwitch(page)).toHaveAccessibleDescription(
     "This task stops after the plan. No run starts from it.",
   );
 });
@@ -4140,18 +4112,13 @@ for (
         planningOnly,
       },
     });
-    await showPlan(page);
-    await expect(
-      page.getByRole("switch", { name: "Planning only" }),
-    ).toHaveAccessibleDescription(hint);
+    await expect(await planningSwitch(page)).toHaveAccessibleDescription(hint);
   });
 }
 
 test("the Planning only switch never points at a description that is not there", async ({ page }) => {
   await open(page);
-  await showPlan(page);
-  const toggle = page.getByRole("switch", { name: "Planning only" });
-  await expect(toggle).toBeVisible();
+  const toggle = await planningSwitch(page);
   const id = await toggle.getAttribute("aria-describedby");
   expect(id).toBeTruthy();
   await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
@@ -4160,20 +4127,20 @@ test("the Planning only switch never points at a description that is not there",
   );
 });
 
-test("the Planning only switch sits with the stages, above the plan and outside it", async ({ page }) => {
+test("the Planning only switch sits in the task menu, outside the plan", async ({ page }) => {
   await open(page);
   await showPlan(page);
-  const toggle = page.getByRole("switch", { name: "Planning only" });
+  await expect(planCard(page).getByRole("switch", { name: "Planning only" }))
+    .toHaveCount(0);
   await expect(
-    page.locator('[data-ui-region="stage-strip"]').getByRole("switch", {
+    planCard(page).getByRole("menuitemcheckbox", { name: "Planning only" }),
+  ).toHaveCount(0);
+  await planningSwitch(page);
+  await expect(
+    page.getByRole("menu").getByRole("menuitemcheckbox", {
       name: "Planning only",
     }),
   ).toBeVisible();
-  await expect(planCard(page).getByRole("switch", { name: "Planning only" }))
-    .toHaveCount(0);
-  const switchBox = (await toggle.boundingBox())!;
-  const planBox = (await planCard(page).boundingBox())!;
-  expect(switchBox.y + switchBox.height).toBeLessThanOrEqual(planBox.y);
 });
 
 // ---- stills for the #57 review (BAKERY_STILLS_DIR; nothing is written otherwise)
@@ -4270,6 +4237,364 @@ test("still: the task page at the window top and the very bottom", async ({ page
   }
 });
 
+async function shootWindow(page: Page, name: string, device: string) {
+  const directory = process.env.BAKERY_STILLS_DIR ?? "";
+  await page.mouse.move(5, 5);
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(400);
+    await page.screenshot({
+      path: `${directory}/${name}-${device}-${scheme}.png`,
+    });
+  }
+}
+
+async function quietRun(page: Page) {
+  await page.route("**/v1/tasks?*", (route) =>
+    route.fulfill({
+      json: page_([
+        { ...baseTask, status: "active", currentRunId: runId },
+        ...[
+          ["91", "Fix the flaky checkout test", "completed"],
+          ["92", "Write the release notes for 1.0", "waiting_input"],
+          ["93", "Upgrade the worker image", "failed"],
+        ].map(([suffix, title, status]) => ({
+          ...baseTask,
+          id: `00000000-0000-4000-8000-0000000009${suffix}`,
+          title,
+          status,
+          currentRunId: null,
+        })),
+      ]),
+    }));
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  for (
+    const empty of [
+      "**/v1/pull-requests?*",
+      "**/v1/merge-attempts?*",
+      `**/v1/runs/${runId}/checks*`,
+      `**/v1/runs/${runId}/reviews*`,
+      `**/v1/runs/${runId}/delivery-decisions*`,
+      `**/v1/runs/${runId}/route-continuations`,
+    ]
+  ) await page.route(empty, (route) => route.fulfill({ json: page_([]) }));
+}
+
+async function seedRunOutput(page: Page) {
+  await page.route("**/v1/output-streams?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [stepStream(stepFixture.id)],
+        nextCursor: null,
+        encodedBytes: 32,
+      },
+    }));
+  await page.route(
+    `**/v1/jobs/${contentUuid(81)}/attempts?*`,
+    (route) => route.fulfill({ json: page_([]) }),
+  );
+  await page.routeWebSocket("**/v1/events?*", (socket) => {
+    socket.onMessage((message) => {
+      const frame = JSON.parse(String(message));
+      if (frame.type !== "output.subscribe") return;
+      const sent = stepOutputBatch(frame.requestId);
+      socket.send(JSON.stringify({
+        ...sent,
+        batch: {
+          ...sent.batch,
+          parts: [{
+            ...sent.batch.parts[0],
+            text:
+              "Pushed rig/onboarding to origin\nOpened the pull request\nWaiting for the checks to start\n",
+          }],
+        },
+      }));
+    });
+  });
+}
+
+const sideChatId = "00000000-0000-4000-8000-0000000009c1";
+
+async function seedSideChat(page: Page) {
+  await page.route(
+    "**/v1/conversations",
+    (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+          status: 201,
+          json: {
+            id: sideChatId,
+            applicationId: null,
+            repositoryId: null,
+            title: baseTask.title,
+            createdBy: principalId,
+            archivedAt: null,
+            createdAt: baseTask.createdAt,
+            updatedAt: baseTask.createdAt,
+            version: 1,
+          },
+        })
+        : route.fallback(),
+  );
+  for (const read of ["messages", "turns"]) {
+    await page.route(
+      `**/v1/conversations/${sideChatId}/${read}*`,
+      (route) => route.fulfill({ json: page_([]) }),
+    );
+  }
+  await page.route(
+    "**/v1/agent-defaults/options*",
+    (route) => route.fulfill({ json: page_([]) }),
+  );
+  await page.route("**/v1/agent-defaults", (route) =>
+    route.fulfill({
+      json: {
+        writer: null,
+        reviewer: null,
+        answering: null,
+        answerer: {
+          agentId: "00000000-0000-4000-8000-000000000401",
+          name: "Drafting agent",
+          state: "ready",
+          model: "gpt-6.2-sol",
+        },
+        version: 1,
+      },
+    }));
+}
+
+test(
+  "still: the task page while its run works, with tools and the menu",
+  async ({ page }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const phone = testInfo.project.name === "mobile";
+    const device = phone ? "phone" : "desktop";
+    await page.setViewportSize(
+      phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await openRun(page, "running", { revisions: world().revisions });
+    await quietRun(page);
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: "Message this task" }))
+      .toBeVisible();
+    await page.waitForTimeout(800);
+    await shootWindow(page, "rework-running", device);
+    await page.getByRole("button", {
+      name: phone ? "Tools" : "Changes",
+      exact: true,
+    }).click();
+    await expect(page.locator('[data-ui-region="tool-panel"]')).toBeVisible();
+    if (phone) await page.getByRole("tab", { name: "Changes" }).click();
+    await page.waitForTimeout(600);
+    await shootWindow(page, "rework-tools", device);
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-ui-region="tool-panel"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "More task actions" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await shootWindow(page, "rework-menu", device);
+  },
+);
+
+test(
+  "still: a new task before anything is said",
+  async ({ page }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const phone = testInfo.project.name === "mobile";
+    await page.setViewportSize(
+      phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await open(
+      page,
+      world({ messages: [], revisions: [], approvals: [], questions: [] }),
+    );
+    await expect(page.getByRole("textbox", { name: "Message this task" }))
+      .toBeVisible();
+    await page.waitForTimeout(600);
+    await shootWindow(page, "rework-empty", phone ? "phone" : "desktop");
+  },
+);
+
+test(
+  "recording: a message, the plan and the changes without leaving the task",
+  async ({ browser }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const size = { width: 1440, height: 900 };
+    const context = await browser.newContext({
+      baseURL: testInfo.project.use.baseURL,
+      storageState: testInfo.project.use.storageState,
+      viewport: size,
+      recordVideo: { dir: `${process.env.BAKERY_STILLS_DIR}/recording`, size },
+    });
+    const page = await context.newPage();
+    await mockAuthenticatedSession(page);
+    await openRun(page, "running", { revisions: world().revisions });
+    await quietRun(page);
+    await seedSideChat(page);
+    await page.reload();
+    const box = page.getByRole("textbox", { name: "Message this task" });
+    await expect(box).toBeVisible();
+    await page.waitForTimeout(1200);
+    await box.pressSequentially("Keep the retry to three attempts.", {
+      delay: 35,
+    });
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(box).toHaveValue("");
+    await page.waitForTimeout(1200);
+    await planCard(page).locator("summary").click();
+    await expect(planCard(page)).toHaveJSProperty("open", true);
+    await page.waitForTimeout(1500);
+    await planCard(page).locator("summary").click();
+    await page.getByRole("button", { name: "Changes", exact: true }).click();
+    await expect(page.locator('[data-ui-region="tool-panel"]')).toBeVisible();
+    await page.waitForTimeout(2000);
+    await page.getByRole("tab", { name: "Chat" }).click();
+    await expect(page.getByText("Ask the agent on the side")).toBeVisible();
+    await page.waitForTimeout(1200);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "More task actions" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.waitForTimeout(1500);
+    await context.close();
+  },
+);
+
+test(
+  "still: the task page when it needs an answer",
+  async ({ page }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const phone = testInfo.project.name === "mobile";
+    await page.setViewportSize(
+      phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await open(page);
+    await expect(page.getByRole("textbox", { name: "Message this task" }))
+      .toBeVisible();
+    await page.waitForTimeout(800);
+    await shootWindow(page, "rework-needs-you", phone ? "phone" : "desktop");
+  },
+);
+
+test(
+  "still: the run tool beside a working run",
+  async ({ page }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const phone = testInfo.project.name === "mobile";
+    await page.setViewportSize(
+      phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await openRun(page, "running", { revisions: world().revisions });
+    await quietRun(page);
+    await seedRunOutput(page);
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: "Message this task" }))
+      .toBeVisible();
+    await openRunTool(page);
+    await expect(rawOutput(page)).toContainText("Opened the pull request");
+    await page.waitForTimeout(600);
+    await shootWindow(page, "rework-run-tool", phone ? "phone" : "desktop");
+  },
+);
+
+test("the thread view reaches the Run tool and its raw output", async ({ page }) => {
+  await openRun(page, "running", { revisions: world().revisions });
+  await quietRun(page);
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Message this task" }))
+    .toBeVisible();
+  await expect(runTool(page)).toHaveCount(0);
+  const updates = page.getByRole("status", { name: "Run updates" });
+  await expect(updates).toHaveAttribute("aria-live", "polite");
+  await expect(updates).toHaveAttribute("aria-atomic", "true");
+  await expect(updates).not.toBeEmpty();
+  const run = await openRunTool(page);
+  await expect(run).toBeVisible();
+  await expect(rawOutput(page)).toBeVisible();
+  await expect(rawOutput(page).getByRole("heading", { name: "Raw output" }))
+    .toBeVisible();
+});
+
+test("a phone header keeps the status and the people on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const others = ["Robin Reviewer", "Sam Tester", "Kit Planner"].map((
+    displayName,
+    index,
+  ) => ({
+    principalId: `00000000-0000-4000-8000-0000000009a${index}`,
+    principalType: "human",
+    displayName,
+  }));
+  await open(page, world({ participants: [me, teammate, ...others] }));
+  const status = page.locator('[data-ui-region="task-status"]');
+  const people = page.locator('[data-ui-region="participants"]');
+  await expect(status).toBeVisible();
+  await expect(people.getByRole("listitem")).toHaveCount(3);
+  const more = people.locator("[data-participants-more]");
+  await expect(more).toContainText("+3");
+  await expect(more).toContainText("Robin Reviewer");
+  const statusBox = (await status.boundingBox())!;
+  const peopleBox = (await people.boundingBox())!;
+  expect(statusBox.height).toBeLessThan(32);
+  expect(peopleBox.x).toBeGreaterThanOrEqual(statusBox.x + statusBox.width);
+  expect(peopleBox.x + peopleBox.width).toBeLessThanOrEqual(390);
+  expect(
+    Math.abs(
+      peopleBox.y + peopleBox.height / 2 -
+        (statusBox.y + statusBox.height / 2),
+    ),
+  ).toBeLessThan(8);
+  if (
+    process.env.BAKERY_STILLS_DIR && test.info().project.name === "mobile"
+  ) await shootWindow(page, "rework-people", "phone");
+});
+
+test(
+  "still: a finished run, folded and with its steps shown",
+  async ({ page }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const phone = testInfo.project.name === "mobile";
+    const device = phone ? "phone" : "desktop";
+    await page.setViewportSize(
+      phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await openRun(page, "completed");
+    await quietRun(page);
+    await page.reload();
+    await expect(runStepsToggle(page)).toBeVisible();
+    await runStepsToggle(page).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    await shootWindow(page, "rework-finished", device);
+    await showRunSteps(page);
+    await page.waitForTimeout(400);
+    await shootWindow(page, "rework-steps", device);
+  },
+);
+
+test(
+  "still: starting a run from the composer",
+  async ({ page }, testInfo) => {
+    test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+    const phone = testInfo.project.name === "mobile";
+    await page.setViewportSize(
+      phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    const start = await openStartRun(
+      page,
+      { status: "ready", reasons: [] },
+      { questions: [] },
+    );
+    await start.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    await shootWindow(page, "rework-start-run", phone ? "phone" : "desktop");
+  },
+);
+
 test("still: a blocked run that waits on one task", async ({ page }) => {
   await openRun(page, "blocked", {}, [], {
     blockedReason: "dependency_incomplete",
@@ -4331,19 +4656,17 @@ test("still: the two load failures together", async ({ page }) => {
 test("still: the Current run line with Details open", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await openRun(page, "running");
-  await page.getByText("Run details", { exact: true }).first().click();
+  await openRunTool(page);
   await expect(page.getByTestId("run-id-row")).toBeVisible();
   await still(page, "task-page-run-details");
 });
 
-test("still: the artifact pane with Details open on a written draft", async ({ page }) => {
+test("still: a patch open in the tool panel", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
-  await openContentRun(page, [["brief", "completed"], ["draft", "completed"]]);
-  await expect(
-    page.getByText("Upload retry now resumes where it stopped.").first(),
-  ).toBeVisible();
-  await page.getByText("Details", { exact: true }).last().click();
-  await expect(page.getByTestId("artifact-id-row")).toBeVisible();
+  await openRun(page, "completed");
+  await page.getByRole("link", { name: /Open artifact/ }).first().click();
+  const panel = page.locator('[data-ui-region="tool-panel"]');
+  await expect(panel.getByText("new").first()).toBeVisible();
   await still(page, "task-page-artifact-details");
 });
 
@@ -4406,7 +4729,7 @@ for (
       label: "Fixed coding",
     });
     await expect(start).toBeEnabled();
-    await expect(start).toHaveAttribute("data-variant", "primary");
+    await expect(start).toHaveAttribute("data-variant", "default");
     await still(page, `task-page-start-run-${name}`);
   });
 }
@@ -4453,7 +4776,7 @@ test("a press with a requirement missing sends nothing and focuses the reasons",
     label: "Fixed coding",
   });
   await expect(start).toBeEnabled();
-  await expect(start).toHaveAttribute("data-variant", "primary");
+  await expect(start).toHaveAttribute("data-variant", "default");
   await expect(start).toHaveAccessibleDescription(
     /This workflow cannot start here yet/,
   );
@@ -5352,21 +5675,11 @@ test("a person the writer may not give access to can be chosen: the block names 
     "Ask Dana Lee or Omar Haddad, or remove the mention to send.",
   );
   await expect(reason).toBeVisible();
-  // The reason is a line of its own: the footnote text after it starts below it.
-  const below = await reason.evaluate((element) => {
-    let node: Node | null = element.nextSibling;
-    while (
-      node !== null &&
-      !(node.nodeType === Node.TEXT_NODE &&
-        (node.textContent ?? "").trim() !== "")
-    ) node = node.nextSibling;
-    if (node === null) throw new Error("no footnote text after the reason");
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    return range.getClientRects()[0].top -
-      element.getBoundingClientRect().bottom;
-  });
-  expect(below).toBeGreaterThanOrEqual(-1);
+  const sendBox = await send.boundingBox();
+  const reasonBox = await reason.boundingBox();
+  expect(reasonBox!.y).toBeGreaterThanOrEqual(
+    sendBox!.y + sendBox!.height - 1,
+  );
   await page.mouse.move(700, 100);
   await still(page, "mentions-cannot-share");
   await page.getByRole("button", { name: "Ask Dana Lee" }).click();
@@ -5573,23 +5886,18 @@ test("when the server fails while giving access, nothing is lost and the button 
   ).toBeVisible();
   await expect(box).toHaveValue("Hi @Sam Patel ");
   if ((page.viewportSize()?.width ?? 1440) >= 744) {
-    // The long retry button does not squeeze the help: it keeps two lines and
-    // the button drops to its own line, as on the phone.
-    const hint = page.locator(".ui-message-composer__hint");
-    const lines = await hint.evaluate((element) =>
-      element.getBoundingClientRect().height /
-      parseFloat(getComputedStyle(element).lineHeight)
-    );
-    expect(lines).toBeLessThanOrEqual(2.1);
-    const hintBox = await hint.boundingBox();
+    const modes = await page.getByRole("radiogroup", { name: "Message intent" })
+      .boundingBox();
     const retry = await page.getByRole("button", {
       name: "Try again: give access and send",
     }).boundingBox();
-    if (hintBox === null || retry === null) throw new Error("no boxes");
-    expect(
-      retry.y >= hintBox.y + hintBox.height - 1 ||
-        retry.x >= hintBox.x + hintBox.width - 1,
-    ).toBe(true);
+    const form = await page.locator('[data-ui-region="composer"]')
+      .boundingBox();
+    if (modes === null || retry === null || form === null) {
+      throw new Error("no boxes");
+    }
+    expect(retry.x).toBeGreaterThanOrEqual(modes.x + modes.width);
+    expect(retry.x + retry.width).toBeLessThanOrEqual(form.x + form.width + 1);
   }
   await page.mouse.move(700, 100);
   await still(page, "mentions-failed");
@@ -7180,7 +7488,7 @@ async function expectContentStage(
   page: Page,
   number: number,
   name: string,
-  wait: "Automatic" | "Human approval",
+  wait: "Automatic" | "Human approval" | "Waiting for approval",
 ) {
   if (isPhone(page)) {
     await expect(stageStrip(page)).toContainText(`${name} · ${wait}`);
@@ -7249,8 +7557,9 @@ test.describe("a written content task", () => {
       "Describe what to write. Use Edit title and brief, then start the run.",
     );
     await expect(missing).toBeVisible();
-    await expect(region.locator('[data-ui-component="inlineNotice"]'))
-      .toHaveCount(1);
+    await expect(
+      region.locator('[data-slot="alert"], [data-ui-component="inlineNotice"]'),
+    ).toHaveCount(1);
     await expect(region).not.toContainText("The run could not be started");
     await expect(region).not.toContainText("The server did not admit the run");
     await still(page, "content-start-run-empty-brief");
@@ -7289,8 +7598,9 @@ test.describe("a written content task", () => {
     }
     await expect(conversation(page)).toContainText(contentTask.description);
     await expect(planCard(page)).toHaveCount(0);
-    await expect(page.getByRole("switch", { name: "Planning only" }))
-      .toHaveCount(0);
+    await expect(
+      page.getByRole("menuitemcheckbox", { name: "Planning only" }),
+    ).toHaveCount(0);
     await still(page, "content-task-draft");
   });
 
@@ -7424,7 +7734,7 @@ test.describe("a written content task", () => {
         ],
       },
     );
-    await expectContentStage(page, 3, "Approve", "Human approval");
+    await expectContentStage(page, 3, "Approve", "Waiting for approval");
     await expect(page.getByText(REVISED_TEXT).first()).toBeVisible();
     await expect(page.getByText(DRAFT_TEXT)).toHaveCount(0);
     await expect(page.getByText(REVIEW_TEXT)).toHaveCount(0);
@@ -7543,9 +7853,11 @@ test.describe("a written content task", () => {
     await expect(page.locator('[data-placement="line"]'))
       .toHaveText(UNEXPLAINED);
     await expect(page.getByText(UNEXPLAINED)).toHaveCount(1);
-    await expect(page.locator(".ui-run-timeline__reason")).not.toContainText(
-      "couldn't tell why",
-    );
+    await expect(
+      page.locator('[data-slot="run-step-reason"]').filter({
+        hasText: "couldn't tell why",
+      }),
+    ).toHaveCount(0);
     await expect(page.getByText(recorded)).toHaveCount(0);
     await expect(page.getByText("CLAUDE_HARNESS_EXIT_NONZERO")).toHaveCount(0);
     await expect(page.getByText("api_retry_events")).toHaveCount(0);
@@ -7555,8 +7867,8 @@ test.describe("a written content task", () => {
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toBeVisible();
     await still(page, "content-task-draft-failed");
-    await page.getByText("Raw output", { exact: true }).first().click();
-    await expect(page.getByText("Reading the brief")).toBeVisible();
+    await openRunTool(page);
+    await expect(rawOutput(page).getByText("Reading the brief")).toBeVisible();
     await expect(page.getByText(/Output unavailable/)).toHaveCount(0);
     await expect(page.getByText(recorded)).toHaveCount(0);
     await still(page, "content-task-draft-failed-output");
@@ -7576,10 +7888,10 @@ test.describe("a written content task", () => {
     await expect(page.locator('[data-placement="line"]')).toHaveText(
       "This step failed. Bakery couldn't tell why. Open the failed step below to see its last output.",
     );
-    await expect(page.getByText("Raw output", { exact: true }).first())
-      .toBeVisible();
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toHaveCount(0);
+    await openRunTool(page);
+    await expect(rawOutput(page)).toBeVisible();
     await expect(page.getByText("fatal: boom")).toHaveCount(0);
   });
 
@@ -7617,9 +7929,9 @@ test.describe("a written content task", () => {
     );
     await expect(page.locator('[data-placement="line"]')).toHaveText(words);
     await expect(page.getByText(words)).toHaveCount(1);
-    await expect(page.locator(".ui-run-timeline__reason")).not.toContainText(
-      words,
-    );
+    await expect(
+      page.locator('[data-slot="run-step-reason"]').filter({ hasText: words }),
+    ).toHaveCount(0);
     await expect(page.getByText("recorded target text")).toHaveCount(0);
     await still(page, "content-task-server-reason");
   });
@@ -7768,7 +8080,7 @@ test.describe("a written content task", () => {
       "failed",
     );
     await expect(page.locator('[data-placement="line"]')).toHaveText(quota);
-    await page.getByText("Raw output", { exact: true }).first().click();
+    await openRunTool(page);
     await expect(page.getByText("No output stream recorded for this step."))
       .toBeVisible();
     await expect(page.getByText(quota)).toHaveCount(1);
@@ -9196,6 +9508,8 @@ test("a guest whose output reads are refused sees one line in the run and no out
   await page.reload();
   const lines = page.getByTestId("outputs-no-access");
   await expect(lines).toHaveCount(1);
+  await openRunTool(page);
+  await expect(rawOutput(page)).toHaveCount(0);
   await expect(page.getByText("Raw output", { exact: true })).toHaveCount(0);
   await expect(page.getByTestId("delivery-section")).toHaveCount(0);
   await expect(page.getByTestId("outputs-no-access-pane")).toHaveCount(0);

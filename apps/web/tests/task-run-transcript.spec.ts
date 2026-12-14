@@ -4,6 +4,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { rawOutput } from "./helpers/run-view.ts";
 import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
@@ -416,8 +417,8 @@ test("seeing what the agent did selects that step and opens its output", async (
   }).click();
   await expect(step).toHaveValue(AGENT_STEP);
   await expect(page.getByText("I read the retention window")).toBeVisible();
-  const raw = page.locator("details", { hasText: "Raw output" });
-  await expect(raw).toHaveAttribute("open", "");
+  const raw = rawOutput(page);
+  await expect(raw).toBeVisible();
   await expect(raw).toBeInViewport();
   await expect(page.getByText("exit 1: nothing to change", { exact: false }))
     .toBeInViewport();
@@ -435,8 +436,7 @@ test("seeing the output of a step with no agent session opens its output", async
     page.getByText("This step has no agent session.", { exact: false }),
   )
     .toBeVisible();
-  await expect(page.locator("details", { hasText: "Raw output" }))
-    .toHaveAttribute("open", "");
+  await expect(rawOutput(page)).toBeVisible();
 });
 
 test(

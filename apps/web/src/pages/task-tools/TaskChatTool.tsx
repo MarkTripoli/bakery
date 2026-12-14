@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { formatDate } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -23,6 +23,7 @@ import {
   ChatEmpty,
   ChatLoadFailed,
   ChatLoading,
+  ChatMessage,
   ChatNotSent,
   NoAnsweringAgentNotice,
   ChatPending,
@@ -64,13 +65,17 @@ export function TaskChatTool(props: TaskChatToolProps) {
       data-ui-region="tool-chat"
       role="region"
       aria-label={t("tasks.chat.label")}
+      className="flex min-h-0 flex-1 flex-col gap-3 px-4"
     >
       {open.data
         ? <SideChat {...props} conversationId={open.data.id} />
         : open.isError
         ? (
           <>
-            <div data-ui-region="tool-chat-thread">
+            <div
+              data-ui-region="tool-chat-thread"
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+            >
               <ChatLoadFailed onRetry={() => void open.refetch()} />
             </div>
             <ChatComposer
@@ -225,6 +230,7 @@ function SideChat(
         role="log"
         aria-label={t("tasks.chat.thread")}
         data-ui-region="tool-chat-thread"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
       >
         {messages.isPending && !messages.isError
           ? <ChatLoading />
@@ -233,39 +239,41 @@ function SideChat(
           : empty
           ? <ChatEmpty onSuggest={(question) => void ask(question)} />
           : (
-            <UI.Stack gap="standard">
+            <div className="mt-auto flex flex-col gap-4 py-1">
               {messages.hasNextPage
                 ? (
-                  <UI.Button
-                    variant="quiet"
-                    loading={messages.isFetchingNextPage}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="self-center pointer-coarse:h-11"
+                    disabled={messages.isFetchingNextPage}
+                    aria-busy={messages.isFetchingNextPage || undefined}
                     onClick={() => void messages.fetchNextPage()}
                   >
                     {t("tasks.conversation.loadEarlier")}
-                  </UI.Button>
+                  </Button>
                 )
                 : null}
               {rows.map((row) => {
                 switch (row.kind) {
                   case "question":
                     return (
-                      <UI.ConversationMessage
+                      <ChatMessage
                         key={row.id}
                         author={t("tasks.chat.author.you")}
-                        timestamp={time(row.message.createdAt)}
+                        time={time(row.message.createdAt)}
                         variant="person"
                       >
                         {row.message.body}
-                      </UI.ConversationMessage>
+                      </ChatMessage>
                     );
                   case "answer":
                     return (
-                      <UI.ConversationMessage
+                      <ChatMessage
                         key={row.id}
                         author={t("tasks.chat.author.agent")}
-                        timestamp={time(row.message.createdAt)}
+                        time={time(row.message.createdAt)}
                         variant="agent"
-                        appearance="plain"
                         actions={
                           <SendToTask
                             state={sendState}
@@ -277,7 +285,7 @@ function SideChat(
                         }
                       >
                         {row.message.body}
-                      </UI.ConversationMessage>
+                      </ChatMessage>
                     );
                   case "pending":
                     return <ChatPending key={row.id} />;
@@ -319,13 +327,13 @@ function SideChat(
               {unsent
                 ? (
                   <>
-                    <UI.ConversationMessage
+                    <ChatMessage
                       author={t("tasks.chat.author.you")}
                       variant="person"
                       state={unsent.phase === "sending" ? "sending" : "failed"}
                     >
                       {unsent.text}
-                    </UI.ConversationMessage>
+                    </ChatMessage>
                     {unsent.phase === "sending" ? <ChatPending /> : (
                       <ChatNotSent
                         onTryAgain={() => void ask(unsent.text, unsent.id)}
@@ -334,7 +342,7 @@ function SideChat(
                   </>
                 )
                 : null}
-            </UI.Stack>
+            </div>
           )}
       </div>
       <ChatComposer

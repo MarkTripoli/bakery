@@ -80,6 +80,14 @@ async function billingIdentityOf(
   return account.billing_identity;
 }
 
+export type ContinuationAdmitter = Readonly<{
+  organizationId: string;
+  principalId: string;
+  runId: string;
+  requestId: string;
+  traceId: string;
+}>;
+
 export async function admitRouteContinuation(
   context: ActionContext,
   input: unknown,
@@ -89,7 +97,21 @@ export async function admitRouteContinuation(
   );
   const runId = context.params.id;
   if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  const value = input as Admit;
+  return await admitRouteContinuationFor(transaction, {
+    organizationId,
+    principalId,
+    runId,
+    requestId: context.requestId,
+    traceId: context.traceId,
+  }, input as Admit);
+}
+
+export async function admitRouteContinuationFor(
+  transaction: PgTransactionClient,
+  admitter: ContinuationAdmitter,
+  value: Admit,
+): Promise<Admitted> {
+  const { organizationId, principalId, runId } = admitter;
 
   // 1. Attempts, then jobs, of the step (the lock order above). Nothing is
   //    written until every check has passed.
@@ -453,8 +475,8 @@ export async function admitRouteContinuation(
     operation: "routeContinuations.admit",
     resourceType: "route_continuation",
     resourceId: continuation.id,
-    requestId: context.requestId,
-    traceId: context.traceId,
+    requestId: admitter.requestId,
+    traceId: admitter.traceId,
     details: {
       runId,
       runStepId: value.runStepId,
@@ -485,7 +507,7 @@ export async function admitRouteContinuation(
       "routeContinuations.admitted",
     ),
     payload: { resourceId: continuation.id, resourceVersion: run.version + 1 },
-    traceId: context.traceId,
+    traceId: admitter.traceId,
   });
 
   return {

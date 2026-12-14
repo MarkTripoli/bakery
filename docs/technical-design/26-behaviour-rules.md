@@ -1,8 +1,8 @@
 # 26. Rules that set behaviour
 
 Status: proposed for the owner's agreement (#1524). The rule model, its
-evaluation and the stored rules are built; the settings screen and the
-automatic switch inside a running pipeline are not.
+evaluation, the stored rules and the switch inside a running pipeline are
+built; the settings screen is not.
 
 ## Where rules are stored
 
@@ -44,9 +44,22 @@ It reuses the inheritance and lock idea of
 5. When several rules at the deciding level apply, the lowest id decides and
    the others with a different effect are listed in `shadowedRules`.
 
-The decision is meant to be recorded on the task once stored rules land
-(proposed, not built yet): the outcome (`no_rule`, `stay`, `switch`), the
-condition, the rule that applied and where it came from.
+## When rules are evaluated
+
+When an attempt fails because its account reached its usage limit or its
+credential was rejected (`apps/server/src/modules/execution/account-switch.ts`,
+called from the worker result), Bakery reads the organization's stored rules
+and evaluates them for the task's pipeline, which is its task type (`bug`,
+`feature`, ...). An organization with no stored rules is not evaluated and
+nothing is recorded.
+
+Each evaluation is recorded on the task in
+`bakery.account_switching_decisions`: the outcome (`no_rule`, `stay`,
+`switch`), the condition, the rule that applied and where it came from, the
+target route and the route continuation when the switch happened, or the
+reason it could not. It is audited as `accountSwitching.decided`. A switch
+moves only to another account on the same provider and model, and the step is
+queued again on the new account.
 
 ## Which account a switch moves to
 

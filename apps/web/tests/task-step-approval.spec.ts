@@ -456,8 +456,24 @@ test("a run waiting at an approval step says so and offers the review", async ({
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Review the signoff" }))
     .toBeVisible();
+  const status = page.locator('[data-ui-region="task-status"]');
+  await expect(status).toContainText("Waiting for approval");
+  await expect(status).toHaveAttribute("data-status", "needsYou");
   await page.mouse.move(5, 5);
   await still(page, "step-approval-waiting");
+});
+
+test("a phone keeps the waiting status on one line beside its sentence", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const state = page.locator('[data-slot="run-state"]');
+  await expect(state).toHaveText("Waiting for you");
+  expect((await state.boundingBox())!.height).toBeLessThan(28);
+  const review = page.getByRole("button", { name: "Review the signoff" });
+  await expect(review).toBeVisible();
+  const row = (await page.locator('[data-slot="run-status"]').boundingBox())!;
+  const reviewBox = (await review.boundingBox())!;
+  expect(reviewBox.x - row.x).toBeLessThan(12);
 });
 
 test("a notification about a step approval lands on the open review", async ({ page }) => {
@@ -510,8 +526,8 @@ test("a Deliver plan sign-off is named for the plan, never for its step key (#42
       );
     },
   });
-  await expect(page.locator('[data-ui-region="stage-strip"]'))
-    .toContainText(/Plan · (Current stage|Automatic)/);
+  await expect(page.locator('[data-ui-region="task-status"]'))
+    .toContainText(/^Plan · /);
   await expect(
     page.getByText("The plan needs your approval before Bakery builds."),
   ).toBeVisible();
@@ -575,6 +591,10 @@ test("someone outside the audience is told, and offered no decision", async ({ p
   await expect(page.getByRole("button", { name: /^Review the/ })).toHaveCount(
     0,
   );
+  const status = page.locator('[data-ui-region="task-status"]');
+  await expect(status).toHaveText("Waiting for the people on this task");
+  await expect(status).toHaveAttribute("data-status", "waitingOnOthers");
+  await expect(status).toHaveAttribute("data-tone", "quiet");
   await page.mouse.move(5, 5);
   await still(page, "step-approval-outside-audience");
 });
@@ -716,7 +736,7 @@ test("after Approve the run card follows the run to Completed without a reload",
   await review(page);
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(pane(page)).toHaveCount(0);
-  const card = page.locator("#task-run-heading").locator("..");
+  const card = page.locator('[data-run-dock="status"]');
   await expect(card.getByText("Running", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Run actions" }))
     .toBeVisible();
@@ -753,8 +773,10 @@ test("Request changes confirms, needs a note, and shows the run's outcome", asyn
   });
   await expect(page.locator('[data-ui-region="step-approval-announcement"]'))
     .toHaveText("Changes asked for. The run has ended.");
+  await expect(page.locator('[data-ui-region="task-status"]'))
+    .toHaveText("Changes requested");
   await expect(page.getByText("Changes requested", { exact: true }))
-    .toBeVisible();
+    .toHaveCount(2);
   await expect(page.getByText("asked for changes: “Cover refunds too.”"))
     .toBeVisible();
   await expect(page.getByRole("button", { name: "Start a new run" }))
@@ -792,7 +814,9 @@ test("Reject confirms, its reason is optional, and the run reads Rejected", asyn
     decision: "reject",
     expectedVersion: 1,
   });
-  await expect(page.getByText("Rejected", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-ui-region="task-status"]'))
+    .toHaveText("Rejected");
+  await expect(page.getByText("Rejected", { exact: true })).toHaveCount(2);
   await expect(page.getByText(/rejected signoff\./)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeVisible();
@@ -839,12 +863,12 @@ test("a sign-off nobody answered reads Stopped, says why and offers a new run (#
     .toHaveCount(0);
   await expect(page.getByText("Approve the plan", { exact: true }).first())
     .toBeVisible();
-  const strip = page.locator('[data-ui-region="stage-strip"]');
-  await expect(strip).toContainText("Plan · Stopped here");
-  await expect(strip).not.toContainText("Current stage");
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Plan · Stopped",
+  );
   await expect(page.getByRole("status", { name: "Run updates" }))
     .toContainText("Current run: Stopped");
-  const heading = page.locator("#task-run-heading").locator("..");
+  const heading = page.locator('[data-run-dock="status"]');
   await expect(heading.getByText("Stopped", { exact: true })).toBeVisible();
   await expect(heading.getByText("Failed", { exact: true })).toHaveCount(0);
   const startNew = page.getByRole("button", { name: "Start a new run" });
@@ -882,11 +906,15 @@ test("a run canceled by hand at its sign-off asks nothing more (#429)", async ({
   });
   await expect(page.getByRole("button", { name: "Start a new run" }))
     .toBeVisible();
-  await expect(page.locator('[data-ui-region="stage-strip"]'))
-    .not.toContainText("Current stage");
+  await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(
+    "Plan · Canceled",
+  );
   await expect(page.getByText("Waiting for you")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^(Review|Approve)\b/ }))
-    .toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /^(Review|Approve)\b/ }).and(
+      page.locator(':not([data-slot="collapsible-trigger"])'),
+    ),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Start a new run" })
     .scrollIntoViewIfNeeded();
   await still(page, "sign-off-canceled-by-hand");
@@ -1223,11 +1251,39 @@ test("the run line names the person seat's turn and opens it", async ({ page }) 
 
 test("someone else's person seat reads as waiting for a person", async ({ page }) => {
   await open(page, { route: seatRoute(), teamSteps: true, mayDecide: false });
-  await expect(
-    page.getByText(/^Reviewer.*: waiting for a person on this task$/),
-  ).toBeVisible();
+  const runLine = page.locator('[data-placement="line"]').filter({
+    hasText: "waiting for",
+  });
+  await expect(runLine).toHaveText(
+    /^Reviewer.*: waiting for a person on this task$/,
+  );
   await expect(page.getByRole("button", { name: "Take your turn" }))
     .toHaveCount(0);
+  const status = page.locator('[data-ui-region="task-status"]');
+  await expect(status).toHaveText((await runLine.textContent())!);
+  await expect(status).toHaveAttribute("data-status", "waitingOnOthers");
+});
+
+test("the header and the run line name the same person a seat waits for", async ({ page }) => {
+  await open(page, {
+    route: seatRoute({
+      deciders: [{ principalId: uuid(70), displayName: "Dana Reyes" }],
+    }),
+    teamSteps: true,
+    mayDecide: false,
+  });
+  const runLine = page.locator('[data-placement="line"]').filter({
+    hasText: "waiting for",
+  });
+  await expect(runLine).toHaveText(/^Reviewer.*: waiting for Dana Reyes$/);
+  const status = page.locator('[data-ui-region="task-status"]');
+  await expect(status).toHaveText((await runLine.textContent())!);
+  await expect(status).toHaveAttribute("data-status", "waitingOnOthers");
+  await expect(status).toHaveAttribute("data-tone", "quiet");
+  await expect(page.getByRole("button", { name: "Take your turn" }))
+    .toHaveCount(0);
+  await page.mouse.move(5, 5);
+  await still(page, "step-approval-waiting-on-others");
 });
 
 test("someone else's person seat names who it is waiting for, without reading the approval", async ({ page }) => {
@@ -1642,7 +1698,9 @@ test("a lost save that landed moves focus to the saved line and announces it (#4
   saves.target = savedTarget;
   saves.reread();
   const line = page.locator('[data-ui-region="target-outcome"]');
-  await expect(line).toHaveText("Saved as version 4 of report.md.");
+  await expect(line).toHaveText(
+    "Saved as version 4 of report.md. (opens in a new tab)",
+  );
   await expect(line).toBeFocused();
   await expect(line).toHaveAttribute("role", "status");
   await expect(line).toHaveAttribute("aria-live", "polite");
@@ -1678,7 +1736,9 @@ test("a lost save found while the person types leaves focus in the message box (
   await keepsTyping(page, async () => {
     saves.target = savedTarget;
     saves.reread();
-    await expect(line).toHaveText("Saved as version 4 of report.md.");
+    await expect(line).toHaveText(
+      "Saved as version 4 of report.md. (opens in a new tab)",
+    );
   });
   await expect(line).toHaveAttribute("aria-live", "polite");
 });
@@ -1780,7 +1840,7 @@ test("after Approve the save choice appears with the finished run, without a rel
   await review(page);
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(pane(page)).toHaveCount(0);
-  const card = page.locator("#task-run-heading").locator("..");
+  const card = page.locator('[data-run-dock="status"]');
   await expect(card.getByText("Running", { exact: true })).toBeVisible();
   saved = target();
   state.runStatus = "completed";
@@ -2074,12 +2134,12 @@ test("Request changes in the plan opens the step approval dialog", async ({ page
   await expect(page.getByRole("alertdialog")).toBeVisible();
 });
 
-test("the stage chip leads to the plan decision", async ({ page, isMobile }) => {
-  test.skip(isMobile, "the phone stage strip shows stage names only");
+test("the task status leads to the plan decision", async ({ page }) => {
   await workflowPlan(page);
   const chip = page.locator(
-    '[data-ui-region="stage-strip"] a[href="#workflow-plan"]',
+    'a[data-ui-region="task-status"][href="#workflow-plan"]',
   );
+  await expect(chip).toHaveText("Plan · Waiting for approval");
   await expect(chip).toBeVisible();
   const before = page.url();
   await chip.click();
@@ -2098,13 +2158,12 @@ test("a plan that fails to load still offers the review", async ({ page }) => {
   await expect(pane(page).first()).toBeVisible();
 });
 
-test("the stage chip opens a closed Plan and lands on the decision", async ({ page, isMobile }) => {
-  test.skip(isMobile, "the phone stage strip shows stage names only");
+test("the task status opens a closed Plan and lands on the decision", async ({ page }) => {
   await workflowPlan(page);
   await expect(planSection(page)).toBeVisible();
   await page.locator('[data-ui-region="plan-card"] summary').first().click();
   await expect(planSection(page)).toBeHidden();
-  await page.locator('[data-ui-region="stage-strip"] a[href="#workflow-plan"]')
+  await page.locator('a[data-ui-region="task-status"][href="#workflow-plan"]')
     .click();
   await expect(planSection(page)).toBeVisible();
   await expect(page.locator("#workflow-plan")).toBeInViewport();
@@ -2146,16 +2205,15 @@ test("the run card names the plan decision once and leaves the buttons to Plan",
   ).toHaveCount(1);
 });
 
-test("the stage strip reads approved as soon as the plan decision lands", async ({ page, isMobile }) => {
-  test.skip(isMobile, "the phone stage strip shows stage names only");
+test("the task status stops asking for approval as soon as the plan decision lands", async ({ page }) => {
   const state = await workflowPlan(page, fulfilPlan, { signoff: "stuck" });
-  const strip = page.locator('[data-ui-region="stage-strip"]');
-  await expect(strip).toContainText("Needs approval");
+  const strip = page.locator('[data-ui-region="task-status"]');
+  await expect(strip).toContainText("Waiting for approval");
   await planSection(page).getByRole("button", { name: "Approve", exact: true })
     .click();
   await expect.poll(() => state.decisions.length).toBe(1);
   await expect(planSection(page)).toContainText("Approved. The run goes on.");
-  await expect(strip).not.toContainText("Needs approval");
+  await expect(strip).not.toContainText("Waiting for approval");
 });
 
 test("a plan with no sign-off ahead shows no status badge", async ({ page }) => {

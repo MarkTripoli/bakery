@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import * as UI from "@bakery/ui";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { formatDate } from "@bakery/i18n";
 import type { WorkflowDefinitionProposalResponse } from "../../api/client.ts";
 import { RouterLink } from "../../app/router-link.tsx";
@@ -325,8 +326,10 @@ export function ProposalCard(
                 <RouterLink
                   to="/library/workflows/$workflowId/edit"
                   params={{ workflowId: proposal.workflowId }}
+                  {...IN_NEW_TAB}
                 >
                   {t("tasks.conversation.proposal.openEditor")}
+                  <OpensInNewTab />
                 </RouterLink>
               )}
           </UI.Stack>
