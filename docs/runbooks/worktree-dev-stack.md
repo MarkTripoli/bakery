@@ -153,7 +153,7 @@ scripts/dev-stack.sh down
 `up` names the compose project after the worktree (`bakery-dev-<folder>`, or
 `BAKERY_STACK_PROJECT`), picks free ports for Postgres, Inngest, the API and the
 web server, writes them with a fresh `BETTER_AUTH_SECRET` and both database URLs
-to an env file, runs the server as `id -u`:`id -g`, adds the AppArmor overlay
+to an env file (kept only while the project has a running container), runs the server as `id -u`:`id -g`, adds the AppArmor overlay
 when the host needs it (next section), and waits until `/health/ready` answers
 200. On a failure it prints the migrate and server logs. `down` removes the
 containers, the volumes and the env file. The same commands work through
