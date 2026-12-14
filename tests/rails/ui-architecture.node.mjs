@@ -266,6 +266,44 @@ test("rejects direct className and style attributes in consumers", () => {
   }
 });
 
+test("accepts Tailwind classes in a module importing shadcn/ui through @/", () => {
+  const root = workspace({ paths: { "@/*": ["./apps/web/src/*"] } });
+  try {
+    mkdirSync(join(root, "apps/web/src/components/ui"), { recursive: true });
+    writeFileSync(
+      join(root, "apps/web/src/components/ui/badge.tsx"),
+      "export function Badge(_props: { className?: string; children?: unknown }) { return null; }\n",
+    );
+    writeConsumer(
+      root,
+      "example.tsx",
+      [
+        'import { Badge } from "@/components/ui/badge";\n',
+        "export function Example() {\n",
+        "  return (\n",
+        '    <div className="flex gap-2">\n',
+        '      <Badge className="ml-auto">new</Badge>\n',
+        '      <span {...{ className: "text-sm" }} />\n',
+        "    </div>\n",
+        "  );\n",
+        "}\n",
+      ].join(""),
+    );
+    writeConsumer(
+      root,
+      "legacy.tsx",
+      'export const Legacy = () => <div className="raw" />;\n',
+    );
+    const { diagnostics } = run(root);
+    assert.deepEqual(
+      diagnostics.map((diagnostic) => [diagnostic.rule, diagnostic.file]),
+      [["ui/no-style-escape", "apps/web/src/legacy.tsx"]],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("rejects unsafe JSX spreads and fails closed on untyped spreads", () => {
   const root = workspace();
   try {

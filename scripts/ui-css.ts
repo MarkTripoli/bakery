@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 
-export type CssPolicy = "shared" | "consumer";
+export type CssPolicy = "shared" | "consumer" | "tailwind";
 
 export type CssDefect = {
   path: string;
@@ -154,17 +154,291 @@ function locate(
   return { line, column: index - lineStart + 1 };
 }
 
+export const tailwindStylesheet = "apps/web/src/styles/tailwind.css";
+
+const tailwindImports = new Map<string, string | null>([
+  ["tailwindcss/theme.css", "theme(inline)"],
+  ["tailwindcss/utilities.css", "source(none)"],
+  ["tw-animate-css", null],
+]);
+
+const tailwindSourceDirectories = ["apps/web/src/components/"];
+
+const tailwindSourceFiles = new Set([
+  "apps/web/src/fixtures/ComponentGallery.tsx",
+]);
+
+const tailwindRootSelectors = new Set([
+  ":root",
+  "[data-theme]",
+  '[data-theme="light"]',
+  '[data-theme="dark"]',
+]);
+
+const tailwindDirectives =
+  /@(?:import\s+["']tailwindcss|tailwind\b|theme\b|apply\b|source\b|utility\b|custom-variant\b|plugin\b|config\b)/g;
+
+const shadcnReference = /^var\(--shadcn-[a-z0-9-]+\)$/;
+
+type CssStatement = {
+  prelude: string;
+  start: number;
+  body?: { start: number; end: number };
+};
+
+function blankComments(source: string): string {
+  return source.replace(
+    /\/\*[\s\S]*?\*\//g,
+    (comment) => comment.replace(/[^\n]/g, " "),
+  );
+}
+
+function matchingBrace(source: string, open: number): number {
+  let depth = 0;
+  for (let index = open; index < source.length; index++) {
+    if (source[index] === "{") depth++;
+    else if (source[index] === "}" && --depth === 0) return index;
+  }
+  return source.length;
+}
+
+function cssStatements(
+  source: string,
+  from = 0,
+  to = source.length,
+): CssStatement[] {
+  const statements: CssStatement[] = [];
+  let start = from;
+  for (let index = from; index < to; index++) {
+    const char = source[index];
+    if (char !== ";" && char !== "{") continue;
+    const raw = source.slice(start, index);
+    const prelude = raw.trim().replace(/\s+/g, " ");
+    const at = start + raw.length - raw.trimStart().length;
+    if (char === ";") {
+      if (prelude) statements.push({ prelude, start: at });
+      start = index + 1;
+      continue;
+    }
+    const end = matchingBrace(source, index);
+    statements.push({ prelude, start: at, body: { start: index + 1, end } });
+    index = end;
+    start = end + 1;
+  }
+  const rest = source.slice(start, to);
+  if (rest.trim()) {
+    statements.push({
+      prelude: rest.trim().replace(/\s+/g, " "),
+      start: start + rest.length - rest.trimStart().length,
+    });
+  }
+  return statements;
+}
+
+function splitSelectors(prelude: string): string[] {
+  const selectors: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < prelude.length; index++) {
+    const char = prelude[index];
+    if (char === "(" || char === "[") depth++;
+    else if (char === ")" || char === "]") depth--;
+    else if (char === "," && depth === 0) {
+      selectors.push(prelude.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  selectors.push(prelude.slice(start).trim());
+  return selectors.map((selector) => selector.replaceAll("'", '"'));
+}
+
+function declarationsOf(source: string, body: { start: number; end: number }) {
+  return cssStatements(source, body.start, body.end).map((statement) => {
+    const colon = statement.prelude.indexOf(":");
+    return {
+      ...statement,
+      name: colon < 0 ? "" : statement.prelude.slice(0, colon).trim(),
+      value: colon < 0 ? "" : statement.prelude.slice(colon + 1).trim(),
+    };
+  });
+}
+
+function resolveSource(stylesheet: string, target: string): string {
+  const parts = stylesheet.split("/").slice(0, -1);
+  for (const part of target.split("/")) {
+    if (part === "..") parts.pop();
+    else if (part && part !== ".") parts.push(part);
+  }
+  return parts.join("/");
+}
+
+function validateTailwindCss(
+  path: string,
+  rawSource: string,
+  generatedVariables: ReadonlySet<string>,
+): CssDefect[] {
+  const source = blankComments(rawSource);
+  const defects: CssDefect[] = [];
+  const add = (index: number, message: string) => {
+    const { line, column } = locate(source, index);
+    defects.push({ path, line, column, message });
+  };
+  for (
+    const match of source.matchAll(/(?:#[0-9a-f]{3,8}\b|rgba?\(|hsla?\()/gi)
+  ) {
+    add(match.index ?? 0, "raw color");
+  }
+  for (const match of source.matchAll(/var\(\s*(--[a-z0-9-]+)/g)) {
+    if (!match[1].startsWith("--shadcn-")) {
+      add(
+        match.index ?? 0,
+        `Tailwind CSS reads only --shadcn- variables, not ${match[1]}`,
+      );
+    }
+  }
+  for (const statement of cssStatements(source)) {
+    const { prelude, start, body } = statement;
+    if (!body) {
+      const imported = /^@import ["']([^"']+)["']\s*(.*)$/.exec(prelude);
+      const sourced = /^@source ["']([^"']+)["']$/.exec(prelude);
+      if (/^@layer [a-z-]+(?:, [a-z-]+)*$/.test(prelude)) continue;
+      if (/^@custom-variant [a-z-]+ \(.+\)$/.test(prelude)) continue;
+      if (imported) {
+        const [, name, modifiers] = imported;
+        if (!tailwindImports.has(name)) {
+          add(
+            start,
+            name === "tailwindcss" || name.includes("preflight")
+              ? `import ${name} brings the preflight reset, which restyles existing screens`
+              : `import ${name} is not one of ${
+                [...tailwindImports.keys()].join(", ")
+              }`,
+          );
+          continue;
+        }
+        const required = tailwindImports.get(name);
+        if (required && !modifiers.includes(required)) {
+          add(start, `import ${name} needs ${required}`);
+        }
+        continue;
+      }
+      if (sourced) {
+        const target = resolveSource(path, sourced[1]);
+        const allowed = tailwindSourceFiles.has(target) ||
+          tailwindSourceDirectories.some((directory) =>
+            `${target}/`.startsWith(directory)
+          );
+        if (!allowed) {
+          add(
+            start,
+            `@source ${sourced[1]} reaches outside the shadcn/ui code`,
+          );
+        }
+        continue;
+      }
+      add(start, `unsupported statement ${prelude}`);
+      continue;
+    }
+    if (/^@(?:custom-variant|utility) [a-z-]+$/.test(prelude)) continue;
+    if (prelude.startsWith("@theme")) {
+      if (prelude !== "@theme inline") {
+        add(start, "use @theme inline so no theme variable lands on :root");
+      }
+      for (const declaration of declarationsOf(source, body)) {
+        if (!/^--(?:color|radius|font)-[a-z0-9-]+$/.test(declaration.name)) {
+          add(
+            declaration.start,
+            `theme key ${declaration.prelude} is not a --color-, --radius- or --font- key`,
+          );
+        } else if (
+          !declaration.name.startsWith("--font-") &&
+          !shadcnReference.test(declaration.value)
+        ) {
+          add(
+            declaration.start,
+            `theme key ${declaration.name} must map to a --shadcn- variable`,
+          );
+        }
+      }
+      continue;
+    }
+    if (prelude === "@layer base") {
+      for (const rule of cssStatements(source, body.start, body.end)) {
+        if (!rule.body || rule.prelude.startsWith("@")) {
+          add(rule.start, `unsupported base statement ${rule.prelude}`);
+          continue;
+        }
+        for (const selector of splitSelectors(rule.prelude)) {
+          if (!selector.includes("[data-slot]")) {
+            add(
+              rule.start,
+              `base rule ${selector} must be scoped to [data-slot] so it cannot reach existing screens`,
+            );
+          }
+        }
+      }
+      continue;
+    }
+    if (prelude.startsWith("@")) {
+      add(start, `unsupported block ${prelude}`);
+      continue;
+    }
+    for (const selector of splitSelectors(prelude)) {
+      if (!tailwindRootSelectors.has(selector)) {
+        add(
+          start,
+          `rule ${selector} must sit in @layer base, scoped to [data-slot]`,
+        );
+      }
+    }
+    for (const declaration of declarationsOf(source, body)) {
+      const { name, value } = declaration;
+      if (generatedVariables.has(name)) {
+        add(
+          declaration.start,
+          `Tailwind CSS may not redefine generated variable ${name}`,
+        );
+      } else if (name.startsWith("--aui-")) {
+        if (!shadcnReference.test(value)) {
+          add(
+            declaration.start,
+            `affectUI hook ${name} must map to a --shadcn- variable`,
+          );
+        }
+      } else if (!name.startsWith("--shadcn-")) {
+        add(
+          declaration.start,
+          `only --shadcn- and --aui- variables may be set here, not ${declaration.prelude}`,
+        );
+      }
+    }
+  }
+  return defects.sort((a, b) =>
+    a.line - b.line || a.column - b.column ||
+    a.message.localeCompare(b.message)
+  );
+}
+
 export function validateCss(
   path: string,
   source: string,
   generatedVariables: ReadonlySet<string>,
   policy: CssPolicy = "shared",
 ): CssDefect[] {
+  if (policy === "tailwind") {
+    return validateTailwindCss(path, source, generatedVariables);
+  }
   const defects: CssDefect[] = [];
   const add = (index: number, message: string) => {
     const { line, column } = locate(source, index);
     defects.push({ path, line, column, message });
   };
+  for (const match of source.matchAll(tailwindDirectives)) {
+    add(
+      match.index ?? 0,
+      `Tailwind belongs in ${tailwindStylesheet}, not ${match[0]}`,
+    );
+  }
   for (
     const match of source.matchAll(
       /(?:#[0-9a-f]{3,8}\b|rgba?\(|hsla?\()/gi,
@@ -385,7 +659,11 @@ export async function discoverStylesheets(
         if (evidenceSurfacePattern.test(`/${workspacePath}`)) continue;
         discovered.push({
           path: workspacePath,
-          policy: shared ? "shared" : "consumer",
+          policy: shared
+            ? "shared"
+            : workspacePath === tailwindStylesheet
+            ? "tailwind"
+            : "consumer",
         });
       }
     }

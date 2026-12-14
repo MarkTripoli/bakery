@@ -12,6 +12,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "paths": {
+      "@/*": ["./src/*"],
       "@bakery/ui": ["../../packages/ui/src/index.ts"],
       "@bakery/integration-sdk/web": [
         "../../packages/integration-sdk/src/web-provider.ts"

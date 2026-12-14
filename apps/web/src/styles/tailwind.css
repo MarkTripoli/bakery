@@ -1,0 +1,308 @@
+/*
+ * The data-* custom variants and the no-scrollbar utility come from shadcn/ui,
+ * https://github.com/shadcn-ui/ui (packages/shadcn/src/tailwind.css).
+ *
+ * MIT License
+ *
+ * Copyright (c) 2023 shadcn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme) theme(inline);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "tw-animate-css";
+
+@source "../components";
+@source "../fixtures/ComponentGallery.tsx";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-background: var(--shadcn-background);
+  --color-foreground: var(--shadcn-foreground);
+  --color-card: var(--shadcn-card);
+  --color-card-foreground: var(--shadcn-card-foreground);
+  --color-popover: var(--shadcn-popover);
+  --color-popover-foreground: var(--shadcn-popover-foreground);
+  --color-primary: var(--shadcn-primary);
+  --color-primary-foreground: var(--shadcn-primary-foreground);
+  --color-secondary: var(--shadcn-secondary);
+  --color-secondary-foreground: var(--shadcn-secondary-foreground);
+  --color-muted: var(--shadcn-muted);
+  --color-muted-foreground: var(--shadcn-muted-foreground);
+  --color-accent: var(--shadcn-accent);
+  --color-accent-foreground: var(--shadcn-accent-foreground);
+  --color-destructive: var(--shadcn-destructive);
+  --color-border: var(--shadcn-border);
+  --color-input: var(--shadcn-input);
+  --color-ring: var(--shadcn-ring);
+  --color-chart-1: var(--shadcn-chart-1);
+  --color-chart-2: var(--shadcn-chart-2);
+  --color-chart-3: var(--shadcn-chart-3);
+  --color-chart-4: var(--shadcn-chart-4);
+  --color-chart-5: var(--shadcn-chart-5);
+  --color-sidebar: var(--shadcn-sidebar);
+  --color-sidebar-foreground: var(--shadcn-sidebar-foreground);
+  --color-sidebar-primary: var(--shadcn-sidebar-primary);
+  --color-sidebar-primary-foreground: var(--shadcn-sidebar-primary-foreground);
+  --color-sidebar-accent: var(--shadcn-sidebar-accent);
+  --color-sidebar-accent-foreground: var(--shadcn-sidebar-accent-foreground);
+  --color-sidebar-border: var(--shadcn-sidebar-border);
+  --color-sidebar-ring: var(--shadcn-sidebar-ring);
+  --radius-sm: var(--shadcn-radius-sm);
+  --radius-md: var(--shadcn-radius-md);
+  --radius-lg: var(--shadcn-radius-lg);
+  --radius-xl: var(--shadcn-radius-xl);
+  --radius-2xl: var(--shadcn-radius-2xl);
+  --radius-3xl: var(--shadcn-radius-3xl);
+  --radius-4xl: var(--shadcn-radius-4xl);
+}
+
+:root,
+[data-theme="light"] {
+  --shadcn-background: oklch(1 0 0);
+  --shadcn-foreground: oklch(0.145 0 0);
+  --shadcn-card: oklch(1 0 0);
+  --shadcn-card-foreground: oklch(0.145 0 0);
+  --shadcn-popover: oklch(1 0 0);
+  --shadcn-popover-foreground: oklch(0.145 0 0);
+  --shadcn-primary: oklch(0.205 0 0);
+  --shadcn-primary-foreground: oklch(0.985 0 0);
+  --shadcn-secondary: oklch(0.97 0 0);
+  --shadcn-secondary-foreground: oklch(0.205 0 0);
+  --shadcn-muted: oklch(0.97 0 0);
+  --shadcn-muted-foreground: oklch(0.556 0 0);
+  --shadcn-accent: oklch(0.97 0 0);
+  --shadcn-accent-foreground: oklch(0.205 0 0);
+  --shadcn-destructive: oklch(0.49 0.205 27.5);
+  --shadcn-border: oklch(0.922 0 0);
+  --shadcn-input: oklch(0.922 0 0);
+  --shadcn-ring: oklch(0.708 0 0);
+  --shadcn-chart-1: oklch(0.87 0 0);
+  --shadcn-chart-2: oklch(0.556 0 0);
+  --shadcn-chart-3: oklch(0.439 0 0);
+  --shadcn-chart-4: oklch(0.371 0 0);
+  --shadcn-chart-5: oklch(0.269 0 0);
+  --shadcn-sidebar: oklch(0.985 0 0);
+  --shadcn-sidebar-foreground: oklch(0.145 0 0);
+  --shadcn-sidebar-primary: oklch(0.205 0 0);
+  --shadcn-sidebar-primary-foreground: oklch(0.985 0 0);
+  --shadcn-sidebar-accent: oklch(0.97 0 0);
+  --shadcn-sidebar-accent-foreground: oklch(0.205 0 0);
+  --shadcn-sidebar-border: oklch(0.922 0 0);
+  --shadcn-sidebar-ring: oklch(0.708 0 0);
+  --shadcn-radius: 0.625rem;
+  --shadcn-radius-sm: calc(var(--shadcn-radius) * 0.6);
+  --shadcn-radius-md: calc(var(--shadcn-radius) * 0.8);
+  --shadcn-radius-lg: calc(var(--shadcn-radius) * 1);
+  --shadcn-radius-xl: calc(var(--shadcn-radius) * 1.4);
+  --shadcn-radius-2xl: calc(var(--shadcn-radius) * 1.8);
+  --shadcn-radius-3xl: calc(var(--shadcn-radius) * 2.2);
+  --shadcn-radius-4xl: calc(var(--shadcn-radius) * 2.6);
+}
+
+[data-theme="dark"] {
+  --shadcn-background: oklch(0.145 0 0);
+  --shadcn-foreground: oklch(0.985 0 0);
+  --shadcn-card: oklch(0.205 0 0);
+  --shadcn-card-foreground: oklch(0.985 0 0);
+  --shadcn-popover: oklch(0.205 0 0);
+  --shadcn-popover-foreground: oklch(0.985 0 0);
+  --shadcn-primary: oklch(0.922 0 0);
+  --shadcn-primary-foreground: oklch(0.205 0 0);
+  --shadcn-secondary: oklch(0.269 0 0);
+  --shadcn-secondary-foreground: oklch(0.985 0 0);
+  --shadcn-muted: oklch(0.269 0 0);
+  --shadcn-muted-foreground: oklch(0.708 0 0);
+  --shadcn-accent: oklch(0.269 0 0);
+  --shadcn-accent-foreground: oklch(0.985 0 0);
+  --shadcn-destructive: oklch(0.8 0.13 22);
+  --shadcn-border: oklch(1 0 0 / 10%);
+  --shadcn-input: oklch(1 0 0 / 15%);
+  --shadcn-ring: oklch(0.556 0 0);
+  --shadcn-chart-1: oklch(0.87 0 0);
+  --shadcn-chart-2: oklch(0.556 0 0);
+  --shadcn-chart-3: oklch(0.439 0 0);
+  --shadcn-chart-4: oklch(0.371 0 0);
+  --shadcn-chart-5: oklch(0.269 0 0);
+  --shadcn-sidebar: oklch(0.205 0 0);
+  --shadcn-sidebar-foreground: oklch(0.985 0 0);
+  --shadcn-sidebar-primary: oklch(0.488 0.243 264.376);
+  --shadcn-sidebar-primary-foreground: oklch(0.985 0 0);
+  --shadcn-sidebar-accent: oklch(0.269 0 0);
+  --shadcn-sidebar-accent-foreground: oklch(0.985 0 0);
+  --shadcn-sidebar-border: oklch(1 0 0 / 10%);
+  --shadcn-sidebar-ring: oklch(0.556 0 0);
+}
+
+:root,
+[data-theme] {
+  --aui-ink: var(--shadcn-foreground);
+  --aui-muted: var(--shadcn-muted-foreground);
+  --aui-placeholder: var(--shadcn-muted-foreground);
+  --aui-border: var(--shadcn-border);
+  --aui-border-strong: var(--shadcn-input);
+  --aui-subtle: var(--shadcn-muted);
+  --aui-surface: var(--shadcn-card);
+  --aui-overlay: var(--shadcn-popover);
+  --aui-primary: var(--shadcn-primary);
+  --aui-on-primary: var(--shadcn-primary-foreground);
+  --aui-focus: var(--shadcn-ring);
+  --aui-red: var(--shadcn-destructive);
+  --aui-danger: var(--shadcn-destructive);
+  --aui-radius-sm: var(--shadcn-radius-sm);
+  --aui-radius: var(--shadcn-radius-md);
+  --aui-radius-lg: var(--shadcn-radius-lg);
+}
+
+@layer base {
+  :where([data-slot]),
+  :where([data-slot]) *,
+  :where([data-slot])::before,
+  :where([data-slot])::after,
+  :where([data-slot]) *::before,
+  :where([data-slot]) *::after {
+    border: 0 solid var(--shadcn-border);
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  :where([data-slot]) :where(h1, h2, h3, h4, h5, h6),
+  :where(h1, h2, h3, h4, h5, h6):where([data-slot]) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  :where([data-slot]) :where(ol, ul, menu),
+  :where(ol, ul, menu):where([data-slot]) {
+    list-style: none;
+  }
+
+  :where([data-slot]) :where(a),
+  :where(a):where([data-slot]) {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  :where([data-slot]) :where(img, svg, video, canvas),
+  :where(img, svg, video, canvas):where([data-slot]) {
+    display: block;
+    vertical-align: middle;
+  }
+
+  :where([data-slot]) :where(button, input, select, textarea),
+  :where(button, input, select, textarea):where([data-slot]) {
+    background-color: transparent;
+    border-radius: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    opacity: 1;
+  }
+
+  :where([data-slot]) :where(textarea),
+  :where(textarea):where([data-slot]) {
+    resize: vertical;
+  }
+
+  :where([data-slot]) :where(button, [role="button"]),
+  :where(button, [role="button"]):where([data-slot]) {
+    cursor: pointer;
+  }
+
+  :where([data-slot]) :where(:disabled),
+  :where(:disabled):where([data-slot]) {
+    cursor: default;
+  }
+}

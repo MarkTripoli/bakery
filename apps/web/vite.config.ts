@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig, loadEnv, type ProxyOptions } from "vite";
@@ -62,6 +63,7 @@ export default defineConfig(({ mode, command }) => {
     },
     plugins: [
       react(),
+      tailwindcss(),
       // `telemetry.enabled` is implied by upload; repeating it narrows the
       // config union so `telemetry.release` is readable below.
       ...(upload && telemetry.enabled
@@ -88,6 +90,10 @@ export default defineConfig(({ mode, command }) => {
     build: { sourcemap: upload ? "hidden" : false },
     resolve: {
       alias: [
+        {
+          find: /^@\//,
+          replacement: fileURLToPath(new URL("./src/", import.meta.url)),
+        },
         {
           find: "@bakery/ui",
           replacement: fileURLToPath(

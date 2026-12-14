@@ -141,6 +141,11 @@
       "note": "platform binaries published by the Sentry CLI project"
     },
     {
+      "prefix": "@tailwindcss/oxide-",
+      "reference": "@tailwindcss/oxide",
+      "note": "platform binaries published by the Tailwind CSS project"
+    },
+    {
       "prefix": "@turbo/",
       "reference": "turbo",
       "note": "platform binaries published by the turbo project"
