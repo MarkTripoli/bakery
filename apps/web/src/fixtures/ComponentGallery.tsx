@@ -311,7 +311,10 @@ export function ComponentGallery() {
           </GallerySection>
           <GallerySection title="Sidebar">
             <SidebarProvider className="min-h-0 overflow-hidden rounded-md border">
-              <Sidebar collapsible="none" className="w-40 sm:w-48">
+              <Sidebar
+                collapsible="none"
+                className="w-40 border-r border-sidebar-border sm:w-48"
+              >
                 <SidebarContent>
                   <SidebarGroup>
                     <SidebarGroupLabel>Workspace</SidebarGroupLabel>
@@ -328,7 +331,7 @@ export function ComponentGallery() {
                   </SidebarGroup>
                 </SidebarContent>
               </Sidebar>
-              <div className="flex min-w-0 flex-1 items-center justify-center p-4 text-sm text-muted-foreground">
+              <div className="flex min-w-0 flex-1 items-center justify-center bg-background p-4 text-sm text-muted-foreground">
                 Inbox
               </div>
             </SidebarProvider>
