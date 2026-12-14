@@ -8,7 +8,9 @@ import {
   rm,
   writeFile,
   readFile,
+  stat,
 } from "node:fs/promises";
+import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { commandOutput } from "../helpers/command-output.ts";
@@ -143,21 +145,26 @@ for (const when of ["mid-run", "as soon as the root exists"] as const) {
     const tmp = await mkdtemp(join(tmpdir(), "bkl-"));
     const marker = join(tmp, "marker");
     try {
-      const child = new Deno.Command("node", {
-        args: [
+      const child = spawn(
+        "node",
+        [
           "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
           "scripts/run-tests.ts",
           "security",
           `${FIXTURES}/sleeps.fixture.ts`,
         ],
-        env: laneEnvironment(tmp, { BAKERY_LANE_RUNNER_MARKER: marker }),
-        stdin: "null",
-        stdout: "null",
-        stderr: "null",
-      }).spawn();
+        {
+          env: laneEnvironment(tmp, { BAKERY_LANE_RUNNER_MARKER: marker }),
+          stdio: "ignore",
+        },
+      );
+      const exited = new Promise<number | null>((resolve, reject) => {
+        child.once("error", reject);
+        child.once("close", (code) => resolve(code));
+      });
       if (when === "mid-run") {
         await waitFor(
-          async () => await Deno.stat(marker).then(() => true, () => false),
+          async () => await stat(marker).then(() => true, () => false),
           "the fixture to be running",
         );
       } else {
@@ -168,8 +175,8 @@ for (const when of ["mid-run", "as soon as the root exists"] as const) {
         );
       }
       child.kill("SIGTERM");
-      const status = await child.status;
-      assert(status.code !== 0, "a terminated run is not a pass");
+      const code = await exited;
+      assert(code !== 0, "a terminated run is not a pass");
       assertEquals(
         await laneRoots(tmp),
         [],
@@ -376,13 +383,13 @@ async function* laneFixtureFiles(directory = "tests"): AsyncGenerator<string> {
     "tests/native",
     "tests/provider",
   ]);
-  for await (const entry of Deno.readDir(directory)) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = `${directory}/${entry.name}`;
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (!skipped.has(path) && entry.name !== "node_modules") {
         yield* laneFixtureFiles(path);
       }
-    } else if (entry.isFile && entry.name.endsWith(".ts")) yield path;
+    } else if (entry.isFile() && entry.name.endsWith(".ts")) yield path;
   }
 }
 
