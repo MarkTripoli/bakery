@@ -416,8 +416,7 @@ test("AC2/AC3: fifty event clients replay and receive live events inside budget"
          set next_seq = excluded.next_seq`,
       [
         fixture.organizationId,
-        fixture.applicatagx-run: exit 0 after 8 s
-ionId,
+        fixture.applicationId,
         fixture.taskId,
         fixture.conversationId,
         workload.domainEvents,
