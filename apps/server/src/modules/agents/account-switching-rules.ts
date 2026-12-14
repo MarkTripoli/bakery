@@ -66,7 +66,8 @@ export async function putAccountSwitchingRules(
   const { transaction, organizationId, principalId } = requireWorkTransaction(
     context,
   );
-  const duplicate = firstDuplicateRuleIndex(input.rules);
+  const rules = AccountSwitchingRulesSchema.parse(input.rules);
+  const duplicate = firstDuplicateRuleIndex(rules);
   if (duplicate !== null) {
     throw unprocessable(
       ["rules", String(duplicate), "id"],
@@ -94,7 +95,7 @@ export async function putAccountSwitchingRules(
            version = saved.version + 1
        where saved.version = $3
      returning version`,
-    [organizationId, JSON.stringify(input.rules), stored.version],
+    [organizationId, JSON.stringify(rules), stored.version],
   );
   const row = saved.rows[0];
   if (!row) throw new StandardError({ code: "PRECONDITION_FAILED" });
@@ -107,5 +108,5 @@ export async function putAccountSwitchingRules(
     requestId: context.requestId,
     traceId: context.traceId,
   });
-  return { rules: input.rules, version: row.version };
+  return { rules, version: row.version };
 }
