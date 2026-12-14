@@ -1,3 +1,4 @@
+import process from "node:process";
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import { test } from "node:test";
 import {
@@ -44,7 +45,7 @@ import {
   openOutboxTestFixture,
 } from "../helpers/outbox-fixture.ts";
 
-const { databaseUrl } = readTestDatabaseConfig(Deno.env.toObject(), {
+const { databaseUrl } = readTestDatabaseConfig(process.env, {
   requireAdmin: true,
 });
 

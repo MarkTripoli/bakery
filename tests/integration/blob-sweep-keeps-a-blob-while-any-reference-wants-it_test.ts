@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -443,7 +445,7 @@ test("every registered blob reference kind has a sweep case", () => {
 
 for (const reference of references) {
   test(`the blob sweep and ${reference.name}`, async () => {
-    const root = await Deno.makeTempDir();
+    const root = await makeTempDir();
     const store = new SkillFileStore(root);
     await store.initialize();
     const database = openDatabase(readTestDatabaseConfig().databaseUrl);
@@ -471,7 +473,7 @@ for (const reference of references) {
       }, { skillFileStore: store });
     } finally {
       await closeDatabase(database);
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   });
 }

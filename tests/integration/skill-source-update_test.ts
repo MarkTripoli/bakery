@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
@@ -150,7 +152,7 @@ const SKILL_V1 = {
 };
 
 test("a skill from a source is checked against it file by file, and nothing is installed", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-74-source-update-" });
+  const root = await makeTempDir({ prefix: "bakery-74-source-update-" });
   const source = fakeSource();
   const f = await openPersonalSkillFixture({
     skillFileRoot: root,
@@ -429,6 +431,6 @@ test("a skill from a source is checked against it file by file, and nothing is i
     assertEquals(hidden.status, 404);
   } finally {
     await f.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

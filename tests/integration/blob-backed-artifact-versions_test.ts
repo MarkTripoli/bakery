@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import {
   assertEquals,
@@ -1143,7 +1145,7 @@ async function publishBundle(fixture: WorkerFixture, digest: string) {
 }
 
 test("a published plugin bundle uploaded as a blob outlives its upload session", async () => {
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
   try {
@@ -1180,6 +1182,6 @@ test("a published plugin bundle uploaded as a blob outlives its upload session",
       assertEquals(await pageStatus(), 200);
     }, { skillFileStore: store });
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 });

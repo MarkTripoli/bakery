@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import {
@@ -7,7 +8,7 @@ import {
 import { readServerAddress } from "../../apps/server/src/platform/migrate.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 
-const { databaseUrl } = readTestDatabaseConfig(Deno.env.toObject());
+const { databaseUrl } = readTestDatabaseConfig(process.env);
 
 test("reset loopback check reads a bare server address from Postgres", async () => {
   const database = openDatabase(databaseUrl, 1);
