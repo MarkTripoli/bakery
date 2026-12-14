@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { readInngestRuntimeConfig } from "@bakery/config";
 import type { Inngest } from "inngest";
@@ -7,7 +8,7 @@ import {
   createDefaultInngestFunctions,
   type IntegrationsBackgroundDependencies,
 } from "../../apps/server/src/modules/execution/inngest-http.ts";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import {
   type PgTransactionClient,
@@ -55,7 +56,7 @@ function personContext(
 
 test("a local-disk connection mounts, reads, ingests, syncs and exports on disk", () =>
   withWorkerFixture(async (fixture) => {
-    const root = await Deno.makeTempDir({ prefix: "bakery-local-disk-it-" });
+    const root = await makeTempDir({ prefix: "bakery-local-disk-it-" });
     const db = fixture.runtimePgDatabase;
     const { organizationId, principalId } = fixture;
     const connectionId = crypto.randomUUID();
@@ -185,7 +186,7 @@ test("a local-disk connection mounts, reads, ingests, syncs and exports on disk"
         "delete from bakery.external_effects where organization_id = $1",
         [organizationId],
       );
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   }));
 
@@ -271,7 +272,7 @@ function exportSweep(
 
 test("the background export sweep carries the blob store to a blob-backed export", () =>
   withWorkerFixture(async (fixture) => {
-    const root = await Deno.makeTempDir({ prefix: "bakery-local-disk-blob-" });
+    const root = await makeTempDir({ prefix: "bakery-local-disk-blob-" });
     const db = fixture.runtimePgDatabase;
     const { organizationId, principalId } = fixture;
     const connectionId = crypto.randomUUID();
@@ -369,6 +370,6 @@ test("the background export sweep carries the blob store to a blob-backed export
         "delete from bakery.external_effects where organization_id = $1",
         [organizationId],
       );
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   }));

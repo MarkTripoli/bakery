@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { runRunner } from "../../scripts/deploy/backup-runner.ts";
 import { readArtifact } from "../../scripts/deploy/backup-runner/backup-step.ts";
@@ -67,7 +69,7 @@ async function withEnvironment<T>(
 ): Promise<T> {
   // Audit rows are not cleared between fixtures: count only what this test adds.
   const auditBase = (await runnerAuditRows(o)).length;
-  const root = await Deno.makeTempDir({ prefix: "bakery-runner-e2e-" });
+  const root = await makeTempDir({ prefix: "bakery-runner-e2e-" });
   const receiver = await startS3Receiver(receiverOptions);
   try {
     const credential = await o.issueCredential();
@@ -86,7 +88,7 @@ async function withEnvironment<T>(
       stub.cutoffs.push(cutoff);
       const name = setName();
       stub.name = name;
-      await Deno.mkdir(`${root}/${name}`);
+      await mkdir(`${root}/${name}`);
       const files: Record<string, string> = {
         "bakery.dump.age": "bakery-dump-bytes".repeat(20),
         "inngest.dump.age": "inngest-dump-bytes".repeat(10),
@@ -95,7 +97,7 @@ async function withEnvironment<T>(
         SHA256SUMS: "sums\n",
       };
       for (const [file, text] of Object.entries(files)) {
-        await Deno.writeTextFile(`${root}/${name}/${file}`, text);
+        await writeFile(`${root}/${name}/${file}`, text);
       }
       return await readArtifact(root, name);
     };
@@ -142,7 +144,7 @@ async function withEnvironment<T>(
     });
   } finally {
     await receiver.stop();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
     await removeSeededEffects(o.f.pgDatabase);
   }
 }
@@ -299,7 +301,7 @@ test("a destination that refuses the upload leaves the backup completed on the h
         assert(body.lastGoodBackupAt !== null);
         // The backup itself stays on the host; nothing reached the destination.
         assertEquals(
-          (await Deno.stat(`${e.root}/${e.stub.name}/SHA256SUMS`)).isFile,
+          (await stat(`${e.root}/${e.stub.name}/SHA256SUMS`)).isFile(),
           true,
         );
         assertEquals(e.receiver.objects.size, 0);
@@ -352,7 +354,7 @@ test("a name re-pointed at a private address is withheld by the server and the b
       assertEquals(await e.state(), "not_copied");
       assertEquals(e.stub.calls, 1); // the local backup was taken and kept
       assertEquals(
-        (await Deno.stat(`${e.root}/${e.stub.name}/SHA256SUMS`)).isFile,
+        (await stat(`${e.root}/${e.stub.name}/SHA256SUMS`)).isFile(),
         true,
       );
       // No S3 client call reached the receiver. Its random loopback port can
