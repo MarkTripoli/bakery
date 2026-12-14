@@ -1,4 +1,8 @@
 import { test } from "node:test";
+import {
+  spawnNodeScript,
+  waitForStdout,
+} from "../helpers/node-script-process.ts";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   authRequest,
@@ -262,57 +266,25 @@ test("versioned initialization preserves operator policy and rolls back interrup
 });
 
 async function policyProcess() {
-  const child = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--config",
-      "deno.json",
-      "-A",
-      "tests/helpers/installation-policy-server.child.ts",
-    ],
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "inherit",
-  }).spawn();
-  const reader = child.stdout.getReader();
-  let text = "";
   const started = Date.now();
-  const ready = async () => {
-    while (!text.includes("\n")) {
-      const next = await reader.read();
-      if (next.done) throw new Error("INSTALLATION_POLICY_PROCESS_EXITED");
-      text += new TextDecoder().decode(next.value);
-    }
-    return (JSON.parse(text.split("\n")[0]!) as { url: string }).url;
-  };
-  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const running = spawnNodeScript(
+    "tests/helpers/installation-policy-server.child.ts",
+    { stdin: true },
+  );
   try {
-    const url = await Promise.race([
-      ready(),
-      new Promise<never>((_, reject) => {
-        timeout = setTimeout(
-          () => reject(new Error("INSTALLATION_POLICY_PROCESS_TIMEOUT")),
-          120_000,
-        );
-      }),
-    ]);
-    clearTimeout(timeout);
+    const match = await waitForStdout(running, /^(.*)\n/, 120_000);
+    const url = (JSON.parse(match[1]!) as { url: string }).url;
     return {
       url,
       elapsed: Date.now() - started,
       close: async () => {
-        await child.stdin.close();
-        await reader.cancel();
-        reader.releaseLock();
-        assertEquals((await child.status).code, 0);
+        running.child.stdin!.end();
+        assertEquals(await running.exited, 0);
       },
     };
   } catch (error) {
-    clearTimeout(timeout);
-    child.kill("SIGTERM");
-    await child.status;
-    await reader.cancel();
-    reader.releaseLock();
+    running.child.kill("SIGTERM");
+    await running.exited;
     throw error;
   }
 }
