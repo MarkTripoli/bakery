@@ -3,11 +3,19 @@ import { NotCapable } from "./lane-guards.mjs";
 import { netRefusal } from "./lane-grants.mjs";
 
 const { TCP, constants } = process.binding("tcp_wrap");
-const ERRNO_CODES = { [-98]: "EADDRINUSE", [-99]: "EADDRNOTAVAIL", [-13]: "EACCES" };
+const ERRNO_CODES = {
+  [-98]: "EADDRINUSE",
+  [-99]: "EADDRNOTAVAIL",
+  [-13]: "EACCES",
+};
 
 function bindFailure(syscall, errno) {
   const code = ERRNO_CODES[errno] ?? "E" + errno;
-  return Object.assign(new Error(syscall + " " + code), { code, errno, syscall });
+  return Object.assign(new Error(syscall + " " + code), {
+    code,
+    errno,
+    syscall,
+  });
 }
 
 export function bindAndReleaseSync(hostname, port) {
