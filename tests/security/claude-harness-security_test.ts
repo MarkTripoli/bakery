@@ -534,7 +534,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
 
 test("production Claude launch fails closed without synthetic auth", async () => {
   const scratch = await prepareScratchRepository(
-    "bakery-claude-production-grants-",
+    "bakery-claude-production-launch-",
   );
   const home = `${scratch.dir}/home`;
   await mkdir(`${home}/.claude`, { recursive: true, mode: 0o700 });
