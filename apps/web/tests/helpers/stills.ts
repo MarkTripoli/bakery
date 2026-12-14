@@ -1,6 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 import { canvasSettled } from "./canvas-settled.ts";
 
+async function transitionsFinished(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document.getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    )
+  );
+}
+
 export async function settleForShot(page: Page): Promise<void> {
   const width = page.viewportSize()?.width ?? 1280;
   await page.mouse.move(width - 1, 0);
@@ -135,6 +145,7 @@ export async function still(
         ),
       scheme,
     );
+    await transitionsFinished(page);
     await canvasSettled(page);
     const path = `${directory}/${name}-${
       phone ? "phone" : "desktop"
@@ -185,6 +196,7 @@ export async function windowStill(
         ),
       scheme,
     );
+    await transitionsFinished(page);
     if (settle) await canvasSettled(page);
     await page.screenshot({
       path: `${directory}/${name}-${phone ? "phone" : "desktop"}-${scheme}.png`,
