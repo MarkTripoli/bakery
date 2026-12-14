@@ -83,6 +83,13 @@ test("agent registry implements exactly the fourteen catalog management actions"
   );
 });
 
+test("a developer reads account switching rules and only an admin replaces them", () => {
+  const access = (name: string) =>
+    catalogActions.find(({ action }) => action === name)?.access;
+  assertEquals(access("accountSwitchingRules.get"), "Developer");
+  assertEquals(access("accountSwitchingRules.put"), "Admin");
+});
+
 test("agent capabilities are the generated worker-action union plus browser, which no action requires", () => {
   const generated = [
     ...new Set(
