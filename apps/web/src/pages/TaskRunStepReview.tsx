@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
 import type { RunStepListResponse } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { durationText } from "./task-timeline.ts";
@@ -39,42 +39,55 @@ function PhaseRound({ step }: Readonly<{ step: RunStep }>) {
     : durationText(t, Math.max(0, end - Date.parse(startedAt)));
   if (passed && elapsed !== null) {
     return (
-      <UI.Inline gap="compact">
-        <UI.Badge tone="success">{t("tasks.run.review.passed")}</UI.Badge>
-        <UI.Text>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Badge
+          variant="secondary"
+          className="text-emerald-700 dark:text-emerald-400"
+        >
+          {t("tasks.run.review.passed")}
+        </Badge>
+        <span className="text-foreground">
           {t("tasks.run.review.passedAfter", {
             rounds: round,
             duration: elapsed,
           })}
-        </UI.Text>
-      </UI.Inline>
+        </span>
+      </div>
     );
   }
   return (
-    <UI.Inline gap="compact">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {running
         ? (
-          <UI.Badge tone="information">
+          <Badge
+            variant="secondary"
+            className="text-sky-700 dark:text-sky-300"
+          >
             {t("tasks.run.review.reviewing")}
-          </UI.Badge>
+          </Badge>
         )
         : null}
-      <UI.Text>
+      <span className="text-foreground">
         {t("tasks.run.review.round", { round, max: maxRounds })}
-      </UI.Text>
-      {elapsed === null ? null : <UI.Text variant="muted">{elapsed}</UI.Text>}
-    </UI.Inline>
+      </span>
+      {elapsed === null
+        ? null
+        : <span className="text-muted-foreground">{elapsed}</span>}
+    </div>
   );
 }
 
 export function StepReviewLines({ step }: Readonly<{ step: RunStep }>) {
   const { translate: t } = useI18n();
   return (
-    <UI.Stack gap="none">
+    <div
+      data-slot="run-step-review"
+      className="flex flex-col font-sans text-sm text-muted-foreground"
+    >
       <PhaseRound step={step} />
       {REVIEWING.has(step.status)
-        ? <UI.Text variant="muted">{t("tasks.run.review.isolated")}</UI.Text>
+        ? <p>{t("tasks.run.review.isolated")}</p>
         : null}
-    </UI.Stack>
+    </div>
   );
 }

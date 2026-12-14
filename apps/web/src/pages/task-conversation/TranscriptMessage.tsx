@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { MessageActions } from "@/components/ui/message-actions-clean";
+import { ENTER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 export type TranscriptMessageProps = Readonly<{
   id: string;
@@ -9,11 +12,32 @@ export type TranscriptMessageProps = Readonly<{
   dateTime: string;
   variant: "person" | "agent" | "system";
   mine: boolean;
+  text?: string;
   children: ReactNode;
 }>;
 
+function CopyAction(
+  { text, align }: Readonly<{ text: string; align?: "end" }>,
+) {
+  const { translate: t } = useI18n();
+  return (
+    <MessageActions
+      text={text}
+      actions={["copy"]}
+      align={align}
+      flush
+      label={t("tasks.conversation.message.actions")}
+      labels={{
+        copy: t("tasks.conversation.message.copy"),
+        copied: t("tasks.conversation.message.copied"),
+        copyMessage: t("tasks.conversation.message.copyMessage"),
+      }}
+    />
+  );
+}
+
 export function TranscriptMessage(
-  { author, children, dateTime, id, mine, time, variant }:
+  { author, children, dateTime, id, mine, text, time, variant }:
     TranscriptMessageProps,
 ) {
   if (variant === "system") {
@@ -39,9 +63,11 @@ export function TranscriptMessage(
         data-message-id={id}
         data-variant="person"
         data-mine={mine || undefined}
+        data-ui-message=""
         className={cn(
           "group/message flex scroll-mt-6 flex-col gap-1",
           mine ? "items-end" : "items-start",
+          ENTER,
         )}
       >
         <header
@@ -71,6 +97,9 @@ export function TranscriptMessage(
         >
           {children}
         </div>
+        {text
+          ? <CopyAction text={text} align={mine ? "end" : undefined} />
+          : null}
       </article>
     );
   }
@@ -78,7 +107,8 @@ export function TranscriptMessage(
     <article
       data-message-id={id}
       data-variant="agent"
-      className="flex scroll-mt-6 flex-col gap-1 px-1"
+      data-ui-message=""
+      className={cn("flex scroll-mt-6 flex-col gap-1 px-1", ENTER)}
     >
       <header className="sr-only">
         <span>{author}</span>
@@ -90,6 +120,7 @@ export function TranscriptMessage(
       >
         {children}
       </div>
+      {text ? <CopyAction text={text} /> : null}
     </article>
   );
 }

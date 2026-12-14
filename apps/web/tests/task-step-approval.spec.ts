@@ -1260,7 +1260,9 @@ test("someone else's person seat reads as waiting for a person", async ({ page }
   await expect(page.getByRole("button", { name: "Take your turn" }))
     .toHaveCount(0);
   const status = page.locator('[data-ui-region="task-status"]');
-  await expect(status).toHaveText((await runLine.textContent())!);
+  await expect.poll(async () =>
+    (await status.textContent()) === (await runLine.textContent())
+  ).toBe(true);
   await expect(status).toHaveAttribute("data-status", "waitingOnOthers");
 });
 
@@ -1277,7 +1279,9 @@ test("the header and the run line name the same person a seat waits for", async 
   });
   await expect(runLine).toHaveText(/^Reviewer.*: waiting for Dana Reyes$/);
   const status = page.locator('[data-ui-region="task-status"]');
-  await expect(status).toHaveText((await runLine.textContent())!);
+  await expect.poll(async () =>
+    (await status.textContent()) === (await runLine.textContent())
+  ).toBe(true);
   await expect(status).toHaveAttribute("data-status", "waitingOnOthers");
   await expect(status).toHaveAttribute("data-tone", "quiet");
   await expect(page.getByRole("button", { name: "Take your turn" }))

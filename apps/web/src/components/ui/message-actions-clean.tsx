@@ -55,7 +55,22 @@ export type MessageActionsProps = {
   speakDuration?: number;
   quiet?: boolean;
   label?: string;
+  labels?: Partial<MessageActionLabels>;
+  align?: "start" | "end";
+  flush?: boolean;
   className?: string;
+};
+
+export type MessageActionLabels = {
+  copy: string;
+  copied: string;
+  copyMessage: string;
+};
+
+const DEFAULT_LABELS: MessageActionLabels = {
+  copy: "Copy",
+  copied: "Copied",
+  copyMessage: "Copy message",
 };
 
 const reduced = () =>
@@ -156,7 +171,7 @@ const Speaker = () => (
 );
 const icons = {
   copy:
-    "M5.5 2A1.5 1.5 0 0 0 4 3.5V4h5A3 3 0 0 1 12 7v5h.5a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 12.5 2h-7ZM3.5 5A1.5 1.5 0 0 0 2 6.5v6A1.5 1.5 0 0 0 3.5 14H9a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 9 5H3.5Z",
+    "M7 5.5h6A1.5 1.5 0 0 1 14.5 7v6a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 13V7A1.5 1.5 0 0 1 7 5.5ZM10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5",
   check:
     "M1.5 8a6.5 6.5 0 1 1 13 0 6.5 6.5 0 0 1-13 0Zm8.9-1.2a.5.5 0 0 0-.8-.6L7.44 9.23 6.35 8.15a.5.5 0 1 0-.7.7l1.5 1.5a.5.5 0 0 0 .76-.06l2.5-3.5Z",
   tick: "M3.5 8.5 6.5 11.5 12.5 4.5",
@@ -209,9 +224,13 @@ export function MessageActions({
   speakDuration,
   quiet = true,
   label = "Message actions",
+  labels,
+  align,
+  flush = false,
   className,
 }: MessageActionsProps) {
   const uid = useId();
+  const copyWords = { ...DEFAULT_LABELS, ...labels };
   const actions = cleanActions(actionsProp);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -295,7 +314,7 @@ export function MessageActions({
     }
     onCopy?.(text);
     setCopied(Date.now());
-    announce("Copied");
+    announce(copyWords.copied);
   };
 
   const [spin, setSpin] = useState(0);
@@ -413,15 +432,15 @@ export function MessageActions({
     if (key === "copy") {
       return button({
         key: "copy",
-        tip: copied ? "Copied" : "Copy",
-        labelText: copied ? "Copied" : "Copy message",
+        tip: copied ? copyWords.copied : copyWords.copy,
+        labelText: copied ? copyWords.copied : copyWords.copyMessage,
         onClick: copy,
         flash: Boolean(copied),
         extra: { "data-done": copied ? "" : undefined },
         children: (
           <span className="ui-mac__icon ui-mac__morph">
             <span className="ui-mac__layer" data-on={copied ? undefined : ""}>
-              <Glyph d={icons.copy} solid />
+              <Glyph d={icons.copy} />
             </span>
             <span
               className="ui-mac__layer ui-mac__layer--check"
@@ -570,6 +589,8 @@ export function MessageActions({
       className={["ui-mac", className].filter(Boolean).join(" ")}
       data-quiet={quiet ? "" : undefined}
       data-active={active ? "" : undefined}
+      data-align={align}
+      data-flush={flush ? "" : undefined}
     >
       <style href="ui-message-actions-clean" precedence="default">
         {css}
@@ -725,6 +746,15 @@ const css = `
 .ui-mac[data-quiet][data-active] .ui-mac__bar,
 .ui-mac[data-quiet][data-hot] .ui-mac__bar { opacity: 1; }
 
+.ui-mac[data-align="end"] .ui-mac__bar { justify-content: flex-end; }
+.ui-mac[data-flush] .ui-mac__bar { margin-inline: -6px; }
+@media (hover: hover) {
+  [data-ui-message] .ui-mac[data-quiet] .ui-mac__bar { opacity: 0; }
+  [data-ui-message]:hover .ui-mac[data-quiet] .ui-mac__bar,
+  [data-ui-message] .ui-mac[data-quiet]:focus-within .ui-mac__bar,
+  [data-ui-message] .ui-mac[data-quiet][data-active] .ui-mac__bar,
+  [data-ui-message] .ui-mac[data-quiet][data-hot] .ui-mac__bar { opacity: 1; }
+}
 .ui-mac__item { position: relative; display: inline-flex; flex: none; }
 .ui-mac__btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: calc(var(--aui-radius-sm, 5px) + 1px); color: var(--ui-mac-icon); transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
 .ui-mac__btn:hover { background: var(--ui-mac-wash); color: var(--ui-mac-ink); }
@@ -821,7 +851,8 @@ const css = `
 
 @media (pointer: coarse) {
   .ui-mac[data-quiet] .ui-mac__bar { opacity: 1; }
-  .ui-mac__btn { width: 36px; height: 36px; }
+  .ui-mac__btn { width: 44px; height: 44px; }
+  .ui-mac[data-flush] .ui-mac__bar { margin: -8px -14px; }
   .ui-mac__step { width: 28px; height: 36px; }
   .ui-mac__chip, .ui-mac__send { height: 34px; padding-top: 7px; padding-bottom: 7px; }
   .ui-mac__close { width: 32px; height: 32px; }

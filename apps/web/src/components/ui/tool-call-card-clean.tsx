@@ -36,13 +36,21 @@ import {
   type ReactNode,
 } from "react";
 
-export type ToolCallStatus = "running" | "success" | "error";
+export type ToolCallStatus = "running" | "success" | "error" | "idle";
 
 export type ToolCallCardProps = {
-  name: string;
+  name: ReactNode;
   summary?: ReactNode;
   icon?: ReactNode;
   status: ToolCallStatus;
+  statusIcon?: ReactNode;
+  statusLabel?: ReactNode;
+  announce?: string | null;
+  mono?: boolean;
+  wrap?: boolean;
+  collapsible?: boolean;
+  tone?: "muted";
+  children?: ReactNode;
   args?: unknown;
   result?: unknown;
   error?: string;
@@ -85,10 +93,19 @@ export function ToolCallCard({
   onRetry,
   maxCodeHeight = 220,
   className,
+  statusIcon,
+  statusLabel,
+  announce: announceProp,
+  mono = true,
+  wrap = false,
+  collapsible = true,
+  tone,
+  children,
 }: ToolCallCardProps) {
   const id = useId();
   const [openState, setOpenState] = useState(defaultOpen);
-  const open = openProp ?? openState;
+  const open = collapsible && (openProp ?? openState);
+  const present = usePresence(open);
   const setOpen = (next: boolean) => {
     if (openProp === undefined) setOpenState(next);
     onOpenChange?.(next);
@@ -109,127 +126,204 @@ export function ToolCallCard({
     }
   }
 
-  const measured = useStopwatch(status === "running", startedAt, false);
+  const measured = useStopwatch(
+    status === "running" && statusLabel === undefined,
+    startedAt,
+    false,
+  );
   const ms = status === "running" ? (measured ?? 0) : (duration ?? measured);
 
-  const announce = status === "running"
+  const announce = announceProp !== undefined
+    ? announceProp
+    : status === "running"
     ? `${name} running`
     : status === "success"
     ? `${name} finished`
+    : status === "idle"
+    ? null
     : `${name} failed${error ? `: ${error}` : ""}`;
+  const Name = mono ? "code" : "strong";
+  const head = (
+    <>
+      {icon === null
+        ? null
+        : (
+          <span className="ui-tclc__icon" aria-hidden="true">
+            {icon ?? <WrenchIcon />}
+          </span>
+        )}
+      <span className="ui-tclc__main">
+        <Name
+          className="ui-tclc__name"
+          title={typeof name === "string" ? name : undefined}
+        >
+          {name}
+        </Name>
+        {summary != null && (
+          <span
+            className="ui-tclc__summary"
+            dir="auto"
+            title={typeof summary === "string" && !wrap ? summary : undefined}
+          >
+            {summary}
+          </span>
+        )}
+      </span>
+      <span className="ui-tclc__status" key={status}>
+        {status === "running" && <Spinner />}
+        {status === "success" && (
+          <svg className="ui-tclc__ok" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="7" />
+            <path d="M5.1 8.2 7.1 10.1 10.9 6" pathLength={1} />
+          </svg>
+        )}
+        {status === "error" && <ErrorIcon />}
+        {status === "idle" && statusIcon}
+        <span className="ui-tclc__time">
+          {statusLabel !== undefined
+            ? statusLabel
+            : status === "error"
+            ? "Failed"
+            : ms != null
+            ? formatMs(ms, status === "running")
+            : null}
+        </span>
+      </span>
+      {collapsible ? <Chevron /> : null}
+    </>
+  );
 
   return (
     <div
       className={["ui-tclc", className].filter(Boolean).join(" ")}
       data-status={status}
       data-open={open || undefined}
+      data-plain={mono ? undefined : ""}
+      data-wrap={wrap ? "" : undefined}
+      data-tone={tone}
     >
       <style href="ui-tool-call-clean" precedence="default">
         {css}
       </style>
-      <span className="ui-tclc-sr" role="status" aria-live="polite">
-        {announce}
-      </span>
-
-      <button
-        type="button"
-        className="ui-tclc__head"
-        aria-expanded={open}
-        aria-controls={`${id}-body`}
-        onClick={() => {
-          setAutoOpened(false);
-          setOpen(!open);
-        }}
-      >
-        <span className="ui-tclc__icon" aria-hidden="true">
-          {icon ?? <WrenchIcon />}
-        </span>
-        <span className="ui-tclc__main">
-          <code className="ui-tclc__name" title={name}>
-            {name}
-          </code>
-          {summary != null && (
-            <span
-              className="ui-tclc__summary"
-              dir="auto"
-              title={typeof summary === "string" ? summary : undefined}
-            >
-              {summary}
-            </span>
-          )}
-        </span>
-        <span className="ui-tclc__status" key={status}>
-          {status === "running" && <Spinner />}
-          {status === "success" && (
-            <svg className="ui-tclc__ok" viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="8" cy="8" r="7" />
-              <path d="M5.1 8.2 7.1 10.1 10.9 6" pathLength={1} />
-            </svg>
-          )}
-          {status === "error" && <ErrorIcon />}
-          <span className="ui-tclc__time">
-            {status === "error"
-              ? "Failed"
-              : ms != null
-              ? formatMs(ms, status === "running")
-              : null}
+      {announce === null
+        ? null
+        : (
+          <span className="ui-tclc-sr" role="status" aria-live="polite">
+            {announce}
           </span>
-        </span>
-        <Chevron />
-      </button>
+        )}
 
-      <div className="ui-tclc__body" id={`${id}-body`} inert={!open}>
-        <div className="ui-tclc__clip">
-          <div className="ui-tclc__sections">
-            {status === "error" && (
-              <div className="ui-tclc__error">
-                <ErrorIcon />
-                <p className="ui-tclc__error-text" dir="auto">
-                  {error ?? "The tool call failed."}
-                </p>
-                {onRetry && (
-                  <button
-                    type="button"
-                    className="ui-tclc__retry"
-                    onClick={onRetry}
-                  >
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M2.75 8a5.25 5.25 0 1 0 1.6-3.77" />
-                      <path d="M2.5 2.5v2.75h2.75" />
-                    </svg>
-                    Retry
-                  </button>
+      {collapsible
+        ? (
+          <button
+            type="button"
+            className="ui-tclc__head"
+            data-slot="collapsible-trigger"
+            aria-expanded={open}
+            aria-controls={`${id}-body`}
+            onClick={() => {
+              setAutoOpened(false);
+              setOpen(!open);
+            }}
+          >
+            {head}
+          </button>
+        )
+        : <div className="ui-tclc__head" data-static="">{head}</div>}
+
+      {collapsible
+        ? (
+          <div className="ui-tclc__body" id={`${id}-body`} inert={!open}>
+            <div className="ui-tclc__clip">
+              {children !== undefined
+                ? (present
+                  ? <div className="ui-tclc__sections">{children}</div>
+                  : null)
+                : (
+                  <ToolCallSections
+                    status={status}
+                    args={args}
+                    result={result}
+                    error={error}
+                    onRetry={onRetry}
+                    maxCodeHeight={maxCodeHeight}
+                  />
                 )}
-              </div>
-            )}
-            {args !== undefined && (
-              <CodeSection label="Arguments" value={args} cap={maxCodeHeight} />
-            )}
-            {result !== undefined
-              ? (
-                <CodeSection
-                  label="Result"
-                  value={result}
-                  cap={maxCodeHeight}
-                />
-              )
-              : status === "running"
-              ? (
-                <div className="ui-tclc__section">
-                  <div className="ui-tclc__section-head">
-                    <span className="ui-tclc__label">Result</span>
-                  </div>
-                  <p className="ui-tclc__pending">Waiting for result…</p>
-                </div>
-              )
-              : null}
-            {args === undefined && result === undefined &&
-              status === "success" && (
-              <p className="ui-tclc__pending">No arguments or result.</p>
-            )}
+            </div>
           </div>
+        )
+        : null}
+    </div>
+  );
+}
+
+function usePresence(open: boolean) {
+  const [present, setPresent] = useState(open);
+  if (open && !present) setPresent(true);
+  useEffect(() => {
+    if (open) return;
+    const timer = window.setTimeout(() => setPresent(false), 400);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+  return open || present;
+}
+
+function ToolCallSections(
+  { status, args, result, error, onRetry, maxCodeHeight }:
+    & Pick<
+      ToolCallCardProps,
+      "status" | "args" | "result" | "error" | "onRetry"
+    >
+    & { maxCodeHeight: number },
+) {
+  return (
+    <div className="ui-tclc__sections">
+      {status === "error" && (
+        <div className="ui-tclc__error">
+          <ErrorIcon />
+          <p className="ui-tclc__error-text" dir="auto">
+            {error ?? "The tool call failed."}
+          </p>
+          {onRetry && (
+            <button
+              type="button"
+              className="ui-tclc__retry"
+              onClick={onRetry}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2.75 8a5.25 5.25 0 1 0 1.6-3.77" />
+                <path d="M2.5 2.5v2.75h2.75" />
+              </svg>
+              Retry
+            </button>
+          )}
         </div>
-      </div>
+      )}
+      {args !== undefined && (
+        <CodeSection label="Arguments" value={args} cap={maxCodeHeight} />
+      )}
+      {result !== undefined
+        ? (
+          <CodeSection
+            label="Result"
+            value={result}
+            cap={maxCodeHeight}
+          />
+        )
+        : status === "running"
+        ? (
+          <div className="ui-tclc__section">
+            <div className="ui-tclc__section-head">
+              <span className="ui-tclc__label">Result</span>
+            </div>
+            <p className="ui-tclc__pending">Waiting for result…</p>
+          </div>
+        )
+        : null}
+      {args === undefined && result === undefined &&
+        status === "success" && (
+        <p className="ui-tclc__pending">No arguments or result.</p>
+      )}
     </div>
   );
 }
@@ -744,12 +838,15 @@ const css = `
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 380ms var(--ui-tclc-ease), opacity 240ms ease;
+  visibility: hidden;
+  transition: grid-template-rows 380ms var(--ui-tclc-ease), opacity 240ms ease, visibility 0ms linear 380ms;
 }
 .ui-tclc[data-open] > .ui-tclc__body,
 .ui-tclc-group[data-open] > .ui-tclc__body {
   grid-template-rows: 1fr;
   opacity: 1;
+  visibility: visible;
+  transition: grid-template-rows 380ms var(--ui-tclc-ease), opacity 240ms ease, visibility 0ms;
 }
 .ui-tclc__clip { min-height: 0; overflow: hidden; }
 .ui-tclc__sections {
@@ -969,9 +1066,43 @@ const css = `
   pointer-events: none;
 }
 
+.ui-tclc__head[data-static] { cursor: default; }
+.ui-tclc__head[data-static]:hover { background: none; }
+@media (hover: hover) {
+  .ui-tclc[data-plain] .ui-tclc__head:not([data-static]):hover {
+    background: color-mix(in srgb, var(--ui-tclc-wash-big) 40%, transparent);
+  }
+}
+.ui-tclc[data-plain] .ui-tclc__name { font-family: inherit; font-size: inherit; }
+.ui-tclc__time:empty { display: none; }
+.ui-tclc[data-plain] .ui-tclc__status { animation-name: ui-tclc-shift; }
+.ui-tclc[data-status="error"] .ui-tclc__time > time { color: var(--ui-tclc-muted); font-weight: 400; }
+.ui-tclc[data-tone="muted"] .ui-tclc__name { color: var(--ui-tclc-text); font-weight: 400; }
+.ui-tclc[data-wrap] .ui-tclc__head { flex-wrap: wrap; row-gap: 2px; padding-block: 10px; }
+.ui-tclc[data-wrap] .ui-tclc__main { flex-wrap: wrap; row-gap: 2px; }
+.ui-tclc[data-wrap] .ui-tclc__name {
+  max-width: 100%;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ui-tclc[data-wrap] .ui-tclc__summary {
+  flex: 0 1 auto;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 440px) {
+  .ui-tclc[data-wrap] .ui-tclc__status { order: 1; flex-basis: 100%; }
+}
+
 @keyframes ui-tclc-in {
   from { opacity: 0; transform: translateY(3px); filter: blur(2px); }
   to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes ui-tclc-shift {
+  from { transform: translateY(3px); }
+  to { transform: none; }
 }
 @keyframes ui-tclc-pop {
   from { opacity: 0; transform: scale(0.6); }

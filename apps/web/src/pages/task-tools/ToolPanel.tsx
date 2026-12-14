@@ -107,7 +107,7 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
         <TabsContent
           key={id}
           value={id}
-          className="min-h-0 flex-1 flex-col overflow-y-auto p-4 data-[state=active]:flex"
+          className="min-h-0 flex-1 flex-col overflow-y-auto p-4 duration-200 fade-in-0 data-[state=active]:flex data-[state=active]:animate-in motion-reduce:animate-none"
         >
           {content(id)}
         </TabsContent>
@@ -120,7 +120,7 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
         aria-label={t("tasks.tools.heading")}
         data-ui-region="tool-panel"
         data-tool={tool}
-        className="flex h-full min-h-0 flex-col bg-background font-sans text-foreground"
+        className="flex h-full min-h-0 animate-in flex-col bg-background font-sans text-foreground duration-200 fade-in-0 slide-in-from-right-4 motion-reduce:animate-none"
       >
         {tabs}
       </aside>
@@ -142,7 +142,7 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
         onEscapeKeyDown={(event) => {
           if (
             document.querySelector(
-              '[data-ui-region="tool-panel"] .ui-popover__content',
+              '[data-ui-region="tool-panel"] .ui-popover__content, [data-ui-region="answering-agent-picker"]',
             )
           ) event.preventDefault();
         }}

@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon, XIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { formatDate } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -17,6 +22,7 @@ import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { stepLabels } from "../task-timeline.ts";
 import { DocumentList } from "../task-given/DocumentList.tsx";
+import { Notice } from "../task-conversation/Notice.tsx";
 import {
   type CarryOn,
   carryOn,
@@ -35,13 +41,22 @@ export type HandOverStep = Readonly<{
   handoffManifest: Readonly<{ id: string; status: string }> | null;
 }>;
 
-type Notice = Readonly<{
+type PageNotice = Readonly<{
   stepId: string;
-  tone: "success" | "warning" | "information";
+  tone: "warning" | "information";
   text: string;
 }>;
 
 const DECISIONS_SHOWN = 5;
+const BUTTON = "pointer-coarse:h-11";
+const CARD =
+  "flex flex-col gap-3 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground";
+const SENTENCE_LINK =
+  "rounded-sm underline underline-offset-3 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50";
+const PASSED_BADGE =
+  "border-emerald-600/30 bg-emerald-500/10 text-emerald-900 dark:text-emerald-100";
+const WARNING_BADGE =
+  "border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-100";
 
 export function HandOver(
   { taskId, runId, runVersion, steps, canControl, online }: {
@@ -63,7 +78,7 @@ export function HandOver(
   const [tries, setTries] = useState(0);
   const [mode, setMode] = useState<"exact" | "fresh">("exact");
   const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<PageNotice | null>(null);
   const alive = useRef(true);
   const opener = useRef<HTMLElement | null>(null);
   const pending = useRef<{ signature: string; key: string } | null>(null);
@@ -199,19 +214,27 @@ export function HandOver(
   if (offered.length === 0 && notice === null) return null;
 
   return (
-    <UI.Stack gap="standard" data-testid="handover">
+    <div
+      data-slot="handover"
+      data-testid="handover"
+      className="flex flex-col gap-3 font-sans text-sm text-foreground"
+    >
       {offered.map((step) => {
         const isOpen = openStep === step.id;
         return (
-          <UI.Stack gap="standard" key={step.id}>
-            <UI.Inline gap="compact">
-              <UI.Text variant="muted">{labels.get(step.id)!}</UI.Text>
-              <UI.Button
+          <div className="flex flex-col gap-3" key={step.id}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground">
+                {labels.get(step.id)!}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className={BUTTON}
                 aria-expanded={isOpen}
                 data-testid="handover-open"
                 data-step-key={step.stepKey}
                 disabled={working}
-                variant="secondary"
                 onClick={(event) => {
                   if (isOpen) {
                     closeCard();
@@ -227,8 +250,8 @@ export function HandOver(
                 }}
               >
                 {t("tasks.run.handover.button")}
-              </UI.Button>
-            </UI.Inline>
+              </Button>
+            </div>
             {isOpen
               ? (
                 <Card
@@ -259,19 +282,29 @@ export function HandOver(
                 />
               )
               : null}
-          </UI.Stack>
+          </div>
         );
       })}
       {notice === null ? null : (
-        <UI.InlineNotice
+        <Notice
           data-testid="handover-notice"
-          onDismiss={() => setNotice(null)}
           tone={notice.tone}
+          action={
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="pointer-coarse:size-11"
+              aria-label="Dismiss notice"
+              onClick={() => setNotice(null)}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          }
         >
           {notice.text}
-        </UI.InlineNotice>
+        </Notice>
       )}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -347,78 +380,80 @@ function Card(
     timeStyle: "short",
   });
 
+  const retryButton = (
+    <Button
+      id="handover-retry"
+      data-testid="handover-retry"
+      size="sm"
+      className={BUTTON}
+      aria-busy={retrying || undefined}
+      disabled={retrying}
+      onClick={onRetry}
+    >
+      {retrying
+        ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+        : null}
+      {t("core.actions.retry")}
+    </Button>
+  );
+
   if (loading) {
     return (
-      <UI.Stack gap="compact" data-testid="handover-card" aria-busy="true">
-        <UI.Text variant="muted" role="status">
+      <div data-testid="handover-card" aria-busy="true" className={CARD}>
+        <p role="status" className="text-muted-foreground">
           {t("tasks.run.handover.loading")}
-        </UI.Text>
-        <UI.Skeleton shape="surface" />
-      </UI.Stack>
+        </p>
+        <Skeleton aria-hidden="true" className="h-20 w-full" />
+      </div>
     );
   }
   if (readState !== "ok" || view === null || way === null) {
     const failed = readState === "failed" || readState === "offline" ||
       view === null || way === null;
+    const keepFailed = (
+      <Button
+        data-testid="handover-keep"
+        variant="outline"
+        size="sm"
+        className={BUTTON}
+        onClick={onKeep}
+      >
+        {t("tasks.run.handover.keep")}
+      </Button>
+    );
     return (
-      <UI.Stack gap="standard" data-testid="handover-card">
-        <UI.Heading level="subsection" rank={3} id="handover-heading">
+      <div data-testid="handover-card" className={CARD}>
+        <h3 id="handover-heading" className="font-medium outline-none">
           {t("tasks.run.handover.title", { step: stepName })}
-        </UI.Heading>
+        </h3>
         {readState === "gone" || !failed
           ? (
-            <UI.Text role="status" data-testid="handover-gone">
+            <p role="status" data-testid="handover-gone">
               {t("tasks.run.handover.gone")}
-            </UI.Text>
+            </p>
           )
           : readState === "offline"
           ? <OfflineRead />
           : (
-            <UI.InlineNotice
+            <Notice
               key={tries}
               tone="warning"
               role="status"
               data-testid="handover-read-failed"
             >
               {t("tasks.run.handover.readFailed" as never)}
-            </UI.InlineNotice>
+            </Notice>
           )}
-        <UI.Inline variant={phone ? "actions" : "end"} gap="compact">
-          {phone && readState === "failed"
-            ? (
-              <UI.Button
-                id="handover-retry"
-                data-testid="handover-retry"
-                variant="primary"
-                loading={retrying}
-                onClick={onRetry}
-              >
-                {t("core.actions.retry")}
-              </UI.Button>
-            )
-            : null}
-          <UI.Button
-            data-testid="handover-keep"
-            variant="secondary"
-            onClick={onKeep}
-          >
-            {t("tasks.run.handover.keep")}
-          </UI.Button>
-          {!phone && readState === "failed"
-            ? (
-              <UI.Button
-                id="handover-retry"
-                data-testid="handover-retry"
-                variant="primary"
-                loading={retrying}
-                onClick={onRetry}
-              >
-                {t("core.actions.retry")}
-              </UI.Button>
-            )
-            : null}
-        </UI.Inline>
-      </UI.Stack>
+        <div
+          className={phone
+            ? "flex flex-col gap-2 *:w-full"
+            : "flex flex-wrap items-center justify-end gap-2"}
+        >
+          {phone && readState === "failed" ? retryButton : null}
+          {keepFailed}
+          {!phone && readState === "failed" ? retryButton : null}
+        </div>
+      </div>
     );
   }
   const blockedReason = !online
@@ -427,20 +462,24 @@ function Card(
     ? t("tasks.run.handover.capturePaused")
     : null;
   const keepButton = (
-    <UI.Button
+    <Button
       data-testid="handover-keep"
+      variant="outline"
+      size="sm"
+      className={cn(BUTTON, phone && "w-full")}
       disabled={working}
-      variant="secondary"
       onClick={onKeep}
     >
       {t("tasks.run.handover.keep")}
-    </UI.Button>
+    </Button>
   );
   const confirmButton = (
-    <UI.Button
+    <Button
       data-testid="handover-confirm"
-      loading={working}
-      variant="primary"
+      size="sm"
+      className={cn(BUTTON, phone && "w-full")}
+      aria-busy={working || undefined}
+      disabled={working}
       onClick={() => {
         if (blockedReason !== null) {
           document.getElementById("handover-blocked")?.focus();
@@ -449,81 +488,82 @@ function Card(
         onConfirm();
       }}
     >
+      {working
+        ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+        : null}
       {t("tasks.run.handover.confirm")}
-    </UI.Button>
+    </Button>
   );
   return (
-    <UI.Stack gap="standard" data-testid="handover-card">
-      <UI.Heading level="subsection" rank={3} id="handover-heading">
+    <div data-testid="handover-card" className={CARD}>
+      <h3 id="handover-heading" className="font-medium outline-none">
         {t("tasks.run.handover.title", { step: stepName })}
-      </UI.Heading>
-      <UI.Text>
+      </h3>
+      <p>
         {machine === null
           ? t("tasks.run.handover.leadNoMachine")
           : t("tasks.run.handover.lead", { machine })}
-      </UI.Text>
+      </p>
       {way.kind === "exact"
         ? (
-          <UI.Stack gap="compact" data-testid="handover-choice">
-            <UI.Text variant="strong" id="handover-choice-legend">
+          <div data-testid="handover-choice" className="flex flex-col gap-2">
+            <p id="handover-choice-legend" className="font-medium">
               {t("tasks.run.handover.choice.legend")}
-            </UI.Text>
-            <UI.Stack
-              gap="compact"
-              role="radiogroup"
+            </p>
+            <RadioGroup
               aria-labelledby="handover-choice-legend"
+              className="gap-2"
+              disabled={working}
+              value={mode}
+              onValueChange={(value) =>
+                onMode(value === "fresh" ? "fresh" : "exact")}
             >
-              <UI.PresetOption
-                name="handover-mode"
+              <ModeOption
                 value="exact"
-                checked={mode === "exact"}
-                disabled={working}
-                onChange={() => onMode("exact")}
                 title={t("tasks.run.handover.choice.exact.title")}
                 description={t("tasks.run.handover.choice.exact.body", {
                   time: when,
                 })}
               />
-              <UI.PresetOption
-                name="handover-mode"
+              <ModeOption
                 value="fresh"
-                checked={mode === "fresh"}
-                disabled={working}
-                onChange={() => onMode("fresh")}
                 title={t("tasks.run.handover.choice.fresh.title")}
                 description={t("tasks.run.handover.choice.fresh.body")}
               />
-            </UI.Stack>
+            </RadioGroup>
             {mode === "exact"
               ? (
-                <UI.Text variant="caption" data-testid="handover-exact-caption">
+                <p
+                  data-testid="handover-exact-caption"
+                  className="text-xs text-muted-foreground"
+                >
                   {t("tasks.run.handover.exact.caption")}
-                </UI.Text>
+                </p>
               )
               : null}
-          </UI.Stack>
+          </div>
         )
         : (
-          <UI.InlineNotice
-            data-testid="handover-way"
-            data-way={way.kind}
-            tone="warning"
-          >
-            <UI.Stack gap="tight">
-              <UI.Text variant="strong">
-                {t("tasks.run.handover.fresh.title")}
-              </UI.Text>
-              <UI.Text>{t("tasks.run.handover.fresh.body")}</UI.Text>
-              <UI.Text variant="muted">
-                {t("tasks.run.handover.fresh.why")}
-              </UI.Text>
-              <UI.Text data-testid="handover-reason">
-                {t(reasonKey(way.reason) as never, {
-                  count: view.unconfirmedEffects,
-                })}
-              </UI.Text>
-            </UI.Stack>
-          </UI.InlineNotice>
+          <div data-testid="handover-way" data-way={way.kind}>
+            <Notice tone="warning">
+              <span className="flex flex-col gap-1">
+                <span className="block font-medium">
+                  {t("tasks.run.handover.fresh.title")}
+                </span>
+                <span className="block">
+                  {t("tasks.run.handover.fresh.body")}
+                </span>
+                <span className="block">
+                  {t("tasks.run.handover.fresh.why")}
+                </span>
+                <span className="block" data-testid="handover-reason">
+                  {t(reasonKey(way.reason) as never, {
+                    count: view.unconfirmedEffects,
+                  })}
+                </span>
+              </span>
+            </Notice>
+          </div>
         )}
       <Given
         view={view}
@@ -533,41 +573,88 @@ function Card(
       {problem === null
         ? null
         : (
-          <UI.InlineNotice tone="warning" data-testid="handover-problem">
+          <Notice tone="warning" data-testid="handover-problem">
             {problem}
-          </UI.InlineNotice>
+          </Notice>
         )}
       {blockedReason === null ? null : (
-        <UI.InlineNotice
-          tone="warning"
+        <div
           id="handover-blocked"
           tabIndex={-1}
           role="status"
           data-testid="handover-blocked"
+          className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          {blockedReason}
-        </UI.InlineNotice>
+          <Notice tone="warning" role="none">{blockedReason}</Notice>
+        </div>
       )}
       {phone
         ? (
           <>
-            <UI.Stack gap="compact" data-testid="handover-actions">
+            <div data-testid="handover-actions" className="flex flex-col gap-2">
               {confirmButton}
               {keepButton}
-            </UI.Stack>
-            <UI.Text variant="caption">{t("tasks.run.handover.same")}</UI.Text>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t("tasks.run.handover.same")}
+            </p>
           </>
         )
         : (
-          <UI.Inline variant="between" gap="compact">
-            <UI.Text variant="caption">{t("tasks.run.handover.same")}</UI.Text>
-            <UI.Inline gap="compact">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              {t("tasks.run.handover.same")}
+            </p>
+            <div className="flex items-center gap-2">
               {keepButton}
               {confirmButton}
-            </UI.Inline>
-          </UI.Inline>
+            </div>
+          </div>
         )}
-    </UI.Stack>
+    </div>
+  );
+}
+
+function ModeOption(
+  { value, title, description }: {
+    readonly value: "exact" | "fresh";
+    readonly title: string;
+    readonly description: string;
+  },
+) {
+  const id = useId();
+  return (
+    <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border p-2.5 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-muted/50 has-disabled:cursor-default pointer-coarse:min-h-11">
+      <RadioGroupItem
+        value={value}
+        aria-labelledby={`${id}-title`}
+        aria-describedby={`${id}-description`}
+        className="mt-0.5"
+      />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span id={`${id}-title`} className="font-medium">{title}</span>
+        <span
+          id={`${id}-description`}
+          className="text-xs text-muted-foreground"
+        >
+          {description}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+function Row(
+  { title, children }: {
+    readonly title: string;
+    readonly children: ReactNode;
+  },
+) {
+  return (
+    <div className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
+      <dt className="text-xs font-medium text-muted-foreground">{title}</dt>
+      <dd className="flex flex-col gap-1">{children}</dd>
+    </div>
   );
 }
 
@@ -583,107 +670,102 @@ function Given(
     ? view.decisions
     : view.decisions.slice(0, DECISIONS_SHOWN);
   return (
-    <UI.DescriptionList data-testid="handover-given">
-      <UI.DescriptionItem
-        title={t("tasks.run.handover.next")}
-        description={
-          <UI.Stack gap="tight">
-            <UI.Text>{view.goal}</UI.Text>
-            <UI.Text>{view.nextAction}</UI.Text>
-          </UI.Stack>
-        }
-      />
+    <dl
+      data-testid="handover-given"
+      className="flex flex-col divide-y divide-border"
+    >
+      <Row title={t("tasks.run.handover.next")}>
+        <p>{view.goal}</p>
+        <p>{view.nextAction}</p>
+      </Row>
       {view.decisions.length === 0 ? null : (
-        <UI.DescriptionItem
+        <Row
           title={t("tasks.run.handover.decisions", {
             count: view.decisions.length,
           })}
-          description={
-            <UI.Stack gap="tight">
-              {decisions.map((decision, index) => (
-                <UI.Text key={index}>{decision}</UI.Text>
-              ))}
-              {view.decisions.length > DECISIONS_SHOWN && !allDecisions
-                ? (
-                  <UI.Inline>
-                    <UI.Button
-                      variant="quiet"
-                      onClick={() => setAllDecisions(true)}
-                    >
-                      {t("tasks.run.handover.showAll", {
-                        count: view.decisions.length,
-                      })}
-                    </UI.Button>
-                  </UI.Inline>
-                )
-                : null}
-            </UI.Stack>
-          }
-        />
+        >
+          {decisions.map((decision, index) => <p key={index}>{decision}</p>)}
+          {view.decisions.length > DECISIONS_SHOWN && !allDecisions
+            ? (
+              <div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={BUTTON}
+                  onClick={() => setAllDecisions(true)}
+                >
+                  {t("tasks.run.handover.showAll", {
+                    count: view.decisions.length,
+                  })}
+                </Button>
+              </div>
+            )
+            : null}
+        </Row>
       )}
       <Documents refs={view.documents} />
-      <UI.DescriptionItem
-        title={t("tasks.run.handover.code")}
-        description={view.hasPatch
+      <Row title={t("tasks.run.handover.code")}>
+        {view.hasPatch
           ? t("tasks.run.handover.codeWithPatch", { sha: view.commitShort })
           : t("tasks.run.handover.codeCommit", { sha: view.commitShort })}
-      />
+      </Row>
       {view.checks.length === 0 ? null : (
-        <UI.DescriptionItem
-          title={t("tasks.run.handover.checks", { count: view.checks.length })}
-          description={
-            <UI.Stack gap="tight">
-              {view.checks.map((check, index) => (
-                <UI.Inline gap="compact" key={index}>
-                  <UI.DataText fit variant="code">{check.command}</UI.DataText>
-                  <UI.Inline gap="compact">
-                    <UI.Badge
-                      tone={check.result === "passed"
-                        ? "success"
-                        : check.result === "failed"
-                        ? "danger"
-                        : "neutral"}
-                    >
-                      {t(`tasks.run.handover.check.${check.result}` as never)}
-                    </UI.Badge>
-                    {check.evidenceVersionId === null ? null : (
-                      <UI.Link
-                        href={`/files/versions/${check.evidenceVersionId}`}
-                        {...IN_NEW_TAB}
-                      >
-                        {t("tasks.run.handover.checkEvidence")}
-                        <OpensInNewTab />
-                      </UI.Link>
-                    )}
-                  </UI.Inline>
-                </UI.Inline>
-              ))}
-            </UI.Stack>
-          }
-        />
+        <Row
+          title={t("tasks.run.handover.checks", {
+            count: view.checks.length,
+          })}
+        >
+          {view.checks.map((check, index) => (
+            <div
+              className="flex flex-wrap items-center gap-x-2 gap-y-1"
+              key={index}
+            >
+              <code className="min-w-0 font-mono text-xs break-all">
+                {check.command}
+              </code>
+              <Badge
+                variant={check.result === "failed"
+                  ? "destructive"
+                  : check.result === "passed"
+                  ? "outline"
+                  : "secondary"}
+                className={check.result === "passed" ? PASSED_BADGE : undefined}
+              >
+                {t(`tasks.run.handover.check.${check.result}` as never)}
+              </Badge>
+              {check.evidenceVersionId === null ? null : (
+                <a
+                  href={`/files/versions/${check.evidenceVersionId}`}
+                  className={SENTENCE_LINK}
+                  {...IN_NEW_TAB}
+                >
+                  {t("tasks.run.handover.checkEvidence")}
+                  <OpensInNewTab />
+                </a>
+              )}
+            </div>
+          ))}
+        </Row>
       )}
-      <UI.DescriptionItem
-        title={t("tasks.run.handover.outside")}
-        description={view.unconfirmedEffects === 0
+      <Row title={t("tasks.run.handover.outside")}>
+        {view.unconfirmedEffects === 0
           ? t("tasks.run.handover.outsideNone")
           : (
-            <UI.Stack gap="tight">
-              <UI.Inline gap="compact">
-                <UI.Badge tone="warning">
+            <>
+              <div>
+                <Badge variant="outline" className={WARNING_BADGE}>
                   {t("tasks.run.handover.outsideUnconfirmed", {
                     count: view.unconfirmedEffects,
                   })}
-                </UI.Badge>
-              </UI.Inline>
-              {reasonIsOutside ? null : (
-                <UI.Text>
-                  {t("tasks.run.handover.outsideUnconfirmedBody")}
-                </UI.Text>
-              )}
-            </UI.Stack>
+                </Badge>
+              </div>
+              {reasonIsOutside
+                ? null
+                : <p>{t("tasks.run.handover.outsideUnconfirmedBody")}</p>}
+            </>
           )}
-      />
-    </UI.DescriptionList>
+      </Row>
+    </dl>
   );
 }
 
@@ -757,9 +839,8 @@ function Documents(
       (versionError && !noAccess(versionError));
   }).length;
   return (
-    <UI.DescriptionItem
-      title={t("tasks.run.handover.documents", { count: refs.length })}
-      description={refs.length === 0
+    <Row title={t("tasks.run.handover.documents", { count: refs.length })}>
+      {refs.length === 0
         ? t("tasks.run.handover.documentsNone")
         : offline && known.length === 0 && files.some((read) => read.isPending)
         ? <OfflineRead />
@@ -771,6 +852,6 @@ function Documents(
             unchecked={unchecked}
           />
         )}
-    />
+    </Row>
   );
 }

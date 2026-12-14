@@ -1,11 +1,15 @@
-import { useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { type ReactNode, useId, useState } from "react";
+import { LoaderCircleIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { formatDate } from "@bakery/i18n";
 import type { WorkflowDefinitionProposalResponse } from "../../api/client.ts";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { Notice } from "./Notice.tsx";
 import { ProposalManagedTarget } from "./ProposalManagedTarget.tsx";
 import {
   type ChangeDetail,
@@ -40,12 +44,53 @@ const CHANGE_MARK = {
   removed: "−",
 } as const;
 
+const TONE_CLASS = {
+  neutral: "text-muted-foreground",
+  success: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200",
+  warning: "bg-amber-500/10 text-amber-900 dark:text-amber-200",
+  information: "bg-sky-500/10 text-sky-900 dark:text-sky-200",
+} as const;
+
 const BADGE_TONE = {
   waiting: "warning",
   accepted: "success",
   rejected: "neutral",
   superseded: "neutral",
 } as const;
+
+function ProposedList(
+  { label, children }: Readonly<{ label: string; children: ReactNode }>,
+) {
+  return (
+    <ol aria-label={label} className="flex flex-col gap-2">
+      {children}
+    </ol>
+  );
+}
+
+function ProposedItem(
+  { mark, statusLabel, title, summary }: Readonly<{
+    mark: ReactNode;
+    statusLabel: string;
+    title: ReactNode;
+    summary?: string;
+  }>,
+) {
+  return (
+    <li data-state="upcoming" className="flex min-w-0 items-start gap-2.5">
+      <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-xs text-muted-foreground tabular-nums">
+        <span aria-hidden="true">{mark}</span>
+        <span className="sr-only">{statusLabel}</span>
+      </span>
+      <div className="flex min-w-0 flex-col gap-0.5 break-words">
+        <div>{title}</div>
+        {summary
+          ? <div className="text-xs text-muted-foreground">{summary}</div>
+          : null}
+      </div>
+    </li>
+  );
+}
 
 export function ProposalCard(
   {
@@ -134,251 +179,286 @@ export function ProposalCard(
       text: t("tasks.conversation.proposal.unknown"),
     }
     : null;
+  const stepButton = "self-start pointer-coarse:h-11";
   const accept = (
-    <UI.Button
+    <Button
+      size="sm"
+      className={cn("pointer-coarse:h-11", phone && "w-full")}
+      aria-busy={phase === "sending" || undefined}
       aria-describedby={disabledReason === null ? undefined : `${group}-why`}
       disabled={locked || offline}
-      loading={phase === "sending"}
       onClick={() => onDecide("accept")}
     >
+      {phase === "sending"
+        ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+        : null}
       {change
         ? t("tasks.conversation.proposal.acceptChange")
         : t("tasks.conversation.proposal.accept")}
-    </UI.Button>
+    </Button>
   );
   const reject = (
-    <UI.Button
+    <Button
+      size="sm"
       variant="outline"
+      className={cn("pointer-coarse:h-11", phone && "w-full")}
       disabled={locked || offline}
       onClick={() => onDecide("reject")}
     >
       {t("tasks.conversation.proposal.reject")}
-    </UI.Button>
+    </Button>
   );
   return (
-    <div data-proposal-id={proposal.id} data-state={state}>
-      <UI.Stack gap="standard">
-        <UI.Inline gap="compact">
-          <UI.Heading level="subsection-compact" rank={3}>
-            {change
-              ? t("tasks.conversation.proposal.titleChange", {
-                name: proposal.name,
-              })
-              : t("tasks.conversation.proposal.titleFirst", {
-                name: proposal.name,
-              })}
-          </UI.Heading>
-          <UI.Badge tone={BADGE_TONE[state]}>
-            {t(`tasks.conversation.proposal.status.${state}`)}
-          </UI.Badge>
-        </UI.Inline>
-        {state !== "superseded" && (
-          <UI.Text>
-            {changes !== null
-              ? changes.items.length === 0
-                ? t(
-                  managed
-                    ? "tasks.conversation.proposal.summaryNoChangeManaged"
-                    : "tasks.conversation.proposal.summaryNoChange",
-                )
-                : t(
-                  managed
-                    ? "tasks.conversation.proposal.summaryChangesManaged"
-                    : "tasks.conversation.proposal.summaryChanges",
-                  {
-                    count: String(changes.items.length),
-                    kept: String(changes.kept),
-                  },
-                )
-              : steps.length === 0
-              ? t("tasks.conversation.proposal.noSteps")
-              : t(
-                change
-                  ? "tasks.conversation.proposal.summaryChange"
-                  : "tasks.conversation.proposal.summaryFirst",
-                {
-                  count: String(steps.length),
-                  first: steps[0]?.title ?? "",
-                },
-              )}
-          </UI.Text>
-        )}
-        {listedChanges.length > 0 && (
-          <UI.StepList label={t("tasks.conversation.proposal.changesLabel")}>
-            {listedChanges.map((item) => (
-              <UI.StepItem
-                key={`${item.kind}-${item.id}`}
-                status="upcoming"
-                marker={CHANGE_MARK[item.kind]}
-                statusLabel={t("tasks.conversation.proposal.stepStatus")}
-                title={
-                  <UI.Inline gap="compact">
-                    {item.title}
-                    <UI.Badge tone={CHANGE_TONE[item.kind]}>
-                      {t(`tasks.conversation.proposal.change.${item.kind}`)}
-                    </UI.Badge>
-                  </UI.Inline>
-                }
-                summary={detailText(item.detail)}
-              />
-            ))}
-          </UI.StepList>
-        )}
-        {diff && !collapsed && changes.items.length > STEPS_SHOWN_FIRST &&
-          !showAllChanges && (
-          <UI.Button
-            variant="outline"
-            onClick={() => setShowAllChanges(true)}
-          >
-            {t("tasks.conversation.proposal.showAllChanges", {
-              count: String(changes.items.length),
+    <div
+      data-slot="proposal-card"
+      data-proposal-id={proposal.id}
+      data-state={state}
+      className="flex flex-col gap-3 rounded-xl border border-border/60 bg-background p-4 font-sans text-sm text-foreground"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-medium">
+          {change
+            ? t("tasks.conversation.proposal.titleChange", {
+              name: proposal.name,
+            })
+            : t("tasks.conversation.proposal.titleFirst", {
+              name: proposal.name,
             })}
-          </UI.Button>
-        )}
-        {diff && !collapsed && steps.length > 0 && (
-          <UI.Button
-            variant="outline"
-            onClick={() => setShowAll(true)}
-          >
-            {t("tasks.conversation.proposal.showWhole")}
-          </UI.Button>
-        )}
-        {listed.length > 0 && (
-          <UI.StepList label={t("tasks.conversation.proposal.stepsLabel")}>
-            {listed.map((step, index) => (
-              <UI.StepItem
-                key={`${step.id}-${index}`}
-                status="upcoming"
-                statusLabel={t("tasks.conversation.proposal.stepStatus")}
-                number={index + 1}
-                title={step.title}
-              />
-            ))}
-          </UI.StepList>
-        )}
-        {state !== "rejected" && state !== "superseded" &&
-          steps.length > STEPS_SHOWN_FIRST && !showAll && (
-          <UI.Button
-            variant="outline"
-            onClick={() => setShowAll(true)}
-          >
-            {t("tasks.conversation.proposal.showAll", {
-              count: String(steps.length),
-            })}
-          </UI.Button>
-        )}
-        {waiting && problems > 0 && (
-          <UI.InlineNotice tone="warning">
-            <UI.Stack gap="compact">
-              <UI.Text>
-                {t("tasks.conversation.proposal.needsSetup", {
-                  count: String(problems),
-                })}
-              </UI.Text>
-              <UI.Text variant="hint">
-                {t("tasks.conversation.proposal.fixInEditor")}
-              </UI.Text>
-            </UI.Stack>
-          </UI.InlineNotice>
-        )}
-        {waiting && managed && <ProposalManagedTarget proposal={proposal} />}
-        {waiting && !managed && mayDecide && (
-          <UI.Stack gap="compact">
-            <UI.Text variant="caption">
-              {t("tasks.conversation.proposal.caption")}
-            </UI.Text>
-            {phone
-              ? (
-                <UI.Stack gap="compact">
-                  {accept}
-                  {reject}
-                </UI.Stack>
+        </h3>
+        <Badge
+          variant="secondary"
+          data-tone={BADGE_TONE[state]}
+          className={TONE_CLASS[BADGE_TONE[state]]}
+        >
+          {t(`tasks.conversation.proposal.status.${state}`)}
+        </Badge>
+      </div>
+      {state !== "superseded" && (
+        <p className="text-muted-foreground">
+          {changes !== null
+            ? changes.items.length === 0
+              ? t(
+                managed
+                  ? "tasks.conversation.proposal.summaryNoChangeManaged"
+                  : "tasks.conversation.proposal.summaryNoChange",
               )
-              : (
-                <UI.Inline gap="compact">
-                  {reject}
-                  {accept}
-                </UI.Inline>
-              )}
-            {disabledReason !== null && (
-              <UI.Text id={`${group}-why`} variant="hint">
-                {disabledReason}
-              </UI.Text>
+              : t(
+                managed
+                  ? "tasks.conversation.proposal.summaryChangesManaged"
+                  : "tasks.conversation.proposal.summaryChanges",
+                {
+                  count: String(changes.items.length),
+                  kept: String(changes.kept),
+                },
+              )
+            : steps.length === 0
+            ? t("tasks.conversation.proposal.noSteps")
+            : t(
+              change
+                ? "tasks.conversation.proposal.summaryChange"
+                : "tasks.conversation.proposal.summaryFirst",
+              {
+                count: String(steps.length),
+                first: steps[0]?.title ?? "",
+              },
             )}
-          </UI.Stack>
-        )}
-        {waiting && !managed && !mayDecide && (
-          <UI.InlineNotice tone="information">
-            {t("tasks.conversation.proposal.notAllowed")}
-          </UI.InlineNotice>
-        )}
-        {state === "accepted" && (
-          <UI.Stack gap="compact">
-            <UI.Text>
-              {t("tasks.conversation.proposal.acceptedBy", {
-                name: decidedBy,
-                when: decidedWhen,
-              })}
-            </UI.Text>
-            {proposal.workflowId !== null &&
-              proposal.workflowId !== undefined &&
-              (
-                <RouterLink
-                  to="/library/workflows/$workflowId/edit"
-                  params={{ workflowId: proposal.workflowId }}
-                  {...IN_NEW_TAB}
-                >
-                  {t("tasks.conversation.proposal.openEditor")}
-                  <OpensInNewTab />
-                </RouterLink>
-              )}
-          </UI.Stack>
-        )}
-        {state === "rejected" && (
-          <UI.Stack gap="compact">
-            <UI.Text>
-              {t("tasks.conversation.proposal.rejectedBy", {
-                name: decidedBy,
-                when: decidedWhen,
-              })}
-            </UI.Text>
-            {steps.length > 0 && !showRejected && (
-              <UI.Button
-                variant="outline"
-                onClick={() => setShowRejected(true)}
-              >
-                {t("tasks.conversation.proposal.showProposed")}
-              </UI.Button>
-            )}
-          </UI.Stack>
-        )}
-        {state === "superseded" && (
-          <UI.InlineNotice tone="information">
-            {t("tasks.conversation.proposal.superseded")}
-          </UI.InlineNotice>
-        )}
-        <div aria-atomic="true" aria-live="polite" role="status">
-          {notice && (
-            <UI.InlineNotice
-              role="none"
-              tone={notice.tone}
-              action={phase === "unknown"
-                ? (
-                  <UI.Button
-                    variant="outline"
-                    onClick={onRetry}
-                    disabled={offline}
+        </p>
+      )}
+      {listedChanges.length > 0 && (
+        <ProposedList label={t("tasks.conversation.proposal.changesLabel")}>
+          {listedChanges.map((item) => (
+            <ProposedItem
+              key={`${item.kind}-${item.id}`}
+              mark={CHANGE_MARK[item.kind]}
+              statusLabel={t("tasks.conversation.proposal.stepStatus")}
+              title={
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  {item.title}
+                  <Badge
+                    variant="secondary"
+                    data-tone={CHANGE_TONE[item.kind]}
+                    className={TONE_CLASS[CHANGE_TONE[item.kind]]}
                   >
-                    {t("tasks.conversation.proposal.retry")}
-                  </UI.Button>
-                )
-                : undefined}
+                    {t(`tasks.conversation.proposal.change.${item.kind}`)}
+                  </Badge>
+                </span>
+              }
+              summary={detailText(item.detail)}
+            />
+          ))}
+        </ProposedList>
+      )}
+      {diff && !collapsed && changes.items.length > STEPS_SHOWN_FIRST &&
+        !showAllChanges && (
+        <Button
+          size="sm"
+          variant="outline"
+          className={stepButton}
+          onClick={() => setShowAllChanges(true)}
+        >
+          {t("tasks.conversation.proposal.showAllChanges", {
+            count: String(changes.items.length),
+          })}
+        </Button>
+      )}
+      {diff && !collapsed && steps.length > 0 && (
+        <Button
+          size="sm"
+          variant="outline"
+          className={stepButton}
+          onClick={() => setShowAll(true)}
+        >
+          {t("tasks.conversation.proposal.showWhole")}
+        </Button>
+      )}
+      {listed.length > 0 && (
+        <ProposedList label={t("tasks.conversation.proposal.stepsLabel")}>
+          {listed.map((step, index) => (
+            <ProposedItem
+              key={`${step.id}-${index}`}
+              statusLabel={t("tasks.conversation.proposal.stepStatus")}
+              mark={index + 1}
+              title={step.title}
+            />
+          ))}
+        </ProposedList>
+      )}
+      {state !== "rejected" && state !== "superseded" &&
+        steps.length > STEPS_SHOWN_FIRST && !showAll && (
+        <Button
+          size="sm"
+          variant="outline"
+          className={stepButton}
+          onClick={() => setShowAll(true)}
+        >
+          {t("tasks.conversation.proposal.showAll", {
+            count: String(steps.length),
+          })}
+        </Button>
+      )}
+      {waiting && problems > 0 && (
+        <Notice tone="warning">
+          <div className="flex flex-col gap-0.5">
+            <p>
+              {t("tasks.conversation.proposal.needsSetup", {
+                count: String(problems),
+              })}
+            </p>
+            <p className="text-xs opacity-80">
+              {t("tasks.conversation.proposal.fixInEditor")}
+            </p>
+          </div>
+        </Notice>
+      )}
+      {waiting && managed && <ProposalManagedTarget proposal={proposal} />}
+      {waiting && !managed && mayDecide && (
+        <div className="flex flex-col gap-2">
+          <p className="text-xs text-muted-foreground">
+            {t("tasks.conversation.proposal.caption")}
+          </p>
+          {phone
+            ? (
+              <div className="flex flex-col gap-2">
+                {accept}
+                {reject}
+              </div>
+            )
+            : (
+              <div className="flex flex-wrap items-center gap-2">
+                {reject}
+                {accept}
+              </div>
+            )}
+          {disabledReason !== null && (
+            <p
+              id={`${group}-why`}
+              className="text-xs text-muted-foreground"
             >
-              {notice.text}
-            </UI.InlineNotice>
+              {disabledReason}
+            </p>
           )}
         </div>
-      </UI.Stack>
+      )}
+      {waiting && !managed && !mayDecide && (
+        <Notice tone="information">
+          {t("tasks.conversation.proposal.notAllowed")}
+        </Notice>
+      )}
+      {state === "accepted" && (
+        <div className="flex flex-col items-start gap-1">
+          <p>
+            {t("tasks.conversation.proposal.acceptedBy", {
+              name: decidedBy,
+              when: decidedWhen,
+            })}
+          </p>
+          {proposal.workflowId !== null &&
+            proposal.workflowId !== undefined &&
+            (
+              <RouterLink
+                to="/library/workflows/$workflowId/edit"
+                params={{ workflowId: proposal.workflowId }}
+                {...IN_NEW_TAB}
+              >
+                {t("tasks.conversation.proposal.openEditor")}
+                <OpensInNewTab />
+              </RouterLink>
+            )}
+        </div>
+      )}
+      {state === "rejected" && (
+        <div className="flex flex-col items-start gap-2">
+          <p>
+            {t("tasks.conversation.proposal.rejectedBy", {
+              name: decidedBy,
+              when: decidedWhen,
+            })}
+          </p>
+          {steps.length > 0 && !showRejected && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="pointer-coarse:h-11"
+              onClick={() => setShowRejected(true)}
+            >
+              {t("tasks.conversation.proposal.showProposed")}
+            </Button>
+          )}
+        </div>
+      )}
+      {state === "superseded" && (
+        <Notice tone="information">
+          {t("tasks.conversation.proposal.superseded")}
+        </Notice>
+      )}
+      <div
+        aria-atomic="true"
+        aria-live="polite"
+        role="status"
+        className="empty:-mt-3"
+      >
+        {notice && (
+          <Notice
+            role="none"
+            tone={notice.tone}
+            action={phase === "unknown"
+              ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="pointer-coarse:h-11"
+                  onClick={onRetry}
+                  disabled={offline}
+                >
+                  {t("tasks.conversation.proposal.retry")}
+                </Button>
+              )
+              : undefined}
+          >
+            {notice.text}
+          </Notice>
+        )}
+      </div>
     </div>
   );
 }

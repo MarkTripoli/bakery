@@ -7,7 +7,15 @@ import {
   useState,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import {
+  PromptEditor,
+  type PromptChip,
+  type TaskComposerPrompt,
+} from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import type { TaskReferenceItem, TaskResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { taskReferencesQueryOptions } from "../../api/query.ts";
@@ -18,6 +26,7 @@ import {
   TASK_DESCRIPTION_LIMIT,
 } from "../../app/task-limits.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { Notice } from "./Notice.tsx";
 import {
   briefChips,
   briefText,
@@ -63,37 +72,48 @@ export function TaskBrief(props: TaskBriefProps) {
   }
   if (!editable && !task.description) return null;
   return (
-    <UI.Stack gap="compact" data-ui-region="task-brief">
-      <UI.VisuallyHidden>{t("tasks.conversation.brief")}</UI.VisuallyHidden>
+    <div
+      data-slot="task-brief-read"
+      data-ui-region="task-brief"
+      className="flex flex-col gap-2 font-sans text-sm text-foreground"
+    >
+      <span className="sr-only">{t("tasks.conversation.brief")}</span>
       {(!task.description || editable) && (
-        <UI.Inline gap="standard">
+        <div className="flex flex-wrap items-center gap-3">
           {!task.description && (
-            <UI.Text variant="muted">
+            <p className="text-muted-foreground">
               {t("tasks.conversation.brief.none")}
-            </UI.Text>
+            </p>
           )}
           {editable && (
-            <UI.Button
+            <Button
+              size="sm"
+              variant="ghost"
+              className="pointer-coarse:h-11"
               disabled={waiting}
-              variant="text"
               onClick={() => setEditing(true)}
             >
               {t("tasks.conversation.brief.edit")}
-            </UI.Button>
+            </Button>
           )}
-        </UI.Inline>
+        </div>
       )}
       {editable && read.isError && (
-        <UI.InlineNotice
+        <Notice
           action={
-            <UI.Button onClick={() => void read.refetch()} variant="text">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="pointer-coarse:h-11"
+              onClick={() => void read.refetch()}
+            >
               {t("core.actions.retry")}
-            </UI.Button>
+            </Button>
           }
           tone="warning"
         >
           {t("tasks.conversation.brief.referencesFailed")}
-        </UI.InlineNotice>
+        </Notice>
       )}
       {task.description && (references !== undefined && tagged
         ? (
@@ -104,7 +124,7 @@ export function TaskBrief(props: TaskBriefProps) {
           />
         )
         : (
-          <UI.Text>
+          <p>
             {tagged
               ? briefText(
                 task.description,
@@ -114,17 +134,17 @@ export function TaskBrief(props: TaskBriefProps) {
                   : "",
               )
               : task.description}
-          </UI.Text>
+          </p>
         ))}
-    </UI.Stack>
+    </div>
   );
 }
 
 function useBriefPrompt(
   items: readonly TaskReferenceItem[],
   readAt: number,
-  onChange: (text: string, shown: readonly UI.PromptChip[]) => void,
-): UI.TaskComposerPrompt {
+  onChange: (text: string, shown: readonly PromptChip[]) => void,
+): TaskComposerPrompt {
   const { translate: t, locale } = useI18n();
   return useMemo(() => ({
     chips: briefChips(items, readAt, locale, t),
@@ -152,7 +172,7 @@ function BriefReferences(
   const id = useId();
   const prompt = useBriefPrompt(items, readAt, noChange);
   return (
-    <UI.PromptEditor
+    <PromptEditor
       id={id}
       label={t("tasks.conversation.brief")}
       onSubmit={noSubmit}
@@ -212,7 +232,7 @@ function TaskBriefForm(
   const [opened] = useState(task);
   const tagged = references.length > 0;
   const [readAt] = useState(() => Date.now());
-  const [shown, setShown] = useState<readonly UI.PromptChip[] | null>(null);
+  const [shown, setShown] = useState<readonly PromptChip[] | null>(null);
   const [title, setTitle] = useState(task.title);
   const [brief, setBrief] = useState(
     tagged ? briefText(task.description, references, "") : task.description,
@@ -220,7 +240,7 @@ function TaskBriefForm(
   const onBriefChange = useMemo(() =>
   (
     text: string,
-    chips: readonly UI.PromptChip[],
+    chips: readonly PromptChip[],
   ) => {
     setShown(chips);
     setBrief(text);
@@ -288,121 +308,173 @@ function TaskBriefForm(
     setSaving(false);
   };
 
+  const titleErrorId = `${id}-title-error`;
+  const briefHintId = `${id}-brief-hint`;
+  const briefHintText = tagged
+    ? locked ? undefined : t("tasks.conversation.brief.fixedHint")
+    : briefHint(t, locale, locked, brief.length);
   return (
     <form
       ref={form}
+      data-slot="task-brief-form"
       data-ui-region="task-brief"
       noValidate
       onSubmit={(event) => void save(event)}
+      className="flex flex-col gap-3 font-sans text-sm text-foreground"
     >
-      <UI.Stack gap="standard">
-        {locked && (
-          <UI.InlineNotice
-            action={
-              <UI.Inline gap="compact">
-                {unsavedBrief && (
-                  <UI.Button
-                    disabled={!canMoveToMessage}
-                    onClick={() => {
-                      onClose();
-                      onMoveToMessage(
-                        tagged ? sourceBrief(stored, references) : brief,
-                      );
-                    }}
-                    variant="secondary"
-                  >
-                    {t("tasks.conversation.brief.move")}
-                  </UI.Button>
-                )}
-                <UI.Button onClick={onClose} variant="text">
-                  {t("tasks.conversation.brief.discard")}
-                </UI.Button>
-              </UI.Inline>
-            }
-            actionLayout="below"
-            role="alert"
-            tone="warning"
-          >
-            {t("tasks.conversation.brief.runStarted")}
-          </UI.InlineNotice>
-        )}
-        <UI.Field
-          error={titleMissing
-            ? t("tasks.conversation.brief.titleRequired")
-            : undefined}
-          htmlFor={`${id}-title`}
-          label={t("tasks.composer.title")}
-          required={!locked}
+      {locked && (
+        <Notice
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              {unsavedBrief && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="pointer-coarse:h-11"
+                  disabled={!canMoveToMessage}
+                  onClick={() => {
+                    onClose();
+                    onMoveToMessage(
+                      tagged ? sourceBrief(stored, references) : brief,
+                    );
+                  }}
+                >
+                  {t("tasks.conversation.brief.move")}
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="pointer-coarse:h-11"
+                onClick={onClose}
+              >
+                {t("tasks.conversation.brief.discard")}
+              </Button>
+            </div>
+          }
+          role="alert"
+          tone="warning"
         >
-          <UI.TextInput
-            autoComplete="off"
-            id={`${id}-title`}
-            invalid={titleMissing || undefined}
-            name="title"
-            onChange={(value) => setTitle(value.slice(0, TITLE_LIMIT))}
-            readOnly={locked}
-            type="text"
-            value={title}
-          />
-        </UI.Field>
+          {t("tasks.conversation.brief.runStarted")}
+        </Notice>
+      )}
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor={`${id}-title`}
+          className="text-xs font-medium text-foreground"
+        >
+          {t("tasks.composer.title")}
+          {!locked
+            ? <span aria-hidden="true" className="ml-0.5">*</span>
+            : null}
+        </label>
+        <Input
+          autoComplete="off"
+          id={`${id}-title`}
+          name="title"
+          type="text"
+          aria-describedby={titleMissing ? titleErrorId : undefined}
+          aria-invalid={titleMissing || undefined}
+          aria-required={!locked || undefined}
+          required={!locked}
+          className="focus-visible:border-input pointer-coarse:h-11"
+          onChange={(event) =>
+            setTitle(event.target.value.slice(0, TITLE_LIMIT))}
+          readOnly={locked}
+          value={title}
+        />
+        {titleMissing
+          ? (
+            <p
+              id={titleErrorId}
+              role="alert"
+              className="text-xs text-destructive"
+            >
+              {t("tasks.conversation.brief.titleRequired")}
+            </p>
+          )
+          : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        <label
+          htmlFor={`${id}-brief`}
+          className="text-xs font-medium text-foreground"
+        >
+          {t("tasks.conversation.brief.field")}
+        </label>
         {tagged
           ? (
-            <UI.Field
-              hint={locked
+            <PromptEditor
+              describedBy={briefHintText === undefined
                 ? undefined
-                : t("tasks.conversation.brief.fixedHint")}
-              htmlFor={`${id}-brief`}
+                : briefHintId}
+              id={`${id}-brief`}
               label={t("tasks.conversation.brief.field")}
-            >
-              <UI.PromptEditor
-                id={`${id}-brief`}
-                label={t("tasks.conversation.brief.field")}
-                onSubmit={noSubmit}
-                placeholder=""
-                prompt={prompt}
-                readOnly={locked}
-                surface="field"
-                value={brief}
-              />
-            </UI.Field>
+              onSubmit={noSubmit}
+              placeholder=""
+              prompt={prompt}
+              readOnly={locked}
+              surface="field"
+              value={brief}
+            />
           )
           : (
-            <UI.Field
-              hint={briefHint(t, locale, locked, brief.length)}
-              htmlFor={`${id}-brief`}
-              label={t("tasks.conversation.brief.field")}
-              variant="textarea"
-            >
-              <textarea
-                id={`${id}-brief`}
-                maxLength={TASK_DESCRIPTION_LIMIT}
-                onChange={(event) => setBrief(event.target.value)}
-                readOnly={locked}
-                rows={4}
-                value={brief}
-              />
-            </UI.Field>
+            <Textarea
+              id={`${id}-brief`}
+              aria-describedby={briefHintText === undefined
+                ? undefined
+                : briefHintId}
+              className="max-h-80 min-h-24 overflow-y-auto"
+              maxLength={TASK_DESCRIPTION_LIMIT}
+              onChange={(event) => setBrief(event.target.value)}
+              readOnly={locked}
+              rows={4}
+              value={brief}
+            />
           )}
-        {!locked && problem !== null && (
-          <UI.InlineNotice tone={problem === "changed" ? "warning" : "error"}>
-            {t(
-              problem === "changed"
-                ? "tasks.conversation.brief.changed"
-                : "tasks.conversation.brief.failed",
-            )}
-          </UI.InlineNotice>
-        )}
-        {!locked && (
-          <UI.Inline gap="compact">
-            <UI.Button disabled={!online} loading={saving} type="submit">
-              {t("tasks.conversation.brief.save")}
-            </UI.Button>
-            <UI.Button disabled={saving} onClick={onClose} variant="secondary">
-              {t("core.actions.cancel")}
-            </UI.Button>
-          </UI.Inline>
-        )}
-      </UI.Stack>
+        {briefHintText === undefined
+          ? null
+          : (
+            <p id={briefHintId} className="text-xs text-muted-foreground">
+              {briefHintText}
+            </p>
+          )}
+      </div>
+      {!locked && problem !== null && (
+        <Notice tone={problem === "changed" ? "warning" : "error"}>
+          {t(
+            problem === "changed"
+              ? "tasks.conversation.brief.changed"
+              : "tasks.conversation.brief.failed",
+          )}
+        </Notice>
+      )}
+      {!locked && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="submit"
+            size="sm"
+            className="pointer-coarse:h-11"
+            aria-busy={saving || undefined}
+            disabled={!online || saving}
+          >
+            {saving
+              ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+              : null}
+            {t("tasks.conversation.brief.save")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="pointer-coarse:h-11"
+            disabled={saving}
+            onClick={onClose}
+          >
+            {t("core.actions.cancel")}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

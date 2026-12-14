@@ -1105,6 +1105,7 @@ export function TaskConversation(
               variant={variant(message)}
               mine={message.messageType === "user" &&
                 message.authorId === principalId}
+              text={message.body}
             >
               {message.body}
             </TranscriptMessage>
@@ -1302,7 +1303,7 @@ export function TaskConversation(
                   >
                     <div
                       data-slot="run-status"
-                      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1 [&:not(:has([data-run-dock]>*)):not(:has(.ui-session-now))]:hidden"
+                      className="flex animate-in flex-wrap items-baseline gap-x-3 gap-y-1 px-1 duration-300 slide-in-from-bottom-2 motion-reduce:animate-none [&:not(:has([data-run-dock]>*)):not(:has(.ui-session-now))]:hidden"
                     >
                       <NowLineOutlet />
                       <RunDockOutlet place="status">

@@ -177,10 +177,15 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/task-requests/RequestsForYou.tsx",
   "apps/web/src/pages/task-waiting/AgentWaiting.tsx",
   "apps/web/src/pages/TaskRunSection.tsx",
+  "apps/web/src/pages/TaskRunOutput.tsx",
+  "apps/web/src/pages/TaskRunOutputStream.tsx",
+  "apps/web/src/pages/TaskRunRevision.tsx",
+  "apps/web/src/pages/TaskRunStepReview.tsx",
   "apps/web/src/pages/TaskRunControls.tsx",
   "apps/web/src/pages/TaskStartRun.tsx",
   "apps/web/src/pages/TaskRunArtifactCard.tsx",
   "apps/web/src/pages/task-attachments/AttachedFiles.tsx",
+  "apps/web/src/pages/task-handover/HandOver.tsx",
 ]);
 
 const tailwindRootSelectors = new Set([
