@@ -174,6 +174,22 @@ export async function still(
   }
 }
 
+export async function transitionsFinished(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const finiteRunning = document.getAnimations().filter((animation) =>
+      animation.playState === "running" &&
+      Number.isFinite(animation.effect?.getComputedTiming().endTime)
+    );
+    const cap = new Promise<void>((resolve) => setTimeout(resolve, 2000));
+    const finished = Promise.all(
+      finiteRunning.map((animation) =>
+        animation.finished.then(() => undefined, () => undefined)
+      ),
+    ).then(() => undefined);
+    return Promise.race([finished, cap]);
+  });
+}
+
 export async function windowStill(
   page: Page,
   name: string,

@@ -1,4 +1,4 @@
-import * as UI from "@bakery/ui";
+import { AuthLink } from "../components/auth/auth-controls.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   type InvitationSubjectSummary,
@@ -29,9 +29,9 @@ export function useInvitationSignInProps(
       : lead.invitedYou(invitation),
     emailReadOnly: true,
     footer: (
-      <UI.Link href={registerHref}>
+      <AuthLink href={registerHref}>
         {translate("auth.invitationSignIn.needAccount")}
-      </UI.Link>
+      </AuthLink>
     ),
     submitLabel: "auth.invitationSignIn.submit",
     title: "auth.invitation.signInTitle",

@@ -1,5 +1,5 @@
 {
-  "revision": "b7653adf934680613a07593d59ce944a932b1034daef70188d500512784ca76d",
+  "revision": "b022c381c03f14e0be07e88268d64be3c9a96b90d77b75e5c73a9e3b0af97020",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -26459,7 +26459,6 @@
         "apps/web/src/screens/RecoveryCodeScreen.tsx",
         "apps/web/src/screens/RegisterScreen.tsx",
         "apps/web/src/screens/SetupScreen.tsx",
-        "apps/web/src/screens/SignInScreen.tsx",
         "apps/web/src/screens/SignOutScreen.tsx",
         "apps/web/src/screens/TwoFactorChallengeScreen.tsx"
       ],

@@ -35,6 +35,8 @@ const CARD_STATES = [
   ["auth-card-sign-in-wrong-password", "login-invalid"],
   ["auth-card-sign-in-offline", "login-offline"],
   ["auth-card-sign-in-no-passkey", "login-no-passkey"],
+  ["auth-card-sign-in-working", "login-loading"],
+  ["auth-card-sign-in-expired", "expired-default"],
   ["auth-card-register", "register-default"],
   ["auth-card-register-error", "register-invalid"],
   ["auth-card-forgot-password", "forgot-default"],
