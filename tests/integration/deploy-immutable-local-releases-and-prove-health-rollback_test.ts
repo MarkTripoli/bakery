@@ -408,7 +408,7 @@ test("the driver moves real deployment rows by what a local target reports, rest
       // says the new release never took over.
       let stale: string | null = null;
       const served = async (): Promise<string> =>
-        JSON.parse(await readFile(`${root}/current.json`), "utf8").commitSha;
+        JSON.parse(await readFile(`${root}/current.json`, "utf8")).commitSha;
       // Health evidence is a real artifact version: the column is a foreign key.
       const saveEvidence = async (evidence: unknown): Promise<string> => {
         const artifactId = crypto.randomUUID();
@@ -570,7 +570,7 @@ test("delivery steps prepare, deploy and check health on real rows, and a replay
       );
       // The running app reports the release the pointer names.
       const served = async (): Promise<string> =>
-        JSON.parse(await readFile(`${root}/current.json`), "utf8").commitSha;
+        JSON.parse(await readFile(`${root}/current.json`, "utf8")).commitSha;
       const calls = { deploy: 0 };
       let loseDeployAnswer = false;
       const targets = {
