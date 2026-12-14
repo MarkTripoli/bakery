@@ -1,3 +1,4 @@
+import process from "node:process";
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import { test } from "node:test";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
@@ -45,7 +46,7 @@ import {
 
 const { databaseUrl: url, appDatabaseUrl: appUrl } = readTestDatabaseConfig();
 const { adminDatabaseUrl: adminUrl } = readTestDatabaseConfig(
-  Deno.env.toObject(),
+  process.env,
   { requireAdmin: true },
 );
 

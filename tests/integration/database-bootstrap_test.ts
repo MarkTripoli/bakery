@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
@@ -14,7 +15,7 @@ import {
 } from "../../apps/server/scripts/bootstrap-database.ts";
 
 function adminUrl(): string {
-  const value = Deno.env.get("BAKERY_ADMIN_DATABASE_URL")?.trim();
+  const value = process.env["BAKERY_ADMIN_DATABASE_URL"]?.trim();
   if (!value) throw new Error("BAKERY_ADMIN_DATABASE_URL_REQUIRED");
   return value;
 }

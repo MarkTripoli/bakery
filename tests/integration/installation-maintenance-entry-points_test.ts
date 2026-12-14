@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
@@ -285,7 +286,7 @@ test("while the installation is held nothing is collected, and the scheduled pur
     // ...but the scheduled task around it skips the round without failing, so
     // the ten-minute timer raises no alarm during a backup.
     assertEquals(
-      await runStoragePurgesTask(Deno.env.get("DATABASE_URL")!),
+      await runStoragePurgesTask(process.env["DATABASE_URL"]!),
       { completed: 0, versionsPurged: 0 },
     );
     await assertRetained(fixture);

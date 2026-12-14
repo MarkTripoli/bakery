@@ -1,3 +1,4 @@
+import process from "node:process";
 /**
  * Issue 58 integration lane: a batch and its supervisor on real Postgres.
  *
@@ -207,7 +208,7 @@ async function insertWithoutForeignKeys(
   values: Record<string, unknown>,
 ): Promise<void> {
   const superuser = openPgDatabase(
-    readTestDatabaseConfig(Deno.env.toObject(), { requireAdmin: true })
+    readTestDatabaseConfig(process.env, { requireAdmin: true })
       .adminDatabaseUrl,
   );
   const client = await superuser.connect();
