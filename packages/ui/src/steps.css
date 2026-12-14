@@ -773,6 +773,11 @@ button.ui-step-group__header:focus-visible {
   min-inline-size: 0;
   padding: var(--space-0);
 }
+@media (max-width: 743px) {
+  body:has(.ui-toast-region > .ui-toast) .ui-outline {
+    padding-block-end: calc(var(--space-16) * 2);
+  }
+}
 .ui-outline .ui-outline {
   border-inline-start: var(--border-emphasis) solid var(--border-hairline);
   margin-inline-start: var(--space-5);

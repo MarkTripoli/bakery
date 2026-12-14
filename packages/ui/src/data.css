@@ -1828,6 +1828,21 @@
     flex: none;
   }
 }
+.ui-inline--between[data-header="dismiss"] {
+  align-items: center;
+  flex-direction: row;
+  flex-wrap: nowrap;
+}
+.ui-inline--between[data-header="dismiss"] > .ui-heading {
+  flex: 1 1 0%;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-inline--between[data-header="dismiss"] > .ui-icon-button {
+  flex: none;
+}
 .ui-data-table--ruled td .ui-status-dot {
   vertical-align: top;
 }

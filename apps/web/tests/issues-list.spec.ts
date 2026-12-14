@@ -729,7 +729,11 @@ for (
         expect(refresh!.y).toBeGreaterThan(title!.y);
         expect(choose!.y).toBeGreaterThan(refresh!.y);
         expect(choose!.width).toBe(refresh!.width);
+        await row(page, 202).evaluate((element) =>
+          element.scrollIntoView({ block: "center" })
+        );
         const box = (await row(page, 202).boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
         await page.mouse.click(
           box.x + box.width - 24,
           box.y + box.height - 8,
