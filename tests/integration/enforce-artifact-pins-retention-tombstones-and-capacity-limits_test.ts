@@ -286,7 +286,7 @@ test("retention sweep reopens the write gate and clears the warning after storag
       410,
     );
     const used = await usedPercent();
-    process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT = `${used}`;
+    process.env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT = `${used - 1}`;
     process.env.BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT = `${used + 2}`;
     const warning = await (await fixture.request("/v1/artifact-storage"))
       .json();
