@@ -56,6 +56,10 @@ export function OrganizationSettingsNavigation(
         href: "/settings/organization/repository-rules",
         label: translate("shell.navigation.repositoryRules"),
       }, {
+        id: "organization-account-switching",
+        href: "/settings/organization/account-switching",
+        label: translate("shell.navigation.accountSwitching"),
+      }, {
         id: "organization-audit",
         href: "/settings/audit",
         label: translate("shell.navigation.audit"),

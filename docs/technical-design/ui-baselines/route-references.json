@@ -5201,6 +5201,13 @@
       "frames": []
     },
     {
+      "routeId": "settings-organization-account-switching",
+      "path": "/settings/organization/account-switching",
+      "status": "no-mock",
+      "rationale": "Account switching rules page (#1524): the organization's and its pipelines' rules as plain sentences, with the dialog that adds or edits one. Built from shadcn/ui parts to the UX design comment on #1524. No Paper frame draws it and none is bound as a scored baseline, so no golden exists and none is invented.",
+      "frames": []
+    },
+    {
       "routeId": "settings-organization-repository-rule-editor",
       "path": "/settings/organization/repository-rules/$ruleKey",
       "status": "no-mock",

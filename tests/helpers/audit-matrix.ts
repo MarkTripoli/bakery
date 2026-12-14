@@ -274,6 +274,29 @@ function alertChannelBody() {
   };
 }
 
+async function withDeveloperRole(
+  f: InstallationFixture,
+  role: string,
+  request: () => Promise<Response>,
+): Promise<Response> {
+  const membership = "organization_id = $1 and principal_id = $2";
+  const prior = await f.pgDatabase.query<{ role: string }>(
+    `select role from bakery.organization_memberships where ${membership}`,
+    [f.organizationId, f.developerId],
+  );
+  const setRole = (next: string) =>
+    f.pgDatabase.query(
+      `update bakery.organization_memberships set role = $3 where ${membership}`,
+      [f.organizationId, f.developerId, next],
+    );
+  await setRole(role);
+  try {
+    return await request();
+  } finally {
+    await setRole(prior.rows[0].role);
+  }
+}
+
 export async function runAuditMatrix(
   f: InstallationFixture,
   matrixActions: readonly string[] = AUDIT_MATRIX_ACTIONS,
@@ -2203,6 +2226,16 @@ export async function runAuditMatrix(
           body: { rules: [] },
         }),
       success: async () => {
+        const readRules = () =>
+          developerCall("GET", "/v1/account-switching-rules");
+        const developerRead = await withDeveloperRole(
+          f,
+          "developer",
+          readRules,
+        );
+        assertEquals(developerRead.status, 200, await developerRead.text());
+        const guestRead = await withDeveloperRole(f, "guest", readRules);
+        assertEquals(guestRead.status, 404, await guestRead.text());
         const current = await json(
           await adminCall("GET", "/v1/account-switching-rules"),
         );

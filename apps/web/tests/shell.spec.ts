@@ -136,6 +136,8 @@ async function expectSelectedParent(page: Page, path: string) {
       ? "/settings/organization/default-agents"
       : path.startsWith("/settings/organization/repository-rules")
       ? "/settings/organization/repository-rules"
+      : path.startsWith("/settings/organization/account-switching")
+      ? "/settings/organization/account-switching"
       : path.startsWith("/settings/organization/integrations")
       ? "/settings/organization/integrations"
       : path.startsWith("/settings/organization/sso")
