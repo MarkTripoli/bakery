@@ -1,5 +1,6 @@
 import { codexHarnessAvailable } from "../helpers/codex-harness.ts";
 import { test } from "node:test";
+import { commandOutput } from "../helpers/command-output.ts";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { createCodexHarnessExecutor } from "../../apps/worker/src/codex-harness.ts";
@@ -36,14 +37,7 @@ async function gitBytes(
   cwd: string,
   args: string[],
 ): Promise<Uint8Array> {
-  const command = new Deno.Command("git", {
-    args,
-    cwd,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
-  });
-  const output = await command.output();
+  const output = await commandOutput("git", { args, cwd });
   assertEquals(output.code, 0);
   return output.stdout;
 }

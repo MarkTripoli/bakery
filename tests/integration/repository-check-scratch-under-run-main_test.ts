@@ -1,5 +1,20 @@
 import { test } from "node:test";
+import {
+  chmod,
+  copyFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import process from "node:process";
+import { commandOutput } from "../helpers/command-output.ts";
+import { spawnChild } from "../../scripts/ci/run-command.ts";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { assertEquals } from "../helpers/assert.ts";
+import { isNotFound } from "../helpers/fs-errors.ts";
 
 const root = new URL("../../", import.meta.url);
 
@@ -7,9 +22,9 @@ async function removedWithin(path: string, milliseconds: number) {
   const deadline = Date.now() + milliseconds;
   do {
     try {
-      await Deno.lstat(path);
+      await lstat(path);
     } catch (error) {
-      if (error instanceof Deno.errors.NotFound) return true;
+      if (isNotFound(error)) return true;
       throw error;
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -18,25 +33,21 @@ async function removedWithin(path: string, milliseconds: number) {
 }
 
 async function runMain(layout: string, temporary: string) {
-  return await new Deno.Command("bash", {
+  return await commandOutput("bash", {
     args: ["scripts/run-main.sh"],
     cwd: `${layout}/apps/server`,
     clearEnv: true,
     env: {
-      PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
-      HOME: Deno.env.get("HOME") ?? "/nonexistent",
+      PATH: process.env.PATH ?? "/usr/bin:/bin",
+      HOME: process.env.HOME ?? "/nonexistent",
       TMPDIR: temporary,
-      ...(Deno.env.get("DENO_DIR")
-        ? { DENO_DIR: Deno.env.get("DENO_DIR")! }
-        : {}),
+      ...(process.env.DENO_DIR ? { DENO_DIR: process.env.DENO_DIR } : {}),
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
 }
 
 async function deadPid(): Promise<number> {
-  const child = new Deno.Command("true").spawn();
+  const child = spawnChild("true", []);
   await child.status;
   return child.pid;
 }
@@ -48,12 +59,12 @@ async function copyServerExec(layout: string) {
       "packages/config/src/process.ts",
     ]
   ) {
-    await Deno.mkdir(`${layout}/${path.slice(0, path.lastIndexOf("/"))}`, {
+    await mkdir(`${layout}/${path.slice(0, path.lastIndexOf("/"))}`, {
       recursive: true,
     });
-    await Deno.copyFile(new URL(path, root), `${layout}/${path}`);
+    await copyFile(new URL(path, root), `${layout}/${path}`);
   }
-  await Deno.writeTextFile(
+  await writeFile(
     `${layout}/package.json`,
     JSON.stringify({
       name: "@bakery/config",
@@ -73,41 +84,41 @@ async function copyExecBoundary(layout: string) {
       "infra/server-exec/repository-ancestors.mjs",
     ]
   ) {
-    await Deno.mkdir(`${layout}/${path.slice(0, path.lastIndexOf("/"))}`, {
+    await mkdir(`${layout}/${path.slice(0, path.lastIndexOf("/"))}`, {
       recursive: true,
     });
-    await Deno.copyFile(new URL(path, root), `${layout}/${path}`);
-    await Deno.chmod(`${layout}/${path}`, 0o755);
+    await copyFile(new URL(path, root), `${layout}/${path}`);
+    await chmod(`${layout}/${path}`, 0o755);
   }
 }
 
 test("run-main.sh removes a check folder left by a server that was killed with its watcher, and keeps one whose server still runs", async () => {
-  const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
-  const temporary = await Deno.makeTempDir({ prefix: "brm-" });
+  const layout = await mkdtemp(join(tmpdir(), "bakery-run-main-"));
+  const temporary = await mkdtemp(join(tmpdir(), "brm-"));
   try {
-    await Deno.mkdir(`${layout}/apps/server/scripts`, { recursive: true });
-    await Deno.mkdir(`${layout}/apps/server/src`, { recursive: true });
-    await Deno.copyFile(
+    await mkdir(`${layout}/apps/server/scripts`, { recursive: true });
+    await mkdir(`${layout}/apps/server/src`, { recursive: true });
+    await copyFile(
       new URL("apps/server/scripts/run-main.sh", root),
       `${layout}/apps/server/scripts/run-main.sh`,
     );
     await copyExecBoundary(layout);
-    await Deno.writeTextFile(
+    await writeFile(
       `${layout}/apps/server/src/main.ts`,
       'import process from "node:process";\nconsole.log(process.env.TMPDIR);\n',
     );
-    const base = `${temporary}/bakery-repository-checks-${Deno.uid()}`;
-    await Deno.mkdir(base, { mode: 0o700 });
+    const base = `${temporary}/bakery-repository-checks-${process.getuid!()}`;
+    await mkdir(base, { mode: 0o700 });
     const killed = `${base}/run-${await deadPid()}.leftover`;
-    const live = `${base}/run-${Deno.pid}.running`;
-    await Deno.mkdir(`${killed}/bakery-repository-check-x`, {
+    const live = `${base}/run-${process.pid}.running`;
+    await mkdir(`${killed}/bakery-repository-check-x`, {
       recursive: true,
     });
-    await Deno.writeTextFile(
+    await writeFile(
       `${killed}/bakery-repository-check-x/config`,
       "probe",
     );
-    await Deno.mkdir(live);
+    await mkdir(live);
     const output = await runMain(layout, temporary);
     const parent = new TextDecoder().decode(output.stdout).trim();
     assertEquals(
@@ -116,26 +127,26 @@ test("run-main.sh removes a check folder left by a server that was killed with i
       new TextDecoder().decode(output.stderr),
     );
     assertEquals(await removedWithin(killed, 0), true);
-    assertEquals((await Deno.lstat(live)).isDirectory, true);
+    assertEquals((await lstat(live)).isDirectory(), true);
     assertEquals(await removedWithin(parent, 10_000), true);
   } finally {
-    await Deno.remove(layout, { recursive: true });
-    await Deno.remove(temporary, { recursive: true });
+    await rm(layout, { recursive: true, force: true });
+    await rm(temporary, { recursive: true, force: true });
   }
 });
 
 test("the server started by run-main.sh gets a private, unique repository check folder each run and it is removed when the server stops", async () => {
-  const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
+  const layout = await mkdtemp(join(tmpdir(), "bakery-run-main-"));
   try {
-    await Deno.mkdir(`${layout}/apps/server/scripts`, { recursive: true });
-    await Deno.mkdir(`${layout}/apps/server/src`, { recursive: true });
-    await Deno.copyFile(
+    await mkdir(`${layout}/apps/server/scripts`, { recursive: true });
+    await mkdir(`${layout}/apps/server/src`, { recursive: true });
+    await copyFile(
       new URL("apps/server/scripts/run-main.sh", root),
       `${layout}/apps/server/scripts/run-main.sh`,
     );
     await copyExecBoundary(layout);
     await copyServerExec(layout);
-    await Deno.writeTextFile(
+    await writeFile(
       `${layout}/apps/server/src/main.ts`,
       `import { lstat, realpath, rm, writeFile } from "node:fs/promises";
 import process from "node:process";
@@ -151,78 +162,63 @@ console.log(process.env.TMPDIR);
 console.log(first !== second && mode === 0o700 ? "private and unique" : "shared or open");
 `,
     );
-    const output = await new Deno.Command("bash", {
+    const output = await commandOutput("bash", {
       args: ["scripts/run-main.sh"],
       cwd: `${layout}/apps/server`,
       clearEnv: true,
       env: {
-        PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
-        HOME: Deno.env.get("HOME") ?? "/nonexistent",
-        ...(Deno.env.get("DENO_DIR")
-          ? { DENO_DIR: Deno.env.get("DENO_DIR")! }
-          : {}),
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        HOME: process.env.HOME ?? "/nonexistent",
+        ...(process.env.DENO_DIR ? { DENO_DIR: process.env.DENO_DIR } : {}),
       },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+    });
     const [parent, verdict] = new TextDecoder().decode(output.stdout).trim()
       .split("\n");
     const said = verdict + new TextDecoder().decode(output.stderr).trim();
     assertEquals([output.code, said], [0, "private and unique"]);
     assertEquals(await removedWithin(parent, 10_000), true);
   } finally {
-    await Deno.remove(layout, { recursive: true });
+    await rm(layout, { recursive: true, force: true });
   }
 });
 
 test("the check folder is removed when every process of the server's group is told to stop, as systemctl stop does", async () => {
-  const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
-  const temporary = await Deno.makeTempDir({ prefix: "brm-" });
+  const layout = await mkdtemp(join(tmpdir(), "bakery-run-main-"));
+  const temporary = await mkdtemp(join(tmpdir(), "brm-"));
   try {
-    await Deno.mkdir(`${layout}/apps/server/scripts`, { recursive: true });
-    await Deno.mkdir(`${layout}/apps/server/src`, { recursive: true });
-    await Deno.copyFile(
+    await mkdir(`${layout}/apps/server/scripts`, { recursive: true });
+    await mkdir(`${layout}/apps/server/src`, { recursive: true });
+    await copyFile(
       new URL("apps/server/scripts/run-main.sh", root),
       `${layout}/apps/server/scripts/run-main.sh`,
     );
     await copyExecBoundary(layout);
-    await Deno.writeTextFile(
+    await writeFile(
       `${layout}/apps/server/src/main.ts`,
       'import process from "node:process";\nconsole.log(process.env.TMPDIR);\nawait new Promise(() => setInterval(() => {}, 1000));\n',
     );
-    const server = new Deno.Command("setsid", {
-      args: ["bash", "scripts/run-main.sh"],
+    const server = spawnChild("setsid", ["bash", "scripts/run-main.sh"], {
       cwd: `${layout}/apps/server`,
-      clearEnv: true,
       env: {
-        PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
-        HOME: Deno.env.get("HOME") ?? "/nonexistent",
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        HOME: process.env.HOME ?? "/nonexistent",
         TMPDIR: temporary,
-        ...(Deno.env.get("DENO_DIR")
-          ? { DENO_DIR: Deno.env.get("DENO_DIR")! }
-          : {}),
+        ...(process.env.DENO_DIR ? { DENO_DIR: process.env.DENO_DIR } : {}),
       },
-      stdout: "piped",
-      stderr: "null",
-    }).spawn();
-    const reader = server.stdout.getReader();
+      stderr: "ignore",
+    });
     let printed = "";
-    while (!printed.includes("\n")) {
-      const next = await reader.read();
-      if (next.done) break;
-      printed += new TextDecoder().decode(next.value);
+    for await (const chunk of server.stdout ?? []) {
+      printed += String(chunk);
+      if (printed.includes("\n")) break;
     }
-    reader.releaseLock();
     const parent = printed.trim();
-    assertEquals((await Deno.lstat(parent)).isDirectory, true);
-    await new Deno.Command("kill", {
-      args: ["-TERM", "--", `-${server.pid}`],
-    }).output();
+    assertEquals((await lstat(parent)).isDirectory(), true);
+    await commandOutput("kill", { args: ["-TERM", "--", `-${server.pid}`] });
     await server.status;
-    await server.stdout.cancel();
     assertEquals(await removedWithin(parent, 10_000), true);
   } finally {
-    await Deno.remove(layout, { recursive: true });
-    await Deno.remove(temporary, { recursive: true });
+    await rm(layout, { recursive: true, force: true });
+    await rm(temporary, { recursive: true, force: true });
   }
 });

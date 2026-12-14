@@ -1,4 +1,8 @@
 import { test } from "node:test";
+import { commandOutput } from "../helpers/command-output.ts";
+import { serveFetch } from "../helpers/fetch-server.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
+import process from "node:process";
 import {
   assert,
   assertEquals,
@@ -114,18 +118,14 @@ function signed(
 
 type Handler = (request: Request) => Response | Promise<Response>;
 
-function serve(handler: Handler) {
+async function serve(handler: Handler) {
   const requests: string[] = [];
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: () => undefined,
-  }, (request) => {
+  const server = await serveFetch({}, (request) => {
     requests.push(`${request.method} ${new URL(request.url).pathname}`);
     return handler(request);
   });
   return {
-    origin: `http://127.0.0.1:${(server.addr as Deno.NetAddr).port}`,
+    origin: `http://127.0.0.1:${server.port}`,
     requests,
     close: () => server.shutdown(),
   };
@@ -229,21 +229,15 @@ async function cli(
     protocol: 3,
     stateFormat: 2,
   };
-  const child = new Deno.Command(Deno.execPath(), {
-    args: ["run", "--allow-all", ENTRY, ...args, "--root", root],
+  const output = await commandOutput(process.execPath, {
+    args: [...nodeScriptArgs(), ENTRY, ...args, "--root", root],
     env: {
       HOME: join(root, ".."),
       BAKERY_TEST_RELEASE_CONFIG: JSON.stringify(config),
       ...options.env,
     },
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const writer = child.stdin.getWriter();
-  await writer.write(new TextEncoder().encode(`${options.answer ?? "y"}\n`));
-  await writer.close();
-  const output = await child.output();
+    input: `${options.answer ?? "y"}\n`,
+  });
   return {
     code: output.code,
     text: new TextDecoder().decode(output.stdout) +
@@ -269,8 +263,8 @@ const setup = (
 
 test("a fresh host installs the signed release over HTTP, runs it, and pairs, with the code only in its protected file", async () => {
   const root = await tempRoot();
-  const releases = releaseOrigin();
-  const server = bakery();
+  const releases = await releaseOrigin();
+  const server = await bakery();
   try {
     const file = await codeFile(root);
     const result = await cli(root, releases.origin, setup(server.origin, file));
@@ -310,8 +304,8 @@ test(
   "AC1: an interrupted download, a bad signature, an unsupported target or a refused permission leaves the prior working install intact",
   async () => {
     const root = await tempRoot();
-    const good = releaseOrigin();
-    const server = bakery();
+    const good = await releaseOrigin();
+    const server = await bakery();
     try {
       const file = await codeFile(root);
       assertEquals(
@@ -357,7 +351,7 @@ test(
         }, "no build for this operating system"],
       ];
       for (const [label, over, fragment] of broken) {
-        const origin = releaseOrigin(over);
+        const origin = await releaseOrigin(over);
         try {
           const result = await cli(
             root,
@@ -406,13 +400,13 @@ test(
 
 test("AC2: a rerun, a second setup or a second organization in the same root creates no host and moves no ownership", async () => {
   const root = await tempRoot();
-  const releases = releaseOrigin();
-  const server = bakery();
-  const otherOrganization = bakery({
+  const releases = await releaseOrigin();
+  const server = await bakery();
+  const otherOrganization = await bakery({
     ...PREVIEW,
     organizationName: "Other Corp",
   });
-  const otherSetup = bakery({
+  const otherSetup = await bakery({
     ...PREVIEW,
     enrollmentId: "00000000-0000-4000-8000-0000000000e2",
   });
@@ -458,12 +452,10 @@ const BIN =
     .pathname;
 
 async function bin(root: string, args: string[]) {
-  const result = await new Deno.Command(Deno.execPath(), {
-    args: ["run", "--allow-all", BIN, ...args],
+  const result = await commandOutput(process.execPath, {
+    args: [...nodeScriptArgs(), BIN, ...args],
     env: { HOME: join(root, "..") },
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   return {
     code: result.code,
     out: new TextDecoder().decode(result.stdout),
@@ -473,8 +465,8 @@ async function bin(root: string, args: string[]) {
 
 test("the shipped command line runs status, doctor, drain and plan with the real probes, and setup refuses a release that is not an exact version", async () => {
   const root = await tempRoot();
-  const releases = releaseOrigin();
-  const server = bakery();
+  const releases = await releaseOrigin();
+  const server = await bakery();
   try {
     const file = await codeFile(root);
     assertEquals(

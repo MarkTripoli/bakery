@@ -1,4 +1,16 @@
 import { test } from "node:test";
+import {
+  type ChildExit,
+  type SpawnedChild,
+  spawnChild,
+  streamText,
+} from "../../scripts/ci/run-command.ts";
+import { commandOutput } from "../helpers/command-output.ts";
+import { reserveProcessLoopbackPort } from "../fixtures/loopback-port-allocation.ts";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import process from "node:process";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   canonicalJson,
@@ -43,11 +55,11 @@ type ImportFacts = {
 };
 
 type RunningServer = {
-  child: Deno.ChildProcess;
+  child: SpawnedChild;
   origin: string;
   stdout: Promise<string>;
   stderr: Promise<string>;
-  exit: Promise<Deno.CommandStatus>;
+  exit: Promise<ChildExit>;
   stopped: boolean;
 };
 
@@ -56,12 +68,7 @@ async function run(
   args: readonly string[],
   cwd?: string,
 ): Promise<string> {
-  const output = await new Deno.Command(program, {
-    args: [...args],
-    cwd,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const output = await commandOutput(program, { args, cwd });
   if (!output.success) {
     throw new Error(
       `${program} failed: ${new TextDecoder().decode(output.stderr)}`,
@@ -305,17 +312,6 @@ async function importOverHttp(
   );
 }
 
-function freeLoopbackPort(): number {
-  const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-  try {
-    const address = listener.addr;
-    if (address.transport !== "tcp") throw new Error("TCP_PORT_REQUIRED");
-    return address.port;
-  } finally {
-    listener.close();
-  }
-}
-
 async function waitForServer(
   origin: string,
   timeoutMs = 20_000,
@@ -338,14 +334,14 @@ async function waitForServer(
 async function launchServer(
   databaseUrl: string,
   trustedRepositoriesJson: string,
-  path = Deno.env.get("PATH") ?? "/usr/bin:/bin",
+  path = process.env.PATH ?? "/usr/bin:/bin",
 ): Promise<RunningServer> {
-  const port = freeLoopbackPort();
+  const port = reserveProcessLoopbackPort();
   const origin = `http://127.0.0.1:${port}`;
-  const child = new Deno.Command("bash", {
-    args: [SERVER_SCRIPT],
+  const child = spawnChild("bash", [SERVER_SCRIPT], {
     cwd: "apps/server",
     env: {
+      ...process.env as Record<string, string>,
       PATH: path,
       BAKERY_ENV: "test",
       BAKERY_APP_DATABASE_URL: databaseUrl,
@@ -356,14 +352,12 @@ async function launchServer(
       BETTER_AUTH_SECRET: authTestSecret,
       BETTER_AUTH_TRUSTED_ORIGINS: origin,
     },
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
+  });
   const running: RunningServer = {
     child,
     origin,
-    stdout: new Response(child.stdout).text(),
-    stderr: new Response(child.stderr).text(),
+    stdout: streamText(child.stdout),
+    stderr: streamText(child.stderr),
     exit: child.status,
     stopped: false,
   };
@@ -378,11 +372,7 @@ async function launchServer(
 
 async function stopServer(server: RunningServer): Promise<string> {
   if (server.stopped) return "";
-  try {
-    server.child.kill("SIGTERM");
-  } catch {
-    // The process may already have exited.
-  }
+  server.child.kill("SIGTERM");
   const shutdownTimeout = Promise.withResolvers<false>();
   const shutdownTimer = setTimeout(() => shutdownTimeout.resolve(false), 3_000);
   const exited = await Promise.race([
@@ -391,11 +381,7 @@ async function stopServer(server: RunningServer): Promise<string> {
   ]);
   clearTimeout(shutdownTimer);
   if (!exited) {
-    try {
-      server.child.kill("SIGKILL");
-    } catch {
-      // The process may already have exited.
-    }
+    server.child.kill("SIGKILL");
   }
   await server.exit;
   server.stopped = true;
@@ -415,7 +401,7 @@ test("run-main launches a real authenticated import and fails closed without map
     artifactId: crypto.randomUUID(),
   };
   const gitFixture = await createBareGitFixture();
-  const spoofedGitDir = await Deno.makeTempDir({ prefix: "issue44-git-path-" });
+  const spoofedGitDir = await mkdtemp(join(tmpdir(), "issue44-git-path-"));
   const databaseUrl = readTestDatabaseConfig().appDatabaseUrl;
   const fixture = await openAuthFixture();
   let server: RunningServer | undefined;
@@ -423,8 +409,8 @@ test("run-main launches a real authenticated import and fails closed without map
     const cookie = await seedImportGraph(fixture.pgDatabase, ids);
     const trustedRepositoriesJson = await trustedMapping(ids, gitFixture);
     const spoofedGit = `${spoofedGitDir}/git`;
-    await Deno.writeTextFile(spoofedGit, "#!/bin/sh\nexit 79\n");
-    await Deno.chmod(spoofedGit, 0o755);
+    await writeFile(spoofedGit, "#!/bin/sh\nexit 79\n");
+    await chmod(spoofedGit, 0o755);
     const pinnedGitVersion = await run("/usr/bin/git", ["--version"]);
     console.info(`ISSUE44_PINNED_GIT /usr/bin/git ${pinnedGitVersion}`);
     const body = { path: "src/readme.txt", commitSha: gitFixture.commitSha };
@@ -432,7 +418,7 @@ test("run-main launches a real authenticated import and fails closed without map
     server = await launchServer(
       databaseUrl,
       trustedRepositoriesJson,
-      `${spoofedGitDir}:${Deno.env.get("PATH") ?? "/usr/bin:/bin"}`,
+      `${spoofedGitDir}:${process.env.PATH ?? "/usr/bin:/bin"}`,
     );
     const imported = await importOverHttp(
       server.origin,
@@ -501,6 +487,6 @@ test("run-main launches a real authenticated import and fails closed without map
     );
     await fixture.close();
     await run("rm", ["-rf", gitFixture.root]);
-    await Deno.remove(spoofedGitDir, { recursive: true });
+    await rm(spoofedGitDir, { recursive: true, force: true });
   }
 });

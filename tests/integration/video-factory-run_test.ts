@@ -1,4 +1,10 @@
 import { test } from "node:test";
+import { spawn } from "node:child_process";
+import process from "node:process";
+import { createInterface } from "node:readline";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { mkdtemp, rm } from "node:fs/promises";
 import {
   assert,
   assertEquals,
@@ -76,28 +82,28 @@ const SCENE_TITLES = [
 type Line = Record<string, unknown>;
 
 function mediaStandIn(env: Record<string, string> = {}) {
-  const child = new Deno.Command(MEDIA_SERVER, {
-    env,
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "null",
-  }).spawn();
-  const writer = child.stdin.getWriter();
-  const lines = child.stdout.pipeThrough(new TextDecoderStream()).getReader();
-  let buffered = "";
+  const child = spawn(MEDIA_SERVER, [], {
+    env: { ...process.env, ...env },
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  const exited = new Promise<void>((resolve) =>
+    child.once("close", () => resolve())
+  );
+  const lines = createInterface({ input: child.stdout })[
+    Symbol.asyncIterator
+  ]();
   const readLine = async (): Promise<string> => {
-    for (;;) {
-      const end = buffered.indexOf("\n");
-      if (end >= 0) {
-        const line = buffered.slice(0, end);
-        buffered = buffered.slice(end + 1);
-        return line;
-      }
-      const next = await lines.read();
-      if (next.done) throw new Error("media stand-in closed");
-      buffered += next.value;
-    }
+    const next = await lines.next();
+    if (next.done) throw new Error("media stand-in closed");
+    return next.value;
   };
+  const writeLine = (line: string) =>
+    new Promise<void>((resolve, reject) =>
+      child.stdin.write(
+        `${line}\n`,
+        (error) => error ? reject(error) : resolve(),
+      )
+    );
   const calls: { name: string; arguments: Line }[] = [];
   let queue: Promise<unknown> = Promise.resolve();
   const transport: McpTransport = (request) => {
@@ -106,7 +112,7 @@ function mediaStandIn(env: Record<string, string> = {}) {
       params?: Line;
     };
     const exchange = queue.then(async () => {
-      await writer.write(new TextEncoder().encode(request.body + "\n"));
+      await writeLine(request.body);
       if (message.id === undefined) {
         return {
           kind: "response" as const,
@@ -149,9 +155,9 @@ function mediaStandIn(env: Record<string, string> = {}) {
     calls,
     lastCut,
     async close() {
-      await writer.close().catch(() => undefined);
-      await lines.cancel().catch(() => undefined);
-      await child.status;
+      child.stdin.end();
+      await lines.return?.();
+      await exited;
     },
   };
 }
@@ -1310,8 +1316,8 @@ async function requireShortVideos(fixture: WorkerFixture) {
 }
 
 async function probeTick(fixture: WorkerFixture, durationMs: number) {
-  const dir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
+  const dir = await mkdtemp(join(tmpdir(), "bakery-video-"));
+  const spoolDir = await mkdtemp(join(tmpdir(), "bakery-video-"));
   const frame = JSON.stringify({
     result: {
       status: "described",
@@ -1347,8 +1353,8 @@ async function probeTick(fixture: WorkerFixture, durationMs: number) {
     );
   } finally {
     forgetSandboxPreflight();
-    await Deno.remove(dir, { recursive: true });
-    await Deno.remove(spoolDir, { recursive: true });
+    await rm(dir, { recursive: true, force: true });
+    await rm(spoolDir, { recursive: true, force: true });
   }
 }
 

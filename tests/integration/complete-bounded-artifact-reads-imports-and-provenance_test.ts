@@ -1,4 +1,11 @@
 import { test } from "node:test";
+import type { Buffer } from "node:buffer";
+import { connect, type Socket } from "node:net";
+import { commandOutput } from "../helpers/command-output.ts";
+import { serveFetch } from "../helpers/fetch-server.ts";
+import { isNotFound } from "../helpers/fs-errors.ts";
+import { mkdir, writeFile, rm } from "node:fs/promises";
+import process from "node:process";
 import {
   assert,
   assertEquals,
@@ -55,12 +62,7 @@ async function subprocess(
   args: readonly string[],
   cwd?: string,
 ): Promise<string> {
-  const output = await new Deno.Command(program, {
-    args: [...args],
-    cwd,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const output = await commandOutput(program, { args, cwd });
   if (!output.success) {
     throw new Error(
       `${program} failed: ${new TextDecoder().decode(output.stderr)}`,
@@ -79,12 +81,7 @@ async function gitBytes(
   args: readonly string[],
   cwd?: string,
 ): Promise<Uint8Array> {
-  const output = await new Deno.Command("git", {
-    args: [...args],
-    cwd,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const output = await commandOutput("git", { args, cwd });
   if (!output.success) {
     throw new Error(
       `git failed: ${new TextDecoder().decode(output.stderr)}`,
@@ -128,15 +125,15 @@ async function writeLooseGitObject(
   const objectDirectory = `${bareRepositoryPath}/objects/${
     objectId.slice(0, 2)
   }`;
-  await Deno.mkdir(objectDirectory, { recursive: true });
+  await mkdir(objectDirectory, { recursive: true });
   const objectPath = `${objectDirectory}/${objectId.slice(2)}`;
   // Git can create existing loose objects read-only; replace, not truncate.
   try {
-    await Deno.remove(objectPath);
+    await rm(objectPath);
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if (!isNotFound(error)) throw error;
   }
-  await Deno.writeFile(objectPath, new Uint8Array(compressed));
+  await writeFile(objectPath, new Uint8Array(compressed));
 }
 
 async function assertNoAcceptedImportState(
@@ -213,7 +210,7 @@ async function createVerifiedBareRepository(
     ],
   );
   if (options.svgFile) {
-    await Deno.writeTextFile(`${work}/src/asset.svg`, contentText);
+    await writeFile(`${work}/src/asset.svg`, contentText);
   }
   await subprocess("ln", ["-s", "readme.txt", `${work}/src/link`]);
   await subprocess("truncate", ["-s", "10485761", oversizedPath]);
@@ -222,7 +219,7 @@ async function createVerifiedBareRepository(
     for (let index = 0; index < 512; index += 1) {
       const name = `root-sibling-${index.toString().padStart(3, "0")}.txt`;
       rootEntries.push(name);
-      await Deno.writeTextFile(`${work}/${name}`, "sibling\n");
+      await writeFile(`${work}/${name}`, "sibling\n");
     }
   }
   if (rootEntries.length > 0) {
@@ -938,14 +935,34 @@ type SocketResponse = {
   body: Uint8Array;
 };
 
+type SocketConnection = {
+  readonly socket: Socket;
+  readonly received: Promise<Uint8Array>;
+};
+
 async function writeSocketBytes(
-  connection: Deno.Conn,
+  connection: SocketConnection,
   bytes: Uint8Array,
 ): Promise<void> {
-  let offset = 0;
-  while (offset < bytes.byteLength) {
-    offset += await connection.write(bytes.subarray(offset));
-  }
+  await new Promise<void>((resolve, reject) =>
+    connection.socket.write(bytes, (error) => error ? reject(error) : resolve())
+  );
+}
+
+function openSocket(port: number): Promise<SocketConnection> {
+  return new Promise((resolve, reject) => {
+    const chunks: Uint8Array[] = [];
+    const socket = connect({ host: "127.0.0.1", port });
+    const received = new Promise<Uint8Array>((settle) =>
+      socket.once("close", () => settle(concatenateBytes(chunks)))
+    );
+    socket.on("data", (chunk: Buffer) => chunks.push(new Uint8Array(chunk)));
+    socket.once("connect", () => {
+      socket.on("error", () => undefined);
+      resolve({ socket, received });
+    });
+    socket.once("error", reject);
+  });
 }
 
 function decodeChunkedBody(body: Uint8Array): Uint8Array {
@@ -976,16 +993,9 @@ function decodeChunkedBody(body: Uint8Array): Uint8Array {
 }
 
 async function readSocketResponse(
-  connection: Deno.Conn,
+  connection: SocketConnection,
 ): Promise<SocketResponse> {
-  const chunks: Uint8Array[] = [];
-  const buffer = new Uint8Array(64 * 1024);
-  while (true) {
-    const count = await connection.read(buffer);
-    if (count === null) break;
-    chunks.push(buffer.slice(0, count));
-  }
-  const raw = concatenateBytes(chunks);
+  const raw = await connection.received;
   const headerBoundary = new TextEncoder().encode("\r\n\r\n");
   const headerEnd = indexOfBytes(raw, headerBoundary);
   if (headerEnd < 0) throw new Error("SOCKET_RESPONSE_HEADERS_MISSING");
@@ -1022,7 +1032,7 @@ async function sendChunkedSocketRequest(
   headers: Readonly<Record<string, string>>,
   body: Uint8Array,
 ): Promise<SocketResponse> {
-  const connection = await Deno.connect({ hostname: "127.0.0.1", port });
+  const connection = await openSocket(port);
   try {
     const encoder = new TextEncoder();
     const requestHeaders = [
@@ -1051,25 +1061,16 @@ async function sendChunkedSocketRequest(
     }
     return await readSocketResponse(connection);
   } finally {
-    connection.close();
+    connection.socket.destroy();
   }
 }
 
 async function serveAppOnSocket(
   fixture: Pick<WorkerFixture, "app">,
 ): Promise<{ port: number; close(): Promise<void> }> {
-  let resolvePort: (port: number) => void = () => {};
-  const listening = new Promise<number>((resolve) => resolvePort = resolve);
-  const server = Deno.serve(
-    {
-      hostname: "127.0.0.1",
-      port: 0,
-      onListen: ({ port }) => resolvePort(port),
-    },
-    (request) => fixture.app.fetch(request),
-  );
+  const server = await serveFetch({}, (request) => fixture.app.fetch(request));
   return {
-    port: await listening,
+    port: server.port,
     close: () => server.shutdown(),
   };
 }
@@ -1115,7 +1116,7 @@ async function withImportScenario(
     artifactId: crypto.randomUUID(),
   };
   const gitFixture = await createVerifiedBareRepository(contentText, options);
-  const previousConfig = Deno.env.get(TRUSTED_REPOSITORIES_ENV);
+  const previousConfig = process.env[TRUSTED_REPOSITORIES_ENV];
   try {
     await options.prepareRepository?.(gitFixture);
     const trustedRepositoriesJson = await trustedConfig(
@@ -1127,7 +1128,7 @@ async function withImportScenario(
         : gitFixture.bareRepositoryPath,
       gitFixture.commitSha,
     );
-    Deno.env.set(TRUSTED_REPOSITORIES_ENV, trustedRepositoriesJson);
+    process.env[TRUSTED_REPOSITORIES_ENV] = trustedRepositoriesJson;
     const fixture = await openAuthFixture();
     try {
       const cookie = await seedAuthenticatedImportGraph(fixture, ids);
@@ -1156,9 +1157,9 @@ async function withImportScenario(
     }
   } finally {
     if (previousConfig === undefined) {
-      Deno.env.delete(TRUSTED_REPOSITORIES_ENV);
+      delete process.env[TRUSTED_REPOSITORIES_ENV];
     } else {
-      Deno.env.set(TRUSTED_REPOSITORIES_ENV, previousConfig);
+      process.env[TRUSTED_REPOSITORIES_ENV] = previousConfig;
     }
     await subprocess("rm", ["-rf", gitFixture.root]);
   }
@@ -1678,7 +1679,7 @@ test("artifact import rejects untrusted Git proof before persistence", async () 
       name: "shallow",
       options: {
         prepareRepository: async ({ bareRepositoryPath, commitSha }) => {
-          await Deno.writeTextFile(
+          await writeFile(
             `${bareRepositoryPath}/shallow`,
             `${commitSha}\n`,
           );
@@ -2097,7 +2098,7 @@ test("human import and worker publication commit real scoped facts", async () =>
       ]),
     ) > 16 * 1024,
   );
-  const previousConfig = Deno.env.get(TRUSTED_REPOSITORIES_ENV);
+  const previousConfig = process.env[TRUSTED_REPOSITORIES_ENV];
   const trustedRepositoriesJson = await trustedConfig(
     ids.organizationId,
     ids.applicationId,
@@ -2109,7 +2110,7 @@ test("human import and worker publication commit real scoped facts", async () =>
     entries: Array<{ mappingDigest: string }>;
   };
   try {
-    Deno.env.set(TRUSTED_REPOSITORIES_ENV, trustedRepositoriesJson);
+    process.env[TRUSTED_REPOSITORIES_ENV] = trustedRepositoriesJson;
     const fixture = await openAuthFixture();
     try {
       await publishWorkerArtifact(fixture);
@@ -2764,7 +2765,7 @@ test("human import and worker publication commit real scoped facts", async () =>
         factsAfterCompetingImport,
       );
       await subprocess("rm", ["-rf", gitFixture.bareRepositoryPath]);
-      Deno.env.set(TRUSTED_REPOSITORIES_ENV, "not-json");
+      process.env[TRUSTED_REPOSITORIES_ENV] = "not-json";
       const noSourceReplay = await fixture.app.fetch(
         importRequest(cookie, ids.organizationId, ids.artifactId, key, body),
       );
@@ -2800,9 +2801,9 @@ test("human import and worker publication commit real scoped facts", async () =>
     }
   } finally {
     if (previousConfig === undefined) {
-      Deno.env.delete(TRUSTED_REPOSITORIES_ENV);
+      delete process.env[TRUSTED_REPOSITORIES_ENV];
     } else {
-      Deno.env.set(TRUSTED_REPOSITORIES_ENV, previousConfig);
+      process.env[TRUSTED_REPOSITORIES_ENV] = previousConfig;
     }
     await subprocess("rm", ["-rf", gitFixture.root]);
   }

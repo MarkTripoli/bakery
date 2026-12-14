@@ -1,5 +1,6 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import { test } from "node:test";
+import process from "node:process";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createApp } from "../../apps/server/src/app.ts";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
@@ -626,7 +627,7 @@ test("admit tasks and keep fixed-workflow run snapshots immutable", async () => 
         organization_id, task_id, depends_on_task_id, condition, version
       ) values (${organizationId}, ${taskIds.blocked}, ${taskIds.prerequisite},
         'completed', 1)`;
-    const compositionSecret = Deno.env.get("BETTER_AUTH_SECRET") ??
+    const compositionSecret = process.env.BETTER_AUTH_SECRET ??
       "issue-36-production-composition-test-secret-value-32-bytes";
     const compositionConfig = readRuntimeConfig({
       BAKERY_ENV: "test",
