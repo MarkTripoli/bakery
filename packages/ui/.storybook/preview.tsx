@@ -6,7 +6,6 @@ import "./preview.css";
 
 const decorator: Decorator = (Story, context) => {
   const ownsTopLevelLandmark = context.title === "Bakery/Templates/AppShell" ||
-    context.title === "Bakery/Templates/AuthEntry" ||
     context.title === "Bakery/Templates/ArtboardShell" ||
     context.title === "Bakery/Templates/RunOutputView" ||
     context.title === "Bakery/Templates/WorkerEnrollmentInstructions" ||

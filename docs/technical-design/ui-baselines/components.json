@@ -1,5 +1,5 @@
 {
-  "revision": "50695071bcea691c7e386ed3649d8e6798facf3a9765b8afc86511f1243dffd1",
+  "revision": "d7f3bbf0bd4dd06a9cf9be454cf93942f1d80f6701c82d84896f32349ece568c",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -12650,175 +12650,6 @@
       }
     },
     {
-      "id": "template.authEntry",
-      "name": "AuthEntry",
-      "description": "Places the brand logo, tagline, optional supplemental context, and a status slot beside auth forms.",
-      "level": "template",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Templates/AuthEntry",
-      "usage": {
-        "whenToUse": "Structure every unauthenticated entry screen: sign-in, sign-up, invitation, and 2FA challenge.",
-        "whenNotToUse": "Do not use for authenticated application routes; use AppShell instead.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy",
-          "ui.intentional-overflow"
-        ],
-        "alternatives": [
-          {
-            "when": "The route is authenticated",
-            "use": "template.appShell"
-          }
-        ],
-        "replacesElements": [],
-        "allowedLevels": [
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "paper": [
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "V-0",
-          "frameId": "HJD-0",
-          "name": "001 · Sign in · Default · Desktop · Light",
-          "variant": "desktop light"
-        },
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "V-0",
-          "frameId": "JZ9-0",
-          "name": "010 · Accept an invitation · Default · Desktop · Light",
-          "variant": "desktop light"
-        }
-      ],
-      "a11y": {
-        "accessibleName": "none",
-        "keyboard": [],
-        "targetSize": "min 44px (coarse pointer)",
-        "notes": "Brand pane is a labelled aside; the form pane is the main landmark."
-      },
-      "tokens": [
-        "--border-default",
-        "--border-none",
-        "--color-border",
-        "--color-canvas",
-        "--color-fg",
-        "--color-fg-muted",
-        "--color-surface",
-        "--radius-surface",
-        "--size-logo-auth-desktop-block",
-        "--size-logo-auth-desktop-inline",
-        "--size-logo-auth-phone-block",
-        "--size-logo-auth-phone-inline",
-        "--size-logo-auth-tablet-block",
-        "--size-logo-auth-tablet-inline",
-        "--space-0",
-        "--space-10",
-        "--space-16",
-        "--space-2",
-        "--space-2-5",
-        "--space-3",
-        "--space-4",
-        "--space-5",
-        "--space-6",
-        "--space-8",
-        "--target-coarse",
-        "--tracking-heading-page",
-        "--type-auth-body",
-        "--type-auth-hint",
-        "--type-auth-label",
-        "--type-brand-small",
-        "--type-field",
-        "--type-heading-auth",
-        "--type-heading-hero",
-        "--type-heading-hero-compact",
-        "--type-heading-page",
-        "--type-hint"
-      ],
-      "variants": [
-        "brand",
-        "context"
-      ],
-      "states": [
-        "default"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the documented AuthEntry variants and observable states across required contexts.",
-          "variants": [
-            "brand",
-            "context"
-          ],
-          "states": [
-            "default"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.auth"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:template.authEntry.contract.paper-auth-entry-light-fine",
-            "runtime:template.authEntry.contract.pseudo-locale"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow",
-            "runtime:template.authEntry.contract.phone-light-coarse"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:template.authEntry.contract.paper-auth-entry-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:template.authEntry.contract.paper-auth-entry-light-fine"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets",
-            "runtime:template.authEntry.contract.phone-light-coarse"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "paper-auth-entry-light-fine",
-          "phone-light-coarse"
-        ]
-      }
-    },
-    {
       "id": "template.settingsContent",
       "name": "SettingsContent",
       "description": "Lays a settings page's content in Paper's measured column inside the shell's main gutter.",
@@ -12827,19 +12658,14 @@
       "storyTitle": "Bakery/Templates/SettingsContent",
       "usage": {
         "whenToUse": "Structure an authenticated settings page's column (Paper auth.css:10 .settings-content).",
-        "whenNotToUse": "Use AuthEntry for unauthenticated entry screens, and never nest one settings column in another.",
+        "whenNotToUse": "Never nest one settings column in another.",
         "ruleIds": [
           "ui.semantic-import",
           "ui.layout-containment",
           "ui.accessible-control",
           "ui.translated-copy"
         ],
-        "alternatives": [
-          {
-            "when": "The screen is an unauthenticated entry screen",
-            "use": "template.authEntry"
-          }
-        ],
+        "alternatives": [],
         "replacesElements": [],
         "allowedLevels": [
           "template",
@@ -26446,38 +26272,6 @@
         {
           "pageId": "E-0",
           "frameId": "E8-0"
-        }
-      ]
-    },
-    {
-      "id": "auth-entry",
-      "description": "Unauthenticated entry screen: AuthEntry frames the page, AuthHeading titles it and a Button submits or continues; derived from the auth screens in apps/web/src/screens that render AuthEntry.",
-      "appliesTo": [
-        "apps/web/src/screens/ReauthScreen.tsx"
-      ],
-      "requires": [
-        {
-          "anyOf": [
-            "ui.authHeading"
-          ]
-        },
-        {
-          "anyOf": [
-            "ui.button"
-          ]
-        }
-      ],
-      "forbids": [
-        "template.appShell"
-      ],
-      "paper": [
-        {
-          "pageId": "V-0",
-          "frameId": "HJD-0"
-        },
-        {
-          "pageId": "V-0",
-          "frameId": "JZ9-0"
         }
       ]
     },

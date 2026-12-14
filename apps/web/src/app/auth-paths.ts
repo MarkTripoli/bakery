@@ -45,14 +45,6 @@ export const REAUTH_PATH: string = "/account/reauthenticate";
 /** Where "back to personal settings" lands when a page is forbidden. */
 export const PERSONAL_SETTINGS_PATH: string = "/settings/profile";
 
-/**
- * Fixture-only specimens that render inside `AuthEntry` rather than the
- * normal shell chrome, fanning out from `/__fixtures__/auth/$state`.
- * `security`/`two-factor` (settings) and `sessions` are protected screens
- * whose specimens live inside the normal shell instead, exactly like
- * `/__fixtures__/settings/*`; `organizations` is protected but renders
- * through `AuthEntry` like the entry screens (see `isAuthEntryPath`).
- */
 const AUTH_ENTRY_FIXTURE_PREFIXES = [
   "setup-",
   "login-",
@@ -70,14 +62,6 @@ const AUTH_ENTRY_FIXTURE_PREFIXES = [
   "consent-",
 ] as const;
 
-/**
- * True for every route a signed-out visitor may load directly: the public
- * auth screens above, any `/invitations/:id` deep link (an invitation is
- * readable before sign-in, register, or acceptance), and their
- * `AuthEntry`-rendering fixture specimens. Shared by `AppLayout` (skips the
- * app shell chrome for these) and `postSignInDestination` (lets a stored
- * deep link into one of these routes win over the organization chooser).
- */
 export function isPublicAuthPath(pathname: string): boolean {
   const publicAuthPaths = [
     SETUP_PATH,
@@ -139,13 +123,6 @@ export function isSettingsPath(pathname: string): boolean {
   return SETTINGS_FIXTURE_PREFIXES.some((prefix) => state.startsWith(prefix));
 }
 
-/**
- * `isPublicAuthPath` plus `/organizations` — the one *protected* screen that
- * also renders through `AuthEntry` instead of the normal shell chrome (a
- * signed-in principal with no usable organization still needs the
- * `AuthEntry` presentation, same as every other entry screen). `AppLayout`
- * uses this instead of `isPublicAuthPath` to decide when to skip its shell.
- */
 export function isAuthEntryPath(pathname: string): boolean {
   return isPublicAuthPath(pathname) || pathname === ORGANIZATIONS_PATH ||
     pathname === REAUTH_PATH || pathname === OAUTH_CONSENT_PATH;

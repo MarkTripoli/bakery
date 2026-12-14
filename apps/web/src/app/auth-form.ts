@@ -33,14 +33,6 @@ export function looksLikeEmail(value: string): boolean {
   return EMAIL_SHAPE.test(value);
 }
 
-/**
- * Focuses the first invalid field, in the caller's declared (DOM) order,
- * after a validation or provider failure has set field-level errors. A
- * screen with no per-field errors (a form-level failure, e.g.
- * `INVALID_CREDENTIALS`) simply passes an all-`false` list and this is a
- * no-op — the status region already carries the failure via `AuthEntry
- * status`/`AlertBanner`.
- */
 export function focusFirstInvalidField(
   fields: readonly { readonly id: string; readonly invalid: boolean }[],
 ): void {

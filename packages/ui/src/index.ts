@@ -248,7 +248,6 @@ export * from "./organisms/SessionPane.tsx";
 export * from "./organisms/TaskComposerForm.tsx";
 export * from "./organisms/TaskList.tsx";
 export * from "./organisms/RunTimeline.tsx";
-export * from "./templates/AuthEntry.tsx";
 export * from "./templates/FormWithSummary.tsx";
 export * from "./templates/SettingsContent.tsx";
 export * from "./templates/SettingsSection.tsx";

@@ -347,7 +347,7 @@ the heading and button), not wrapper pages that only delegate to it.
 
 A module is "applied" when it matches an `appliesTo` glob (`*` stays in a path
 segment, `**` crosses; globs with no file are fine) or, for a catalog id such as
-`template.authEntry`, renders that component. "Renders" means a JSX tag that
+`page.workQueue`, renders that component. "Renders" means a JSX tag that
 resolves, through the public `@bakery/ui` exports, to the component the id
 names; other uses (passing a component as a value) are not seen.
 `usage.allowedLevels` is not enforced separately: every entry already allows

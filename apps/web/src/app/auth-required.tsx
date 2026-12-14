@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import type { ReactNode } from "react";
 import type {
   ErrorComponentProps,
   ParsedLocation,
@@ -9,7 +8,9 @@ import * as UI from "@bakery/ui";
 import { authProblemCode, RouteAuthProblem } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { RouteError } from "../shell/AppLayout.tsx";
-import { ForbiddenStatus } from "../shell/status-pages.tsx";
+import { ForbiddenStatus, useWorkPath } from "../shell/status-pages.tsx";
+import { AuthButton } from "../components/auth/auth-controls.tsx";
+import { AuthError, AuthFrame } from "../components/auth/auth-frame.tsx";
 import type { SessionController } from "./session.ts";
 import { rememberCurrentReturnTo, rememberDestination } from "./auth-return.ts";
 import {
@@ -20,7 +21,6 @@ import {
 } from "./auth-paths.ts";
 import { handleForbidden } from "./organization-selection.ts";
 import { useQueryScopeController } from "./query-scope-context.tsx";
-import { useAuthEntryProps } from "../screens/auth-brand.tsx";
 
 export { AUTH_RETURN_TO_KEY, rememberCurrentReturnTo } from "./auth-return.ts";
 export {
@@ -143,27 +143,66 @@ export function ProtectedRouteError({ error, reset }: ErrorComponentProps) {
     }
   }, [code, navigate, pathname, queryScope]);
 
-  const notice = code === "AUTH_FORBIDDEN"
-    ? <ForbiddenStatus />
+  const refusal: SessionRefusal | null = code === "AUTH_FORBIDDEN"
+    ? "forbidden"
     : code === "AUTH_REQUIRED" || code === "AUTH_INVALID" ||
         code === "AUTH_EXPIRED"
-    ? <AuthRequiredNotice />
+    ? "signedOut"
     : code === "AUTH_FACTOR_REQUIRED"
-    ? <FactorRequiredNotice />
+    ? "factorRequired"
     : null;
-  if (notice === null) return <RouteError error={error} reset={reset} />;
-  // Entry-shell routes render outside AppShell (no <main> of their own), so
-  // the notice takes the brand shell the route itself would have used.
-  return isAuthEntryPath(pathname)
-    ? <EntryShellNotice>{notice}</EntryShellNotice>
-    : notice;
+  if (refusal === null) return <RouteError error={error} reset={reset} />;
+  if (isAuthEntryPath(pathname)) return <EntryRefusal refusal={refusal} />;
+  return refusal === "forbidden"
+    ? <ForbiddenStatus />
+    : refusal === "signedOut"
+    ? <AuthRequiredNotice />
+    : <FactorRequiredNotice />;
 }
 
-function EntryShellNotice({ children }: { readonly children: ReactNode }) {
-  const entry = useAuthEntryProps();
+type SessionRefusal = "forbidden" | "signedOut" | "factorRequired";
+
+const ENTRY_REFUSAL = {
+  forbidden: {
+    testId: "forbidden-state",
+    title: "shell.states.statusForbiddenTitle",
+    description: "shell.states.statusForbiddenDescription",
+  },
+  signedOut: {
+    testId: "auth-required",
+    title: "problems.AUTH_REQUIRED.title",
+    description: "problems.AUTH_REQUIRED.description",
+  },
+  factorRequired: {
+    testId: "auth-factor-required",
+    title: "problems.AUTH_FACTOR_REQUIRED.title",
+    description: "problems.AUTH_FACTOR_REQUIRED.description",
+  },
+} as const;
+
+function EntryRefusal({ refusal }: { readonly refusal: SessionRefusal }) {
+  const { translate } = useI18n();
+  const navigate = useNavigate();
+  const workPath = useWorkPath();
+  const copy = ENTRY_REFUSAL[refusal];
   return (
-    <UI.AuthEntry {...entry}>
-      {children}
-    </UI.AuthEntry>
+    <AuthFrame>
+      <AuthError
+        action={refusal === "forbidden"
+          ? (
+            <AuthButton
+              onClick={() => void navigate({ to: workPath })}
+              type="button"
+            >
+              {translate("shell.states.statusGoToWork")}
+            </AuthButton>
+          )
+          : undefined}
+        data-testid={copy.testId}
+        description={translate(copy.description)}
+        headingLevel={1}
+        title={translate(copy.title)}
+      />
+    </AuthFrame>
   );
 }
