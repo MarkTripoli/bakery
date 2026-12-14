@@ -89,6 +89,15 @@ const SHADCN_REPLACEMENTS = new Map([
   ["input", ["Input", "input"]],
   ["textarea", ["Textarea", "textarea"]],
 ]);
+
+export function shadcnComponentFor(element, { root = ROOT } = {}) {
+  const replacement = SHADCN_REPLACEMENTS.get(element);
+  if (!replacement) return null;
+  const [component, module] = replacement;
+  if (!resolveRelative(join(root, SHADCN_LIBRARY_PATH, module))) return null;
+  return { component, module: `@/components/ui/${module}` };
+}
+
 const REMOVAL_LEDGER_PATH = `${BASELINE_DIRECTORY}/coverage-removals.json`;
 const REMOVAL_KINDS = [
   "catalog-id",
@@ -2260,14 +2269,6 @@ function analysisOf(root) {
  * `NotAnalyzedModuleError` for a directory, non-source file or file outside
  * the analyzed packages, so "no diagnostics" never means "not looked at".
  */
-export function shadcnComponentFor(element, { root = ROOT } = {}) {
-  const replacement = SHADCN_REPLACEMENTS.get(element);
-  if (!replacement) return null;
-  const [component, module] = replacement;
-  if (!resolveRelative(join(root, SHADCN_LIBRARY_PATH, module))) return null;
-  return { component, module: `@/components/ui/${module}` };
-}
-
 export function describeFile(path, { root = ROOT } = {}) {
   const relativePath = relativeInside(root, path);
   const { diagnostics, appliedCompositions, files } = analysisOf(root);

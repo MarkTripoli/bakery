@@ -360,6 +360,7 @@ function usePageTitle(pathname: string): string | undefined {
     isSettingsSectionPath(pathname) || pathname === "/__fixtures__/settings" ||
     pathname.startsWith("/__fixtures__/settings/")
   ) return translate("shell.states.settingsTitle");
+  if (pathname === "/__fixtures__/components") return "Components";
   return undefined;
 }
 
