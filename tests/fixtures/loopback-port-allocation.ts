@@ -1,3 +1,6 @@
+import { bindAndReleaseSync } from "../../scripts/node-test/bind-loopback-sync.mjs";
+import { NotCapable } from "../../scripts/node-test/lane-guards.mjs";
+
 const DEFAULT_CANDIDATE_LIMIT = 32;
 const DEFAULT_BIND_ATTEMPTS = 5;
 const DEFAULT_COLLISION_ATTEMPTS = 3;
@@ -34,18 +37,11 @@ function randomBandPort(): number {
   return LOOPBACK_PORT_BAND_START + Math.floor(Math.random() * span);
 }
 
-/**
- * Binds a candidate to prove it is free, then releases it.
- *
- * Injectable so a unit test can exercise the probe without a socket: the unit
- * lane grants no `--allow-net`, and a real bind there fails with
- * `PermissionDenied` rather than a conflict.
- */
+/** Binds a candidate to prove it is free, then releases it. */
 export type LoopbackBind = (port: number) => void;
 
 export function bindLoopbackCandidate(port: number): void {
-  const listener = Deno.listen({ hostname: "127.0.0.1", port });
-  listener.close();
+  bindAndReleaseSync("127.0.0.1", port);
 }
 
 /**
@@ -70,10 +66,7 @@ export function probeLoopbackPort(
       bind(candidate);
       return candidate;
     } catch (error) {
-      // A denied permission is not a held port. Swallowing it would report
-      // BAND_EXHAUSTED and hide the real cause, so it rethrows here.
-      if (error instanceof Deno.errors.PermissionDenied) throw error;
-      // Otherwise the port is held; draw another candidate.
+      if (error instanceof NotCapable) throw error;
     }
   }
   throw new Error("LOOPBACK_PORT_BAND_EXHAUSTED");

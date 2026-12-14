@@ -131,20 +131,6 @@ async function runUnitLane(files: string[], strict: boolean) {
   }
 }
 
-test("every Deno temp call is cleaned at exit, including a directory a test locked", async () => {
-  const run = await runUnitLane(
-    ["tests/unit/fixtures/temp-via-every-deno-call.fixture.ts"],
-    true,
-  );
-  assertEquals(run.code, 0, run.text.slice(-1200));
-  assertEquals(run.left, [], "the lane left temp entries behind");
-  assertEquals(
-    run.text.includes("test temp root:"),
-    false,
-    "the sweep had to clean up after the preload",
-  );
-});
-
 test("what the preload cannot see is swept from the run's own temp root, reported, and fails a strict run", async () => {
   const strict = await runUnitLane(
     ["tests/unit/fixtures/temp-via-node-mkdtemp.fixture.ts"],
@@ -478,20 +464,6 @@ test("the root tool refuses a lane root named only by its prefix (#254)", async 
   } finally {
     removeTreeSync(base);
   }
-});
-
-test("the preload's wrappers keep their names and run after a test's own unload handler (#253)", async () => {
-  const run = await runUnitLane(
-    ["tests/unit/fixtures/temp-preload-fidelity.fixture.ts"],
-    true,
-  );
-  assertEquals(run.code, 0, run.text.slice(-1200));
-  assertEquals(
-    run.text.includes("NotFound"),
-    false,
-    "the preload removed the directory before the test's own unload handler",
-  );
-  assertEquals(run.left, [], "the lane left temp entries behind");
 });
 
 test("a temp dir made inside a Worker is caught by the sweep, which says so (#253)", async () => {

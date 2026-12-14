@@ -15,6 +15,7 @@ import {
   reserveUniqueLoopbackPort,
   retryOnPortCollision,
 } from "../fixtures/loopback-port-allocation.ts";
+import { NotCapable } from "../../scripts/node-test/lane-guards.mjs";
 import { readFile } from "node:fs/promises";
 
 // Tests that do not look at the announcement keep it off the unit output.
@@ -434,8 +435,9 @@ test("a held port in the band is skipped rather than returned", () => {
     () => candidates.shift()!,
     4,
     (port) => {
-      // The first candidate is held; the second binds.
-      if (port === held) throw new Deno.errors.AddrInUse("held");
+      if (port === held) {
+        throw Object.assign(new Error("held"), { code: "EADDRINUSE" });
+      }
     },
   );
   assert(selected !== held, `returned the held port ${held}`);
@@ -443,19 +445,16 @@ test("a held port in the band is skipped rather than returned", () => {
 });
 
 test("a denied network permission is not mistaken for a held port", () => {
-  // The unit lane has no `--allow-net`. If the probe swallowed the permission
-  // error as a conflict it would report BAND_EXHAUSTED and hide the cause, so
-  // it must surface the denial instead.
   assertThrows(
     () =>
       probeLoopbackPort(
         () => 25_100,
         4,
         () => {
-          throw new Deno.errors.PermissionDenied("no net");
+          throw new NotCapable("no net");
         },
       ),
-    Deno.errors.PermissionDenied,
+    NotCapable,
   );
 });
 
