@@ -111,7 +111,7 @@ export function startProcessJob(
  */
 export const PROBE_PROGRAM = [
   "extra=$(tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d ' ' | grep -v '^lo$' | wc -l | tr -d ' ')",
-  `opts=$(awk '$2=="/" {o=$4} END {print o}' /proc/mounts)`,
+  'opts=; while read -r _ mount _ options _; do [ "$mount" = / ] && opts=$options; done < /proc/mounts',
   'case ",$opts," in *,ro,*) ro=true;; *) ro=false;; esac',
   'echo "{\\"extra\\":$extra,\\"readOnlyRoot\\":$ro}"',
 ].join("\n");
