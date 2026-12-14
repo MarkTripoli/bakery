@@ -4465,6 +4465,22 @@ test(
   },
 );
 
+test("a message is copied whole from the action under it", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  const message = page.locator('[data-variant="agent"]').filter({
+    hasText: "I reviewed the repository profile.",
+  });
+  await message.hover();
+  await message.getByRole("button", { name: "Copy message" }).click();
+  await expect(message.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(
+      "I reviewed the repository profile. The plan adds a readiness check.",
+    );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
 test(
   "recording: a step opens and the tool panel slides in",
   async ({ browser }, testInfo) => {
@@ -4496,6 +4512,14 @@ test(
     ).first();
     await step.scrollIntoViewIfNeeded();
     await page.waitForTimeout(1000);
+    if (!phone) {
+      await page.locator('[data-variant="agent"]').first().hover();
+      await page.waitForTimeout(400);
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.screenshot({
+        path: `${process.env.BAKERY_STILLS_DIR}/message-copy-desktop-light.png`,
+      });
+    }
     await shootWindow(page, "step-card-closed", device);
     await step.click();
     await expect(step).toHaveAttribute("aria-expanded", "true");

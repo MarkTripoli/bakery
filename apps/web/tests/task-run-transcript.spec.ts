@@ -480,6 +480,13 @@ test(
     const above = title.y + title.height <= date.y;
     expect(beside || above).toBe(true);
     expect(title.x + title.width).toBeLessThanOrEqual(390);
+    await expect(item.locator("strong")).toHaveText(
+      "Retention window purge rule migration builder for every tenant · 2",
+    );
+    const cut = await item.locator("strong, .ui-tclc__summary").evaluateAll((
+      parts,
+    ) => parts.filter((part) => part.scrollWidth > part.clientWidth).length);
+    expect(cut).toBe(0);
     await still(page, "run-transcript-long-name-phone");
   },
 );

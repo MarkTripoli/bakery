@@ -1080,7 +1080,12 @@ const css = `
 .ui-tclc[data-tone="muted"] .ui-tclc__name { color: var(--ui-tclc-text); font-weight: 400; }
 .ui-tclc[data-wrap] .ui-tclc__head { flex-wrap: wrap; row-gap: 2px; padding-block: 10px; }
 .ui-tclc[data-wrap] .ui-tclc__main { flex-wrap: wrap; row-gap: 2px; }
-.ui-tclc[data-wrap] .ui-tclc__name { max-width: 100%; }
+.ui-tclc[data-wrap] .ui-tclc__name {
+  max-width: 100%;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .ui-tclc[data-wrap] .ui-tclc__summary {
   flex: 0 1 auto;
   overflow: visible;

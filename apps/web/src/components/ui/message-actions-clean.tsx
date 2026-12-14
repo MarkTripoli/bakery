@@ -748,6 +748,13 @@ const css = `
 
 .ui-mac[data-align="end"] .ui-mac__bar { justify-content: flex-end; }
 .ui-mac[data-flush] .ui-mac__bar { margin-inline: -6px; }
+@media (hover: hover) {
+  [data-ui-message] .ui-mac[data-quiet] .ui-mac__bar { opacity: 0; }
+  [data-ui-message]:hover .ui-mac[data-quiet] .ui-mac__bar,
+  [data-ui-message] .ui-mac[data-quiet]:focus-within .ui-mac__bar,
+  [data-ui-message] .ui-mac[data-quiet][data-active] .ui-mac__bar,
+  [data-ui-message] .ui-mac[data-quiet][data-hot] .ui-mac__bar { opacity: 1; }
+}
 .ui-mac__item { position: relative; display: inline-flex; flex: none; }
 .ui-mac__btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: calc(var(--aui-radius-sm, 5px) + 1px); color: var(--ui-mac-icon); transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
 .ui-mac__btn:hover { background: var(--ui-mac-wash); color: var(--ui-mac-ink); }
