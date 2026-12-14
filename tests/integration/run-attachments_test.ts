@@ -1,5 +1,7 @@
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { test } from "node:test";
+import { makeTempDir } from "../helpers/temp.ts";
+import { readFile, rm } from "node:fs/promises";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { Buffer } from "node:buffer";
 import { join } from "node:path";
@@ -68,7 +70,7 @@ const brief = {
 };
 
 async function withBlobDesk(work: (fixture: WorkerFixture) => Promise<void>) {
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
   try {
@@ -77,7 +79,7 @@ async function withBlobDesk(work: (fixture: WorkerFixture) => Promise<void>) {
       skillFileStore: store,
     });
   } finally {
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 }
 
@@ -219,7 +221,7 @@ test("a run's first step is given the attached file versions it started with (#4
         await sha256Bytes(notes),
       ]],
     );
-    const root = await Deno.makeTempDir();
+    const root = await makeTempDir();
     try {
       const context = await prepareHarnessContext({
         assignment,
@@ -231,13 +233,14 @@ test("a run's first step is given the attached file versions it started with (#4
       });
       assert(context.ok, JSON.stringify(context));
       assertEquals(
-        await Deno.readTextFile(
+        await readFile(
           join(root, "context", "attachment-1", "meeting notes.txt"),
+          "utf8",
         ),
         "Ship the retry on Friday.",
       );
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
 
     const job = (await fixture.pgDatabase.query<{ stepId: string }>(
@@ -348,7 +351,7 @@ test("an attached file larger than one context response is read by range into th
       201,
     );
     const { assignment, client } = await admitAndClaim(fixture, run.id);
-    const root = await Deno.makeTempDir();
+    const root = await makeTempDir();
     try {
       const context = await prepareHarnessContext({
         assignment,
@@ -359,12 +362,12 @@ test("an attached file larger than one context response is read by range into th
           (await client.attemptContext(attemptId, proof)).value,
       });
       assert(context.ok, JSON.stringify(context));
-      const written = await Deno.readFile(
+      const written = await readFile(
         join(root, "context", assignment.contextInputs![0]!.path),
       );
       assertEquals(await sha256Bytes(written), await sha256Bytes(bytes));
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   }));
 
@@ -388,7 +391,7 @@ test("an attached file whose name is longer than a host allows still reaches the
     const name = path.slice("attachment-1/".length);
     assert(Buffer.byteLength(name) <= 255, path);
     assert(name.startsWith("漢漢") && name.endsWith(".txt"), path);
-    const root = await Deno.makeTempDir();
+    const root = await makeTempDir();
     try {
       const context = await prepareHarnessContext({
         assignment,
@@ -400,11 +403,11 @@ test("an attached file whose name is longer than a host allows still reaches the
       });
       assert(context.ok, JSON.stringify(context));
       assertEquals(
-        await Deno.readTextFile(join(root, "context", path)),
+        await readFile(join(root, "context", path), "utf8"),
         "note",
       );
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   }));
 
@@ -550,7 +553,7 @@ test("the worker can read the file a reference was stored as (#1531)", () =>
       201,
     );
     const { assignment, client } = await admitAndClaim(fixture, run.id);
-    const root = await Deno.makeTempDir();
+    const root = await makeTempDir();
     try {
       const context = await prepareHarnessContext({
         assignment,
@@ -562,13 +565,13 @@ test("the worker can read the file a reference was stored as (#1531)", () =>
       });
       assert(context.ok, JSON.stringify(context));
       const [pin] = assignment.contextInputs ?? [];
-      const text = await Deno.readTextFile(join(root, "context", pin.path));
+      const text = await readFile(join(root, "context", pin.path), "utf8");
       assert(
         text.includes("https://github.com/acme/storefront/issues/88"),
         text,
       );
     } finally {
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   }));
 

@@ -33,11 +33,6 @@ const ENTRY_POINTS = [
   { file: "infra/compose.yaml", base: "" },
   { file: "apps/server/package.json", base: "apps/server/" },
   { file: "scripts/deploy/runtime.sh", base: "apps/server/" },
-  {
-    file:
-      "tests/integration/implement-applications-repositories-and-immutable-onboarding-profiles_test.ts",
-    base: "apps/server/",
-  },
 ] as const;
 
 /** Every directory under apps/server/src that holds a `migrations` child. */
@@ -131,6 +126,18 @@ test("the browser lane starts its server on node, so it holds no read list to ke
   );
   assert(config.includes('"node --import ./scripts/node-test/register.mjs '));
   assert(!config.includes("--allow-read"));
+});
+
+test("the 0049 data-migration test starts migrate on node, so it holds no read list to keep current", async () => {
+  const source = await readFile(
+    new URL(
+      "tests/integration/implement-applications-repositories-and-immutable-onboarding-profiles_test.ts",
+      ROOT,
+    ),
+    "utf8",
+  );
+  assert(source.includes('args: [...nodeScriptArgs(), "src/tasks.ts", task]'));
+  assert(!source.includes("--allow-read"));
 });
 
 test("the e2e client registration reads the whole image, so it holds no read list to keep current", async () => {
