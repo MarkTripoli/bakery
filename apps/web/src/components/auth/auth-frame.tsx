@@ -45,7 +45,7 @@ export function AuthFrame({ children }: { readonly children: ReactNode }) {
       >
         <AuthThemeButton />
       </header>
-      <main className="m-auto flex w-full max-w-[25rem] min-w-0 flex-col gap-6 px-4 wrap-anywhere">
+      <main className="m-auto flex w-full max-w-100 min-w-0 flex-col gap-6 px-4 wrap-anywhere">
         <div
           className="flex items-center justify-center gap-2.5 text-base font-semibold"
           data-slot="auth-brand"

@@ -135,6 +135,15 @@ export async function still(
         ),
       scheme,
     );
+    await page.evaluate(() =>
+      Promise.all(
+        document.getAnimations()
+          .filter((animation) =>
+            animation.effect?.getComputedTiming().endTime !== Infinity
+          )
+          .map((animation) => animation.finished.catch(() => undefined)),
+      )
+    );
     await canvasSettled(page);
     const path = `${directory}/${name}-${
       phone ? "phone" : "desktop"
@@ -184,6 +193,15 @@ export async function windowStill(
             image.dataset.logoVariant?.endsWith(expected),
         ),
       scheme,
+    );
+    await page.evaluate(() =>
+      Promise.all(
+        document.getAnimations()
+          .filter((animation) =>
+            animation.effect?.getComputedTiming().endTime !== Infinity
+          )
+          .map((animation) => animation.finished.catch(() => undefined)),
+      )
     );
     if (settle) await canvasSettled(page);
     await page.screenshot({
