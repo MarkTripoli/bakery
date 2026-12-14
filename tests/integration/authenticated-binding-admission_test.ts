@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { chmod, rm } from "node:fs/promises";
 import { test as nodeTest } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
@@ -24,10 +26,10 @@ type AgentFacts = Readonly<{
 nodeTest(
   "authenticated agent-version admission resolves immutable skill bindings",
   async (test) => {
-    const root = await Deno.makeTempDir({
+    const root = await makeTempDir({
       prefix: "bakery-binding-admission-",
     });
-    await Deno.chmod(root, 0o700);
+    await chmod(root, 0o700);
     const context = await openPublicationTestContext({ root });
     const { fixture, organizationId, principalId } = context;
     const headers = {
@@ -352,7 +354,7 @@ nodeTest(
         ).catch(() => undefined);
       }
       await context.close(true);
-      await Deno.remove(root, { recursive: true }).catch(() => undefined);
+      await rm(root, { recursive: true }).catch(() => undefined);
     }
   },
 );

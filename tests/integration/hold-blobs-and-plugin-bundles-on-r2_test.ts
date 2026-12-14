@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { test } from "node:test";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
@@ -178,7 +180,7 @@ test("a plugin bundle stored on r2 publishes and serves its page from r2", () =>
 
 test("the migration copies blobs and plugin bundles to r2 and refuses an inventory missing either", () =>
   withR2(async ({ r2 }) => {
-    const root = await Deno.makeTempDir();
+    const root = await makeTempDir();
     const filesystem = new SkillFileStore(root);
     const database = openDatabase(readTestDatabaseConfig().databaseUrl);
     try {
@@ -226,7 +228,7 @@ test("the migration copies blobs and plugin bundles to r2 and refuses an invento
             "SKILL_STORAGE_INVENTORY_INCOMPLETE",
           );
         }
-        await Deno.remove(`${root}/${blobKey}`);
+        await rm(`${root}/${blobKey}`);
         await assertRejects(
           async () =>
             assertReferencedInventory(
@@ -239,6 +241,6 @@ test("the migration copies blobs and plugin bundles to r2 and refuses an invento
       }, { skillFileStore: filesystem });
     } finally {
       await closeDatabase(database);
-      await Deno.remove(root, { recursive: true });
+      await rm(root, { recursive: true });
     }
   }));

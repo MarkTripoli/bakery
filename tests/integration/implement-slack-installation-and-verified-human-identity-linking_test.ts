@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm, writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   assert,
@@ -1022,16 +1024,16 @@ test("a revoker who is not a principal is a refusal in the module and a foreign-
 const ATTEMPT_KEY_ID = "slack-attempt-v1";
 
 async function attemptKey(): Promise<{ key: CryptoKey; keyId: string }> {
-  const directory = await Deno.makeTempDir();
+  const directory = await makeTempDir();
   try {
     const file = `${directory}/key`;
-    await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)));
+    await writeFile(file, crypto.getRandomValues(new Uint8Array(32)));
     return {
       key: await loadSecretKey({ file, keyId: ATTEMPT_KEY_ID }),
       keyId: ATTEMPT_KEY_ID,
     };
   } finally {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 }
 

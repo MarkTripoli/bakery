@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
@@ -135,7 +137,7 @@ test("a declared input slot reaches the harness context index", () =>
     assertEquals(claim.value !== null, true);
     const assignment = claim.value as JobAssignment;
 
-    const root = await Deno.makeTempDir();
+    const root = await makeTempDir();
     const context = await prepareHarnessContext({
       assignment,
       attemptRoot: root,
@@ -146,12 +148,12 @@ test("a declared input slot reaches the harness context index", () =>
     });
     assert(context.ok, context.ok ? "" : context.detail);
     assertEquals(context.contextDir?.endsWith("/context"), true);
-    const index = await Deno.readTextFile(`${context.contextDir}/CONTEXT.md`);
+    const index = await readFile(`${context.contextDir}/CONTEXT.md`, "utf8");
     assert(index.includes("`brief.md`"), index);
     assert(index.includes(brief.sha256), index);
     assert(index.includes(`${brief.sizeBytes} bytes`), index);
     assertEquals(
-      await Deno.readTextFile(`${context.contextDir}/brief.md`),
+      await readFile(`${context.contextDir}/brief.md`, "utf8"),
       "# The brief",
     );
     assert(context.promptSection.includes("`brief.md`"), context.promptSection);

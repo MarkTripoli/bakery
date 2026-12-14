@@ -7,6 +7,8 @@
  * complete, a refused one must not describe anything, and the same bytes must
  * not acquire two answers.
  */
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -127,7 +129,7 @@ test("a timeout or a launcher exit is not stored as a fact about the file", asyn
   // refusal about the FILE is stored; a host-side answer is this attempt's.
   await withWorkerFixture(async (fixture) => {
     const blobId = await seedBlob(fixture, "host fault");
-    const dir = await Deno.makeTempDir({ prefix: "bakery-host-fault-" });
+    const dir = await makeTempDir({ prefix: "bakery-host-fault-" });
     const cases: Array<[string, string, number]> = [
       // A launcher that never answers: the server's own budget expires.
       ["slow", "sleep 30", 200],
@@ -177,7 +179,7 @@ test("a timeout or a launcher exit is not stored as a fact about the file", asyn
       }))?.result,
       { status: "refused", code: "unreadable" },
     );
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   });
 });
 
@@ -291,7 +293,7 @@ test("re-reading a stored row yields the same result the probe produced", async 
 test("a host whose sandbox is not sealed leaves no row behind", async () => {
   await withWorkerFixture(async (fixture) => {
     const blobId = await seedBlob(fixture, "probe unsealed host");
-    const dir = await Deno.makeTempDir({ prefix: "bakery-probe-unsealed-" });
+    const dir = await makeTempDir({ prefix: "bakery-probe-unsealed-" });
     // The self-test says a connect succeeded inside the unit, so there is no
     // sandbox; the probe branch would have answered happily, and the answer must
     // not be taken or recorded.

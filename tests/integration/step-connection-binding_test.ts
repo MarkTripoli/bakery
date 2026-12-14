@@ -1,6 +1,7 @@
+import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -156,7 +157,7 @@ function personContext(
   } as unknown as ActionContext;
 }
 
-const root = await Deno.makeTempDir({ prefix: "bakery-bound-connections-" });
+const root = await makeTempDir({ prefix: "bakery-bound-connections-" });
 
 test("a bound connection is read through the session; an unbound one is refused", () =>
   withWorkerFixture(async (fixture) => {
@@ -276,5 +277,5 @@ test("a binding to another organization's connection is refused at admission", (
   }));
 
 test("cleanup: the temporary storage root is removed", async () => {
-  await Deno.remove(root, { recursive: true });
+  await rm(root, { recursive: true });
 });
