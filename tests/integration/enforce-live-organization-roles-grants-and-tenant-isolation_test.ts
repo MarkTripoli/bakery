@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import process from "node:process";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
@@ -116,8 +118,9 @@ async function catalogPermissionCounts(): Promise<{
   developer: number;
 }> {
   const catalog = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("../../docs/technical-design/api-catalog.json", import.meta.url),
+      "utf8",
     ),
   ) as {
     actions: Array<{ permission: string | null; access: string }>;
@@ -1491,7 +1494,7 @@ test("authorized lifecycle mutations remain Better Auth compatible", async () =>
 test("non-owner transactions isolate grants, clean one pooled connection, and enforce composite ownership", async () => {
   const fixture = await openAuthFixture();
   const { appDatabaseUrl, adminDatabaseUrl } = readTestDatabaseConfig(
-    Deno.env.toObject(),
+    process.env,
     { requireAdmin: true },
   );
   const runtime = openPgDatabase(appDatabaseUrl, 1);

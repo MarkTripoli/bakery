@@ -1,3 +1,4 @@
+import { rm, writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { openSecretsFixture } from "../helpers/secrets.ts";
@@ -275,7 +276,7 @@ test("generated DELETE revokes once, preserves history and serializes replay and
     f.setProvider(() => {
       throw new Error("REVOKE_MUST_NOT_VERIFY");
     });
-    await Deno.remove(f.key.file);
+    await rm(f.key.file);
     assertEquals(
       await f.client.actions["secrets.revoke"](input, { ifMatch: '"v1"' }),
       undefined,
@@ -324,7 +325,7 @@ test("generated DELETE revokes once, preserves history and serializes replay and
       .rows[0];
     assertEquals(facts, { audits: "1", events: "1", outbox: "0" });
     // Restore fixture key only for creation of independent race targets.
-    await Deno.writeFile(
+    await writeFile(
       f.key.file,
       crypto.getRandomValues(new Uint8Array(32)),
     );

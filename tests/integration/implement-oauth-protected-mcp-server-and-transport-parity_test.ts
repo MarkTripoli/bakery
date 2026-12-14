@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { rm } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
@@ -1351,7 +1353,7 @@ async function withUploadClient(
     run: (name: string, args: Record<string, unknown>) => Promise<ToolCall>;
   }) => Promise<void>,
 ) {
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
   const fixture = await openAuthFixture({ skillFileStore: store });
@@ -1380,7 +1382,7 @@ async function withUploadClient(
   } finally {
     await cleanupOAuth(fixture, seeded.emails, clientIds);
     await fixture.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
   }
 }
 

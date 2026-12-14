@@ -1,3 +1,4 @@
+import { createServer } from "node:net";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
@@ -13,15 +14,19 @@ test("the real bind draws a free port from the band", () => {
   bindLoopbackCandidate(port);
 });
 
-test("a port held by a real listener is skipped", () => {
+test("a port held by a real listener is skipped", async () => {
   const held = probeLoopbackPort();
-  const listener = Deno.listen({ hostname: "127.0.0.1", port: held });
+  const listener = createServer();
+  await new Promise<void>((resolve, reject) => {
+    listener.once("error", reject);
+    listener.listen(held, "127.0.0.1", resolve);
+  });
   try {
     const candidates = [held, held + 1];
     const selected = probeLoopbackPort(() => candidates.shift()!, 4);
     assert(selected !== held, `returned the held port ${held}`);
     assertEquals(selected, held + 1);
   } finally {
-    listener.close();
+    await new Promise<void>((resolve) => listener.close(() => resolve()));
   }
 });

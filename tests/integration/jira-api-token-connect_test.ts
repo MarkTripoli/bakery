@@ -1,3 +1,5 @@
+import { makeTempDir } from "../helpers/temp.ts";
+import { writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
@@ -39,9 +41,9 @@ function fakeJira() {
 }
 
 async function open(jira: ReturnType<typeof fakeJira>) {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-jira-connect-" });
+  const directory = await makeTempDir({ prefix: "bakery-jira-connect-" });
   const file = `${directory}/key`;
-  await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const secretsKey = { file, keyId: "jira-connect-key-v1" };

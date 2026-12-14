@@ -1,3 +1,4 @@
+import { serveFetch } from "../helpers/fetch-server.ts";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -109,11 +110,7 @@ async function withRig(
   options: { deadlineMs?: number } = {},
 ): Promise<void> {
   const seen: Seen[] = [];
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: () => {},
-  }, async (req) => {
+  const server = await serveFetch({ hostname: "127.0.0.1" }, async (req) => {
     const url = new URL(req.url);
     const entry: Seen = {
       method: req.method,
@@ -127,7 +124,7 @@ async function withRig(
     return respond(req, entry);
   });
   try {
-    const origin = `http://127.0.0.1:${server.addr.port}`;
+    const origin = `http://127.0.0.1:${server.port}`;
     const snapshotPort = { load: () => Promise.resolve(snapshot) };
     const broker = createBrokerForTesting({
       registry,
@@ -201,15 +198,15 @@ test("loopback: execute posts to the template path with bearer, fixed headers an
 
 test("loopback: a cross-origin redirect is never followed", async () => {
   const hits: string[] = [];
-  const other = Deno.serve(
-    { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+  const other = await serveFetch(
+    { hostname: "127.0.0.1" },
     (req) => {
       hits.push(req.url);
       return Response.json({ id: 1, body: null, user: null });
     },
   );
   try {
-    const target = `http://127.0.0.1:${other.addr.port}${COMMENTS_PATH}`;
+    const target = `http://127.0.0.1:${other.port}${COMMENTS_PATH}`;
     await withRig(
       () => new Response(null, { status: 302, headers: { location: target } }),
       async ({ seen, bound, deps }) => {

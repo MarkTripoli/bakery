@@ -1,3 +1,4 @@
+import { type AddressInfo, createServer } from "node:net";
 import { test } from "node:test";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
@@ -169,9 +170,13 @@ test("each mail server problem is one fixed outcome", async () => {
   }
 
   // Nothing is listening on a port that was just closed.
-  const closed = Deno.listen({ hostname: "127.0.0.1", port: 0 });
-  const port = (closed.addr as Deno.NetAddr).port;
-  closed.close();
+  const closed = createServer();
+  await new Promise<void>((resolve, reject) => {
+    closed.once("error", reject);
+    closed.listen(0, "127.0.0.1", resolve);
+  });
+  const port = (closed.address() as AddressInfo).port;
+  await new Promise<void>((resolve) => closed.close(() => resolve()));
   assertEquals(
     await sendMail(connection(port), message, fixture),
     "unreachable",
