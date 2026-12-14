@@ -7,7 +7,7 @@ import { assertEquals } from "../helpers/assert.ts";
 type Step = { uses?: string; run?: string };
 type Workflow = { jobs: Record<string, { steps?: Step[] }> };
 
-const STILL_INSTALLING_DENO = {
+const REPOSITORY_CHECK_TOOL_DENO = {
   dockerfiles: ["apps/worker/Dockerfile"],
   deployScripts: [
     "apps/worker/scripts/run-worker.sh",
@@ -15,7 +15,6 @@ const STILL_INSTALLING_DENO = {
   ],
 };
 
-const CI_WORKFLOW = ".github/workflows/ci.yml";
 const DENO_WORD = /\bdeno\b/i;
 const DENO_ANYWHERE = /deno/i;
 
@@ -52,11 +51,11 @@ test("no workflow step runs deno", () => {
   assertEquals(runningDeno, []);
 });
 
-test("no workflow but ci.yml installs deno", () => {
+test("no workflow installs deno", () => {
   const installingDeno = WORKFLOWS.filter((path) =>
     stepsOf(path).some((step) => step.uses?.startsWith("denoland/") === true)
   );
-  assertEquals(installingDeno.filter((path) => path !== CI_WORKFLOW), []);
+  assertEquals(installingDeno, []);
 });
 
 test("only the listed Dockerfiles install or call deno", () => {
@@ -65,7 +64,7 @@ test("only the listed Dockerfiles install or call deno", () => {
   );
   assertEquals(
     mentioning(dockerfiles, DENO_ANYWHERE),
-    STILL_INSTALLING_DENO.dockerfiles,
+    REPOSITORY_CHECK_TOOL_DENO.dockerfiles,
   );
 });
 
@@ -76,6 +75,6 @@ test("only the listed deploy and launch scripts install or call deno", () => {
   );
   assertEquals(
     mentioning(scripts, DENO_ANYWHERE),
-    STILL_INSTALLING_DENO.deployScripts,
+    REPOSITORY_CHECK_TOOL_DENO.deployScripts,
   );
 });

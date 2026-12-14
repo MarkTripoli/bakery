@@ -11,6 +11,7 @@ import {
 } from "../helpers/external-effects.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { childStatus } from "./child-process.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 import { closeServer, serveLoopback } from "./loopback-server.ts";
 
 type Call = { method: string; path: string };
@@ -78,13 +79,9 @@ function spawnChild(
   fixture: WorkerFixture,
 ) {
   const child = spawn(
-    "deno",
+    process.execPath,
     [
-      "run",
-      "--allow-env",
-      "--allow-read",
-      "--allow-net",
-      "--allow-sys",
+      ...nodeScriptArgs(),
       new URL(
         "./implement-the-external-effect-executor-and-read-only-reconciliation.child.ts",
         import.meta.url,

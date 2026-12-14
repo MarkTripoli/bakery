@@ -1,9 +1,9 @@
-FROM denoland/deno:bin-2.9.8@sha256:b507583d3c68ba69f3ed2ce5969ae5b8b70f43421c781279c7aea06435263543 AS check-tools
+FROM denoland/deno:bin-2.9.8@sha256:b507583d3c68ba69f3ed2ce5969ae5b8b70f43421c781279c7aea06435263543 AS repository-check-deno
 
 FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
 
 USER root
-COPY --from=check-tools /deno /usr/bin/deno
+COPY --from=repository-check-deno /deno /usr/bin/deno
 RUN set -eu; \
   apt-get update; \
   DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes \

@@ -6,9 +6,8 @@ import {
   assertNotEquals,
 } from "../helpers/assert.ts";
 import { type ChildProcess, spawn } from "node:child_process";
-import { accessSync, constants as fsConstants } from "node:fs";
-import { delimiter, join } from "node:path";
-import { cwd, env } from "node:process";
+import { cwd, execPath } from "node:process";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 import { SecretIdentityToolResultSchema } from "../../packages/contracts/src/secret-identity.ts";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 import {
@@ -20,19 +19,6 @@ import {
 import type { WorkerAssignment } from "../helpers/worker-execution/scenarios.ts";
 import { childStatus } from "./child-process.ts";
 import { closeServer, serveLoopback } from "./loopback-server.ts";
-
-function denoExecutable(): string {
-  for (const directory of (env.PATH ?? "").split(delimiter)) {
-    const candidate = join(directory, "deno");
-    try {
-      accessSync(candidate, fsConstants.X_OK);
-      return candidate;
-    } catch {
-      continue;
-    }
-  }
-  return "deno";
-}
 
 const SAFE_PROVIDER_BODY = '{"id":12345,"login":"fixture-user"}';
 const SAFE_PROVIDER_BYTES = [...new TextEncoder().encode(SAFE_PROVIDER_BODY)];
@@ -347,20 +333,7 @@ async function startChild(
   const repoRoot = cwd();
   const childEntrypoint =
     `${repoRoot}/tests/helpers/credential-recovery-server.child.ts`;
-  const appDatabaseAuthority = new URL(fixture.appDatabaseUrl).host;
-  const providerAuthority = new URL(providerUrl).host;
-  const args = [
-    "run",
-    "--cached-only",
-    "--frozen",
-    "--no-prompt",
-    `--config=${repoRoot}/deno.json`,
-    `--lock=${repoRoot}/deno.lock`,
-    "--allow-env=FIXTURE_APP_DATABASE_URL,FIXTURE_BETTER_AUTH_SECRET,FIXTURE_SECRETS_KEY_FILE,FIXTURE_SECRETS_KEY_ID,FIXTURE_PROVIDER_URL,FIXTURE_PUBLIC_BASE_URL",
-    `--allow-read=${fixture.key.file}`,
-    `--allow-net=${appDatabaseAuthority},${providerAuthority},127.0.0.1:0`,
-    childEntrypoint,
-  ];
+  const args = [...nodeScriptArgs(), childEntrypoint];
   const environment = {
     FIXTURE_APP_DATABASE_URL: fixture.appDatabaseUrl,
     FIXTURE_BETTER_AUTH_SECRET: fixture.fixture.config.auth!.secret,
@@ -372,19 +345,11 @@ async function startChild(
   assertEquals(Object.keys(environment).sort(), [
     ...EXACT_CHILD_ENVIRONMENT_KEYS,
   ]);
-  assertEquals(args.slice(0, 6), [
-    "run",
-    "--cached-only",
-    "--frozen",
-    "--no-prompt",
-    `--config=${repoRoot}/deno.json`,
-    `--lock=${repoRoot}/deno.lock`,
-  ]);
   const launchSurface = JSON.stringify({ args, environment });
   assert(!launchSurface.includes(canary));
   assert(!launchSurface.includes(workerCredential));
 
-  const process = spawn(denoExecutable(), args, {
+  const process = spawn(execPath, args, {
     cwd: repoRoot,
     env: environment,
     stdio: ["ignore", "pipe", "pipe"],

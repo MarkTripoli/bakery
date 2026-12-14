@@ -1,8 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "globalDependencies": [
-    "deno.json",
-    "deno.lock",
+    "scripts/node-test/import-map.json",
     ".tool-versions",
     "package.json",
     "pnpm-lock.yaml"

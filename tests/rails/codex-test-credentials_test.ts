@@ -3,9 +3,10 @@ import { readdir, readFile as readSourceFile } from "node:fs/promises";
 import process from "node:process";
 import { readFileSync } from "node:fs";
 import { assert, assertEquals } from "../helpers/assert.ts";
-import { join, posix } from "node:path";
+import { posix } from "node:path";
 import { CODEX_TEST_AUTH_DIR_ENV } from "../helpers/codex-harness.ts";
 import { commandOutput } from "../helpers/command-output.ts";
+import { nodeEvalArgs } from "../helpers/node-child.ts";
 
 // #207: nothing in the tests may reach the operator's own Codex login except
 // through the one door in tests/helpers/codex-harness.ts, which requires an
@@ -26,21 +27,14 @@ nodeTest(
     const code = `import { codexHarnessAvailable } from ${
       JSON.stringify(helper.href)
     };\nconsole.log(JSON.stringify(await codexHarnessAvailable()));`;
-    const output = await commandOutput("deno", {
-      args: [
-        "run",
-        `--config=${join(REPO, "deno.json")}`,
-        "--allow-env",
-        `--allow-read=${REPO}`,
-        "-",
-      ],
+    const output = await commandOutput(process.execPath, {
+      args: [...permittedToRead([REPO]), ...nodeEvalArgs(code)],
       env: {
         HOME: sentinel,
         CODEX_HOME: `${sentinel}/.codex`,
         BAKERY_CODEX_AUTH_SOURCE_DIR: `${sentinel}/.codex`,
         [CODEX_TEST_AUTH_DIR_ENV]: "",
       },
-      input: code,
     });
     const stderr = new TextDecoder().decode(output.stderr);
     assert(output.success, `the gate touched something it may not: ${stderr}`);
@@ -990,21 +984,18 @@ nodeTest(
   },
 );
 
-/** Runs a script in a child with only the permissions given, the way a lane would. */
+function permittedToRead(paths: readonly string[]): string[] {
+  return ["--permission", ...paths.map((path) => `--allow-fs-read=${path}`)];
+}
+
 async function runChild(
-  permissions: readonly string[],
+  readablePaths: readonly string[],
   code: string,
 ): Promise<
   { readonly success: boolean; readonly out: string; readonly err: string }
 > {
-  const output = await commandOutput("deno", {
-    args: [
-      "run",
-      `--config=${join(REPO, "deno.json")}`,
-      ...permissions,
-      "-",
-    ],
-    input: code,
+  const output = await commandOutput(process.execPath, {
+    args: [...permittedToRead(readablePaths), ...nodeEvalArgs(code)],
   });
   return {
     success: output.success,
@@ -1034,36 +1025,18 @@ nodeTest(
       typeof expected === "string" && expected.startsWith("/"),
       `getent gave no home for uid ${uid}: ${entry}`,
     );
-    const result = await runChild(
-      ["--allow-env", `--allow-read=${REPO},/etc/passwd`, "--allow-sys=uid"],
-      ACCOUNT_HOME_SCRIPT,
-    );
+    const result = await runChild([REPO, "/etc/passwd"], ACCOUNT_HOME_SCRIPT);
     assert(result.success, result.err);
     assertEquals(JSON.parse(result.out), expected);
   },
 );
 
 nodeTest(
-  "without the permissions to find it, the account home is unknown and the gate refuses",
+  "without a read of /etc/passwd, the account home is unknown and the gate refuses",
   async () => {
-    for (
-      const [label, permissions] of [
-        ["no sys:uid", [
-          "--allow-env",
-          `--allow-read=${REPO},/etc/passwd`,
-          "--allow-sys=statfs",
-        ]],
-        ["no read of /etc/passwd", [
-          "--allow-env",
-          `--allow-read=${REPO}`,
-          "--allow-sys=uid",
-        ]],
-      ] as [string, string[]][]
-    ) {
-      const result = await runChild(permissions, ACCOUNT_HOME_SCRIPT);
-      assert(result.success, `${label}: ${result.err}`);
-      assertEquals(JSON.parse(result.out), null, label);
-    }
+    const result = await runChild([REPO], ACCOUNT_HOME_SCRIPT);
+    assert(result.success, result.err);
+    assertEquals(JSON.parse(result.out), null);
   },
 );
 

@@ -8,12 +8,12 @@ import { SkillCache } from "../../apps/worker/src/skill-cache.ts";
 import type { SkillCacheIdentity } from "../../apps/worker/src/types.ts";
 import { childStatus } from "./child-process.ts";
 import { makeTempDir } from "../helpers/temp.ts";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 
 const childPath = new URL(
   "../helpers/worker-skill-cache-child.ts",
   import.meta.url,
 ).pathname;
-const configPath = new URL("../../deno.json", import.meta.url).pathname;
 const identity: SkillCacheIdentity = Object.freeze({
   organizationId: "10000000-0000-4000-8000-000000000001",
   versionId: "50000000-0000-8000-8000-000000000005",
@@ -26,12 +26,9 @@ function spawnChild(
   auxiliaryPath?: string,
 ): ChildProcess {
   return spawn(
-    "deno",
+    process.execPath,
     [
-      "run",
-      "--config",
-      configPath,
-      "--allow-all",
+      ...nodeScriptArgs(),
       childPath,
       mode,
       stateDir,

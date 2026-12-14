@@ -236,7 +236,7 @@ test("revision facts come from this checkout", async () => {
     ]
       .map((byte) => byte.toString(16).padStart(2, "0")).join("");
   assertEquals(revision.pnpmLockSha256, await sha("pnpm-lock.yaml"));
-  assertEquals(revision.denoLockSha256, await sha("deno.lock"));
+  assertEquals(revision.denoLockSha256, null);
   const compose = await readFile(root + "/infra/compose.yaml", "utf8");
   assertEquals(revision.images, composeImages(compose));
   assert(revision.images.length > 0);
