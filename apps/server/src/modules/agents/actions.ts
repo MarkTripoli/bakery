@@ -218,7 +218,7 @@ export function createAgentsActionRegistry(
     path: "/v1/account-switching-rules",
     input: contractSchemas.Empty,
     output: contractSchemas.AccountSwitchingRules,
-    policy: { ...queryPolicy, access: ActionAccess.Admin },
+    policy: queryPolicy,
     handler: handlers.getAccountSwitchingRules,
   });
   registry.register({

@@ -252,6 +252,9 @@ export type AlertList = ClientOutputMap["AlertList"];
 export type AlertListQuery = ClientInputMap["AlertListQuery"];
 export type AgentDefaults = ClientOutputMap["AgentDefaults"];
 export type AgentDefaultsPut = ClientInputMap["AgentDefaultsPut"];
+export type AccountSwitchingRules = ClientOutputMap["AccountSwitchingRules"];
+export type AccountSwitchingRulesPut =
+  ClientInputMap["AccountSwitchingRulesPut"];
 export type SpendSettings = ClientOutputMap["SpendSettings"];
 export type AgentDefaultChoicePage =
   ClientOutputMap["Page<AgentDefaultChoice>"];
@@ -2065,6 +2068,19 @@ export type BakeryApiClient = {
       readonly organizationId: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<SpendSettings>>;
+  };
+  readonly accountSwitchingRules: {
+    readonly get: (options: {
+      readonly organizationId: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AccountSwitchingRules>>;
+    readonly put: (options: {
+      readonly organizationId: string;
+      readonly input: AccountSwitchingRulesPut;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AccountSwitchingRules>>;
   };
   readonly storageSettings: {
     /** `GET /v1/storage/settings`: the organization's storage limits and how much of the quota is used. */
@@ -6431,6 +6447,39 @@ export function createBakeryApiClient({
             data: await scoped(options.organizationId).actions[
               "spendSettings.get"
             ]({}, { signal: options.signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
+    accountSwitchingRules: {
+      async get(options) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(options.organizationId).actions[
+              "accountSwitchingRules.get"
+            ]({}, { signal: options.signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async put(options) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(options.organizationId).actions[
+              "accountSwitchingRules.put"
+            ](options.input, {
+              ...(options.version === 0
+                ? {}
+                : { ifMatch: versionEtag(options.version) }),
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
           };
         } catch (error) {
           return failed(error);

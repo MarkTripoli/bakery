@@ -344,6 +344,10 @@
     "path": "/settings/organization/repository-rules"
   },
   {
+    "id": "settings-organization-account-switching",
+    "path": "/settings/organization/account-switching"
+  },
+  {
     "id": "settings-organization-repository-rule-editor",
     "path": "/settings/organization/repository-rules/$ruleKey"
   },
