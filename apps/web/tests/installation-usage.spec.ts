@@ -1,9 +1,10 @@
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import { expectAdministratorsOnly } from "./helpers/administrators-only.ts";
 import { usageFixture } from "./helpers/usage-fixture.ts";
 import { expectScene } from "./helpers/scene.ts";
+import { boxCentre, textCentre } from "./helpers/centre.ts";
 
 registerPageHealth(test);
 
@@ -302,17 +303,6 @@ for (
       ).toBeVisible();
       await expect(page.locator("[data-ui-component='emptyState']"))
         .toHaveAttribute("data-title-style", "heading");
-      const textCentre = (locator: Locator) =>
-        locator.evaluate((element) => {
-          const range = document.createRange();
-          range.selectNodeContents(element);
-          const box = range.getBoundingClientRect();
-          return box.left + box.width / 2;
-        });
-      const boxCentre = async (locator: Locator) => {
-        const box = (await locator.boundingBox())!;
-        return box.x + box.width / 2;
-      };
       const middle = await boxCentre(
         page.locator("[data-ui-component='emptyState']"),
       );

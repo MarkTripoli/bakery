@@ -8,6 +8,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { boxCentre, textCentre } from "./helpers/centre.ts";
 
 registerPageHealth(test);
 
@@ -407,17 +408,6 @@ for (
         "Every sandbox provider is already added",
       );
       await expect(allAdded).toBeVisible();
-      const textCentre = (locator: Locator) =>
-        locator.evaluate((element) => {
-          const range = document.createRange();
-          range.selectNodeContents(element);
-          const box = range.getBoundingClientRect();
-          return box.left + box.width / 2;
-        });
-      const boxCentre = async (locator: Locator) => {
-        const box = (await locator.boundingBox())!;
-        return box.x + box.width / 2;
-      };
       const emptyState = page.locator("[data-ui-component='emptyState']");
       expect(Math.abs(await textCentre(allAdded) - await boxCentre(emptyState)))
         .toBeLessThanOrEqual(1);

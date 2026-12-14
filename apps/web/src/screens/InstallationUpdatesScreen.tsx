@@ -182,6 +182,7 @@ export function InstallationUpdatesScreen(
                     {translate("core.actions.retry")}
                   </UI.Button>
                 }
+                data-span="column"
                 title={translate("installation.updates.error")}
               />
             </UI.Panel>

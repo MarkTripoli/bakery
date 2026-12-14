@@ -10,6 +10,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import { expectAdministratorsOnly } from "./helpers/administrators-only.ts";
 import { expectScene } from "./helpers/scene.ts";
+import { boxCentre, textCentre } from "./helpers/centre.ts";
 
 registerPageHealth(test);
 
@@ -870,6 +871,15 @@ for (
       );
       await expect(page.getByRole("button", { name: "Try again" }))
         .toBeVisible();
+      const alertBox = (await page.locator("[data-ui-component='errorState']")
+        .boundingBox())!;
+      const cardBox =
+        (await page.locator("[data-page='installation-updates'] .ui-panel")
+          .first().boundingBox())!;
+      expect(Math.abs(
+        (alertBox.x - cardBox.x) -
+          (cardBox.x + cardBox.width - alertBox.x - alertBox.width),
+      )).toBeLessThan(2);
       await page.mouse.move(5, 5);
       await still(page, "updates-error");
       await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -879,21 +889,9 @@ for (
         page.getByRole("heading", { name: "Updates are for administrators" }),
       )
         .toBeVisible();
-      // The no-access title reads as a title, as on Usage.
       await expect(
         page.locator("[data-ui-component='emptyState']"),
       ).toHaveAttribute("data-title-style", "heading");
-      const textCentre = (locator: Locator) =>
-        locator.evaluate((element) => {
-          const range = document.createRange();
-          range.selectNodeContents(element);
-          const box = range.getBoundingClientRect();
-          return box.left + box.width / 2;
-        });
-      const boxCentre = async (locator: Locator) => {
-        const box = (await locator.boundingBox())!;
-        return box.x + box.width / 2;
-      };
       const middle = await boxCentre(
         page.locator("[data-ui-component='emptyState']"),
       );
