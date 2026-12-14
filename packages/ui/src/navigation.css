@@ -832,7 +832,8 @@ a.bakery-application-rail__link:hover {
    icon over an 11/20 label (E8-0). */
 .bakery-bottom-nav {
   backdrop-filter: var(--frost);
-  background: linear-gradient(var(--sidebar), var(--sidebar)) var(--background);
+  background-color: var(--background);
+  background-image: linear-gradient(var(--sidebar), var(--sidebar));
   border-block-start: var(--border-default) solid var(--sidebar-border);
   box-sizing: border-box;
   min-inline-size: 0;
@@ -1097,8 +1098,8 @@ a.bakery-application-rail__link:hover {
 
 @media (max-width: 743px) {
   .bakery-app-shell:not([data-appearance]) .bakery-app-shell__header {
-    background: linear-gradient(var(--popover), var(--popover))
-      var(--background);
+    background-color: var(--background);
+    background-image: linear-gradient(var(--popover), var(--popover));
   }
 }
 
