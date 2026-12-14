@@ -125,8 +125,6 @@ export const AFFECTED_LANES_TABLE: readonly AffectedPathRule[] = [
       "packages/config/",
       "packages/ui/storybook",
       "docs/technical-design/ui-baselines/",
-      "deno.lock",
-      "deno.json",
       "package.json",
       "pnpm-lock.yaml",
       "pnpm-workspace.yaml",

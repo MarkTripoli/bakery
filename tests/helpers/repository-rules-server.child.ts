@@ -4,9 +4,6 @@
  * .spec.ts). The page's requests are forwarded to it unchanged; nothing about
  * Bakery is stubbed.
  *
- * Usage: deno run -A --config deno.json
- *   tests/helpers/repository-rules-server.child.ts
- *
  * The API keeps the test public origin (`authTestOrigin`); a caller sends that
  * Origin. Prints one JSON line: the API URL, the control URL, the public
  * origin, the seeded Admin's and Developer's session cookies and the

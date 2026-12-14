@@ -58,7 +58,7 @@ test("the worker image carries every check tool where the worker looks for it", 
   );
   assert(
     image.includes(
-      `COPY --from=check-tools /deno ${REPOSITORY_INSPECTION_EXECUTABLES.deno}\n`,
+      `COPY --from=repository-check-deno /deno ${REPOSITORY_INSPECTION_EXECUTABLES.deno}\n`,
     ),
   );
   for (const path of Object.values(REPOSITORY_INSPECTION_EXECUTABLES)) {

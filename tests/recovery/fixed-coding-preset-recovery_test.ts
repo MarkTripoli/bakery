@@ -3,6 +3,7 @@ import { assertEquals } from "../helpers/assert.ts";
 import { spawn } from "node:child_process";
 import process from "node:process";
 import { childStatus, type ExitStatus } from "./child-process.ts";
+import { nodeTestArgs } from "../helpers/node-child.ts";
 
 const CHILD_TIMEOUT_MS = 600_000;
 const CHILD_KILL_GRACE_MS = 5_000;
@@ -40,7 +41,6 @@ test(
   async () => {
     const dockerHost = process.env.DOCKER_HOST?.trim();
     if (!dockerHost) throw new Error("DOCKER_HOST_REQUIRED");
-    const temporaryDirectory = process.env.TMPDIR?.trim() || "/tmp";
     const childPath = new URL(
       "./fixed-coding-preset-recovery.child.ts",
       import.meta.url,
@@ -56,14 +56,8 @@ test(
         `--unit=${ownerUnit}`,
         `--setenv=DOCKER_HOST=${dockerHost}`,
         `--setenv=BAKERY_E2E_OWNER_UNIT=${ownerUnit}`,
-        "deno",
-        "test",
-        "--allow-read",
-        "--allow-env",
-        `--allow-write=${temporaryDirectory}`,
-        "--allow-run",
-        "--allow-net",
-        childPath,
+        process.execPath,
+        ...nodeTestArgs(childPath),
       ],
     );
     assertEquals(
