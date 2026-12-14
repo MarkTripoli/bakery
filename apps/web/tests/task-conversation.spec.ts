@@ -3923,6 +3923,31 @@ test("a blocked run has one status, the reason, and no 'no steps' text", async (
   }
 });
 
+test("Stop task in the task menu cancels the run after a confirm", async ({ page }) => {
+  await openRun(page, "running");
+  const sent: unknown[] = [];
+  await page.route(`**/v1/runs/${runId}/controls`, (route) => {
+    if (route.request().method() !== "POST") {
+      return route.fallback();
+    }
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: runFixture("running") });
+  });
+  const menu = page.getByRole("button", { name: "More task actions" });
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Stop task" }).click();
+  const confirm = page.getByRole("dialog", { name: "Cancel this run?" });
+  await confirm.getByRole("button", { name: "Keep running" }).click();
+  await expect(confirm).toHaveCount(0);
+  expect(sent).toEqual([]);
+
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Stop task" }).click();
+  await confirm.getByRole("button", { name: "Cancel run" }).click();
+  await expect(confirm).toHaveCount(0);
+  expect(sent).toEqual([{ action: "cancel" }]);
+});
+
 test("the status says Queued while the run waits for a machine", async ({ page }) => {
   await openRun(page, "queued", {}, [], { stage: "plan" });
   const pill = page.locator('[data-ui-region="task-status"]');
