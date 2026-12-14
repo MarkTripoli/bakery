@@ -11,7 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Tooltip,
   TooltipContent,
@@ -19,6 +19,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import "./inbox.css";
 
 export type InboxTile =
   | "check"
@@ -35,27 +36,30 @@ const TILE_ICON = {
   document: FileTextIcon,
 } as const;
 
+const ROW_MUTED =
+  "text-muted-foreground group-hover/row:text-foreground/75 group-data-[selected=true]/row:text-foreground/75";
+
 function Hint(
   { children, text }: { readonly children: ReactNode; readonly text: string },
 ) {
   return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent>{text}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{text}</TooltipContent>
+    </Tooltip>
   );
 }
 
 export function InboxPage({ children }: { readonly children: ReactNode }) {
   return (
-    <div
-      data-slot="inbox-page"
-      className="flex min-w-0 flex-col gap-4 text-sm text-foreground"
-    >
-      {children}
-    </div>
+    <TooltipProvider>
+      <div
+        data-slot="inbox-page"
+        className="flex min-w-0 flex-col gap-4 text-sm text-foreground"
+      >
+        {children}
+      </div>
+    </TooltipProvider>
   );
 }
 
@@ -113,14 +117,19 @@ function BulkBar(
     <div
       aria-label={selection.label}
       data-slot="inbox-bulk"
+      data-dock={dock ? "true" : undefined}
       role="toolbar"
       className={cn(
-        "flex min-w-0 flex-1 items-center gap-2",
+        "flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2",
         dock &&
-          "sticky bottom-15 z-10 rounded-b-xl border-t bg-card px-3 py-2",
+          "sticky z-10 gap-1 rounded-b-xl border-t bg-card px-2 py-2",
       )}
     >
-      <span className="min-w-0 flex-1 font-medium">{selection.count}</span>
+      <span
+        className={cn("flex-1 font-medium whitespace-nowrap", dock && "ps-1")}
+      >
+        {selection.count}
+      </span>
       {selection.actions.map((action) => {
         const button = (
           <Button
@@ -129,7 +138,7 @@ function BulkBar(
             onClick={action.onAct}
             size="sm"
             variant="outline"
-            className="pointer-coarse:h-11"
+            className={cn("pointer-coarse:h-11", dock && "px-2")}
           >
             {action.label}
           </Button>
@@ -189,6 +198,7 @@ export function InboxFrame(
   const barInHead = selecting && !phone;
   return (
     <Tabs
+      data-slot="inbox-frame"
       data-state={selecting ? "selecting" : "default"}
       data-ui-component="notificationListFrame"
       data-variant={selectAll === undefined ? "plain" : "selectable"}
@@ -214,7 +224,6 @@ export function InboxFrame(
         )}
         {barInHead ? <BulkBar dock={false} selection={selection} /> : null}
         <div
-          hidden={barInHead}
           className={barInHead
             ? "hidden"
             : "flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2"}
@@ -233,7 +242,13 @@ export function InboxFrame(
           {action}
         </div>
       </div>
-      <div data-slot="inbox-body" className="min-w-0 pb-2">{children}</div>
+      <TabsContent
+        data-slot="inbox-body"
+        value={view}
+        className="min-w-0 pb-2"
+      >
+        {children}
+      </TabsContent>
       {selecting && phone ? <BulkBar dock selection={selection} /> : null}
     </Tabs>
   );
@@ -353,7 +368,7 @@ export function InboxRow(
           {unread ? <span className="sr-only">{unreadLabel}</span> : null}
           {headline}
         </span>
-        <span className="flex min-w-0 text-muted-foreground">
+        <span className={cn("flex min-w-0", ROW_MUTED)}>
           <span
             data-rail="truncation-allowed"
             data-ui-part="notificationDestination"
@@ -376,7 +391,7 @@ export function InboxRow(
           >
             <span
               aria-hidden="true"
-              className="size-2 flex-none rounded-full bg-amber-500"
+              className="size-2 flex-none rounded-full bg-(--warning)"
             />
             {waitingLabel}
           </span>
@@ -385,7 +400,7 @@ export function InboxRow(
       <time
         dateTime={exactTime}
         title={exactTime}
-        className="flex-none text-xs text-muted-foreground max-md:sr-only"
+        className={cn("flex-none text-xs max-md:sr-only", ROW_MUTED)}
       >
         <span aria-hidden="true">{relativeTime}</span>
         <span className="sr-only">{exactTime}</span>

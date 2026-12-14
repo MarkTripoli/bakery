@@ -146,20 +146,6 @@ test("ui_component returns the full entry with Paper frames and alternatives", a
   assert.equal(replies.get(3).result.isError, true);
 });
 
-const CONTRACT_AVAILABILITY_REASONS = [
-  "no_active_profile",
-  "repository_archived",
-  "coding_agent_unbound",
-  "coding_agent_disabled",
-  "coding_agent_unbilled",
-  "coding_agent_capability_denied",
-  "coding_agent_unpriced",
-  "profile_effect_denied",
-  "budget_below_reservation",
-  "budget_policy_unavailable",
-  "application_archived",
-];
-
 const TASK_SESSION_ENTRIES = [
   {
     id: "ui.presetOption",
@@ -167,13 +153,6 @@ const TASK_SESSION_ENTRIES = [
     level: "molecule",
     storyTitle: "Bakery/Molecules/PresetOption",
     paperFrames: ["5J-0", "E8-0"],
-  },
-  {
-    id: "ui.taskComposerForm",
-    name: "TaskComposerForm",
-    level: "organism",
-    storyTitle: "Bakery/Organisms/TaskComposerForm",
-    paperFrames: [],
   },
   {
     id: "ui.artifactPane",
@@ -219,15 +198,6 @@ test("ui_component looks up and validates every task session catalog entry", asy
     if (expected.paperFrames.length === 0) {
       assert.match(entry.paperAbsentReason, /Paper/);
     }
-    if (expected.id === "ui.taskComposerForm") {
-      // Every contract availability reason has its own catalogued state.
-      for (const reason of CONTRACT_AVAILABILITY_REASONS) {
-        assert(
-          entry.states.includes(`setup-${reason}`),
-          `${expected.id} lacks setup-${reason}`,
-        );
-      }
-    }
   });
 });
 
@@ -242,7 +212,6 @@ test("the removed session template is not in the catalog", async () => {
 test("ui_find_component finds the task session components by need", async () => {
   const needs = [
     ["preset", "ui.presetOption"],
-    ["task composer", "ui.taskComposerForm"],
     ["artifact pane", "ui.artifactPane"],
   ];
   const { replies } = await converse([

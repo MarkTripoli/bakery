@@ -1,4 +1,173 @@
 {
   "schemaVersion": 1,
-  "records": []
+  "records": [
+    {
+      "kind": "catalog-id",
+      "identity": "ui.taskComposerForm",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.notificationRow",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.notificationGroup",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.notificationGroups",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.notificationListFrame",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.notificationPageHeader",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.taskComposerForm:contract",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.notificationRow:contract",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.notificationGroup:contract",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.notificationGroups:contract",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.notificationListFrame:contract",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.notificationPageHeader:contract",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.notificationGroup.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.notificationGroups.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.notificationListFrame.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.notificationPageHeader.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.notificationRow.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.taskComposerForm.contract.dark:desktop-dark-fine",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.taskComposerForm.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.taskComposerForm.contract.keyboard-focus:keyboard-focus",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.taskComposerForm.contract.phone-coarse:phone-light-coarse",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.taskComposerForm.contract.pseudo-locale:pseudo-locale",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.taskComposerForm.contract.rtl:rtl",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.taskComposerForm.contract.system:system-dark",
+      "baseSha": "e7db8ccbbe36b09bb086e5d80eed704b4f6123ea",
+      "rationale": "The inbox and new-task screens moved to shadcn/ui, so this @bakery/ui component has no consumer left and is removed with its story (#1423).",
+      "retired": true
+    }
+  ]
 }

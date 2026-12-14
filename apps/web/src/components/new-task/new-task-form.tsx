@@ -14,10 +14,19 @@ import {
   type TaskComposerChoice,
   type TaskComposerFile,
   type TaskComposerFiles,
-  type TaskComposerFormProps,
+  type TaskComposerApproval,
+  type TaskComposerField,
   type TaskComposerIssues,
   type TaskComposerLabels,
+  type TaskComposerLinkedIssue,
+  type TaskComposerPlanFirst,
   type TaskComposerPrompt,
+  type TaskComposerSetupReason,
+  type TaskComposerSource,
+  type TaskComposerSubmitState,
+  type TaskComposerValues,
+  type TaskComposerView,
+  type TaskComposerWorkflow,
 } from "@bakery/ui";
 import {
   ArrowUpIcon,
@@ -46,9 +55,48 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { Notice } from "../../pages/task-conversation/Notice.tsx";
 
-export type NewTaskFormProps =
-  & Omit<TaskComposerFormProps, "prompt" | "headingLevel">
-  & { readonly prompt: TaskComposerPrompt };
+export type NewTaskFormProps = Readonly<{
+  prompt: TaskComposerPrompt;
+  alerts?: ReactNode;
+  approval?: TaskComposerApproval;
+  labels: TaskComposerLabels;
+  planFirst?: TaskComposerPlanFirst;
+  repositories: readonly { id: string; label: string }[];
+  branch?: string;
+  branchChoice?: TaskComposerChoice;
+  agent?: TaskComposerChoice;
+  machine?: TaskComposerChoice;
+  repositoryNeeded?: ReactNode;
+  repositoryFree?: boolean;
+  workflows: readonly TaskComposerWorkflow[];
+  workflow: string;
+  workflowHint?: ReactNode;
+  budgeted?: boolean;
+  setupReasons?: readonly TaskComposerSetupReason[];
+  values: TaskComposerValues;
+  files?: TaskComposerFiles;
+  source?: TaskComposerSource;
+  issues?: TaskComposerIssues;
+  linkedIssue?: TaskComposerLinkedIssue;
+  context?: ReactNode;
+  descriptionError?: ReactNode;
+  descriptionHint?: ReactNode;
+  descriptionRefusals?: number;
+  mediaConnection?: ReactNode;
+  note?: ReactNode;
+  moreOpen?: boolean;
+  onChange: <Name extends TaskComposerField>(
+    field: Name,
+    value: TaskComposerValues[Name],
+  ) => void;
+  onSubmit: () => void;
+  onRetry: () => void;
+  onDiscard: () => void;
+  submitBlock?: Readonly<{ describedBy?: string }>;
+  submitState?: TaskComposerSubmitState;
+  view?: TaskComposerView;
+  waitingLine?: ReactNode;
+}>;
 
 export function NewTaskRegion(
   { children, ref }: {
@@ -225,7 +273,7 @@ function Files(
                 onClick={files.onBrowse}
                 type="button"
                 variant="link"
-                className="h-auto p-0 font-medium text-foreground underline pointer-coarse:min-h-11"
+                className="relative inline h-auto p-0 align-baseline font-medium text-foreground underline pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2 pointer-coarse:after:-inset-y-3.5"
               >
                 {labels.browse}
               </Button>
@@ -555,7 +603,7 @@ export function NewTaskForm(
         )
         : null}
       {choosing && issues ? <IssuePicker issues={issues} /> : null}
-      <div className={choosing ? "hidden" : "contents"} hidden={choosing}>
+      <div className={choosing ? "hidden" : "contents"}>
         <div
           className={cn(
             CARD,

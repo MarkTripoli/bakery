@@ -4,7 +4,7 @@ import type { ArtifactPaneLabels } from "../organisms/ArtifactPane.tsx";
 import type {
   TaskComposerLabels,
   TaskComposerSetupReason,
-} from "../organisms/TaskComposerForm.tsx";
+} from "../task-composer.ts";
 
 /** Synthetic presentation fixtures. No real repository, task or artifact. */
 export type StoryGlobals = {
