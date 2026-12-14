@@ -3,7 +3,7 @@ import { readdir, readFile as readSourceFile } from "node:fs/promises";
 import process from "node:process";
 import { readFileSync } from "node:fs";
 import { assert, assertEquals } from "../helpers/assert.ts";
-import { posix } from "node:path";
+import { join, posix } from "node:path";
 import { CODEX_TEST_AUTH_DIR_ENV } from "../helpers/codex-harness.ts";
 import { commandOutput } from "../helpers/command-output.ts";
 import { nodeEvalArgs } from "../helpers/node-child.ts";
