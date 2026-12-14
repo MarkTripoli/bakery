@@ -16,6 +16,7 @@ import { expectReferenceCardUsable } from "./helpers/reference-card.ts";
 import { still } from "./helpers/stills.ts";
 import { presetRead } from "./helpers/preset-read.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
+import { openRunTool } from "./helpers/run-view.ts";
 
 registerPageHealth(test);
 
@@ -4723,7 +4724,7 @@ for (const scheme of ["light", "dark"] as const) {
       await mockDelivery(page, CLEAN);
       await stubStillsPage(page);
       await page.goto(`/tasks/${id}`);
-      await page.getByText("Run details", { exact: true }).first().click();
+      await openRunTool(page);
       const row = page.getByTestId("run-id-row");
       await expect(row).toContainText("Run ID");
       await row.scrollIntoViewIfNeeded();

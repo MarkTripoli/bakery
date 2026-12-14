@@ -4424,6 +4424,8 @@ test(
       phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     );
     await openRun(page, "completed");
+    await quietRun(page);
+    await page.reload();
     await expect(runStepsToggle(page)).toBeVisible();
     await runStepsToggle(page).scrollIntoViewIfNeeded();
     await page.waitForTimeout(600);

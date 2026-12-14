@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { CircleAlertIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 
 const TONE = {
@@ -38,8 +38,18 @@ export function Notice(
       {...rest}
     >
       <Icon aria-hidden="true" />
-      <AlertDescription className="text-current">{children}</AlertDescription>
-      {action ? <AlertAction className="top-1.5">{action}</AlertAction> : null}
+      <div className="col-start-2 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <AlertDescription className="min-w-40 flex-1 text-current">
+          {children}
+        </AlertDescription>
+        {action
+          ? (
+            <div data-slot="notice-action" className="-my-1 shrink-0">
+              {action}
+            </div>
+          )
+          : null}
+      </div>
     </Alert>
   );
 }
