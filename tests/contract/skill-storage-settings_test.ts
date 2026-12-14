@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { createNormalizedCommandMetadata } from "../../packages/contracts/src/http.ts";
@@ -251,11 +252,12 @@ test("outputs carry configured flags and fixed codes, never credential material"
 
 test("generated JSON schemas describe every storage field", async () => {
   const generated = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../packages/contracts/generated/contracts.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   ) as { schemas: Record<string, Record<string, unknown>> };
   const defects: string[] = [];

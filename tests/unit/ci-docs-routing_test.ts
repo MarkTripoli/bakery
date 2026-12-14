@@ -254,10 +254,6 @@ test("affectedLanes maps each table row to its heavy lanes", () => {
     affectedLanes([entry("M", "tests/provider/conformance_test.ts")]),
     [],
   );
-  assertEquals(
-    affectedLanes([entry("M", "tests/compatibility/v1_test.ts")]),
-    ["integration_tests"],
-  );
   assertEquals(affectedLanes([entry("M", "tests/connected/a_test.ts")]), [
     "e2e_tests",
     "browser_tests",

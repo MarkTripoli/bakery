@@ -5,6 +5,7 @@ import {
   generateContracts,
 } from "../../packages/contracts/src/contracts.ts";
 import { assertEquals } from "../helpers/assert.ts";
+import { serveFetch } from "../helpers/fetch-server.ts";
 import { z } from "zod";
 import { createTaskActionRegistry } from "../../apps/server/src/task-actions.ts";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
@@ -300,7 +301,7 @@ test("GET allows implicit HEAD and DELETE with a body requires JSON", async () =
   assertEquals(deleteWithBody.status, 415);
 });
 
-test("Deno.serve preserves an empty DELETE body as bodyless", async () => {
+test("the HTTP server preserves an empty DELETE body as bodyless", async () => {
   const registry = new ActionRegistry().register({
     name: "health.delete-live" as CatalogActionName,
     method: HttpMethod.Delete,
@@ -311,10 +312,10 @@ test("Deno.serve preserves an empty DELETE body as bodyless", async () => {
     handler: () => null,
   });
   const app = createApiRouter({ registry });
-  const server = Deno.serve({ port: 0 }, app.fetch);
+  const server = await serveFetch({ port: 0 }, app.fetch);
   try {
     const response = await fetch(
-      `http://127.0.0.1:${server.addr.port}/v1/live-delete/00000000-0000-4000-8000-000000000001`,
+      `http://127.0.0.1:${server.port}/v1/live-delete/00000000-0000-4000-8000-000000000001`,
       { method: "DELETE", headers: { "idempotency-key": "delete-live" } },
     );
     assertEquals(response.status, 204);

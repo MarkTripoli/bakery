@@ -1,10 +1,11 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { DeliveryImplementedAction } from "../../packages/contracts/src/implemented-actions.ts";
 
 const catalog = JSON.parse(
-  await Deno.readTextFile("docs/technical-design/api-catalog.json"),
+  await readFile("docs/technical-design/api-catalog.json", "utf8"),
 ) as { actions: Array<Record<string, unknown>> };
 
 type OutputSchema = {
@@ -15,7 +16,7 @@ type OutputSchema = {
 };
 
 const schemas = JSON.parse(
-  await Deno.readTextFile("docs/technical-design/transport-schemas.json"),
+  await readFile("docs/technical-design/transport-schemas.json", "utf8"),
 ) as { outputs: Record<string, OutputSchema> };
 
 const RUN_ID = "8f8b5e43-2c2f-4b4a-9a43-5d6f3c1b2a10";

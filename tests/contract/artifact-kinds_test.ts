@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
@@ -487,11 +488,13 @@ test("the publication lock key is the uniqueness key, not a proxy for it", async
   // protects: both publishers pass the expectedRevision check under different
   // locks and collide at insert instead of being ordered.
   const root = new URL("../../", import.meta.url).pathname;
-  const source = await Deno.readTextFile(
+  const source = await readFile(
     `${root}apps/server/src/modules/artifact-kinds/postgres.ts`,
+    "utf8",
   );
-  const sql = await Deno.readTextFile(
+  const sql = await readFile(
     `${root}apps/server/src/modules/artifact-kinds/migrations/bakery/0171_artifact_kinds.sql`,
+    "utf8",
   );
   const lock =
     /pg_advisory_xact_lock\(\s*hashtextextended\(\$1::text \|\| ':' \|\| \$2::text, 0\)\)/

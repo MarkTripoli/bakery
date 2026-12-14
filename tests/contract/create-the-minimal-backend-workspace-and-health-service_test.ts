@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
+import { serveFetch } from "../helpers/fetch-server.ts";
 import { createHealthApp } from "../../packages/contracts/src/health-app.ts";
 import { HEALTH_API_COMPATIBILITY } from "../../packages/contracts/src/health.ts";
 
@@ -14,17 +15,12 @@ const app = createHealthApp({
 });
 
 async function request(path: string): Promise<Response> {
-  const server = Deno.serve(
+  const server = await serveFetch(
     { hostname: "127.0.0.1", port: 0 },
     app.fetch,
   );
-  const address = server.addr;
-  if (address.transport !== "tcp") {
-    await server.shutdown();
-    throw new Error("Expected a TCP test listener");
-  }
   try {
-    return await fetch(`http://127.0.0.1:${address.port}${path}`);
+    return await fetch(`http://127.0.0.1:${server.port}${path}`);
   } finally {
     await server.shutdown();
   }
