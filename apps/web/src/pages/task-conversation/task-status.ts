@@ -44,6 +44,7 @@ const WITH_STAGE: ReadonlySet<TaskStatusWord> = new Set([
   "needsYou",
   "paused",
   "blocked",
+  "queued",
 ]);
 
 export type TaskStatusInput = Readonly<{
@@ -71,6 +72,7 @@ export function taskStatusOf(input: TaskStatusInput): TaskStatusWord {
   if (input.hold !== undefined) return "needsYou";
   if (input.runBlocked) return "blocked";
   if (input.runPaused) return "paused";
+  if (input.runStatus === "queued") return "queued";
   if (input.runActive) return "working";
   if (input.status === "waiting_input") return "needsYou";
   if (input.status === "completed" || input.runStatus === "completed") {

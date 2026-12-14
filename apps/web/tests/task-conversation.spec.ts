@@ -3923,6 +3923,13 @@ test("a blocked run has one status, the reason, and no 'no steps' text", async (
   }
 });
 
+test("the status says Queued while the run waits for a machine", async ({ page }) => {
+  await openRun(page, "queued", {}, [], { stage: "plan" });
+  const pill = page.locator('[data-ui-region="task-status"]');
+  await expect(pill).toHaveText("Plan · Queued");
+  await expect(pill).toHaveAttribute("data-status", "queued");
+});
+
 test("the status stays on Plan while a run has not started building (#429)", async ({ page }) => {
   await openRun(page, "running", {}, [stepFixture], { stage: "plan" });
   await expect(page.locator('[data-ui-region="task-status"]')).toHaveText(

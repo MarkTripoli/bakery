@@ -27,6 +27,7 @@ export function PlanningOnlyItem(
   const id = useId();
   return (
     <DropdownMenuCheckboxItem
+      inset
       checked={control.on}
       disabled={control.disabled}
       aria-labelledby={`${id}-label`}

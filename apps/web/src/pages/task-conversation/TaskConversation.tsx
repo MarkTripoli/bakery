@@ -668,9 +668,9 @@ export function TaskConversation(
       ? task.status !== "completed" && task.status !== "failed" &&
         task.status !== "canceled"
       : !runEnded);
-  const hold = planSignoff === "needed"
-    ? "approval"
-    : stageHold(task, questions.data?.items ?? [], Date.now());
+  const signoffOpen = planSignoff === "needed" && runApproval.approval !== null;
+  const hold = stageHold(task, questions.data?.items ?? [], Date.now()) ??
+    (signoffOpen ? "approval" : undefined);
   const ending = content ? undefined : stageEnding(taskRun, task.stopped);
   const statusWord = taskStatusOf({
     status: task.status,
@@ -713,7 +713,7 @@ export function TaskConversation(
     <TaskStatusBadge
       tone={taskStatusTone(statusWord)}
       word={statusWord}
-      href={planSignoff === "needed" && planDocument !== null
+      href={signoffOpen && planDocument !== null
         ? `#${WORKFLOW_PLAN_ID}`
         : undefined}
       onSelect={openWorkflowPlan}
@@ -1147,12 +1147,12 @@ export function TaskConversation(
             title={task.title}
             status={phone
               ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex max-w-full flex-wrap items-center gap-2">
                   {statusBadge}
                   <Participants people={people} />
                 </div>
               )
-              : statusBadge}
+              : <div className="flex shrink-0">{statusBadge}</div>}
             trailing={
               <>
                 {phone ? null : <Participants people={people} />}

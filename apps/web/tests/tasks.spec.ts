@@ -2354,6 +2354,14 @@ function storedEntry(
   };
 }
 
+async function openTool(page: Page, name: string) {
+  const phone = test.info().project.name === "mobile";
+  if (phone) {
+    await page.getByRole("button", { name: "Tools", exact: true }).click();
+  }
+  await page.getByRole(phone ? "tab" : "button", { name }).first().click();
+}
+
 async function fileActions(page: Page) {
   const trigger = page.getByRole("button", { name: "File actions" });
   if ((await trigger.count()) === 0) {
@@ -3652,7 +3660,7 @@ for (const locale of ["en", "en-XA", "ar-XB"]) {
 test("the Artifacts tab shows an older version of a file and downloads that version", async ({ page }) => {
   await mockAuthenticatedSession(page);
   await page.goto("/__fixtures__/work/conversation/complete");
-  await page.getByRole("button", { name: "Changes" }).first().click();
+  await openTool(page, "Changes");
   await page.getByRole("tab", { name: "Artifacts" }).click();
   const list = page.getByRole("list", { name: "Files from this task" });
   await expect(list.getByRole("listitem").first()).toContainText(
@@ -3690,7 +3698,7 @@ test(
   async ({ page, isMobile }) => {
     const { contents } = await mockArtifact(page);
     await page.goto(`/tasks/${id}`);
-    await page.getByRole("button", { name: "Artifacts" }).first().click();
+    await openTool(page, "Artifacts");
     const list = page.getByRole("list", { name: "Files from this task" });
     await list.getByRole("button").first().click();
     const viewer = page.locator('[data-ui-region="tool-artifacts-viewer"]');
@@ -3810,7 +3818,7 @@ test("Changes follows the agent's edits while the run works and says so", async 
         }),
   );
   await page.goto(`/tasks/${id}`);
-  await page.getByRole("button", { name: "Changes" }).first().click();
+  await openTool(page, "Changes");
   const changes = page.getByRole("tabpanel", { name: "Changes" });
   await expect(changes).toContainText("Run pnpm notes to list notes.");
   await expect(page.locator('[data-ui-region="tool-changes-live"]'))
@@ -3978,7 +3986,7 @@ async function openPreviewTab(
     }));
   await quietTaskReads(page);
   await page.goto(`/tasks/${id}`);
-  await page.getByRole("button", { name: "Preview" }).first().click();
+  await openTool(page, "Preview");
   return {
     seen,
     panel: page.getByRole("tabpanel", { name: "Preview" }),
@@ -4735,7 +4743,7 @@ async function openChatTab(
     await page.getByRole("textbox", { name: "Message this task", exact: true })
       .fill(options.mainDraft);
   }
-  await page.getByRole("button", { name: "Chat" }).first().click();
+  await openTool(page, "Chat");
   const panel = page.getByRole("tabpanel", { name: "Chat" });
   return {
     world,
@@ -5075,7 +5083,7 @@ test("a side chat that cannot open says so and keeps its box off", async ({ page
         : route.fallback(),
   );
   await page.goto(`/tasks/${id}`);
-  await page.getByRole("button", { name: "Chat" }).first().click();
+  await openTool(page, "Chat");
   const panel = page.getByRole("tabpanel", { name: "Chat" });
   await expect(panel.getByText("Can't load this chat")).toBeVisible({
     timeout: 20_000,
@@ -5106,7 +5114,7 @@ test("Send to task is off while the task's own message box refuses messages", as
       "You are not allowed to send messages in this conversation.",
     ),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Chat" }).first().click();
+  await openTool(page, "Chat");
   const send = panel.getByRole("button", { name: "Send to task" });
   await expect(send).toHaveAttribute("aria-disabled", "true");
   await expect(panel.getByText("You can't send messages to this task."))
@@ -5324,7 +5332,7 @@ async function openSimulatorTab(
   });
   await quietTaskReads(page);
   await page.goto(`/tasks/${id}`);
-  await page.getByRole("button", { name: "Simulator" }).first().click();
+  await openTool(page, "Simulator");
   return {
     seen,
     panel: page.getByRole("tabpanel", { name: "Simulator" }),

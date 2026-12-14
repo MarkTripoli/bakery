@@ -122,6 +122,7 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
   return (
     <Sheet
       open
+      modal={false}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -130,9 +131,10 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
         side="right"
         showCloseButton={false}
         aria-describedby={undefined}
+        onInteractOutside={(event) => event.preventDefault()}
         data-ui-region="tool-panel"
         data-tool={tool}
-        className="w-full gap-0 p-0 font-sans sm:max-w-xl"
+        className="gap-0 p-0 font-sans data-[side=right]:w-full data-[side=right]:sm:max-w-none"
       >
         <SheetHeader className="sr-only">
           <SheetTitle>{t("tasks.tools.heading")}</SheetTitle>

@@ -44,10 +44,13 @@ export function TaskStatusBadge(
         aria-hidden="true"
         className={cn("size-1.5 rounded-full", DOT[tone])}
       />
-      <span className="truncate">{children}</span>
+      <span className="min-w-0 wrap-break-word">{children}</span>
     </>
   );
-  const shape = cn("h-6 max-w-full gap-1.5 rounded-full px-2.5", TONE[tone]);
+  const shape = cn(
+    "h-auto min-h-6 max-w-full gap-1.5 rounded-2xl px-2.5 py-0.5 text-left whitespace-normal",
+    TONE[tone],
+  );
   if (href === undefined) {
     return (
       <Badge
