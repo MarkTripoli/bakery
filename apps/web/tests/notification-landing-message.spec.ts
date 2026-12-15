@@ -11,7 +11,8 @@ import {
   NOTIFICATION_REVISION,
 } from "./helpers/notification-world.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
-import { still } from "./helpers/stills.ts";
+import { presetRead } from "./helpers/preset-read.ts";
+import { still, windowStill } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -138,6 +139,25 @@ async function world(
       (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
     );
   }
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: {
+        items: [presetRead({
+          id: "fixed-coding",
+          revision: 2,
+          digest: "a".repeat(64),
+          nameKey: "workflowPresets.fixedCoding.name",
+          steps: [{ id: "implement", uses: "harness.implement" }],
+          defaultBudgetLimitUsd: "5.00",
+          availability: {
+            minimumBudgetLimitUsd: null,
+            status: "ready",
+            reasons: [],
+          },
+        })],
+        nextCursor: null,
+      },
+    }));
   await page.route("**/v1/sync*", (route) =>
     route.fulfill({
       json: {
@@ -289,6 +309,10 @@ test("a draft typed after landing survives, and Load earlier still adds the next
   const { cursors } = await world(page, { [NOTIFICATION_ID]: 4 });
   await open(page);
   await expect(messageOf(page, 4)).toHaveAttribute("data-landed", "true");
+  const composer = page.getByRole("form", { name: "Message this task" });
+  await expect(composer).toHaveAttribute("data-mode", "run");
+  await composer.getByRole("radio", { name: "Discuss" }).click();
+  await expect(composer).toHaveAttribute("data-mode", "message");
   const draft = page.getByPlaceholder("Message this task…");
   await draft.fill("My half-written reply");
   await page.getByRole("button", { name: "Load earlier messages" }).click();
@@ -301,6 +325,7 @@ test("a draft typed after landing survives, and Load earlier still adds the next
   ]);
   await expect(draft).toHaveValue("My half-written reply");
   await expect(messageOf(page, 4)).toBeAttached();
+  await windowStill(page, "notification-landing-reply");
 });
 
 test("a second notification for the same task lands on its own message", async ({ page }) => {
