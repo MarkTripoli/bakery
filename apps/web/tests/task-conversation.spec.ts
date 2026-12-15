@@ -950,6 +950,101 @@ test("a writer renames a draft task and rewrites its brief", async ({ page }) =>
   }]);
 });
 
+test("a save after the session ended says so, offers Sign in and keeps the brief", async ({ page }) => {
+  test.setTimeout(laneBudgetMs(60_000));
+  const state = await open(
+    page,
+    world({ canWrite: true, taskPatchStatus: 401 }),
+  );
+  let ended = true;
+  await page.route("**/v1/me", (route) =>
+    ended
+      ? route.fulfill({
+        status: 401,
+        contentType: "application/problem+json",
+        json: problem(401, "AUTH_EXPIRED"),
+      })
+      : route.fallback());
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("Keep this unsaved brief.");
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("alert")).toHaveText(
+    /Your session ended\. Sign in again\./,
+  );
+  await expect(brief(page)).not.toContainText("Try again");
+  if (test.info().project.name === "desktop") await wideWindow(page);
+  await still(page, "task-brief-signed-out");
+  await brief(page).getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/sign-in\?reason=expired$/);
+  state.taskPatchStatus = 200;
+  ended = false;
+  await firstRender(
+    () => page.goto(`/tasks/${taskId}`),
+    (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue(
+    "Keep this unsaved brief.",
+  );
+  await expect.poll(() =>
+    page.evaluate(() =>
+      Object.keys(sessionStorage).filter((key) =>
+        key.startsWith("bakery.task.briefDraft")
+      )
+    )
+  ).toEqual([]);
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).toContainText("Keep this unsaved brief.");
+  await page.reload();
+  await expect(editBrief(page)).toBeVisible();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+});
+
+test("a brief draft another person left in this tab is not opened", async ({ page }) => {
+  await page.addInitScript((id) => {
+    sessionStorage.setItem(
+      `bakery.task.briefDraft.v2:00000000-0000-4000-8000-0000000000ff:${id}`,
+      JSON.stringify({ title: "Not mine", description: "Someone else" }),
+    );
+  }, taskId);
+  await open(page, world({ canWrite: true }));
+  await expect(editBrief(page)).toBeVisible();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).not.toContainText("Someone else");
+});
+
+for (const width of [1440, 390]) {
+  test(
+    `a long unbroken word wraps inside the brief bubble at ${width}`,
+    async ({ page }, testInfo) => {
+      test.skip(
+        testInfo.project.name !== "desktop",
+        "the window width is set by the test",
+      );
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const token = `https://example.test/${"a1b2c3d4".repeat(35)}`;
+      await open(
+        page,
+        world({ task: { ...baseTask, description: `See ${token} first.` } }),
+      );
+      await expect(brief(page)).toContainText(token);
+      const overflowing = await brief(page).evaluate((root) =>
+        [root, ...root.querySelectorAll("*")].filter((element) =>
+          !element.classList.contains("sr-only") &&
+          element.scrollWidth > element.clientWidth + 1
+        ).map((element) => element.outerHTML.slice(0, 120))
+      );
+      expect(overflowing).toEqual([]);
+      const pageOverflow = await page.evaluate(() =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+      );
+      expect(pageOverflow).toBeLessThanOrEqual(0);
+      await still(page, `task-brief-long-word-${width}`);
+    },
+  );
+}
+
 const readNineMinutesAgo = () =>
   new Date(Date.now() - 9 * 60_000).toISOString();
 

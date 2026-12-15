@@ -3589,6 +3589,11 @@ export type BakeryApiClient = {
   readonly createConversation: (
     options: CreateConversationOptions,
   ) => Promise<ApiResult<ConversationResponse>>;
+  readonly getConversation: (options: {
+    readonly organizationId: string;
+    readonly conversationId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<ConversationResponse>>;
   readonly createMessage: (
     options: CreateMessageOptions,
   ) => Promise<ApiResult<MessageResponse>>;
@@ -7967,6 +7972,24 @@ export function createBakeryApiClient({
             signal: options.signal,
           },
         );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getConversation(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["conversations.get"](
+          { id: options.conversationId },
+          { signal: options.signal },
+        );
+        if (data.id !== options.conversationId) {
+          throw new ApiTransportError("protocol", 200);
+        }
         return { ok: true, data };
       } catch (error) {
         return failed(error);

@@ -24,9 +24,29 @@ export type SourceProblem =
   | "address"
   | "notHttps"
   | "name"
+  | "nameLong"
+  | "nameCharacter"
   | "licence"
+  | "licenceLong"
+  | "folder"
   | "choose"
   | "revision";
+
+export const SOURCE_TEXT_LIMIT = 200;
+
+export function hasControlCharacter(value: string): boolean {
+  return [...value].some((character) => {
+    const code = character.codePointAt(0) ?? 0;
+    return code < 0x20 || (code >= 0x7f && code < 0xa0);
+  });
+}
+
+export function folderAllowed(folder: string): boolean {
+  if (hasControlCharacter(folder)) return false;
+  return cleanFolder(folder).split("/").every((part) =>
+    part !== "." && part !== ".."
+  );
+}
 
 export type SourceProblems = Partial<Record<keyof SourceForm, SourceProblem>>;
 
@@ -69,11 +89,22 @@ export function sourceProblems(
         : httpsAddress(form.address) === null
         ? { address: "notHttps" }
         : {}),
-      ...(empty(form.name) ? { name: "name" } : {}),
-      ...(empty(form.licence) ? { licence: "licence" } : {}),
+      ...(empty(form.name)
+        ? { name: "name" }
+        : hasControlCharacter(form.name)
+        ? { name: "nameCharacter" }
+        : [...form.name.trim()].length > SOURCE_TEXT_LIMIT
+        ? { name: "nameLong" }
+        : {}),
+      ...(empty(form.licence)
+        ? { licence: "licence" }
+        : [...form.licence.trim()].length > SOURCE_TEXT_LIMIT
+        ? { licence: "licenceLong" }
+        : {}),
     };
   return {
     ...repository,
+    ...(folderAllowed(form.folder) ? {} : { folder: "folder" }),
     ...(!archive && empty(form.revision) ? { revision: "revision" } : {}),
   };
 }
@@ -103,6 +134,7 @@ export type ImportFailure =
   | "missingRevision"
   | "shortCommit"
   | "removed"
+  | "folder"
   | "other";
 
 const FAILURE_KINDS: Readonly<Record<string, ImportFailure>> = {
@@ -117,6 +149,18 @@ const FAILURE_KINDS: Readonly<Record<string, ImportFailure>> = {
   RESOURCE_NOT_FOUND: "removed",
   PRECONDITION_FAILED: "removed",
 };
+
+export type ProblemIssue = { readonly path?: unknown };
+
+export function folderRefused(
+  code: string | null,
+  issues: readonly ProblemIssue[] | undefined,
+): boolean {
+  return code === "MALFORMED_REQUEST" &&
+    (issues ?? []).some(({ path }) =>
+      Array.isArray(path) ? path[0] === "path" : path === "/path"
+    );
+}
 
 const SHORT_COMMIT = /^[0-9a-f]{4,39}$/i;
 

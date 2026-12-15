@@ -36,9 +36,11 @@ import {
   cleanFolder,
   EMPTY_SOURCE_FORM,
   httpsAddress,
+  folderRefused,
   importedName,
   type ImportFailure,
   importFailureKind,
+  SOURCE_TEXT_LIMIT,
   shortAddress,
   type SourceForm,
   sourceProblems,
@@ -201,12 +203,13 @@ export function AddSkillPage() {
       if (!run.ok) {
         const status = failureStatus(run.error);
         if (status !== null && status < 500) importKey.current = null;
-        const reason = run.error.kind === "problem"
-          ? run.error.problem.reason ?? null
-          : null;
+        const problem = run.error.kind === "problem" ? run.error.problem : null;
+        const reason = problem?.reason ?? null;
         throw new AddFailed(
           status === 404 || status === 409
             ? "removed"
+            : folderRefused(problem?.code ?? null, problem?.issues)
+            ? "folder"
             : importFailureKind(reason, folder, revision, archive),
           created,
         );
@@ -349,6 +352,7 @@ export function AddSkillPage() {
       archive && kind === "address"
         ? "problem.archiveAddress"
         : `problem.${kind}`,
+      { limit: SOURCE_TEXT_LIMIT },
     );
   };
 

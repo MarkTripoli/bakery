@@ -5,8 +5,10 @@ import { useBakeryApi } from "../../api/context.tsx";
 import {
   conversationMessagesQueryOptions,
   conversationParticipantsQueryOptions,
+  conversationQueryOptions,
   notificationGetQueryOptions,
 } from "../../api/query.ts";
+import { failureStatus } from "../../app/async-state.ts";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useSession } from "../../app/session-context.tsx";
@@ -56,13 +58,19 @@ export function SharedConversationPage(
     ...conversationParticipantsQueryOptions(api, scope, conversationId),
     enabled: scoped,
   });
+  const conversation = useQuery({
+    ...conversationQueryOptions(api, scope, conversationId),
+    enabled: scoped,
+    retry: false,
+  });
   const notification = useQuery({
     ...notificationGetQueryOptions(api, scope, landing.n ?? ""),
     enabled: landing.n !== undefined && scoped,
   });
-  const heading = notification.data?.destination.available === true
-    ? notification.data.destination.title
-    : t("tasks.conversation.heading");
+  const heading = conversation.data?.title ||
+    (notification.data?.destination.available === true
+      ? notification.data.destination.title
+      : t("tasks.conversation.heading"));
   const anchored = parseLanding(landing.at);
   const targetId = landing.gone === true
     ? null
@@ -159,19 +167,48 @@ export function SharedConversationPage(
     }).format(new Date(iso));
   const tooLong = body.length > MESSAGE_MAX;
   const partGone = landing.gone === true || landed.missing;
+  const readStatus = conversation.isError
+    ? failureStatus(conversation.error)
+    : null;
+  const outsider = readStatus === 403 || readStatus === 404;
+  const readFailed = conversation.isError && !outsider;
+  const notice = outsider
+    ? partGone
+      ? `${t("notifications.landing.partGone")} ${
+        t("shared.conversation.notice" as never)
+      }`
+      : t("shared.conversation.notice" as never)
+    : partGone
+    ? t("notifications.landing.partGone")
+    : null;
   return (
     <SharedFrame
+      crumb={heading ?? undefined}
+      navigation="inbox"
       testId="shared-conversation-page"
       title={heading}
-      notice={partGone
-        ? `${t("notifications.landing.partGone")} ${
-          t("shared.conversation.notice" as never)
-        }`
-        : t("shared.conversation.notice" as never)}
+      notice={notice}
     >
       <UI.VisuallyHidden aria-live="polite" as="div" role="status">
         {arrival}
       </UI.VisuallyHidden>
+      {readFailed && (
+        <UI.InlineNotice
+          action={
+            <UI.Button
+              variant="secondary"
+              loading={conversation.isFetching}
+              onClick={() => void conversation.refetch()}
+            >
+              {t("core.actions.retry")}
+            </UI.Button>
+          }
+          role="alert"
+          tone="error"
+        >
+          {t("shared.conversation.readFailed" as never)}
+        </UI.InlineNotice>
+      )}
       {messages.data === undefined
         ? <SharedLoading />
         : (

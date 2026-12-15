@@ -6,7 +6,7 @@ import {
   inboxRowSelector,
 } from "./helpers/inbox-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
-import { still } from "./helpers/stills.ts";
+import { still, wideWindow } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -20,6 +20,30 @@ for (
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
     const rowsOf = (page: import("@playwright/test").Page) =>
       page.locator("[data-ui-component=notificationRow]");
+
+    test("long tab labels scroll inside the tab strip, never the page", async ({ page }) => {
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      const tabs = page.getByRole("tab");
+      await expect(tabs.first()).toBeVisible();
+      await page.evaluate(() => {
+        for (const tab of document.querySelectorAll("[role=tab]")) {
+          tab.append(" Benachrichtigungseinstellungsverwaltungsübersicht");
+        }
+      });
+      const overflow = await page.evaluate(() =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      const last = tabs.last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport();
+      await last.click();
+      await expect(last).toHaveAttribute("aria-selected", "true");
+      if (test.info().project.name === "desktop") await wideWindow(page);
+      await still(page, "inbox-long-tabs");
+    });
 
     test("Show more adds the next rows under the ones already read", async ({ page }) => {
       await inboxFixture(page);

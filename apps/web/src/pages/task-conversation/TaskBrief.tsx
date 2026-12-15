@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import type { PromptChip } from "@bakery/ui";
 import { LoaderCircleIcon } from "lucide-react";
 import { type BriefCardLabels, BriefEditor } from "@/components/brief-editor";
@@ -16,8 +17,14 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { TaskReferenceItem, TaskResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
+import { rememberCurrentReturnTo } from "../../app/auth-return.ts";
+import { SIGN_IN_PATH } from "../../app/auth-paths.ts";
 import { taskReferencesQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
+import {
+  useSession,
+  useSessionController,
+} from "../../app/session-context.tsx";
 import {
   formatTaskCount,
   TASK_DESCRIPTION_COUNTER_FROM,
@@ -25,6 +32,12 @@ import {
 } from "../../app/task-limits.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { Notice } from "./Notice.tsx";
+import {
+  type BriefDraftOwner,
+  dropBriefDraft,
+  keepBriefDraft,
+  readBriefDraft,
+} from "../../app/brief-draft.ts";
 import {
   briefChips,
   briefText,
@@ -49,7 +62,10 @@ export function TaskBrief(props: TaskBriefProps) {
   const { translate: t } = useI18n();
   const api = useBakeryApi();
   const scope = useProtectedScope();
-  const [editing, setEditing] = useState(false);
+  const owner = useDraftOwner(task.id);
+  const [editing, setEditing] = useState(
+    () => owner !== null && readBriefDraft(owner) !== null,
+  );
   const tagged = hasMarkers(task.description);
   const read = useQuery({
     ...taskReferencesQueryOptions(api, scope, task.id),
@@ -73,7 +89,7 @@ export function TaskBrief(props: TaskBriefProps) {
     <div
       data-slot="task-brief-read"
       data-ui-region="task-brief"
-      className="flex flex-col gap-2 font-sans text-sm text-foreground"
+      className="flex min-w-0 flex-col gap-2 font-sans text-sm wrap-anywhere text-foreground"
     >
       <span className="sr-only">{t("tasks.conversation.brief")}</span>
       {(!task.description || editable) && (
@@ -135,6 +151,14 @@ export function TaskBrief(props: TaskBriefProps) {
           </p>
         ))}
     </div>
+  );
+}
+
+function useDraftOwner(taskId: string): BriefDraftOwner | null {
+  const principalId = useSession().identity?.principalId ?? null;
+  return useMemo(
+    () => principalId === null ? null : { principalId, taskId },
+    [principalId, taskId],
   );
 }
 
@@ -211,14 +235,24 @@ function TaskBriefForm(
   const organizationId = useProtectedScope().organizationId;
   const { translate: t, locale } = useI18n();
   const id = useId();
+  const navigate = useNavigate();
+  const session = useSessionController();
   const [opened] = useState(task);
+  const owner = useDraftOwner(task.id);
+  const [draft] = useState(() =>
+    locked || owner === null ? null : readBriefDraft(owner)
+  );
+  useEffect(() => {
+    if (draft !== null && owner !== null) dropBriefDraft(owner);
+  }, [draft, owner]);
   const tagged = references.length > 0;
   const [readAt] = useState(() => Date.now());
   const [shown, setShown] = useState<readonly PromptChip[] | null>(null);
-  const [title, setTitle] = useState(task.title);
-  const [brief, setBrief] = useState(
-    tagged ? briefText(task.description, references, "") : task.description,
-  );
+  const [title, setTitle] = useState(draft?.title ?? task.title);
+  const [brief, setBrief] = useState(() => {
+    const description = draft?.description ?? task.description;
+    return tagged ? briefText(description, references, "") : description;
+  });
   const onBriefChange = useCallback((
     text: string,
     kept: readonly PromptChip[],
@@ -230,7 +264,9 @@ function TaskBriefForm(
   const stored = tagged ? storedText(brief, shown ?? chips) : brief;
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<"changed" | "failed" | null>(null);
+  const [problem, setProblem] = useState<
+    "changed" | "failed" | "signedOut" | null
+  >(null);
   const [replacing, setReplacing] = useState(false);
   const [refusals, setRefusals] = useState(0);
   const form = useRef<HTMLFormElement>(null);
@@ -258,6 +294,17 @@ function TaskBriefForm(
   const sameWords = task.title === opened.title &&
     task.description === opened.description;
 
+  const discard = () => {
+    if (owner !== null) dropBriefDraft(owner);
+    onClose();
+  };
+
+  const signIn = async () => {
+    rememberCurrentReturnTo();
+    await session.refresh();
+    void navigate({ to: SIGN_IN_PATH, search: { reason: "expired" } });
+  };
+
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
@@ -275,8 +322,17 @@ function TaskBriefForm(
       input: { title: title.trim(), description: stored },
     });
     if (result.ok) {
+      if (owner !== null) dropBriefDraft(owner);
       await onSaved();
       onClose();
+      return;
+    }
+    if (
+      result.error.kind === "problem" && result.error.problem.status === 401
+    ) {
+      if (owner !== null) keepBriefDraft(owner, { title, description: stored });
+      setProblem("signedOut");
+      setSaving(false);
       return;
     }
     const stale = result.error.kind === "problem" &&
@@ -327,7 +383,7 @@ function TaskBriefForm(
                 size="sm"
                 variant="ghost"
                 className="pointer-coarse:h-11"
-                onClick={onClose}
+                onClick={discard}
               >
                 {t("tasks.conversation.brief.discard")}
               </Button>
@@ -421,7 +477,25 @@ function TaskBriefForm(
             </p>
           )}
       </div>
-      {!locked && problem !== null && (
+      {!locked && problem === "signedOut" && (
+        <Notice
+          action={
+            <Button
+              type="button"
+              size="sm"
+              className="pointer-coarse:h-11"
+              onClick={() => void signIn()}
+            >
+              {t("tasks.conversation.brief.signIn")}
+            </Button>
+          }
+          role="alert"
+          tone="error"
+        >
+          {t("tasks.conversation.brief.signedOut")}
+        </Notice>
+      )}
+      {!locked && problem !== null && problem !== "signedOut" && (
         <Notice tone={problem === "changed" ? "warning" : "error"}>
           {t(
             problem === "changed"
@@ -450,7 +524,7 @@ function TaskBriefForm(
             variant="outline"
             className="pointer-coarse:h-11"
             disabled={saving}
-            onClick={onClose}
+            onClick={discard}
           >
             {t("core.actions.cancel")}
           </Button>

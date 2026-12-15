@@ -2,9 +2,11 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   EMPTY_SOURCE_FORM,
+  folderRefused,
   httpsAddress,
   importedName,
   importFailureKind,
+  SOURCE_TEXT_LIMIT,
   sourceProblems,
 } from "../../apps/web/src/pages/library/skill-source-state.ts";
 
@@ -115,4 +117,75 @@ test("a web address archive needs no revision and has its own words", () => {
     "unavailableArchive",
   );
   assertEquals(importFailureKind("SOURCE_TIMEOUT", "", "", true), "timeout");
+});
+
+const filled = {
+  ...EMPTY_SOURCE_FORM,
+  address: "https://example.test/org/repo",
+  name: "Team skills",
+  licence: "MIT",
+  revision: "main",
+};
+
+test("a name over the limit is named before anything is sent", () => {
+  assertEquals(
+    sourceProblems(
+      { ...filled, name: "a".repeat(SOURCE_TEXT_LIMIT + 1) },
+      false,
+      false,
+    ),
+    { name: "nameLong" },
+  );
+  assertEquals(
+    sourceProblems(
+      { ...filled, name: "a".repeat(SOURCE_TEXT_LIMIT) },
+      false,
+      false,
+    ),
+    {},
+  );
+});
+
+test("a hidden character in the name has its own problem, not an empty name", () => {
+  assertEquals(
+    sourceProblems({ ...filled, name: "Team\u0000skills" }, false, false),
+    { name: "nameCharacter" },
+  );
+});
+
+test("a licence over the limit is named", () => {
+  assertEquals(
+    sourceProblems(
+      { ...filled, licence: "m".repeat(SOURCE_TEXT_LIMIT + 1) },
+      false,
+      false,
+    ),
+    { licence: "licenceLong" },
+  );
+});
+
+test("a folder that climbs out of the repository is named", () => {
+  for (const folder of ["../../../etc", "skills/../..", "./x", "a\u0007b"]) {
+    assertEquals(sourceProblems({ ...filled, folder }, false, false), {
+      folder: "folder",
+    }, folder);
+  }
+  assertEquals(
+    sourceProblems({ ...filled, folder: "skills/review" }, false, false),
+    {},
+  );
+});
+
+test("only a malformed request about the folder is called a folder problem", () => {
+  assertEquals(
+    folderRefused("MALFORMED_REQUEST", [{ path: ["path"] }]),
+    true,
+  );
+  assertEquals(folderRefused("MALFORMED_REQUEST", [{ path: "/path" }]), true);
+  assertEquals(
+    folderRefused("MALFORMED_REQUEST", [{ path: ["revision"] }]),
+    false,
+  );
+  assertEquals(folderRefused("MALFORMED_REQUEST", undefined), false);
+  assertEquals(folderRefused("VALIDATION_FAILED", [{ path: ["path"] }]), false);
 });
