@@ -71,7 +71,6 @@ import {
   NORTHWIND_FIXTURE_PROFILE,
   SHELL_FIXTURE_IDENTITY,
 } from "../fixtures/shell-identity.ts";
-import { useDocumentTitle } from "./page-title.ts";
 import { ShellSlotsProvider, useShellSlotTargets } from "./shell-slots.tsx";
 import { ErrorStatus, NotFoundStatus } from "./status-pages.tsx";
 import { preloadOfflineScenes } from "./status-scene-preload.ts";
@@ -382,7 +381,6 @@ const BOTTOM_BAR_PATHS: readonly string[] = [
 const REPOSITORY_PATH = /^\/projects\/repositories\/[^/]+(\/rules)?\/?$/;
 
 export function AppLayout() {
-  useDocumentTitle();
   return (
     <ShellSlotsProvider>
       <ShellFrame />
