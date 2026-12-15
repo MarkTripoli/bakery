@@ -13,20 +13,20 @@ export function TwoFactorOff(
   return (
     <UI.SettingsContent data-testid={testId}>
       <UI.PageHeader
-        actions={
-          <Button
-            onClick={() => void navigate({ to: TWO_FACTOR_SETUP_PATH })}
-            size="sm"
-            variant="outline"
-          >
-            {translate("auth.settings.twoFactor.off.setUp")}
-          </Button>
-        }
         description={translate(reason)}
         flush
         title={translate("auth.settings.twoFactor.off.title")}
         variant="list"
       />
+      <div>
+        <Button
+          onClick={() => void navigate({ to: TWO_FACTOR_SETUP_PATH })}
+          size="sm"
+          variant="outline"
+        >
+          {translate("auth.settings.twoFactor.off.setUp")}
+        </Button>
+      </div>
     </UI.SettingsContent>
   );
 }
