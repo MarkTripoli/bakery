@@ -1,16 +1,16 @@
-import type { ComponentProps, KeyboardEvent, ReactNode } from "react";
-import { useEffect, useId, useRef } from "react";
-import { CircleHelpIcon, InfoIcon, Loader2Icon } from "lucide-react";
-import { cn } from "cn";
+import type { ComponentProps, ReactNode } from "react";
+import { useRef } from "react";
+import { InfoIcon, Loader2Icon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 
 export function DeliveryNotice(
   { children, className, icon, tone, ...props }:
@@ -66,52 +66,37 @@ export function DeliveryDialog(
     title: ReactNode;
   }>,
 ) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog === null) return;
-    if (!open) {
-      if (dialog.open) dialog.close();
-      return;
-    }
-    if (dialog.open) return;
-    dialog.showModal();
-    focusFirstFieldOrSafeAction(dialog);
-  }, [open]);
+  const returnFocus = useRef<HTMLElement | null>(null);
   return (
-    <dialog
-      aria-labelledby={titleId}
-      aria-modal="true"
-      className="m-auto max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] gap-6 overflow-y-auto rounded-xl border-0 bg-popover p-6 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none open:grid backdrop:bg-black/10 sm:max-w-md"
-      data-slot="dialog-content"
-      onCancel={(event) => {
-        event.preventDefault();
-        onOpenChange(false);
-      }}
-      onKeyDown={containFocus}
-      ref={dialogRef}
-      role={alert ? "alertdialog" : "dialog"}
-    >
-      <div className="flex flex-col gap-2" data-slot="dialog-header">
-        <h2
-          className="font-heading leading-none font-medium"
-          data-slot="dialog-title"
-          id={titleId}
-        >
-          {title}
-        </h2>
-      </div>
-      <div className="flex min-w-0 flex-col gap-3">{children}</div>
-      {footer === undefined ? null : (
-        <div
-          className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
-          data-slot="dialog-footer"
-        >
-          {footer}
-        </div>
-      )}
-    </dialog>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const target = returnFocus.current;
+          returnFocus.current = null;
+          if (focusIsUnclaimed() && target?.isConnected) target.focus();
+        }}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocus.current = document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+          focusFirstFieldOrSafeAction(event.currentTarget);
+        }}
+        role={alert ? "alertdialog" : "dialog"}
+        showCloseButton={!alert}
+      >
+        <DialogHeader>
+          <DialogTitle className={alert ? undefined : "pr-8"}>
+            {title}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex min-w-0 flex-col gap-3">{children}</div>
+        {footer === undefined ? null : <DialogFooter>{footer}</DialogFooter>}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -120,91 +105,17 @@ const initialFocusSelectors = [
   "[data-slot=dialog-footer] button:not(:disabled)",
 ] as const;
 
-function focusFirstFieldOrSafeAction(dialog: HTMLDialogElement) {
+function focusIsUnclaimed() {
+  return document.activeElement === null ||
+    document.activeElement === document.body;
+}
+
+function focusFirstFieldOrSafeAction(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return;
   for (const selector of initialFocusSelectors) {
-    const target = dialog.querySelector<HTMLElement>(selector);
-    target?.focus();
-    if (target !== null && document.activeElement === target) return;
+    const candidate = target.querySelector<HTMLElement>(selector);
+    candidate?.focus();
+    if (candidate !== null && document.activeElement === candidate) return;
   }
-}
-
-function tabbable(dialog: HTMLElement) {
-  return [
-    ...dialog.querySelectorAll<HTMLElement>(
-      "a[href], button, input, select, textarea, [tabindex]",
-    ),
-  ].filter((element) =>
-    !element.matches(":disabled") && element.tabIndex >= 0 &&
-    element.getClientRects().length > 0
-  );
-}
-
-function containFocus(event: KeyboardEvent<HTMLDialogElement>) {
-  if (event.key !== "Tab") return;
-  const focusable = tabbable(event.currentTarget);
-  const first = focusable[0];
-  const last = focusable.at(-1);
-  if (first === undefined || last === undefined || first === last) return;
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
-
-export function DeliveryField(
-  { children, error, hint, htmlFor, label, required = false }: Readonly<{
-    children: ReactNode;
-    error?: string;
-    hint?: string;
-    htmlFor: string;
-    label: string;
-    required?: boolean;
-  }>,
-) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={htmlFor}>
-        {label}
-        {required
-          ? <span aria-hidden="true" className="text-destructive">*</span>
-          : null}
-      </Label>
-      {children}
-      {hint === undefined
-        ? null
-        : <p className="text-xs text-muted-foreground">{hint}</p>}
-      {error === undefined
-        ? null
-        : <p className="text-xs text-destructive">{error}</p>}
-    </div>
-  );
-}
-
-export const deliveryTextareaClass =
-  "w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30";
-
-export function DeliveryHelpTip(
-  { children, label }: Readonly<{ children: ReactNode; label: string }>,
-) {
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            aria-label={label}
-            className="pointer-coarse:size-11 text-muted-foreground"
-            size="icon-xs"
-            type="button"
-            variant="ghost"
-          >
-            <CircleHelpIcon aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{children}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
+  target.focus();
 }

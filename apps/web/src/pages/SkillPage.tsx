@@ -3,19 +3,20 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Loader2Icon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NothingHereState } from "@/components/states";
 import {
   DataText,
   DetailItem,
   DetailList,
-  HelpTip,
   SkillCrumbs,
   SkillNotice,
   SkillPageFrame,
   SkillPageHeader,
   SkillPanel,
 } from "@/components/skills/skill-layout";
+import { HelpTip } from "@/components/help-tip";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import type {
   SkillResponse,
@@ -425,7 +426,7 @@ function VersionsCard(
                       </p>
                       {version.id === skill.activeVersionId
                         ? (
-                          <Badge variant="secondary">
+                          <Badge className="bg-success/10 text-success">
                             {translate("library.skill.versions.inUse")}
                           </Badge>
                         )
@@ -458,6 +459,9 @@ function VersionsCard(
             aria-busy={versions.isFetchingNextPage || undefined}
             onClick={() => void versions.fetchNextPage()}
           >
+            {versions.isFetchingNextPage
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate("library.skill.more")}
           </Button>
         )
@@ -639,6 +643,9 @@ function UsedByCard(
             aria-busy={usedBy.isFetchingNextPage || undefined}
             onClick={() => void usedBy.fetchNextPage()}
           >
+            {usedBy.isFetchingNextPage
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate("library.skill.more")}
           </Button>
         )
@@ -751,6 +758,9 @@ function AccessCard(
             aria-busy={grants.isFetchingNextPage || undefined}
             onClick={() => void grants.fetchNextPage()}
           >
+            {grants.isFetchingNextPage
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate("library.skill.more")}
           </Button>
         )

@@ -1,4 +1,5 @@
-import type { HTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { CircleAlertIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -9,7 +10,13 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -19,11 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
 
 export function SkillPageFrame(
@@ -34,6 +37,7 @@ export function SkillPageFrame(
   return (
     <div
       {...props}
+      data-slot="skill-page-frame"
       className={cn(
         "flex w-full min-w-0 flex-col gap-6 font-sans text-foreground md:gap-7",
         wide ? null : "max-w-3xl",
@@ -47,6 +51,11 @@ export function SkillPageFrame(
 
 export type SkillCrumb = Readonly<{ href?: string; label: ReactNode }>;
 
+function crumbKey(item: SkillCrumb, index: number) {
+  return item.href ??
+    (typeof item.label === "string" ? item.label : `crumb-${index}`);
+}
+
 export function SkillCrumbs(
   { label, items }: Readonly<{ label: string; items: readonly SkillCrumb[] }>,
 ) {
@@ -56,7 +65,7 @@ export function SkillCrumbs(
         {items.map((item, index) => {
           const last = index === items.length - 1;
           return (
-            <BreadcrumbItem key={index}>
+            <BreadcrumbItem key={crumbKey(item, index)}>
               {last || item.href === undefined
                 ? (
                   <BreadcrumbPage aria-current={last ? "page" : undefined}>
@@ -64,7 +73,9 @@ export function SkillCrumbs(
                   </BreadcrumbPage>
                 )
                 : (
-                  <BreadcrumbLink href={item.href}>{item.label}</BreadcrumbLink>
+                  <BreadcrumbLink asChild>
+                    <Link to={item.href}>{item.label}</Link>
+                  </BreadcrumbLink>
                 )}
               {last ? null : <BreadcrumbSeparator />}
             </BreadcrumbItem>
@@ -83,7 +94,10 @@ export function SkillPageHeader(
   }>,
 ) {
   return (
-    <header className="flex flex-col gap-3 border-b pb-4 md:flex-row md:items-start md:justify-between">
+    <header
+      data-slot="skill-page-header"
+      className="flex flex-col gap-3 border-b pb-4 md:flex-row md:items-start md:justify-between"
+    >
       <div className="flex min-w-0 flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight break-words">
           {title}
@@ -101,27 +115,27 @@ export function SkillPageHeader(
 
 export function SkillPanel(
   { children, title, action, className, ...props }:
-    & Omit<HTMLAttributes<HTMLElement>, "title">
+    & Omit<ComponentProps<typeof Card>, "title">
     & Readonly<{ children?: ReactNode; title?: ReactNode; action?: ReactNode }>,
 ) {
   return (
-    <section
+    <Card
       {...props}
-      className={cn(
-        "flex min-w-0 flex-col gap-4 rounded-xl bg-card p-4 text-sm text-card-foreground shadow-xs ring-1 ring-foreground/10 md:p-6",
-        className,
-      )}
+      size="sm"
+      className={cn("min-w-0 md:[--card-spacing:--spacing(6)]", className)}
     >
-      {title === undefined
-        ? null
-        : (
-          <div className="flex items-start justify-between gap-3">
+      {title === undefined ? null : (
+        <CardHeader>
+          <CardTitle>
             <h2 className="text-base font-medium">{title}</h2>
-            {action ? <div className="shrink-0">{action}</div> : null}
-          </div>
-        )}
-      {children}
-    </section>
+          </CardTitle>
+          {action ? <CardAction>{action}</CardAction> : null}
+        </CardHeader>
+      )}
+      <CardContent className="flex min-w-0 flex-col gap-4">
+        {children}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -131,7 +145,11 @@ export function DetailList(
     & Readonly<{ children: ReactNode }>,
 ) {
   return (
-    <dl {...props} className={cn("flex min-w-0 flex-col divide-y", className)}>
+    <dl
+      {...props}
+      data-slot="detail-list"
+      className={cn("flex min-w-0 flex-col divide-y", className)}
+    >
       {children}
     </dl>
   );
@@ -168,96 +186,9 @@ export function DataText(
   );
 }
 
-export function HelpTip(
-  { label, children }: Readonly<{ label: string; children: ReactNode }>,
-) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={label}
-          className="pointer-coarse:size-11"
-        >
-          <InfoIcon aria-hidden="true" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="flex flex-col gap-1 text-sm">
-        <p className="font-medium">{label}</p>
-        <p role="tooltip" className="text-muted-foreground">{children}</p>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-export function fieldDescription(
-  htmlFor: string,
-  error: ReactNode,
-  hint: ReactNode,
-) {
-  return error ? `${htmlFor}-error` : hint ? `${htmlFor}-hint` : undefined;
-}
-
-export function FormField(
-  { label, htmlFor, hint, error, counter, required = false, children }:
-    Readonly<{
-      label: ReactNode;
-      htmlFor: string;
-      hint?: ReactNode;
-      error?: ReactNode;
-      counter?: Readonly<{ text: ReactNode; over: boolean }>;
-      required?: boolean;
-      children: ReactNode;
-    }>,
-) {
-  return (
-    <div
-      className="flex min-w-0 flex-col gap-2"
-      data-state={error ? "invalid" : "default"}
-    >
-      <Label htmlFor={htmlFor}>
-        {label}
-        {required ? <span aria-hidden="true">*</span> : null}
-      </Label>
-      {children}
-      {error
-        ? (
-          <p
-            id={`${htmlFor}-error`}
-            role="alert"
-            className="text-xs text-destructive"
-          >
-            {error}
-          </p>
-        )
-        : hint
-        ? (
-          <p id={`${htmlFor}-hint`} className="text-xs text-muted-foreground">
-            {hint}
-          </p>
-        )
-        : null}
-      {counter === undefined ? null : (
-        <p
-          aria-live="off"
-          data-over={counter.over ? "" : undefined}
-          className={cn(
-            "text-xs text-muted-foreground",
-            counter.over ? "text-destructive" : null,
-          )}
-        >
-          {counter.text}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function ChoiceOption(
-  { title, description, unavailable, className, ...input }:
-    & Omit<InputHTMLAttributes<HTMLInputElement>, "title" | "type">
+  { title, description, unavailable, className, ...item }:
+    & Omit<ComponentProps<typeof RadioGroupItem>, "title">
     & Readonly<{
       title: ReactNode;
       description?: ReactNode;
@@ -265,17 +196,13 @@ export function ChoiceOption(
     }>,
 ) {
   return (
-    <label
+    <Label
       className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm has-checked:border-primary has-checked:bg-muted has-disabled:cursor-not-allowed has-disabled:opacity-60",
+        "flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm leading-normal font-normal has-data-[state=checked]:border-primary has-data-[state=checked]:bg-muted has-disabled:cursor-not-allowed has-disabled:opacity-60",
         className,
       )}
     >
-      <input
-        {...input}
-        type="radio"
-        className="mt-0.5 size-4 shrink-0 accent-primary"
-      />
+      <RadioGroupItem {...item} className="mt-0.5" />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="font-medium">{title}</span>
         {description
@@ -285,7 +212,7 @@ export function ChoiceOption(
           ? <span className="text-muted-foreground">{unavailable}</span>
           : null}
       </span>
-    </label>
+    </Label>
   );
 }
 
@@ -303,9 +230,7 @@ export function SkillNotice(
       data-tone={tone}
       variant={tone === "error" ? "destructive" : "default"}
       className={cn(
-        tone === "warning"
-          ? "border-amber-500/40 text-amber-800 dark:text-amber-300"
-          : null,
+        tone === "warning" ? "border-warning/40 text-warning" : null,
         className,
       )}
     >

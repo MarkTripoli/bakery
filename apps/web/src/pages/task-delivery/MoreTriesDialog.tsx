@@ -3,9 +3,9 @@ import { Input } from "@/components/ui/input";
 import {
   DeliveryActionButton,
   DeliveryDialog,
-  DeliveryField,
   DeliveryNotice,
 } from "@/components/delivery-controls";
+import { fieldDescription, FormField } from "@/components/form-field";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { MoreTriesPhase } from "./use-more-tries.ts";
@@ -44,6 +44,12 @@ export function MoreTriesDialog(
   const [missing, setMissing] = useState(false);
   const working = phase === "working";
   const notice = NOTICE_KEYS[phase];
+  const hint = t("tasks.delivery.moreTries.hint", { max });
+  const fieldError = missing
+    ? t("tasks.delivery.moreTries.invalid", { max })
+    : phase === "tooMany"
+    ? t("tasks.delivery.moreTries.tooMany", { max })
+    : undefined;
   const give = async () => {
     const tries = wholeNumber(text, max);
     if (tries === null) {
@@ -82,17 +88,14 @@ export function MoreTriesDialog(
       title={t("tasks.delivery.moreTries.title")}
     >
       <p className="text-sm">{t("tasks.delivery.moreTries.body", { count })}</p>
-      <DeliveryField
-        error={missing
-          ? t("tasks.delivery.moreTries.invalid", { max })
-          : phase === "tooMany"
-          ? t("tasks.delivery.moreTries.tooMany", { max })
-          : undefined}
-        hint={t("tasks.delivery.moreTries.hint", { max })}
+      <FormField
+        error={fieldError}
+        hint={hint}
         htmlFor={fieldId}
         label={t("tasks.delivery.moreTries.label")}
       >
         <Input
+          aria-describedby={fieldDescription(fieldId, fieldError, hint)}
           aria-invalid={missing || phase === "tooMany" || undefined}
           autoComplete="off"
           className="w-32"
@@ -110,7 +113,7 @@ export function MoreTriesDialog(
           type="number"
           value={text}
         />
-      </DeliveryField>
+      </FormField>
       {notice === undefined ? null : (
         <DeliveryNotice
           data-testid="delivery-more-tries-notice"

@@ -69,7 +69,7 @@ export function ArtifactLayout({
               </h1>
               {description
                 ? (
-                  <div className="text-sm text-muted-foreground">
+                  <div className="text-sm text-foreground/70">
                     {description}
                   </div>
                 )

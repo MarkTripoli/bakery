@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import {
   ArtifactLayout,
@@ -8,6 +8,15 @@ import {
 } from "@/components/artifact-layout";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { InlineLink } from "@/components/ui/inline-link";
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { ArtifactRevisionDetailsView } from "./ArtifactRevisionDetailsView.tsx";
@@ -1047,8 +1056,8 @@ export function ArtifactRetrievalPage(
         }),
         tone: "information",
         actions: (
-          <a
-            className="text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+          <InlineLink
+            className="text-sm pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
             data-testid="artifact-retrieval-open-newest"
             href={`/tasks/${taskId}/artifacts/${artifactId}?version=${newestId}`}
             onClick={(event) => {
@@ -1061,7 +1070,7 @@ export function ArtifactRetrievalPage(
                 revision: newest.revision,
               })
               : translate("artifact.live.staleOpenNewest")}
-          </a>
+          </InlineLink>
         ),
       });
     }
@@ -1403,6 +1412,31 @@ export function ArtifactRetrievalPage(
         title={title}
         description={translate("artifact.retrieval.forbiddenDescription")}
         testId="artifact-retrieval-forbidden"
+        breadcrumbs={
+          <Breadcrumb aria-label={translate("shell.navigation.breadcrumb")}>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link to="/tasks">{translate("shell.navigation.work")}</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link to="/tasks/$taskId" params={{ taskId }}>
+                    {translate("tasks.detail.pageTitle")}
+                  </Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage aria-current="page">
+                  {translate("tasks.artifactPane.label")}
+                </BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        }
         preview={{
           state: "denied",
           label: translate("artifact.view.accessDenied"),

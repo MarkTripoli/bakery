@@ -13,10 +13,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   DeliveryActionButton,
   DeliveryDialog,
-  DeliveryField,
   DeliveryNotice,
-  deliveryTextareaClass,
 } from "@/components/delivery-controls";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Textarea } from "@/components/ui/textarea";
 import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
@@ -639,8 +639,11 @@ type ApprovalDialog = "approve" | "changes" | "reject";
 const MAX_NOTE = 4000;
 
 /** Opens a dialog's field only once the dialog really is open. */
+const OPEN_DIALOG = '[data-slot="dialog-content"][data-state="open"]';
+const MOUNTED_DIALOG = '[data-slot="dialog-content"]';
+
 const fieldInOpenDialog = (id: string) => () =>
-  document.querySelector<HTMLElement>(`dialog[open] [id="${id}"]`);
+  document.querySelector<HTMLElement>(`${OPEN_DIALOG} [id="${id}"]`);
 
 function ReadyView(
   {
@@ -782,6 +785,17 @@ function ReadyView(
   const known = knownCommits(model.commits);
   const note = comment.trim();
   const tooLong = note.length > MAX_NOTE;
+  const changesHint = t("tasks.delivery.approval.changesDialog.hint");
+  const changesError = tooLong
+    ? t("tasks.delivery.approval.changesDialog.tooLong", {
+      count: note.length,
+      max: MAX_NOTE,
+    })
+    : undefined;
+  const reasonHint = t("tasks.delivery.release.dialog.reason.help");
+  const reasonError = reasonMissing
+    ? t("tasks.delivery.release.dialog.reason.empty")
+    : undefined;
   const waiting = model.approval?.state === "waiting";
 
   // Someone else decided, or the changes moved: a dialog asking for a decision
@@ -808,7 +822,7 @@ function ReadyView(
     // until no dialog is open: a refusal's notice then takes focus, else the
     // card's title, which announces the new state.
     focusAfterPaint(() =>
-      document.querySelector("dialog[open]") !== null ? null : (
+      document.querySelector(MOUNTED_DIALOG) !== null ? null : (
         document.getElementById(NOTICE_ID) ??
           document.getElementById(NOW_TITLE_ID)
       )
@@ -837,7 +851,7 @@ function ReadyView(
     // once, in the card, where the person looks next.
     setMergeOpen(false);
     focusAfterPaint(() =>
-      document.querySelector("dialog[open]") !== null ? null : (
+      document.querySelector(MOUNTED_DIALOG) !== null ? null : (
         document.getElementById(MERGE_NOTICE_ID) ??
           document.getElementById(NOW_TITLE_ID)
       )
@@ -879,7 +893,7 @@ function ReadyView(
     setGoBackOpen(false);
     setReason("");
     focusAfterPaint(() =>
-      document.querySelector("dialog[open]") !== null
+      document.querySelector(MOUNTED_DIALOG) !== null
         ? null
         : document.getElementById(NOW_TITLE_ID)
     );
@@ -1472,19 +1486,18 @@ function ReadyView(
         <p className="text-sm text-muted-foreground">
           {t("tasks.delivery.approval.changesDialog.intro")}
         </p>
-        <DeliveryField
-          error={tooLong
-            ? t("tasks.delivery.approval.changesDialog.tooLong", {
-              count: note.length,
-              max: MAX_NOTE,
-            })
-            : undefined}
-          hint={t("tasks.delivery.approval.changesDialog.hint")}
+        <FormField
+          error={changesError}
+          hint={changesHint}
           htmlFor={changesFieldId}
           label={t("tasks.delivery.approval.changesDialog.label")}
         >
-          <textarea
-            className={deliveryTextareaClass}
+          <Textarea
+            aria-describedby={fieldDescription(
+              changesFieldId,
+              changesError,
+              changesHint,
+            )}
             aria-invalid={tooLong || undefined}
             aria-required="true"
             id={changesFieldId}
@@ -1495,7 +1508,7 @@ function ReadyView(
             rows={4}
             value={comment}
           />
-        </DeliveryField>
+        </FormField>
         {dialog === "changes" && dialogNotice}
       </DeliveryDialog>
       <DeliveryDialog
@@ -1597,17 +1610,19 @@ function ReadyView(
               )}
             />
           </p>
-          <DeliveryField
-            error={reasonMissing
-              ? t("tasks.delivery.release.dialog.reason.empty")
-              : undefined}
-            hint={t("tasks.delivery.release.dialog.reason.help")}
+          <FormField
+            error={reasonError}
+            hint={reasonHint}
             htmlFor={reasonId}
             label={t("tasks.delivery.release.dialog.reason.label")}
             required
           >
-            <textarea
-              className={deliveryTextareaClass}
+            <Textarea
+              aria-describedby={fieldDescription(
+                reasonId,
+                reasonError,
+                reasonHint,
+              )}
               aria-invalid={reasonMissing || undefined}
               aria-required="true"
               id={reasonId}
@@ -1621,7 +1636,7 @@ function ReadyView(
               rows={3}
               value={reason}
             />
-          </DeliveryField>
+          </FormField>
           {goBackNotice === null ? null : (
             <DeliveryNotice
               data-testid="delivery-go-back-notice"

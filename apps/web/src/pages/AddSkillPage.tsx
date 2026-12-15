@@ -10,14 +10,14 @@ import {
   ChoiceOption,
   DetailItem,
   DetailList,
-  fieldDescription,
-  FormField,
   SkillCrumbs,
   SkillNotice,
   SkillPageFrame,
   SkillPageHeader,
   SkillPanel,
 } from "@/components/skills/skill-layout";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { RadioGroup } from "@/components/ui/radio-group";
 import type { MessageKey } from "@bakery/i18n";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -486,42 +486,36 @@ export function AddSkillPage() {
               <div className="flex min-w-0 flex-col gap-4">
                 <h2 className="text-base font-semibold">{copy("from")}</h2>
                 {!admin ? null : (
-                  <div
+                  <RadioGroup
                     className="flex min-w-0 flex-col gap-2"
-                    role="radiogroup"
                     aria-label={copy("from")}
+                    disabled={reading}
+                    name="skill-add-from"
+                    onValueChange={(next) =>
+                      next === "saved"
+                        ? setFrom("saved")
+                        : pickNew(next === "url" ? "url" : "git")}
+                    value={fromSaved ? "saved" : from}
                   >
                     <ChoiceOption
-                      checked={from === "git"}
-                      disabled={reading}
-                      name="skill-add-from"
-                      onChange={() => pickNew("git")}
                       title={copy("newRepository")}
                       value="git"
                     />
                     <ChoiceOption
-                      checked={from === "url"}
                       description={copy("webAddressHint")}
-                      disabled={reading}
-                      name="skill-add-from"
-                      onChange={() => pickNew("url")}
                       title={copy("webAddress")}
                       value="url"
                     />
                     {saved.length === 0 ? null : (
                       <ChoiceOption
-                        checked={fromSaved}
                         description={copy("savedCount", {
                           count: saved.length,
                         })}
-                        disabled={reading}
-                        name="skill-add-from"
-                        onChange={() => setFrom("saved")}
                         title={copy("savedSource")}
                         value="saved"
                       />
                     )}
-                  </div>
+                  </RadioGroup>
                 )}
                 {fromSaved
                   ? (
@@ -588,45 +582,44 @@ export function AddSkillPage() {
                   copy(archive ? "hint.archiveFolder" : "hint.folder"),
                 )}
               </div>
-              <div
-                className="flex min-w-0 flex-col gap-2"
-                role="radiogroup"
-                aria-label={translate("library.skills.new.who")}
-              >
+              <div className="flex min-w-0 flex-col gap-2">
                 <h2 className="text-base font-semibold">
                   {translate("library.skills.new.who")}
                 </h2>
-                <ChoiceOption
-                  checked={who === "organization"}
-                  {...(!admin
-                    ? {
-                      description: translate(
-                        "library.skill.copy.organizationOnlyAdmins",
-                      ),
-                    }
-                    : organizationName === ""
-                    ? {}
-                    : {
-                      description: translate(
-                        "library.skill.copy.organizationHint",
-                        { organization: organizationName },
-                      ),
-                    })}
-                  disabled={reading || !admin}
+                <RadioGroup
+                  className="flex min-w-0 flex-col gap-2"
+                  aria-label={translate("library.skills.new.who")}
                   name="skill-add-who"
-                  onChange={() => setWho("organization")}
-                  title={translate("library.skill.scope.organization")}
-                  value="organization"
-                />
-                <ChoiceOption
-                  checked={who === "personal"}
-                  description={translate("library.skill.copy.personalHint")}
-                  disabled={reading}
-                  name="skill-add-who"
-                  onChange={() => setWho("personal")}
-                  title={translate("library.skill.scope.personal")}
-                  value="personal"
-                />
+                  onValueChange={(next) =>
+                    setWho(next === "personal" ? "personal" : "organization")}
+                  value={who}
+                >
+                  <ChoiceOption
+                    {...(!admin
+                      ? {
+                        description: translate(
+                          "library.skill.copy.organizationOnlyAdmins",
+                        ),
+                      }
+                      : organizationName === ""
+                      ? {}
+                      : {
+                        description: translate(
+                          "library.skill.copy.organizationHint",
+                          { organization: organizationName },
+                        ),
+                      })}
+                    disabled={reading || !admin}
+                    title={translate("library.skill.scope.organization")}
+                    value="organization"
+                  />
+                  <ChoiceOption
+                    description={translate("library.skill.copy.personalHint")}
+                    disabled={reading}
+                    title={translate("library.skill.scope.personal")}
+                    value="personal"
+                  />
+                </RadioGroup>
               </div>
             </div>
           </SkillPanel>

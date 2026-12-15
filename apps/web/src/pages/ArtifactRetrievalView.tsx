@@ -15,7 +15,7 @@ import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { Button } from "@/components/ui/button";
 import { LoaderCircleIcon } from "lucide-react";
 import { useShellViewport } from "../app/responsive.ts";
-import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
+import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 
 export type ArtifactEvidence = {
   readonly title: string;
@@ -98,7 +98,7 @@ export function ArtifactRetrievalView(props: ArtifactRetrievalViewProps) {
         title={props.title}
         eyebrow={
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-foreground/70">
               {props.artifactLabel} · {props.kind.toUpperCase()}
             </span>
             {props.revision === ""
@@ -323,8 +323,9 @@ export function ArtifactPreviewView(props: ArtifactPreviewViewProps) {
 }
 
 export function ArtifactUnavailableView(
-  { title, description, preview, status, testId, busy = false }: {
+  { title, description, preview, status, testId, busy = false, breadcrumbs }: {
     readonly busy?: boolean;
+    readonly breadcrumbs?: ReactNode;
     readonly title: string;
     readonly description: string;
     readonly preview:
@@ -341,6 +342,9 @@ export function ArtifactUnavailableView(
   return (
     <>
       <ShellActiveNavigation id="work" />
+      {breadcrumbs === undefined
+        ? null
+        : <ShellSlot name="breadcrumbs">{breadcrumbs}</ShellSlot>}
       <ArtifactLayout
         data-testid={testId}
         title={preview.state === "denied" ? undefined : title}

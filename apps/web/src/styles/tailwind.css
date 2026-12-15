@@ -51,6 +51,12 @@
 @source "../pages/task-attachments/AttachedFiles.tsx";
 @source "../pages/task-delivery";
 @source "../pages/task-handover/HandOver.tsx";
+@source "../pages/AddSkillPage.tsx";
+@source "../pages/SkillPage.tsx";
+@source "../pages/SkillEditorPage.tsx";
+@source "../pages/SkillUpdatePage.tsx";
+@source "../pages/ArtifactRetrievalPage.tsx";
+@source "../pages/ArtifactRetrievalView.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -141,6 +147,8 @@
   --color-accent: var(--shadcn-accent);
   --color-accent-foreground: var(--shadcn-accent-foreground);
   --color-destructive: var(--shadcn-destructive);
+  --color-success: var(--shadcn-success);
+  --color-warning: var(--shadcn-warning);
   --color-border: var(--shadcn-border);
   --color-input: var(--shadcn-input);
   --color-ring: var(--shadcn-ring);
@@ -180,6 +188,8 @@
   --shadcn-secondary-foreground: oklch(0.205 0 0);
   --shadcn-muted: oklch(0.97 0 0);
   --shadcn-muted-foreground: oklch(0.556 0 0);
+  --shadcn-success: oklch(0.527 0.154 150.069);
+  --shadcn-warning: oklch(0.555 0.163 48.998);
   --shadcn-accent: oklch(0.97 0 0);
   --shadcn-accent-foreground: oklch(0.205 0 0);
   --shadcn-destructive: oklch(0.49 0.205 27.5);
@@ -222,6 +232,8 @@
   --shadcn-secondary-foreground: oklch(0.985 0 0);
   --shadcn-muted: oklch(0.269 0 0);
   --shadcn-muted-foreground: oklch(0.708 0 0);
+  --shadcn-success: oklch(0.792 0.209 151.711);
+  --shadcn-warning: oklch(0.828 0.189 84.429);
   --shadcn-accent: oklch(0.269 0 0);
   --shadcn-accent-foreground: oklch(0.985 0 0);
   --shadcn-destructive: oklch(0.8 0.13 22);

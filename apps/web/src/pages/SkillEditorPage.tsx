@@ -20,17 +20,17 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { NothingHereState } from "@/components/states";
+import { AppToast } from "@/components/app-toast";
 import {
   ConfirmDialog,
   DataText,
-  fieldDescription,
-  FormField,
   SkillCrumbs,
   SkillNotice,
   SkillPageFrame,
   SkillPageHeader,
   SkillPanel,
 } from "@/components/skills/skill-layout";
+import { fieldDescription, FormField } from "@/components/form-field";
 import { EllipsisIcon } from "lucide-react";
 import type { SkillResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -525,14 +525,23 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     </Button>
   );
   const draftBar = (
-    <UI.DraftBar
+    <div
+      data-slot="draft-bar"
       data-testid="skill-editor-actions"
-      summary={draft.baseRevision === null
-        ? translate("library.skills.editor.draftNew")
-        : translate("library.skills.editor.draftBased", {
-          number: draft.baseRevision,
-        })}
-      secondaryAction={
+      className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg"
+    >
+      <p
+        aria-live="polite"
+        role="status"
+        className="min-w-0 flex-[1_1_16rem] text-sm break-words"
+      >
+        {draft.baseRevision === null
+          ? translate("library.skills.editor.draftNew")
+          : translate("library.skills.editor.draftBased", {
+            number: draft.baseRevision,
+          })}
+      </p>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           className="pointer-coarse:h-11"
           variant="outline"
@@ -542,9 +551,9 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         >
           {translate("library.skills.editor.discard")}
         </Button>
-      }
-      primaryAction={publishButton}
-    />
+        {publishButton}
+      </div>
+    </div>
   );
 
   const fileRow = (file: DraftFile) => (
@@ -1322,32 +1331,29 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         }}
       />
       {removed === null ? null : (
-        <UI.Toast
+        <AppToast
           data-testid="skill-editor-removed"
           tone="information"
-          onDismiss={() => setRemoved(null)}
-          action={
-            <Button
-              className="pointer-coarse:h-11"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                const back = removed;
-                setRemoved(null);
-                void run(async () => {
-                  const restored = await state.restoreFile(back);
-                  if (restored !== null) focusFile(restored.id);
-                });
-              }}
-            >
-              {translate("library.skills.editor.file.undo")}
-            </Button>
-          }
-        >
-          {translate("library.skills.editor.file.removed", {
+          dismissLabel={translate("core.actions.dismiss")}
+          message={translate("library.skills.editor.file.removed", {
             file: removed.path,
           })}
-        </UI.Toast>
+          onDismiss={() => setRemoved(null)}
+          action={{
+            label: translate("library.skills.editor.file.undo"),
+            onClick: () => {
+              if (document.activeElement instanceof HTMLElement) {
+                document.activeElement.blur();
+              }
+              const back = removed;
+              setRemoved(null);
+              void run(async () => {
+                const restored = await state.restoreFile(back);
+                if (restored !== null) focusFile(restored.id);
+              });
+            },
+          }}
+        />
       )}
       {header}
       {body}
