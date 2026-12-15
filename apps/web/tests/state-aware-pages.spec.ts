@@ -22,6 +22,21 @@ test.describe("pages that depend on who you are", () => {
     });
   }
 
+  const INVITATION = "3f2b8c1d-4e5a-4b6c-8d7e-9f0a1b2c3d4e";
+  for (const path of ["/sign-in", "/register"]) {
+    test(`signed in, ${path} with an invitation opens that invitation`, async ({ page }) => {
+      await mockAuthenticatedSession(page);
+      await page.goto(`${path}?invitation=${INVITATION}`);
+      await expect(page).toHaveURL(`/invitations/${INVITATION}`);
+    });
+
+    test(`signed in, ${path} with a malformed invitation sends you to New task`, async ({ page }) => {
+      await mockAuthenticatedSession(page);
+      await page.goto(`${path}?invitation=not-a-uuid`);
+      await expect(page).toHaveURL("/tasks/new");
+    });
+  }
+
   test("signed in, sign-in returns you to the page you were on", async ({ page }) => {
     await mockAuthenticatedSession(page);
     await page.addInitScript(() =>

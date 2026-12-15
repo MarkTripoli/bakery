@@ -303,12 +303,6 @@ function problemResponse(status: number, code: string) {
   };
 }
 
-/**
- * Serves the three artifact reads the route issues. `artifact` may answer with
- * a Problem or abort instead, which is how the denial and transport states are
- * produced; `listNextCursor` drives the count caption's "is this a total?"
- * decision.
- */
 async function signedOutOnSignInPages(page: Page) {
   let credentialsSent = false;
   page.on("request", (request) => {
@@ -331,6 +325,12 @@ async function signedOutOnSignInPages(page: Page) {
   });
 }
 
+/**
+ * Serves the three artifact reads the route issues. `artifact` may answer with
+ * a Problem or abort instead, which is how the denial and transport states are
+ * produced; `listNextCursor` drives the count caption's "is this a total?"
+ * decision.
+ */
 async function stubArtifactReads(page: Page, options: {
   readonly artifact?: { readonly status: number; readonly code: string };
   readonly version?: typeof VERSION;

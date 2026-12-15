@@ -16,7 +16,7 @@ import type { SessionController } from "./session.ts";
 import {
   rememberCurrentReturnTo,
   rememberDestination,
-  signedInLanding,
+  signedInExit,
 } from "./auth-return.ts";
 import {
   isAuthEntryPath,
@@ -96,7 +96,8 @@ export function leaveWhenSignedIn(
       replace: true,
     });
   }
-  throw redirect({ href: signedInLanding(), replace: true });
+  const { href, reloadDocument } = signedInExit();
+  throw redirect({ href, reloadDocument, replace: true });
 }
 
 /** Renders sign-in-required copy for a 401 Problem and keeps the deep link. */

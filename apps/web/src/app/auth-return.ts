@@ -185,6 +185,16 @@ export function peekReturnTo(
 
 export const SIGNED_IN_HOME = "/tasks/new";
 
+export function signedInExit(
+  storage: Pick<Storage, "getItem" | "removeItem"> | null =
+    safeSessionStorage(),
+): { readonly href: string; readonly reloadDocument: boolean } {
+  const href = signedInLanding(storage);
+  if (!isDesktopSignInReturn(href)) return { href, reloadDocument: false };
+  consumeReturnTo(storage);
+  return { href, reloadDocument: true };
+}
+
 export function signedInLanding(
   storage: Pick<Storage, "getItem"> | null = safeSessionStorage(),
 ): string {

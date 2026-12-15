@@ -3422,10 +3422,11 @@ const revokeClientRoute = createRoute({
   component: () => {
     const { grant } = revokeClientRoute.useSearch();
     const navigate = useNavigate();
+    if (grant === undefined) return null;
     return (
       <InSettings section="shell.navigation.clients">
         <RevokeClientPage
-          grantId={grant ?? ""}
+          grantId={grant}
           onCancel={() => void navigate({ to: CONNECTED_CLIENTS_PATH })}
           onDone={() =>
             void navigate({
