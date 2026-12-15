@@ -21,6 +21,7 @@ import {
   type DraftAnchorPosition,
   type DraftCandidate,
 } from "./drafts.ts";
+import { WORKER_NETWORK_EXIT_CODE } from "./draft-import-worker.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -670,24 +671,11 @@ const NAMESPACE_STAGE_PATTERNS = [
 >;
 
 const GENERIC_NAMESPACE_STAGE_PREFIX = "Failed at step NAMESPACE spawning ";
-const NETWORK_NAMESPACE_SKIPPED_PREFIX =
-  "PrivateNetwork=yes is configured, but network namespace setup not permitted, proceeding without: ";
 const NON_FATAL_NAMESPACE_STAGE_PREFIXES = [
   "Failed to set up user namespacing for unprivileged user, ignoring: ",
   "PrivateIPC=yes is configured, but IPC namespace setup failed, ignoring: ",
-  NETWORK_NAMESPACE_SKIPPED_PREFIX,
+  "PrivateNetwork=yes is configured, but network namespace setup not permitted, proceeding without: ",
 ] as const;
-
-export function networkNamespaceSkipped(
-  output: Uint8Array,
-  unit: string,
-): boolean {
-  return new TextDecoder().decode(output).split(/\r?\n/).some((line) =>
-    ownedUnitMessage(line.trim(), unit).startsWith(
-      NETWORK_NAMESPACE_SKIPPED_PREFIX,
-    )
-  );
-}
 
 type NamespaceOutputInspection = {
   match?: NamespaceSetupMatch;
@@ -1512,6 +1500,12 @@ export function createDraftIsolation(
               "WORKER_DEADLINE_EXCEEDED",
             );
           }
+          if (status.code === WORKER_NETWORK_EXIT_CODE) {
+            throw new DraftIsolationError(
+              "unavailable",
+              "WORKER_NETWORK_NAMESPACE_MISSING",
+            );
+          }
           // The systemd launcher's EX_UNAVAILABLE: no systemd on this host.
           if (systemd && systemdLauncher && status.code === 69) {
             throw hostIsolationUnavailable();
@@ -1545,12 +1539,6 @@ export function createDraftIsolation(
       }
       if (diagnostic.overflow) {
         throw new DraftIsolationError("unavailable", "WORKER_STDERR_OVERFLOW");
-      }
-      if (systemd && networkNamespaceSkipped(diagnostic.output, unit)) {
-        throw new DraftIsolationError(
-          "unavailable",
-          "WORKER_NETWORK_NAMESPACE_MISSING",
-        );
       }
       if (!status.success) {
         const elapsed = performance.now() - readyAt;

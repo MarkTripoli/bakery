@@ -55,7 +55,6 @@ export const OPERATE_SCOPE_VERBS: ReadonlySet<string> = new Set([
 
 export const ADMIN_ONLY_SCOPE_VERBS: ReadonlySet<string> = new Set(["manage"]);
 
-/** True when `scope` covers `permission`: read and operate cover only their listed verbs, admin covers all. */
 export function scopeCovers(
   scope: AccessScope,
   permission: CatalogPermissionKey | string,
