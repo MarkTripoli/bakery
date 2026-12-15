@@ -44,6 +44,10 @@ import {
   useRunDock,
 } from "./task-run-dock/run-dock.tsx";
 import {
+  composerOpensOn,
+  workflowOffer,
+} from "./task-run-dock/composer-mode.ts";
+import {
   approvalFor,
   latestRevision,
   planPolicy,
@@ -370,15 +374,22 @@ export function TaskStartRun(
 
   const formShown = restart === undefined || restartRefused ||
     phase === "unknown";
+  const offer = workflowOffer({
+    failed: presets.isError,
+    count: offered?.length,
+  });
+  const opensOnRun = formShown && composerOpensOn({
+        askedToStart: onCancel !== undefined || restart !== undefined,
+        arrivedToReply: dock?.arrivedToReply === true,
+        offer,
+      }) === "run";
   useEffect(() => {
-    if (!formShown || setStarting === undefined) return;
+    if (!opensOnRun || setStarting === undefined) return;
     setStarting(true);
     return () => setStarting(false);
-  }, [formShown, setStarting]);
+  }, [opensOnRun, setStarting]);
   const expired = gated && gate?.status === "expired";
-  useOfferStartRun(
-    dock !== null && formShown && !expired && offered?.length !== 0,
-  );
+  useOfferStartRun(dock !== null && formShown && !expired);
 
   const briefWritten = refusal?.reason === "brief_required" &&
     task.description.trim() !== "";
@@ -398,8 +409,46 @@ export function TaskStartRun(
       )
       : null;
   }
-  if (offered !== undefined && offered.length === 0) {
-    return null;
+  if (offer === "none" && dock === null) return null;
+  if (offer === "none" || offer === "failed") {
+    const reason = (
+      <div
+        data-ui-region="start-run"
+        data-workflows={offer}
+        className="flex flex-col gap-2 text-sm"
+      >
+        <h2 className="text-xs font-medium text-foreground">
+          {t("tasks.startRun.heading")}
+        </h2>
+        {offer === "failed"
+          ? (
+            <Notice
+              tone="error"
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={presets.isFetching}
+                  onClick={() => void presets.refetch()}
+                >
+                  {t("core.actions.retry")}
+                </Button>
+              }
+            >
+              {t("tasks.startRun.workflowsFailed")}
+            </Notice>
+          )
+          : <Notice tone="neutral">{t("tasks.startRun.workflowsNone")}</Notice>}
+      </div>
+    );
+    return dock === null
+      ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-card/60 p-3">
+          {reason}
+        </div>
+      )
+      : <InRunDock place="startFields">{reason}</InRunDock>;
   }
   const shown = expiredRace ? null : standing;
   const workflowRefusal = isListed(WORKFLOW_FIELD_REFUSALS, shown?.reason)

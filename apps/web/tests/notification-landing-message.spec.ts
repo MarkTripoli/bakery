@@ -11,7 +11,8 @@ import {
   NOTIFICATION_REVISION,
 } from "./helpers/notification-world.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
-import { still } from "./helpers/stills.ts";
+import { presetRead } from "./helpers/preset-read.ts";
+import { still, windowStill } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -92,12 +93,19 @@ type Read = { messagesOnPage: number; body: unknown };
 async function world(
   page: Page,
   anchors: Record<string, number>,
-  options: { failingPage?: string; inbox?: boolean } = {},
+  options: {
+    failingPage?: string;
+    inbox?: boolean;
+    workflows?: "one" | "none" | "failed";
+  } = {},
 ) {
   await mockAuthenticatedSession(page);
   const cursors: string[] = [];
   const reads: Read[] = [];
-  const control = { failingPage: options.failingPage };
+  const control = {
+    failingPage: options.failingPage,
+    workflows: options.workflows ?? "one",
+  };
   await page.route(
     `**/v1/tasks/${taskId}`,
     (route) => route.fulfill({ json: task }),
@@ -138,6 +146,36 @@ async function world(
       (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
     );
   }
+  await page.route("**/v1/workflow-presets*", (route) => {
+    if (control.workflows === "failed") {
+      return route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        body: JSON.stringify(problem),
+      });
+    }
+    if (control.workflows === "none") {
+      return route.fulfill({ json: { items: [], nextCursor: null } });
+    }
+    return route.fulfill({
+      json: {
+        items: [presetRead({
+          id: "fixed-coding",
+          revision: 2,
+          digest: "a".repeat(64),
+          nameKey: "workflowPresets.fixedCoding.name",
+          steps: [{ id: "implement", uses: "harness.implement" }],
+          defaultBudgetLimitUsd: "5.00",
+          availability: {
+            minimumBudgetLimitUsd: null,
+            status: "ready",
+            reasons: [],
+          },
+        })],
+        nextCursor: null,
+      },
+    });
+  });
   await page.route("**/v1/sync*", (route) =>
     route.fulfill({
       json: {
@@ -212,6 +250,9 @@ const open = (page: Page, id = NOTIFICATION_ID) =>
 
 const messageOf = (page: Page, sequence: number) =>
   page.locator(`[data-message-id="${messageId(sequence)}"]`);
+
+const composerOf = (page: Page) =>
+  page.getByRole("form", { name: "Message this task" });
 
 const partGone = (page: Page) =>
   page.getByText("The part this notification was about is no longer here.");
@@ -289,6 +330,12 @@ test("a draft typed after landing survives, and Load earlier still adds the next
   const { cursors } = await world(page, { [NOTIFICATION_ID]: 4 });
   await open(page);
   await expect(messageOf(page, 4)).toHaveAttribute("data-landed", "true");
+  const composer = composerOf(page);
+  await expect(composer).toHaveAttribute("data-mode", "message");
+  await expect(composer.getByRole("radio", { name: "Discuss" })).toBeChecked();
+  await expect(composer.getByRole("radio", { name: "New run" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start a run" }))
+    .toHaveCount(0);
   const draft = page.getByPlaceholder("Message this task…");
   await draft.fill("My half-written reply");
   await page.getByRole("button", { name: "Load earlier messages" }).click();
@@ -301,6 +348,7 @@ test("a draft typed after landing survives, and Load earlier still adds the next
   ]);
   await expect(draft).toHaveValue("My half-written reply");
   await expect(messageOf(page, 4)).toBeAttached();
+  await windowStill(page, "notification-landing-reply");
 });
 
 test("a second notification for the same task lands on its own message", async ({ page }) => {
@@ -344,4 +392,51 @@ test("Back from a landed message returns to the filtered inbox", async ({ page }
     "true",
   );
   await expect(rows).toHaveCount(before);
+});
+
+test.describe("how the composer opens on a plain visit to a Draft task", () => {
+  test("with a workflow to pick it opens on New run", async ({ page }) => {
+    await world(page, {});
+    await page.goto(`/tasks/${taskId}`);
+    const composer = composerOf(page);
+    await expect(composer).toHaveAttribute("data-mode", "run");
+    await expect(composer.getByRole("combobox", { name: /^Workflow/ }))
+      .toContainText("Fixed coding");
+  });
+
+  test("when the workflows can't be loaded it opens on Discuss, and New run says why and tries again", async ({ page }) => {
+    const { control } = await world(page, {}, { workflows: "failed" });
+    await page.goto(`/tasks/${taskId}`);
+    const composer = composerOf(page);
+    await expect(page.getByPlaceholder("Message this task…")).toBeVisible();
+    await expect(composer).toHaveAttribute("data-mode", "message");
+    await composer.getByRole("radio", { name: "New run" }).click();
+    await expect(composer).toHaveAttribute("data-mode", "run");
+    await expect(composer.getByText("Workflows couldn't be loaded."))
+      .toBeVisible();
+    await expect(composer.getByRole("combobox")).toHaveCount(0);
+    await expect(composer.getByRole("button", { name: "Start run" }))
+      .toHaveCount(0);
+    await windowStill(page, "composer-workflows-failed");
+    control.workflows = "one";
+    await composer.getByRole("button", { name: "Try again" }).click();
+    await expect(composer.getByRole("combobox", { name: /^Workflow/ }))
+      .toContainText("Fixed coding");
+    await expect(composer.getByText("Workflows couldn't be loaded."))
+      .toHaveCount(0);
+  });
+
+  test("with no workflows it opens on Discuss, and New run says there are none", async ({ page }) => {
+    await world(page, {}, { workflows: "none" });
+    await page.goto(`/tasks/${taskId}`);
+    const composer = composerOf(page);
+    await expect(page.getByPlaceholder("Message this task…")).toBeVisible();
+    await expect(composer).toHaveAttribute("data-mode", "message");
+    await composer.getByRole("radio", { name: "New run" }).click();
+    await expect(composer.getByText("No workflows yet.")).toBeVisible();
+    await expect(composer.getByRole("combobox")).toHaveCount(0);
+    await expect(composer.getByRole("button", { name: "Start run" }))
+      .toHaveCount(0);
+    await windowStill(page, "composer-workflows-none");
+  });
 });
