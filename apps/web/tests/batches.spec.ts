@@ -823,6 +823,24 @@ for (
       });
     }
 
+    test("an unknown batch has one page heading naming the not-found state", async ({ page }) => {
+      await batchesFixture(page);
+      await page.goto(
+        "/tasks/issues/batches/0b9e7d1c-5a3f-4e2b-9c11-7f00a1b2c3d4",
+      );
+      await expect(page.getByTestId("batch-not-found")).toBeVisible();
+      await expect(page.locator("h1")).toHaveCount(1);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "This batch is not here",
+      );
+      await expect(
+        page.getByText(
+          "This batch was not found, or you do not have access to it.",
+        ),
+      ).toBeVisible();
+      await still(page, "batch-not-found");
+    });
+
     test("leaving the start page with changes asks first, and Keep editing stays", async ({ page }) => {
       await batchesFixture(page);
       await page.goto("/tasks/issues/batches/new");

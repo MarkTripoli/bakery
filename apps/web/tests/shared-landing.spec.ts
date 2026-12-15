@@ -1,5 +1,6 @@
 import { expect as baseExpect, type Page, test } from "@playwright/test";
 import {
+  MOCK_PRINCIPAL_ID,
   mockAuthenticatedSession,
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
@@ -813,8 +814,57 @@ test("an old row with no reason says only what the resolver could say", async ({
   await still(page, "shared-unknown");
 });
 
+async function conversationRead(page: Page, status: 200 | 404) {
+  await page.route(
+    `**/v1/conversations/${CONVERSATION_ID}`,
+    (route) =>
+      status === 404
+        ? route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          json: {
+            type: "about:blank",
+            title: "Not found",
+            status: 404,
+            code: "RESOURCE_NOT_FOUND",
+          },
+        })
+        : route.fulfill({
+          json: {
+            id: CONVERSATION_ID,
+            applicationId: null,
+            repositoryId: null,
+            title: "Release checklist",
+            createdBy: MOCK_PRINCIPAL_ID,
+            archivedAt: null,
+            createdAt: SHARED_AT,
+            updatedAt: SHARED_AT,
+            version: 1,
+          },
+        }),
+  );
+}
+
+test("an organization conversation I wrote has its title, no task notice and no Tasks highlight", async ({ page }) => {
+  await conversationWorld(page);
+  await conversationRead(page, 200);
+  await page.goto(CONVERSATION_PATH);
+  const body = page.getByTestId("shared-conversation-page");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Release checklist",
+  );
+  await expect(
+    page.getByRole("navigation", { name: "Breadcrumb" }).first(),
+  ).toContainText("Release checklist");
+  await expect(body).not.toContainText("The rest of this task is not shared");
+  await expect(page.locator('[aria-current="page"]', { hasText: "Tasks" }))
+    .toHaveCount(0);
+  await still(page, "shared-conversation-own");
+});
+
 test("a shared conversation opened without its row has a plain heading and no invented title", async ({ page }) => {
   await conversationWorld(page);
+  await conversationRead(page, 404);
   await page.goto(CONVERSATION_PATH);
   const body = page.getByTestId("shared-conversation-page");
   await expect(body).toContainText(

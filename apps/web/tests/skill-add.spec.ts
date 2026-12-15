@@ -102,6 +102,7 @@ type Setup = {
   readonly madeVersionId?: string;
   readonly inUseBefore?: number;
   readonly nameless?: boolean;
+  importStatus?: number;
 };
 
 async function addPage(page: Page, setup: Setup = {}) {
@@ -218,6 +219,18 @@ async function addPage(page: Page, setup: Setup = {}) {
     (route) => {
       const body = route.request().postDataJSON() as { sourceId: string };
       record("/v1/skill-imports", body);
+      if (setup.importStatus !== undefined) {
+        return route.fulfill(json({
+          type: "about:blank",
+          title: "x",
+          status: setup.importStatus,
+          code: "MALFORMED_REQUEST",
+          detail: "x",
+          requestId: uuid(110),
+          traceId: uuid(111),
+          retryable: false,
+        }, setup.importStatus));
+      }
       if (setup.unreadable !== undefined) {
         return route.fulfill(json({
           type: "about:blank",
@@ -419,6 +432,57 @@ test.describe("add a skill from a source", () => {
     ).toBeVisible();
     await still(page, "skill-add-problems");
     expect(sent).toEqual([]);
+  });
+
+  test("a name over the limit says the limit, and nothing is sent", async ({ page }) => {
+    const { sent } = await addPage(page);
+    await fillRepository(page);
+    await box(page, /Name for this source/).fill("n".repeat(10_000));
+    await submit(page).click();
+    await expect(
+      page.getByText("Use 200 characters or fewer for the name."),
+    ).toBeVisible();
+    await expect(page.getByText(/on our side/)).toHaveCount(0);
+    await still(page, "skill-add-name-too-long");
+    expect(sent).toEqual([]);
+  });
+
+  test("a hidden character in the name is named, not called empty", async ({ page }) => {
+    const { sent } = await addPage(page);
+    await fillRepository(page);
+    await box(page, /Name for this source/).fill("Acme\u0000release");
+    await submit(page).click();
+    await expect(
+      page.getByText("The name has a hidden character that is not allowed."),
+    ).toBeVisible();
+    await expect(page.getByText("Enter a name for this source.")).toHaveCount(
+      0,
+    );
+    expect(sent).toEqual([]);
+  });
+
+  test("a folder that leaves the repository is named before sending", async ({ page }) => {
+    const { sent } = await addPage(page);
+    await fillRepository(page);
+    await box(page, /Folder/).fill("../../../etc");
+    await submit(page).click();
+    await expect(
+      page.getByText(/Use a folder inside the repository, like skills\/review/),
+    ).toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
+  test("a folder the import refuses is named, not blamed on the server", async ({ page }) => {
+    await addPage(page, { importStatus: 400 });
+    await fillRepository(page);
+    await submit(page).click();
+    await expect(
+      page.getByText(
+        "Bakery cannot use the folder skills/release-notes. Use a folder inside the repository, like skills/review.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(/on our side/)).toHaveCount(0);
+    await still(page, "skill-add-folder-refused");
   });
 
   test("a repository is saved, read, and the new skill opens", async ({ page }) => {

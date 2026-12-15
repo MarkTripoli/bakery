@@ -950,6 +950,58 @@ test("a writer renames a draft task and rewrites its brief", async ({ page }) =>
   }]);
 });
 
+test("a save after the session ended says so, offers Sign in and keeps the brief", async ({ page }) => {
+  const state = await open(
+    page,
+    world({ canWrite: true, taskPatchStatus: 401 }),
+  );
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("Keep this unsaved brief.");
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("alert")).toHaveText(
+    /Your session ended\. Sign in again\./,
+  );
+  await expect(brief(page)).not.toContainText("Try again");
+  await still(page, "task-brief-signed-out");
+  await brief(page).getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/sign-in\?reason=expired$/);
+  state.taskPatchStatus = 200;
+  await page.goto(`/tasks/${taskId}`);
+  await expect(brief(page).getByLabel("Brief")).toHaveValue(
+    "Keep this unsaved brief.",
+  );
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).toContainText("Keep this unsaved brief.");
+  await page.reload();
+  await expect(editBrief(page)).toBeVisible();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+});
+
+for (const width of [1440, 390]) {
+  test(`a long unbroken word wraps inside the brief bubble at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const token = `https://example.test/${"a1b2c3d4".repeat(35)}`;
+    await open(
+      page,
+      world({ task: { ...baseTask, description: `See ${token} first.` } }),
+    );
+    await expect(brief(page)).toContainText(token);
+    const overflowing = await brief(page).evaluate((root) =>
+      [root, ...root.querySelectorAll("*")].filter((element) =>
+        element.scrollWidth > element.clientWidth + 1
+      ).length
+    );
+    expect(overflowing).toBe(0);
+    const pageOverflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth
+    );
+    expect(pageOverflow).toBeLessThanOrEqual(0);
+    await still(page, `task-brief-long-word-${width}`);
+  });
+}
+
 const readNineMinutesAgo = () =>
   new Date(Date.now() - 9 * 60_000).toISOString();
 

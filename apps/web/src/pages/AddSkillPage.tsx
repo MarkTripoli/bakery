@@ -23,6 +23,7 @@ import {
   importedName,
   type ImportFailure,
   importFailureKind,
+  SOURCE_TEXT_LIMIT,
   shortAddress,
   type SourceForm,
   sourceProblems,
@@ -191,6 +192,8 @@ export function AddSkillPage() {
         throw new AddFailed(
           status === 404 || status === 409
             ? "removed"
+            : status === 400
+            ? "folder"
             : importFailureKind(reason, folder, revision, archive),
           created,
         );
@@ -333,6 +336,7 @@ export function AddSkillPage() {
       archive && kind === "address"
         ? "problem.archiveAddress"
         : `problem.${kind}`,
+      { limit: SOURCE_TEXT_LIMIT },
     );
   };
 

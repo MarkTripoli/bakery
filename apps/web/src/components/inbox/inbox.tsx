@@ -228,12 +228,16 @@ export function InboxFrame(
             ? "hidden"
             : "flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2"}
         >
-          <TabsList aria-label={label} variant="line">
+          <TabsList
+            aria-label={label}
+            variant="line"
+            className="max-w-full min-w-0 justify-start overflow-x-auto overflow-y-hidden"
+          >
             {views.map((item) => (
               <TabsTrigger
                 key={item.id}
                 value={item.id}
-                className="pointer-coarse:min-h-11"
+                className="shrink-0 pointer-coarse:min-h-11"
               >
                 {item.label}
               </TabsTrigger>

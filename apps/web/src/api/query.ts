@@ -5162,6 +5162,27 @@ export function openQuestionsQueryOptions(
   });
 }
 
+export function conversationQueryOptions(
+  client: Pick<BakeryApiClient, "getConversation">,
+  scope: ApiScope,
+  conversationId: string,
+) {
+  return queryOptions<ConversationResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "conversations.get", {
+      conversationId,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.getConversation({
+          organizationId: requireOrganization(scope),
+          conversationId,
+          signal,
+        }),
+      ),
+    retry: retryNetworkOnce,
+  });
+}
+
 export function conversationParticipantsQueryOptions(
   client: Pick<BakeryApiClient, "listConversationParticipants">,
   scope: ApiScope,

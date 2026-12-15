@@ -188,9 +188,14 @@ export function BatchPage({ batchId }: { batchId: string }) {
         <ShellActiveNavigation id="issues" />
         {notFound
           ? (
-            <UI.AlertBanner tone="information" action={back}>
-              {translate("batches.page.notFound" as never)}
-            </UI.AlertBanner>
+            <UI.EmptyState
+              action={back}
+              data-testid="batch-not-found"
+              description={translate("batches.page.notFound" as never)}
+              headingLevel={1}
+              title={translate("batches.page.notFoundTitle" as never)}
+              variant="filtered"
+            />
           )
           : (
             <LoadFailed

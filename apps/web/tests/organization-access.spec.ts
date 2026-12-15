@@ -504,6 +504,39 @@ for (
       expect(overflow).toBeLessThanOrEqual(0);
     });
 
+    test("a long member name never squeezes the avatar", async ({ page }) => {
+      const long =
+        "Mitglied Nummer 1 mit einem besonders langen Namen für die Personenliste der Organisation";
+      const world = fullWorld();
+      world.memberships = world.memberships.map((item) =>
+        item.principalId === DEVELOPER_PRINCIPAL
+          ? { ...item, displayName: long }
+          : item
+      );
+      world.principals = world.principals.map((item) =>
+        item.id === DEVELOPER_PRINCIPAL ? { ...item, displayName: long } : item
+      );
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access");
+      const avatar = (id: string) =>
+        page.getByTestId(`org-access-member-${id}`).locator(".ui-avatar")
+          .first();
+      await expect(avatar(M_DEV)).toBeVisible();
+      const longBox = await avatar(M_DEV).boundingBox();
+      const shortBox = await avatar(M_VIEWER).boundingBox();
+      expect(longBox?.width).toBe(shortBox?.width);
+      expect(longBox?.height).toBe(shortBox?.height);
+      const initialsWrap = await avatar(M_DEV).evaluate((element) =>
+        element.scrollHeight > element.clientHeight + 1
+      );
+      expect(initialsWrap).toBe(false);
+      const overflow = await page.evaluate(() =>
+        document.documentElement.scrollWidth - globalThis.innerWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      await still(page, `people-long-name-${viewport.name}`);
+    });
+
     test("the Invitations tab lists who was invited, by whom, with the role", async ({ page }) => {
       await accessFixture(page, fullWorld());
       await page.goto("/settings/organization/access");
