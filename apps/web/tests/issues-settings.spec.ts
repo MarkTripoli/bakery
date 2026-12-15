@@ -555,6 +555,31 @@ for (
       await expect(page).toHaveURL(/\/settings\/organization\/integrations/);
     });
 
+    test("a developer with no GitHub connection is told to ask an admin, with no Connect button and no admin-only notice", async ({ page }) => {
+      await settingsFixture(page, { role: "developer", saved: null });
+      await page.route(
+        (url) => url.pathname === "/v1/integration-connections",
+        (route) => route.fulfill(json({ items: [], nextCursor: null })),
+      );
+      await page.route(
+        (url) => url.pathname === "/v1/repositories",
+        (route) => route.fulfill(json({ items: [], nextCursor: null })),
+      );
+      await page.goto("/tasks/issues/settings");
+      const state = page.getByTestId("issue-settings-not-connected");
+      await expect(state).toBeVisible();
+      await expect(state.getByTestId("github-not-connected-ask-admin"))
+        .toHaveText("Ask an organization admin to connect GitHub.");
+      await expect(page.getByRole("button", { name: "Connect GitHub" }))
+        .toHaveCount(0);
+      await expect(page.getByText(
+        "Only organization administrators can change issue settings.",
+      )).toHaveCount(0);
+      await shot(page, "issue-settings-not-connected-developer", [], {
+        windowOnly: true,
+      });
+    });
+
     test("no admin-only notice shows while access is still loading", async ({ page }) => {
       await settingsFixture(page);
       let release = () => {};

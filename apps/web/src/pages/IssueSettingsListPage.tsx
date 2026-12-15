@@ -12,7 +12,7 @@ import {
 import { useConnectivity } from "../app/connectivity.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { NothingHereState } from "@/components/states";
+import { GitHubNotConnectedState } from "@/components/github-not-connected";
 import { sourceRows } from "./issue-sources.ts";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import {
@@ -76,7 +76,7 @@ export function IssueSettingsListPage() {
         subtitle={translate("issues.settings.description")}
         variant="list"
       />
-      {notAdmin && !refused
+      {notAdmin && !refused && !notConnected
         ? (
           <UI.InlineNotice tone="information">
             {translate("issues.settings.adminOnly")}
@@ -114,25 +114,11 @@ export function IssueSettingsListPage() {
         )
         : notConnected
         ? (
-          <NothingHereState
+          <GitHubNotConnectedState
             data-testid="issue-settings-not-connected"
-            scene="welcome"
-            title={translate("issues.notConnected.title")}
-            description={isAdmin
-              ? translate("issues.notConnected.description")
-              : [
-                translate("issues.notConnected.description"),
-                translate("issues.notConnected.askAdmin"),
-              ].join(" ")}
-            action={isAdmin
-              ? {
-                label: translate("issues.notConnected.connect"),
-                onClick: () =>
-                  void navigate({
-                    to: "/settings/organization/integrations",
-                  }),
-              }
-              : undefined}
+            isAdmin={isAdmin}
+            onConnect={() =>
+              void navigate({ to: "/settings/organization/integrations" })}
           />
         )
         : rows.length === 0
