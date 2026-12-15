@@ -6547,6 +6547,7 @@
   "library.skills.editor.publish": "Publish",
   "library.skills.editor.published": "Published version {number}. It is now the one in use.",
   "library.skills.editor.backToFiles": "Back to files",
+  "library.skills.editor.openInstructions": "Edit name, description and instructions",
   "library.skills.editor.files.title": "Files",
   "library.skills.editor.files.instructions": "Instructions",
   "library.skills.editor.files.others": "Other files",

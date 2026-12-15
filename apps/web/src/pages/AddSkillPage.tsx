@@ -2,6 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { NothingHereState } from "@/components/states";
+import {
+  ChoiceOption,
+  DetailItem,
+  DetailList,
+  SkillCrumbs,
+  SkillNotice,
+  SkillPageFrame,
+  SkillPageHeader,
+  SkillPanel,
+} from "@/components/skills/skill-layout";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { RadioGroup } from "@/components/ui/radio-group";
 import type { MessageKey } from "@bakery/i18n";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -361,65 +377,70 @@ export function AddSkillPage() {
     hint?: string,
     label = copy(`field.${field}`),
   ) => (
-    <UI.Field
+    <FormField
       error={problem(field)}
       hint={hint}
       htmlFor={`skill-add-${field}`}
       label={label}
       required={required}
     >
-      <UI.TextInput
+      <Input
+        aria-describedby={fieldDescription(
+          `skill-add-${field}`,
+          problem(field),
+          hint,
+        )}
+        aria-invalid={problem(field) !== undefined || undefined}
         autoComplete="off"
+        className="pointer-coarse:h-11"
         id={`skill-add-${field}`}
-        invalid={problem(field) !== undefined || undefined}
         name={field}
-        onChange={(value) => change({ [field]: value })}
+        onChange={(event) => change({ [field]: event.target.value })}
         readOnly={reading}
+        required={required}
         type="text"
         value={form[field]}
       />
-    </UI.Field>
+    </FormField>
   );
 
   const header = (
     <>
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
+        <SkillCrumbs
+          label={translate("shell.navigation.breadcrumb")}
           items={[
             { href: "/library?tab=skills", label: translate("library.title") },
             { label: copy("title") },
           ]}
         />
       </ShellSlot>
-      <UI.PageHeader variant="list" flush title={copy("title")} />
+      <SkillPageHeader title={copy("title")} />
     </>
   );
 
   const noSource = mayAdd && !admin && sources.isSuccess && saved.length === 0;
   if (access.isPending || !mayAdd || noSource) {
     return (
-      <UI.SettingsContent data-testid="skill-add-page">
+      <SkillPageFrame data-testid="skill-add-page">
         {header}
         {access.isPending
           ? (
             <LoadingArea page>
-              <UI.Skeleton shape="row" />
+              <Skeleton className="h-9 w-full" />
             </LoadingArea>
           )
           : (
-            <UI.EmptyState
-              action={
-                <UI.Button variant="secondary" onClick={leave}>
-                  {copy("back")}
-                </UI.Button>
-              }
+            <NothingHereState
+              action={{
+                label: copy("back"),
+                onClick: leave,
+              }}
               title={copy(noSource ? "noSource" : "forbidden")}
               {...(noSource ? { description: copy("noSourceHint") } : {})}
-              variant="firstUse"
             />
           )}
-      </UI.SettingsContent>
+      </SkillPageFrame>
     );
   }
 
@@ -430,23 +451,29 @@ export function AddSkillPage() {
   };
 
   return (
-    <UI.SettingsContent data-testid="skill-add-page">
+    <SkillPageFrame data-testid="skill-add-page">
       {header}
       {waitsForConnection(sources) ? <OfflineRead /> : null}
       {failedKind === null ? null : (
-        <UI.Stack id={FAILURE_ID} tabIndex={-1}>
-          <UI.InlineNotice tone="error" role="alert">
-            <UI.Stack gap="tight">
-              <UI.Text variant="strong">{copy("failedTitle")}</UI.Text>
-              <UI.Text>{copy(`failure.${failedKind}`, failureValues)}</UI.Text>
+        <div
+          className="flex min-w-0 flex-col gap-4"
+          id={FAILURE_ID}
+          tabIndex={-1}
+        >
+          <SkillNotice tone="error" role="alert">
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="text-sm font-medium">{copy("failedTitle")}</p>
+              <p className="text-sm">
+                {copy(`failure.${failedKind}`, failureValues)}
+              </p>
               {fromSaved && failedKind !== "removed"
-                ? <UI.Text>{copy("sourceKept")}</UI.Text>
+                ? <p className="text-sm">{copy("sourceKept")}</p>
                 : null}
-            </UI.Stack>
-          </UI.InlineNotice>
-        </UI.Stack>
+            </div>
+          </SkillNotice>
+        </div>
       )}
-      <UI.Stack gap="standard">
+      <div className="flex min-w-0 flex-col gap-4">
         <form
           noValidate
           onSubmit={(event) => {
@@ -454,47 +481,41 @@ export function AddSkillPage() {
             submit();
           }}
         >
-          <UI.Panel>
-            <UI.Stack gap="spacious">
-              <UI.Stack gap="standard">
-                <UI.Heading level="section">{copy("from")}</UI.Heading>
+          <SkillPanel>
+            <div className="flex min-w-0 flex-col gap-6">
+              <div className="flex min-w-0 flex-col gap-4">
+                <h2 className="text-base font-semibold">{copy("from")}</h2>
                 {!admin ? null : (
-                  <UI.Stack
-                    gap="tight"
-                    role="radiogroup"
+                  <RadioGroup
+                    className="flex min-w-0 flex-col gap-2"
                     aria-label={copy("from")}
+                    disabled={reading}
+                    name="skill-add-from"
+                    onValueChange={(next) =>
+                      next === "saved"
+                        ? setFrom("saved")
+                        : pickNew(next === "url" ? "url" : "git")}
+                    value={fromSaved ? "saved" : from}
                   >
-                    <UI.PresetOption
-                      checked={from === "git"}
-                      disabled={reading}
-                      name="skill-add-from"
-                      onChange={() => pickNew("git")}
+                    <ChoiceOption
                       title={copy("newRepository")}
                       value="git"
                     />
-                    <UI.PresetOption
-                      checked={from === "url"}
+                    <ChoiceOption
                       description={copy("webAddressHint")}
-                      disabled={reading}
-                      name="skill-add-from"
-                      onChange={() => pickNew("url")}
                       title={copy("webAddress")}
                       value="url"
                     />
                     {saved.length === 0 ? null : (
-                      <UI.PresetOption
-                        checked={fromSaved}
+                      <ChoiceOption
                         description={copy("savedCount", {
                           count: saved.length,
                         })}
-                        disabled={reading}
-                        name="skill-add-from"
-                        onChange={() => setFrom("saved")}
                         title={copy("savedSource")}
                         value="saved"
                       />
                     )}
-                  </UI.Stack>
+                  </RadioGroup>
                 )}
                 {fromSaved
                   ? (
@@ -516,9 +537,9 @@ export function AddSkillPage() {
                         value={form.sourceId}
                       />
                       {chosen === undefined ? null : (
-                        <UI.DescriptionList>
+                        <DetailList>
                           {chosen.name === null ? null : (
-                            <UI.DescriptionItem
+                            <DetailItem
                               title={copy(
                                 archive ? "field.webAddress" : "field.address",
                               )}
@@ -527,13 +548,13 @@ export function AddSkillPage() {
                           )}
                           {chosen.license
                             ? (
-                              <UI.DescriptionItem
+                              <DetailItem
                                 title={copy("field.licence")}
                                 description={chosen.license}
                               />
                             )
                             : null}
-                        </UI.DescriptionList>
+                        </DetailList>
                       )}
                     </>
                   )
@@ -549,9 +570,9 @@ export function AddSkillPage() {
                       {text("licence", true, copy("hint.licence"))}
                     </>
                   )}
-              </UI.Stack>
-              <UI.Stack gap="standard">
-                <UI.Heading level="section">{copy("take")}</UI.Heading>
+              </div>
+              <div className="flex min-w-0 flex-col gap-4">
+                <h2 className="text-base font-semibold">{copy("take")}</h2>
                 {archive
                   ? text("label", false, copy("hint.label"))
                   : text("revision", true, copy("hint.revision"))}
@@ -560,83 +581,88 @@ export function AddSkillPage() {
                   false,
                   copy(archive ? "hint.archiveFolder" : "hint.folder"),
                 )}
-              </UI.Stack>
-              <UI.Stack
-                gap="tight"
-                role="radiogroup"
-                aria-label={translate("library.skills.new.who")}
-              >
-                <UI.Heading level="section">
+              </div>
+              <div className="flex min-w-0 flex-col gap-2">
+                <h2 className="text-base font-semibold">
                   {translate("library.skills.new.who")}
-                </UI.Heading>
-                <UI.PresetOption
-                  checked={who === "organization"}
-                  {...(!admin
-                    ? {
-                      description: translate(
-                        "library.skill.copy.organizationOnlyAdmins",
-                      ),
-                    }
-                    : organizationName === ""
-                    ? {}
-                    : {
-                      description: translate(
-                        "library.skill.copy.organizationHint",
-                        { organization: organizationName },
-                      ),
-                    })}
-                  disabled={reading || !admin}
+                </h2>
+                <RadioGroup
+                  className="flex min-w-0 flex-col gap-2"
+                  aria-label={translate("library.skills.new.who")}
                   name="skill-add-who"
-                  onChange={() => setWho("organization")}
-                  title={translate("library.skill.scope.organization")}
-                  value="organization"
-                />
-                <UI.PresetOption
-                  checked={who === "personal"}
-                  description={translate("library.skill.copy.personalHint")}
-                  disabled={reading}
-                  name="skill-add-who"
-                  onChange={() => setWho("personal")}
-                  title={translate("library.skill.scope.personal")}
-                  value="personal"
-                />
-              </UI.Stack>
-            </UI.Stack>
-          </UI.Panel>
+                  onValueChange={(next) =>
+                    setWho(next === "personal" ? "personal" : "organization")}
+                  value={who}
+                >
+                  <ChoiceOption
+                    {...(!admin
+                      ? {
+                        description: translate(
+                          "library.skill.copy.organizationOnlyAdmins",
+                        ),
+                      }
+                      : organizationName === ""
+                      ? {}
+                      : {
+                        description: translate(
+                          "library.skill.copy.organizationHint",
+                          { organization: organizationName },
+                        ),
+                      })}
+                    disabled={reading || !admin}
+                    title={translate("library.skill.scope.organization")}
+                    value="organization"
+                  />
+                  <ChoiceOption
+                    description={translate("library.skill.copy.personalHint")}
+                    disabled={reading}
+                    title={translate("library.skill.scope.personal")}
+                    value="personal"
+                  />
+                </RadioGroup>
+              </div>
+            </div>
+          </SkillPanel>
         </form>
 
-        <UI.Panel>
-          <UI.Stack gap="compact">
-            <UI.Heading level="section">{copy("happens.title")}</UI.Heading>
+        <SkillPanel>
+          <div className="flex min-w-0 flex-col gap-2">
+            <h2 className="text-base font-semibold">{copy("happens.title")}</h2>
             {who === "organization" && organizationName === ""
               ? null
               : (
-                <UI.Text>
+                <p className="text-sm">
                   {copy(
                     who === "personal" ? "happens.forYou" : "happens.forOrg",
                     { organization: organizationName },
                   )}
-                </UI.Text>
+                </p>
               )}
-            <UI.Text>
+            <p className="text-sm">
               {copy(
                 cleanFolder(form.folder) === ""
                   ? "happens.unnamed"
                   : "happens.named",
                 { folder: importedName(form.folder) },
               )}
-            </UI.Text>
-            <UI.Text>{copy("happens.inUse")}</UI.Text>
-            <UI.Text>{copy("happens.notRun")}</UI.Text>
-            <UI.Text>{copy("happens.updates")}</UI.Text>
-          </UI.Stack>
-        </UI.Panel>
-        <UI.Inline variant="end">
-          <UI.Button variant="secondary" onClick={leave}>
+            </p>
+            <p className="text-sm">{copy("happens.inUse")}</p>
+            <p className="text-sm">{copy("happens.notRun")}</p>
+            <p className="text-sm">{copy("happens.updates")}</p>
+          </div>
+        </SkillPanel>
+        <div className="flex flex-wrap items-center gap-4 justify-end">
+          <Button
+            className="pointer-coarse:h-11"
+            variant="outline"
+            size="sm"
+            onClick={leave}
+          >
             {reading ? copy("back") : translate("core.actions.cancel")}
-          </UI.Button>
-          <UI.Button
-            variant="primary"
+          </Button>
+          <Button
+            className="pointer-coarse:h-11"
+            size="sm"
             aria-busy={reading || undefined}
             disabled={reading}
             onClick={submit}
@@ -644,12 +670,16 @@ export function AddSkillPage() {
             {copy(
               reading ? "reading" : failedKind === null ? "submit" : "again",
             )}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
+          </Button>
+        </div>
+      </div>
       {reading
-        ? <UI.Text variant="muted" role="status">{copy("canLeave")}</UI.Text>
+        ? (
+          <p className="text-sm text-muted-foreground" role="status">
+            {copy("canLeave")}
+          </p>
+        )
         : null}
-    </UI.SettingsContent>
+    </SkillPageFrame>
   );
 }

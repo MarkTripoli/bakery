@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import * as UI from "@bakery/ui";
 import { Button } from "@/components/ui/button";
+import { HelpTip } from "@/components/help-tip";
 import { cn } from "@/lib/utils";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
@@ -855,9 +856,11 @@ function Details(
     }
   };
   const helpTip = (key: "checks" | "review") => (
-    <UI.HelpTip label={t(`tasks.delivery.help.${key}.label` as MessageKey)}>
+    <HelpTip
+      label={t(`tasks.delivery.help.${key}.label` as MessageKey)}
+    >
       {t(`tasks.delivery.help.${key}.text` as MessageKey)}
-    </UI.HelpTip>
+    </HelpTip>
   );
   const commit = model.headSha === null
     ? t("tasks.delivery.changes.preparing")

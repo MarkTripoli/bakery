@@ -13,7 +13,7 @@ import {
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { expectReferenceCardUsable } from "./helpers/reference-card.ts";
-import { still } from "./helpers/stills.ts";
+import { still, transitionsFinished } from "./helpers/stills.ts";
 import { presetRead } from "./helpers/preset-read.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import { openRunTool } from "./helpers/run-view.ts";
@@ -826,8 +826,8 @@ test("loading shows the shape of what is coming: one banner block and two rows",
   await page.route(`**/v1/runs/${runId}/checks*`, () => {});
   await page.goto(`/tasks/${id}`);
   const loading = page.getByTestId("delivery-section").getByRole("status");
-  await expect(loading.locator(".ui-skeleton--surface")).toHaveCount(1);
-  await expect(loading.locator(".ui-skeleton--row")).toHaveCount(2);
+  await expect(loading.locator('[data-shape="surface"]')).toHaveCount(1);
+  await expect(loading.locator('[data-shape="row"]')).toHaveCount(2);
   await still(page, "delivery-loading");
 });
 
@@ -1319,6 +1319,9 @@ test("a new run is hidden while more tries are offered and back once the offer e
   await expect(dialog).toContainText(
     "This run is no longer waiting for more tries.",
   );
+  await dialog.getByRole("button", { name: "Close", exact: true }).first()
+    .click();
+  await expect(dialog).toBeHidden();
   await expect(startNew).toBeVisible();
 });
 
@@ -2066,6 +2069,7 @@ test("the approval card and its dialogs have no accessibility violations and fit
   await openApproval(page);
   const section = page.getByTestId("delivery-section");
   const scan = async (selector: string) => {
+    await transitionsFinished(page);
     const results = await new AxeBuilder({ page }).include(selector).analyze();
     expect(results.violations).toEqual([]);
   };
@@ -2077,11 +2081,11 @@ test("the approval card and its dialogs have no accessibility violations and fit
   ).toBe(true);
   const now = nowCard(page);
   await button(now, "Approve").click();
-  await scan("dialog[open]");
+  await scan('[data-slot="dialog-content"]');
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" })
     .click();
   await button(now, "Request changes").click();
-  await scan("dialog[open]");
+  await scan('[data-slot="dialog-content"]');
 });
 
 // Evidence stills for the PR description (desktop and phone, light and dark), only
@@ -2193,7 +2197,7 @@ for (const name of APPROVAL_STILLS) {
         );
         // A dialog is pictured alone: the page behind it is not what changed.
         const dialogPicture = async () => {
-          await page.locator("dialog[open]").screenshot({
+          await page.locator('[data-slot="dialog-content"]').screenshot({
             path: `${STILLS}/delivery-${name}-${label}-${scheme}.png`,
           });
         };
@@ -2207,7 +2211,8 @@ for (const name of APPROVAL_STILLS) {
           await page.getByLabel("What should change?").fill(
             "Validate the refund amount against the original charge.",
           );
-          await expect(page.locator("dialog[open]")).toBeVisible();
+          await expect(page.locator('[data-slot="dialog-content"]'))
+            .toBeVisible();
           return await dialogPicture();
         }
         if (name === "approval-reject") {
@@ -2221,7 +2226,8 @@ for (const name of APPROVAL_STILLS) {
           await page.getByLabel("What should change?").fill(
             "Validate the refund amount against the original charge.",
           );
-          await button(page.locator("dialog[open]"), "Send").click();
+          await button(page.locator('[data-slot="dialog-content"]'), "Send")
+            .click();
           await expect(page.getByTestId("delivery-approval-dialog-notice"))
             .toBeVisible();
           return await dialogPicture();
@@ -2567,14 +2573,18 @@ test("a confirmation opens on Cancel past a read-only field and a field that can
   });
   await button(dialog, "Cancel").click();
   await expect(dialog).toBeHidden();
-  await page.locator("dialog", { hasText: "Merge pull request #482?" })
-    .evaluate((element) => {
+  await page.evaluate(() => {
+    new MutationObserver((_, observer) => {
+      const element = document.querySelector('[data-slot="dialog-content"]');
+      if (element === null) return;
+      observer.disconnect();
       const hidden = document.createElement("input");
       hidden.hidden = true;
       const readOnly = document.createElement("input");
       readOnly.readOnly = true;
       element.prepend(readOnly, hidden);
-    });
+    }).observe(document.body, { childList: true, subtree: true });
+  });
   await button(now, "Merge").click();
   await expect(button(dialog, "Cancel")).toBeFocused();
 });
