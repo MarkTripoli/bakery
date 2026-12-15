@@ -432,6 +432,36 @@ for (
       await expect(page.getByText("This folder is empty")).toBeVisible();
     });
 
+    test("an empty Trash says deleted files appear there", async ({ page }) => {
+      await filesFixture(page, {
+        tree: [...TREE, {
+          id: 90,
+          parent: null,
+          path: "/trash",
+          name: "trash",
+          kind: "folder",
+          policy: "working",
+        }],
+      });
+      await page.goto("/files/trash");
+      await expect(page.getByText("Files you delete appear here."))
+        .toBeVisible();
+      await expect(page.getByText(/saved here/)).toHaveCount(0);
+      await still(page, "files-trash-empty");
+    });
+
+    test("on a phone Your files links back to Files", async ({ page }) => {
+      test.skip(viewport.name !== "phone");
+      await filesFixture(page);
+      await page.goto("/files/users/me");
+      const back = page.getByRole("link", { name: "Files", exact: true });
+      await expect(back).toBeVisible();
+      await expect(page.getByRole("link", { name: "users" })).toHaveCount(0);
+      await still(page, "files-your-files-phone");
+      await back.click();
+      await expect(page).toHaveURL(/\/files$/);
+    });
+
     test("a folder that fails to load offers Try again", async ({ page }) => {
       await filesFixture(page, { entriesFail: true });
       await page.goto("/files/projects/web-app");

@@ -227,8 +227,9 @@ test.describe("at a phone width", () => {
   test("an empty folder offers one Upload and no filters (#446)", async ({ page }) => {
     await uploadServer(page, writable().filter((entry) => entry.parent !== 20));
     await page.goto(FOLDER);
-    await expect(page.getByText("Upload files or drop them here."))
+    await expect(page.getByText("Upload files.", { exact: true }))
       .toBeVisible();
+    await expect(page.getByText(/drop them/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Upload", exact: true }))
       .toHaveCount(1);
     await expect(page.getByRole("searchbox")).toHaveCount(0);
@@ -442,6 +443,18 @@ for (
     if (full === "personal") await still(page, "files-upload-personal-full");
   });
 }
+
+test("a name over 255 characters saves under a shortened name (#1778)", async ({ page }) => {
+  const server = await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  await upload(page, text(`${"n".repeat(252)}.txt`));
+  await expect(page.getByText("Uploaded", { exact: true })).toBeVisible();
+  const saved = server.seen.saves[0]?.path ?? "";
+  const name = saved.slice("/projects/web-app/".length);
+  expect(name).toHaveLength(255);
+  expect(name.endsWith(".txt")).toBe(true);
+  await expect(page.getByRole("button", { name: /^Try again/ })).toHaveCount(0);
+});
 
 test("an empty file sends no parts and saves (#446)", async ({ page }) => {
   const server = await uploadServer(page, writable());

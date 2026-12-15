@@ -409,7 +409,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const folderTitle = folderItem === undefined
     ? segmentName(segments.length - 1) ?? translate("files.title")
     : nameOf(folderItem);
-  const parentLabel = chainItems.length > 1
+  const parentLabel = chainItems.length > 0
     ? crumbs.at(-2)?.label
     : segments.length > 1
     ? segmentName(segments.length - 2)
@@ -787,8 +787,12 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             scene="empty-search"
             title={translate("files.empty.title")}
             description={translate(
-              dropFiles === null
+              segments[0] === "trash"
+                ? "files.empty.trashDescription"
+                : dropFiles === null
                 ? "files.empty.description"
+                : phone
+                ? "files.empty.phoneUploadDescription"
                 : "files.empty.uploadDescription",
             )}
             action={uploadButton("files-upload-empty")}
