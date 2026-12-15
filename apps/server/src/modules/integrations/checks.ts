@@ -39,6 +39,7 @@ import { PROVIDER_REMOVED_PROBLEM } from "./connection-problems.ts";
 import { PROVIDERS } from "./registry.ts";
 import { GITHUB_PROVIDER, type IntegrationsDependencies } from "./postgres.ts";
 import { placedRequestPort, storedOriginOf } from "./api-token-connect.ts";
+import { createProviderFetch } from "./provider-egress.ts";
 import {
   connectionNotEnabled,
   installationNotEnabled,
@@ -730,7 +731,7 @@ export function createConnectionCheckRunner(
   broker: InstallationTokenBroker,
 ): ActionAuthorityRunner["run"] {
   const fetcher: OAuth2Fetch = dependencies.oauth2Fetch ??
-    ((input, init) => fetch(input, init));
+    createProviderFetch();
   return async (action, context, input, next) => {
     const parsed = contractSchemas.Empty.parse(input);
     const metadata = createNormalizedCommandMetadata(

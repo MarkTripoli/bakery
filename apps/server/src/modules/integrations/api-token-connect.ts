@@ -32,6 +32,10 @@ import { organizationActor } from "./auth-attempts.ts";
 import { readBounded, type OAuth2Fetch } from "./oauth2-connect.ts";
 import { encodeSecretSlots } from "./provider-credential-port.ts";
 import {
+  assertPublicProviderTarget,
+  createProviderFetch,
+} from "./provider-egress.ts";
+import {
   identityForProviderId,
   identityForSlug,
   providerManifestForId,
@@ -178,6 +182,7 @@ export function placedRequestPort(
       if (url.origin !== origin.origin || !url.href.startsWith(base)) {
         throw new Error("provider request left its origin");
       }
+      assertPublicProviderTarget(url);
       const response = await fetcher(url, {
         method: request.method,
         headers: {
@@ -470,7 +475,7 @@ export function createApiTokenRunner(
   dependencies: Dependencies,
 ): ActionAuthorityRunner["run"] {
   const fetcher: OAuth2Fetch = dependencies.oauth2Fetch ??
-    ((input, init) => fetch(input, init));
+    createProviderFetch();
   return async (action, context, input, next) => {
     const isUpdate =
       action.input === contractSchemas.IntegrationConnectionUpdate;

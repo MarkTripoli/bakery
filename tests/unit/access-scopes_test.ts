@@ -1,8 +1,12 @@
 import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
+import { readFile } from "node:fs/promises";
 import {
+  ADMIN_ONLY_SCOPE_VERBS,
   minimalScopes,
   minimalScopesFor,
+  OPERATE_SCOPE_VERBS,
+  READ_SCOPE_VERBS,
   scopeAllows,
 } from "../../apps/server/src/modules/auth/application/scopes.ts";
 
@@ -16,6 +20,38 @@ test("operate covers writes but never manage keys", () => {
   assert(scopeAllows("task:read", ["bakery:operate"]));
   assert(scopeAllows("run:control", ["bakery:operate"]));
   assert(!scopeAllows("principal:manage", ["bakery:operate"]));
+});
+
+test("a verb outside the listed sets is granted only to admin", () => {
+  for (const verb of ["delete", "approve", "purge"]) {
+    const permission = `task:${verb}`;
+    assert(!scopeAllows(permission, ["bakery:operate"]), permission);
+    assert(!scopeAllows(permission, ["bakery:read"]), permission);
+    assert(scopeAllows(permission, ["bakery:admin"]), permission);
+    assertEquals(minimalScopes(permission), ["bakery:admin"]);
+  }
+});
+
+test("every catalog permission verb is listed for exactly one scope decision", async () => {
+  const source = await readFile(
+    new URL(
+      "../../packages/contracts/src/catalog-literals.ts",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const start = source.indexOf("export type CatalogPermissionKey =");
+  const declaration = source.slice(start, source.indexOf(";", start));
+  const verbs = new Set(
+    [...declaration.matchAll(/"[^":]+:([^"]+)"/g)].map((match) => match[1]!),
+  );
+  assert(verbs.size > 0, "catalog permission verbs");
+  for (const verb of verbs) {
+    const operate = OPERATE_SCOPE_VERBS.has(verb);
+    const adminOnly = ADMIN_ONLY_SCOPE_VERBS.has(verb);
+    assert(operate !== adminOnly, `${verb} needs one explicit scope decision`);
+  }
+  for (const verb of READ_SCOPE_VERBS) assert(OPERATE_SCOPE_VERBS.has(verb));
 });
 
 test("admin covers everything and unknown scopes cover nothing", () => {
