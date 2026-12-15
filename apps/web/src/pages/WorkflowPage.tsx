@@ -377,7 +377,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
       extra={sheet
         ? (
           <UI.Button
-            variant="text"
+            variant="quiet"
             onClick={() => exportVersion(version)}
           >
             {translate("library.workflow.export")}

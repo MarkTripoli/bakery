@@ -417,7 +417,7 @@ export function ArtifactComments(
           <>
             {addedCount > 0 || addedOpen
               ? (
-                <UI.Button onClick={() => setAddedOpen(true)} variant="text">
+                <UI.Button onClick={() => setAddedOpen(true)} variant="quiet">
                   {t("mentions.added.link", { count: addedCount })}
                 </UI.Button>
               )

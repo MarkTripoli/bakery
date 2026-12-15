@@ -26,7 +26,7 @@ export const Contract: StoryObj = {
       <SessionNowLine
         tone="warning"
         icon="warning"
-        action={<Button variant="outline">Try now</Button>}
+        action={<Button variant="secondary">Try now</Button>}
       >
         Connection lost. Reconnecting… Last update 2 min ago.
       </SessionNowLine>

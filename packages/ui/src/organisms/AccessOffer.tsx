@@ -97,7 +97,7 @@ export function AccessOffer(
             disabled={state === "busy"}
             onClick={decline.onDecline}
             type="button"
-            variant="text"
+            variant="quiet"
           >
             {decline.label}
           </Button>

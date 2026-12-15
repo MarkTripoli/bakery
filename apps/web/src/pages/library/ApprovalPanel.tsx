@@ -226,7 +226,7 @@ function EditableApproval(
                         globalThis.document.getElementById(audienceId)
                       );
                     }}
-                    variant="text"
+                    variant="quiet"
                   >
                     {copy("remove")}
                   </UI.Button>

@@ -95,7 +95,7 @@ export function SeatHandover(
             </UI.Text>
             {longInstructions && (
               <UI.Button
-                variant="text"
+                variant="quiet"
                 aria-expanded={instructionsOpen}
                 aria-controls={`${id}-instructions`}
                 onClick={() => setInstructionsOpen((open) => !open)}

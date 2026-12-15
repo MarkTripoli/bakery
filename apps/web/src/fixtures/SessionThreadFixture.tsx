@@ -375,7 +375,7 @@ export function SessionThreadFixture() {
           <UI.InlineNotice
             tone="error"
             action={
-              <UI.Button variant="outline">
+              <UI.Button variant="secondary">
                 {translate("tasks.live.retry")}
               </UI.Button>
             }

@@ -315,7 +315,7 @@ export function PeopleAddedDialog(
                           ? (
                             <UI.Button
                               onClick={() => show(grant)}
-                              variant="text"
+                              variant="quiet"
                             >
                               {translate(words.show)}
                             </UI.Button>

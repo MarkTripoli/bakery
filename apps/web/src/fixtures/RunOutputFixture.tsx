@@ -48,7 +48,7 @@ export function RunOutputFixture() {
                   title: fixture.notice.title,
                   description: fixture.notice.description,
                   action: (
-                    <UI.Button variant="outline">
+                    <UI.Button variant="secondary">
                       {fixture.notice.actionLabel}
                     </UI.Button>
                   ),

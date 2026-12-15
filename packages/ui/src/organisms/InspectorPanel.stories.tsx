@@ -16,7 +16,7 @@ export const Contract: StoryObj = {
         header={
           <>
             <Text variant="strong">northwind/payments</Text>
-            <Button variant="text">Edit repository</Button>
+            <Button variant="quiet">Edit repository</Button>
           </>
         }
         label="Repository"

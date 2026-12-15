@@ -117,7 +117,10 @@ export function ArtifactEditor(
     return (
       <LoadFailed
         action={
-          <UI.Button onClick={() => setAttempt((n) => n + 1)} variant="outline">
+          <UI.Button
+            onClick={() => setAttempt((n) => n + 1)}
+            variant="secondary"
+          >
             {t("artifact.edit.retry")}
           </UI.Button>
         }
@@ -487,7 +490,7 @@ function DraftEditor(
                 setRestoredShown(false);
                 setSheetOpen(true);
               }}
-              variant="outline"
+              variant="secondary"
             >
               {t("artifact.edit.restored.review")}
             </UI.Button>
@@ -501,7 +504,7 @@ function DraftEditor(
       {pieces.length > 0 && snapshot.banner?.kind !== "revoked" && (
         <UI.InlineNotice
           action={
-            <UI.Button onClick={() => setSheetOpen(true)} variant="outline">
+            <UI.Button onClick={() => setSheetOpen(true)} variant="secondary">
               {t("artifact.edit.refused.show")}
             </UI.Button>
           }
@@ -521,7 +524,7 @@ function DraftEditor(
           <UI.Button
             data-testid="suggestions-open"
             onClick={() => setSuggestionsOpen(true)}
-            variant="outline"
+            variant="secondary"
           >
             {suggestions.phase === "failed" && suggestions.listed.length === 0
               ? t("artifact.edit.suggestions.titleNoCount")
@@ -586,7 +589,7 @@ function DraftEditor(
       {publish.dialog}
       <UI.AlertDialog
         cancelAction={
-          <UI.Button onClick={() => setDiscarding(null)} variant="outline">
+          <UI.Button onClick={() => setDiscarding(null)} variant="secondary">
             {t("artifact.edit.discard.cancel")}
           </UI.Button>
         }
@@ -644,13 +647,13 @@ function Pieces(
           </UI.Text>
           <UI.DataText state="wrapped" variant="code">{piece.text}</UI.DataText>
           <UI.Inline gap="compact">
-            <UI.Button onClick={() => copy(piece)} variant="outline">
+            <UI.Button onClick={() => copy(piece)} variant="secondary">
               {t("artifact.edit.sheet.copy")}
             </UI.Button>
             <UI.Button
               onClick={() =>
                 onDiscard(piece)}
-              variant="outline"
+              variant="secondary"
             >
               {t("artifact.edit.sheet.discard")}
             </UI.Button>

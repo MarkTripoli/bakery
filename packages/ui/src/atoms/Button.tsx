@@ -9,18 +9,10 @@ type NativeButtonProps =
     busy?: boolean;
     loading?: boolean;
     state?: "default" | "pressed" | "loading" | "disabled" | "busy";
-    /**
-     * `outline` is the Paper E-0 secondary: surface fill, quiet border.
-     * `destructive-outline` is the same frame with destructive text, for a
-     * consequential action that is not the primary choice (p-18-0). `text`
-     * is a link-styled action in the selection ink (p-18-0 inspector).
-     */
     variant?:
       | "primary"
       | "secondary"
-      | "outline"
       | "quiet"
-      | "text"
       | "destructive"
       | "destructive-outline"
       | "destructive-quiet";

@@ -63,7 +63,7 @@ export const Contract: StoryObj = {
             archiveActions={state === "truncated"
               ? (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   data-semantic-state-trigger="truncated"
                   disabled={captureLimitReached}
                   onClick={() => setCaptureLimitReached(true)}
