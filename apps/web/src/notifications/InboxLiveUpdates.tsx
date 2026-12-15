@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { VisuallyHidden } from "radix-ui";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   invalidateNotificationQueries,
@@ -31,9 +32,9 @@ export function InboxLiveUpdates({ enabled }: { readonly enabled: boolean }) {
     count.data?.unread ?? null,
   );
   return (
-    <div aria-live="polite" className="sr-only" role="status">
+    <VisuallyHidden.Root aria-live="polite" role="status">
       {arrival}
-    </div>
+    </VisuallyHidden.Root>
   );
 }
 
