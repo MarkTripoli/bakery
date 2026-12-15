@@ -11,12 +11,14 @@ import { nodeScriptArgs } from "../helpers/node-child.ts";
 import { SecretIdentityToolResultSchema } from "../../packages/contracts/src/secret-identity.ts";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 import {
+  heartbeatWorker,
   registeredWorker,
   seedEligibleJob,
   type WorkerFixture,
   workerRequest,
 } from "../helpers/worker-execution.ts";
 import type { WorkerAssignment } from "../helpers/worker-execution/scenarios.ts";
+import { WORKER_OFFLINE_AFTER_SECONDS } from "../../packages/persistence/src/constants.ts";
 import { childStatus } from "./child-process.ts";
 import { closeServer, serveLoopback } from "./loopback-server.ts";
 
@@ -275,6 +277,7 @@ async function createIdentityRequest(
       where organization_id = $1 and id = $3`,
     [workerFixture.organizationId, secret.id, job.runId],
   );
+  await heartbeatWorker(workerFixture, worker);
   const claimKey = crypto.randomUUID();
   const claimResponse = await workerRequest(
     workerFixture,
@@ -961,6 +964,55 @@ test("fixed secret identity recovery survives killed production-app processes wi
       children.map((child) => stopChild(child).catch(() => undefined)),
     );
     await provider.close().catch(() => undefined);
+    await fixture.cleanup();
+  }
+});
+
+test("a worker heard from longer ago than the offline window gets no job until it heartbeats again", async () => {
+  const fixture = await openSecretsFixture();
+  try {
+    const workerFixture = asWorkerFixture(fixture);
+    const worker = await registeredWorker(workerFixture, {
+      capabilities: ["secret.identity"],
+      slots: 3,
+    });
+    await seedEligibleJob(
+      workerFixture.pgDatabase,
+      workerFixture.organizationId,
+      workerFixture.principalId,
+      {
+        action: "secret.identity.read",
+        input: { identityRef: crypto.randomUUID() },
+      },
+    );
+    await workerFixture.pgDatabase.query(
+      `update bakery.worker_hosts
+          set last_heartbeat_at = clock_timestamp() - make_interval(secs => $2)
+        where id = $1`,
+      [worker.registration.workerHostId, WORKER_OFFLINE_AFTER_SECONDS + 1],
+    );
+    const claimKey = crypto.randomUUID();
+    const silentClaim = await workerRequest(
+      workerFixture,
+      worker.credential,
+      "/v1/worker/claims",
+      {
+        claimKey,
+        workerHostId: worker.registration.workerHostId,
+        capabilities: ["secret.identity"],
+        supportedActions: ["secret.identity.read"],
+      },
+      { idempotencyKey: claimKey },
+    );
+    assertEquals(silentClaim.status, 204);
+    const request = await createIdentityRequest(
+      fixture,
+      workerFixture,
+      worker,
+      providerCanary(),
+    );
+    assert(request.operationId.length > 0);
+  } finally {
     await fixture.cleanup();
   }
 });

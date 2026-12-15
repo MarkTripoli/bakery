@@ -470,7 +470,7 @@ test.describe("workflow editor: what publishing changes", () => {
   });
 
   for (const width of [360, 430]) {
-    test(`at ${width} wide the message keeps its dismiss beside the words`, async ({ page, isMobile }) => {
+    test(`at ${width} wide the message keeps words, action and dismiss in one row`, async ({ page, isMobile }) => {
       await page.setViewportSize({ width, height: 844 });
       await editor(page, { draftSteps: LINE });
       const dialog = await openPublish(page);
@@ -484,18 +484,15 @@ test.describe("workflow editor: what publishing changes", () => {
       }).boundingBox())!;
       const action = message.getByRole("button", { name: "Use this version" });
       const use = (await action.boundingBox())!;
-      const labelStart = await action.evaluate((button) => {
-        const label = document.createRange();
-        label.selectNodeContents(button);
-        return label.getBoundingClientRect().x;
-      });
-      expect(Math.abs(labelStart - words.x)).toBeLessThan(1);
       expect(use.height).toBeGreaterThanOrEqual(isMobile ? 44 : 34);
       await expect(action).toHaveCSS("font-weight", "600");
       await expect(action).toHaveCSS("padding-left", "12px");
-      expect(dismiss.x).toBeGreaterThanOrEqual(words.x + words.width);
-      expect(dismiss.y).toBeLessThan(words.y + words.height);
-      expect(use.y).toBeGreaterThanOrEqual(words.y + words.height);
+      const middle = (box: { y: number; height: number }) =>
+        box.y + box.height / 2;
+      expect(use.x).toBeGreaterThanOrEqual(words.x + words.width - 1);
+      expect(dismiss.x).toBeGreaterThanOrEqual(use.x + use.width - 1);
+      expect(Math.abs(middle(use) - middle(words))).toBeLessThanOrEqual(1);
+      expect(Math.abs(middle(dismiss) - middle(words))).toBeLessThanOrEqual(1);
       await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await windowStill(page, `publish-message-${width}`);
       await page.keyboard.press("Tab");

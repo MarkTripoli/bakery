@@ -300,9 +300,7 @@ test("a worker never writes the project lockfile", async () => {
     assertEquals(await readFile(lock), before, "pnpm-lock.yaml was written");
   } finally {
     const after = await readFile(lock);
-    if (
-      after.length !== before.length || after.some((b, i) => b !== before[i])
-    ) {
+    if (!after.equals(before)) {
       await writeFile(lock, before).catch(() => {});
     }
   }
