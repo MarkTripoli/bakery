@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { AppToast } from "@/components/app-toast";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   invalidateNotificationQueries,
@@ -412,13 +412,14 @@ export function NotificationsPage(
     <InboxPage>
       {heading}
       <MarkAllReadToast />
-      {markAllToast !== null || toast === null
-        ? null
-        : (
-          <UI.Toast onDismiss={() => setToast(null)} tone={toast.tone}>
-            {toast.message}
-          </UI.Toast>
-        )}
+      {markAllToast !== null || toast === null ? null : (
+        <AppToast
+          dismissLabel={translate("core.actions.dismiss")}
+          message={toast.message}
+          onDismiss={() => setToast(null)}
+          tone={toast.tone}
+        />
+      )}
       {missingNotice
         ? <Notice>{translate("notifications.missing")}</Notice>
         : null}
