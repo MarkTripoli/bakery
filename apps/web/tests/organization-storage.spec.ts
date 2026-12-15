@@ -170,6 +170,24 @@ for (
       expect(seen.puts[0].ifMatch).toBeNull();
     });
 
+    test("each field is described by its hint, then by its error", async ({ page }) => {
+      await storageFixture(page);
+      await page.goto("/organization/storage");
+      const largest = page.getByRole("textbox", {
+        name: "Largest single file",
+        exact: true,
+      });
+      await expect(largest).toHaveAccessibleDescription(
+        "A bigger upload is refused before it starts. At most 5 GB.",
+      );
+      await expect(
+        page.getByRole("textbox", { name: "Days in the trash", exact: true }),
+      ).toHaveAccessibleDescription("How long a deleted file can be restored.");
+      await largest.fill("9");
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(largest).toHaveAccessibleDescription("At most 5 GB.");
+    });
+
     test("a wrong number is named under its field and nothing is sent", async ({ page }) => {
       const seen = await storageFixture(page);
       await page.goto("/organization/storage");
