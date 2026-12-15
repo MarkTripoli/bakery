@@ -228,9 +228,9 @@
   --shadcn-card-foreground: oklch(0.985 0 0);
   --shadcn-popover: oklch(0.205 0 0);
   --shadcn-popover-foreground: oklch(0.985 0 0);
-  --shadcn-primary: oklch(0.567 0.159 275.206);
-  --shadcn-primary-foreground: oklch(1 0 0);
-  --shadcn-primary-hover: oklch(0.5 0.163 274.364);
+  --shadcn-primary: oklch(0.72 0.14 275);
+  --shadcn-primary-foreground: oklch(0.205 0 0);
+  --shadcn-primary-hover: oklch(0.78 0.12 275);
   --shadcn-secondary: oklch(0.269 0 0);
   --shadcn-secondary-foreground: oklch(0.985 0 0);
   --shadcn-muted: oklch(0.269 0 0);
