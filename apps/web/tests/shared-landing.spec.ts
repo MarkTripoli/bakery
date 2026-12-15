@@ -92,6 +92,24 @@ async function conversationWorld(page: Page, delayMessagesMs = 0) {
         resetRequired: false,
       },
     }));
+  await page.route(
+    `**/v1/conversations/${CONVERSATION_ID}`,
+    (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/forbidden",
+          title: "Forbidden",
+          detail: "This conversation is not shared with you.",
+          status: 403,
+          code: "FORBIDDEN",
+          retryable: false,
+          requestId: "00000000-0000-4000-8000-0000000000f1",
+          traceId: "00000000-0000-4000-8000-0000000000f2",
+        }),
+      }),
+  );
 }
 
 async function openSharedComments(page: Page, count: number) {
