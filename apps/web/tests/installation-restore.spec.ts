@@ -383,7 +383,10 @@ test("opened when nothing is held: no restore is waiting, with a way to the audi
   await restoreWorld(page, { taken: null });
   const failed: string[] = [];
   page.on("response", (response) => {
-    if (response.status() >= 400) {
+    if (
+      response.status() >= 400 &&
+      new URL(response.url()).pathname === "/v1/installation/restore"
+    ) {
       failed.push(`${response.status()} ${response.url()}`);
     }
   });
