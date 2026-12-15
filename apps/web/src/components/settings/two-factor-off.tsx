@@ -1,7 +1,7 @@
+import * as UI from "@bakery/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { ShieldOffIcon } from "lucide-react";
 import type { MessageKey } from "@bakery/i18n";
-import { NothingHereState } from "@/components/states";
+import { Button } from "@/components/ui/button";
 import { TWO_FACTOR_SETUP_PATH } from "../../app/auth-paths.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
@@ -11,15 +11,22 @@ export function TwoFactorOff(
   const { translate } = useI18n();
   const navigate = useNavigate();
   return (
-    <NothingHereState
-      action={{
-        label: translate("auth.settings.twoFactor.off.setUp"),
-        onClick: () => void navigate({ to: TWO_FACTOR_SETUP_PATH }),
-      }}
-      data-testid={testId}
-      description={translate(reason)}
-      icon={<ShieldOffIcon aria-hidden="true" />}
-      title={translate("auth.settings.twoFactor.off.title")}
-    />
+    <UI.SettingsContent data-testid={testId}>
+      <UI.PageHeader
+        actions={
+          <Button
+            onClick={() => void navigate({ to: TWO_FACTOR_SETUP_PATH })}
+            size="sm"
+            variant="outline"
+          >
+            {translate("auth.settings.twoFactor.off.setUp")}
+          </Button>
+        }
+        description={translate(reason)}
+        flush
+        title={translate("auth.settings.twoFactor.off.title")}
+        variant="list"
+      />
+    </UI.SettingsContent>
   );
 }
