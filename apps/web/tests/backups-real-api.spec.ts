@@ -162,6 +162,8 @@ test.describe("Backups and restore against the real API", () => {
     test.setTimeout(laneBudgetMs(150_000));
     await open(page, baseURL, "/installation/restore");
     await expect(page.getByText("No restore is waiting")).toBeVisible(loaded);
+    await expect(page.getByRole("heading", { name: "Restore", exact: true }))
+      .toBeVisible();
     const { backupName } = await control<{ backupName: string }>(
       server,
       "/restore",
@@ -194,11 +196,15 @@ test.describe("Backups and restore against the real API", () => {
       await expect(card).toHaveAttribute("data-restore-state", "done");
     }
     await expect(page.getByText("Restore finished")).toBeVisible();
-    const after = await held<
-      { backupName: string; nextStep: string | null; releasedAt: string | null }
-    >("/v1/installation/restore");
-    expect(after.body).toMatchObject({ backupName, nextStep: null });
-    expect(after.body.releasedAt).not.toBeNull();
+    const after = await held<{
+      restore: {
+        backupName: string;
+        nextStep: string | null;
+        releasedAt: string | null;
+      };
+    }>("/v1/installation/restore");
+    expect(after.body.restore).toMatchObject({ backupName, nextStep: null });
+    expect(after.body.restore.releasedAt).not.toBeNull();
     await page.reload();
     await expect(page.getByText("Restore finished")).toBeVisible(loaded);
     await expect(page.getByText(/then look at the 3 held outside actions\.$/))

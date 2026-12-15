@@ -455,11 +455,13 @@ export function stepWriteLimitDetail(
 }
 let problemErrorReporter: ((error: unknown) => void) | undefined;
 
+type ProblemRoute = { method?: string; route?: string };
+
 function reportServerProblemSafely(
   error: unknown,
   code: string,
   status: number,
-  options: { requestId: string; traceId: string },
+  options: { requestId: string; traceId: string } & ProblemRoute,
 ): void {
   try {
     logServerProblem(error, code, status, options);
@@ -473,12 +475,14 @@ function logServerProblem(
   error: unknown,
   code: string,
   status: number,
-  options: { requestId: string; traceId: string },
+  options: { requestId: string; traceId: string } & ProblemRoute,
 ): void {
   console.error(JSON.stringify({
     event: "http.problem",
     status,
     code,
+    method: options.method,
+    route: options.route,
     requestId: options.requestId,
     traceId: options.traceId,
     error: error instanceof Error
@@ -504,7 +508,7 @@ export function toProblem(
     traceId: string;
     publicBaseUrl: string;
     locale?: SupportedLocale;
-  },
+  } & ProblemRoute,
 ): Problem {
   const standard = error instanceof StandardError ? error : undefined;
   const isValidation = error instanceof z.ZodError;
@@ -636,6 +640,38 @@ export function toProblem(
       : {}),
   };
 }
+const UNMATCHED_ROUTE = "unmatched";
+
+function matchedRoutePath(context: Context): string {
+  try {
+    return context.req.routePath || UNMATCHED_ROUTE;
+  } catch {
+    return UNMATCHED_ROUTE;
+  }
+}
+
+function problemRoute(context: Context): Required<ProblemRoute> {
+  return { method: context.req.method, route: matchedRoutePath(context) };
+}
+
+function callerClosedResponse(
+  options: { requestId: string; traceId: string } & ProblemRoute,
+): Response {
+  try {
+    console.info(JSON.stringify({
+      event: "http.cancelled",
+      status: CALLER_CLOSED_REQUEST,
+      method: options.method,
+      route: options.route,
+      requestId: options.requestId,
+      traceId: options.traceId,
+    }));
+  } catch {
+    return new Response(null, { status: CALLER_CLOSED_REQUEST });
+  }
+  return new Response(null, { status: CALLER_CLOSED_REQUEST });
+}
+
 export function problemResponse(
   context: Context,
   error: unknown,
@@ -650,13 +686,19 @@ export function problemResponse(
   const requestId = options.requestId ??
     suppliedCorrelationId(context.req.header("x-request-id")) ??
     crypto.randomUUID();
+  const traceId = options.traceId ?? getTraceId(context.req.raw);
+  const route = problemRoute(context);
+  if (context.req.raw.signal.aborted && endedByAbort(error)) {
+    return callerClosedResponse({ requestId, traceId, ...route });
+  }
   const locale = options.locale ??
     resolveLocale(parseAcceptLanguage(context.req.header("accept-language")));
   const problem = toProblem(error, {
     publicBaseUrl: options.publicBaseUrl,
     requestId,
-    traceId: options.traceId ?? getTraceId(context.req.raw),
+    traceId,
     locale,
+    ...route,
   });
   const headers = new Headers({
     "Content-Type": "application/problem+json",
@@ -1158,8 +1200,15 @@ export function createApiRouter(
         ]);
         return emitSuccess(context, action, result);
       } catch (error) {
-        if (cancelledByCaller && endedByAbort(error)) {
-          return new Response(null, { status: CALLER_CLOSED_REQUEST });
+        if (
+          (cancelledByCaller || request.signal.aborted) &&
+          endedByAbort(error)
+        ) {
+          return callerClosedResponse({
+            requestId,
+            traceId,
+            ...problemRoute(context),
+          });
         }
         return problemResponse(
           context,

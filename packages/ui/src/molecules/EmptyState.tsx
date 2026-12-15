@@ -32,7 +32,7 @@ export type EmptyStateProps =
 export function EmptyState(
   {
     action,
-    align = "center",
+    align,
     description,
     headingLevel = 2,
     icon,
@@ -56,7 +56,9 @@ export function EmptyState(
         layout === "centered" ? "ui-empty-state--centered" : "",
       ].filter(Boolean).join(" ")}
       {...props}
-      data-align={align === "start" || scene ? "start" : undefined}
+      data-align={align === "start" || (scene && align === undefined)
+        ? "start"
+        : undefined}
       data-inset={inset === "page" ? "page" : undefined}
       data-span={span === "column" ? "column" : undefined}
       data-state="default"

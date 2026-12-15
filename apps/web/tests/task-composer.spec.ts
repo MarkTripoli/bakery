@@ -159,7 +159,7 @@ const REASON_COPY: Record<string, string> = {
   coding_agent_unpriced:
     "Bakery has no price for the model this coding agent uses, so it cannot work out a budget. Ask whoever runs your Bakery server to add the price.",
   review_agent_unavailable:
-    "This workflow includes a review, and no agent is available to do it. An organization administrator can choose a reviewing agent that is turned on and has a way to pay for its model.",
+    "This workflow has a second agent check the work, and none is available. An organization administrator can pick one that is turned on and has a way to pay for its model.",
   repair_agent_unavailable:
     "This workflow fixes problems it finds, and no agent is available to do that. An organization administrator can choose an agent for fixes that is turned on and has a way to pay for its model.",
   profile_effect_denied:
@@ -367,6 +367,9 @@ const field = {
   discard: (page: Page) =>
     page.getByRole("button", { name: "Discard draft", exact: true }),
 };
+
+const startBlocked = (page: Page) =>
+  form(page).locator("[data-ui-region='start-blocked']");
 
 const moreOptions = (page: Page) =>
   form(page).locator("[data-ui-component='disclosure']");
@@ -620,7 +623,7 @@ test("on a phone the setup links sit in their line with no gap above", async ({ 
   }
 });
 
-test("a setup-required preset names every missing requirement and a press sends nothing", async ({ page }) => {
+test("a setup-required preset names every missing requirement and Start task waits with the reason", async ({ page }) => {
   const seen = await mockComposer(page, {
     availability: {
       status: "setup_required",
@@ -653,13 +656,13 @@ test("a setup-required preset names every missing requirement and a press sends 
       : copy;
     await expect(form(page).getByText(text, { exact: true })).toBeVisible();
   }
-  await expect(field.start(page)).toBeEnabled();
+  await expect(field.start(page)).toBeDisabled();
   await expect(field.start(page)).toHaveAccessibleDescription(
-    /This workflow cannot start here yet/,
+    /^Can't start yet\. The reason is below\. This workflow cannot start here yet/,
   );
-  await field.start(page).click();
-  await expect(setupNotice).toBeFocused();
-  await expect(setupNotice).toHaveCSS("outline-style", "solid");
+  await expect(startBlocked(page)).toHaveText(
+    "Can't start yet. The reason is below.",
+  );
   expect(seen.tasks).toHaveLength(0);
   expect(seen.runs).toHaveLength(0);
   // The rule it names is a link to the page where it is changed.
@@ -695,9 +698,8 @@ test("still: the composer pressed with one requirement missing", async ({ page }
   await expect(
     form(page).getByText(REASON_COPY.coding_agent_unbound, { exact: true }),
   ).toBeVisible();
-  await field.start(page).click();
-  await expect(setupNotice).toBeFocused();
-  await expect(setupNotice).toHaveCSS("outline-style", "solid");
+  await expect(field.start(page)).toBeDisabled();
+  await expect(startBlocked(page)).toBeVisible();
   await still(page, "composer-not-ready-pressed");
 });
 
@@ -713,7 +715,7 @@ test("a budget below the reservation names the smallest one that works and sends
   await fill(page);
   await expect(field.start(page)).toBeEnabled();
   await field.budget(page).fill("0.5");
-  await expect(field.start(page)).toBeEnabled();
+  await expect(field.start(page)).toBeDisabled();
   await expect(form(page)).toHaveAttribute(
     "data-reasons",
     /budget_below_reservation/,
@@ -724,12 +726,7 @@ test("a budget below the reservation names the smallest one that works and sends
       { exact: true },
     ),
   ).toBeVisible();
-  await field.start(page).click();
-  await expect(
-    form(page).locator(
-      "[data-ui-component='inlineNotice'][tabindex='-1']",
-    ),
-  ).toBeFocused();
+  await expect(startBlocked(page)).toBeVisible();
   expect(seen.tasks).toHaveLength(0);
   expect(seen.runs).toHaveLength(0);
   await field.budget(page).fill("2");
@@ -764,13 +761,8 @@ test("the default-budget server reason clears when the user raises the budget", 
     "data-reasons",
     /budget_below_reservation/,
   );
-  await expect(field.start(page)).toBeEnabled();
-  await field.start(page).click();
-  await expect(
-    form(page).locator(
-      "[data-ui-component='inlineNotice'][tabindex='-1']",
-    ),
-  ).toBeFocused();
+  await expect(field.start(page)).toBeDisabled();
+  await expect(startBlocked(page)).toBeVisible();
   expect(seen.tasks).toHaveLength(0);
   expect(seen.runs).toHaveLength(0);
   await field.budget(page).fill("6");
@@ -2174,7 +2166,7 @@ test("going back to a coding workflow shows the only Repository chosen again (#4
   await expect(field.description(page)).toBeVisible();
 });
 
-test("with no repository the composer offers Written content and shows how to add one (#442)", async ({ page }) => {
+test("hides the repository hint for a workflow that needs none (#1759)", async ({ page }) => {
   const seen = await mockComposer(page, {
     presets: [preset(), writtenContent()],
     repositories: [],
@@ -2191,10 +2183,7 @@ test("with no repository the composer offers Written content and shows how to ad
     page.getByRole("option", { name: "Don't start yet: only save the task" }),
   ).toBeDisabled();
   await expect(form(page).getByText("Coding workflows need a repository."))
-    .toBeVisible();
-  await expect(
-    form(page).getByRole("link", { name: "Add a repository" }),
-  ).toHaveAttribute("href", "/projects");
+    .toHaveCount(0);
   await field.description(page).fill("Release notes");
   await brief(page).fill("Release notes for administrators, one page.");
   await page.mouse.move(5, 5);
@@ -2226,9 +2215,66 @@ test("an unset default agent sends the person to Default agents (#442)", async (
   await field.description(page).fill("Release notes");
   await brief(page).fill("Release notes for administrators, one page.");
   await page.mouse.move(5, 5);
+  await expect(field.start(page)).toBeDisabled();
+  await expect(startBlocked(page)).toHaveText(
+    "Can't start yet. The reason is below.",
+  );
+  await expect(form(page).getByText("No agent is set to write the draft."))
+    .toBeVisible();
+  await expect(form(page)).not.toContainText(/writing agent|reviewing agent/);
   await still(page, "task-composer-default-agents-missing");
-  await field.start(page).click();
   expect(seen.tasks).toHaveLength(0);
+});
+
+test("a new install with no machine says to add one first and Start task waits (#1759)", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: [
+      preset(),
+      writtenContent({
+        status: "setup_required",
+        reasons: ["default_writer_agent_unset", "default_reviewer_agent_unset"],
+      }),
+    ],
+    repositories: [],
+  });
+  await page.route(
+    "**/v1/workers?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await page.route(
+    "**/v1/organizations/*/effective-access",
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId,
+          role: "admin",
+          capabilities: [],
+        },
+      }),
+  );
+  await page.goto("/tasks/new");
+  const firstStep = form(page).getByRole("region", {
+    name: "Add a machine first",
+  });
+  await expect(firstStep).toBeVisible();
+  await expect(firstStep.getByRole("link", { name: "Add a machine" }))
+    .toHaveAttribute("href", "/machines/new");
+  await expect(form(page).getByText("This workflow cannot start here yet"))
+    .toHaveCount(0);
+  await expect(form(page).getByText("Coding workflows need a repository."))
+    .toHaveCount(0);
+  await field.description(page).fill("Release notes");
+  await brief(page).fill("Release notes for administrators, one page.");
+  await expect(field.start(page)).toBeDisabled();
+  await expect(startBlocked(page)).toHaveText("Add a machine to start a task.");
+  await expect(field.start(page)).toHaveAccessibleDescription(
+    "Add a machine to start a task.",
+  );
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-no-machine");
+  expect(seen.tasks).toHaveLength(0);
+  await firstStep.getByRole("link", { name: "Add a machine" }).click();
+  await expect(page).toHaveURL(/\/machines\/new$/);
 });
 
 test("after the defaults are saved the composer never repeats the old reason (#442)", async ({ page }) => {

@@ -217,7 +217,29 @@ for (
       await open(page, { agents: [] }, "/library?tab=agents");
       await expect(page.getByRole("tab", { name: "Agents", selected: true }))
         .toBeVisible();
-      await expect(page.getByText("No agents of your own yet")).toBeVisible();
+      await expect(page.getByText("No agents yet")).toBeVisible();
+      await expect(page.getByText("Add a workflow and the agents it uses"))
+        .toBeVisible();
+      await shot(page, "library-agents-empty");
+      await page.getByRole("button", { name: "Go to Workflows" }).click();
+      await expect(page).toHaveURL(/\/library$/);
+      await expect(page.getByRole("tab", { name: "Workflows", selected: true }))
+        .toBeVisible();
+    });
+
+    test("an empty Agents tab tells a member who can add a workflow", async ({ page }) => {
+      await open(
+        page,
+        { agents: [], role: "developer" },
+        "/library?tab=agents",
+      );
+      await expect(
+        page.getByText("Ask an organization admin to add a workflow"),
+      )
+        .toBeVisible();
+      await shot(page, "library-agents-empty-member");
+      await expect(page.getByRole("button", { name: "Go to Workflows" }))
+        .toBeVisible();
     });
 
     test("a failed read is an error with Try again, and Try again recovers", async ({ page }) => {

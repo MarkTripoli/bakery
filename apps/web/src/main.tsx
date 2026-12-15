@@ -14,6 +14,7 @@ import {
 } from "./app/session-context.tsx";
 import { I18nProvider, useI18n } from "./i18n/I18nProvider.tsx";
 import { router } from "./router.tsx";
+import { RouteTitle } from "./shell/route-title.tsx";
 import { createReportedQueryClient } from "./app/query-client.ts";
 import { rememberLinkedOrganization } from "./app/organization-selection.ts";
 import {
@@ -49,6 +50,7 @@ function Application() {
             <SessionProvider api={apiClient}>
               <ServerPresentation />
               <RoutedApplication />
+              <RouteTitle router={router} />
             </SessionProvider>
           </ApiProvider>
         </QueryScopeProvider>

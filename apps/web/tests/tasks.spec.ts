@@ -442,8 +442,10 @@ test("intercepted run view renders server current run and survives reload", asyn
       }),
   );
   await page.goto("/tasks");
+  await expect(page).toHaveTitle(/^Tasks · Bakery$/);
   await page.getByTestId("task-list").getByRole("link", { name: task.title })
     .click();
+  await expect(page).toHaveTitle(new RegExp(`^${task.title} · `));
   // The run id is not on the page until Details is opened, and then it is short.
   await openRunTool(page);
   await expect(page.getByTestId("run-id-row")).toContainText(runId.slice(0, 8));

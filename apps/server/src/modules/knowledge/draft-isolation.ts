@@ -21,6 +21,7 @@ import {
   type DraftAnchorPosition,
   type DraftCandidate,
 } from "./drafts.ts";
+import { WORKER_NETWORK_EXIT_CODE } from "./draft-import-worker.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -1497,6 +1498,12 @@ export function createDraftIsolation(
             throw new DraftIsolationError(
               "timeout",
               "WORKER_DEADLINE_EXCEEDED",
+            );
+          }
+          if (status.code === WORKER_NETWORK_EXIT_CODE) {
+            throw new DraftIsolationError(
+              "unavailable",
+              "WORKER_NETWORK_NAMESPACE_MISSING",
             );
           }
           // The systemd launcher's EX_UNAVAILABLE: no systemd on this host.

@@ -9729,3 +9729,12 @@ test("a guest sent no Raw output is told to ask the task's owner why a step fail
     isMobile ? {} : { scrollTo: page.locator("[data-placement=line]") },
   );
 });
+
+test("on a phone the task page gives its composer the bottom edge, with no bottom bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await expect(page.getByRole("textbox", { name: "Message this task" }))
+    .toBeVisible();
+  await expect(page.getByRole("button", { name: "Menu", exact: true }))
+    .toHaveCount(0);
+});

@@ -679,6 +679,29 @@ for (
       await expect(page.getByTestId("org-access-error")).toHaveCount(0);
     });
 
+    test("a Viewer refused the service accounts reads sees Admins only, with no Try again", async ({ page }) => {
+      const world = fullWorld();
+      world.role = "viewer";
+      await accessFixture(page, world);
+      for (const pattern of ["**/v1/principals?**", "**/v1/access-tokens**"]) {
+        await page.route(
+          pattern,
+          (route) => route.fulfill(problem(403, "FORBIDDEN")),
+        );
+      }
+      await page.route(
+        "**/v1/access-bindings**",
+        (route) => route.fulfill(problem(404, "NOT_FOUND")),
+      );
+      await page.goto("/settings/organization/service-accounts");
+      await expect(page.getByTestId("org-access-forbidden")).toContainText(
+        "Admins only",
+      );
+      await expect(page.getByTestId("org-access-error")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Try again" }))
+        .toHaveCount(0);
+    });
+
     test("service accounts and tokens stay on their own page", async ({ page }) => {
       await accessFixture(page, fullWorld());
       await page.goto("/settings/organization/service-accounts");

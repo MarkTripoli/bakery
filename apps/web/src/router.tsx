@@ -4,7 +4,6 @@ import {
   createRoute,
   createRouter,
   lazyRouteComponent,
-  Navigate,
   redirect,
   useLocation,
   useParams,
@@ -19,6 +18,7 @@ import {
 } from "./app/auth-paths.ts";
 import { machinesPathOf } from "./app/machines-path.ts";
 import {
+  leaveWhenSignedIn,
   ProtectedRouteError,
   requireSession,
   SETUP_PATH,
@@ -2287,6 +2287,7 @@ const accessRoute = createRoute({
 const setupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/setup",
+  beforeLoad: ({ context }) => leaveWhenSignedIn(context.session),
   component: SetupPage,
 });
 
@@ -2306,6 +2307,8 @@ const signInRoute = createRoute({
       ? search.invitation
       : undefined,
   }),
+  beforeLoad: ({ context, search }) =>
+    leaveWhenSignedIn(context.session, search.invitation),
   component: () => {
     const { invitation, reason } = signInRoute.useSearch();
     return (
@@ -2323,12 +2326,14 @@ const forgotPasswordRoute = createRoute({
 const totpChallengeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sign-in/two-factor",
+  beforeLoad: ({ context }) => leaveWhenSignedIn(context.session),
   component: TwoFactorChallengePage,
 });
 
 const recoveryCodeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sign-in/recovery-code",
+  beforeLoad: ({ context }) => leaveWhenSignedIn(context.session),
   component: RecoveryCodePage,
 });
 
@@ -2348,6 +2353,8 @@ const registerRoute = createRoute({
       ? search.invitation
       : undefined,
   }),
+  beforeLoad: ({ context, search }) =>
+    leaveWhenSignedIn(context.session, search.invitation),
   component: () => {
     const { invitation } = registerRoute.useSearch();
     return invitation && isUuid(invitation)
@@ -2559,7 +2566,7 @@ const installationRestoreRoute = createRoute({
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => (
-    <InstallationBreadcrumbs section="installation.restore.title">
+    <InstallationBreadcrumbs section="installation.restore.nav">
       <InstallationRestorePage />
     </InstallationBreadcrumbs>
   ),
@@ -3406,26 +3413,27 @@ const revokeClientRoute = createRoute({
       ? search.grant
       : undefined,
   }),
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
+  beforeLoad: ({ context, location, search }) => {
+    requireSession(context.session, location);
+    if (search.grant === undefined) {
+      throw redirect({ to: CONNECTED_CLIENTS_PATH, replace: true });
+    }
+  },
   component: () => {
     const { grant } = revokeClientRoute.useSearch();
     const navigate = useNavigate();
+    if (grant === undefined) return null;
     return (
       <InSettings section="shell.navigation.clients">
-        {grant === undefined
-          ? <Navigate replace to={CONNECTED_CLIENTS_PATH} />
-          : (
-            <RevokeClientPage
-              grantId={grant}
-              onCancel={() => void navigate({ to: CONNECTED_CLIENTS_PATH })}
-              onDone={() =>
-                void navigate({
-                  to: CONNECTED_CLIENTS_PATH,
-                  search: { revoked: true },
-                })}
-            />
-          )}
+        <RevokeClientPage
+          grantId={grant}
+          onCancel={() => void navigate({ to: CONNECTED_CLIENTS_PATH })}
+          onDone={() =>
+            void navigate({
+              to: CONNECTED_CLIENTS_PATH,
+              search: { revoked: true },
+            })}
+        />
       </InSettings>
     );
   },

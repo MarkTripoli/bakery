@@ -1646,6 +1646,7 @@ export type ContractOutputName =
   | "InstallationPublicAddress"
   | "InstallationRestore"
   | "InstallationRestoreActor"
+  | "InstallationRestoreRead"
   | "InstallationSettings"
   | "InstallationStatus"
   | "InstallationUncertainActions"

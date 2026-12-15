@@ -2947,12 +2947,6 @@ export function installationUpdateQueryOptions(
   });
 }
 
-/**
- * The restore that holds the installation, or null when none does. "No restore
- * is held" is the normal answer of a running installation (RESTORE_NOT_HELD),
- * not a failure: the banner and the Restore item show only while this is a
- * record.
- */
 export function installationRestoreQueryOptions(
   client: Pick<BakeryApiClient, "installationRestore">,
   scope: ApiScope,
@@ -2961,15 +2955,8 @@ export function installationRestoreQueryOptions(
   return queryOptions<InstallationRestore | null, ApiFailure>({
     queryKey: protectedQueryKey(scope, "installationRestore.get", {}),
     enabled,
-    queryFn: async ({ signal }) => {
-      const read = await client.installationRestore.get(signal);
-      if (read.ok) return read.data;
-      if (
-        read.error.kind === "problem" &&
-        read.error.problem.code === "RESTORE_NOT_HELD"
-      ) return null;
-      throw read.error;
-    },
+    queryFn: async ({ signal }) =>
+      unwrap(await client.installationRestore.get(signal)),
     retry: retryNetworkOnce,
   });
 }

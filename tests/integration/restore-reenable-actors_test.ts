@@ -69,7 +69,8 @@ test("each step names the person who took THAT step (two administrators)", () =>
     const d = await take(o, "dispatch", second);
     assertEquals(d.status, 200, await d.clone().text());
     assertEquals((await take(o, "workers")).status, 200);
-    const rec = await (await o.admin("GET", GET)).json() as Body;
+    const rec = (await (await o.admin("GET", GET)).json() as { restore: Body })
+      .restore;
     assertEquals(rec.intakeEnabledBy?.principalId, o.f.adminId, "intake");
     assertEquals(
       rec.dispatchEnabledBy?.principalId,
@@ -100,7 +101,8 @@ test("the read answers the NEWEST restore, released or held", () =>
       "2026-11-21T03:00:00Z",
       true,
     );
-    const rec = await (await o.admin("GET", GET)).json() as Body;
+    const rec = (await (await o.admin("GET", GET)).json() as { restore: Body })
+      .restore;
     assertEquals(rec.id, newest);
     assert(rec.releasedAt !== null);
     assertEquals(rec.nextStep, null);
@@ -120,7 +122,8 @@ test("step actor is stable when the actor later renames; step taken by a non-adm
       refused.status === 403 || refused.status === 404,
       "developer " + refused.status,
     );
-    const rec = await (await o.admin("GET", GET)).json() as Body;
+    const rec = (await (await o.admin("GET", GET)).json() as { restore: Body })
+      .restore;
     assertEquals(rec.intakeEnabledBy, null);
     assertEquals(rec.nextStep, "intake");
   }));

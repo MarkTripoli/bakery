@@ -51,6 +51,7 @@ export type UploadFailure =
     readonly full: "organization" | "project" | "personal";
   }
   | { readonly reason: "unreadable" }
+  | { readonly reason: "nameTooLong" }
   | { readonly reason: "stopped" };
 
 export type NameTaken = {
@@ -190,9 +191,25 @@ function failureFor(error: ApiFailure, limitBytes: number): UploadFailure {
       return { reason: "tooLarge", limitBytes };
     case "STORAGE_QUOTA_EXCEEDED":
       return { reason: "quota", full: fullStorage(error) };
+    case "VALIDATION_FAILED":
+      return rejectsPath(error)
+        ? { reason: "nameTooLong" }
+        : { reason: "stopped" };
     default:
       return { reason: "stopped" };
   }
+}
+
+function rejectsPath(error: ApiFailure): boolean {
+  return error.kind === "problem" &&
+    (error.problem.issues ?? []).some((issue) =>
+      issue.path === "/path" || issue.path === "path"
+    );
+}
+
+export function canRetry(failure: UploadFailure): boolean {
+  return failure.reason !== "tooLarge" && failure.reason !== "overTotal" &&
+    failure.reason !== "nameTooLong";
 }
 
 function isNameTaken(error: ApiFailure): boolean {
@@ -534,10 +551,11 @@ export class Uploads {
       }
       throw new Failed({ reason: "stopped" });
     }
+    const name = shortenedName(job.file.name, NAME_LIMIT);
     const result = await this.#put(
       job,
       blobId,
-      `${target.folderPath}/${job.file.name}`,
+      `${target.folderPath}/${name}`,
       undefined,
       signal,
     );
@@ -545,7 +563,7 @@ export class Uploads {
     if (!isNameTaken(result.error)) return void this.#forget(job, result);
     this.#show(job, {
       step: "nameTaken",
-      taken: await this.#taken(job, target.folderId, job.file.name, signal),
+      taken: await this.#taken(job, target.folderId, name, signal),
     });
   }
 

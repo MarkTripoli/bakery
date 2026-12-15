@@ -96,11 +96,11 @@ const doors = async (o: BackupSettingsFixture) => [
   await doorAnswer(o, "workers"),
 ];
 
-test("with no restore held there is nothing to read or re-enable", () =>
+test("with no restore held the read says so and there is nothing to re-enable", () =>
   withFixture(async (o) => {
-    const read = await refusal(await o.admin("GET", GET));
-    assertEquals(read.status, 409, read.text);
-    assert(read.text.includes("RESTORE_NOT_HELD"), read.text);
+    const read = await o.admin("GET", GET);
+    assertEquals(read.status, 200);
+    assertEquals(await read.json(), { restore: null });
     const step = await refusal(await take(o, "intake"));
     assertEquals(step.status, 409);
     assert(step.text.includes("RESTORE_NOT_HELD"), step.text);
@@ -113,7 +113,9 @@ test("the steps open the doors in order, and the last one releases the restore",
     const closed = "INSTALLATION_RESTORING";
     assertEquals(await doors(o), [closed, closed, closed]);
 
-    const held = await (await o.admin("GET", GET)).json() as RestoreBody;
+    const held = (await (await o.admin("GET", GET)).json() as {
+      restore: RestoreBody;
+    }).restore;
     assertEquals(held.backupName, NAME);
     assertEquals(held.nextStep, "intake");
     assertEquals(held.effectsHeld, 3);
@@ -162,10 +164,9 @@ test("the steps open the doors in order, and the last one releases the restore",
 
     // Released: the read stays as a record, with who took each step; nothing
     // is left to take.
-    const record = await (await o.admin("GET", GET)).json() as Record<
-      string,
-      unknown
-    >;
+    const record = (await (await o.admin("GET", GET)).json() as {
+      restore: Record<string, unknown>;
+    }).restore;
     assert(record.releasedAt !== null);
     assertEquals(record.nextStep, null);
     for (

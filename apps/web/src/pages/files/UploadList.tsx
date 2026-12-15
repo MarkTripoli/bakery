@@ -3,7 +3,12 @@ import { formatNumber } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { sizeParts } from "./files-state.ts";
-import type { Upload, UploadFailure, Uploads } from "./uploads.ts";
+import {
+  canRetry,
+  type Upload,
+  type UploadFailure,
+  type Uploads,
+} from "./uploads.ts";
 
 export function UploadList(
   { items, uploads }: {
@@ -141,7 +146,7 @@ function UploadRow(
               {failureText(state.failure)}
             </UI.Text>
             <UI.Inline gap="compact">
-              {state.failure.reason === "tooLarge" ? null : (
+              {!canRetry(state.failure) ? null : (
                 <UI.Button
                   variant="secondary"
                   aria-label={translate("files.upload.retryNamed", {
