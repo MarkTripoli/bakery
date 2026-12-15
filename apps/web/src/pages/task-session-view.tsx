@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { ShellFlushMain, ShellSlot } from "../shell/shell-slots.tsx";
 
 export type TaskSessionMessage = {
@@ -10,10 +17,15 @@ export type TaskSessionMessage = {
   variant?: "person" | "agent" | "system";
 };
 
+export type TaskSessionState =
+  | "loading"
+  | "ready"
+  | "reconnecting"
+  | "error"
+  | "forbidden";
+
 export type TaskSessionViewProps = {
-  /** Top-bar trail, e.g. application / task reference (HU-0). */
   breadcrumbs?: readonly { label: string; href?: string }[];
-  /** Top-bar trailing status and actions (HU-0 "Planning", "Preview"). */
   actions?: ReactNode;
   composer?: ReactNode;
   runHeading?: {
@@ -23,41 +35,109 @@ export type TaskSessionViewProps = {
   };
   meta?: ReactNode;
   messages: readonly TaskSessionMessage[];
-  /**
-   * A live session thread, when the page has one. It takes the conversation
-   * area: the thread already contains the messages, grouped with the work each
-   * one caused, so nothing is rendered twice.
-   */
   thread?: ReactNode;
-  /** Transcript content after the messages (artifacts, notices, states). */
   children?: ReactNode;
   pane?: {
     action?: ReactNode;
     body: ReactNode;
-    /** Pane actions pinned to the bottom (HU-0 footer row). */
     footer?: ReactNode;
     summary?: { title: ReactNode; meta?: ReactNode };
-    icon: UI.IconGlyphName;
+    icon: ReactNode;
     title: string;
   };
-  /**
-   * A ready-made `SessionPane` (for example `ArtifactPane`) for the wide
-   * inspector slot, used instead of `pane`.
-   */
   aside?: ReactNode;
   asidePlacement?: "rail" | "inline";
   presence?: ReactNode;
-  /**
-   * `sheet` (phones) stacks the pane under the conversation so run state and
-   * controls stay reachable without a hidden tab (UI-CONTRACT: no core
-   * functionality hidden on mobile).
-   */
   layout?: "rail" | "sheet";
-  state: NonNullable<UI.TaskDetailProps["state"]>;
+  state: TaskSessionState;
   title: string;
 };
 
-/** Presentational task session shared by `/tasks/$taskId` and its fixture. */
+function SessionPane(
+  { pane }: { pane: NonNullable<TaskSessionViewProps["pane"]> },
+) {
+  return (
+    <aside
+      aria-label={pane.title}
+      data-slot="session-pane"
+      className="flex min-w-0 flex-col"
+    >
+      <div className="flex h-16 items-center gap-3 border-b px-6 text-sm">
+        {pane.icon}
+        <span className="flex-1">{pane.title}</span>
+        {pane.action}
+      </div>
+      <div className="flex flex-1 flex-col gap-4 p-6">
+        {pane.summary
+          ? (
+            <div className="flex flex-col gap-1">
+              <h2 className="text-xl font-semibold">{pane.summary.title}</h2>
+              {pane.summary.meta
+                ? (
+                  <p className="text-sm text-muted-foreground">
+                    {pane.summary.meta}
+                  </p>
+                )
+                : null}
+            </div>
+          )
+          : null}
+        {pane.body}
+      </div>
+      {pane.footer
+        ? (
+          <div className="flex flex-wrap gap-2 border-t px-6 py-4">
+            {pane.footer}
+          </div>
+        )
+        : null}
+    </aside>
+  );
+}
+
+function SessionMessage({ message }: { message: TaskSessionMessage }) {
+  return (
+    <article
+      data-slot="session-message"
+      data-variant={message.variant ?? "person"}
+      className="flex flex-col gap-2"
+    >
+      <header className="flex items-baseline gap-3">
+        <strong className="text-sm font-semibold">{message.author}</strong>
+        {message.time
+          ? (
+            <time className="text-xs text-muted-foreground">
+              {message.time}
+            </time>
+          )
+          : null}
+      </header>
+      <p className="m-0 max-w-2xl text-sm leading-6 whitespace-pre-wrap">
+        {message.body}
+      </p>
+    </article>
+  );
+}
+
+function SessionBreadcrumbs(
+  { items }: { items: readonly { label: string; href?: string }[] },
+) {
+  return (
+    <Breadcrumb>
+      <BreadcrumbList>
+        {items.map((item, index) => (
+          <BreadcrumbItem key={`${index}-${item.label}`}>
+            {index > 0 ? <BreadcrumbSeparator /> : null}
+            {item.href && index < items.length - 1
+              ? <BreadcrumbLink href={item.href}>{item.label}</BreadcrumbLink>
+              : <BreadcrumbPage>{item.label}</BreadcrumbPage>}
+          </BreadcrumbItem>
+        ))}
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
+}
+
 export function TaskSessionView(
   {
     actions,
@@ -79,63 +159,86 @@ export function TaskSessionView(
 ) {
   const sheet = layout === "sheet";
   const inlineAside = sheet || asidePlacement === "inline";
-  const paneElement = aside ?? (pane && (
-    <UI.SessionPane
-      label={pane.title}
-      header={
-        <>
-          <UI.IconGlyph name={pane.icon} />
-          <UI.Text>{pane.title}</UI.Text>
-          {pane.action}
-        </>
-      }
-      footer={pane.footer}
-      title={pane.summary?.title}
-      meta={pane.summary?.meta}
-    >
-      {pane.body}
-    </UI.SessionPane>
-  ));
+  const paneElement = aside ?? (pane && <SessionPane pane={pane} />);
   const transcript = thread ?? (
     <>
       {messages.map((message) => (
-        <UI.ConversationMessage
-          author={message.author}
-          key={message.id}
-          timestamp={message.time}
-          variant={message.variant}
-        >
-          {message.body}
-        </UI.ConversationMessage>
+        <SessionMessage key={message.id} message={message} />
       ))}
       {children}
     </>
   );
+  const settled = state === "error" || state === "forbidden";
   return (
     <>
       <ShellFlushMain />
       {breadcrumbs && (
         <ShellSlot name="breadcrumbs">
-          <UI.Breadcrumbs items={[...breadcrumbs]} />
+          <SessionBreadcrumbs items={breadcrumbs} />
         </ShellSlot>
       )}
       {actions && <ShellSlot name="actions">{actions}</ShellSlot>}
       {paneElement && !inlineAside && (
         <ShellSlot name="inspector" size="wide">{paneElement}</ShellSlot>
       )}
-      <UI.TaskDetail
-        layout="session"
-        title={title}
-        headingSummary={runHeading}
-        state={state}
-        meta={meta}
-        presence={presence}
-        composer={composer}
-        variant={sheet ? "sheet" : "rail"}
+      <article
+        aria-busy={state === "loading" || state === "reconnecting" ||
+          undefined}
+        aria-live={settled ? "polite" : undefined}
+        aria-atomic={settled ? "true" : undefined}
+        data-slot="task-session"
+        data-state={state}
+        data-variant={sheet ? "sheet" : "rail"}
+        className="flex min-w-0 flex-col text-foreground"
       >
-        {transcript}
-        {inlineAside && paneElement}
-      </UI.TaskDetail>
+        <header className="flex flex-col gap-2 p-5 sm:p-6">
+          {runHeading
+            ? (
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  {runHeading.reference
+                    ? (
+                      <span className="text-xs font-semibold text-muted-foreground">
+                        {runHeading.reference}
+                      </span>
+                    )
+                    : null}
+                  <span className="rounded-sm bg-muted px-2 py-1 text-xs font-medium">
+                    {runHeading.status}
+                  </span>
+                </div>
+                <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">
+                  {title}
+                </h1>
+                <p className="m-0 text-sm text-muted-foreground">
+                  {runHeading.description}
+                </p>
+              </div>
+            )
+            : (
+              <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">
+                {title}
+              </h1>
+            )}
+          {meta || presence
+            ? (
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <div className="min-w-0 flex-1 wrap-anywhere">{meta}</div>
+                {presence ? <div>{presence}</div> : null}
+              </div>
+            )
+            : null}
+        </header>
+        <div className="flex flex-1 flex-col gap-6 px-5 pt-7 pb-1 sm:px-8">
+          {transcript}
+          {inlineAside && paneElement
+            ? <div className="border-t pt-4">{paneElement}</div>
+            : null}
+        </div>
+        {composer
+          ? <div className="px-5 pt-2 pb-5 sm:px-8">{composer}</div>
+          : null}
+      </article>
     </>
   );
 }

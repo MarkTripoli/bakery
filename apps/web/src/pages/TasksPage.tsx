@@ -1,8 +1,27 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createLink, useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
-import * as UI from "@bakery/ui";
+import { ChevronRightIcon, FileIcon, XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  TaskList,
+  type TaskListGroup,
+  type TaskListProps,
+} from "@/components/task-list/task-list";
+import { Notice } from "./task-conversation/Notice.tsx";
 import { LoadFailedState, NothingHereState } from "@/components/states";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -58,7 +77,33 @@ import { isContentTask } from "./task-conversation/model.ts";
 import { TaskConversation } from "./task-conversation/TaskConversation.tsx";
 import type { PlanReviewAsk } from "./task-conversation/WorkflowPlan.tsx";
 
-const ArtifactLink = createLink(UI.ArtifactPreview);
+function ArtifactPreview(
+  { meta, title, ...props }:
+    & Omit<ComponentProps<"a">, "title" | "className">
+    & { meta?: ReactNode; title: ReactNode },
+) {
+  return (
+    <a
+      {...props}
+      data-slot="artifact-preview"
+      className="flex items-center gap-3 rounded-md border bg-card p-4 text-foreground no-underline outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <FileIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+      <span className="grid min-w-0 flex-1 wrap-anywhere">
+        <span className="text-sm font-medium">{title}</span>
+        {meta
+          ? <span className="text-xs text-muted-foreground">{meta}</span>
+          : null}
+      </span>
+      <ChevronRightIcon
+        aria-hidden="true"
+        className="size-4 text-muted-foreground rtl:-scale-x-100"
+      />
+    </a>
+  );
+}
+
+const ArtifactLink = createLink(ArtifactPreview);
 import { useTaskReadSync } from "./task-read-sync.ts";
 import { scopeFailureState } from "./scope-failure.ts";
 import {
@@ -291,9 +336,9 @@ function Detail(
               />
             )}
             {partGone && (
-              <UI.InlineNotice tone="information">
+              <Notice tone="information">
                 {t("notifications.landing.partGone")}
-              </UI.InlineNotice>
+              </Notice>
             )}
           </>
         }
@@ -355,36 +400,36 @@ function Detail(
           : undefined}
         extras={
           <>
-            <UI.VisuallyHidden aria-live="polite" as="div" role="status">
+            <div aria-live="polite" role="status" className="sr-only">
               {arrival}
-            </UI.VisuallyHidden>
-            <UI.VisuallyHidden
+            </div>
+            <div
               aria-live="polite"
-              as="div"
               role="status"
+              className="sr-only"
               data-ui-region="step-approval-announcement"
             >
               {decisionNote}
-            </UI.VisuallyHidden>
+            </div>
             {!online && (
-              <UI.InlineNotice tone="warning">
+              <Notice tone="warning">
                 {t("tasks.live.offline")}
-              </UI.InlineNotice>
+              </Notice>
             )}
             {query.isError && (
-              <UI.InlineNotice
+              <Notice
                 tone="warning"
                 action={
-                  <UI.Button
+                  <Button
                     variant="outline"
                     onClick={() => void query.refetch()}
                   >
                     {t("tasks.live.retry")}
-                  </UI.Button>
+                  </Button>
                 }
               >
                 {t("tasks.detail.refreshFailed")}
-              </UI.InlineNotice>
+              </Notice>
             )}
             <TaskLiveReads
               task={task}
@@ -450,8 +495,8 @@ function Detail(
             title={t("tasks.detail.failed.title")}
             description={t("tasks.error.description")}
             action={
-              <UI.Inline gap="compact">
-                <UI.Button
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
                   variant="secondary"
                   disabled={query.isFetching}
                   aria-busy={query.isFetching || undefined}
@@ -464,25 +509,27 @@ function Detail(
                       ? "tasks.live.retrying"
                       : "tasks.live.retry",
                   )}
-                </UI.Button>
-                <UI.Button
-                  variant="quiet"
+                </Button>
+                <Button
+                  variant="ghost"
                   onClick={() => void navigate({ to: "/tasks" })}
                 >
                   {t("tasks.detail.unavailable.back")}
-                </UI.Button>
-              </UI.Inline>
+                </Button>
+              </div>
             }
           />
         )
         : (
-          <UI.Stack
+          <div
             aria-busy="true"
             aria-label={t("tasks.detail.loading")}
-            gap="standard"
+            className="flex flex-col gap-4"
           >
-            {[0, 1, 2].map((row) => <UI.Skeleton shape="row" key={row} />)}
-          </UI.Stack>
+            {[0, 1, 2].map((row) => (
+              <Skeleton className="h-10 w-full" key={row} />
+            ))}
+          </div>
         )}
     </TaskSessionView>
   );
@@ -568,8 +615,8 @@ export function TaskListScreen(
     tabs?: ReactNode;
     shown?: number;
     toolbar?: TaskListToolbar;
-    groups?: readonly UI.TaskListGroup[];
-    onOpen?: UI.TaskListProps["onOpen"];
+    groups?: readonly TaskListGroup[];
+    onOpen?: TaskListProps["onOpen"];
     older?: TaskListOlder;
     children?: ReactNode;
   },
@@ -581,19 +628,19 @@ export function TaskListScreen(
     return count === undefined ? label : `${label} ${count}`;
   };
   return (
-    <UI.TaskList
+    <TaskList
       busy={busy}
       data-testid="task-list"
       footer={older
         ? (
-          <UI.Button
+          <Button
             aria-busy={older.busy || undefined}
             disabled={older.busy}
             onClick={older.onClick}
-            variant="text"
+            variant="ghost"
           >
             {t("tasks.list.older")}
-          </UI.Button>
+          </Button>
         )
         : undefined}
       groups={groups}
@@ -606,43 +653,95 @@ export function TaskListScreen(
       toolbar={toolbar
         ? (
           <>
-            <UI.SearchField
+            <TaskSearch
               clearLabel={t("core.actions.clearSearch")}
-              aria-label={t("tasks.list.search")}
-              maxLength={200}
-              onChange={(event) => toolbar.onSearch(event.target.value)}
-              placeholder={t("tasks.list.search")}
+              label={t("tasks.list.search")}
+              onSearch={toolbar.onSearch}
               value={toolbar.search}
             />
-            <UI.SegmentedControl
+            <ToggleGroup
               aria-label={t("tasks.list.show")}
-              name="task-view"
-              onChange={(value) =>
+              type="single"
+              variant="outline"
+              value={toolbar.view}
+              onValueChange={(value) => {
+                if (value === "") return;
                 toolbar.onView(
                   WORK_VIEWS.find((view) => view === value) ?? "all",
-                )}
-              options={[
+                );
+              }}
+              className="w-full flex-wrap sm:w-auto"
+            >
+              {[
                 { value: "all", label: t("tasks.list.view.all") },
                 ...WORK_VIEWS.map((view) => ({
                   value: view,
                   label: viewLabel(view),
                 })),
-              ]}
-              value={toolbar.view}
-              variant="inline"
-            />
-            <UI.Checkbox
-              checked={toolbar.mine}
-              onChange={(event) => toolbar.onMine(event.target.checked)}
-            >
-              {t("tasks.list.mine")}
-            </UI.Checkbox>
+              ].map((option) => (
+                <ToggleGroupItem
+                  key={option.value}
+                  value={option.value}
+                  className="flex-1 sm:flex-none"
+                >
+                  {option.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="task-list-mine"
+                checked={toolbar.mine}
+                onCheckedChange={(checked) => toolbar.onMine(checked === true)}
+              />
+              <Label htmlFor="task-list-mine">{t("tasks.list.mine")}</Label>
+            </div>
           </>
         )
         : undefined}
     >
       {children}
-    </UI.TaskList>
+    </TaskList>
+  );
+}
+
+function TaskSearch(
+  { clearLabel, label, onSearch, value }: {
+    clearLabel: string;
+    label: string;
+    onSearch: (value: string) => void;
+    value: string;
+  },
+) {
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <div className="relative min-w-0 flex-[1_1_16rem]">
+      <Input
+        ref={field}
+        type="search"
+        aria-label={label}
+        maxLength={200}
+        placeholder={label}
+        value={value}
+        onChange={(event) => onSearch(event.target.value)}
+        className="pe-9 [&::-webkit-search-cancel-button]:hidden"
+      />
+      {value === "" ? null : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={clearLabel}
+          onClick={() => {
+            onSearch("");
+            field.current?.focus();
+          }}
+          className="absolute inset-y-0 end-1 my-auto"
+        >
+          <XIcon aria-hidden="true" />
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -655,31 +754,33 @@ function TaskListPage(
   const { state } = list;
   const phone = useShellViewport() === "phone";
   const newTask = (
-    <UI.Button
-      variant="primary"
+    <Button
+      variant="default"
       onClick={() => void navigate({ to: "/tasks/new" })}
     >
       {t("tasks.queue.newTask")}
-    </UI.Button>
+    </Button>
   );
   const skeleton = (
-    <UI.Stack
+    <div
       aria-busy="true"
       aria-label={t("tasks.inbox.loading")}
-      gap="standard"
+      className="flex flex-col gap-4"
     >
-      {[0, 1, 2, 3, 4].map((row) => <UI.Skeleton shape="row" key={row} />)}
-    </UI.Stack>
+      {[0, 1, 2, 3, 4].map((row) => (
+        <Skeleton className="h-10 w-full" key={row} />
+      ))}
+    </div>
   );
   const offline = state === "offline" || state === "reconnecting";
   const outOfDate = (
-    <UI.InlineNotice tone="warning">
+    <Notice tone="warning">
       {t(
         state === "offline"
           ? "tasks.inbox.offline"
           : "tasks.inbox.reconnecting",
       )}
-    </UI.InlineNotice>
+    </Notice>
   );
   const failure = (
     <LoadFailedState
@@ -702,17 +803,23 @@ function TaskListPage(
     : null;
   const nothing = list.firstUse
     ? (
-      <UI.EmptyState
+      <NothingHereState
         scene="empty-tasks"
         title={t("tasks.queue.empty.none.title")}
         description={t("tasks.queue.empty.none.body")}
-        action={newTask}
-        variant="firstUse"
+        action={{
+          label: t("tasks.queue.newTask"),
+          onClick: () => void navigate({ to: "/tasks/new" }),
+        }}
       />
     )
     : noneText === null
     ? skeleton
-    : <UI.Text variant="muted" role="status">{noneText}</UI.Text>;
+    : (
+      <p role="status" className="text-sm text-muted-foreground">
+        {noneText}
+      </p>
+    );
   const block = state === "forbidden"
     ? <NoAccess page={t("tasks.queue.title")} />
     : state === "error"
@@ -723,7 +830,7 @@ function TaskListPage(
       : skeleton
     : list.none
     ? offline
-      ? <UI.Stack gap="standard">{outOfDate}{nothing}</UI.Stack>
+      ? <div className="flex flex-col gap-4">{outOfDate}{nothing}</div>
       : nothing
     : offline
     ? outOfDate
@@ -733,10 +840,10 @@ function TaskListPage(
     <>
       {bare ? null : (
         <ShellSlot name="actions">
-          <UI.Inline gap="compact">
+          <div className="flex flex-wrap items-center gap-2">
             {phone ? null : newTask}
             <DeliveryReportMenu />
-          </UI.Inline>
+          </div>
         </ShellSlot>
       )}
       <TaskListScreen
@@ -855,8 +962,8 @@ function TaskArtifacts(
     attached.items.length === 0 && !attached.hasMore;
   if (hideEmpty && empty) return null;
   return (
-    <UI.Stack
-      gap="compact"
+    <div
+      className="flex flex-col gap-2"
       aria-label={t("tasks.live.artifacts")}
       id={presentation === "run" ? "task-run-artifacts" : undefined}
       tabIndex={presentation === "run" ? -1 : undefined}
@@ -864,14 +971,14 @@ function TaskArtifacts(
       {isPending
         ? (
           <LoadingArea>
-            <UI.Stack
+            <div
               aria-busy="true"
               aria-label={t("tasks.live.artifactsLoading")}
-              gap="compact"
+              className="flex flex-col gap-2"
             >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
           </LoadingArea>
         )
         : failed
@@ -890,7 +997,7 @@ function TaskArtifacts(
         )
         : (
           <>
-            {empty && <UI.Text>{t("tasks.live.noArtifacts")}</UI.Text>}
+            {empty && <p className="text-sm">{t("tasks.live.noArtifacts")}</p>}
             {attached.items.length > 0 && (
               <AttachedFiles
                 taskId={taskId}
@@ -921,32 +1028,38 @@ function TaskArtifacts(
           </>
         )}
       {(cursors.length > 1 || !!query.data?.nextCursor) && (
-        <UI.CursorControls
-          variant="previousNext"
-          state={query.isFetching || !online ? "loading" : "ready"}
-          hasPrevious={cursors.length > 1}
-          hasNext={!!query.data?.nextCursor && !query.isError}
-          onPrevious={() => setCursors(cursors.slice(0, -1))}
-          onNext={() => {
-            if (query.data?.nextCursor) {
-              setCursors([
-                ...cursors,
-                query.data.nextCursor,
-              ]);
-            }
-          }}
-          labels={{
-            controls: t("tasks.live.controls"),
-            end: t("projects.onboarding.pagination.endOfResults"),
-            loadMore: t("projects.onboarding.pagination.loadMore"),
-            loading: t("projects.onboarding.pagination.loading"),
-            next: t("projects.onboarding.pagination.next"),
-            previous: t("projects.onboarding.pagination.previous"),
-            retry: t("projects.onboarding.pagination.retry"),
-          }}
-        />
+        <nav
+          aria-label={t("tasks.live.controls")}
+          className="flex items-center gap-2"
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={cursors.length <= 1 || query.isFetching || !online}
+            onClick={() => setCursors(cursors.slice(0, -1))}
+          >
+            {t("projects.onboarding.pagination.previous")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!query.data?.nextCursor || query.isError ||
+              query.isFetching || !online}
+            onClick={() => {
+              if (query.data?.nextCursor) {
+                setCursors([...cursors, query.data.nextCursor]);
+              }
+            }}
+          >
+            {t(
+              query.isFetching || !online
+                ? "projects.onboarding.pagination.loading"
+                : "projects.onboarding.pagination.next",
+            )}
+          </Button>
+        </nav>
       )}
-    </UI.Stack>
+    </div>
   );
 }
 
