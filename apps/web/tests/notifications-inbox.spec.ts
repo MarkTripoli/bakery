@@ -168,6 +168,7 @@ for (
 
     test("Undo of Mark all read announces only the restore, never new arrivals", async ({ page }) => {
       await inboxFixture(page);
+      await page.clock.install();
       await page.goto("/notifications");
       await page.getByRole("button", { name: "Mark all read" }).click();
       await expect(page.getByText("Marked 3 read.")).toBeVisible();
@@ -176,7 +177,7 @@ for (
       await expect(page.getByText("Restored 3 notifications to unread."))
         .toBeVisible();
       await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
-      await page.waitForTimeout(1200);
+      await page.clock.runFor(1200);
       await expect(page.getByText(/new notification/)).toHaveCount(0);
     });
 

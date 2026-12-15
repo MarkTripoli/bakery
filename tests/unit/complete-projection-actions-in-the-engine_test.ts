@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   ENGINE_PROJECTION_ACTIONS,
   isEngineProjectionAction,
@@ -107,7 +107,6 @@ test("an input that is not the action's own shape is refused, and an action that
     projectionOutputOf("quality.check", evidence())
   );
   assertEquals(reasonOf(notProjection), "workflow_action_unavailable");
-  assert(true);
 });
 
 test("an engine-settled delivery action may redeclare the capability its registry entry holds, and nothing else (#43)", () => {

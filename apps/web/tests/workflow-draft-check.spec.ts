@@ -79,6 +79,7 @@ const openPublish = async (page: Page) => {
 
 test.describe("workflow editor: the draft check", () => {
   test("a late answer to an older check does not replace the newer one", async ({ page }) => {
+    await page.clock.install();
     const first = held();
     const firstDone = held();
     const calls = await editor(page, async (route, call) => {
@@ -100,7 +101,7 @@ test.describe("workflow editor: the draft check", () => {
     expect(newer).not.toContain("problem");
     first.open();
     await firstDone.gate;
-    await page.waitForTimeout(1000);
+    await page.clock.runFor(1_000);
     await expect(badge(page)).toHaveText(newer);
   });
 

@@ -1,4 +1,5 @@
 import { processEnvironment } from "../process-environment.ts";
+import { apparmorComposeFiles } from "./apparmor.ts";
 import { commandOutput } from "../command-output.ts";
 import { isNotFound } from "../fs-errors.ts";
 import { unlink, writeFile } from "node:fs/promises";
@@ -80,13 +81,18 @@ function boundedText(value: string, maxBytes = MAX_LOG_BYTES): string {
   return new TextDecoder().decode(bytes.slice(bytes.byteLength - maxBytes));
 }
 
-function composeArgs(project: string, budgetOverridePath: string): string[] {
+function composeArgs(
+  project: string,
+  budgetOverridePath: string,
+  hostOverlays: readonly string[],
+): string[] {
   return [
     "compose",
     "--project-name",
     project,
     "-f",
     "infra/compose.yaml",
+    ...hostOverlays,
     "-f",
     budgetOverridePath,
   ];
@@ -205,6 +211,7 @@ type OwnedStack = {
   readonly project: string;
   readonly environment: Record<string, string>;
   readonly budgetOverridePath: string;
+  readonly hostOverlays: readonly string[];
 };
 
 async function upOwnedStack(
@@ -218,6 +225,7 @@ async function upOwnedStack(
   const project = `bakery-e2e-${projectLabel}-${crypto.randomUUID()}`;
   registerLaneStack(project);
   const dispatchContainer = `${project}-dispatch`;
+  const hostOverlays = await apparmorComposeFiles(processEnvironment());
   // Model actions admit through the funded budget policy, so the server needs it.
   const budgetOverridePath = await makeTempFile({
     prefix: "bakery-durable-core-budget-",
@@ -242,7 +250,7 @@ async function upOwnedStack(
       },
     }),
   );
-  const compose = composeArgs(project, budgetOverridePath);
+  const compose = composeArgs(project, budgetOverridePath, hostOverlays);
   // The server's public URL (Better Auth base URL) is baked into the container
   // at create time, so its host port must be known before `up`; this is the one
   // port that cannot be docker-assigned. Postgres is docker-assigned ("0") and
@@ -512,7 +520,7 @@ async function upOwnedStack(
       },
       down,
     };
-    return { stack, project, environment, budgetOverridePath };
+    return { stack, project, environment, budgetOverridePath, hostOverlays };
   } catch (error) {
     try {
       await down();
@@ -695,7 +703,11 @@ export async function upDurableCoreStack(
   }
   const base = owned.stack;
   try {
-    const compose = composeArgs(owned.project, owned.budgetOverridePath);
+    const compose = composeArgs(
+      owned.project,
+      owned.budgetOverridePath,
+      owned.hostOverlays,
+    );
     const serverPort = Number(new URL(base.origin).port);
     const postgresPort = Number(
       base.ownerDatabaseUrl.match(/:(\d+)\//)?.[1] ?? 0,

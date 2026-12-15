@@ -311,10 +311,11 @@ test("a page that fails to load is not a gone message: nothing is read until a r
   const { cursors, reads, control } = await world(page, {
     [NOTIFICATION_ID]: 4,
   }, { failingPage: "page-3" });
+  await page.clock.install();
   await open(page);
   await expect.poll(() => cursors.filter((c) => c === "page-3").length)
     .toBeGreaterThan(0);
-  await page.waitForTimeout(5_000);
+  await page.clock.runFor(5_000);
   await expect(partGone(page)).toHaveCount(0);
   expect(reads).toHaveLength(0);
   control.failingPage = undefined;

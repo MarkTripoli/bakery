@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { authorize } from "../../apps/server/src/modules/auth/application/authorize.ts";
 import {
   OrganizationRole,
@@ -78,5 +78,4 @@ test("a document grant never helps someone with no role", () => {
     })(),
     "refused",
   );
-  assert(true);
 });

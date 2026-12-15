@@ -259,10 +259,6 @@ async function editor(page: Page, options: Options = {}) {
   return { seen, decisions, undos };
 }
 
-const beat = (page: Page) =>
-  process.env.BAKERY_EVIDENCE_VIDEO === "1"
-    ? page.waitForTimeout(1500)
-    : Promise.resolve();
 const card = (page: Page, id: string) => page.locator(`[data-card='${id}']`);
 const review = (page: Page) =>
   page.getByRole("button", { name: "Review", exact: true });
@@ -279,7 +275,6 @@ test("a suggested change is read beside the draft, applied, and undone", async (
   await expect(page.getByText("Bakery suggested a change to this draft."))
     .toBeVisible();
   await still(page, "suggested-edit-notice");
-  await beat(page);
   await review(page).click();
   if (phone()) {
     await expect(page.getByRole("dialog", { name: "Suggested change" }))
@@ -304,14 +299,11 @@ test("a suggested change is read beside the draft, applied, and undone", async (
   await expect(panel(page).getByText("Previewing a suggestion."))
     .toBeVisible();
   await still(page, "suggested-edit-review");
-  await beat(page);
   await panel(page).getByText("Current", { exact: true }).click();
   await expect(card(page, "brief")).toHaveCount(0);
   await expect(card(page, "review")).toBeVisible();
-  await beat(page);
   await panel(page).getByText("Suggested", { exact: true }).click();
   await expect(card(page, "brief")).toBeVisible();
-  await beat(page);
   await panel(page).getByRole("button", { name: "Apply to draft" }).click();
   await expect(page.getByText("Suggestion applied to your draft."))
     .toBeVisible();
@@ -323,13 +315,11 @@ test("a suggested change is read beside the draft, applied, and undone", async (
   await expect(card(page, "brief")).toBeVisible();
   await expect(card(page, "review")).toHaveCount(0);
   await still(page, "suggested-edit-applied");
-  await beat(page);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.getByText("Suggestion undone.")).toBeVisible();
   expect(undos).toHaveLength(1);
   await expect(card(page, "review")).toBeVisible();
   await expect(card(page, "brief")).toHaveCount(0);
-  await beat(page);
   expect(seen.draftSaves).toHaveLength(0);
 });
 

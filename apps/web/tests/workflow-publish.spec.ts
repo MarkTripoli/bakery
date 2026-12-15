@@ -507,6 +507,7 @@ test.describe("workflow editor: what publishing changes", () => {
   }
 
   test("Use this version pressed offline does not run later by itself", async ({ page, context }) => {
+    await page.clock.install();
     const activations: unknown[] = [];
     await editor(page, {
       draftSteps: LINE,
@@ -523,7 +524,7 @@ test.describe("workflow editor: what publishing changes", () => {
       "Version 2 is published, but Bakery could not start using it. Try again.",
     );
     await context.setOffline(false);
-    await page.waitForTimeout(1_000);
+    await page.clock.runFor(1_000);
     expect(activations).toHaveLength(0);
     await message.getByRole("button", { name: "Try again" }).click();
     await expect(message).toContainText("Version 2 is published and in use.");
@@ -611,6 +612,7 @@ test.describe("workflow editor: what publishing changes", () => {
   });
 
   test("trying again never overwrites an edit made since the failure", async ({ page }) => {
+    await page.clock.install();
     const ask = (prompt: string) => ({
       id: "ask",
       uses: "human.approval",
@@ -639,7 +641,7 @@ test.describe("workflow editor: what publishing changes", () => {
     await expect(retry).toHaveCount(0);
     await expect.poll(() => JSON.stringify(rewrites.at(-1)))
       .toContain("A question typed since.");
-    await page.waitForTimeout(1500);
+    await page.clock.runFor(1_500);
     expect(
       rewrites.filter((body) => JSON.stringify(body).includes("everyone")),
     ).toHaveLength(1);

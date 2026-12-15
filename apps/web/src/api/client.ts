@@ -979,6 +979,27 @@ export type BakeryApiClient = {
         readonly signal?: AbortSignal;
       },
     ) => Promise<ApiResult<SavedFile>>;
+    readonly createFolder: (
+      organizationId: string,
+      path: string,
+    ) => Promise<ApiResult<SavedFile>>;
+    readonly move: (
+      organizationId: string,
+      entry: { readonly id: string; readonly version: number },
+      destinationPath: string,
+    ) => Promise<ApiResult<SavedFile>>;
+    readonly trash: (
+      organizationId: string,
+      entry: { readonly id: string; readonly version: number },
+    ) => Promise<ApiResult<SavedFile>>;
+    readonly restore: (
+      organizationId: string,
+      entry: { readonly id: string; readonly version: number },
+    ) => Promise<ApiResult<SavedFile>>;
+    readonly purge: (
+      organizationId: string,
+      entryId: string,
+    ) => Promise<ApiResult<ClientOutputMap["StoragePurgeResult"]>>;
     /** The caller's top-level folders, in display order, on one page. */
     readonly roots: (
       organizationId: string,
@@ -5357,6 +5378,57 @@ export function createBakeryApiClient({
                 ? {}
                 : { ifMatch: versionEtag(options.replacing) }),
               signal: options.signal,
+            }),
+        );
+      },
+      createFolder(org, path) {
+        return filesCall(
+          org,
+          (scoped) =>
+            scoped.actions["storageFolders.create"]({ path }, {
+              idempotencyKey: crypto.randomUUID(),
+            }),
+        );
+      },
+      move(org, entry, destinationPath) {
+        return filesCall(
+          org,
+          (scoped) =>
+            scoped.actions["storageEntries.move"]({
+              id: entry.id,
+              destinationPath,
+            }, {
+              idempotencyKey: crypto.randomUUID(),
+              ifMatch: versionEtag(entry.version),
+            }),
+        );
+      },
+      trash(org, entry) {
+        return filesCall(
+          org,
+          (scoped) =>
+            scoped.actions["storageEntries.trash"]({ id: entry.id }, {
+              idempotencyKey: crypto.randomUUID(),
+              ifMatch: versionEtag(entry.version),
+            }),
+        );
+      },
+      restore(org, entry) {
+        return filesCall(
+          org,
+          (scoped) =>
+            scoped.actions["storageEntries.restore"]({ id: entry.id }, {
+              idempotencyKey: crypto.randomUUID(),
+              ifMatch: versionEtag(entry.version),
+            }),
+        );
+      },
+      purge(org, entryId) {
+        return filesCall(
+          org,
+          (scoped) =>
+            scoped.actions["storageEntries.purge"]({ id: entryId }, {
+              idempotencyKey: crypto.randomUUID(),
             }),
         );
       },

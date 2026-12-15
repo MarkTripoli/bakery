@@ -356,6 +356,7 @@ test.describe("workflow editor: Ask a person", () => {
   });
 
   test("Escape that cancels a composition keeps the panel open", async ({ page }) => {
+    await page.clock.install();
     await editor(page, { steps: [ask({ prompt: "Ship it?" })] });
     await page.goto(EDIT);
     await selectStep(page, "ask");
@@ -365,7 +366,7 @@ test.describe("workflow editor: Ask a person", () => {
       isComposing: true,
       bubbles: true,
     });
-    await page.waitForTimeout(300);
+    await page.clock.runFor(300);
     await expect(prompt(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(prompt(page)).toHaveCount(0);
@@ -400,6 +401,7 @@ test.describe("workflow editor: Ask a person", () => {
   });
 
   test("a deleted step comes back with Undo after the save has landed", async ({ page }) => {
+    await page.clock.install();
     const server = await editor(page, {
       steps: [{ id: "brief", uses: "task.brief" }, ask({ prompt: "Ok?" })],
     });
@@ -407,7 +409,7 @@ test.describe("workflow editor: Ask a person", () => {
     await page.getByRole("button", { name: "Delete" }).click();
     await expect.poll(() => server.saves.length).toBe(1);
     await expect(card(page)).toHaveCount(0);
-    await page.waitForTimeout(1500);
+    await page.clock.runFor(1_500);
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(card(page)).toHaveCount(1);
   });

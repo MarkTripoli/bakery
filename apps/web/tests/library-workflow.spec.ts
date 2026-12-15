@@ -1067,10 +1067,7 @@ for (
         // Scroll the way a person does, so the real listener runs.
         await list.hover();
         await page.mouse.wheel(0, 4000);
-        // React re-renders the fade attributes on the next frame after a
-        // programmatic scroll; wait for that before reading them, and again
-        // before the capture, so the still shows the end state.
-        await page.waitForTimeout(200);
+        await expect(list).toHaveAttribute("data-picker-fade-top", "true");
         // At the end: nothing is hidden below, so only the top edge fades.
         const after = await list.evaluate((n) => ({
           top: n.getAttribute("data-picker-fade-top"),

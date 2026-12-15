@@ -56,6 +56,11 @@ import { chooseFiles } from "./files/choose-files.ts";
 import { DropArea } from "./files/DropArea.tsx";
 import { UploadList } from "./files/UploadList.tsx";
 import { useUploads } from "./files/use-uploads.ts";
+import {
+  entryActions,
+  inTrash,
+  useFileChanges,
+} from "./files/file-changes.tsx";
 
 /** The files browser (#445): the top folders, one folder's entries, or the Library copy. */
 export function FilesPage({ path }: { readonly path: string }) {
@@ -233,6 +238,22 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       : item.displayName ?? item.name;
   };
 
+  const changes = useFileChanges({
+    onLeft: (item) => {
+      if (search.file === item.id) {
+        setSearch({ file: undefined, tab: undefined, version: undefined });
+      }
+    },
+  });
+  const rowMenu = (row: StorageFolderItem) => (
+    <FileRowMenu
+      file={row}
+      name={nameOf(row)}
+      onFailed={() => setRowActionFailed(true)}
+      changes={entryActions(row, changes.admin)}
+      onChange={(action) => changes.act(row, nameOf(row), action)}
+    />
+  );
   const { uploads, list: uploadList } = useUploads();
   const addable = uploads !== null && folder?.canAddFiles === true
     ? { uploads, folder }
@@ -254,6 +275,27 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       >
         {translate("files.upload.action")}
       </UI.Button>
+    );
+  const canNewFolder = folder?.canAddFiles === true && !inTrash(folder.path);
+  const newFolderButton = (testId: string) =>
+    !canNewFolder || folder === null ? undefined : (
+      <UI.Button
+        variant="secondary"
+        data-testid={testId}
+        onClick={() => changes.newFolder(folder.path, folderTitle)}
+      >
+        {translate("files.change.newFolder")}
+      </UI.Button>
+    );
+  const folderActions = (suffix: string) =>
+    dropFiles === null && !canNewFolder ? undefined : (
+      <UI.Inline
+        gap="compact"
+        variant={phone && dropFiles !== null && canNewFolder ? "split" : "flow"}
+      >
+        {newFolderButton(`files-new-folder${suffix}`)}
+        {uploadButton(`files-upload${suffix}`)}
+      </UI.Inline>
     );
   const justSaved = new Set(
     uploadList.flatMap((upload) =>
@@ -406,13 +448,22 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     const designed = index === 0 ? topNameKey(segment) : null;
     return designed === null ? segment : translate(designed);
   };
+  const namedTop = (segment: string) => {
+    const designed = topNameKey(segment);
+    return designed === null ? undefined : translate(designed);
+  };
   const folderTitle = folderItem === undefined
     ? segmentName(segments.length - 1) ?? translate("files.title")
     : nameOf(folderItem);
+  const parentSegment = segments.length > 1
+    ? segments.length === 2
+      ? namedTop(segments[0] ?? "")
+      : segmentName(segments.length - 2)
+    : undefined;
   const parentLabel = chainItems.length > 0
     ? crumbs.at(-2)?.label
-    : segments.length > 1
-    ? segmentName(segments.length - 2)
+    : chain.data === undefined
+    ? parentSegment
     : undefined;
 
   const failed = atTop ? roots.isError : chain.isError || entries.isError;
@@ -527,6 +578,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const detailsPanel = selected === null ? null : (
     <FileDetails
       file={selected}
+      changes={entryActions(selected, changes.admin)}
+      onChange={(action) => changes.act(selected, nameOf(selected), action)}
       location={[...(chain.data ?? []), selected].map(nameOf).join(" / ")}
       onNewVersion={newVersion}
       uploadRows={filePage && uploads !== null
@@ -630,9 +683,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           phoneTitle={atTop ? "hidden" : undefined}
           title={atTop ? translate("files.title") : folderTitle}
           subtitle={atTop ? translate("files.description") : undefined}
-          actions={phone && !emptyFolder
-            ? uploadButton("files-upload")
-            : undefined}
+          actions={phone && !emptyFolder ? folderActions("") : undefined}
         />
       )}
       {filePage || missing || emptyFolder ? null : (
@@ -792,7 +843,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
               : dropFiles === null
               ? translate("files.empty.description")
               : undefined}
-            action={uploadButton("files-upload-empty")}
+            action={folderActions("-empty")}
           />
         )
         : (
@@ -821,7 +872,12 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                         leading={poster(row)}
                         title={name(row)}
                         titleLines="clamp"
-                        status={savedBadge(row)}
+                        status={
+                          <UI.Inline gap="compact">
+                            {savedBadge(row)}
+                            {rowMenu(row)}
+                          </UI.Inline>
+                        }
                       >
                         <UI.Text variant="caption">
                           {phoneLine(row)}
@@ -933,16 +989,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                           {translate("files.table.actions")}
                         </UI.VisuallyHidden>
                       ),
-                      cell: (row) =>
-                        row.kind === "file"
-                          ? (
-                            <FileRowMenu
-                              file={row}
-                              name={nameOf(row)}
-                              onFailed={() => setRowActionFailed(true)}
-                            />
-                          )
-                          : null,
+                      cell: rowMenu,
                     },
                   ]}
                 />
@@ -976,13 +1023,11 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   return (
     <>
       <ShellActiveNavigation id="files" />
-      {filePage || phone || emptyFolder || dropFiles === null
-        ? null
-        : (
-          <ShellSlot name="actions">
-            {uploadButton("files-upload")}
-          </ShellSlot>
-        )}
+      {filePage || phone || emptyFolder ? null : (
+        <ShellSlot name="actions">
+          {folderActions("")}
+        </ShellSlot>
+      )}
       {phone ? null : (
         <ShellSlot name="breadcrumbs">
           <UI.Breadcrumbs
@@ -999,6 +1044,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         {top}
         {listPane}
       </UI.Stack>
+      {changes.view}
     </>
   );
 }

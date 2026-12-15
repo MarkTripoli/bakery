@@ -566,12 +566,15 @@ export class PostgresOrganizationStore {
     const target = await client.query<MembershipRow>(
       `select membership.id,
         membership.organization_id as "organizationId",
-        membership.principal_id as "principalId", membership.role,
+        membership.principal_id as "principalId",
+        principal.display_name as "displayName", membership.role,
         membership.status, membership.joined_at as "joinedAt",
         membership.created_at as "createdAt",
         membership.updated_at as "updatedAt", membership.version,
         membership.created_at as "cursorCreatedAt"
       from bakery.organization_memberships as membership
+      left join bakery.principals as principal
+        on principal.id = membership.principal_id
       where membership.organization_id = $1
         and membership.id = $2
       for update of membership`,
@@ -589,6 +592,7 @@ export class PostgresOrganizationStore {
     resourceOrganizationId: string,
     membershipId: string,
     input: OrganizationMembershipUpdateInput,
+    expectedVersion: number,
   ) {
     return await boundedMutation(async () => {
       const values = prepareMembershipUpdate(input);
@@ -599,6 +603,9 @@ export class PostgresOrganizationStore {
         membershipId,
         "organizationMemberships.update",
       );
+      if (Number(target.version) !== expectedVersion) {
+        throw new StandardError({ code: "PRECONDITION_FAILED" });
+      }
       const nextRole = values.role === undefined ? target.role : values.role;
       const nextStatus = values.status ?? target.status;
       if (
@@ -649,6 +656,7 @@ export class PostgresOrganizationStore {
     actor: OrganizationActor,
     resourceOrganizationId: string,
     membershipId: string,
+    expectedVersion: number,
   ): Promise<{ permissionGrantsRemoved: number; bindingsRemoved: number }> {
     return await boundedMutation(async () => {
       const { target } = await this.membershipForChange(
@@ -658,6 +666,9 @@ export class PostgresOrganizationStore {
         membershipId,
         "organizationMemberships.delete",
       );
+      if (Number(target.version) !== expectedVersion) {
+        throw new StandardError({ code: "PRECONDITION_FAILED" });
+      }
       if (
         target.role === OrganizationRole.Admin &&
         target.status === MembershipStatus.Active

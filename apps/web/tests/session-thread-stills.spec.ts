@@ -85,10 +85,9 @@ for (const theme of ["light", "dark"] as const) {
           // the thread is long, which is how an earlier still photographed the
           // wrong state entirely.
           await marker.scrollIntoViewIfNeeded();
-          await page.waitForTimeout(250);
           await expect(marker).toBeInViewport();
 
-          const buffer = await page.screenshot();
+          const buffer = await page.screenshot({ animations: "disabled" });
           const digest = createHash("md5").update(buffer).digest("hex");
           const previous = digests.get(digest);
           expect(
@@ -116,8 +115,10 @@ test("session thread stills running tall light", async ({ page }) => {
   const now = page.locator('[data-ui-component="sessionNowLine"]').first();
   await expect(now).toBeVisible({ timeout: 15_000 });
   await expect(now).toBeInViewport();
-  await page.waitForTimeout(250);
-  await page.screenshot({ path: `${OUT}/running-tall-light.png` });
+  await page.screenshot({
+    path: `${OUT}/running-tall-light.png`,
+    animations: "disabled",
+  });
 });
 
 /** Arabic pseudo-locale: the column mirrors, paths and tool names stay left to right. */
@@ -133,8 +134,10 @@ test("session thread stills rtl desktop light", async ({ page }) => {
     },
   );
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await page.waitForTimeout(250);
-  await page.screenshot({ path: `${OUT}/running-rtl-desktop-light.png` });
+  await page.screenshot({
+    path: `${OUT}/running-rtl-desktop-light.png`,
+    animations: "disabled",
+  });
 });
 
 test.describe("200% zoom", () => {
@@ -155,7 +158,9 @@ test.describe("200% zoom", () => {
         document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
-    await page.waitForTimeout(250);
-    await page.screenshot({ path: `${OUT}/running-zoom200-desktop-light.png` });
+    await page.screenshot({
+      path: `${OUT}/running-zoom200-desktop-light.png`,
+      animations: "disabled",
+    });
   });
 });

@@ -20,36 +20,15 @@ project=$(to_slug "${BAKERY_STACK_PROJECT:-bakery-dev-$(basename "$root")}")
 [ -n "$project" ] || { echo 'STACK_PROJECT_EMPTY: BAKERY_STACK_PROJECT has no letters or digits' >&2; exit 64; }
 state_dir=${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}
 env_file=$state_dir/$project.env
-restriction=${BAKERY_USERNS_RESTRICTION_FILE:-/proc/sys/kernel/apparmor_restrict_unprivileged_userns}
-probe_image=redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
 
 export BAKERY_SERVER_UID="${BAKERY_SERVER_UID:-$(id -u)}"
 export BAKERY_SERVER_GID="${BAKERY_SERVER_GID:-$(id -g)}"
 files=(-f "$root/infra/compose.yaml")
-userns_restricted=0
-if [ -r "$restriction" ] && [ "$(< "$restriction")" = 1 ]; then
-  userns_restricted=1
-  files+=(-f "$root/infra/compose.apparmor.yaml")
-fi
+while IFS= read -r overlay; do
+  files+=(-f "$overlay")
+done < <("$root/scripts/stack-apparmor.sh" files)
 compose() {
   docker compose --project-name "$project" "${files[@]}" "$@"
-}
-
-require_apparmor_profile() {
-  [ "$userns_restricted" = 1 ] || return 0
-  local probe_output
-  if probe_output=$(docker run --rm --network none --security-opt apparmor=bakery-server "$probe_image" true 2>&1); then
-    return 0
-  fi
-  if ! grep -qi apparmor <<<"$probe_output"; then
-    printf 'STACK_APPARMOR_PROBE_FAILED: docker could not run the profile probe:\n%s\n' "$probe_output" >&2
-    exit 69
-  fi
-  printf '%s\n' "$probe_output" \
-    'STACK_APPARMOR_PROFILE_MISSING: this host restricts user namespaces (kernel.apparmor_restrict_unprivileged_userns is 1), so the server needs the AppArmor profile bakery-server, and it is not loaded.' \
-    'Load it once per host (it stays loaded across reboots):' \
-    "  sudo install -m 0644 $root/infra/exec-boundary/apparmor/bakery-server /etc/apparmor.d/bakery-server && sudo apparmor_parser -r -W /etc/apparmor.d/bakery-server" >&2
-  exit 69
 }
 
 free_ports() {
@@ -101,7 +80,7 @@ case "$action" in
     command -v docker >/dev/null || { echo 'STACK_DOCKER_MISSING' >&2; exit 69; }
     command -v node >/dev/null || { echo 'STACK_NODE_MISSING: put Node.js 24 on PATH' >&2; exit 69; }
     command -v curl >/dev/null || { echo 'STACK_CURL_MISSING: install curl' >&2; exit 69; }
-    require_apparmor_profile
+    "$root/scripts/stack-apparmor.sh" require
     { [ -f "$env_file" ] && project_running; } || write_env_file
     set -a
     . "$env_file"
