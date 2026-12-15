@@ -1800,7 +1800,6 @@
   font: var(--text-small);
   margin: var(--space-0);
 }
-
 .ui-pane-section[data-heading="strong"] {
   gap: var(--space-2-5);
 }
@@ -2809,7 +2808,6 @@ button.ui-activity-line__row:hover {
 .ui-access-offer[data-tone="success"] {
   background: var(--bg-success-soft);
 }
-
 .ui-access-offer__actions {
   display: flex;
   flex-wrap: wrap;

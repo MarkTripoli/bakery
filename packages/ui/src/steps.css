@@ -392,7 +392,6 @@
   );
   position: sticky;
 }
-
 [data-ui-region="workflow-step-bar"] {
   background: var(--background);
   border: var(--border-default) solid var(--border);

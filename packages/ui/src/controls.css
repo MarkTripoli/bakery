@@ -86,7 +86,6 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]):where(:not([data-s
 .ui-button--secondary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--accent-wash);
 }
-
 .ui-button--quiet {
   background: transparent;
   color: var(--ink-secondary);
