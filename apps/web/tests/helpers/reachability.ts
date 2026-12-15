@@ -177,9 +177,9 @@ function installProbe(): number {
       const labelled = element instanceof HTMLInputElement &&
         [...(element.labels ?? [])].some((label) => hit && label.contains(hit));
       if (!hit || !(element.contains(hit) || labelled)) {
-        direction = centreY < edges.topEdge
+        direction = centreY <= edges.topEdge + 1
           ? "above"
-          : centreY > edges.bottomEdge
+          : centreY >= edges.bottomEdge - 1
           ? "below"
           : "covered";
         coveredBy = hit ? describe(hit) : "nothing";

@@ -218,7 +218,7 @@ async function pluginPagesFixture(
 /** On a phone the rail is in the drawer. */
 const openRail = async (page: Page) => {
   if ((page.viewportSize()?.width ?? 1440) < 744) {
-    await page.getByRole("button", { name: "Open navigation" }).click();
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
   }
 };
 
