@@ -173,6 +173,7 @@ export function TaskConversation(
     extras,
     taskContent,
     planOpen = false,
+    arrivedToReply = false,
     questionDefaults,
     references,
     renderStepReview,
@@ -185,6 +186,7 @@ export function TaskConversation(
     onReviewStep?: () => void;
     onReviewPlan?: (ask: PlanReviewAsk) => void;
     planOpen?: boolean;
+    arrivedToReply?: boolean;
     /** Transcript-end content: run controls, output and artifacts. */
     extras?: ReactNode;
     taskContent?: ReactNode;
@@ -1122,7 +1124,10 @@ export function TaskConversation(
       refetchInterval={poll}
     >
       <NowLineProvider>
-        <RunDockProvider onOpenPanel={openRunTool}>
+        <RunDockProvider
+          arrivedToReply={arrivedToReply}
+          onOpenPanel={openRunTool}
+        >
           <OpenArtifactInPanel.Provider value={openArtifact}>
             <OpenChangesInPanel.Provider value={openChanges}>
               <ShellFlushMain

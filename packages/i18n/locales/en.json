@@ -2185,6 +2185,8 @@
   "tasks.startRun.empty": "This task has no run yet. Choose a workflow to start one.",
   "tasks.startRun.choose": "Choose a workflow",
   "tasks.startRun.pickFirst": "Pick a workflow to start a run.",
+  "tasks.startRun.workflowsFailed": "Workflows couldn't be loaded.",
+  "tasks.startRun.workflowsNone": "No workflows yet.",
   "tasks.startRun.budgetInvalid": "Enter an amount from 0 to 200.",
   "tasks.startRun.starting": "Starting run…",
   "tasks.startRun.noProfile": "This task has no repository profile, so a run cannot start.",

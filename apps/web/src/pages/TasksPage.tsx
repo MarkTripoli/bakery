@@ -280,6 +280,7 @@ function Detail(
         questionDefaults={questionDefaults}
         planOpen={landingStep?.kind === "question" ||
           landingStep?.kind === "approval"}
+        arrivedToReply={landingStep?.kind === "message"}
         banner={
           <>
             {viewport === "phone" && isContentTask(task) &&
