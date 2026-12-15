@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { Button } from "@/components/ui/button";
 import { CheckIcon } from "lucide-react";
 import { ArtifactDescriptor, CodeBlock, DataText } from "@bakery/ui";
 import {
@@ -235,9 +236,10 @@ export function ArtifactRevisionDetailsView(
               >
                 {versionItems.map((version) => (
                   <li key={version.id}>
-                    <button
+                    <Button
                       aria-pressed={version.id === selectedVersion.id}
-                      className="flex w-full items-center gap-3 rounded-md border border-border px-3 py-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary"
+                      variant="ghost"
+                      className="flex h-auto w-full items-center justify-start gap-3 rounded-md border border-border px-3 py-2 text-left font-normal whitespace-normal hover:bg-muted aria-pressed:border-primary"
                       data-testid={`artifact-version-${version.revision}`}
                       onClick={() => onSelectVersion(version.id)}
                       type="button"
@@ -263,7 +265,7 @@ export function ArtifactRevisionDetailsView(
                           />
                         )
                         : null}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>

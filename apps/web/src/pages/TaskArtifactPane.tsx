@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Card } from "@/components/ui/card";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   ArtifactPane,
@@ -310,9 +311,12 @@ export function TaskArtifactPane(
   if (failure && refuses(failure)) {
     if (guest) return null;
     return (
-      <section data-testid="outputs-no-access-pane" className="p-4">
+      <Card
+        data-testid="outputs-no-access-pane"
+        className="gap-0 rounded-none border-0 bg-transparent p-4 shadow-none ring-0"
+      >
         <OutputsNoAccess />
-      </section>
+      </Card>
     );
   }
   const unread = areaOffline && state === "loading";

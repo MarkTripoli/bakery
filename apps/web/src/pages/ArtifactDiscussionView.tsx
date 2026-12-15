@@ -108,7 +108,7 @@ export function ArtifactCommentComposerView(
         : null}
       {composer.mentionField?.picker ?? null}
       <Label htmlFor={composer.id}>{composer.label}</Label>
-      <textarea
+      <Textarea
         {...(composer.mentionField?.fieldProps ?? {})}
         id={composer.id}
         ref={(node) => {
