@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   inboxFixture,
   inboxRowId,
+  inboxStream,
   inboxRowSelector,
 } from "./helpers/inbox-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
@@ -165,6 +166,105 @@ for (
       expect(calls.undo).toHaveLength(1);
     });
 
+    test("Undo of Mark all read announces only the restore, never new arrivals", async ({ page }) => {
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      await page.getByRole("button", { name: "Mark all read" }).click();
+      await expect(page.getByText("Marked 3 read.")).toBeVisible();
+      await page.mouse.move(700, 700);
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(page.getByText("Restored 3 notifications to unread."))
+        .toBeVisible();
+      await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
+      await page.waitForTimeout(1200);
+      await expect(page.getByText(/new notification/)).toHaveCount(0);
+    });
+
+    test("a real arrival after Undo of Mark all read is announced as 1 new notification", async ({ page }) => {
+      const { rows } = await inboxFixture(page);
+      const stream = await inboxStream(page);
+      await page.goto("/notifications");
+      await page.getByRole("button", { name: "Mark all read" }).click();
+      await expect(page.getByText("Marked 3 read.")).toBeVisible();
+      await page.mouse.move(700, 700);
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
+      rows[10].read = false;
+      stream.push();
+      await expect(page.getByRole("tab", { name: "Unread (4)" })).toBeVisible();
+      await expect(
+        page.getByRole("status").filter({ hasText: "1 new notification" }),
+      ).toHaveCount(1);
+    });
+
+    test("an arrival that lands with the Undo restore is still announced as 1 new notification", async ({ page }) => {
+      const { rows } = await inboxFixture(page);
+      await page.goto("/notifications");
+      await page.getByRole("button", { name: "Mark all read" }).click();
+      await expect(page.getByText("Marked 3 read.")).toBeVisible();
+      await page.mouse.move(700, 700);
+      rows[10].read = false;
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(page.getByRole("tab", { name: "Unread (4)" })).toBeVisible();
+      await expect(
+        page.getByRole("status").filter({ hasText: "1 new notification" }),
+      ).toHaveCount(1);
+    });
+
+    test("two rows about one task have checkboxes and read switches with different names", async ({ page }) => {
+      await inboxFixture(page, {
+        sharedTitle: { rows: [0, 1], title: "Fix login" },
+      });
+      await page.goto("/notifications");
+      const first = page.locator(inboxRowSelector(0));
+      const second = page.locator(inboxRowSelector(1));
+      const firstBox = await first.getByRole("checkbox").getAttribute(
+        "aria-label",
+      );
+      const secondBox = await second.getByRole("checkbox").getAttribute(
+        "aria-label",
+      );
+      expect(firstBox).toMatch(/^Select: .+, Fix login$/);
+      expect(secondBox).toMatch(/^Select: .+, Fix login$/);
+      expect(firstBox).not.toBe(secondBox);
+      const firstToggle = await first.getByRole("button", {
+        name: /^Mark read: /,
+      }).getAttribute("aria-label");
+      const secondToggle = await second.getByRole("button", {
+        name: /^Mark read: /,
+      }).getAttribute("aria-label");
+      expect(firstToggle).not.toBe(secondToggle);
+    });
+
+    test("the focused list panel shows a focus ring", async ({ page }) => {
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      const panel = page.getByRole("tabpanel");
+      await expect(page.locator(inboxRowSelector(0))).toBeVisible();
+      const unreadTab = page.getByRole("tab", { name: "Unread (3)" });
+      const markAllRead = page.getByRole("button", { name: "Mark all read" });
+      await unreadTab.focus();
+      await expect(unreadTab).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator(inboxRowSelector(0))).toBeVisible();
+      await expect(markAllRead).toBeVisible();
+      await unreadTab.focus();
+      await page.keyboard.press("Tab");
+      if (
+        await markAllRead.evaluate((element) =>
+          element === globalThis.document.activeElement
+        )
+      ) {
+        await page.keyboard.press("Tab");
+      }
+      await expect(panel).toBeFocused();
+      const ring = await panel.evaluate((element) => {
+        const style = globalThis.getComputedStyle(element);
+        return { outline: style.outlineStyle, shadow: style.boxShadow };
+      });
+      expect(ring.outline !== "none" || ring.shadow !== "none").toBe(true);
+      await still(page, "notifications-panel-focus");
+    });
+
     const bulk = (page: import("@playwright/test").Page) =>
       page.getByRole("toolbar", { name: "Selected notifications" });
 
@@ -174,8 +274,7 @@ for (
     ) => {
       for (const row of rows) {
         await page.getByRole("checkbox", {
-          name: `Select: Task ${row}`,
-          exact: true,
+          name: new RegExp(`^Select: .+, Task ${row}$`),
         })
           .check();
       }

@@ -10,6 +10,7 @@ import { useLiveEvents } from "../api/use-live-events.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { arrivalsBeyondOwnRestores } from "./ownUnreadRestores.ts";
 
 const ARRIVAL_QUIET_MS = 800;
 
@@ -26,7 +27,10 @@ export function InboxLiveUpdates({ enabled }: { readonly enabled: boolean }) {
     ...notificationCountQueryOptions(client, scope),
     enabled,
   });
-  const arrival = useArrivalAnnouncement(count.data?.unread ?? null);
+  const arrival = useArrivalAnnouncement(
+    scope.organizationId ?? "",
+    count.data?.unread ?? null,
+  );
   return (
     <UI.VisuallyHidden aria-live="polite" role="status">
       {arrival}
@@ -34,18 +38,30 @@ export function InboxLiveUpdates({ enabled }: { readonly enabled: boolean }) {
   );
 }
 
-function useArrivalAnnouncement(unread: number | null): string | null {
+function useArrivalAnnouncement(
+  scopeKey: string,
+  unread: number | null,
+): string | null {
   const { translate } = useI18n();
   const [announcement, setAnnouncement] = useState<string | null>(null);
-  const previous = useRef<number | null>(null);
+  const previous = useRef<{ scopeKey: string; unread: number | null }>({
+    scopeKey,
+    unread: null,
+  });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const before = previous.current;
-    previous.current = unread;
+    const before = previous.current.scopeKey === scopeKey
+      ? previous.current.unread
+      : null;
+    previous.current = { scopeKey, unread };
     if (unread === null || before === null || unread <= before) return;
+    const arrived = arrivalsBeyondOwnRestores(
+      scopeKey,
+      unread - before,
+    );
+    if (arrived === 0) return;
     if (timer.current !== null) globalThis.clearTimeout(timer.current);
-    const arrived = unread - before;
     timer.current = globalThis.setTimeout(() => {
       setAnnouncement(
         translate("notifications.inbox.newArrivals", { count: arrived }),
@@ -58,7 +74,7 @@ function useArrivalAnnouncement(unread: number | null): string | null {
         timer.current = null;
       }
     };
-  }, [translate, unread]);
+  }, [scopeKey, translate, unread]);
 
   return announcement;
 }

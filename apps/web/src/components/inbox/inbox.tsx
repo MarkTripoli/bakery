@@ -304,6 +304,7 @@ export type InboxRowProps = Readonly<{
   }>;
   readToggle?: Readonly<{
     label: string;
+    name: string;
     disabled: boolean;
     onToggle: () => void;
   }>;
@@ -439,7 +440,7 @@ export function InboxRow(
       {readToggle === undefined ? null : (
         <Hint text={readToggle.label}>
           <Button
-            aria-label={readToggle.label}
+            aria-label={readToggle.name}
             data-ui-part="notificationReadToggle"
             disabled={readToggle.disabled}
             onClick={readToggle.onToggle}

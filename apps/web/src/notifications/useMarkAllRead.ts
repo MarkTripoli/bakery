@@ -4,6 +4,7 @@ import { useBakeryApi } from "../api/context.tsx";
 import { invalidateNotificationQueries } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { noteOwnUnreadRestore } from "./ownUnreadRestores.ts";
 
 export type MarkAllReadToast = {
   readonly tone: "success" | "error";
@@ -106,6 +107,10 @@ export function useMarkAllRead() {
       if (state.marking || ids.length === 0) return false;
       clearDismissTimer();
       write({ failed: false, marking: true, toast: null });
+      const ownRestore = noteOwnUnreadRestore(
+        scope.organizationId!,
+        read ? 0 : ids.length,
+      );
       const result = await client.setNotificationsReadMany({
         organizationId: scope.organizationId!,
         ids,
@@ -113,6 +118,7 @@ export function useMarkAllRead() {
         idempotencyKey: `read-many-${globalThis.crypto.randomUUID()}`,
       }).catch(() => null);
       if (result === null || !result.ok) {
+        ownRestore.cancel();
         write({ failed: false, marking: false, toast: null });
         showToast({
           message: translate(
@@ -128,6 +134,7 @@ export function useMarkAllRead() {
         return false;
       }
       const changed = result.data.changed;
+      ownRestore.settle(changed);
       write({ failed: false, marking: false, toast: null });
       showToast({
         message: translate(
@@ -165,6 +172,9 @@ export function useMarkAllRead() {
         undoBatchId: null,
       });
       return;
+    }
+    if (restoresTo === "unread") {
+      noteOwnUnreadRestore(scope.organizationId!, result.data.restored);
     }
     showToast({
       message: translate(
