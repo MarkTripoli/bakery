@@ -95,7 +95,7 @@ const view = (page: Page, name: RegExp) =>
 const phone = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 743;
 
 async function chooseView(page: Page, name: string) {
-  await list(page).getByRole("group", { name: "Show" })
+  await list(page).getByRole("radiogroup", { name: "Show" })
     .getByText(new RegExp(`^${name}`)).click();
 }
 

@@ -214,6 +214,9 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/fixtures/ArtifactFixture.tsx",
   "apps/web/src/screens/DeliveryScreen.tsx",
   "apps/web/src/screens/delivery/DeliveryChart.tsx",
+  "apps/web/src/pages/TasksPage.tsx",
+  "apps/web/src/pages/NewTaskComposer.tsx",
+  "apps/web/src/pages/task-session-view.tsx",
 ]);
 
 const tailwindRootSelectors = new Set([

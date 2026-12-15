@@ -1,7 +1,10 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
-import type { TaskListGroup, TaskListItem } from "@bakery/ui";
+import type {
+  TaskListGroup,
+  TaskListItem,
+} from "@/components/task-list/task-list";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   repositoriesAllQueryOptions,

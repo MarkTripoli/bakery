@@ -77,6 +77,9 @@
 @source "../fixtures/ArtifactFixture.tsx";
 @source "../screens/DeliveryScreen.tsx";
 @source "../screens/delivery/DeliveryChart.tsx";
+@source "../pages/TasksPage.tsx";
+@source "../pages/NewTaskComposer.tsx";
+@source "../pages/task-session-view.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

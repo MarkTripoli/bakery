@@ -1,4 +1,7 @@
-import type { TaskListState, TaskListTone } from "@bakery/ui";
+import type {
+  TaskListState,
+  TaskListTone,
+} from "@/components/task-list/task-list";
 import type { TaskResponse } from "../../api/client.ts";
 
 type Stage = TaskResponse["status"] | "stopped";

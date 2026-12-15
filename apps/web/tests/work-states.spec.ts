@@ -183,7 +183,7 @@ test("the Work list loads as five skeleton rows under the filter bar", async ({ 
   await page.goto("/tasks");
   const rows = page.getByLabel("Loading tasks…");
   await expect(rows).toBeVisible();
-  await expect(rows.locator('[data-ui-component="skeleton"]')).toHaveCount(5);
+  await expect(rows.locator('[data-slot="skeleton"]')).toHaveCount(5);
   await expect(page.getByRole("searchbox", { name: "Search tasks" }))
     .toBeVisible();
   await still(page, "work-loading");
@@ -217,7 +217,7 @@ test("a Work list the person cannot read says so, with no button and no filters"
 test("no tasks at all offers one primary New task button", async ({ page }) => {
   await prepare(page);
   await page.goto("/tasks");
-  const empty = page.locator('[data-ui-component="emptyState"]');
+  const empty = page.locator('[data-slot="tasks-empty"]');
   await expect(empty).toContainText("No tasks yet");
   await expect(empty).toContainText(
     "Describe a change in plain words and an agent makes it on one of your machines.",
@@ -240,7 +240,7 @@ test("an empty list keeps its picture when the theme changes while offline", asy
   await page.emulateMedia({ colorScheme: "light" });
   await prepare(page);
   await page.goto("/tasks");
-  const empty = page.locator('[data-ui-component="emptyState"]');
+  const empty = page.locator('[data-slot="tasks-empty"]');
   const art = empty.locator('[data-ui-component="scene"]');
   await expectScene(empty, "empty-tasks");
   const light = await art.getAttribute("src");
@@ -256,18 +256,18 @@ test("an empty list keeps its picture when the theme changes while offline", asy
 test("offline over a list already read as empty keeps it and says it may be old", async ({ page, context }) => {
   await prepare(page);
   await page.goto("/tasks");
-  await expect(page.locator('[data-ui-component="emptyState"]'))
+  await expect(page.locator('[data-slot="tasks-empty"]'))
     .toBeVisible();
   await context.setOffline(true);
-  await expect(page.locator('[data-ui-component="emptyState"]'))
+  await expect(page.locator('[data-slot="tasks-empty"]'))
     .toContainText("No tasks yet");
-  const notice = page.locator('[data-ui-component="inlineNotice"]').filter({
+  const notice = page.locator('[data-slot="alert"]').filter({
     hasText: "You are offline. This list may be out of date.",
   });
   await expect(notice).toBeVisible();
   await expect(page.getByTestId("offline-read")).toHaveCount(0);
   const above = (await notice.boundingBox())!;
-  const below = (await page.locator('[data-ui-component="emptyState"]')
+  const below = (await page.locator('[data-slot="tasks-empty"]')
     .boundingBox())!;
   expect(below.y - above.y - above.height).toBeGreaterThanOrEqual(8);
   await still(page, "work-offline-read");
@@ -285,7 +285,7 @@ test("a task page that is loading shows skeleton rows, not a bare line", async (
   await page.goto(`/tasks/${taskId}`);
   const rows = page.getByLabel("Loading the task…");
   await expect(rows).toBeVisible();
-  await expect(rows.locator('[data-ui-component="skeleton"]')).toHaveCount(3);
+  await expect(rows.locator('[data-slot="skeleton"]')).toHaveCount(3);
   await still(page, "task-loading");
   release();
 });
