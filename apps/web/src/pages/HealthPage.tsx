@@ -6,15 +6,44 @@ import { readinessQueryOptions } from "../api/query.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
-const DEPENDENCY_NAMES = {
-  database: "shell.health.dependency.database",
-  postgres: "shell.health.dependency.postgres",
+const DATABASE_PARTS: readonly string[] = ["database", "postgres"];
+
+const REASON_KEYS = {
+  DEPENDENCY_UNAVAILABLE: "shell.health.reason.DEPENDENCY_UNAVAILABLE",
+  CONFIGURATION_MISSING: "shell.health.reason.CONFIGURATION_MISSING",
+  CONFIGURATION_INVALID: "shell.health.reason.CONFIGURATION_INVALID",
+  DEPENDENCY_CHECKS_MISSING: "shell.health.reason.DEPENDENCY_CHECKS_MISSING",
 } as const;
 
-function isKnownDependency(
-  name: string,
-): name is keyof typeof DEPENDENCY_NAMES {
-  return Object.hasOwn(DEPENDENCY_NAMES, name);
+const STATE_RANK = { ok: 0, degraded: 1, unavailable: 2 } as const;
+
+type Dependency = {
+  readonly name: string;
+  readonly state: keyof typeof STATE_RANK;
+  readonly reason: string;
+};
+
+function shownDependencies(
+  dependencies: readonly Dependency[],
+): Dependency[] {
+  const database = dependencies
+    .filter((dependency) => DATABASE_PARTS.includes(dependency.name))
+    .reduce<Dependency | null>(
+      (worst, dependency) =>
+        worst === null ||
+          STATE_RANK[dependency.state] > STATE_RANK[worst.state]
+          ? { ...dependency, name: "database" }
+          : worst,
+      null,
+    );
+  const others = dependencies.filter((dependency) =>
+    !DATABASE_PARTS.includes(dependency.name)
+  );
+  return database === null ? others : [database, ...others];
+}
+
+function isKnownReason(reason: string): reason is keyof typeof REASON_KEYS {
+  return Object.hasOwn(REASON_KEYS, reason);
 }
 
 const TONE = {
@@ -174,7 +203,7 @@ export function HealthPage() {
               title={translate("shell.health.noDependenciesTitle")}
             />
           )
-          : dependencies.map((dependency) => (
+          : shownDependencies(dependencies).map((dependency) => (
             <UI.StackedRow
               data-dependency={dependency.name}
               key={dependency.name}
@@ -183,12 +212,14 @@ export function HealthPage() {
                   {stateLabel(dependency.state)}
                 </UI.StatusDot>
               }
-              title={isKnownDependency(dependency.name)
-                ? translate(DEPENDENCY_NAMES[dependency.name])
+              title={dependency.name === "database"
+                ? translate("shell.health.dependency.database")
                 : dependency.name}
               titleLines="wrap"
             >
-              <UI.Text>{dependency.reason}</UI.Text>
+              {dependency.state !== "ok" && isKnownReason(dependency.reason)
+                ? <UI.Text>{translate(REASON_KEYS[dependency.reason])}</UI.Text>
+                : null}
             </UI.StackedRow>
           ))}
       </UI.Panel>

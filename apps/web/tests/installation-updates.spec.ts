@@ -101,6 +101,7 @@ type Options = {
   restoreHeld?: boolean;
   /** An update is running: the launcher has paused work. */
   updatePaused?: boolean;
+  running?: string;
   /** The saved choice for what happens when an update fails; "go_back" when absent. */
   policy?: "go_back" | "ask";
   /** The updates status answer waits for this, so the loading state shows. */
@@ -188,7 +189,7 @@ async function updatesFixture(page: Page, options: Options = {}) {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          runningRelease: RUNNING,
+          runningRelease: options.running ?? RUNNING,
           runningSince: dates ? "2026-11-20T09:30:00.000Z" : null,
           healthy: options.healthy ?? true,
           previousRelease: KEPT,
@@ -771,6 +772,16 @@ for (
       await held.getByRole("button", { name: "Try again" }).click();
       await expect.poll(() => said(held)).toContain("github.issue.create");
       await expect(held.locator("[data-result='held-failed']")).toHaveCount(0);
+    });
+
+    test("a version name such as 0.0.0-dev shows whole, not cut to eight characters", async ({ page }) => {
+      await updatesFixture(page, { failure: null, running: "0.0.0-dev" });
+      await page.goto("/installation/updates");
+      const reference = page.locator("[data-fact='running']")
+        .locator("[data-ui-component='reference']");
+      await expect.poll(() => said(reference)).toBe("0.0.0-dev");
+      await page.mouse.move(5, 5);
+      await still(page, "updates-version-name");
     });
 
     test("a release id is a button: it says it opens a card, and Enter and Space toggle it", async ({ page }) => {

@@ -10,9 +10,14 @@ const READY = {
   state: "degraded",
   version: "0.9.0",
   dependencies: [
-    { name: "database", state: "ok", reason: "reachable" },
+    { name: "database", state: "ok", reason: "AVAILABLE" },
+    { name: "postgres", state: "ok", reason: "AVAILABLE" },
     { name: "queue", state: "ok", reason: "reachable" },
-    { name: "object-storage", state: "degraded", reason: "slow" },
+    {
+      name: "object-storage",
+      state: "unavailable",
+      reason: "DEPENDENCY_UNAVAILABLE",
+    },
   ],
 };
 
@@ -67,6 +72,14 @@ for (
         .toBeVisible();
       await expect(page.getByTestId("health-ready")).toBeVisible();
       await expect(page.getByText("object-storage")).toBeVisible();
+      await expect(page.locator("[data-dependency]")).toHaveCount(3);
+      await expect(page.locator('[data-dependency="database"]')).toContainText(
+        "Database",
+      );
+      await expect(page.getByText("Postgres")).toHaveCount(0);
+      await expect(page.getByText("AVAILABLE", { exact: true })).toHaveCount(0);
+      await expect(page.locator('[data-dependency="object-storage"]'))
+        .toContainText("Bakery cannot reach it.");
       await expect(page.getByRole("button", { name: "Check again" }))
         .toBeVisible();
       await expect(

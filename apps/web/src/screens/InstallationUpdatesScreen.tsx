@@ -92,10 +92,19 @@ function Sentence(
  * A release: its short form with the whole id and Copy in a card. It has no
  * page, so it is plain text, never a link (design-ux comment 7085237524).
  */
+const COMMIT_DIGEST = /^[0-9a-f]{12,}$/i;
+
 function Release(
   { id, after = "" }: { readonly id: string; readonly after?: string },
 ) {
-  return <ReferenceLink kind="release" trailing={after} value={id} />;
+  return (
+    <ReferenceLink
+      kind="release"
+      label={COMMIT_DIGEST.test(id) ? undefined : id}
+      trailing={after}
+      value={id}
+    />
+  );
 }
 
 /** A release slot, or nothing when the event has no such release. */

@@ -132,14 +132,13 @@ export function MembersPanel(props: MembersPanelProps) {
 
   const removeButton = (membership: Membership) => {
     const name = nameOf(membership.principalId);
-    const own = isMe(membership);
-    const button = (
+    return (
       <UI.Button
         aria-label={translate("settings.orgAccess.member.removeNamed", {
           name,
         })}
         data-testid={`org-access-member-remove-${membership.id}`}
-        disabled={busy || own}
+        disabled={busy}
         onClick={() => props.onRemove(membership)}
         type="button"
         variant="destructive-quiet"
@@ -147,13 +146,6 @@ export function MembersPanel(props: MembersPanelProps) {
         {translate("settings.orgAccess.member.remove")}
       </UI.Button>
     );
-    return own
-      ? (
-        <UI.Tooltip content={translate("settings.orgAccess.member.removeSelf")}>
-          {button}
-        </UI.Tooltip>
-      )
-      : button;
   };
 
   const appsButton = (membership: Membership) => (
@@ -261,7 +253,13 @@ export function MembersPanel(props: MembersPanelProps) {
           width: "36%",
           cell: (membership) => (
             <UI.Inline gap="compact" variant="end">
-              {removeButton(membership)}
+              {isMe(membership)
+                ? (
+                  <UI.Text variant="hint">
+                    {translate("settings.orgAccess.member.removeSelf")}
+                  </UI.Text>
+                )
+                : removeButton(membership)}
               {appsButton(membership)}
             </UI.Inline>
           ),

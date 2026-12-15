@@ -586,6 +586,40 @@ test("still: the New task panel", async ({ page }) => {
   await still(page, "new-task-panel");
 });
 
+test("the description shows a focus ring when it takes keyboard focus", async ({ page }) => {
+  await mockComposer(page);
+  await page.goto("/tasks/new");
+  await field.description(page).focus();
+  await expect(field.description(page)).toBeFocused();
+  const ring = await field.description(page).evaluate((element) =>
+    getComputedStyle(element).boxShadow
+  );
+  expect(ring).not.toBe("none");
+});
+
+test("on a phone the setup links sit in their line with no gap above", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockComposer(page, {
+    availability: {
+      status: "setup_required",
+      reasons: Object.keys(REASON_COPY),
+      minimumBudgetLimitUsd: "6",
+    },
+  });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await choose(page, "fixed-coding");
+  await field.description(page).fill("Needs setup");
+  const links = form(page).locator(
+    "[data-ui-component='inlineNotice'][tabindex='-1'] a",
+  );
+  expect(await links.count()).toBeGreaterThan(0);
+  for (const link of await links.all()) {
+    const box = await link.boundingBox();
+    expect(box?.height ?? 0).toBeLessThan(30);
+  }
+});
+
 test("a setup-required preset names every missing requirement and a press sends nothing", async ({ page }) => {
   const seen = await mockComposer(page, {
     availability: {
