@@ -6,7 +6,7 @@ import {
   inboxRowSelector,
 } from "./helpers/inbox-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
-import { still } from "./helpers/stills.ts";
+import { still, wideWindow } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -41,6 +41,8 @@ for (
       await expect(last).toBeInViewport();
       await last.click();
       await expect(last).toHaveAttribute("aria-selected", "true");
+      if (test.info().project.name === "desktop") await wideWindow(page);
+      await still(page, "inbox-long-tabs");
     });
 
     test("Show more adds the next rows under the ones already read", async ({ page }) => {

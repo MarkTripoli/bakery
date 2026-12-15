@@ -15,7 +15,7 @@ import { MOCK_PRINCIPAL_ID } from "./helpers/mock-session.ts";
 import { uuid } from "./helpers/issues-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { expectScene } from "./helpers/scene.ts";
-import { still } from "./helpers/stills.ts";
+import { still, wideWindow } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -838,6 +838,15 @@ for (
           "This batch was not found, or you do not have access to it.",
         ),
       ).toBeVisible();
+      if ((page.viewportSize()?.width ?? 0) >= 1024) {
+        await expect(
+          page.locator('[aria-current="page"]', { hasText: "Tasks" }).first(),
+        ).toBeVisible();
+      }
+      await expect(
+        page.getByRole("button", { name: "Back to batches" }),
+      ).toBeVisible();
+      if (test.info().project.name === "desktop") await wideWindow(page);
       await still(page, "batch-not-found");
     });
 

@@ -161,7 +161,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
   if (query.isPending) {
     return (
       <>
-        <ShellActiveNavigation id="issues" />
+        <ShellActiveNavigation id="work" />
         <LoadingArea page>
           <UI.Stack
             gap="spacious"
@@ -185,7 +185,14 @@ export function BatchPage({ batchId }: { batchId: string }) {
     const notFound = failureStatus(query.error) === 404;
     return (
       <>
-        <ShellActiveNavigation id="issues" />
+        <ShellActiveNavigation id="work" />
+        {notFound
+          ? (
+            <BatchBreadcrumbs
+              current={translate("batches.page.notFoundTitle" as never)}
+            />
+          )
+          : null}
         {notFound
           ? (
             <UI.EmptyState
@@ -527,7 +534,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
 
   return (
     <>
-      <ShellActiveNavigation id="issues" />
+      <ShellActiveNavigation id="work" />
       <BatchBreadcrumbs
         current={translate("batches.page.title" as never, { repository })}
       />

@@ -150,6 +150,18 @@ const FAILURE_KINDS: Readonly<Record<string, ImportFailure>> = {
   PRECONDITION_FAILED: "removed",
 };
 
+export type ProblemIssue = { readonly path?: unknown };
+
+export function folderRefused(
+  code: string | null,
+  issues: readonly ProblemIssue[] | undefined,
+): boolean {
+  return code === "MALFORMED_REQUEST" &&
+    (issues ?? []).some(({ path }) =>
+      Array.isArray(path) ? path[0] === "path" : path === "/path"
+    );
+}
+
 const SHORT_COMMIT = /^[0-9a-f]{4,39}$/i;
 
 export function importFailureKind(

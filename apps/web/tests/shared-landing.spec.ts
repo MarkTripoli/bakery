@@ -19,7 +19,7 @@ import {
   stubNotification,
 } from "./helpers/notification-world.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
-import { still } from "./helpers/stills.ts";
+import { still, wideWindow } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -814,19 +814,19 @@ test("an old row with no reason says only what the resolver could say", async ({
   await still(page, "shared-unknown");
 });
 
-async function conversationRead(page: Page, status: 200 | 404) {
+async function conversationRead(page: Page, status: 200 | 404 | 500) {
   await page.route(
     `**/v1/conversations/${CONVERSATION_ID}`,
     (route) =>
-      status === 404
+      status !== 200
         ? route.fulfill({
-          status: 404,
+          status,
           contentType: "application/problem+json",
           json: {
             type: "about:blank",
-            title: "Not found",
-            status: 404,
-            code: "RESOURCE_NOT_FOUND",
+            title: status === 404 ? "Not found" : "Internal",
+            status,
+            code: status === 404 ? "RESOURCE_NOT_FOUND" : "INTERNAL",
           },
         })
         : route.fulfill({
@@ -861,7 +861,20 @@ test("an organization conversation I wrote has its title, no task notice and no 
   await expect(body).not.toContainText("The rest of this task is not shared");
   await expect(page.locator('[aria-current="page"]', { hasText: "Tasks" }))
     .toHaveCount(0);
+  if (test.info().project.name === "desktop") await wideWindow(page);
   await still(page, "shared-conversation-own");
+});
+
+test("a conversation whose details fail to load offers a retry, not the shared notice", async ({ page }) => {
+  await conversationWorld(page);
+  await conversationRead(page, 500);
+  await page.goto(CONVERSATION_PATH);
+  const body = page.getByTestId("shared-conversation-page");
+  await expect(body.getByRole("alert")).toContainText(
+    "The conversation details did not load.",
+  );
+  await expect(body.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(body).not.toContainText("The rest of this task is not shared");
 });
 
 test("a shared conversation opened without its row has a plain heading and no invented title", async ({ page }) => {

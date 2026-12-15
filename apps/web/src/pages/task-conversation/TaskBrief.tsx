@@ -21,7 +21,10 @@ import { rememberCurrentReturnTo } from "../../app/auth-return.ts";
 import { SIGN_IN_PATH } from "../../app/auth-paths.ts";
 import { taskReferencesQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
-import { useSessionController } from "../../app/session-context.tsx";
+import {
+  useSession,
+  useSessionController,
+} from "../../app/session-context.tsx";
 import {
   formatTaskCount,
   TASK_DESCRIPTION_COUNTER_FROM,
@@ -30,10 +33,11 @@ import {
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { Notice } from "./Notice.tsx";
 import {
+  type BriefDraftOwner,
   dropBriefDraft,
   keepBriefDraft,
   readBriefDraft,
-} from "./brief-draft.ts";
+} from "../../app/brief-draft.ts";
 import {
   briefChips,
   briefText,
@@ -58,8 +62,9 @@ export function TaskBrief(props: TaskBriefProps) {
   const { translate: t } = useI18n();
   const api = useBakeryApi();
   const scope = useProtectedScope();
+  const owner = useDraftOwner(task.id);
   const [editing, setEditing] = useState(
-    () => readBriefDraft(task.id) !== null,
+    () => owner !== null && readBriefDraft(owner) !== null,
   );
   const tagged = hasMarkers(task.description);
   const read = useQuery({
@@ -149,6 +154,14 @@ export function TaskBrief(props: TaskBriefProps) {
   );
 }
 
+function useDraftOwner(taskId: string): BriefDraftOwner | null {
+  const principalId = useSession().identity?.principalId ?? null;
+  return useMemo(
+    () => principalId === null ? null : { principalId, taskId },
+    [principalId, taskId],
+  );
+}
+
 function useBriefChips(
   items: readonly TaskReferenceItem[],
   readAt: number,
@@ -225,7 +238,13 @@ function TaskBriefForm(
   const navigate = useNavigate();
   const session = useSessionController();
   const [opened] = useState(task);
-  const [draft] = useState(() => locked ? null : readBriefDraft(task.id));
+  const owner = useDraftOwner(task.id);
+  const [draft] = useState(() =>
+    locked || owner === null ? null : readBriefDraft(owner)
+  );
+  useEffect(() => {
+    if (draft !== null && owner !== null) dropBriefDraft(owner);
+  }, [draft, owner]);
   const tagged = references.length > 0;
   const [readAt] = useState(() => Date.now());
   const [shown, setShown] = useState<readonly PromptChip[] | null>(null);
@@ -276,7 +295,7 @@ function TaskBriefForm(
     task.description === opened.description;
 
   const discard = () => {
-    dropBriefDraft(task.id);
+    if (owner !== null) dropBriefDraft(owner);
     onClose();
   };
 
@@ -303,7 +322,7 @@ function TaskBriefForm(
       input: { title: title.trim(), description: stored },
     });
     if (result.ok) {
-      dropBriefDraft(task.id);
+      if (owner !== null) dropBriefDraft(owner);
       await onSaved();
       onClose();
       return;
@@ -311,7 +330,7 @@ function TaskBriefForm(
     if (
       result.error.kind === "problem" && result.error.problem.status === 401
     ) {
-      keepBriefDraft(task.id, { title, description: stored });
+      if (owner !== null) keepBriefDraft(owner, { title, description: stored });
       setProblem("signedOut");
       setSaving(false);
       return;

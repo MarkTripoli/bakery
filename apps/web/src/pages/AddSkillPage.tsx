@@ -20,6 +20,7 @@ import {
   cleanFolder,
   EMPTY_SOURCE_FORM,
   httpsAddress,
+  folderRefused,
   importedName,
   type ImportFailure,
   importFailureKind,
@@ -186,13 +187,12 @@ export function AddSkillPage() {
       if (!run.ok) {
         const status = failureStatus(run.error);
         if (status !== null && status < 500) importKey.current = null;
-        const reason = run.error.kind === "problem"
-          ? run.error.problem.reason ?? null
-          : null;
+        const problem = run.error.kind === "problem" ? run.error.problem : null;
+        const reason = problem?.reason ?? null;
         throw new AddFailed(
           status === 404 || status === 409
             ? "removed"
-            : status === 400
+            : folderRefused(problem?.code ?? null, problem?.issues)
             ? "folder"
             : importFailureKind(reason, folder, revision, archive),
           created,

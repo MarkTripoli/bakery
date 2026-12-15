@@ -8,6 +8,7 @@ import {
   conversationQueryOptions,
   notificationGetQueryOptions,
 } from "../../api/query.ts";
+import { failureStatus } from "../../app/async-state.ts";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useSession } from "../../app/session-context.tsx";
@@ -166,7 +167,11 @@ export function SharedConversationPage(
     }).format(new Date(iso));
   const tooLong = body.length > MESSAGE_MAX;
   const partGone = landing.gone === true || landed.missing;
-  const outsider = conversation.isError;
+  const readStatus = conversation.isError
+    ? failureStatus(conversation.error)
+    : null;
+  const outsider = readStatus === 403 || readStatus === 404;
+  const readFailed = conversation.isError && !outsider;
   const notice = outsider
     ? partGone
       ? `${t("notifications.landing.partGone")} ${
@@ -187,6 +192,23 @@ export function SharedConversationPage(
       <UI.VisuallyHidden aria-live="polite" as="div" role="status">
         {arrival}
       </UI.VisuallyHidden>
+      {readFailed && (
+        <UI.InlineNotice
+          action={
+            <UI.Button
+              variant="secondary"
+              loading={conversation.isFetching}
+              onClick={() => void conversation.refetch()}
+            >
+              {t("core.actions.retry")}
+            </UI.Button>
+          }
+          role="alert"
+          tone="error"
+        >
+          {t("shared.conversation.readFailed" as never)}
+        </UI.InlineNotice>
+      )}
       {messages.data === undefined
         ? <SharedLoading />
         : (

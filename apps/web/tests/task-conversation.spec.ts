@@ -951,6 +951,7 @@ test("a writer renames a draft task and rewrites its brief", async ({ page }) =>
 });
 
 test("a save after the session ended says so, offers Sign in and keeps the brief", async ({ page }) => {
+  test.setTimeout(laneBudgetMs(60_000));
   const state = await open(
     page,
     world({ canWrite: true, taskPatchStatus: 401 }),
@@ -971,6 +972,7 @@ test("a save after the session ended says so, offers Sign in and keeps the brief
     /Your session ended\. Sign in again\./,
   );
   await expect(brief(page)).not.toContainText("Try again");
+  if (test.info().project.name === "desktop") await wideWindow(page);
   await still(page, "task-brief-signed-out");
   await brief(page).getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/sign-in\?reason=expired$/);
@@ -983,12 +985,32 @@ test("a save after the session ended says so, offers Sign in and keeps the brief
   await expect(brief(page).getByLabel("Brief")).toHaveValue(
     "Keep this unsaved brief.",
   );
+  await expect.poll(() =>
+    page.evaluate(() =>
+      Object.keys(sessionStorage).filter((key) =>
+        key.startsWith("bakery.task.briefDraft")
+      )
+    )
+  ).toEqual([]);
   await saveBrief(page).click();
   await expect(brief(page).getByRole("textbox")).toHaveCount(0);
   await expect(brief(page)).toContainText("Keep this unsaved brief.");
   await page.reload();
   await expect(editBrief(page)).toBeVisible();
   await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+});
+
+test("a brief draft another person left in this tab is not opened", async ({ page }) => {
+  await page.addInitScript((id) => {
+    sessionStorage.setItem(
+      `bakery.task.briefDraft.v2:00000000-0000-4000-8000-0000000000ff:${id}`,
+      JSON.stringify({ title: "Not mine", description: "Someone else" }),
+    );
+  }, taskId);
+  await open(page, world({ canWrite: true }));
+  await expect(editBrief(page)).toBeVisible();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).not.toContainText("Someone else");
 });
 
 for (const width of [1440, 390]) {

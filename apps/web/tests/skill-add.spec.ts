@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
-import { still } from "./helpers/stills.ts";
+import { still, wideWindow } from "./helpers/stills.ts";
 import {
   IDS,
   type Seen,
@@ -103,6 +103,7 @@ type Setup = {
   readonly inUseBefore?: number;
   readonly nameless?: boolean;
   importStatus?: number;
+  importIssues?: readonly unknown[];
 };
 
 async function addPage(page: Page, setup: Setup = {}) {
@@ -229,6 +230,9 @@ async function addPage(page: Page, setup: Setup = {}) {
           requestId: uuid(110),
           traceId: uuid(111),
           retryable: false,
+          ...(setup.importIssues === undefined
+            ? {}
+            : { issues: setup.importIssues }),
         }, setup.importStatus));
       }
       if (setup.unreadable !== undefined) {
@@ -443,6 +447,7 @@ test.describe("add a skill from a source", () => {
       page.getByText("Use 200 characters or fewer for the name."),
     ).toBeVisible();
     await expect(page.getByText(/on our side/)).toHaveCount(0);
+    if (test.info().project.name === "desktop") await wideWindow(page);
     await still(page, "skill-add-name-too-long");
     expect(sent).toEqual([]);
   });
@@ -473,7 +478,10 @@ test.describe("add a skill from a source", () => {
   });
 
   test("a folder the import refuses is named, not blamed on the server", async ({ page }) => {
-    await addPage(page, { importStatus: 400 });
+    await addPage(page, {
+      importStatus: 400,
+      importIssues: [{ path: ["path"], code: "custom", message: "x" }],
+    });
     await fillRepository(page);
     await submit(page).click();
     await expect(
@@ -482,7 +490,18 @@ test.describe("add a skill from a source", () => {
       ),
     ).toBeVisible();
     await expect(page.getByText(/on our side/)).toHaveCount(0);
+    if (test.info().project.name === "desktop") await wideWindow(page);
     await still(page, "skill-add-folder-refused");
+  });
+
+  test("a refused request about something else is not blamed on the folder", async ({ page }) => {
+    await addPage(page, {
+      importStatus: 400,
+      importIssues: [{ path: ["revision"], code: "custom", message: "x" }],
+    });
+    await fillRepository(page);
+    await submit(page).click();
+    await expect(page.getByText(/Bakery cannot use the folder/)).toHaveCount(0);
   });
 
   test("a repository is saved, read, and the new skill opens", async ({ page }) => {

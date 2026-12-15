@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   EMPTY_SOURCE_FORM,
+  folderRefused,
   httpsAddress,
   importedName,
   importFailureKind,
@@ -173,4 +174,18 @@ test("a folder that climbs out of the repository is named", () => {
     sourceProblems({ ...filled, folder: "skills/review" }, false, false),
     {},
   );
+});
+
+test("only a malformed request about the folder is called a folder problem", () => {
+  assertEquals(
+    folderRefused("MALFORMED_REQUEST", [{ path: ["path"] }]),
+    true,
+  );
+  assertEquals(folderRefused("MALFORMED_REQUEST", [{ path: "/path" }]), true);
+  assertEquals(
+    folderRefused("MALFORMED_REQUEST", [{ path: ["revision"] }]),
+    false,
+  );
+  assertEquals(folderRefused("MALFORMED_REQUEST", undefined), false);
+  assertEquals(folderRefused("VALIDATION_FAILED", [{ path: ["path"] }]), false);
 });

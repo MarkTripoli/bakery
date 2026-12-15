@@ -8638,6 +8638,7 @@
   "shared.document.gone.title": "This document was deleted",
   "shared.document.noLongerShared.title": "This document is no longer shared with you",
   "shared.conversation.reply.empty": "Write a message first.",
+  "shared.conversation.readFailed": "The conversation details did not load. The messages below may still be current.",
   "shared.conversation.notice": "You can read and reply in this conversation. The rest of this task is not shared with you.",
   "shared.conversation.gone.title": "This conversation was deleted",
   "shared.conversation.noLongerShared.title": "This conversation is no longer shared with you",
