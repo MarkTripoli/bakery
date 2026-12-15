@@ -594,10 +594,7 @@ async function openSettled(page: Page, w: World) {
   page.on("requestfailed", (request) => pending.delete(request));
   await open(page, w);
   await expect(button(page)).toBeVisible();
-  await expect.poll(async () => {
-    await page.waitForTimeout(500);
-    return pending.size;
-  }).toBe(0);
+  await expect.poll(() => pending.size).toBe(0);
 }
 
 const button = (page: Page) => page.getByTestId("handover-open");

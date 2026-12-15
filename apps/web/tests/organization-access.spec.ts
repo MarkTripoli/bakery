@@ -1309,7 +1309,7 @@ if (shotDir !== undefined) {
           ]
         ) {
           await page.goto(screen.path);
-          await page.waitForTimeout(900);
+          await page.waitForLoadState("networkidle");
           await page.screenshot({
             path: `${shotDir}/${screen.name}-${shape.name}-light.png`,
             fullPage: true,

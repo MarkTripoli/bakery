@@ -634,6 +634,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
     `**/v1/runs/${runId}/steps*`,
     (route) => route.fulfill({ json: { items: [step], nextCursor: null } }),
   );
+  await page.clock.install();
   await page.goto(`/tasks/${id}`);
   await expect(page.getByText(/in 59 s · 1 file changed$/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Open the changes" }))
@@ -678,7 +679,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   await page.reload();
   await expect(page.getByText(/in 59 s · 1 file changed$/)).toBeVisible();
   const settled = secondReads;
-  await page.waitForTimeout(6000);
+  await page.clock.runFor(6000);
   expect(secondReads).toBe(settled);
   await secondFrom(stepId);
   await page.reload();
@@ -1529,6 +1530,7 @@ test("a retry that began after the list loaded reloads the list once and names i
         );
       }),
   );
+  await page.clock.install();
   await gotoRun(page);
   await expect(page.getByText("line from attempt three", { exact: true }))
     .toBeVisible();
@@ -1539,6 +1541,6 @@ test("a retry that began after the list loaded reloads the list once and names i
     .toHaveLength(0);
   expect(rows).toHaveLength(6);
   expect(listReads).toBe(2);
-  await page.waitForTimeout(500);
+  await page.clock.runFor(500);
   expect(listReads).toBe(2);
 });

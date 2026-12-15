@@ -220,6 +220,7 @@ test("a socket that never connected stays silent and the page keeps working", as
 test("retry after the server rejects the socket reconnects and clears the notice", async ({ page }) => {
   await stubArtifactPage(page);
   const stream = await mockEvents(page);
+  await page.clock.install();
   await page.goto(PATH);
   await expect.poll(() => stream.subscribes.length).toBe(1);
 
@@ -230,7 +231,7 @@ test("retry after the server rejects the socket reconnects and clears the notice
   stream.reject();
   await expect(page.getByText("Reconnecting", { exact: true })).toBeVisible();
   // A terminal rejection is never retried on its own.
-  await page.waitForTimeout(2500);
+  await page.clock.runFor(2500);
   expect(stream.connections()).toBe(opened);
 
   await page.getByRole("button", { name: "Retry connection" }).click();

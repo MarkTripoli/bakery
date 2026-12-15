@@ -285,7 +285,7 @@ test("a process-launched worker has no environment, file, subprocess, network, F
 });
 
 test("a worker never writes the project lockfile", async () => {
-  const lock = new URL("../../deno.lock", import.meta.url);
+  const lock = new URL("../../pnpm-lock.yaml", import.meta.url);
   const before = await readFile(lock);
   try {
     await withLauncher(
@@ -297,9 +297,8 @@ test("a worker never writes the project lockfile", async () => {
         );
       },
     );
-    assertEquals(await readFile(lock), before, "deno.lock was written");
+    assertEquals(await readFile(lock), before, "pnpm-lock.yaml was written");
   } finally {
-    // Undo a regression's write where this lane may write (it fails anyway).
     const after = await readFile(lock);
     if (
       after.length !== before.length || after.some((b, i) => b !== before[i])

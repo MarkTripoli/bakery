@@ -58,9 +58,9 @@ async function shot(page: Page, name: string) {
       height: variant.height,
     });
     await page.emulateMedia({ colorScheme: variant.scheme });
-    await page.waitForTimeout(400);
     await page.screenshot({
       path: `${shotDirectory}/${name}-${variant.width}-${variant.scheme}.png`,
+      animations: "disabled",
     });
   }
   await page.setViewportSize(before);

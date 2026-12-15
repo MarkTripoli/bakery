@@ -237,7 +237,6 @@ test(
     await expect(log(a).getByText("Sent exactly once.")).toBeVisible({
       timeout: 30_000,
     });
-    await b.waitForTimeout(1_000);
     expect(posts).toHaveLength(1);
     const once = (await messagesOf(a, conversationId)).filter((item) =>
       item.body === "Sent exactly once."

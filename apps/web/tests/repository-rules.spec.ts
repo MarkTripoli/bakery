@@ -965,10 +965,12 @@ test.describe("repository rules: the effective rules of one repository", () => {
     const trigger = region(page).getByRole("button", {
       name: "About enforcement",
     }).first();
-    // Bring the button into the window first and let that scroll settle: a scroll
-    // after the panel opens would close it, which is the other behaviour.
     await trigger.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(300);
+    await page.evaluate(() =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      )
+    );
     await trigger.click();
     const panel = page.locator(
       '[data-ui-component="helpTip"] .ui-help-tip__panel',
@@ -1130,6 +1132,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
       });
     });
     await rulesFixture(page);
+    await page.clock.install();
     await page.goto(RULES_PATH);
     const row = details(page);
     await row.getByRole("button", { name: "Copy" }).click();
@@ -1154,7 +1157,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     );
     // The label stays Copy, and the caption does not time out.
     await expect(row.getByRole("button", { name: "Copy" })).toBeVisible();
-    await page.waitForTimeout(3200);
+    await page.clock.runFor(3200);
     await expect(caption).toBeVisible();
     await shot(page, "repository-rules-copy-failed");
     // The next copy that works clears it and the short form returns.

@@ -684,11 +684,12 @@ test.describe("the Coding agents rows", () => {
 
   test("a retired machine draws no coding agents and nothing is asked of the administrators' list", async ({ page }) => {
     const w = world({ status: "revoked" });
+    await page.clock.install();
     await open(page, w);
     await expect(page.getByTestId("machine-detail-page")).toBeVisible();
     await expect(page.getByTestId("machine-agents")).toHaveCount(0);
     await expect(row(page, "claude")).toHaveCount(0);
-    await page.waitForTimeout(500);
+    await page.clock.runFor(500);
     expect(w.listReads).toBe(0);
   });
 
@@ -1457,6 +1458,7 @@ test.describe("the dialog while it starts", () => {
 test.describe("Check now", () => {
   test("asks the machine to look again and says so while it does", async ({ page }) => {
     const w = world({ maintenance: ["queued", "applying", "succeeded"] });
+    await page.clock.install();
     await open(page, w);
     const section = page.getByTestId("machine-agents");
     await expect(row(page, "claude")).toContainText("1.0.0");
@@ -1464,7 +1466,7 @@ test.describe("Check now", () => {
     await expect(section.getByRole("button", { name: "Checking…" }))
       .toBeVisible();
     await expect.poll(() => w.maintenance).toEqual(["succeeded"]);
-    await page.waitForTimeout(3_000);
+    await page.clock.runFor(3_000);
     await expect(section.getByRole("button", { name: "Checking…" }))
       .toBeVisible();
     await expect(row(page, "claude")).toContainText("1.0.0");
@@ -1594,6 +1596,7 @@ test.describe("a sign-in another person superseded", () => {
 test.describe("arriving from the wizard", () => {
   test("the machine page opens the sign-in for the agent in the address, once", async ({ page }) => {
     const w = world({ script: script({ reads: ["challenge_issued"] }) });
+    await page.clock.install();
     await open(page, w, `/machines/${MACHINE_ID}?signIn=claude`);
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page)).toContainText(
@@ -1606,11 +1609,11 @@ test.describe("arriving from the wizard", () => {
     await dialog(page).getByRole("button", { name: "Cancel sign-in" }).click();
     await expect(dialog(page)).toHaveCount(0);
     // Closing it does not open it again, nor does a reload.
-    await page.waitForTimeout(500);
+    await page.clock.runFor(500);
     await expect(dialog(page)).toHaveCount(0);
     await page.reload();
     await expect(row(page, "claude")).toBeVisible();
-    await page.waitForTimeout(500);
+    await page.clock.runFor(500);
     await expect(dialog(page)).toHaveCount(0);
     expect(w.createdAttempts.length).toBe(1);
   });
@@ -1619,9 +1622,10 @@ test.describe("arriving from the wizard", () => {
     const w = world({
       bindings: [binding({ lastCheckedAt: "2026-11-14T00:00:00.000Z" })],
     });
+    await page.clock.install();
     await open(page, w, `/machines/${MACHINE_ID}?signIn=claude`);
     await expect(row(page, "claude")).toBeVisible();
-    await page.waitForTimeout(300);
+    await page.clock.runFor(300);
     await expect(dialog(page)).toHaveCount(0);
     expect(w.createdAttempts).toEqual([]);
   });
@@ -2144,13 +2148,14 @@ test.describe("the Accounts tab, Everyone view", () => {
   });
 
   test("the first open of Everyone reads the first page once", async ({ page }) => {
+    await page.clock.install();
     await open(page, signedInWorld(), accountsPath);
     await expect(accountRow(page, "claude")).toBeVisible();
     await page.waitForLoadState("networkidle");
     const state = await everyoneRoutes(page, [signInRow(), graceRow()]);
     await everyoneView(page).click();
     await expect(page.locator("[data-sign-in]")).toHaveCount(2);
-    await page.waitForTimeout(1500);
+    await page.clock.runFor(1500);
     expect(state.reads).toBe(1);
   });
 

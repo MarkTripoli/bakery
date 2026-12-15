@@ -209,7 +209,9 @@ test(
     const offlineAt = new Date();
     await context.setOffline(true);
     const closedBefore = observer.closedConnections.length;
-    await page.waitForTimeout(10_000);
+    await expect.poll(() => observer.closedConnections.length, {
+      timeout: 10_000,
+    }).toBeGreaterThan(closedBefore).catch(() => undefined);
     const droppedWhileOffline =
       observer.closedConnections.length > closedBefore;
     let reconnectingShown = false;

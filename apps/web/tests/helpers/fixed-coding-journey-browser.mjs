@@ -269,7 +269,6 @@ async function showDownloadAndPreview(page) {
   await expect(bounded).toBeVisible();
   await expect(bounded).toContainText("attachment-only");
   await expect(page.getByTestId("artifact-retrieval-extract")).toHaveCount(0);
-  if (RECORD_DIR) await page.waitForTimeout(1_500);
 }
 
 /** Case 4: descriptor digest equals the API sha256; the download is sandboxed. */
@@ -443,7 +442,6 @@ async function pauseResume(page, input, context) {
     await stills;
     await page.keyboard.press("Escape");
     await control(page, "Resume run").hover();
-    await page.waitForTimeout(600);
     await control(page, "Resume run").click();
     await expect(control(page, "Resume run")).toHaveCount(0, {
       timeout: 60_000,
@@ -492,7 +490,6 @@ async function phoneReload(page, input) {
   }
   await expect(page.getByTestId("artifact-retrieval-provenance"))
     .toContainText(version.sha256);
-  if (RECORD_DIR) await page.waitForTimeout(1_500);
   return { status: run.status, artifactId: record.id, sha256: version.sha256 };
 }
 
@@ -564,7 +561,8 @@ async function capture(page, input, name, { caption = true } = {}) {
   const shot = await page.context().newPage();
   try {
     await shot.goto(page.url(), { waitUntil: "domcontentloaded" });
-    await shot.waitForTimeout(1_500);
+    await expect(shot.getByRole("main").first()).toBeVisible();
+    await settled(shot);
     await shot.addStyleTag({
       content: "#bakery-evidence-caption{display:none!important}",
     });
@@ -613,7 +611,7 @@ async function captureStills(browser, input) {
           await atStart();
           await still.mouse.move(size.width / 2, size.height / 3);
           await still.mouse.wheel(0, -56);
-          await still.waitForTimeout(1_000);
+          await settled(still);
           await still.screenshot({
             path: join(dir, `paused-${label}-${scheme}.png`),
           });
@@ -621,7 +619,7 @@ async function captureStills(browser, input) {
             await openMenu(still);
             await expect(menuItem(still, "Cancel run")).toBeEnabled();
             await expect(menuItem(still, "Pause run")).toHaveCount(0);
-            await still.waitForTimeout(500);
+            await settled(still);
             await still.screenshot({
               path: join(dir, `paused-menu-${label}-${scheme}.png`),
             });
@@ -634,10 +632,26 @@ async function captureStills(browser, input) {
   );
 }
 
+async function settled(page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document.getAnimations()
+        .filter((animation) =>
+          animation.effect?.getComputedTiming().iterations !== Infinity
+        )
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ).then(() =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      )
+    )
+  );
+}
+
 async function showQueue(page, input) {
   await page.goto(`${input.baseUrl}/tasks`, { waitUntil: "domcontentloaded" });
   await expect(newTaskAction(page, input)).toBeVisible();
-  await page.waitForTimeout(1_500);
+  await settled(page);
   await capture(page, input, "queue", { caption: false });
 }
 
@@ -646,7 +660,7 @@ async function showSession(page, input) {
     waitUntil: "domcontentloaded",
   });
   await expect(runStatus(page)).toBeVisible();
-  await page.waitForTimeout(1_500);
+  await settled(page);
   await capture(page, input, "session", { caption: false });
 }
 
@@ -741,8 +755,7 @@ async function main() {
       console.log(`JOURNEY_RESULT=${JSON.stringify(result ?? {})}`);
     } finally {
       const video = RECORD_DIR ? context.pages()[0]?.video() : undefined;
-      // Let the last frame settle with the caption before the video closes.
-      if (video) await context.pages()[0].waitForTimeout(750).catch(() => {});
+      if (video) await settled(context.pages()[0]).catch(() => {});
       await context.close();
       if (video && videoDir) {
         const target = await nextVideoName(

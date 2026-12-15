@@ -881,5 +881,4 @@ test("a tool that reports its own failure fails the step, and a huge result is r
     {},
     () => ({ structuredContent: { blob: "x".repeat(300 * 1024) } }),
   );
-  assert(true);
 });

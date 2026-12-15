@@ -299,6 +299,7 @@ test("History first opened offline says so with no loading rows, and loads when 
 });
 
 test("History opened offline stays open while a queued check goes first on reconnect", async ({ page, context }) => {
+  await page.clock.install();
   await open(page);
   let asked = () => {};
   const checkAsked = new Promise<void>((resolve) => asked = resolve);
@@ -317,7 +318,7 @@ test("History opened offline stays open while a queued check goes first on recon
     .focus();
   await page.keyboard.press("Delete");
   await expect(page.locator("[data-card='implement']")).toHaveCount(0);
-  await page.waitForTimeout(1_000);
+  await page.clock.runFor(1_000);
   await history.click(page);
   await expect(panel(page).getByRole("status").filter({ hasText: "offline" }))
     .toHaveText(
@@ -325,7 +326,7 @@ test("History opened offline stays open while a queued check goes first on recon
     );
   await context.setOffline(false);
   await checkAsked;
-  await page.waitForTimeout(500);
+  await page.clock.runFor(500);
   await expect(panel(page)).toBeVisible();
   release();
   await expect(panel(page).getByRole("row").first()).toBeVisible();

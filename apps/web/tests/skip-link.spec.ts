@@ -78,10 +78,10 @@ for (
         ] as const
       ) {
         await page.setViewportSize(size);
-        await page.waitForTimeout(500);
         await skip.focus();
         await expect(skip).toBeFocused();
-        expect((await skip.boundingBox())?.width).toBeGreaterThan(40);
+        await expect.poll(async () => (await skip.boundingBox())?.width)
+          .toBeGreaterThan(40);
         await shot(page, "skip-link-focused", [], { windowOnly: true, only });
       }
       // Leaving it hides it again.

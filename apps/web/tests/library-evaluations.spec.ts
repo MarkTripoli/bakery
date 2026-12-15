@@ -617,11 +617,14 @@ for (
           return route.fallback();
         },
       );
+      const unscored = page.waitForRequest((request) =>
+        new URL(request.url()).searchParams.get("state") === "unscored"
+      );
       await page.goto(run(IDS.manyErrors));
       await pickChip(page, /65$/);
       const empty = page.getByText("No results in this state.");
       // While the unscored read is still in flight the page is loading, not empty.
-      await page.waitForTimeout(1200);
+      await unscored;
       await expect(empty).toHaveCount(0);
       // Then the unscored results land and the empty state never showed.
       await expect(page.getByText(/polite-tone|exact-answer/).first())
