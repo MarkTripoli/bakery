@@ -391,7 +391,9 @@ test("a check with changes leads to a review, file by file, and takes the update
     .toContainText("+Group");
   await expect(review.locator('[data-change="removed"]').first())
     .toContainText("\u2212List");
-  const chevrons = await review.locator("summary .ui-icon").evaluateAll(
+  const chevrons = await review.locator(
+    '[data-slot="collapsible-trigger"] > svg',
+  ).evaluateAll(
     (icons) => icons.map((icon) => Math.round(icon.getBoundingClientRect().x)),
   );
   expect(new Set(chevrons).size).toBe(1);

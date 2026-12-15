@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
+import {
+  ArtifactLayout,
+  type ArtifactLayoutNotice,
+} from "@/components/artifact-layout";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
@@ -819,36 +823,44 @@ export function ArtifactRetrievalPage(
       <>
         {downloadError
           ? (
-            <UI.InlineNotice tone="error">
-              {translate(
-                downloadError === "unverified"
-                  ? "artifact.retrieval.downloadFailed"
-                  : "files.action.downloadFailed",
-              )}
-            </UI.InlineNotice>
+            <Alert variant="destructive" data-tone="error">
+              <AlertDescription className="text-destructive">
+                {translate(
+                  downloadError === "unverified"
+                    ? "artifact.retrieval.downloadFailed"
+                    : "files.action.downloadFailed",
+                )}
+              </AlertDescription>
+            </Alert>
           )
           : downloadState === "success"
           ? (
-            <UI.InlineNotice
+            <Alert
               data-testid="artifact-retrieval-download-verified"
-              tone="success"
+              data-tone="success"
+              role="status"
             >
-              {translate("artifact.retrieval.downloadVerified", {
-                digest: selectedVersion.sha256,
-              })}
-            </UI.InlineNotice>
+              <AlertDescription className="break-all">
+                {translate("artifact.retrieval.downloadVerified", {
+                  digest: selectedVersion.sha256,
+                })}
+              </AlertDescription>
+            </Alert>
           )
           : null}
         {selectedVersion.sizeBytes === 0
           ? (
-            <UI.InlineNotice
+            <Alert
               data-testid="artifact-retrieval-empty-content"
-              tone="information"
+              data-tone="information"
+              role="status"
             >
-              {translate(
-                "artifact.retrieval.emptyContentDescription",
-              )}
-            </UI.InlineNotice>
+              <AlertDescription>
+                {translate(
+                  "artifact.retrieval.emptyContentDescription",
+                )}
+              </AlertDescription>
+            </Alert>
           )
           : null}
       </>
@@ -995,7 +1007,7 @@ export function ArtifactRetrievalPage(
     const newest = newestId === null
       ? undefined
       : versionItems.find((item) => item.id === newestId);
-    const notices: UI.ArtifactLayoutNotice[] = [];
+    const notices: ArtifactLayoutNotice[] = [];
     if (live === "lost") {
       notices.push({
         id: "reconnecting",
@@ -1003,15 +1015,17 @@ export function ArtifactRetrievalPage(
         description: translate("artifact.live.reconnectingDescription"),
         tone: "warning",
         actions: (
-          <UI.Button
+          <Button
             variant="outline"
+            size="sm"
+            className="pointer-coarse:h-11"
             onClick={() => {
               reconnect();
               void invalidateArtifactQueries(queryClient, scope);
             }}
           >
             {translate("artifact.live.retry")}
-          </UI.Button>
+          </Button>
         ),
       });
     }
@@ -1033,7 +1047,8 @@ export function ArtifactRetrievalPage(
         }),
         tone: "information",
         actions: (
-          <UI.Link
+          <a
+            className="text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
             data-testid="artifact-retrieval-open-newest"
             href={`/tasks/${taskId}/artifacts/${artifactId}?version=${newestId}`}
             onClick={(event) => {
@@ -1046,7 +1061,7 @@ export function ArtifactRetrievalPage(
                 revision: newest.revision,
               })
               : translate("artifact.live.staleOpenNewest")}
-          </UI.Link>
+          </a>
         ),
       });
     }
@@ -1064,19 +1079,19 @@ export function ArtifactRetrievalPage(
       : null;
     return (
       <>
-        <UI.VisuallyHidden aria-live="polite" as="div" role="status">
+        <div aria-live="polite" role="status" className="sr-only">
           {arrival}
-        </UI.VisuallyHidden>
+        </div>
         <ArtifactRetrievalView
           aside={editing && canEdit && !phone
             ? (
-              <UI.Stack
+              <div
                 data-testid="artifact-suggestions-host"
-                gap="standard"
+                className="flex flex-col gap-4"
                 ref={setSuggestionsHost}
               >
                 {null}
-              </UI.Stack>
+              </div>
             )
             : undefined}
           testId="artifact-retrieval-page"
@@ -1138,16 +1153,18 @@ export function ArtifactRetrievalPage(
             : undefined}
           editControl={canEdit
             ? (
-              <UI.Button
+              <Button
                 aria-pressed={editing}
                 data-testid="artifact-edit-toggle"
                 onClick={() => setEditing((on) => !on)}
-                variant={editing ? "outline" : "primary"}
+                variant={editing ? "outline" : "default"}
+                size="sm"
+                className="pointer-coarse:h-11"
               >
                 {translate(
                   editing ? "artifact.edit.stop" : "artifact.edit.action",
                 )}
-              </UI.Button>
+              </Button>
             )
             : undefined}
           pinControl={
@@ -1179,9 +1196,11 @@ export function ArtifactRetrievalPage(
           banner={
             <>
               {landing.gone && (
-                <UI.InlineNotice tone="information">
-                  {translate("notifications.landing.partGone")}
-                </UI.InlineNotice>
+                <Alert role="status" data-tone="information">
+                  <AlertDescription>
+                    {translate("notifications.landing.partGone")}
+                  </AlertDescription>
+                </Alert>
               )}
               <ArtifactStorageStatus
                 key={`storage:${scope.sessionGeneration}:${scope.organizationId}`}
@@ -1220,8 +1239,10 @@ export function ArtifactRetrievalPage(
                 <>
                   {versionPages.hasNext
                     ? (
-                      <UI.Button
+                      <Button
                         variant="secondary"
+                        size="sm"
+                        className="pointer-coarse:h-11"
                         data-paged-more="versions"
                         data-paged-retry={versionPages.moreError
                           ? "versions"
@@ -1233,7 +1254,7 @@ export function ArtifactRetrievalPage(
                         disabled={versionPages.loadingMore}
                       >
                         {translate("artifact.version.more")}
-                      </UI.Button>
+                      </Button>
                     )
                     : null}
                   {content}
@@ -1329,24 +1350,26 @@ export function ArtifactRetrievalPage(
     return (
       <>
         <ShellActiveNavigation id="work" />
-        <UI.ArtifactLayout
+        <ArtifactLayout
           title={translate("tasks.artifactPane.label")}
           variant="unavailable"
         >
-          <UI.Stack>
+          <div className="flex flex-col gap-4">
             <OfflineRead page />
-            <UI.Inline>
-              <UI.Button
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
                 variant="outline"
+                size="sm"
+                className="pointer-coarse:h-11"
                 onClick={() => {
                   void navigate({ to: "/tasks/$taskId", params: { taskId } });
                 }}
               >
                 {translate("artifact.view.openTask")}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
-        </UI.ArtifactLayout>
+              </Button>
+            </div>
+          </div>
+        </ArtifactLayout>
       </>
     );
   }
@@ -1398,12 +1421,25 @@ export function ArtifactRetrievalPage(
     );
   }
   return (
-    <UI.TaskDetail
+    <article
+      className="flex min-w-0 flex-col gap-4 p-4 font-sans text-foreground md:p-6"
+      aria-busy={detailState === "loading" || detailState === "reconnecting" ||
+        undefined}
+      aria-atomic={detailState === "error" || detailState === "forbidden"
+        ? "true"
+        : undefined}
+      aria-live={detailState === "error" || detailState === "forbidden"
+        ? "polite"
+        : undefined}
       data-artifact-retrieval-detail="true"
-      state={detailState}
-      title={title}
+      data-state={detailState}
     >
+      <header>
+        <h1 className="m-0 text-xl font-semibold tracking-tight break-words text-foreground">
+          {title}
+        </h1>
+      </header>
       {content}
-    </UI.TaskDetail>
+    </article>
   );
 }

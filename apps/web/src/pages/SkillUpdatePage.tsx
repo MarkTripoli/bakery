@@ -7,6 +7,24 @@ import {
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { NothingHereState } from "@/components/states";
+import {
+  DataText,
+  SkillCrumbs,
+  SkillNotice,
+  SkillPageFrame,
+  SkillPageHeader,
+  SkillPanel,
+} from "@/components/skills/skill-layout";
+import { ChevronRightIcon } from "lucide-react";
 import type {
   ApiFailure,
   SkillImportRun,
@@ -54,9 +72,9 @@ const OMITTED = {
 } as const;
 
 const TONES = {
-  added: "success",
-  changed: "information",
-  removed: "danger",
+  added: "secondary",
+  changed: "outline",
+  removed: "destructive",
 } as const;
 
 const REFUSALS = {
@@ -83,37 +101,38 @@ function FileChange(
     : after ?? before ?? "";
   return (
     <div data-file={file.path} role="listitem">
-      <UI.Disclosure
-        defaultOpen={first}
-        variant="row"
-        summary={
-          <>
-            <UI.DataText>{file.path}</UI.DataText>{" "}
-            <UI.Badge tone={TONES[file.change]}>
-              {translate(`library.skills.update.${file.change}`)}
-            </UI.Badge>{" "}
-            <UI.DataText>{sizes}</UI.DataText>
-          </>
-        }
-      >
-        {file.diff === null
-          ? (
-            <UI.Text variant="muted">
-              {translate(OMITTED[file.diffOmitted ?? "binary"])}
-            </UI.Text>
-          )
-          : (
-            <UI.CodeBlock
-              aria-label={translate("library.skills.update.diffOf", {
-                file: file.path,
-              })}
-              code={file.diff}
-              role="region"
-              state="overflowing"
-              language="diff"
-            />
-          )}
-      </UI.Disclosure>
+      <Collapsible defaultOpen={first} className="border-b py-2">
+        <CollapsibleTrigger className="group flex w-full min-w-0 flex-wrap items-center gap-2 rounded-md py-1 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11">
+          <ChevronRightIcon
+            aria-hidden="true"
+            className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90"
+          />
+          <DataText>{file.path}</DataText>
+          <Badge variant={TONES[file.change]}>
+            {translate(`library.skills.update.${file.change}`)}
+          </Badge>
+          <DataText className="text-muted-foreground">{sizes}</DataText>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="pt-2">
+          {file.diff === null
+            ? (
+              <p className="text-sm text-muted-foreground">
+                {translate(OMITTED[file.diffOmitted ?? "binary"])}
+              </p>
+            )
+            : (
+              <UI.CodeBlock
+                aria-label={translate("library.skills.update.diffOf", {
+                  file: file.path,
+                })}
+                code={file.diff}
+                role="region"
+                state="overflowing"
+                language="diff"
+              />
+            )}
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }
@@ -136,9 +155,11 @@ function Consequences(
   );
   const used = groups.agents.length + groups.workflows.length > 0;
   return (
-    <UI.Stack gap="standard">
-      <UI.PanelHead title={translate("library.skills.update.aside.title")} />
-      <UI.Text>
+    <div className="flex min-w-0 flex-col gap-4">
+      <h2 className="text-base font-medium">
+        {translate("library.skills.update.aside.title")}
+      </h2>
+      <p className="text-sm">
         {existing !== null
           ? translate("library.skills.update.aside.existing", {
             number: existing,
@@ -146,10 +167,10 @@ function Consequences(
           : next === null
           ? translate("library.skills.update.aside.unknownVersion")
           : translate("library.skills.update.aside.version", { number: next })}
-      </UI.Text>
+      </p>
       {used && skill.activeRevision !== null
         ? (
-          <UI.Text>
+          <p className="text-sm">
             {translate(
               skill.scope === "personal"
                 ? "library.skills.update.aside.keepPrivate"
@@ -160,10 +181,10 @@ function Consequences(
                 number: skill.activeRevision,
               },
             )}
-          </UI.Text>
+          </p>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -318,68 +339,78 @@ function Review(
     : null;
   const changes = fileChanges(check.changes);
   return (
-    <UI.Stack gap="standard" data-testid="skill-update-review">
-      <UI.Panel>
-        <UI.Stack gap="standard">
+    <div
+      className="flex min-w-0 flex-col gap-4"
+      data-testid="skill-update-review"
+    >
+      <SkillPanel>
+        <div className="flex min-w-0 flex-col gap-4">
           {failed === null ? null : (
-            <UI.InlineNotice role="alert" tone="error">
+            <SkillNotice role="alert" tone="error">
               {failed}
-            </UI.InlineNotice>
+            </SkillNotice>
           )}
-          <UI.PanelHead
-            title={check.changesTruncated
+          <h2 className="text-base font-medium">
+            {check.changesTruncated
               ? translate("library.skills.update.truncated", {
                 count: changes.length,
               })
               : translate("library.skills.update.files", {
                 count: changes.length,
               })}
-          />
-          <UI.Stack gap="compact" role="list">
+          </h2>
+          <div className="flex min-w-0 flex-col gap-2" role="list">
             {changes.map((file, index) => (
               <FileChange file={file} first={index === 0} key={file.path} />
             ))}
-          </UI.Stack>
+          </div>
           {skill.enabled ? null : (
-            <UI.InlineNotice tone="warning">
+            <SkillNotice tone="warning">
               {translate("library.skills.update.turnedOff")}
-            </UI.InlineNotice>
+            </SkillNotice>
           )}
           {taking
             ? (
-              <UI.Text role="status" variant="muted">
+              <p className="text-sm text-muted-foreground" role="status">
                 {translate("library.skills.update.taking")}
-              </UI.Text>
+              </p>
             )
             : null}
-        </UI.Stack>
-      </UI.Panel>
-      <UI.Panel>
+        </div>
+      </SkillPanel>
+      <SkillPanel>
         <Consequences
           existing={existing?.revision ?? null}
           next={next}
           skill={skill}
         />
-      </UI.Panel>
-      <UI.Inline variant="end">
-        <UI.Button disabled={taking} onClick={back} variant="secondary">
+      </SkillPanel>
+      <div className="flex flex-wrap items-center gap-4 justify-end">
+        <Button
+          className="pointer-coarse:h-11"
+          variant="outline"
+          size="sm"
+          disabled={taking}
+          onClick={back}
+        >
           {translate("library.skills.update.notNow")}
-        </UI.Button>
-        <UI.Button
-          disabled={!skill.enabled || versions.isPending}
-          loading={taking}
+        </Button>
+        <Button
+          className="pointer-coarse:h-11"
+          size="sm"
+          disabled={!skill.enabled || versions.isPending || taking}
+          aria-busy={taking || undefined}
           onClick={() => {
             if (taking) return;
             setUnchanged(false);
             if (existing === null) take.mutate();
             else switchTo.mutate(existing.id);
           }}
-          variant="primary"
         >
           {translate("library.skills.update.take")}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Stack>
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -406,52 +437,60 @@ function UpdateBody({ skill }: { readonly skill: SkillResponse }) {
     gcTime: 0,
   });
   const address = source.data?.locator ?? "";
+  const leave = () =>
+    void navigate({
+      to: "/library/skills/$skillId",
+      params: { skillId: skill.id },
+    });
   const back = (
-    <UI.Button
-      onClick={() =>
-        void navigate({
-          to: "/library/skills/$skillId",
-          params: { skillId: skill.id },
-        })}
-      variant="secondary"
+    <Button
+      className="pointer-coarse:h-11"
+      variant="outline"
+      size="sm"
+      onClick={leave}
     >
       {translate("library.skills.update.notNow")}
-    </UI.Button>
+    </Button>
   );
   const retry = (
-    <UI.Button onClick={() => void check.refetch()} variant="secondary">
+    <Button
+      className="pointer-coarse:h-11"
+      variant="outline"
+      size="sm"
+      onClick={() => void check.refetch()}
+    >
       {translate("library.skills.update.checkAgain")}
-    </UI.Button>
+    </Button>
   );
   const title = translate("library.skills.update.title", { name: skill.name });
   const frame = (children: ReactNode, subtitle?: string) => (
     <>
-      <UI.PageHeader
-        flush
+      <SkillPageHeader
         subtitle={subtitle}
         title={title}
-        variant="list"
       />
-      <UI.Stack gap="standard">{children}</UI.Stack>
+      <div className="flex min-w-0 flex-col gap-4">{children}</div>
     </>
   );
   if (skill.sourceId === null || skill.activeVersionId === null) {
     return frame(
-      <UI.EmptyState
-        action={back}
+      <NothingHereState
+        action={{
+          label: translate("library.skills.update.notNow"),
+          onClick: leave,
+        }}
         title={translate("library.skills.update.noSource")}
-        variant="filtered"
       />,
     );
   }
   if (check.isPending || source.isPending) {
     return frame(
       <LoadingArea page>
-        <UI.Text role="status" variant="muted">
+        <p className="text-sm text-muted-foreground" role="status">
           {translate("library.skills.update.reading")}
-        </UI.Text>
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
+        </p>
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-9 w-full" />
       </LoadingArea>,
     );
   }
@@ -477,30 +516,30 @@ function UpdateBody({ skill }: { readonly skill: SkillResponse }) {
   if (result.status === "unreachable") {
     return frame(
       <>
-        <UI.InlineNotice role="status" tone="warning">
+        <SkillNotice role="status" tone="warning">
           {problemSentence(
             result,
             address,
             source.data?.sourceType === "url",
           )} {translate("library.skills.update.stillWorks")}
-        </UI.InlineNotice>
-        <UI.Inline gap="compact">
+        </SkillNotice>
+        <div className="flex flex-wrap items-center gap-2">
           {back}
           {retry}
-        </UI.Inline>
+        </div>
       </>,
     );
   }
   if (result.status === "current" || result.latestRevision === null) {
     return frame(
       <>
-        <UI.Text role="status">
+        <p className="text-sm" role="status">
           {translate("library.skills.update.current", {
             revision: shortRevision(result.requestedRevision),
             time: when(result.lastCheckedAt),
           })}
-        </UI.Text>
-        <UI.Inline>{back}</UI.Inline>
+        </p>
+        <div className="flex flex-wrap items-center gap-4">{back}</div>
       </>,
     );
   }
@@ -527,8 +566,8 @@ export function SkillUpdatePage({ skillId }: { readonly skillId: string }) {
   const canChange = useCanChangeSkill(skill);
   const breadcrumbs = (
     <ShellSlot name="breadcrumbs">
-      <UI.Breadcrumbs
-        aria-label={translate("shell.navigation.breadcrumb")}
+      <SkillCrumbs
+        label={translate("shell.navigation.breadcrumb")}
         items={[
           { href: "/library?tab=skills", label: translate("library.title") },
           {
@@ -541,10 +580,8 @@ export function SkillUpdatePage({ skillId }: { readonly skillId: string }) {
     </ShellSlot>
   );
   const heading = (
-    <UI.PageHeader
-      flush
+    <SkillPageHeader
       title={translate("library.skills.update.crumb")}
-      variant="list"
     />
   );
   const body = read.isError
@@ -552,9 +589,14 @@ export function SkillUpdatePage({ skillId }: { readonly skillId: string }) {
       <LoadFailed
         error={read.error}
         action={
-          <UI.Button onClick={() => void read.refetch()} variant="secondary">
+          <Button
+            className="pointer-coarse:h-11"
+            variant="outline"
+            size="sm"
+            onClick={() => void read.refetch()}
+          >
             {translate("library.retry")}
-          </UI.Button>
+          </Button>
         }
         description={translate("library.error.description")}
         title={translate("library.skill.error")}
@@ -563,37 +605,32 @@ export function SkillUpdatePage({ skillId }: { readonly skillId: string }) {
     : skill === undefined || canChange === undefined
     ? (
       <LoadingArea page>
-        <UI.Skeleton shape="row" />
+        <Skeleton className="h-9 w-full" />
       </LoadingArea>
     )
     : !canChange
     ? (
-      <UI.EmptyState
-        action={
-          <UI.Button
-            onClick={() =>
-              void navigate({
-                to: "/library/skills/$skillId",
-                params: { skillId },
-              })}
-            variant="secondary"
-          >
-            {translate("library.skills.update.notNow")}
-          </UI.Button>
-        }
+      <NothingHereState
+        action={{
+          label: translate("library.skills.update.notNow"),
+          onClick: () =>
+            void navigate({
+              to: "/library/skills/$skillId",
+              params: { skillId },
+            }),
+        }}
         description={translate("library.skills.update.forbidden.description")}
         title={translate("library.skills.update.forbidden.title")}
-        variant="filtered"
       />
     )
     : <UpdateBody key={skill.id} skill={skill} />;
   return (
     <>
       {breadcrumbs}
-      <UI.SettingsContent data-testid="skill-update-page">
+      <SkillPageFrame data-testid="skill-update-page">
         {skill !== undefined && canChange === true ? null : heading}
         {body}
-      </UI.SettingsContent>
+      </SkillPageFrame>
     </>
   );
 }

@@ -826,8 +826,8 @@ test("loading shows the shape of what is coming: one banner block and two rows",
   await page.route(`**/v1/runs/${runId}/checks*`, () => {});
   await page.goto(`/tasks/${id}`);
   const loading = page.getByTestId("delivery-section").getByRole("status");
-  await expect(loading.locator(".ui-skeleton--surface")).toHaveCount(1);
-  await expect(loading.locator(".ui-skeleton--row")).toHaveCount(2);
+  await expect(loading.locator('[data-shape="surface"]')).toHaveCount(1);
+  await expect(loading.locator('[data-shape="row"]')).toHaveCount(2);
   await still(page, "delivery-loading");
 });
 

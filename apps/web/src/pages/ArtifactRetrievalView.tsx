@@ -1,8 +1,19 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import {
+  type ArtifactViewerContent,
+  CodeBlock,
+  VersionPicker,
+} from "@bakery/ui";
+import {
+  ArtifactLayout,
+  type ArtifactLayoutNotice,
+} from "@/components/artifact-layout";
+import { ArtifactTombstone } from "@/components/artifact-tombstone";
 import { ArtifactViewer } from "@/components/artifact-viewer";
+import { Badge } from "@/components/ui/badge";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { Button } from "@/components/ui/button";
+import { LoaderCircleIcon } from "lucide-react";
 import { useShellViewport } from "../app/responsive.ts";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 
@@ -42,14 +53,11 @@ export type ArtifactRetrievalViewProps = {
     readonly testId?: string;
   };
   readonly pinControl?: ReactNode;
-  /** Opens the shared draft for editing, where the person may edit. */
   readonly editControl?: ReactNode;
-  /** Isolated-preview handoff; absent where no preview can be offered. */
   readonly previewHandoff?: ReactNode;
-  readonly notices?: readonly UI.ArtifactLayoutNotice[];
+  readonly notices?: readonly ArtifactLayoutNotice[];
   readonly banner?: ReactNode;
   readonly evidence?: ArtifactEvidence;
-  /** Stays in view above the comments while the text scrolls (a draft's suggestions). */
   readonly aside?: ReactNode;
   readonly preview: ReactNode;
   readonly discussion: ReactNode;
@@ -61,13 +69,11 @@ export type ArtifactRetrievalViewProps = {
   readonly testId?: string;
 };
 
-/** Shared page composition; controllers supply revision-bound data and actions. */
 export function ArtifactRetrievalView(props: ArtifactRetrievalViewProps) {
   const isPhone = useShellViewport() === "phone";
   const [commentsOpen, setCommentsOpen] = useState(false);
   const discussionRef = useRef<HTMLDivElement>(null);
   const [focusDiscussion, setFocusDiscussion] = useState(false);
-  // The phone trigger is replaced by the discussion; move focus into it.
   useEffect(() => {
     if (focusDiscussion && commentsOpen) discussionRef.current?.focus();
   }, [focusDiscussion, commentsOpen]);
@@ -86,23 +92,23 @@ export function ArtifactRetrievalView(props: ArtifactRetrievalViewProps) {
   return (
     <>
       <ShellActiveNavigation id="work" />
-      <UI.ArtifactLayout
+      <ArtifactLayout
         data-testid={props.testId}
         data-artifact-retrieval-detail="true"
         title={props.title}
         eyebrow={
-          <UI.Inline>
-            <UI.Text variant="caption">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">
               {props.artifactLabel} · {props.kind.toUpperCase()}
-            </UI.Text>
+            </span>
             {props.revision === ""
               ? null
-              : <UI.Badge>{props.revision}</UI.Badge>}
-          </UI.Inline>
+              : <Badge variant="secondary">{props.revision}</Badge>}
+          </div>
         }
         description={props.description}
         versions={
-          <UI.VersionPicker
+          <VersionPicker
             name="versions"
             label={props.versionLabel}
             labelHidden
@@ -115,15 +121,25 @@ export function ArtifactRetrievalView(props: ArtifactRetrievalViewProps) {
           <>
             {props.download
               ? (
-                <UI.Button
+                <Button
                   variant="outline"
+                  size="sm"
+                  className="pointer-coarse:h-11"
                   aria-busy={props.download.busy || undefined}
                   data-testid={props.download.testId}
-                  state={props.download.busy ? "loading" : "default"}
+                  data-state={props.download.busy ? "loading" : "default"}
                   onClick={props.download.onClick}
                 >
+                  {props.download.busy
+                    ? (
+                      <LoaderCircleIcon
+                        aria-hidden="true"
+                        className="animate-spin"
+                      />
+                    )
+                    : null}
                   {props.download.label}
-                </UI.Button>
+                </Button>
               )
               : null}
             {props.editControl}
@@ -135,34 +151,42 @@ export function ArtifactRetrievalView(props: ArtifactRetrievalViewProps) {
         banner={props.banner}
         evidence={evidence === undefined ? undefined : (
           <>
-            <UI.Heading rank={2} level="subsection">
+            <h2 className="m-0 text-base font-medium text-foreground">
               {evidence.title}
-            </UI.Heading>
+            </h2>
             {evidence.context === ""
               ? null
-              : <UI.Text variant="caption">{evidence.context}</UI.Text>}
-            {identity === "" ? null : <UI.CodeBlock code={identity} />}
-            <UI.Inline>
+              : (
+                <p className="m-0 text-sm text-muted-foreground">
+                  {evidence.context}
+                </p>
+              )}
+            {identity === "" ? null : <CodeBlock code={identity} />}
+            <div className="flex flex-wrap items-center gap-2">
               {evidence.taskAction === undefined ? null : (
-                <UI.Button
+                <Button
                   variant="outline"
+                  size="sm"
+                  className="pointer-coarse:h-11"
                   onClick={evidence.taskAction.onClick}
                 >
                   {evidence.taskAction.label}
-                </UI.Button>
+                </Button>
               )}
-              <UI.Button
+              <Button
                 id="artifact-revision-details-toggle"
                 data-testid="artifact-retrieval-details-toggle"
                 variant="outline"
+                size="sm"
+                className="pointer-coarse:h-11"
                 aria-expanded={evidence.details.open}
                 aria-controls="artifact-revision-details"
                 onClick={() =>
                   evidence.details.onOpenChange(!evidence.details.open)}
               >
                 {evidence.details.label}
-              </UI.Button>
-            </UI.Inline>
+              </Button>
+            </div>
             <div
               id="artifact-revision-details"
               data-testid="artifact-retrieval-details"
@@ -182,21 +206,23 @@ export function ArtifactRetrievalView(props: ArtifactRetrievalViewProps) {
             </div>
           )
           : (
-            <UI.Inline>
-              <UI.Button
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
                 variant="outline"
+                size="sm"
+                className="pointer-coarse:h-11"
                 onClick={() => {
                   setFocusDiscussion(true);
                   setCommentsOpen(true);
                 }}
               >
                 {props.comments.openLabel}
-              </UI.Button>
-            </UI.Inline>
+              </Button>
+            </div>
           )}
       >
         {props.preview}
-      </UI.ArtifactLayout>
+      </ArtifactLayout>
     </>
   );
 }
@@ -204,17 +230,7 @@ export function ArtifactRetrievalView(props: ArtifactRetrievalViewProps) {
 type ArtifactUnavailablePreview = {
   readonly title: string;
   readonly description: string;
-  /**
-   * The one action this state earns, if it earns one. A fault in the file earns
-   * none: "Try again" on a damaged file promises a different answer to the same
-   * question (#437).
-   */
   readonly action?: { readonly label: string; readonly onClick: () => void };
-  /**
-   * A second action beside the first. A host that could not check a file earns
-   * both "Try again" and "Download" (#437, design's rule): one asks again, the
-   * other does not depend on the answer.
-   */
   readonly secondaryAction?: {
     readonly label: string;
     readonly onClick: () => void;
@@ -225,12 +241,11 @@ export type ArtifactPreviewViewProps =
   & {
     readonly label: string;
     readonly footer?: ReactNode;
-    /** `full` for a file opened full size; a panel's size otherwise. */
     readonly size?: "panel" | "full";
     readonly frame?: "card" | "bare";
   }
   & (
-    | { readonly state: "content"; readonly content: UI.ArtifactViewerContent }
+    | { readonly state: "content"; readonly content: ArtifactViewerContent }
     | {
       readonly state: "unavailable";
       readonly unavailable: ArtifactUnavailablePreview;
@@ -238,13 +253,13 @@ export type ArtifactPreviewViewProps =
   );
 
 export function ArtifactPreviewView(props: ArtifactPreviewViewProps) {
-  const content: UI.ArtifactViewerContent = props.state === "content"
+  const content: ArtifactViewerContent = props.state === "content"
     ? props.content
     : {
       kind: "unsupported",
       message: props.unavailable.expired
         ? (
-          <UI.ArtifactTombstone
+          <ArtifactTombstone
             title={props.unavailable.title}
             description={props.unavailable.description}
             state="expired"
@@ -310,7 +325,6 @@ export function ArtifactUnavailableView(
     readonly busy?: boolean;
     readonly title: string;
     readonly description: string;
-    /** A forbidden read never mounts the artifact viewer, only a denial. */
     readonly preview:
       | ArtifactPreviewViewProps
       | {
@@ -325,20 +339,18 @@ export function ArtifactUnavailableView(
   return (
     <>
       <ShellActiveNavigation id="work" />
-      <UI.ArtifactLayout
+      <ArtifactLayout
         data-testid={testId}
-        title={title}
-        description={description}
+        title={preview.state === "denied" ? undefined : title}
+        description={preview.state === "denied" ? undefined : description}
         variant="unavailable"
-        unavailableLabel={preview.state === "denied"
-          ? preview.label
-          : undefined}
       >
         {preview.state === "denied"
           ? (
             <LoadFailedState
               title={preview.denied.title}
               description={preview.denied.description}
+              headingLevel={1}
               size="panel"
               action={preview.denied.action === undefined
                 ? undefined
@@ -351,13 +363,19 @@ export function ArtifactUnavailableView(
           )
           : busy
           ? (
-            <UI.Stack aria-busy="true" role="status">
+            <div aria-busy="true" role="status" className="flex flex-col gap-4">
               <ArtifactPreviewView {...preview} />
-            </UI.Stack>
+            </div>
           )
           : <ArtifactPreviewView {...preview} />}
-        {status ? <UI.Text role="status">{status}</UI.Text> : null}
-      </UI.ArtifactLayout>
+        {status
+          ? (
+            <p role="status" className="m-0 text-sm text-muted-foreground">
+              {status}
+            </p>
+          )
+          : null}
+      </ArtifactLayout>
     </>
   );
 }

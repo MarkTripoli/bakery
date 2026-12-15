@@ -1,5 +1,11 @@
 import { useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Input } from "@/components/ui/input";
+import {
+  DeliveryActionButton,
+  DeliveryDialog,
+  DeliveryField,
+  DeliveryNotice,
+} from "@/components/delivery-controls";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { MoreTriesPhase } from "./use-more-tries.ts";
@@ -48,81 +54,72 @@ export function MoreTriesDialog(
     if (outcome === "idle") onClose();
   };
   return (
-    <UI.Dialog
-      dismissLabel={t("core.actions.close")}
-      onOpenChange={(next) => !next && !working && onClose()}
-      open={open}
-      state={working
-        ? "submitting"
-        : notice === undefined && phase !== "tooMany"
-        ? "open"
-        : "error"}
-      title={t("tasks.delivery.moreTries.title")}
-      variant="form"
-    >
-      <UI.Stack>
-        <UI.Text>{t("tasks.delivery.moreTries.body", { count })}</UI.Text>
-        <UI.Field
-          error={missing
-            ? t("tasks.delivery.moreTries.invalid", { max })
-            : phase === "tooMany"
-            ? t("tasks.delivery.moreTries.tooMany", { max })
-            : undefined}
-          hint={t("tasks.delivery.moreTries.hint", { max })}
-          htmlFor={fieldId}
-          label={t("tasks.delivery.moreTries.label")}
-          state={missing || phase === "tooMany" ? "invalid" : "default"}
-          width="short"
-        >
-          <UI.TextInput
-            autoComplete="off"
-            id={fieldId}
-            inputMode="numeric"
-            invalid={missing}
-            max={max}
-            min={1}
-            name="tries"
-            onChange={(value) => {
-              setText(value);
-              setMissing(false);
-            }}
-            readOnly={working}
-            step={1}
-            type="number"
-            value={text}
-          />
-        </UI.Field>
-        {notice === undefined ? null : (
-          <UI.InlineNotice
-            data-testid="delivery-more-tries-notice"
-            role="alert"
-            tone="error"
-          >
-            {t(notice)}
-          </UI.InlineNotice>
-        )}
-        <UI.Inline>
-          <UI.Button
+    <DeliveryDialog
+      footer={
+        <>
+          <DeliveryActionButton
             disabled={working}
             onClick={onClose}
-            variant="secondary"
+            variant="outline"
           >
             {phase === "notStopped"
               ? t("tasks.delivery.moreTries.close")
               : t("core.actions.cancel")}
-          </UI.Button>
+          </DeliveryActionButton>
           {phase === "notStopped" ? null : (
-            <UI.Button
+            <DeliveryActionButton
               disabled={offline || working}
               loading={working}
               onClick={() => void give()}
-              variant="primary"
             >
               {t("tasks.delivery.moreTries.confirm")}
-            </UI.Button>
+            </DeliveryActionButton>
           )}
-        </UI.Inline>
-      </UI.Stack>
-    </UI.Dialog>
+        </>
+      }
+      onOpenChange={(next) => !next && !working && onClose()}
+      open={open}
+      title={t("tasks.delivery.moreTries.title")}
+    >
+      <p className="text-sm">{t("tasks.delivery.moreTries.body", { count })}</p>
+      <DeliveryField
+        error={missing
+          ? t("tasks.delivery.moreTries.invalid", { max })
+          : phase === "tooMany"
+          ? t("tasks.delivery.moreTries.tooMany", { max })
+          : undefined}
+        hint={t("tasks.delivery.moreTries.hint", { max })}
+        htmlFor={fieldId}
+        label={t("tasks.delivery.moreTries.label")}
+      >
+        <Input
+          aria-invalid={missing || phase === "tooMany" || undefined}
+          autoComplete="off"
+          className="w-32"
+          id={fieldId}
+          inputMode="numeric"
+          max={max}
+          min={1}
+          name="tries"
+          onChange={(event) => {
+            setText(event.currentTarget.value);
+            setMissing(false);
+          }}
+          readOnly={working}
+          step={1}
+          type="number"
+          value={text}
+        />
+      </DeliveryField>
+      {notice === undefined ? null : (
+        <DeliveryNotice
+          data-testid="delivery-more-tries-notice"
+          role="alert"
+          tone="error"
+        >
+          {t(notice)}
+        </DeliveryNotice>
+      )}
+    </DeliveryDialog>
   );
 }

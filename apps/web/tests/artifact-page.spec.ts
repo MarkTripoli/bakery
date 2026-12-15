@@ -359,6 +359,12 @@ test("forbidden artifact hides preview and comments", async ({ page }) => {
   );
   await page.goto(PATH);
   await expect(page.getByTestId("artifact-retrieval-forbidden")).toBeVisible();
+  await expect(page.getByText("Artifact access denied", { exact: true }))
+    .toHaveCount(1);
+  await expect(
+    page.getByRole("heading", { name: "Artifact access denied", level: 1 }),
+  ).toHaveCount(1);
+  await expect(page.locator("main h1")).toHaveCount(1);
   await still(page, "artifact-no-access");
   await expect(page.locator('[data-ui-component="artifactViewer"]'))
     .toHaveCount(0);

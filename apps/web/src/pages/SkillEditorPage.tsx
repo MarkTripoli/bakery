@@ -7,6 +7,31 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { EditorView } from "@codemirror/view";
 import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { NothingHereState } from "@/components/states";
+import {
+  ConfirmDialog,
+  DataText,
+  fieldDescription,
+  FormField,
+  SkillCrumbs,
+  SkillNotice,
+  SkillPageFrame,
+  SkillPageHeader,
+  SkillPanel,
+} from "@/components/skills/skill-layout";
+import { EllipsisIcon } from "lucide-react";
 import type { SkillResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -101,12 +126,12 @@ function FailureLine(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.InlineNotice tone="error" role="alert">
+    <SkillNotice tone="error" role="alert">
       {translate(
         `library.skills.editor.failure.${failure}` as never,
         { number: revision } as never,
       )}
-    </UI.InlineNotice>
+    </SkillNotice>
   );
 }
 
@@ -125,11 +150,11 @@ function PinnedWorkflows(
   const used = (grants.data?.pages[0]?.items.length ?? 0) > 0;
   return used
     ? (
-      <UI.Text>
+      <p className="text-sm">
         {translate("library.skills.editor.publish.pinned", {
           number: next,
         })}
-      </UI.Text>
+      </p>
     )
     : null;
 }
@@ -486,13 +511,14 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     : null;
 
   const publishButton = (
-    <UI.Button
-      variant="primary"
+    <Button
+      className="pointer-coarse:h-11"
+      size="sm"
       disabled={working}
       onClick={publish}
     >
       {translate("library.skills.editor.publish")}
-    </UI.Button>
+    </Button>
   );
   const draftBar = (
     <UI.DraftBar
@@ -503,202 +529,251 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           number: draft.baseRevision,
         })}
       secondaryAction={
-        <UI.Button
-          variant="secondary"
+        <Button
+          className="pointer-coarse:h-11"
+          variant="outline"
+          size="sm"
           disabled={working}
           onClick={() => open("discard")}
         >
           {translate("library.skills.editor.discard")}
-        </UI.Button>
+        </Button>
       }
       primaryAction={publishButton}
     />
   );
 
   const fileRow = (file: DraftFile) => (
-    <UI.ListRow
-      badge={problemFiles.has(file.path)
-        ? (
-          <UI.Badge tone="danger">
-            {translate("library.skills.editor.files.problemMark")}
-          </UI.Badge>
-        )
-        : undefined}
-      controlLabel={translate("library.skills.editor.files.openLabel", {
-        file: file.path,
-      })}
+    <div
+      className="min-w-0 flex-1"
       data-selected={state.selectedId === file.id ? "true" : undefined}
-      detail={fileSize(file.sizeBytes, locale)}
-      onSelect={() => chooseFile(file)}
-      title={splitName(file.path).head}
-      titleEnd={splitName(file.path).end}
-    />
+    >
+      <button
+        type="button"
+        aria-label={translate("library.skills.editor.files.openLabel", {
+          file: file.path,
+        })}
+        aria-pressed={state.selectedId === file.id}
+        className="flex w-full min-w-0 flex-col gap-0.5 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-muted pointer-coarse:min-h-11"
+        onClick={() => chooseFile(file)}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="flex min-w-0 font-medium" title={file.path}>
+            <span className="truncate">{splitName(file.path).head}</span>
+            <span className="shrink-0">{splitName(file.path).end}</span>
+          </span>
+          {problemFiles.has(file.path)
+            ? (
+              <Badge variant="destructive">
+                {translate("library.skills.editor.files.problemMark")}
+              </Badge>
+            )
+            : null}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {fileSize(file.sizeBytes, locale)}
+        </span>
+      </button>
+    </div>
   );
   const fileItem = (file: DraftFile) => {
     const actionsFor = translate("library.skills.editor.file.actions", {
       file: file.path,
     });
     return (
-      <UI.Inline
+      <div
+        className="flex flex-wrap items-center gap-2"
         data-controls="file-row"
         data-file={file.id}
-        gap="compact"
         key={file.id}
         role="listitem"
       >
         {fileRow(file)}
-        <UI.Popover
-          align="end"
-          label={actionsFor}
+        <Popover
           onOpenChange={(next) => setMenuFor(next ? file.id : null)}
           open={menuFor === file.id}
-          trigger={translate("library.skill.actions.more")}
-          triggerAppearance="toolbar"
-          triggerLabel={actionsFor}
-          variant="interactive"
         >
-          <UI.Menu
+          <PopoverTrigger asChild>
+            <Button
+              aria-label={actionsFor}
+              className="pointer-coarse:size-11"
+              size="icon-sm"
+              variant="ghost"
+            >
+              <EllipsisIcon aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
             aria-label={actionsFor}
-            items={[
-              {
-                id: "rename",
-                label: translate("library.skills.editor.file.rename"),
-              },
-              {
-                id: "remove",
-                label: translate("library.skills.editor.file.remove"),
-              },
-            ]}
-            onSelect={(id) => {
-              setMenuFor(null);
-              if (id === "remove") remove(file);
-              else {
+            className="flex w-auto min-w-40 flex-col gap-0.5 p-1"
+          >
+            <Button
+              className="justify-start pointer-coarse:h-11"
+              onClick={() => {
+                setMenuFor(null);
                 setRenaming(file);
                 open("rename");
-              }
-            }}
-          />
-        </UI.Popover>
-      </UI.Inline>
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              {translate("library.skills.editor.file.rename")}
+            </Button>
+            <Button
+              className="justify-start pointer-coarse:h-11"
+              onClick={() => {
+                setMenuFor(null);
+                remove(file);
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              {translate("library.skills.editor.file.remove")}
+            </Button>
+          </PopoverContent>
+        </Popover>
+      </div>
     );
   };
   const fileList = (
-    <UI.Stack gap="standard" data-testid="skill-editor-files">
-      <UI.Heading level="subsection" rank={2}>
+    <div
+      className="flex min-w-0 flex-col gap-4"
+      data-testid="skill-editor-files"
+    >
+      <h2 className="text-sm font-semibold">
         {translate("library.skills.editor.files.title")}
-      </UI.Heading>
-      {entry === null && others.length === 0 ? null : (
-        <UI.Stack gap="compact">
-          {entry === null ? null : (
-            <UI.Stack gap="none">
-              <UI.Text variant="strong">
-                {translate("library.skills.editor.files.instructions")}
-              </UI.Text>
-              <UI.Stack
-                aria-label={translate(
-                  "library.skills.editor.files.instructions",
-                )}
-                gap="none"
-                role="list"
-              >
-                {fileItem(entry)}
-              </UI.Stack>
-            </UI.Stack>
-          )}
-          {others.length === 0 ? null : (
-            <UI.Stack gap="none">
-              <UI.Text variant="strong">
-                {translate("library.skills.editor.files.others")}
-              </UI.Text>
-              <UI.Stack
-                aria-label={translate("library.skills.editor.files.others")}
-                gap="none"
-                role="list"
-              >
-                {others.map(fileItem)}
-              </UI.Stack>
-            </UI.Stack>
-          )}
-        </UI.Stack>
-      )}
+      </h2>
+      {entry === null && others.length === 0
+        ? null
+        : (
+          <div className="flex min-w-0 flex-col gap-2">
+            {entry === null
+              ? null
+              : (
+                <div className="flex min-w-0 flex-col gap-0">
+                  <p className="text-sm font-medium">
+                    {translate("library.skills.editor.files.instructions")}
+                  </p>
+                  <div
+                    className="flex min-w-0 flex-col gap-0"
+                    aria-label={translate(
+                      "library.skills.editor.files.instructions",
+                    )}
+                    role="list"
+                  >
+                    {fileItem(entry)}
+                  </div>
+                </div>
+              )}
+            {others.length === 0
+              ? null
+              : (
+                <div className="flex min-w-0 flex-col gap-0">
+                  <p className="text-sm font-medium">
+                    {translate("library.skills.editor.files.others")}
+                  </p>
+                  <div
+                    className="flex min-w-0 flex-col gap-0"
+                    aria-label={translate("library.skills.editor.files.others")}
+                    role="list"
+                  >
+                    {others.map(fileItem)}
+                  </div>
+                </div>
+              )}
+          </div>
+        )}
       {entryNote
         ? (
-          <UI.InlineNotice tone="warning">
+          <SkillNotice tone="warning">
             {translate("library.skills.editor.file.entryRemove")}
-          </UI.InlineNotice>
+          </SkillNotice>
         )
         : null}
       {skipped.length === 0 ? null : (
-        <UI.InlineNotice tone="warning">
-          <UI.Stack gap="compact">
+        <SkillNotice tone="warning">
+          <div className="flex min-w-0 flex-col gap-2">
             {skippedLines(skipped, translate).map((line) => (
-              <UI.Text key={line}>{line}</UI.Text>
+              <p className="text-sm" key={line}>{line}</p>
             ))}
-          </UI.Stack>
-        </UI.InlineNotice>
+          </div>
+        </SkillNotice>
       )}
-      <UI.Button
-        variant="secondary"
+      <Button
+        className="pointer-coarse:h-11"
+        variant="outline"
+        size="sm"
         disabled={working}
         onClick={() => open("add")}
       >
         {translate("library.skills.editor.files.add")}
-      </UI.Button>
-      <UI.Text variant="caption" data-testid="skill-editor-size">
+      </Button>
+      <p
+        className="text-xs text-muted-foreground"
+        data-testid="skill-editor-size"
+      >
         {translate(
           sizeWords(draft, locale).key,
           sizeWords(draft, locale).values,
         )}
-      </UI.Text>
-    </UI.Stack>
+      </p>
+    </div>
   );
   const settings = (
-    <UI.Stack gap="standard" data-testid="skill-editor-settings">
-      {draft.files.length === 0 ? null : (
-        <UI.Stack gap="tight">
-          <UI.Combobox
-            label={translate("library.skills.editor.settings.entry")}
-            name="skill-entry-path"
-            value={draft.entryPath}
-            disabled={working}
-            options={draft.files.map((file) => ({
-              label: file.path,
-              value: file.path,
-            }))}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (value !== draft.entryPath) {
-                void run(() => state.changeSettings({ entryPath: value }));
-              }
-            }}
-          />
-          <UI.Text variant="caption">
-            {translate("library.skills.editor.settings.entryHelp")}
-          </UI.Text>
-        </UI.Stack>
-      )}
-      <UI.Field
+    <div
+      className="flex min-w-0 flex-col gap-4"
+      data-testid="skill-editor-settings"
+    >
+      {draft.files.length === 0
+        ? null
+        : (
+          <div className="flex min-w-0 flex-col gap-1">
+            <UI.Combobox
+              label={translate("library.skills.editor.settings.entry")}
+              name="skill-entry-path"
+              value={draft.entryPath}
+              disabled={working}
+              options={draft.files.map((file) => ({
+                label: file.path,
+                value: file.path,
+              }))}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value !== draft.entryPath) {
+                  void run(() => state.changeSettings({ entryPath: value }));
+                }
+              }}
+            />
+            <p className="text-xs text-muted-foreground">
+              {translate("library.skills.editor.settings.entryHelp")}
+            </p>
+          </div>
+        )}
+      <FormField
         label={translate("library.skills.editor.settings.license")}
         htmlFor="skill-license"
         hint={translate("library.skills.editor.settings.licenseHelp")}
       >
-        <UI.TextInput
+        <Input
+          aria-describedby="skill-license-hint"
+          className="pointer-coarse:h-11"
           id="skill-license"
           name="license"
           type="text"
           autoComplete="off"
           value={license ?? draft.license ?? ""}
-          onChange={(value) => {
+          onChange={(event) => {
             state.clearWriteFailure();
-            setLicense(value.slice(0, 200));
+            setLicense(event.target.value.slice(0, 200));
           }}
           onBlur={() => {
             if (license === null || license === savedLicense.current) return;
             void saveLicense(license);
           }}
         />
-      </UI.Field>
-    </UI.Stack>
+      </FormField>
+    </div>
   );
 
   const saidText = (said: Said) =>
@@ -837,13 +912,19 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     ? null
     : fields.state === "unreadable"
     ? (
-      <UI.Text variant="caption" data-testid="skill-editor-fields">
+      <p
+        className="text-xs text-muted-foreground"
+        data-testid="skill-editor-fields"
+      >
         {translate("library.skills.editor.fields.unreadable")}
-      </UI.Text>
+      </p>
     )
     : (
-      <UI.Stack gap="standard" data-testid="skill-editor-fields">
-        <UI.Field
+      <div
+        className="flex min-w-0 flex-col gap-4"
+        data-testid="skill-editor-fields"
+      >
+        <FormField
           label={translate("library.skills.editor.fields.name.label")}
           htmlFor="skill-md-name"
           hint={translate("library.skills.editor.fields.name.hint")}
@@ -856,23 +937,30 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
             over: fields.name.length > SKILL_NAME_MAX_LENGTH,
           }}
         >
-          <UI.TextInput
+          <Input
+            aria-describedby={fieldDescription(
+              "skill-md-name",
+              fieldError("name"),
+              true,
+            )}
+            aria-invalid={fieldError("name") !== undefined || undefined}
+            className="pointer-coarse:h-11"
             id="skill-md-name"
             name="skill-md-name"
             type="text"
             autoComplete="off"
-            invalid={fieldError("name") !== undefined}
             value={fields.name}
-            onChange={(value) =>
-              changeEntry(writeSkillMdField(entryText, "name", value))}
+            onChange={(event) =>
+              changeEntry(
+                writeSkillMdField(entryText, "name", event.target.value),
+              )}
           />
-        </UI.Field>
-        <UI.Field
+        </FormField>
+        <FormField
           label={translate("library.skills.editor.fields.description.label")}
           htmlFor="skill-md-description"
           hint={translate("library.skills.editor.fields.description.hint")}
           error={fieldError("description")}
-          variant="textarea"
           counter={{
             text: translate(
               "library.skills.editor.fields.description.counter",
@@ -884,7 +972,14 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
             over: fields.description.length > SKILL_DESCRIPTION_MAX_LENGTH,
           }}
         >
-          <textarea
+          <Textarea
+            aria-describedby={fieldDescription(
+              "skill-md-description",
+              fieldError("description"),
+              true,
+            )}
+            aria-invalid={fieldError("description") !== undefined ||
+              undefined}
             id="skill-md-description"
             rows={3}
             value={fields.description}
@@ -897,97 +992,111 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
                 ),
               )}
           />
-        </UI.Field>
-      </UI.Stack>
+        </FormField>
+      </div>
     );
   const editorPane = selected === null
     ? draft.files.length === 0
       ? (
-        <UI.EmptyState
+        <NothingHereState
           title={translate("library.skills.editor.empty.title")}
           description={translate("library.skills.editor.empty.description")}
-          action={
-            <UI.Button
-              variant="primary"
-              disabled={working}
-              onClick={() => void run(() => addEntry(SKILL_ENTRY_FILE))}
-            >
-              {translate("library.skills.editor.empty.action")}
-            </UI.Button>
-          }
-          variant="firstUse"
+          action={{
+            label: translate("library.skills.editor.empty.action"),
+            onClick: () => void run(() => addEntry(SKILL_ENTRY_FILE)),
+            busy: working,
+          }}
         />
       )
       : null
     : (
-      <UI.Stack gap="standard" data-testid="skill-editor-file">
+      <div
+        className="flex min-w-0 flex-col gap-4"
+        data-testid="skill-editor-file"
+      >
         {phone
           ? (
-            <UI.Button variant="quiet" onClick={() => setView("files")}>
+            <Button
+              className="pointer-coarse:h-11"
+              variant="ghost"
+              size="sm"
+              onClick={() => setView("files")}
+            >
               {translate("library.skills.editor.backToFiles")}
-            </UI.Button>
+            </Button>
           )
           : null}
-        <UI.DataText>{selected.path}</UI.DataText>
+        <DataText>{selected.path}</DataText>
         {frontFields}
         {state.text && isScript(selected.path)
           ? (
-            <UI.Checkbox
-              checked={selected.isExecutable}
-              disabled={working}
-              onChange={(event) =>
-                void run(() =>
-                  state.setRunnable(selected, event.currentTarget.checked)
-                )}
-            >
-              {translate("library.skills.editor.file.runnable")}
-            </UI.Checkbox>
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="skill-file-runnable"
+                checked={selected.isExecutable}
+                disabled={working}
+                onCheckedChange={(checked) =>
+                  void run(() => state.setRunnable(selected, checked === true))}
+              />
+              <Label htmlFor="skill-file-runnable">
+                {translate("library.skills.editor.file.runnable")}
+              </Label>
+            </div>
           )
           : null}
         {!state.text
           ? (
-            <UI.InlineNotice
+            <SkillNotice
               tone="information"
               action={
-                <UI.Inline gap="compact">
-                  <UI.Button
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    className="pointer-coarse:h-11"
+                    variant="outline"
+                    size="sm"
                     data-replace-file=""
-                    variant="secondary"
                     disabled={working}
                     onClick={() => replace(selected)}
                   >
                     {translate("library.skills.editor.file.replace")}
-                  </UI.Button>
-                  <UI.Button
-                    variant="secondary"
+                  </Button>
+                  <Button
+                    className="pointer-coarse:h-11"
+                    variant="outline"
+                    size="sm"
                     disabled={working}
                     onClick={() => remove(selected)}
                   >
                     {translate("library.skills.editor.file.remove")}
-                  </UI.Button>
-                </UI.Inline>
+                  </Button>
+                </div>
               }
             >
               {translate("library.skills.editor.file.notText")}
-            </UI.InlineNotice>
+            </SkillNotice>
           )
           : state.bodyFailed
           ? (
-            <UI.InlineNotice
+            <SkillNotice
               tone="error"
               action={
-                <UI.Button variant="secondary" onClick={state.retryBody}>
+                <Button
+                  className="pointer-coarse:h-11"
+                  variant="outline"
+                  size="sm"
+                  onClick={state.retryBody}
+                >
                   {translate("core.actions.retry")}
-                </UI.Button>
+                </Button>
               }
             >
               {translate("library.skills.editor.file.loadFailed")}
-            </UI.InlineNotice>
+            </SkillNotice>
           )
           : state.body === null
           ? (
             <LoadingArea>
-              <UI.Skeleton shape="row" />
+              <Skeleton className="h-9 w-full" />
             </LoadingArea>
           )
           : language === "markdown"
@@ -1003,21 +1112,29 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
             </SkillWritePreview>
           )
           : textEditor}
-        {saveLine === null
-          ? null
-          : (
-            <UI.Inline gap="compact" data-testid="skill-editor-save">
-              <UI.Text variant="caption" role="status">{saveLine}</UI.Text>
-              {state.save.kind === "failed"
-                ? (
-                  <UI.Button variant="quiet" onClick={state.retrySave}>
-                    {translate("core.actions.retry")}
-                  </UI.Button>
-                )
-                : null}
-            </UI.Inline>
-          )}
-      </UI.Stack>
+        {saveLine === null ? null : (
+          <div
+            className="flex flex-wrap items-center gap-2"
+            data-testid="skill-editor-save"
+          >
+            <p className="text-xs text-muted-foreground" role="status">
+              {saveLine}
+            </p>
+            {state.save.kind === "failed"
+              ? (
+                <Button
+                  className="pointer-coarse:h-11"
+                  variant="ghost"
+                  size="sm"
+                  onClick={state.retrySave}
+                >
+                  {translate("core.actions.retry")}
+                </Button>
+              )
+              : null}
+          </div>
+        )}
+      </div>
     );
 
   const rowsOf = (severity: DraftProblem["severity"]) =>
@@ -1048,36 +1165,39 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       {status.next === null ? null : (
         <>
           {" "}
-          <UI.Button
-            variant="text"
+          <Button
+            className="pointer-coarse:h-11"
+            variant="link"
+            size="sm"
             onClick={() => openProblem(status.next!.problem)}
           >
             {saidText(status.next.words)}
-          </UI.Button>
+          </Button>
         </>
       )}
     </>
   );
-  const problemsPanel = entry === null && problems.length === 0
-    ? null
-    : (
-      <UI.Stack gap="compact" data-testid="skill-editor-problems">
-        <UI.ProblemList
-          status={statusLine}
-          statusRef={problemsStatus}
-          tone={status.tone}
-          groups={groups}
-          toggle={problems.length === 0 ? undefined : {
-            open: listOpen,
-            showLabel: translate("library.skills.editor.problems.show", {
-              total: problems.length,
-            }),
-            hideLabel: translate("library.skills.editor.problems.hide"),
-            onOpenChange: setListOpen,
-          }}
-        />
-      </UI.Stack>
-    );
+  const problemsPanel = entry === null && problems.length === 0 ? null : (
+    <div
+      className="flex min-w-0 flex-col gap-2"
+      data-testid="skill-editor-problems"
+    >
+      <UI.ProblemList
+        status={statusLine}
+        statusRef={problemsStatus}
+        tone={status.tone}
+        groups={groups}
+        toggle={problems.length === 0 ? undefined : {
+          open: listOpen,
+          showLabel: translate("library.skills.editor.problems.show", {
+            total: problems.length,
+          }),
+          hideLabel: translate("library.skills.editor.problems.hide"),
+          onOpenChange: setListOpen,
+        }}
+      />
+    </div>
+  );
 
   const conflictFile = state.save.kind === "conflict"
     ? draft.files.find((file) =>
@@ -1089,22 +1209,24 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const notices = (
     <>
       {conflictFile === null ? null : (
-        <UI.InlineNotice
+        <SkillNotice
           tone="warning"
           data-testid="skill-editor-conflict"
           action={
-            <UI.Button
-              variant="secondary"
+            <Button
+              className="pointer-coarse:h-11"
+              variant="outline"
+              size="sm"
               onClick={loadLatest}
             >
               {translate("library.skills.editor.conflict.load")}
-            </UI.Button>
+            </Button>
           }
         >
           {translate("library.skills.editor.conflict.text", {
             file: conflictFile,
           })}
-        </UI.InlineNotice>
+        </SkillNotice>
       )}
       {state.writeFailure === null ? null : (
         <FailureLine
@@ -1120,20 +1242,18 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
 
   const header = (
     <>
-      <UI.PageHeader
-        variant="list"
-        flush
+      <SkillPageHeader
         title={skill.name}
         subtitle={
-          <UI.Stack gap="compact">
-            <UI.Text variant="muted">
+          <div className="flex min-w-0 flex-col gap-2">
+            <p className="text-sm text-muted-foreground">
               {translate(
                 skill.scope === "personal"
                   ? "library.skills.editor.untilPublishPrivate"
                   : "library.skills.editor.untilPublish",
               )}
-            </UI.Text>
-          </UI.Stack>
+            </p>
+          </div>
         }
       />
     </>
@@ -1141,30 +1261,30 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
 
   const body = phone
     ? (
-      <UI.Stack gap="spacious">
+      <div className="flex min-w-0 flex-col gap-6">
         {notices}
         {view === "file" && selected !== null ? editorPane : (
           <>
             {problemsPanel}
             {draft.files.length === 0 ? editorPane : null}
-            <UI.Panel>
+            <SkillPanel>
               {fileList}
               {settings}
-            </UI.Panel>
+            </SkillPanel>
           </>
         )}
-      </UI.Stack>
+      </div>
     )
     : (
-      <UI.Stack gap="standard">
+      <div className="flex min-w-0 flex-col gap-4">
         {notices}
         {problemsPanel}
-        {editorPane === null ? null : <UI.Panel>{editorPane}</UI.Panel>}
-        <UI.Panel>
+        {editorPane === null ? null : <SkillPanel>{editorPane}</SkillPanel>}
+        <SkillPanel>
           {fileList}
           {settings}
-        </UI.Panel>
-      </UI.Stack>
+        </SkillPanel>
+      </div>
     );
 
   return (
@@ -1187,8 +1307,10 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           tone="information"
           onDismiss={() => setRemoved(null)}
           action={
-            <UI.Button
-              variant="quiet"
+            <Button
+              className="pointer-coarse:h-11"
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 const back = removed;
                 setRemoved(null);
@@ -1199,7 +1321,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
               }}
             >
               {translate("library.skills.editor.file.undo")}
-            </UI.Button>
+            </Button>
           }
         >
           {translate("library.skills.editor.file.removed", {
@@ -1248,29 +1370,36 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           />
         )
         : null}
-      <UI.AlertDialog
+      <ConfirmDialog
         open={dialog === "publish"}
         onOpenChange={(next) => !next && !working && close()}
         title={translate("library.skills.editor.publish.title", {
           number: nextRevision,
         })}
         cancelAction={
-          <UI.Button variant="outline" onClick={close} disabled={working}>
+          <Button
+            className="pointer-coarse:h-11"
+            variant="outline"
+            size="sm"
+            onClick={close}
+            disabled={working}
+          >
             {translate("core.actions.cancel")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
-            variant="primary"
+          <Button
+            className="pointer-coarse:h-11"
+            size="sm"
             onClick={confirmPublish}
             disabled={working}
           >
             {translate("library.skills.editor.publish.confirm")}
-          </UI.Button>
+          </Button>
         }
       >
-        <UI.Stack gap="compact">
-          <UI.Text>
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="text-sm">
             {translate(
               skill.activeRevision === null
                 ? "library.skills.editor.publish.first"
@@ -1279,30 +1408,37 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
                 : "library.skills.editor.publish.body",
               { number: nextRevision },
             )}
-          </UI.Text>
+          </p>
           {dialog === "publish" && skill.scope === "personal"
             ? <PinnedWorkflows skill={skill} next={nextRevision} />
             : null}
-        </UI.Stack>
-      </UI.AlertDialog>
-      <UI.AlertDialog
+        </div>
+      </ConfirmDialog>
+      <ConfirmDialog
         open={dialog === "discard"}
         onOpenChange={(next) => !next && !working && close()}
         title={translate("library.skills.editor.discard.title")}
-        variant="destructive"
         cancelAction={
-          <UI.Button variant="outline" onClick={close} disabled={working}>
+          <Button
+            className="pointer-coarse:h-11"
+            variant="outline"
+            size="sm"
+            onClick={close}
+            disabled={working}
+          >
             {translate("core.actions.cancel")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <Button
+            className="pointer-coarse:h-11"
             variant="destructive"
+            size="sm"
             onClick={confirmDiscard}
             disabled={working}
           >
             {translate("library.skills.editor.discard.confirm")}
-          </UI.Button>
+          </Button>
         }
       >
         {draft.baseRevision === null
@@ -1310,7 +1446,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           : translate("library.skills.editor.discard.body", {
             number: draft.baseRevision,
           })}
-      </UI.AlertDialog>
+      </ConfirmDialog>
     </>
   );
 }
@@ -1326,8 +1462,8 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
 
   const breadcrumbs = (
     <ShellSlot name="breadcrumbs">
-      <UI.Breadcrumbs
-        aria-label={translate("shell.navigation.breadcrumb")}
+      <SkillCrumbs
+        label={translate("shell.navigation.breadcrumb")}
         items={[
           { href: "/library?tab=skills", label: translate("library.title") },
           {
@@ -1342,9 +1478,7 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
     </ShellSlot>
   );
   const heading = (
-    <UI.PageHeader
-      variant="list"
-      flush
+    <SkillPageHeader
       title={translate("library.skills.editor.crumb")}
     />
   );
@@ -1356,9 +1490,9 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
   const frame = (content: React.ReactNode) => (
     <>
       {breadcrumbs}
-      <UI.SettingsContent data-testid="skill-editor-page" variant="wide">
+      <SkillPageFrame wide data-testid="skill-editor-page">
         {content}
-      </UI.SettingsContent>
+      </SkillPageFrame>
     </>
   );
 
@@ -1367,13 +1501,13 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
       <>
         {heading}
         <LoadingArea page>
-          <UI.Stack gap="standard" aria-busy="true">
-            <UI.Text variant="muted" role="status">
+          <div className="flex min-w-0 flex-col gap-4" aria-busy="true">
+            <p className="text-sm text-muted-foreground" role="status">
               {translate("library.skills.editor.loading")}
-            </UI.Text>
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+            </p>
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
         </LoadingArea>
       </>,
     );
@@ -1387,15 +1521,13 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
         {heading}
         {missing
           ? (
-            <UI.EmptyState
+            <NothingHereState
               title={translate("library.skill.notFound.title")}
               description={translate("library.skill.notFound.description")}
-              action={
-                <UI.Button variant="secondary" onClick={back}>
-                  {translate("library.skill.notFound.back")}
-                </UI.Button>
-              }
-              variant="filtered"
+              action={{
+                label: translate("library.skill.notFound.back"),
+                onClick: back,
+              }}
             />
           )
           : (
@@ -1410,12 +1542,14 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
                   : "library.error.description",
               )}
               action={
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  className="pointer-coarse:h-11"
+                  variant="outline"
+                  size="sm"
                   onClick={() => void read.refetch()}
                 >
                   {translate("library.retry")}
-                </UI.Button>
+                </Button>
               }
             />
           )}
@@ -1426,15 +1560,13 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
     return frame(
       <>
         {heading}
-        <UI.EmptyState
+        <NothingHereState
           title={translate("library.skills.editor.shared.title")}
           description={translate("library.skills.editor.shared.description")}
-          action={
-            <UI.Button variant="secondary" onClick={back}>
-              {translate("library.skill.notFound.back")}
-            </UI.Button>
-          }
-          variant="filtered"
+          action={{
+            label: translate("library.skill.notFound.back"),
+            onClick: back,
+          }}
         />
       </>,
     );
@@ -1444,13 +1576,13 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
       <>
         {heading}
         <LoadingArea page>
-          <UI.Stack gap="standard" aria-busy="true">
-            <UI.Text variant="muted" role="status">
+          <div className="flex min-w-0 flex-col gap-4" aria-busy="true">
+            <p className="text-sm text-muted-foreground" role="status">
               {translate("library.skills.editor.loading")}
-            </UI.Text>
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+            </p>
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
         </LoadingArea>
       </>,
     );
@@ -1459,23 +1591,18 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
     return frame(
       <>
         {heading}
-        <UI.EmptyState
+        <NothingHereState
           title={translate("library.skills.editor.noDraft.title")}
           description={translate(
             skill.scope === "personal"
               ? "library.skills.editor.noDraft.private"
               : "library.skills.editor.noDraft.description",
           )}
-          action={
-            <UI.Button
-              variant="primary"
-              loading={state.opening}
-              onClick={() => void state.open()}
-            >
-              {translate("library.skills.editor.noDraft.action")}
-            </UI.Button>
-          }
-          variant="firstUse"
+          action={{
+            label: translate("library.skills.editor.noDraft.action"),
+            onClick: () => void state.open(),
+            busy: state.opening,
+          }}
         />
       </>,
     );
@@ -1484,17 +1611,15 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
     return frame(
       <>
         {heading}
-        <UI.EmptyState
+        <NothingHereState
           title={translate("library.skills.editor.forbidden.title")}
           description={translate(
             "library.skills.editor.forbidden.description",
           )}
-          action={
-            <UI.Button variant="secondary" onClick={back}>
-              {translate("library.skill.notFound.back")}
-            </UI.Button>
-          }
-          variant="filtered"
+          action={{
+            label: translate("library.skill.notFound.back"),
+            onClick: back,
+          }}
         />
       </>,
     );
@@ -1508,9 +1633,14 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
           title={translate("library.skills.editor.error")}
           description={translate("library.error.description")}
           action={
-            <UI.Button variant="secondary" onClick={state.retry}>
+            <Button
+              className="pointer-coarse:h-11"
+              variant="outline"
+              size="sm"
+              onClick={state.retry}
+            >
               {translate("library.retry")}
-            </UI.Button>
+            </Button>
           }
         />
       </>,
