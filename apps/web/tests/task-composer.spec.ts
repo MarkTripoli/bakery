@@ -4353,8 +4353,8 @@ test("a 5 MB paste keeps the page answering and says how much of it was added", 
     "Only the first 20,000 characters were added. Your paste had 5,242,900. To send more, put it in a file and attach it.",
   );
   await expect(notice).toBeVisible();
-  await expect(notice).toHaveAttribute("data-tone", "warning");
-  await still(page, "composer-paste-cut");
+  await expect(notice.locator("..")).toHaveAttribute("data-tone", "warning");
+  await still(page, "composer-paste-cut", undefined, { scrollTo: notice });
   const before = Date.now();
   await field.budget(page).click({ timeout: 1_000 });
   expect(Date.now() - before).toBeLessThan(1_000);

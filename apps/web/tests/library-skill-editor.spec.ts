@@ -1481,12 +1481,17 @@ test.describe("a large paste in the skill editor", () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(1440);
-    await still(page, "skill-preview-cut");
+    await still(page, "skill-preview-cut", undefined, {
+      scrollTo: page.getByTestId("skill-editor-preview-cut"),
+    });
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByText("Preview", { exact: true }).click();
     await expect(page.getByTestId("skill-editor-preview-cut")).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
-    await still(page, "skill-preview-cut");
+    await still(page, "skill-preview-cut", undefined, {
+      scrollTo: page.getByTestId("skill-editor-preview-cut"),
+    });
   });
 });
