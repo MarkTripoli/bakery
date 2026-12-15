@@ -896,8 +896,6 @@ export function NewTaskForm(
             <div
               data-ui-component="inlineNotice"
               id={setupId}
-              tabIndex={-1}
-              className="rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-ring focus:outline-solid"
             >
               <Notice role="none" tone="warning">
                 <span className="flex flex-col gap-1">

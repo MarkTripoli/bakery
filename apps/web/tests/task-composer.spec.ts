@@ -2132,7 +2132,7 @@ test("going back to a coding workflow shows the only Repository chosen again (#4
   await expect(field.description(page)).toBeVisible();
 });
 
-test("with no repository the composer offers Written content and shows how to add one (#442)", async ({ page }) => {
+test("hides the repository hint for a workflow that needs none (#1759)", async ({ page }) => {
   const seen = await mockComposer(page, {
     presets: [preset(), writtenContent()],
     repositories: [],

@@ -1058,9 +1058,7 @@ export function NewTaskComposer(
         title: t("tasks.composer.firstStep.title"),
         body: admin
           ? t("tasks.composer.firstStep.body")
-          : `${t("tasks.composer.firstStep.body")} ${
-            t("machines.empty.adminOnly")
-          }`,
+          : t("tasks.composer.firstStep.bodyMember"),
         action: admin
           ? (
             <Button asChild>

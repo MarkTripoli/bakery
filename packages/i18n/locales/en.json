@@ -2178,6 +2178,7 @@
   "tasks.composer.setupHeading": "This workflow cannot start here yet",
   "tasks.composer.firstStep.title": "Add a machine first",
   "tasks.composer.firstStep.body": "Bakery does the work on a computer you link to it, such as a Linux server. Add one, then come back here to start your first task.",
+  "tasks.composer.firstStep.bodyMember": "Bakery does the work on a computer you link to it, such as a Linux server. Add one, then come back here to start your first task. Ask an organization administrator to add one.",
   "tasks.composer.blocked.noMachine": "Add a machine to start a task.",
   "tasks.composer.blocked.setup": "Can't start yet. The reason is below.",
   "tasks.composer.repositoryPlaceholder": "Choose a repository",
