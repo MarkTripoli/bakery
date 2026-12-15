@@ -168,6 +168,7 @@
   "shell.health.reason.CONFIGURATION_MISSING": "Its settings are missing on the server.",
   "shell.health.reason.CONFIGURATION_INVALID": "Its settings on the server are not valid.",
   "shell.health.reason.DEPENDENCY_CHECKS_MISSING": "The server has no check for it.",
+  "shell.health.reason.unknown": "Something is wrong with it. Check the server logs.",
   "shell.health.description": "Current readiness of the Bakery service and its dependencies.",
   "shell.health.invalidResponse": "The service returned an unexpected response.",
   "shell.health.noDependencies": "The service reports no separate parts to check.",

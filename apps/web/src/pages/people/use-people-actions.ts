@@ -9,11 +9,11 @@ import {
   effectiveAccessQueryOptions,
 } from "../../api/query.ts";
 import { failureStatus } from "../../app/async-state.ts";
+import { looksLikeEmail } from "../../app/auth-form.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { PeopleConfirm } from "./people-confirm.ts";
 import {
   type BindingRole,
-  EMAIL_SHAPE,
   MAX_EMAIL_LENGTH,
   type Role,
   type ScopeType,
@@ -98,7 +98,7 @@ export function usePeopleActions(data: PeopleData) {
       setInviteError(translate("settings.orgAccess.invite.emailRequired"));
       return;
     }
-    if (!EMAIL_SHAPE.test(email)) {
+    if (!looksLikeEmail(email)) {
       setInviteError(translate("settings.orgAccess.invite.emailInvalid"));
       return;
     }

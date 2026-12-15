@@ -253,13 +253,7 @@ export function MembersPanel(props: MembersPanelProps) {
           width: "36%",
           cell: (membership) => (
             <UI.Inline gap="compact" variant="end">
-              {isMe(membership)
-                ? (
-                  <UI.Text variant="hint">
-                    {translate("settings.orgAccess.member.removeSelf")}
-                  </UI.Text>
-                )
-                : removeButton(membership)}
+              {selfHint(membership) ?? removeButton(membership)}
               {appsButton(membership)}
             </UI.Inline>
           ),

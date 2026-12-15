@@ -5,7 +5,6 @@ type Translate = ReturnType<typeof useI18n>["translate"];
 
 export const PAGE_LIMIT = 100;
 export const MAX_EMAIL_LENGTH = 254;
-export const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const ROLES = ["admin", "developer", "viewer", "guest"] as const;
 export type Role = (typeof ROLES)[number];
 export const BINDING_ROLES = ["viewer", "developer"] as const;

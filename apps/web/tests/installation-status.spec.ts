@@ -12,7 +12,7 @@ const READY = {
   dependencies: [
     { name: "database", state: "ok", reason: "AVAILABLE" },
     { name: "postgres", state: "ok", reason: "AVAILABLE" },
-    { name: "queue", state: "ok", reason: "reachable" },
+    { name: "queue", state: "degraded", reason: "slow" },
     {
       name: "object-storage",
       state: "unavailable",
@@ -80,6 +80,8 @@ for (
       await expect(page.getByText("AVAILABLE", { exact: true })).toHaveCount(0);
       await expect(page.locator('[data-dependency="object-storage"]'))
         .toContainText("Bakery cannot reach it.");
+      await expect(page.locator('[data-dependency="queue"]'))
+        .toContainText("Something is wrong with it. Check the server logs.");
       await expect(page.getByRole("button", { name: "Check again" }))
         .toBeVisible();
       await expect(

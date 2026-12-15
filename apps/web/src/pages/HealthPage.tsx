@@ -217,9 +217,15 @@ export function HealthPage() {
                 : dependency.name}
               titleLines="wrap"
             >
-              {dependency.state !== "ok" && isKnownReason(dependency.reason)
-                ? <UI.Text>{translate(REASON_KEYS[dependency.reason])}</UI.Text>
-                : null}
+              {dependency.state === "ok" ? null : (
+                <UI.Text>
+                  {translate(
+                    isKnownReason(dependency.reason)
+                      ? REASON_KEYS[dependency.reason]
+                      : "shell.health.reason.unknown",
+                  )}
+                </UI.Text>
+              )}
             </UI.StackedRow>
           ))}
       </UI.Panel>
