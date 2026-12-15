@@ -12,6 +12,7 @@ import {
 import { useConnectivity } from "../app/connectivity.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { NothingHereState } from "@/components/states";
 import { sourceRows } from "./issue-sources.ts";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import {
@@ -45,6 +46,9 @@ export function IssueSettingsListPage() {
   const sources = useQuery(ticketSourcesAllQueryOptions(api, scope, true));
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
+  const notAdmin = access.isSuccess && !isAdmin;
+  const notConnected = connection.isSuccess &&
+    connection.data.connections.length === 0;
 
   const rows = useMemo(
     () =>
@@ -72,7 +76,7 @@ export function IssueSettingsListPage() {
         subtitle={translate("issues.settings.description")}
         variant="list"
       />
-      {isAdmin === false && !refused
+      {notAdmin && !refused
         ? (
           <UI.InlineNotice tone="information">
             {translate("issues.settings.adminOnly")}
@@ -106,6 +110,29 @@ export function IssueSettingsListPage() {
                 {translate("issues.settings.error.retry")}
               </UI.Button>
             }
+          />
+        )
+        : notConnected
+        ? (
+          <NothingHereState
+            data-testid="issue-settings-not-connected"
+            scene="welcome"
+            title={translate("issues.notConnected.title")}
+            description={isAdmin
+              ? translate("issues.notConnected.description")
+              : [
+                translate("issues.notConnected.description"),
+                translate("issues.notConnected.askAdmin"),
+              ].join(" ")}
+            action={isAdmin
+              ? {
+                label: translate("issues.notConnected.connect"),
+                onClick: () =>
+                  void navigate({
+                    to: "/settings/organization/integrations",
+                  }),
+              }
+              : undefined}
           />
         )
         : rows.length === 0
