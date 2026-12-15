@@ -733,6 +733,7 @@ test("Projects Phase 1 persists tenant-safe identity and rejects manual observed
       },
     );
     const app = createApiRouter({
+      publicBaseUrl: "http://localhost:8788",
       registry: projectsRegistry,
       createContext: () => ({ principal }),
     });
@@ -2298,6 +2299,7 @@ test(
       };
       const authorityRunner = new PostgresAuthorityRunner(appPg);
       const tasksApi = createApiRouter({
+        publicBaseUrl: "http://localhost:8788",
         registry: createTaskActionRegistry(
           createWorkTaskHandlers("issue-46-admit-secret"),
           {
@@ -2308,6 +2310,7 @@ test(
         createContext: () => ({ principal }),
       });
       const projectsApi = createApiRouter({
+        publicBaseUrl: "http://localhost:8788",
         registry: createProjectsActionRegistry(
           createProjectsHandlers("issue-46-admit-secret"),
           {
@@ -3361,6 +3364,7 @@ test(
         displayName: "Legacy Job",
       };
       const app = createApiRouter({
+        publicBaseUrl: "http://localhost:8788",
         registry: createProjectsActionRegistry(
           createProjectsHandlers("issue46-slug-race-secret"),
           {
@@ -3467,6 +3471,7 @@ test(
         "Role Tenant B",
       );
       const projectsApi = createApiRouter({
+        publicBaseUrl: "http://localhost:8788",
         registry: createProjectsActionRegistry(
           createProjectsHandlers("issue-46-role-cas-secret"),
           {
@@ -3948,6 +3953,7 @@ test("Projects resolves distinct repository identities before the 32-candidate o
       displayName: "Legacy Job",
     };
     const app = createApiRouter({
+      publicBaseUrl: "http://localhost:8788",
       registry: createProjectsActionRegistry(
         createProjectsHandlers("issue46-distinct-secret"),
         {

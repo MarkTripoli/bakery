@@ -160,8 +160,10 @@ export function describeFailure(error: unknown): string | null {
         return "That file's contents were removed by retention or an administrator; its history still lists.";
       case 416:
         return "That byte range is outside the file.";
+      case 400:
+        return `The server turned the request down as malformed (${code}). Check the command's arguments.`;
       case 422:
-        return "That file cannot be pinned: only a file kept as a record has a pin, not a working-area file.";
+        return `The server could not accept that request (${code}).`;
       case 429:
         return "Too many requests; wait a moment and try again.";
       default:

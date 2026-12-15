@@ -27,7 +27,11 @@ function stalledRouter(deadlineMs: number, started: () => void = () => {}) {
       return release.promise;
     },
   });
-  return createApiRouter({ registry, deadlineMs });
+  return createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+    deadlineMs,
+  });
 }
 
 async function observed(

@@ -4,7 +4,10 @@ import {
   accessScopeClause,
 } from "../auth/application/bindings.ts";
 import type { NotificationRow } from "./notifications-postgres.ts";
-import { memberRoleHolds } from "../conversation/mentions.ts";
+import {
+  memberRoleHolds,
+  memberRoleRepliesInConversations,
+} from "../conversation/mentions.ts";
 
 export type NotificationTargetKind =
   | "conversation_message"
@@ -72,6 +75,7 @@ type PageFacts = {
   comments: Map<string, { artifactId: string; revision: number }>;
   shared: Map<string, SharedHit>;
   readsTasks: boolean;
+  readsConversations: boolean;
 };
 
 const UNAVAILABLE = (
@@ -414,22 +418,39 @@ async function pageFacts(
   rows: readonly TargetRow[],
 ): Promise<PageFacts> {
   const hasGrantable = rows.some((row) => GRANT_KINDS.has(row.targetKind));
-  const [taskInfo, existing, versions, comments, shared, readsTasks] =
-    await Promise.all([
-      taskFacts(transaction, scope, rows),
-      existingTargets(transaction, scope.organizationId, rows),
-      versionFacts(transaction, scope.organizationId, rows),
-      commentFacts(transaction, scope.organizationId, rows),
-      sharedFacts(transaction, scope, rows),
-      hasGrantable
-        ? memberRoleHolds(
-          transaction,
-          scope.organizationId,
-          scope.recipientId,
-          "task:read",
-        )
-        : Promise.resolve(true),
-    ]);
+  const hasConversation = rows.some((row) =>
+    row.targetKind === "conversation_message"
+  );
+  const [
+    taskInfo,
+    existing,
+    versions,
+    comments,
+    shared,
+    readsTasks,
+    readsConversations,
+  ] = await Promise.all([
+    taskFacts(transaction, scope, rows),
+    existingTargets(transaction, scope.organizationId, rows),
+    versionFacts(transaction, scope.organizationId, rows),
+    commentFacts(transaction, scope.organizationId, rows),
+    sharedFacts(transaction, scope, rows),
+    hasGrantable
+      ? memberRoleHolds(
+        transaction,
+        scope.organizationId,
+        scope.recipientId,
+        "task:read",
+      )
+      : Promise.resolve(true),
+    hasConversation
+      ? memberRoleRepliesInConversations(
+        transaction,
+        scope.organizationId,
+        scope.recipientId,
+      )
+      : Promise.resolve(false),
+  ]);
   return {
     tasks: taskInfo.reachable,
     taskExists: taskInfo.existing,
@@ -438,6 +459,7 @@ async function pageFacts(
     comments,
     shared,
     readsTasks,
+    readsConversations,
   };
 }
 
@@ -538,6 +560,20 @@ function taskTarget(
   };
 }
 
+function roleConversationTarget(
+  facts: PageFacts,
+  row: TargetRow,
+): ResolvedTarget {
+  const hit = facts.shared.get(row.targetId);
+  if (hit === undefined) return UNAVAILABLE("conversation_message", "gone");
+  return {
+    status: "available",
+    targetKind: "conversation_message",
+    path: `/shared/conversations/${hit.containerId}?message=${row.targetId}`,
+    anchor: `message:${row.targetId}`,
+  };
+}
+
 function taskUnavailableReason(
   facts: PageFacts,
   taskId: string | null,
@@ -554,6 +590,12 @@ function resolveFromFacts(facts: PageFacts, row: TargetRow): ResolvedTarget {
   if (taskReachable && (!grantable || facts.readsTasks)) {
     return taskTarget(facts, row, targetKind);
   }
+  if (
+    targetKind === "conversation_message" && row.taskId === null &&
+    facts.readsConversations
+  ) {
+    return roleConversationTarget(facts, row);
+  }
   if (grantable) {
     return sharedTarget(facts, row, targetKind);
   }
@@ -569,6 +611,12 @@ function titleFromFacts(
   target: ResolvedTarget,
 ): string | null {
   if (target.status !== "unavailable" && target.viaGrant) {
+    return facts.shared.get(row.targetId)?.name ?? null;
+  }
+  if (
+    row.targetKind === "conversation_message" && row.taskId === null &&
+    target.status !== "unavailable"
+  ) {
     return facts.shared.get(row.targetId)?.name ?? null;
   }
   if (row.targetKind === "document_version") {

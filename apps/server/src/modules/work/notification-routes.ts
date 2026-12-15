@@ -18,6 +18,7 @@ export function createNotificationRoutes(
     database: PgDatabase;
     session: MiddlewareHandler<{ Variables: AuthVariables }>;
     cursorSecret: string;
+    publicBaseUrl: string;
   },
 ) {
   const app = new Hono<{ Variables: AuthVariables }>();
@@ -30,6 +31,7 @@ export function createNotificationRoutes(
         options.database,
         options.cursorSecret,
       ),
+      publicBaseUrl: options.publicBaseUrl,
       createContext: createActionContext,
       deadlineMs: NOTIFICATION_DEADLINE_MS,
     }),

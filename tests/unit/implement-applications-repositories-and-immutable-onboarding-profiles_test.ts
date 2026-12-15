@@ -246,7 +246,10 @@ test("archived direct repositories are unavailable and foreign references return
       },
     },
   );
-  const app = createApiRouter({ registry });
+  const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   const response = await app.fetch(
     new Request(
       `http://projects.test/v1/applications/${APPLICATION_ID}/roles/resolve`,
@@ -295,7 +298,10 @@ test(
         },
       },
     );
-    const app = createApiRouter({ registry });
+    const app = createApiRouter({
+      publicBaseUrl: "http://localhost:8788",
+      registry,
+    });
     const url =
       `http://projects.test/v1/applications/${APPLICATION_ID}/roles/resolve`;
 

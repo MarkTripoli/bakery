@@ -325,6 +325,7 @@ export async function openCoordinationFixture(
   const compose = async () => {
     const authorityRunner = new PostgresAuthorityRunner(appPg);
     const registryApp = createApiRouter({
+      publicBaseUrl: "http://localhost:8788",
       registry: createCoordinationActionRegistry({
         plansCreate: createCoordinationPlanCommand,
         plansCreateFromWorkflow: createCoordinationPlanFromWorkflowCommand,
@@ -340,6 +341,7 @@ export async function openCoordinationFixture(
       createContext: () => ({ principal: current }),
     });
     const taskApp = createApiRouter({
+      publicBaseUrl: "http://localhost:8788",
       registry: createTaskActionRegistry(
         createWorkTaskHandlers("coordination-task-secret"),
         { authorityRunner, commandRunner },
@@ -354,6 +356,7 @@ export async function openCoordinationFixture(
       questionsAnswer: answerQuestion,
     };
     const questionsApp = createApiRouter({
+      publicBaseUrl: "http://localhost:8788",
       registry: createConversationActionRegistry(
         new Proxy({}, {
           get: (_, name) => real[String(name)] ?? (() => undefined),

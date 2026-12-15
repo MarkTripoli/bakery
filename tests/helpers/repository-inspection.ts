@@ -100,6 +100,7 @@ export async function openRepositoryInspectionHarness(
   app.route(
     "/",
     createApiRouter({
+      publicBaseUrl: "http://localhost:8788",
       registry: createProjectsActionRegistry(
         createProjectsHandlers(
           "issue46-inspection-regression-secret",
@@ -113,6 +114,7 @@ export async function openRepositoryInspectionHarness(
   app.route(
     "/",
     createApiRouter({
+      publicBaseUrl: "http://localhost:8788",
       registry: createTaskActionRegistry(
         createWorkTaskHandlers("issue46-inspection-regression-secret"),
         actionOptions,

@@ -61,7 +61,9 @@ const BODIES: Record<string, string> = { "1": "plan v1\n", "2": "plan v2\n" };
 type Seen = { method: string; path: string; search: string; headers: Headers };
 
 /** A tiny server for the storage reads, with two-page folders, so paging is exercised. */
-function fakeServer(options: { digest?: string; problem?: number } = {}) {
+function fakeServer(
+  options: { digest?: string; problem?: number; pinProblem?: number } = {},
+) {
   const seen: Seen[] = [];
   const json = (value: unknown, status = 200) =>
     new Response(JSON.stringify(value), {
@@ -121,6 +123,12 @@ function fakeServer(options: { digest?: string; problem?: number } = {}) {
               nextCursor: null,
             }),
         );
+      }
+      if (
+        path === `/v1/storage/files/${PLAN}/pin` && init?.method === "PUT" &&
+        options.pinProblem !== undefined
+      ) {
+        return Promise.resolve(problem(options.pinProblem, "UNPROCESSABLE"));
       }
       if (path === `/v1/storage/files/${PLAN}/pin` && init?.method === "PUT") {
         const { pinned } = JSON.parse(String(init.body)) as { pinned: boolean };
@@ -545,6 +553,48 @@ test("search sends the filters and lists the hits; it needs something to look fo
   assertStringIncludes(search, "mediaType=text%2Fmarkdown");
   const none = await bakery(["files", "search"]);
   assertEquals(none.code, 2);
+});
+
+test("search refuses empty or over-long text itself and exits 2 without asking the server", async () => {
+  const empty = await bakery(["files", "search", ""]);
+  assertEquals(empty.code, 2);
+  assertEquals(empty.errors, [
+    "search text cannot be empty: give the words to look for.",
+  ]);
+  assertEquals(empty.seen, []);
+  const long = await bakery(["files", "search", "x".repeat(20_000)]);
+  assertEquals(long.code, 2);
+  assertEquals(long.errors, [
+    "search text is too long: keep it to 200 characters.",
+  ]);
+  assertEquals(long.seen, []);
+});
+
+test("a 400 says the request was malformed, and a 422 outside pin never mentions pinning", async () => {
+  const malformed = await bakery(
+    ["files", "search", "plan"],
+    fakeServer({ problem: 400 }),
+  );
+  assertEquals(malformed.code, 1);
+  assertEquals(malformed.errors, [
+    "The server turned the request down as malformed (TEST). Check the command's arguments.",
+  ]);
+  const unprocessable = await bakery(
+    ["files", "search", "plan"],
+    fakeServer({ problem: 422 }),
+  );
+  assertEquals(unprocessable.code, 1);
+  assertEquals(unprocessable.errors, [
+    "The server could not accept that request (TEST).",
+  ]);
+  const refusedPin = await bakery(
+    ["files", "pin", "/projects/web/plan.md"],
+    fakeServer({ pinProblem: 422 }),
+  );
+  assertEquals(refusedPin.code, 1);
+  assertEquals(refusedPin.errors, [
+    "That file cannot be pinned: only a file kept as a record has a pin, not a working-area file.",
+  ]);
 });
 
 test("a refusal is said in words, and the token is never printed", async () => {

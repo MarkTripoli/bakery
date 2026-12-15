@@ -33,10 +33,18 @@ const projectsRegistry = createProjectsActionRegistry(
 const createContext = () => ({
   principal: { principalId, principalType: "human", displayName },
 });
-const app = createApiRouter({ registry: taskRegistry, createContext });
+const app = createApiRouter({
+  publicBaseUrl: "http://localhost:8788",
+  registry: taskRegistry,
+  createContext,
+});
 app.route(
   "/",
-  createApiRouter({ registry: projectsRegistry, createContext }),
+  createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry: projectsRegistry,
+    createContext,
+  }),
 );
 
 const server = await serve({ hostname: "127.0.0.1", port }, async (request) => {

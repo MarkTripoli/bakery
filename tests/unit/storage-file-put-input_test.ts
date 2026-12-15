@@ -124,7 +124,10 @@ test("inline content over 1 MiB is a 422 that names the limit and the blob route
       return {};
     },
   } as never);
-  const router = createApiRouter({ registry });
+  const router = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   const content = "A".repeat(1_400_000);
   const response = await router.fetch(
     new Request("http://localhost:8788/v1/storage/files", {
