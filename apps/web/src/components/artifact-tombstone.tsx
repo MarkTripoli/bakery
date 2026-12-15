@@ -1,4 +1,10 @@
 import type { ReactNode } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardTitle,
+} from "@/components/ui/card";
 
 export type ArtifactTombstoneProps = Readonly<{
   title: ReactNode;
@@ -14,23 +20,31 @@ export function ArtifactTombstone(
     ArtifactTombstoneProps,
 ) {
   return (
-    <section
+    <Card
       className={variant === "embedded"
-        ? "flex flex-col items-start gap-2 font-sans"
-        : "flex flex-col items-start gap-2 rounded-lg border border-dashed bg-muted/40 p-4 font-sans"}
+        ? "gap-2 rounded-none bg-transparent py-0 font-sans shadow-none ring-0"
+        : "gap-2 rounded-lg border border-dashed bg-muted/40 py-4 font-sans shadow-none ring-0"}
       role="status"
       data-slot="artifact-tombstone"
       data-variant={variant}
       data-state={state}
     >
-      <h2 className="m-0 text-base font-medium text-foreground">{title}</h2>
-      <p className="m-0 text-sm text-muted-foreground">{description}</p>
-      {metadata
-        ? <div className="text-xs text-muted-foreground">{metadata}</div>
-        : null}
-      {actions
-        ? <div className="flex flex-wrap items-center gap-2">{actions}</div>
-        : null}
-    </section>
+      <CardContent
+        className={variant === "embedded"
+          ? "items-start gap-2 px-0"
+          : "items-start gap-2 px-4"}
+      >
+        <CardTitle>
+          <h2 className="m-0 text-base font-medium text-foreground">{title}</h2>
+        </CardTitle>
+        <CardDescription>{description}</CardDescription>
+        {metadata
+          ? <div className="text-xs text-muted-foreground">{metadata}</div>
+          : null}
+        {actions
+          ? <div className="flex flex-wrap items-center gap-2">{actions}</div>
+          : null}
+      </CardContent>
+    </Card>
   );
 }

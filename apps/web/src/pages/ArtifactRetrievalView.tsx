@@ -124,7 +124,7 @@ export function ArtifactRetrievalView(props: ArtifactRetrievalViewProps) {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="pointer-coarse:h-11"
+                  className="h-auto min-h-8 max-w-full py-1 whitespace-normal pointer-coarse:min-h-11"
                   aria-busy={props.download.busy || undefined}
                   data-testid={props.download.testId}
                   data-state={props.download.busy ? "loading" : "default"}

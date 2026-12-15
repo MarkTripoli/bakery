@@ -561,14 +561,14 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       className="min-w-0 flex-1"
       data-selected={state.selectedId === file.id ? "true" : undefined}
     >
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         aria-label={translate("library.skills.editor.files.openLabel", {
           file: file.path,
         })}
         aria-pressed={state.selectedId === file.id}
         data-file-open=""
-        className="flex w-full min-w-0 flex-col gap-0.5 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-muted pointer-coarse:min-h-11"
+        className="h-auto w-full min-w-0 flex-col items-stretch justify-start gap-0.5 px-2 py-1.5 text-left font-normal whitespace-normal aria-pressed:bg-muted pointer-coarse:min-h-11"
         onClick={() => chooseFile(file)}
       >
         <span className="flex min-w-0 items-center gap-2">
@@ -590,7 +590,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         <span className="text-xs text-muted-foreground">
           {fileSize(file.sizeBytes, locale)}
         </span>
-      </button>
+      </Button>
     </div>
   );
   const fileItem = (file: DraftFile) => {
@@ -1296,6 +1296,15 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           <>
             {problemsPanel}
             {draft.files.length === 0 ? editorPane : null}
+            {entry === null ? null : (
+              <Button
+                className="h-11 w-full"
+                data-testid="skill-editor-open-instructions"
+                onClick={() => chooseFile(entry)}
+              >
+                {translate("library.skills.editor.openInstructions")}
+              </Button>
+            )}
             <SkillPanel>
               {fileList}
               {settings}

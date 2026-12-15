@@ -105,7 +105,7 @@ function FileChange(
         <CollapsibleTrigger className="group flex w-full min-w-0 flex-wrap items-center gap-2 rounded-md py-1 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11">
           <ChevronRightIcon
             aria-hidden="true"
-            className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90"
+            className="size-4 shrink-0 group-data-[state=open]:rotate-90"
           />
           <DataText>{file.path}</DataText>
           <Badge variant={TONES[file.change]}>
