@@ -4,6 +4,8 @@ import type { PgTransactionClient } from "@bakery/persistence";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { sha256Bytes } from "./bytes.ts";
 import { DRAFT_LIMITS, type DraftCandidate } from "./drafts.ts";
+import { readStoredVersionBytes } from "./reads.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import {
   compactDraftEpoch,
   measureDraftEpochBytes,
@@ -213,6 +215,7 @@ export async function prepareDraftOpen(
   transaction: PgTransactionClient,
   organizationId: string,
   artifactId: string,
+  blobStore?: OrganizationBlobStore,
 ): Promise<DraftRead | PreparedDraftOpen> {
   const existing = await transaction.query<{ id: string }>(
     `select d.id
@@ -231,11 +234,14 @@ export async function prepareDraftOpen(
   const result = await transaction.query<{
     task_id: string;
     current_version_id: string | null;
-    content: Uint8Array | null;
+    content: Buffer | null;
+    blob_id: string | null;
+    sha256: string | null;
     media_type: string | null;
     size_bytes: number | null;
   }>(
-    `select a.task_id,a.current_version_id,v.content,v.media_type,v.size_bytes
+    `select a.task_id,a.current_version_id,v.content,v.blob_id,v.sha256,
+            v.media_type,v.size_bytes
        from bakery.artifacts a
        join bakery.tasks t
          on t.organization_id=a.organization_id and t.id=a.task_id
@@ -247,15 +253,30 @@ export async function prepareDraftOpen(
   );
   const row = result.rows[0];
   if (!row) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  const stored = row.current_version_id !== null &&
+      row.sha256 !== null && row.size_bytes !== null &&
+      (row.content !== null || row.blob_id !== null)
+    ? {
+      content: row.content,
+      blob_id: row.blob_id,
+      sha256: row.sha256,
+      size_bytes: row.size_bytes,
+    }
+    : null;
   if (
-    row.content &&
+    stored &&
     (row.size_bytes === null || row.size_bytes > DRAFT_LIMITS.bodyBytes ||
       !["text/plain", "text/markdown"].includes(row.media_type ?? ""))
   ) throw new StandardError({ code: "UNPROCESSABLE" });
   let text = "";
-  if (row.content) {
+  if (stored) {
+    const bytes = await readStoredVersionBytes(
+      blobStore,
+      organizationId,
+      stored,
+    );
     try {
-      text = new TextDecoder("utf-8", { fatal: true }).decode(row.content);
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch {
       throw new StandardError({ code: "UNPROCESSABLE" });
     }
