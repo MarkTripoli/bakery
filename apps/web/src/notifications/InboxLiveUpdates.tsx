@@ -10,6 +10,7 @@ import { useLiveEvents } from "../api/use-live-events.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { arrivalsBeyondOwnRestores } from "./ownUnreadRestores.ts";
 
 const ARRIVAL_QUIET_MS = 800;
 
@@ -44,8 +45,9 @@ function useArrivalAnnouncement(unread: number | null): string | null {
     const before = previous.current;
     previous.current = unread;
     if (unread === null || before === null || unread <= before) return;
+    const arrived = arrivalsBeyondOwnRestores(unread - before);
+    if (arrived === 0) return;
     if (timer.current !== null) globalThis.clearTimeout(timer.current);
-    const arrived = unread - before;
     timer.current = globalThis.setTimeout(() => {
       setAnnouncement(
         translate("notifications.inbox.newArrivals", { count: arrived }),

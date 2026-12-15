@@ -4,6 +4,7 @@ import { useBakeryApi } from "../api/context.tsx";
 import { invalidateNotificationQueries } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { noteOwnUnreadRestore } from "./ownUnreadRestores.ts";
 
 export type MarkAllReadToast = {
   readonly tone: "success" | "error";
@@ -128,6 +129,7 @@ export function useMarkAllRead() {
         return false;
       }
       const changed = result.data.changed;
+      if (!read) noteOwnUnreadRestore(changed);
       write({ failed: false, marking: false, toast: null });
       showToast({
         message: translate(
@@ -166,6 +168,7 @@ export function useMarkAllRead() {
       });
       return;
     }
+    if (restoresTo === "unread") noteOwnUnreadRestore(result.data.restored);
     showToast({
       message: translate(
         restoresTo === "read"

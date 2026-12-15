@@ -20,6 +20,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { MarkAllReadToast } from "./MarkAllReadToast.tsx";
 import { NotificationsList } from "./NotificationsList.tsx";
+import { noteOwnUnreadRestore } from "./ownUnreadRestores.ts";
 import { useMarkAllRead } from "./useMarkAllRead.ts";
 import { isNotificationView, type NotificationView } from "./presentation.ts";
 import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
@@ -187,8 +188,10 @@ export function NotificationsPage(
           expectedCasVersion: row.revision,
           idempotencyKey: `read-${row.id}-${row.revision}-${!row.read}`,
         });
-        if (result.ok) await refresh();
-        else {
+        if (result.ok) {
+          if (row.read) noteOwnUnreadRestore(1);
+          await refresh();
+        } else {
           setToast({
             tone: "error",
             message: translate("notifications.row.saveFailed"),
