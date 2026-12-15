@@ -74,3 +74,18 @@ test("a server problem line names the method and route", async () => {
   assertEquals(lines[0]?.line.method, "GET");
   assertEquals(lines[0]?.line.route, "/slow/:id");
 });
+
+test("a request no route matched logs the unmatched route and still returns its problem", async () => {
+  const app = new Hono();
+  app.notFound((context) =>
+    problemResponse(context, new Error("no route"), { publicBaseUrl })
+  );
+  let status = 0;
+  const lines = await captureLogs(async () => {
+    status = (await app.request("http://localhost/nowhere")).status;
+  });
+  assertEquals(status, 500);
+  assertEquals(lines.length, 1);
+  assertEquals(lines[0]?.line.method, "GET");
+  assertEquals(lines[0]?.line.route, "unmatched");
+});

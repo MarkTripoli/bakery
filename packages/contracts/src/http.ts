@@ -640,8 +640,18 @@ export function toProblem(
       : {}),
   };
 }
+const UNMATCHED_ROUTE = "unmatched";
+
+function matchedRoutePath(context: Context): string {
+  try {
+    return context.req.routePath || UNMATCHED_ROUTE;
+  } catch {
+    return UNMATCHED_ROUTE;
+  }
+}
+
 function problemRoute(context: Context): Required<ProblemRoute> {
-  return { method: context.req.method, route: context.req.routePath };
+  return { method: context.req.method, route: matchedRoutePath(context) };
 }
 
 function callerClosedResponse(
