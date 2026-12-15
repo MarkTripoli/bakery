@@ -3,6 +3,9 @@ import { useRouter } from "@tanstack/react-router";
 
 const storeKeyOf = (entryKey: string) => `work-scroll:${entryKey}`;
 
+const historyKeyOf = (location: { state?: unknown } | undefined) =>
+  (location?.state as { __TSR_key?: string } | undefined)?.__TSR_key;
+
 export function useKeptScroll(entryKey: string | undefined, ready: boolean) {
   const router = useRouter();
   const current = useRef(entryKey);
@@ -25,14 +28,10 @@ export function useKeptScroll(entryKey: string | undefined, ready: boolean) {
         );
       }
     };
-    const unsubscribe = router.subscribe(
-      "onBeforeNavigate",
-      (event) =>
-        keep(
-          (event.fromLocation?.state as { __TSR_key?: string } | undefined)
-            ?.__TSR_key,
-        ),
-    );
+    const unsubscribe = router.subscribe("onBeforeNavigate", (event) => {
+      const from = historyKeyOf(event.fromLocation);
+      if (from !== historyKeyOf(event.toLocation)) keep(from);
+    });
     const leaving = () => keep(current.current);
     globalThis.addEventListener("pagehide", leaving);
     return () => {

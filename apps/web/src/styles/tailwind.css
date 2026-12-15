@@ -57,6 +57,9 @@
 @source "../pages/SkillUpdatePage.tsx";
 @source "../pages/ArtifactRetrievalPage.tsx";
 @source "../pages/ArtifactRetrievalView.tsx";
+@source "../pages/TasksPage.tsx";
+@source "../pages/NewTaskComposer.tsx";
+@source "../pages/task-session-view.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

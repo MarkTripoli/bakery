@@ -27,7 +27,15 @@ import {
   TASK_DESCRIPTION_COUNTER_FROM,
   TASK_DESCRIPTION_LIMIT,
 } from "../app/task-limits.ts";
-import * as UI from "@bakery/ui";
+import type {
+  PromptChip,
+  TaskComposerOption,
+  TaskComposerPrompt,
+  TaskComposerSourceChoice,
+  TaskComposerSubmitState,
+  TaskComposerValues,
+  TaskComposerView,
+} from "@bakery/ui";
 import {
   FormError,
   type NewTaskFirstStep,
@@ -126,7 +134,7 @@ import type { TaskTargetFile } from "./task-targets/target-search.ts";
 import { savesTo, useTargetFile } from "./task-targets/use-task-target.ts";
 import { useEarlierBrief } from "./task-targets/use-earlier-brief.ts";
 
-type Values = UI.TaskComposerValues;
+type Values = TaskComposerValues;
 
 type LinkedIssue = Readonly<{ key: string; reference: string; title: string }>;
 
@@ -136,7 +144,7 @@ const TAG_SEARCH_SETTLE_MS = 200;
 export type ComposerDraft = Readonly<{
   values: Values;
   linked: LinkedIssue | null;
-  promptChips: readonly UI.PromptChip[];
+  promptChips: readonly PromptChip[];
   planFirst: boolean;
   approval: boolean;
   budgetTyped: boolean;
@@ -180,7 +188,7 @@ function refusalFormKey(submission: ComposerSubmission): string {
 
 function briefOf(
   task: Readonly<{ title: string; description?: string | null }>,
-  chips: readonly UI.PromptChip[] = [],
+  chips: readonly PromptChip[] = [],
 ): string {
   const description = task.description?.trim() ?? "";
   if (description === "") return task.title;
@@ -266,17 +274,17 @@ export function NewTaskComposer(
   const [values, setValues] = useState<Values>(() =>
     initial?.submission ? valuesFrom(initial.submission) : kept?.values ?? EMPTY
   );
-  const [phase, setPhase] = useState<UI.TaskComposerSubmitState>(() =>
+  const [phase, setPhase] = useState<TaskComposerSubmitState>(() =>
     initial?.submission ? "unknown" : "idle"
   );
   const [planFirst, setPlanFirst] = useState(
     () => kept?.planFirst ?? initial?.submission?.brief !== undefined,
   );
-  const [source, setSource] = useState<UI.TaskComposerSourceChoice>("describe");
+  const [source, setSource] = useState<TaskComposerSourceChoice>("describe");
   const [linked, setLinked] = useState<LinkedIssue | null>(
     () => kept?.linked ?? null,
   );
-  const [promptChips, setPromptChips] = useState<readonly UI.PromptChip[]>(
+  const [promptChips, setPromptChips] = useState<readonly PromptChip[]>(
     () => initial?.submission?.chips ?? kept?.promptChips ?? [],
   );
   const [issueQuery, setIssueQuery] = useState("");
@@ -391,7 +399,7 @@ export function NewTaskComposer(
   const [tagQuery, setTagQuery] = useState<string | null>(null);
   const settledTagQuery = useDebounced(tagQuery, TAG_SEARCH_SETTLE_MS);
   const onPromptQuery = useCallback<
-    NonNullable<UI.TaskComposerPrompt["onQuery"]>
+    NonNullable<TaskComposerPrompt["onQuery"]>
   >(
     (trigger, text) => setTagQuery(trigger === "@" ? text : null),
     [],
@@ -622,7 +630,7 @@ export function NewTaskComposer(
   const refuses = useAccessRefusal();
   const refused = (repositories.isError && refuses(repositories.error)) ||
     (presets.isError && refuses(presets.error));
-  const view: UI.TaskComposerView = failed ? "ready" : repositories.isPending ||
+  const view: TaskComposerView = failed ? "ready" : repositories.isPending ||
       (presets.isPending && presets.data === undefined)
     ? "loading"
     : noRepository && !offersRepositoryFree
@@ -1021,10 +1029,12 @@ export function NewTaskComposer(
 
   if (refused) {
     return (
-      <UI.Stack gap="spacious">
-        <UI.PageHeader variant="list" flush title={t("tasks.queue.title")} />
+      <div className="flex flex-col gap-6">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {t("tasks.queue.title")}
+        </h1>
         <NoAccess page={t("tasks.queue.title")} />
-      </UI.Stack>
+      </div>
     );
   }
   if (failed) {
@@ -1035,14 +1045,14 @@ export function NewTaskComposer(
         title={t("tasks.live.error")}
         variant="page"
         action={
-          <UI.Button
+          <Button
             onClick={() => {
               void repositories.refetch();
               void presets.refetch();
             }}
           >
             {t("tasks.live.retry")}
-          </UI.Button>
+          </Button>
         }
       />
     );
@@ -1080,7 +1090,7 @@ export function NewTaskComposer(
   const chosenCodingAgent = chosenAgent === undefined
     ? null
     : agentOfKey(chosenAgent.model ?? "") ?? agentOfKey(chosenAgent.name);
-  const machineChoices: UI.TaskComposerOption[] = [
+  const machineChoices: TaskComposerOption[] = [
     { value: "", label: t("tasks.composer.machine.any") },
     ...startableMachines.map((machine) => {
       const unreachable = UNREACHABLE_MACHINES.has(machineBadge(machine));
@@ -1123,7 +1133,7 @@ export function NewTaskComposer(
       };
     }),
   ];
-  const agentChoices: UI.TaskComposerOption[] = [
+  const agentChoices: TaskComposerOption[] = [
     { value: "", label: t("tasks.composer.agent.default") },
     ...(agentOptions.data?.items ?? []).map((agent) => ({
       value: agent.agentId,
@@ -1136,7 +1146,7 @@ export function NewTaskComposer(
       ),
     })),
   ];
-  const branchChoices: UI.TaskComposerOption[] = repository === undefined
+  const branchChoices: TaskComposerOption[] = repository === undefined
     ? []
     : (branches.data?.items ?? []).map((item) => ({
       value: item.isDefault ? "" : item.name,
