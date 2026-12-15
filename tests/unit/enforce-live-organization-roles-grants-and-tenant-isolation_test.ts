@@ -367,6 +367,9 @@ test("registered action parity includes organization context policy", () => {
     runStepsList: () => null as never,
     workflowPresetsList: () => null as never,
     usageList: () => null as never,
+    referencesResolve: () => null as never,
+    referencesSearch: () => null as never,
+    referencesList: () => null as never,
     sync: () => null as never,
   });
   registry.get("tasks.list").policy.organizationContext =
@@ -1255,6 +1258,10 @@ function invitationLedger() {
     status: "pending",
   };
   const inserted: unknown[][] = [];
+  const inviterIdentity = {
+    principalType: PrincipalType.Human as string,
+    holdsCreateGrant: false,
+  };
   const membershipById = (id: unknown) =>
     [...memberships.entries()].find(([, row]) => row.id === id);
   const invitationRow = (status: string) => ({
@@ -1300,10 +1307,9 @@ function invitationLedger() {
         const standing = memberships.get(invitation.inviter as never);
         return {
           rows: [{
-            principalType: PrincipalType.Human,
+            ...inviterIdentity,
             role: standing?.role ?? null,
             status: standing?.status ?? null,
-            holdsCreateGrant: false,
           }],
         };
       }
@@ -1427,6 +1433,7 @@ function invitationLedger() {
     invitation,
     inserted,
     memberships,
+    inviterIdentity,
     inviterPrincipal,
     inviterMembershipId,
   };
@@ -1492,6 +1499,37 @@ for (
     await assertRejects(ledger.accept, StandardError, "RESOURCE_NOT_FOUND");
     assertEquals(ledger.inserted.length, 0);
     assertEquals(ledger.invitation.status, "pending");
+  });
+}
+
+for (
+  const [label, identity, accepted] of [
+    ["a service sender holding a live create grant", {
+      principalType: PrincipalType.Service,
+      holdsCreateGrant: true,
+    }, true],
+    ["a service sender without a live create grant", {
+      principalType: PrincipalType.Service,
+      holdsCreateGrant: false,
+    }, false],
+    ["a human non-admin sender holding a create grant", {
+      principalType: PrincipalType.Human,
+      holdsCreateGrant: true,
+    }, false],
+  ] as const
+) {
+  test(`an invitation from ${label} is ${accepted ? "accepted" : "refused"}`, async () => {
+    const ledger = invitationLedger();
+    ledger.memberships.delete(ledger.inviterPrincipal);
+    Object.assign(ledger.inviterIdentity, identity);
+    if (accepted) {
+      const result = await ledger.accept();
+      assertEquals(result.invitation.status, "accepted");
+      assertEquals(ledger.inserted.length, 1);
+    } else {
+      await assertRejects(ledger.accept, StandardError, "RESOURCE_NOT_FOUND");
+      assertEquals(ledger.inserted.length, 0);
+    }
   });
 }
 
