@@ -397,6 +397,8 @@ export function renderCaddy(
       handle_response {
         root * ${root}/slots/${slot}/apps/web/dist
         header Cache-Control "no-store"
+        header X-Frame-Options "DENY"
+        header Content-Security-Policy "frame-ancestors 'none'"
         try_files {path} /index.html
         file_server
       }
@@ -411,6 +413,8 @@ export function renderCaddy(
       root * ${root}/deploy
       rewrite * /unavailable.html
       header Cache-Control "no-store"
+      header X-Frame-Options "DENY"
+      header Content-Security-Policy "frame-ancestors 'none'"
       templates {
         root ${markerDirectory}
       }
