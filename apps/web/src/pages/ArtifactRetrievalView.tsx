@@ -161,7 +161,9 @@ export function ArtifactRetrievalView(props: ArtifactRetrievalViewProps) {
                   {evidence.context}
                 </p>
               )}
-            {identity === "" ? null : <CodeBlock code={identity} />}
+            {identity === ""
+              ? null
+              : <CodeBlock code={identity} tabIndex={0} />}
             <div className="flex flex-wrap items-center gap-2">
               {evidence.taskAction === undefined ? null : (
                 <Button

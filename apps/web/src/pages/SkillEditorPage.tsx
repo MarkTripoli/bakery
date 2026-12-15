@@ -349,13 +349,17 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const focusFile = (fileId: string) =>
     focusAfterPaint(() =>
       document.querySelector<HTMLElement>(
-        `[data-testid="skill-editor-files"] [data-file="${fileId}"] button.ui-list-row__control`,
+        `[data-testid="skill-editor-files"] [data-file="${fileId}"] button[data-file-open]`,
       )
+    );
+  const actionsTrigger = (fileId: string) =>
+    document.querySelector<HTMLElement>(
+      `[data-testid="skill-editor-files"] [data-file="${fileId}"] [data-slot="popover-trigger"]`,
     );
   const focusRow = (index: number) =>
     focusAfterPaint(() => {
       const rows = document.querySelectorAll<HTMLElement>(
-        '[data-testid="skill-editor-files"] [data-file] button.ui-list-row__control',
+        '[data-testid="skill-editor-files"] [data-file] button[data-file-open]',
       );
       return rows[Math.min(index, rows.length - 1)] ?? null;
     });
@@ -554,11 +558,15 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           file: file.path,
         })}
         aria-pressed={state.selectedId === file.id}
+        data-file-open=""
         className="flex w-full min-w-0 flex-col gap-0.5 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-muted pointer-coarse:min-h-11"
         onClick={() => chooseFile(file)}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <span className="flex min-w-0 font-medium" title={file.path}>
+          <span
+            className="flex h-4 min-w-0 leading-4 font-medium"
+            title={file.path}
+          >
             <span className="truncate">{splitName(file.path).head}</span>
             <span className="shrink-0">{splitName(file.path).end}</span>
           </span>
@@ -603,35 +611,47 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
               <EllipsisIcon aria-hidden="true" />
             </Button>
           </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            aria-label={actionsFor}
-            className="flex w-auto min-w-40 flex-col gap-0.5 p-1"
-          >
-            <Button
-              className="justify-start pointer-coarse:h-11"
-              onClick={() => {
-                setMenuFor(null);
-                setRenaming(file);
-                open("rename");
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              {translate("library.skills.editor.file.rename")}
-            </Button>
-            <Button
-              className="justify-start pointer-coarse:h-11"
-              onClick={() => {
-                setMenuFor(null);
-                remove(file);
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              {translate("library.skills.editor.file.remove")}
-            </Button>
-          </PopoverContent>
+          {menuFor === file.id
+            ? (
+              <PopoverContent
+                align="end"
+                aria-label={actionsFor}
+                className="flex w-auto min-w-40 flex-col gap-0.5 p-1"
+                onCloseAutoFocus={(event) => {
+                  if (
+                    document.activeElement !== null &&
+                    document.activeElement !== document.body
+                  ) event.preventDefault();
+                }}
+              >
+                <Button
+                  className="justify-start pointer-coarse:h-11"
+                  onClick={() => {
+                    actionsTrigger(file.id)?.focus();
+                    setMenuFor(null);
+                    setRenaming(file);
+                    open("rename");
+                  }}
+                  size="sm"
+                  variant="ghost"
+                >
+                  {translate("library.skills.editor.file.rename")}
+                </Button>
+                <Button
+                  className="justify-start pointer-coarse:h-11"
+                  onClick={() => {
+                    actionsTrigger(file.id)?.focus();
+                    setMenuFor(null);
+                    remove(file);
+                  }}
+                  size="sm"
+                  variant="ghost"
+                >
+                  {translate("library.skills.editor.file.remove")}
+                </Button>
+              </PopoverContent>
+            )
+            : null}
         </Popover>
       </div>
     );

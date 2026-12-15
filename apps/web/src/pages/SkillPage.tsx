@@ -110,9 +110,11 @@ function Explained(
   },
 ) {
   return (
-    <div className="flex flex-wrap items-center gap-2" data-line="help">
-      <p className="text-sm text-muted-foreground">{text}</p>
-      <HelpTip label={label}>{help}</HelpTip>
+    <div className="flex items-start gap-2" data-line="help">
+      <p className="m-0 min-w-0 text-sm text-muted-foreground">{text}</p>
+      <span className="flex h-5 shrink-0 items-center">
+        <HelpTip label={label}>{help}</HelpTip>
+      </span>
     </div>
   );
 }
@@ -554,7 +556,7 @@ function UsedByCard(
           >
             {rows.map((row) => (
               <div key={row.versionId} role="listitem">
-                <div className="flex flex-wrap items-center gap-4 justify-between">
+                <div className="flex flex-wrap items-start gap-4 justify-between">
                   <div className="flex min-w-0 flex-col gap-1">
                     <p className="text-sm">
                       <UsedByName row={row} />
