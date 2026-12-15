@@ -1,7 +1,7 @@
 import {
   type ClipboardEvent,
   type KeyboardEvent,
-  type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useId,
@@ -10,100 +10,38 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { IconGlyph, type IconGlyphName } from "./atoms/IconGlyph.tsx";
-import { ProviderMark } from "./atoms/ProviderMark.tsx";
-import { Spinner } from "./atoms/Spinner.tsx";
-import "./prompt-editor.css";
-
-export type PromptChipState =
-  | "looking"
-  | "resolved"
-  | "no_access"
-  | "not_found"
-  | "unavailable";
-
-export type PromptChipDetail = Readonly<{
-  kind: string;
-  title?: string;
-  facts?: string;
-  gets: string;
-  href?: string;
-  open?: string;
-  read?: Readonly<{ text: string; title: string }>;
-}>;
-
-export type PromptChip = Readonly<{
-  key: string;
-  type: string;
-  label: string;
-  name: string;
-  glyph: IconGlyphName;
-  mono?: boolean;
-  state?: PromptChipState;
-  source?: string;
-  send?: Readonly<{ type: string; key: string }>;
-  detail?: PromptChipDetail;
-}>;
-
-export type PromptChipCardLabels = Readonly<{
-  gets: string;
-  open: string;
-  keep: string;
-  remove: string;
-}>;
-
-export type PromptNotice = Readonly<{
-  id: string;
-  tone: "info" | "warning";
-  text: string;
-  action?: Readonly<{ label: string; onAction: () => void }>;
-}>;
-
-export type PromptSegment = string | PromptChip;
-
-export type PromptMenuItem = Readonly<{
-  id: string;
-  label: string;
-  description?: string;
-  meta?: string;
-  status?: string;
-  glyph: IconGlyphName;
-  mono?: boolean;
-  disabled?: boolean;
-  mark?: Readonly<{ provider: string; name: string }>;
-  chip?: PromptChip;
-  onSelect?: () => void;
-}>;
-
-export type PromptMenuGroup = Readonly<{
-  label: string;
-  items: readonly PromptMenuItem[];
-}>;
-
-export type PromptMenu = Readonly<{
-  heading: string;
-  listLabel: string;
-  groups: readonly PromptMenuGroup[];
-  empty: string;
-  busy?: boolean;
-  footer?: ReactNode;
-  keys?: ReactNode;
-}>;
-
-export type PromptTrigger = "/" | "@";
-
-export type TaskComposerPrompt = Readonly<{
-  chips: readonly PromptChip[];
-  menu: (trigger: PromptTrigger, query: string) => PromptMenu | null;
-  triggers: readonly PromptTrigger[];
-  onQuery?: (trigger: PromptTrigger | null, query: string) => void;
-  paste?: (text: string) => readonly PromptSegment[] | null;
-  card?: PromptChipCardLabels;
-  fixed?: boolean;
-  notices?: readonly PromptNotice[];
-  hint?: ReactNode;
-  onChange: (description: string, chips: readonly PromptChip[]) => void;
-}>;
+import {
+  type PromptChip,
+  type PromptChipCardLabels,
+  type PromptMenu,
+  type PromptMenuItem,
+  type PromptSegment,
+  type PromptTrigger,
+  ProviderMark,
+  type TaskComposerPrompt,
+} from "@bakery/ui";
+import {
+  CHIP_FRAME,
+  CHIP_UNREADABLE,
+  ChipContent,
+  chipIcon,
+  isUnreadableChip,
+} from "@/components/brief-editor";
+import {
+  caretAfter,
+  CHIP_HOST,
+  chipHost,
+  chipsOf,
+  deleteTextIn,
+  endMarker,
+  neighbour,
+  placePopover,
+  rangeHasChip,
+  seed,
+  serialize,
+} from "@/components/chip-dom";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type OpenCard = Readonly<{
   host: HTMLElement;
@@ -119,171 +57,20 @@ type OpenMenu = Readonly<{
   anchor: DOMRect;
 }>;
 
-const MARKER = /\[ref:(\d+)\]/g;
-const LITERAL_MARKER = "[ref\u200b:";
+const POPOVER =
+  "fixed top-0 left-0 z-50 box-border flex max-w-full flex-col rounded-lg bg-popover font-sans text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden";
+const QUIET = "text-xs text-muted-foreground";
+const TOUCH = "pointer-coarse:h-11";
+const EDITOR =
+  "block min-h-32 min-w-0 cursor-text bg-transparent px-4 pt-4 pb-2 font-sans text-sm leading-6 whitespace-pre-wrap text-foreground outline-none [overflow-wrap:anywhere] data-[empty=true]:before:pointer-events-none data-[empty=true]:before:absolute data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]";
+
+function ItemIcon({ glyph }: { glyph: PromptChip["glyph"] }) {
+  const Icon = chipIcon(glyph);
+  return <Icon aria-hidden="true" className="size-4 shrink-0" />;
+}
+
+const PROMPT_CHIP_HOST = CHIP_HOST + " group/chip";
 const TRIGGER_AT_CARET = /(^|[\s ])([/@])([^\s /@]{0,30})$/;
-const MENU_GAP = 6;
-const SCREEN_EDGE = 16;
-const PHONE_WIDTH = 640;
-
-function chipHost(key: string): HTMLElement {
-  const host = globalThis.document.createElement("span");
-  host.contentEditable = "false";
-  host.dataset.chipKey = key;
-  host.className = "ui-prompt-chip";
-  return host;
-}
-
-function endMarker(): HTMLElement {
-  const end = globalThis.document.createElement("br");
-  end.dataset.promptEnd = "true";
-  return end;
-}
-
-function isEnd(node: Node): boolean {
-  return node instanceof HTMLElement && node.dataset.promptEnd !== undefined;
-}
-
-function chipKeyOf(node: Node): string | undefined {
-  return node instanceof HTMLElement ? node.dataset.chipKey : undefined;
-}
-
-function serialize(box: HTMLElement): { value: string; keys: string[] } {
-  const keys: string[] = [];
-  let value = "";
-  const walk = (node: Node) => {
-    const key = chipKeyOf(node);
-    if (node instanceof Text) {
-      value += node.data.replaceAll("\u00a0", " ").replaceAll(
-        "[ref:",
-        LITERAL_MARKER,
-      );
-    } else if (key !== undefined) {
-      keys.push(key);
-      value += "[ref:" + keys.length + "]";
-    } else if (isEnd(node)) {
-      return;
-    } else if (node instanceof HTMLBRElement) {
-      value += "\n";
-    } else if (node instanceof HTMLElement) {
-      if (value !== "" && !value.endsWith("\n")) value += "\n";
-      node.childNodes.forEach(walk);
-    }
-  };
-  box.childNodes.forEach(walk);
-  return { value, keys };
-}
-
-function seed(
-  box: HTMLElement,
-  value: string,
-  chips: readonly PromptChip[],
-): void {
-  box.replaceChildren();
-  let from = 0;
-  for (const found of value.matchAll(MARKER)) {
-    const chip = chips[Number(found[1]) - 1];
-    if (chip === undefined) continue;
-    if (found.index > from) {
-      box.append(
-        globalThis.document.createTextNode(value.slice(from, found.index)),
-      );
-    }
-    box.append(chipHost(chip.key));
-    from = found.index + found[0].length;
-  }
-  if (from < value.length) {
-    box.append(globalThis.document.createTextNode(value.slice(from)));
-  }
-  box.append(endMarker());
-}
-
-function chipsOf(box: HTMLElement): HTMLElement[] {
-  return Array.from(box.querySelectorAll<HTMLElement>("[data-chip-key]"));
-}
-
-function caretAfter(node: Node): void {
-  const selection = globalThis.getSelection();
-  const range = globalThis.document.createRange();
-  range.setStartAfter(node);
-  range.collapse(true);
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-}
-
-function neighbour(box: HTMLElement, forward: boolean): Node | null {
-  const selection = globalThis.getSelection();
-  if (!selection?.rangeCount || !selection.isCollapsed) return null;
-  const { startContainer: container, startOffset: offset } = selection
-    .getRangeAt(0);
-  let node: Node | null = null;
-  if (container === box) {
-    node = box.childNodes[forward ? offset : offset - 1] ?? null;
-  } else if (container instanceof Text && box.contains(container)) {
-    const length = container.data.length;
-    if (forward ? offset === length : offset === 0) {
-      node = forward ? container.nextSibling : container.previousSibling;
-    }
-  }
-  while (node instanceof Text && node.data === "") {
-    node = forward ? node.nextSibling : node.previousSibling;
-  }
-  return node;
-}
-
-function rangeHasChip(box: HTMLElement, range: Range): boolean {
-  return chipsOf(box).some((host) => range.intersectsNode(host));
-}
-
-function deleteTextIn(box: HTMLElement, range: Range): void {
-  const walker = globalThis.document.createTreeWalker(
-    box,
-    NodeFilter.SHOW_TEXT,
-  );
-  const hit: Text[] = [];
-  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-    if (
-      node instanceof Text && range.intersectsNode(node) &&
-      node.parentElement?.closest("[data-chip-key]") === null
-    ) {
-      hit.push(node);
-    }
-  }
-  const { startContainer, startOffset, endContainer, endOffset } = range;
-  for (const node of hit) {
-    const from = node === startContainer ? startOffset : 0;
-    const to = node === endContainer ? endOffset : node.length;
-    if (to > from) node.deleteData(from, to - from);
-  }
-  range.collapse(true);
-  const selection = globalThis.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-}
-
-function placeMenu(
-  menu: HTMLElement,
-  anchor: DOMRect,
-): { left: number; top: number; width?: number } {
-  const screenWidth = globalThis.document.documentElement.clientWidth;
-  const phone = screenWidth < PHONE_WIDTH;
-  const width = Math.min(
-    phone ? screenWidth : menu.offsetWidth,
-    screenWidth - SCREEN_EDGE * 2,
-  );
-  let left = phone ? SCREEN_EDGE : anchor.left;
-  if (!phone && left + width > screenWidth - SCREEN_EDGE) {
-    left = anchor.right - width;
-  }
-  left = Math.max(SCREEN_EDGE, left);
-  const room = globalThis.innerHeight - anchor.bottom - MENU_GAP;
-  const top = menu.offsetHeight > room && anchor.top > room
-    ? anchor.top - MENU_GAP - menu.offsetHeight
-    : anchor.bottom + MENU_GAP;
-  return phone
-    ? { left, top: Math.round(top), width }
-    : { left: Math.round(left), top: Math.round(top) };
-}
 
 function ChipBody(
   { chip, host, expanded, onOpen }: {
@@ -293,43 +80,46 @@ function ChipBody(
     onOpen?: (host: HTMLElement) => void;
   },
 ) {
-  const content = (
-    <>
-      {chip.state === "looking"
-        ? <Spinner />
-        : <IconGlyph name={chip.glyph} size="small" />}
-      <span
-        className="ui-prompt-chip__label"
-        data-rail="truncation-allowed"
-        data-mono={chip.mono ? "true" : undefined}
-      >
-        {chip.label}
-      </span>
-    </>
-  );
+  const unreadable = isUnreadableChip(chip);
+  const selected = "group-data-[selected=true]/chip:border-ring";
   return chip.detail === undefined || onOpen === undefined
     ? (
       <span
         aria-label={chip.name}
-        className="ui-prompt-chip__body"
+        data-slot="prompt-chip"
         data-state={chip.state}
         role="img"
+        className={cn(
+          "box-border inline-flex items-center",
+          CHIP_FRAME,
+          selected,
+          unreadable && CHIP_UNREADABLE,
+        )}
       >
-        {content}
+        <ChipContent chip={chip} />
       </span>
     )
     : (
-      <button
+      <Button
         aria-expanded={expanded}
         aria-haspopup="dialog"
         aria-label={chip.name}
-        className="ui-prompt-chip__body"
+        data-slot="prompt-chip"
         data-state={chip.state}
         onClick={() => onOpen(host)}
+        size="xs"
         type="button"
+        variant="outline"
+        className={cn(
+          CHIP_FRAME,
+          "select-none hover:bg-accent",
+          selected,
+          unreadable && CHIP_UNREADABLE,
+          unreadable && "hover:bg-amber-500/20",
+        )}
       >
-        {content}
-      </button>
+        <ChipContent chip={chip} />
+      </Button>
     );
 }
 
@@ -346,19 +136,14 @@ function ChipCard(
   },
 ) {
   const panel = useRef<HTMLDivElement>(null);
-  const [style, setStyle] = useState<
-    { left: number; top: number; width?: number } | null
-  >(null);
   const detail = chip.detail;
   useLayoutEffect(() => {
-    if (panel.current) setStyle(placeMenu(panel.current, anchor));
+    if (panel.current !== null) placePopover(panel.current, anchor);
   }, [anchor, chip]);
-  const placed = style !== null;
-  useEffect(() => {
-    if (!placed) return;
+  useLayoutEffect(() => {
     (panel.current?.querySelector<HTMLElement>("button, a") ?? panel.current)
       ?.focus();
-  }, [placed]);
+  }, []);
   useEffect(() => {
     const outside = (event: MouseEvent) => {
       const target = event.target as Element;
@@ -376,8 +161,8 @@ function ChipCard(
   return createPortal(
     <div
       aria-label={chip.name}
-      className="ui-prompt-card"
-      data-placed={style === null ? undefined : "true"}
+      data-slot="prompt-chip-card"
+      className={cn(POPOVER, "w-80 gap-3 p-4")}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
@@ -386,57 +171,59 @@ function ChipCard(
       }}
       ref={panel}
       role="dialog"
-      style={style ?? undefined}
       tabIndex={-1}
     >
-      <div className="ui-prompt-card__head">
-        <span className="ui-prompt-card__kind">{detail.kind}</span>
-        <span className="ui-prompt-card__title">
+      <div className="flex flex-col gap-1">
+        <span className={QUIET}>{detail.kind}</span>
+        <span className="font-medium [overflow-wrap:anywhere]">
           {detail.title ?? chip.label}
         </span>
         {detail.facts === undefined
           ? null
-          : <span className="ui-prompt-card__facts">{detail.facts}</span>}
+          : <span className={QUIET}>{detail.facts}</span>}
       </div>
-      <div className="ui-prompt-card__gets">
-        <span className="ui-prompt-card__gets-label">{labels.gets}</span>
+      <div className="flex flex-col gap-1">
+        <span className={QUIET}>{labels.gets}</span>
         <span>{detail.gets}</span>
         {detail.read === undefined
           ? null
           : (
-            <span className="ui-prompt-card__read" title={detail.read.title}>
+            <span className={QUIET} title={detail.read.title}>
               {detail.read.text}
             </span>
           )}
       </div>
-      <div className="ui-prompt-card__actions">
-        {detail.href === undefined ? null : (
-          <a
-            className="ui-prompt-card__action"
-            href={detail.href}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            {detail.open ?? labels.open}
-          </a>
-        )}
+      <div className="flex flex-wrap gap-2">
+        {detail.href === undefined
+          ? null
+          : (
+            <Button asChild size="sm" variant="outline" className={TOUCH}>
+              <a href={detail.href} rel="noopener noreferrer" target="_blank">
+                {detail.open ?? labels.open}
+              </a>
+            </Button>
+          )}
         {fixed || chip.source === undefined ? null : (
-          <button
-            className="ui-prompt-card__action"
+          <Button
             onClick={onKeep}
+            size="sm"
             type="button"
+            variant="outline"
+            className={TOUCH}
           >
             {labels.keep}
-          </button>
+          </Button>
         )}
         {fixed ? null : (
-          <button
-            className="ui-prompt-card__action"
+          <Button
             onClick={onRemove}
+            size="sm"
             type="button"
+            variant="outline"
+            className={TOUCH}
           >
             {labels.remove}
-          </button>
+          </Button>
         )}
       </div>
     </div>,
@@ -445,8 +232,9 @@ function ChipCard(
 }
 
 function PromptMenuPanel(
-  { menu, open, active, listId, onHover, onPick }: {
+  { menu, open, column, active, listId, onHover, onPick }: {
     menu: PromptMenu;
+    column: RefObject<HTMLDivElement | null>;
     open: OpenMenu;
     active: number;
     listId: string;
@@ -455,42 +243,50 @@ function PromptMenuPanel(
   },
 ) {
   const panel = useRef<HTMLDivElement>(null);
-  const [style, setStyle] = useState<
-    { left: number; top: number; width?: number } | null
-  >(null);
   useLayoutEffect(() => {
-    if (panel.current) setStyle(placeMenu(panel.current, open.anchor));
-  }, [open.anchor, menu]);
+    if (panel.current !== null) {
+      placePopover(
+        panel.current,
+        open.anchor,
+        column.current?.parentElement?.getBoundingClientRect(),
+      );
+    }
+  }, [open.anchor, menu, column]);
   let index = -1;
   return createPortal(
     <div
       aria-label={menu.heading}
-      className="ui-prompt-menu"
+      data-slot="prompt-menu"
       role="region"
-      data-placed={style === null ? undefined : "true"}
+      className={cn(POPOVER, "w-140")}
       onMouseDown={(event) => event.preventDefault()}
       ref={panel}
-      style={style ?? undefined}
     >
-      <div className="ui-prompt-menu__head">
-        <span className="ui-prompt-menu__trigger">{open.trigger}</span>
-        <span className="ui-prompt-menu__heading">
+      <div className="flex items-center gap-2.5 border-b border-border px-4 py-2 text-xs">
+        <span className="font-mono text-foreground">{open.trigger}</span>
+        <span className="text-muted-foreground">
           {open.query === ""
             ? null
-            : <span className="ui-prompt-menu__query">{open.query}</span>}
+            : (
+              <span className="me-1 font-mono text-foreground">
+                {open.query}
+              </span>
+            )}
           {menu.heading}
         </span>
       </div>
       <ul
         aria-label={menu.listLabel}
-        className="ui-prompt-menu__list"
+        className="m-0 max-h-76 list-none overflow-y-auto px-0 py-1"
         id={listId}
         role="listbox"
       >
         {menu.groups.map((group) => (
           <li key={group.label} role="presentation">
-            <span className="ui-prompt-menu__group">{group.label}</span>
-            <ul role="presentation">
+            <span className="block px-4 pt-2 pb-1 text-xs text-muted-foreground">
+              {group.label}
+            </span>
+            <ul role="presentation" className="m-0 list-none p-0">
               {group.items.map((item) => {
                 index += 1;
                 const position = index;
@@ -498,7 +294,7 @@ function PromptMenuPanel(
                   <li
                     aria-disabled={item.disabled || undefined}
                     aria-selected={position === active}
-                    className="ui-prompt-menu__item"
+                    className="group/item mx-2 flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-selected:bg-accent pointer-coarse:min-h-11"
                     id={listId + "-" + position}
                     key={item.id}
                     onMouseDown={(event) => {
@@ -509,7 +305,7 @@ function PromptMenuPanel(
                     role="option"
                   >
                     {item.mark === undefined
-                      ? <IconGlyph name={item.glyph} size="small" />
+                      ? <ItemIcon glyph={item.glyph} />
                       : (
                         <ProviderMark
                           name={item.mark.name}
@@ -517,16 +313,25 @@ function PromptMenuPanel(
                         />
                       )}
                     <span
-                      className="ui-prompt-menu__label"
-                      data-mono={item.mono ? "true" : undefined}
+                      className={cn(
+                        "flex-none font-medium",
+                        item.mono && "font-mono",
+                      )}
                     >
                       {item.label}
                     </span>
-                    <span className="ui-prompt-menu__description">
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground group-aria-selected/item:text-foreground">
                       {item.description}
                     </span>
-                    <span className="ui-prompt-menu__meta">{item.meta}</span>
-                    <span className="ui-prompt-menu__status">
+                    <span
+                      className={cn(
+                        QUIET,
+                        "flex-none group-aria-selected/item:text-foreground max-[743px]:hidden",
+                      )}
+                    >
+                      {item.meta}
+                    </span>
+                    <span className={cn(QUIET, "flex-none")}>
                       {item.status}
                     </span>
                   </li>
@@ -537,17 +342,23 @@ function PromptMenuPanel(
         ))}
         {index < 0
           ? (
-            <li className="ui-prompt-menu__empty" role="presentation">
+            <li
+              className="p-4 text-sm text-muted-foreground"
+              role="presentation"
+            >
               {menu.empty}
             </li>
           )
           : null}
       </ul>
-      <div className="ui-prompt-menu__foot">
-        {menu.footer === undefined
-          ? <span />
-          : <span className="ui-prompt-menu__footer">{menu.footer}</span>}
-        <span className="ui-prompt-menu__keys">{menu.keys}</span>
+      <div
+        className={cn(
+          "flex items-center justify-between gap-2.5 border-t border-border px-4 py-2 text-xs text-muted-foreground",
+          menu.footer === undefined && "max-[743px]:hidden",
+        )}
+      >
+        {menu.footer === undefined ? <span /> : <span>{menu.footer}</span>}
+        <span className="max-[743px]:hidden">{menu.keys}</span>
       </div>
     </div>,
     globalThis.document.body,
@@ -566,7 +377,6 @@ export function PromptEditor(
     invalid,
     onSubmit,
     onFiles,
-    surface = "composer",
   }: {
     id: string;
     label: string;
@@ -578,7 +388,6 @@ export function PromptEditor(
     invalid?: boolean;
     onSubmit: () => void;
     onFiles?: (files: readonly File[]) => void;
-    surface?: "composer" | "text" | "field";
   },
 ) {
   const {
@@ -636,7 +445,7 @@ export function PromptEditor(
     const same = emitted.current?.value === value &&
       (emitted.current.keys === keys || !value.includes("[ref:"));
     if (same) return;
-    seed(el, value, chips);
+    seed(el, value, chips, PROMPT_CHIP_HOST);
     emitted.current = null;
     refresh();
   }, [value, chips, refresh]);
@@ -737,7 +546,7 @@ export function PromptEditor(
     } else {
       const space = globalThis.document.createTextNode(" ");
       range.insertNode(space);
-      range.insertNode(chipHost(chip.key));
+      range.insertNode(chipHost(chip.key, PROMPT_CHIP_HOST));
       caretAfter(space);
     }
     setOpen(null);
@@ -773,7 +582,7 @@ export function PromptEditor(
         fragment.append(globalThis.document.createTextNode(segment));
       } else {
         known.current.set(segment.key, segment);
-        fragment.append(chipHost(segment.key));
+        fragment.append(chipHost(segment.key, PROMPT_CHIP_HOST));
       }
     }
     const last = fragment.lastChild;
@@ -946,13 +755,11 @@ export function PromptEditor(
         aria-multiline="true"
         aria-placeholder={placeholder}
         aria-readonly={readOnly ? true : undefined}
-        className={surface === "composer"
-          ? "ui-task-composer__text ui-prompt-editor"
-          : "ui-prompt-editor"}
+        className={EDITOR}
         contentEditable={!readOnly}
         data-empty={empty ? "true" : undefined}
         data-placeholder={placeholder}
-        data-surface={surface}
+        data-slot="prompt-editor"
         id={id}
         onBlur={() => setOpen(null)}
         onInput={() => {
@@ -1001,6 +808,7 @@ export function PromptEditor(
         ? (
           <PromptMenuPanel
             active={active}
+            column={box}
             listId={listId}
             menu={menu}
             onHover={setActive}

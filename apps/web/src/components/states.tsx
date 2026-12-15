@@ -108,10 +108,10 @@ export function LoadFailedState(props: StateProps) {
   return (
     <Empty
       role="alert"
-      data-state="load-failed"
-      data-ui-component="errorState"
       data-testid={props["data-testid"]}
       data-ui-region={props["data-ui-region"]}
+      data-slot="load-failed"
+      data-state="load-failed"
       className={frame(props.size)}
     >
       <StateBody {...props} />

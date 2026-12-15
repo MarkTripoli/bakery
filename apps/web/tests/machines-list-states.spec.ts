@@ -1,4 +1,4 @@
-import { anyLoadFailure } from "./helpers/load-failed.ts";
+import { loadFailed } from "./helpers/load-failed.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { shot } from "./helpers/real-api.ts";
@@ -452,7 +452,7 @@ test.describe("machines list states", () => {
     )
       .toBeVisible();
     await expectScene(
-      anyLoadFailure(page),
+      loadFailed(page),
       "server-error",
     );
     await shot(page, "machines-list-error");

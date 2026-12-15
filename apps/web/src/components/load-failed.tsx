@@ -1,5 +1,7 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
 import { Scene, type SceneId } from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -60,7 +62,7 @@ export function LoadFailedState(
       data-state={state}
       data-variant={variant}
       className={cn(
-        "font-sans text-foreground",
+        "bg-card font-sans text-card-foreground",
         FRAME[size],
         variant === "page" && "min-h-60",
       )}
@@ -80,5 +82,26 @@ export function LoadFailedState(
       </EmptyHeader>
       {action ? <EmptyContent>{action}</EmptyContent> : null}
     </Empty>
+  );
+}
+
+export function LoadFailedAction(
+  { busy = false, children, ...rest }:
+    & Omit<ComponentProps<typeof Button>, "variant" | "size" | "className">
+    & Readonly<{ busy?: boolean }>,
+) {
+  return (
+    <Button
+      aria-busy={busy || undefined}
+      {...rest}
+      variant="outline"
+      size="sm"
+      className="pointer-coarse:h-11"
+    >
+      {busy
+        ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+        : null}
+      {children}
+    </Button>
   );
 }

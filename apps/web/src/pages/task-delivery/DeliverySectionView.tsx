@@ -3,6 +3,7 @@ import { OutputsNoAccess } from "../../app/no-access.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import * as UI from "@bakery/ui";
+import { LoadFailedState } from "@/components/load-failed";
 import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
@@ -552,13 +553,13 @@ export function DeliverySectionView(
       )}
       {state === "error" && (
         <DeliveryRow>
-          <UI.ErrorState
+          <LoadFailedState
+            size="panel"
             action={
               <DeliveryButton onClick={onRetry}>
                 {t("tasks.delivery.error.retry")}
               </DeliveryButton>
             }
-            data-span="column"
             description={t("tasks.delivery.error.description")}
             title={t("tasks.delivery.error.title")}
             variant="region"

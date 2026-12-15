@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import * as UI from "@bakery/ui";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
@@ -386,16 +387,14 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                 variant="list"
               />
               <UI.Panel data-testid="plugin-not-found">
-                <UI.ErrorState
-                  layout="centered"
+                <LoadFailedState
                   title={translate("settings.plugins.page.notFound")}
                   action={
-                    <UI.Button
-                      variant="secondary"
+                    <LoadFailedAction
                       onClick={() => void navigate({ to: PLUGINS_PATH })}
                     >
                       {translate("settings.plugins.page.back")}
-                    </UI.Button>
+                    </LoadFailedAction>
                   }
                 />
               </UI.Panel>

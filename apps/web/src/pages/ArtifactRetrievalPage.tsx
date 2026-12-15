@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
+import { Button } from "@/components/ui/button";
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { ArtifactRevisionDetailsView } from "./ArtifactRevisionDetailsView.tsx";
@@ -520,32 +522,43 @@ export function ArtifactRetrievalPage(
   };
   const authRecoveryAction = routeFailureCode === "AUTH_FACTOR_REQUIRED"
     ? (
-      <UI.Inline gap="compact" variant="actions">
-        <UI.Button
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Button
           data-testid="artifact-retrieval-auth-action"
+          size="sm"
+          className="pointer-coarse:h-11"
           onClick={() => {
             rememberAuthDestination();
             void navigate({ to: TWO_FACTOR_PATH });
           }}
         >
           {translate("auth.twoFactor.verify")}
-        </UI.Button>
-        <UI.Link
-          data-testid="artifact-retrieval-recovery-action"
-          href={RECOVERY_CODE_PATH}
-          onClick={(event) => {
-            event.preventDefault();
-            rememberAuthDestination();
-            void navigate({ to: RECOVERY_CODE_PATH });
-          }}
+        </Button>
+        <Button
+          asChild
+          size="sm"
+          variant="link"
+          className="pointer-coarse:h-11"
         >
-          {translate("auth.twoFactor.useBackupCode")}
-        </UI.Link>
-      </UI.Inline>
+          <a
+            data-testid="artifact-retrieval-recovery-action"
+            href={RECOVERY_CODE_PATH}
+            onClick={(event) => {
+              event.preventDefault();
+              rememberAuthDestination();
+              void navigate({ to: RECOVERY_CODE_PATH });
+            }}
+          >
+            {translate("auth.twoFactor.useBackupCode")}
+          </a>
+        </Button>
+      </div>
     )
     : (
-      <UI.Button
+      <Button
         data-testid="artifact-retrieval-auth-action"
+        size="sm"
+        className="pointer-coarse:h-11"
         onClick={() => {
           rememberAuthDestination();
           if (
@@ -562,7 +575,7 @@ export function ArtifactRetrievalPage(
         }}
       >
         {translate("auth.signIn.submit")}
-      </UI.Button>
+      </Button>
     );
 
   const view: RetrievalView = routeFailureCode === "AUTH_FORBIDDEN"
@@ -754,8 +767,8 @@ export function ArtifactRetrievalPage(
   // Recoverable failures keep an in-place retry. A keyboard-initiated retry
   // returns focus to the stable page heading after the replacement succeeds.
   const retryAction = (
-    <UI.Button
-      aria-busy={retrying || undefined}
+    <LoadFailedAction
+      busy={retrying}
       data-testid="artifact-retrieval-retry"
       onClick={(event) => {
         const keyboardRetry = event.detail === 0 &&
@@ -780,11 +793,9 @@ export function ArtifactRetrievalPage(
         void artifact.refetch();
         void versions.refetch();
       }}
-      state={retrying ? "busy" : "default"}
-      variant="secondary"
     >
       {translate("core.actions.retry")}
-    </UI.Button>
+    </LoadFailedAction>
   );
 
   const title = view.kind === "ready"
@@ -850,7 +861,7 @@ export function ArtifactRetrievalPage(
         ? null
         : view.kind === "auth-required"
         ? (
-          <UI.ErrorState
+          <LoadFailedState
             action={authRecoveryAction}
             data-testid="artifact-retrieval-auth-required"
             description={translate(
@@ -862,7 +873,7 @@ export function ArtifactRetrievalPage(
         )
         : view.kind === "unavailable"
         ? (
-          <UI.ErrorState
+          <LoadFailedState
             data-testid="artifact-retrieval-unavailable"
             description={translate("artifact.retrieval.unavailableDescription")}
             title={translate("artifact.retrieval.unavailableTitle")}
@@ -871,7 +882,7 @@ export function ArtifactRetrievalPage(
         )
         : view.kind === "offline"
         ? (
-          <UI.ErrorState
+          <LoadFailedState
             scene="offline"
             action={retryAction}
             data-testid="artifact-retrieval-offline"
@@ -883,7 +894,7 @@ export function ArtifactRetrievalPage(
         )
         : view.kind === "error"
         ? (
-          <UI.ErrorState
+          <LoadFailedState
             scene="server-error"
             action={retryAction}
             data-testid="artifact-retrieval-error"

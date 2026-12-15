@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import * as UI from "@bakery/ui";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type {
   PluginAuthoringRunCreateInput,
   PluginAuthoringRunResponse,
@@ -326,18 +327,16 @@ export function PluginAuthoringPage(
                 variant="list"
               />
               <UI.Panel data-testid="authoring-not-available">
-                <UI.ErrorState
-                  layout="centered"
+                <LoadFailedState
                   title={base === undefined
                     ? translate("settings.plugins.create.notFound")
                     : translate("settings.plugins.create.notYours")}
                   action={
-                    <UI.Button
-                      variant="secondary"
+                    <LoadFailedAction
                       onClick={() => void navigate({ to: PLUGINS_PATH })}
                     >
                       {translate("settings.plugins.create.back")}
-                    </UI.Button>
+                    </LoadFailedAction>
                   }
                 />
               </UI.Panel>
@@ -360,7 +359,6 @@ export function PluginAuthoringPage(
                   description={translate(
                     "settings.plugins.create.forbidden.next",
                   )}
-                  layout="centered"
                   title={translate("settings.plugins.create.forbidden.title")}
                 />
               </UI.Panel>

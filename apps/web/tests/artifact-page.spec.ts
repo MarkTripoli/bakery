@@ -359,6 +359,7 @@ test("forbidden artifact hides preview and comments", async ({ page }) => {
   );
   await page.goto(PATH);
   await expect(page.getByTestId("artifact-retrieval-forbidden")).toBeVisible();
+  await still(page, "artifact-no-access");
   await expect(page.locator('[data-ui-component="artifactViewer"]'))
     .toHaveCount(0);
   await expect(page.getByLabel("Comment", { exact: true })).toHaveCount(0);

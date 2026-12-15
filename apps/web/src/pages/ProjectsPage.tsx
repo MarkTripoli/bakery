@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type { ApplicationResponse, RepositoryResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -307,8 +308,7 @@ export function ProjectsPage() {
           )
           : loadFailed
           ? (
-            <UI.ErrorState
-              data-span="column"
+            <LoadFailedState
               scene={loadOffline ? "offline" : "server-error"}
               title={translate(
                 (loadOffline
@@ -321,15 +321,14 @@ export function ProjectsPage() {
                   : "projects.list.error.description") as never,
               )}
               action={
-                <UI.Button
-                  variant="secondary"
+                <LoadFailedAction
                   onClick={() => {
                     void applications.refetch();
                     void repositories.refetch();
                   }}
                 >
                   {translate("projects.list.retry" as never)}
-                </UI.Button>
+                </LoadFailedAction>
               }
             />
           )

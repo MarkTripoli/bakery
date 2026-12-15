@@ -21,6 +21,20 @@ import {
   PlugIcon,
   TriangleAlertIcon,
 } from "lucide-react";
+import {
+  caretAfter,
+  CHIP_HOST,
+  chipKeyOf,
+  chipsOf,
+  deleteTextIn,
+  endMarker,
+  isEnd,
+  neighbour,
+  placePopover,
+  rangeHasChip,
+  seed,
+  serialize,
+} from "@/components/chip-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -40,13 +54,6 @@ export type BriefEditorProps = Readonly<{
 
 type OpenCard = Readonly<{ host: HTMLElement; anchor: DOMRect }>;
 
-const MARKER = /\[ref:(\d+)\]/g;
-const LITERAL_MARKER = "[ref\u200b:";
-const CARD_GAP = 6;
-const SCREEN_EDGE = 16;
-const PHONE_WIDTH = 640;
-const CHIP_HOST = "inline-block max-w-full align-baseline select-all";
-
 const CHIP_ICON: Readonly<Record<string, LucideIcon>> = {
   issue: CircleDotIcon,
   branch: GitBranchIcon,
@@ -63,173 +70,26 @@ const SURFACE = {
     "box-border max-h-80 min-h-16 w-full cursor-text overflow-y-auto rounded-md border border-input bg-transparent px-2.5 py-2 text-base shadow-xs transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30",
 } as const;
 
-const CHIP_FRAME =
+export const CHIP_FRAME =
   "h-6 max-w-full gap-1.5 rounded-md border border-border bg-muted px-2 font-sans text-xs font-normal whitespace-nowrap text-foreground";
 
-const CHIP_UNREADABLE = "border-amber-500/40 bg-amber-500/10";
-
-function chipHost(key: string): HTMLElement {
-  const host = globalThis.document.createElement("span");
-  host.contentEditable = "false";
-  host.dataset.chipKey = key;
-  host.className = CHIP_HOST;
-  return host;
-}
-
-function endMarker(): HTMLElement {
-  const end = globalThis.document.createElement("br");
-  end.dataset.promptEnd = "true";
-  return end;
-}
-
-function isEnd(node: Node): boolean {
-  return node instanceof HTMLElement && node.dataset.promptEnd !== undefined;
-}
-
-function chipKeyOf(node: Node): string | undefined {
-  return node instanceof HTMLElement ? node.dataset.chipKey : undefined;
-}
-
-function serialize(box: HTMLElement): { value: string; keys: string[] } {
-  const keys: string[] = [];
-  let value = "";
-  const walk = (node: Node) => {
-    const key = chipKeyOf(node);
-    if (node instanceof Text) {
-      value += node.data.replaceAll("\u00a0", " ").replaceAll(
-        "[ref:",
-        LITERAL_MARKER,
-      );
-    } else if (key !== undefined) {
-      keys.push(key);
-      value += "[ref:" + keys.length + "]";
-    } else if (isEnd(node)) {
-      return;
-    } else if (node instanceof HTMLBRElement) {
-      value += "\n";
-    } else if (node instanceof HTMLElement) {
-      if (value !== "" && !value.endsWith("\n")) value += "\n";
-      node.childNodes.forEach(walk);
-    }
-  };
-  box.childNodes.forEach(walk);
-  return { value, keys };
-}
-
-function seed(
-  box: HTMLElement,
-  value: string,
-  chips: readonly PromptChip[],
-): void {
-  box.replaceChildren();
-  let from = 0;
-  for (const found of value.matchAll(MARKER)) {
-    const chip = chips[Number(found[1]) - 1];
-    if (chip === undefined) continue;
-    if (found.index > from) {
-      box.append(
-        globalThis.document.createTextNode(value.slice(from, found.index)),
-      );
-    }
-    box.append(chipHost(chip.key));
-    from = found.index + found[0].length;
-  }
-  if (from < value.length) {
-    box.append(globalThis.document.createTextNode(value.slice(from)));
-  }
-  box.append(endMarker());
-}
-
-function chipsOf(box: HTMLElement): HTMLElement[] {
-  return Array.from(box.querySelectorAll<HTMLElement>("[data-chip-key]"));
-}
-
-function caretAfter(node: Node): void {
-  const selection = globalThis.getSelection();
-  const range = globalThis.document.createRange();
-  range.setStartAfter(node);
-  range.collapse(true);
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-}
-
-function neighbour(box: HTMLElement, forward: boolean): Node | null {
-  const selection = globalThis.getSelection();
-  if (!selection?.rangeCount || !selection.isCollapsed) return null;
-  const { startContainer: container, startOffset: offset } = selection
-    .getRangeAt(0);
-  let node: Node | null = null;
-  if (container === box) {
-    node = box.childNodes[forward ? offset : offset - 1] ?? null;
-  } else if (container instanceof Text && box.contains(container)) {
-    const length = container.data.length;
-    if (forward ? offset === length : offset === 0) {
-      node = forward ? container.nextSibling : container.previousSibling;
-    }
-  }
-  while (node instanceof Text && node.data === "") {
-    node = forward ? node.nextSibling : node.previousSibling;
-  }
-  return node;
-}
+export const CHIP_UNREADABLE = "border-amber-500/40 bg-amber-500/10";
 
 function isChip(node: Node | null): boolean {
   return node !== null && chipKeyOf(node) !== undefined;
 }
 
-function rangeHasChip(box: HTMLElement, range: Range): boolean {
-  return chipsOf(box).some((host) => range.intersectsNode(host));
+export function chipIcon(glyph: PromptChip["glyph"]): LucideIcon {
+  return CHIP_ICON[glyph] ?? LinkIcon;
 }
 
-function deleteTextIn(box: HTMLElement, range: Range): void {
-  const walker = globalThis.document.createTreeWalker(
-    box,
-    NodeFilter.SHOW_TEXT,
-  );
-  const hit: Text[] = [];
-  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-    if (
-      node instanceof Text && range.intersectsNode(node) &&
-      node.parentElement?.closest("[data-chip-key]") === null
-    ) {
-      hit.push(node);
-    }
-  }
-  const { startContainer, startOffset, endContainer, endOffset } = range;
-  for (const node of hit) {
-    const from = node === startContainer ? startOffset : 0;
-    const to = node === endContainer ? endOffset : node.length;
-    if (to > from) node.deleteData(from, to - from);
-  }
-  range.collapse(true);
-  const selection = globalThis.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
+export function isUnreadableChip(chip: PromptChip): boolean {
+  return chip.state === "no_access" || chip.state === "not_found" ||
+    chip.state === "unavailable";
 }
 
-function placeCard(card: HTMLElement, anchor: DOMRect): void {
-  const screenWidth = globalThis.document.documentElement.clientWidth;
-  const phone = screenWidth < PHONE_WIDTH;
-  const width = Math.min(
-    phone ? screenWidth : card.offsetWidth,
-    screenWidth - SCREEN_EDGE * 2,
-  );
-  let left = phone ? SCREEN_EDGE : anchor.left;
-  if (!phone && left + width > screenWidth - SCREEN_EDGE) {
-    left = anchor.right - width;
-  }
-  left = Math.max(SCREEN_EDGE, left);
-  const room = globalThis.innerHeight - anchor.bottom - CARD_GAP;
-  const top = card.offsetHeight > room && anchor.top > room
-    ? anchor.top - CARD_GAP - card.offsetHeight
-    : anchor.bottom + CARD_GAP;
-  card.style.left = Math.round(left) + "px";
-  card.style.top = Math.round(top) + "px";
-  card.style.width = phone ? width + "px" : "";
-}
-
-function ChipContent({ chip }: { chip: PromptChip }) {
-  const Icon = CHIP_ICON[chip.glyph] ?? LinkIcon;
+export function ChipContent({ chip }: { chip: PromptChip }) {
+  const Icon = chipIcon(chip.glyph);
   return (
     <>
       {chip.state === "looking"
@@ -258,8 +118,7 @@ function ChipBody(
     onOpen: (host: HTMLElement) => void;
   },
 ) {
-  const unreadable = chip.state === "no_access" ||
-    chip.state === "not_found" || chip.state === "unavailable";
+  const unreadable = isUnreadableChip(chip);
   return chip.detail === undefined
     ? (
       <span
@@ -309,18 +168,14 @@ function ChipCard(
   },
 ) {
   const panel = useRef<HTMLDivElement>(null);
-  const [placed, setPlaced] = useState(false);
   const detail = chip.detail;
   useLayoutEffect(() => {
-    if (panel.current === null) return;
-    placeCard(panel.current, anchor);
-    setPlaced(true);
+    if (panel.current !== null) placePopover(panel.current, anchor);
   }, [anchor, chip]);
-  useEffect(() => {
-    if (!placed) return;
+  useLayoutEffect(() => {
     (panel.current?.querySelector<HTMLElement>("button, a") ?? panel.current)
       ?.focus();
-  }, [placed]);
+  }, []);
   useEffect(() => {
     const outside = (event: MouseEvent) => {
       const target = event.target as Element;
@@ -348,10 +203,7 @@ function ChipCard(
       ref={panel}
       role="dialog"
       tabIndex={-1}
-      className={cn(
-        "fixed top-0 left-0 z-50 box-border flex w-80 max-w-full flex-col gap-3 rounded-lg bg-popover p-4 font-sans text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden",
-        placed ? "visible" : "invisible",
-      )}
+      className="fixed top-0 left-0 z-50 box-border flex w-80 max-w-full flex-col gap-3 rounded-lg bg-popover p-4 font-sans text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden"
     >
       <div className="flex flex-col gap-1">
         <span className="text-xs text-muted-foreground">{detail.kind}</span>
@@ -447,7 +299,7 @@ export function BriefEditor(
     const same = emitted.current?.value === value &&
       (emitted.current.keys === keys || !value.includes("[ref:"));
     if (same) return;
-    seed(el, value, chips);
+    seed(el, value, chips, CHIP_HOST);
     emitted.current = null;
     refresh();
   }, [value, chips, refresh]);

@@ -1,4 +1,4 @@
-import { anyLoadFailure, loadFailed } from "./helpers/load-failed.ts";
+import { loadFailed } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
@@ -42,7 +42,7 @@ test("a failed Work load is one error block with a content-width secondary butto
       }),
   );
   await page.goto("/tasks");
-  const error = anyLoadFailure(page);
+  const error = loadFailed(page);
   await expect(error).toBeVisible();
   await expect(error).toContainText("Tasks could not be loaded");
   await expect(error).toContainText("Check your connection, then try again.");
@@ -85,7 +85,7 @@ test("trying again after a failed Work load reads the list again", async ({ page
   failing = false;
   await retry.click();
   await expect.poll(() => reads).toBeGreaterThan(before);
-  await expect(anyLoadFailure(page)).toHaveCount(0);
+  await expect(loadFailed(page)).toHaveCount(0);
 });
 
 async function openRefusedTask(page: Page, status: 404 | 403) {

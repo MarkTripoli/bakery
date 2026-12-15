@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { ArtifactViewer } from "@/components/artifact-viewer";
 import { useBakeryApi } from "../../api/context.tsx";
 import { skillFileQueryOptions } from "../../api/query.ts";
 import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
@@ -82,7 +83,7 @@ export function SkillFileView(
     );
   }
   return (
-    <UI.ArtifactViewer
+    <ArtifactViewer
       label={translate("library.skill.files.contents")}
       size="full"
       content={textContent("markdown", shownWords, markdownLabels)}

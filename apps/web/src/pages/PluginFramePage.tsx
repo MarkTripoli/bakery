@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import * as UI from "@bakery/ui";
+import { LoadFailedState } from "@/components/load-failed";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
@@ -164,7 +165,7 @@ export function PluginFramePage(
     )
     : reason === "no_access" || reason === "not_granted"
     ? (
-      <UI.ErrorState
+      <LoadFailedState
         scene="forbidden"
         title={translate("settings.plugins.frame.noAccess.title")}
       />

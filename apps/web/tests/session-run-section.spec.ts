@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import {
   MOCK_ORGANIZATION_ID,
@@ -808,7 +809,7 @@ test("a failed artifacts read is a compact error with a secondary Try again", as
       },
     }));
   await page.goto(`/tasks/${taskId}`);
-  const error = page.locator('[data-ui-component="errorState"]', {
+  const error = loadFailed(page).filter({
     hasText: "Artifacts could not be loaded",
   });
   await expect(error).toBeVisible({ timeout: 20_000 });

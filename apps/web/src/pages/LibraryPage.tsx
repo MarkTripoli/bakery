@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type {
   AgentDefinitionResponse,
   MemoryEntryResponse,
@@ -308,14 +309,14 @@ export function LibraryPage() {
         title={title}
         variant={phone ? "list" : "table"}
       >
-        <UI.ErrorState
+        <LoadFailedState
+          size="panel"
           action={
-            <UI.Button
-              variant="secondary"
+            <LoadFailedAction
               onClick={() => void query.refetch()}
             >
               {translate("library.retry" as never)}
-            </UI.Button>
+            </LoadFailedAction>
           }
           description={translate(
             (offlineRegion
@@ -462,7 +463,7 @@ export function LibraryPage() {
     )
     : failure !== undefined && !regionsLoadAlone
     ? (
-      <UI.ErrorState
+      <LoadFailedState
         scene={offline ? "offline" : "server-error"}
         title={translate(
           (offline ? "library.offlineTitle" : "library.error.title") as never,
@@ -473,12 +474,11 @@ export function LibraryPage() {
             : "library.error.description") as never,
         )}
         action={
-          <UI.Button
-            variant="secondary"
+          <LoadFailedAction
             onClick={() => active.forEach((query) => void query.refetch())}
           >
             {translate("library.retry" as never)}
-          </UI.Button>
+          </LoadFailedAction>
         }
       />
     )
