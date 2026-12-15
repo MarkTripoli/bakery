@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/empty";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
-export function GitHubNotConnectedState(
+export function IssueSourceNotConnectedState(
   { isAdmin, onConnect, ...rest }: Readonly<{
     isAdmin: boolean;
     onConnect: () => void;

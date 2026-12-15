@@ -12,7 +12,7 @@ import {
 import { useConnectivity } from "../app/connectivity.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { GitHubNotConnectedState } from "@/components/github-not-connected";
+import { IssueSourceNotConnectedState } from "@/components/issue-source-not-connected";
 import { sourceRows } from "./issue-sources.ts";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import {
@@ -114,7 +114,7 @@ export function IssueSettingsListPage() {
         )
         : notConnected
         ? (
-          <GitHubNotConnectedState
+          <IssueSourceNotConnectedState
             data-testid="issue-settings-not-connected"
             isAdmin={isAdmin}
             onConnect={() =>

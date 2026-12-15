@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
-import { GitHubNotConnectedState } from "@/components/github-not-connected";
+import { IssueSourceNotConnectedState } from "@/components/issue-source-not-connected";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -398,7 +398,7 @@ export function IssuesPage() {
           : null}
         {notConnected
           ? (
-            <GitHubNotConnectedState
+            <IssueSourceNotConnectedState
               data-testid="issues-not-connected"
               isAdmin={isAdmin}
               onConnect={() =>
