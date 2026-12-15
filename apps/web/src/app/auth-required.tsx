@@ -5,6 +5,7 @@ import type {
 } from "@tanstack/react-router";
 import { redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { isUuid } from "@bakery/contracts/contracts";
 import { authProblemCode, RouteAuthProblem } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { RouteError } from "../shell/AppLayout.tsx";
@@ -12,7 +13,11 @@ import { ForbiddenStatus, useWorkPath } from "../shell/status-pages.tsx";
 import { AuthButton } from "../components/auth/auth-controls.tsx";
 import { AuthError, AuthFrame } from "../components/auth/auth-frame.tsx";
 import type { SessionController } from "./session.ts";
-import { rememberCurrentReturnTo, rememberDestination } from "./auth-return.ts";
+import {
+  rememberCurrentReturnTo,
+  rememberDestination,
+  signedInLanding,
+} from "./auth-return.ts";
 import {
   isAuthEntryPath,
   ORGANIZATIONS_PATH,
@@ -77,6 +82,21 @@ export function requireSession(
       return _exhaustive;
     }
   }
+}
+
+export function leaveWhenSignedIn(
+  session: SessionController,
+  invitation?: string,
+): void {
+  if (session.getSnapshot().status !== "authenticated") return;
+  if (invitation !== undefined && isUuid(invitation)) {
+    throw redirect({
+      to: "/invitations/$invitationId",
+      params: { invitationId: invitation },
+      replace: true,
+    });
+  }
+  throw redirect({ href: signedInLanding(), replace: true });
 }
 
 /** Renders sign-in-required copy for a 401 Problem and keeps the deep link. */

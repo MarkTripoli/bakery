@@ -7,6 +7,8 @@ import {
   postSignInDestination,
   rememberDestination,
   rememberReturnTo,
+  SIGNED_IN_HOME,
+  signedInLanding,
 } from "../../apps/web/src/app/auth-return.ts";
 
 function recordingStorage() {
@@ -207,4 +209,18 @@ test("a stored desktop sign-in question wins after sign-in, even before an organ
   storage.setItem(AUTH_RETURN_TO_KEY, target);
   assertEquals(postSignInDestination({ outcome: "choose", storage }), target);
   assertEquals(storage.entries.has(AUTH_RETURN_TO_KEY), false);
+});
+
+test("signedInLanding sends a signed-in person to their deep link or New task", () => {
+  const storage = recordingStorage();
+  assertEquals(signedInLanding(storage), SIGNED_IN_HOME);
+  storage.setItem(AUTH_RETURN_TO_KEY, "/library?tab=skills");
+  assertEquals(signedInLanding(storage), "/library?tab=skills");
+  assertEquals(storage.entries.get(AUTH_RETURN_TO_KEY), "/library?tab=skills");
+  storage.setItem(AUTH_RETURN_TO_KEY, "/sign-in/two-factor");
+  assertEquals(signedInLanding(storage), SIGNED_IN_HOME);
+  storage.setItem(AUTH_RETURN_TO_KEY, "/organizations");
+  assertEquals(signedInLanding(storage), SIGNED_IN_HOME);
+  storage.setItem(AUTH_RETURN_TO_KEY, "//elsewhere.example/x");
+  assertEquals(signedInLanding(storage), SIGNED_IN_HOME);
 });

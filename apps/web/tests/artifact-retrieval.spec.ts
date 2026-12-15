@@ -309,6 +309,28 @@ function problemResponse(status: number, code: string) {
  * produced; `listNextCursor` drives the count caption's "is this a total?"
  * decision.
  */
+async function signedOutOnSignInPages(page: Page) {
+  let credentialsSent = false;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      new URL(request.url()).pathname.startsWith("/api/auth/")
+    ) credentialsSent = true;
+  });
+  await page.route("**/v1/me", (route) => {
+    const onPage = new URL(route.request().frame().url()).pathname;
+    if (credentialsSent || !onPage.startsWith("/sign-in")) {
+      return route.fallback();
+    }
+    return route.fulfill(
+      problemResponse(
+        401,
+        onPage === "/sign-in" ? "AUTH_REQUIRED" : "AUTH_FACTOR_REQUIRED",
+      ),
+    );
+  });
+}
+
 async function stubArtifactReads(page: Page, options: {
   readonly artifact?: { readonly status: number; readonly code: string };
   readonly version?: typeof VERSION;
@@ -430,6 +452,7 @@ async function stubOrganizationResolutionRetry(
 test.describe("artifact retrieval states", () => {
   test.beforeEach(async ({ page }) => {
     await mockAuthenticatedSession(page);
+    await signedOutOnSignInPages(page);
   });
 
   test("hydrates the organization scope on a direct deep link and shows the selected revision", async ({ page }) => {
@@ -536,15 +559,16 @@ test.describe("artifact retrieval states", () => {
   ) {
     test(`resets sign-in after ${continuationFailure.code} on the same route and preserves the artifact return-to`, async ({ page }) => {
       let signInRequests = 0;
-      let continuationFailureReturned = false;
       await page.addInitScript((returnTo) => {
         sessionStorage.setItem("bakery.auth.returnTo.v1", returnTo);
       }, ARTIFACT_PATH);
       await page.goto("/sign-in");
       await page.unroute("**/v1/me");
       await page.route("**/v1/me", (route) => {
-        if (signInRequests === 1 && !continuationFailureReturned) {
-          continuationFailureReturned = true;
+        if (signInRequests === 0) {
+          return route.fulfill(problemResponse(401, "AUTH_REQUIRED"));
+        }
+        if (signInRequests === 1) {
           return route.fulfill(problemResponse(401, continuationFailure.code));
         }
         return route.fulfill(json(AUTHENTICATED_IDENTITY));
@@ -587,10 +611,13 @@ test.describe("artifact retrieval states", () => {
   }
 
   test("preserves an invitation destination after an indeterminate sign-in response and factor continuation", async ({ page }) => {
-    let authState: "authenticated" | "factor-pending" = "authenticated";
+    let authState: "signedOut" | "authenticated" | "factor-pending" =
+      "signedOut";
     await page.unroute("**/v1/me");
     await page.route("**/v1/me", (route) => {
-      return authState === "factor-pending"
+      return authState === "signedOut"
+        ? route.fulfill(problemResponse(401, "AUTH_REQUIRED"))
+        : authState === "factor-pending"
         ? route.fulfill(problemResponse(401, "AUTH_FACTOR_REQUIRED"))
         : route.fulfill(json(AUTHENTICATED_IDENTITY));
     });
@@ -661,15 +688,13 @@ test.describe("artifact retrieval states", () => {
 
   test("resets the TOTP challenge after factor-pending on the same route and preserves the artifact return-to", async ({ page }) => {
     let verificationRequests = 0;
-    let continuationFailureReturned = false;
     await page.addInitScript((returnTo) => {
       sessionStorage.setItem("bakery.auth.returnTo.v1", returnTo);
     }, ARTIFACT_PATH);
     await page.goto("/sign-in/two-factor");
     await page.unroute("**/v1/me");
     await page.route("**/v1/me", (route) => {
-      if (verificationRequests === 1 && !continuationFailureReturned) {
-        continuationFailureReturned = true;
+      if (verificationRequests < 2) {
         return route.fulfill(problemResponse(401, "AUTH_FACTOR_REQUIRED"));
       }
       return route.fulfill(json(AUTHENTICATED_IDENTITY));
@@ -757,7 +782,7 @@ test.describe("artifact retrieval states", () => {
     await page.unroute("**/v1/me");
     await page.route("**/v1/me", (route) => {
       if (verificationRequests === 0) {
-        return route.fulfill(json(AUTHENTICATED_IDENTITY));
+        return route.fulfill(problemResponse(401, "AUTH_FACTOR_REQUIRED"));
       }
       identityRequests += 1;
       return identityRequests === 1
@@ -904,6 +929,16 @@ test.describe("artifact retrieval states", () => {
         },
       },
     ] as const;
+
+    await page.route("**/v1/me", (route) =>
+      route.fulfill(
+        problemResponse(
+          401,
+          new URL(route.request().frame().url()).pathname === "/sign-in"
+            ? "AUTH_REQUIRED"
+            : "AUTH_FACTOR_REQUIRED",
+        ),
+      ));
 
     let protectedReadRequests = 0;
     let identityRequests = 0;
