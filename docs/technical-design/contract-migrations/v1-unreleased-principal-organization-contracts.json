@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "51660c29e553943c53fa24c4173dea0d8b32a866"
+    "58be481f817c8f2ab713dbb1e3c18cc4d5aabcc6"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:9b17dac143858606874b58557cc61e42953b0792abbe2b7a2df2fc3159dd1f8c",
-  "reason": "The organization's default agents now include the agent that answers chat questions, so AgentDefaults.answering is required (#1423), onto main 51660c29. The earlier approval for 12e8f20d is displaced.",
+  "targetCompatibilityDigest": "sha256:e97dfbf998d6dc0ad89180120fb58415fdeb6589ca58c70d409179ace4769c3f",
+  "reason": "Reading the installation's restore answers 200 with InstallationRestoreRead, whose restore is null when no restore has ever run, instead of RESTORE_NOT_HELD (#1763), onto main 58be481f. The earlier approval for 51660c29 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "51660c29e553943c53fa24c4173dea0d8b32a866"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:9b17dac143858606874b58557cc61e42953b0792abbe2b7a2df2fc3159dd1f8c",
+      "reason": "The organization's default agents now include the agent that answers chat questions, so AgentDefaults.answering is required (#1423), onto main 51660c29. The earlier approval for 12e8f20d is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

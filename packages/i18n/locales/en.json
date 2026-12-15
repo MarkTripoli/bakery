@@ -2977,6 +2977,7 @@
   "installation.restore.title": "Finish the restore",
   "installation.restore.description": "Bakery was restored from a backup and is held: people can read everything, but nobody can start or change work. Turn it back on in three steps. A step cannot be undone.",
   "installation.restore.nav": "Restore",
+  "installation.restore.idle.description": "After Bakery is restored from a backup, you turn it back on here.",
   "installation.restore.nav.held": "Held",
   "installation.restore.loading": "Loading the restore",
   "installation.restore.error": "The restore could not be loaded.",

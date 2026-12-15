@@ -11222,7 +11222,7 @@
       "access": "Installation administrator",
       "permission": "backup:read",
       "input": "Empty",
-      "output": "InstallationRestore",
+      "output": "InstallationRestoreRead",
       "event": "",
       "mcp": null,
       "idempotency": "read",
@@ -11233,7 +11233,6 @@
         "AUTH_FACTOR_REQUIRED",
         "AUTH_FORBIDDEN",
         "SESSION_REQUIRED",
-        "RESTORE_NOT_HELD",
         "INTERNAL"
       ],
       "organizationContext": "installation_administrator_scope"

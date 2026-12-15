@@ -42809,6 +42809,21 @@
         "workersEnabledBy": "Who turned workers on and released the restore; null until that step is taken."
       }
     },
+    "InstallationRestoreRead": {
+      "fields": [
+        "restore"
+      ],
+      "fieldTypes": {
+        "restore": "InstallationRestore|null"
+      },
+      "nullableFields": [
+        "restore"
+      ],
+      "description": "The answer to reading the installation's restore: the most recent restore, or null when no restore has ever run.",
+      "fieldDescriptions": {
+        "restore": "The most recent restore, held or released; null when no restore has ever run on this installation."
+      }
+    },
     "InstallationRestoreActor": {
       "fields": [
         "principalId",
