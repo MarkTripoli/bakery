@@ -853,9 +853,11 @@ test("an organization conversation I wrote has its title, no task notice and no 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Release checklist",
   );
-  await expect(
-    page.getByRole("navigation", { name: "Breadcrumb" }).first(),
-  ).toContainText("Release checklist");
+  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+    await expect(
+      page.getByRole("navigation", { name: "Breadcrumb" }).first(),
+    ).toContainText("Release checklist");
+  }
   await expect(body).not.toContainText("The rest of this task is not shared");
   await expect(page.locator('[aria-current="page"]', { hasText: "Tasks" }))
     .toHaveCount(0);

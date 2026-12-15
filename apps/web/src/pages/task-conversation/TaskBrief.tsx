@@ -21,6 +21,7 @@ import { rememberCurrentReturnTo } from "../../app/auth-return.ts";
 import { SIGN_IN_PATH } from "../../app/auth-paths.ts";
 import { taskReferencesQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
+import { useSessionController } from "../../app/session-context.tsx";
 import {
   formatTaskCount,
   TASK_DESCRIPTION_COUNTER_FROM,
@@ -222,6 +223,7 @@ function TaskBriefForm(
   const { translate: t, locale } = useI18n();
   const id = useId();
   const navigate = useNavigate();
+  const session = useSessionController();
   const [opened] = useState(task);
   const [draft] = useState(() => locked ? null : readBriefDraft(task.id));
   const tagged = references.length > 0;
@@ -278,8 +280,9 @@ function TaskBriefForm(
     onClose();
   };
 
-  const signIn = () => {
+  const signIn = async () => {
     rememberCurrentReturnTo();
+    await session.refresh();
     void navigate({ to: SIGN_IN_PATH, search: { reason: "expired" } });
   };
 
@@ -462,7 +465,7 @@ function TaskBriefForm(
               type="button"
               size="sm"
               className="pointer-coarse:h-11"
-              onClick={signIn}
+              onClick={() => void signIn()}
             >
               {t("tasks.conversation.brief.signIn")}
             </Button>

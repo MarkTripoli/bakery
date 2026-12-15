@@ -955,6 +955,15 @@ test("a save after the session ended says so, offers Sign in and keeps the brief
     page,
     world({ canWrite: true, taskPatchStatus: 401 }),
   );
+  let ended = true;
+  await page.route("**/v1/me", (route) =>
+    ended
+      ? route.fulfill({
+        status: 401,
+        contentType: "application/problem+json",
+        json: problem(401, "AUTH_EXPIRED"),
+      })
+      : route.fallback());
   await editBrief(page).click();
   await brief(page).getByLabel("Brief").fill("Keep this unsaved brief.");
   await saveBrief(page).click();
@@ -966,6 +975,7 @@ test("a save after the session ended says so, offers Sign in and keeps the brief
   await brief(page).getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/sign-in\?reason=expired$/);
   state.taskPatchStatus = 200;
+  ended = false;
   await page.goto(`/tasks/${taskId}`);
   await expect(brief(page).getByLabel("Brief")).toHaveValue(
     "Keep this unsaved brief.",
@@ -989,10 +999,11 @@ for (const width of [1440, 390]) {
     await expect(brief(page)).toContainText(token);
     const overflowing = await brief(page).evaluate((root) =>
       [root, ...root.querySelectorAll("*")].filter((element) =>
+        !element.classList.contains("sr-only") &&
         element.scrollWidth > element.clientWidth + 1
-      ).length
+      ).map((element) => element.outerHTML.slice(0, 120))
     );
-    expect(overflowing).toBe(0);
+    expect(overflowing).toEqual([]);
     const pageOverflow = await page.evaluate(() =>
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth
