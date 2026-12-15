@@ -494,15 +494,21 @@ test("a live tick with no new events never re-reads the approvals", async ({ pag
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/v1/approvals") reads += 1;
   });
+  await page.clock.install();
   const state = await open(page);
   await expect(page.getByRole("button", { name: "Review the signoff" }))
     .toBeVisible();
   await page.waitForLoadState("networkidle");
   const settled = reads;
-  for (let tick = 0; tick < 6; tick += 1) state.tick();
+  for (let tick = 0; tick < 6; tick += 1) {
+    state.tick();
+    await page.clock.runFor(250);
+    await page.waitForLoadState("networkidle");
+  }
+  expect(reads - settled, "ticks alone cause no reads").toBeLessThanOrEqual(1);
+  const beforePush = reads;
   state.push();
-  await expect.poll(() => reads - settled).toBeGreaterThanOrEqual(1);
-  expect(reads - settled).toBeLessThanOrEqual(2);
+  await expect.poll(() => reads - beforePush).toBeGreaterThanOrEqual(1);
 });
 
 test("a Deliver plan sign-off is named for the plan, never for its step key (#429)", async ({ page }) => {

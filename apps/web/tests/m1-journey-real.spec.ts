@@ -1419,8 +1419,12 @@ test("P8 faults on a run: lost response, offline window, worker killed mid-run, 
     timeout: 12 * MINUTE,
   });
   const offlineAt = new Date();
+  const failedWhileOffline = page.waitForEvent("requestfailed", {
+    predicate: (request) => new URL(request.url()).pathname.startsWith("/v1/"),
+    timeout: 2 * MINUTE,
+  });
   await context.setOffline(true);
-  await page.waitForFunction(() => !navigator.onLine);
+  await failedWhileOffline;
   await context.setOffline(false);
   const onlineAt = new Date();
   await expect(stepRow(page, "Implement")).toHaveCount(1);
@@ -1595,6 +1599,22 @@ test("P9 changes, cancel and recover: revision 3, a cancelled run, a run queued 
     async () => (await api.get<Run>(`/v1/runs/${recoverRunId}`)).status,
     { timeout: 90_000, message: "the run is admitted and queued" },
   ).toBe("queued");
+  const downWindowFrom = new Date();
+  const downStatuses: Run["status"][] = [];
+  await expect.poll(async () => {
+    downStatuses.push(
+      (await api.get<Run>(`/v1/runs/${recoverRunId}`)).status,
+    );
+    return sweepRunsStartedSince(downWindowFrom);
+  }, {
+    timeout: 3 * MINUTE,
+    intervals: [5_000],
+    message: "a scheduled engine tick passes while the worker is down",
+  }).toBeGreaterThanOrEqual(1);
+  expect(
+    downStatuses.filter((status) => TERMINAL_RUN_STATUSES.includes(status)),
+    "nothing runs on a dead worker",
+  ).toEqual([]);
   const waiting = (await api.get<Run>(`/v1/runs/${recoverRunId}`)).status;
   expect(TERMINAL_RUN_STATUSES, "nothing runs on a dead worker").not.toContain(
     waiting,

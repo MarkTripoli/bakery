@@ -525,13 +525,6 @@ export async function createFirstAdmin(
   }
 }
 
-/**
- * Operator step 3, the only owner-SQL write in the spec: moves one approval's
- * `expires_at` into the past. It runs exactly `FORCE_APPROVAL_EXPIRY_SQL`
- * (`m1-stack-env.ts`), logs the SQL text and the row count, and fails unless
- * one row changed. The `fault-log.txt` line keeps one shape the orchestrator
- * parses: `<iso> forceApprovalExpiry approvalId=<id> rowCount=<n> sql=<text>`.
- */
 export const SWEEP_FUNCTION_SLUG =
   "bakery-server-bakery-conversation-turn-recovery";
 
@@ -565,6 +558,13 @@ export async function sweepRunsStartedSince(since: Date): Promise<number> {
   }
 }
 
+/**
+ * Operator step 3, the only owner-SQL write in the spec: moves one approval's
+ * `expires_at` into the past. It runs exactly `FORCE_APPROVAL_EXPIRY_SQL`
+ * (`m1-stack-env.ts`), logs the SQL text and the row count, and fails unless
+ * one row changed. The `fault-log.txt` line keeps one shape the orchestrator
+ * parses: `<iso> forceApprovalExpiry approvalId=<id> rowCount=<n> sql=<text>`.
+ */
 export async function forceApprovalExpiry(approvalId: string): Promise<void> {
   const context = control("forceApprovalExpiry");
   try {

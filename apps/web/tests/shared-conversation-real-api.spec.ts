@@ -225,11 +225,16 @@ test(
 
     // ---- no duplicated sends: a double click sends one message -------------
     const posts: string[] = [];
+    const openPosts = new Set<unknown>();
+    const isPost = (request: { method(): string; url(): string }) =>
+      request.method() === "POST" && request.url().includes("/messages");
     b.on("request", (request) => {
-      if (
-        request.method() === "POST" && request.url().includes("/messages")
-      ) posts.push(request.postData() ?? "");
+      if (!isPost(request)) return;
+      posts.push(request.postData() ?? "");
+      openPosts.add(request);
     });
+    b.on("requestfinished", (request) => openPosts.delete(request));
+    b.on("requestfailed", (request) => openPosts.delete(request));
     await b.getByLabel("Discuss", { exact: true }).check({ force: true });
     await message(b).fill("Sent exactly once.");
     await send(b).dblclick();
@@ -237,6 +242,13 @@ test(
     await expect(log(a).getByText("Sent exactly once.")).toBeVisible({
       timeout: 30_000,
     });
+    await expect(async () => {
+      expect(openPosts.size).toBe(0);
+      await b.evaluate(() =>
+        new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))
+      );
+      expect(openPosts.size).toBe(0);
+    }).toPass();
     expect(posts).toHaveLength(1);
     const once = (await messagesOf(a, conversationId)).filter((item) =>
       item.body === "Sent exactly once."
