@@ -201,6 +201,9 @@ export function NotificationsPage(
             message: translate("notifications.row.saveFailed"),
           });
         }
+      } catch (error) {
+        ownRestore.cancel();
+        throw error;
       } finally {
         setPendingReadIds((current) => {
           const next = new Set(current);
