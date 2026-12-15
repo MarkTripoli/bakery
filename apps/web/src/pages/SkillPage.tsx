@@ -33,11 +33,7 @@ import {
   skillUseGrantsQueryOptions,
   skillVersionsQueryOptions,
 } from "../api/query.ts";
-import {
-  asyncKindForError,
-  failureStatus,
-  isForbiddenFailure,
-} from "../app/async-state.ts";
+import { asyncKindForError, isForbiddenFailure } from "../app/async-state.ts";
 import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
@@ -56,6 +52,10 @@ import {
   useUpdateAgents,
 } from "./library/SkillUsedByUpdate.tsx";
 import { SkillUseVersion } from "./library/SkillUseVersion.tsx";
+import {
+  skillLinkWellFormed,
+  skillReadNotFound,
+} from "./library/skill-read-failure.ts";
 import { useCanChangeSkill } from "./library/useCanChangeSkill.ts";
 import { useOrganizationInSentence } from "./library/useOrganizationName.ts";
 import {
@@ -1061,7 +1061,12 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
   const navigate = useNavigate();
   const { translate } = useI18n();
   useRestoreOrganizationScope();
-  const read = useQuery(skillQueryOptions(api, scope, skillId));
+  const wellFormed = skillLinkWellFormed(skillId);
+  const options = skillQueryOptions(api, scope, skillId);
+  const read = useQuery({
+    ...options,
+    enabled: wellFormed && options.enabled,
+  });
   const refuses = useAccessRefusal();
   const skill = read.data;
 
@@ -1088,7 +1093,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
   const back = () =>
     void navigate(leaveDeadEnd({ to: "/library", search: { tab: "skills" } }));
 
-  if (read.isPending) {
+  if (wellFormed && read.isPending) {
     return (
       <>
         {breadcrumbs}
@@ -1109,7 +1114,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
   }
   if (read.isError || skill === undefined) {
     const refused = read.isError && refuses(read.error);
-    const missing = !refused && failureStatus(read.error) === 404;
+    const missing = !refused && skillReadNotFound(skillId, read.error);
     const offline = asyncKindForError(read.error) === "offline";
     return (
       <>
