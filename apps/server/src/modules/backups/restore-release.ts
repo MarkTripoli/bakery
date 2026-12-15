@@ -169,21 +169,16 @@ export async function readHeldRestore(
   return row;
 }
 
-/**
- * installationRestore.get: the most recent restore, held or released, so the
- * finished page can be opened again as a record. RESTORE_NOT_HELD only when no
- * restore has ever run.
- */
 export async function getRestore(
   transaction: PgTransactionClient,
-): Promise<View> {
+): Promise<{ restore: View | null }> {
   const result = await transaction.query<StoredRow>(
     `select ${COLUMNS} from bakery.installation_restores
       order by restored_at desc, id limit 1`,
   );
   const row = result.rows[0];
-  if (row === undefined) throw new StandardError({ code: "RESTORE_NOT_HELD" });
-  return view(row, await stepActors(transaction, row.id));
+  if (row === undefined) return { restore: null };
+  return { restore: view(row, await stepActors(transaction, row.id)) };
 }
 
 /** Whether a restore holds the installation now; readable by everyone. */

@@ -5,6 +5,7 @@ import {
   type Upload,
   type UploadFiles,
   Uploads,
+  canRetry,
 } from "../../apps/web/src/pages/files/uploads.ts";
 
 type Call = { readonly name: string; readonly input: unknown };
@@ -347,5 +348,45 @@ test("two files go up at once and a cancelled one leaves its turn to the next (#
   assertEquals(run.named("uploadLimits").length, 3);
   assertEquals(run.uploads.snapshot().length, 2);
   await run.reaches("saved");
+  run.uploads.close();
+});
+
+test("a name over 255 characters is saved under a shortened name that keeps its extension (#1778)", async () => {
+  const run = rig();
+  const long = `${"a".repeat(252)}.pdf`;
+  run.uploads.add(
+    [new File(["0123"], long, { type: "application/pdf" })],
+    folder,
+  );
+  await run.reaches("saved");
+  const path = (run.named("save")[0] as { path: string }).path;
+  const name = path.slice("/Projects/".length);
+  assertEquals(name.length, 255);
+  assertEquals(name.endsWith(".pdf"), true);
+  run.uploads.close();
+});
+
+test("a path the server rejects fails as a name that is too long, with no Try again (#1778)", async () => {
+  const run = rig({
+    save: () => ({
+      ok: false,
+      error: {
+        kind: "problem",
+        problem: {
+          code: "VALIDATION_FAILED",
+          retryable: false,
+          issues: [{ path: "/path", message: "too_long" }],
+        },
+      },
+    } as unknown as Answer),
+  });
+  run.uploads.add([report()], folder);
+  const failed = await run.reaches("failed");
+  assertEquals(failed.state, {
+    step: "failed",
+    failure: { reason: "nameTooLong" },
+  });
+  assertEquals(canRetry({ reason: "nameTooLong" }), false);
+  assertEquals(canRetry({ reason: "stopped" }), true);
   run.uploads.close();
 });

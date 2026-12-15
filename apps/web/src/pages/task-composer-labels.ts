@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import type { TaskComposerLabels, TaskComposerSetupReason } from "@bakery/ui";
 import type { Translator } from "@bakery/i18n";
-import { RouterLink } from "../app/router-link.tsx";
+import { InlineRouterLink } from "../app/router-link.tsx";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { MAX_ATTACHMENTS } from "./task-attachments/attachments.ts";
 
@@ -186,7 +186,7 @@ export function composerLabels(
               rules: LINK_SLOT,
             }),
             createElement(
-              RouterLink,
+              InlineRouterLink,
               { to: "/settings/organization/repository-rules" },
               t("tasks.composer.setup.rulesPage"),
             ),
@@ -199,7 +199,7 @@ export function composerLabels(
           ? withLink(
             t(`tasks.composer.setup.${reason}`, { defaultAgents: LINK_SLOT }),
             createElement(
-              RouterLink,
+              InlineRouterLink,
               { to: "/settings/organization/default-agents" },
               t("tasks.composer.setup.defaultAgentsPage"),
             ),
@@ -213,7 +213,7 @@ export function composerLabels(
 /** The link to the Projects page that the setup reasons put where they name it. */
 function projectsLink(t: Translator) {
   return createElement(
-    RouterLink,
+    InlineRouterLink,
     { to: "/projects" },
     t("tasks.composer.setup.projectsPage"),
   );

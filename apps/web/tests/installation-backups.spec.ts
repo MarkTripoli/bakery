@@ -164,24 +164,26 @@ async function fixture(page: Page, options: Options = {}) {
     (route) =>
       options.restoreHeld
         ? route.fulfill(json({
-          id: "00000000-0000-4000-8000-000000000901",
-          backupName: "bakery-2026-11-20",
-          cutoffAt: hoursAgo(50),
-          restoredAt: hoursAgo(2),
-          effectsHeld: 0,
-          attemptsQuarantined: 0,
-          jobsAwaitingReconciliation: 0,
-          workersRevoked: 0,
-          intakeEnabledAt: null,
-          intakeEnabledBy: null,
-          dispatchEnabledAt: null,
-          dispatchEnabledBy: null,
-          workersEnabledAt: null,
-          workersEnabledBy: null,
-          releasedAt: null,
-          nextStep: "intake",
+          restore: {
+            id: "00000000-0000-4000-8000-000000000901",
+            backupName: "bakery-2026-11-20",
+            cutoffAt: hoursAgo(50),
+            restoredAt: hoursAgo(2),
+            effectsHeld: 0,
+            attemptsQuarantined: 0,
+            jobsAwaitingReconciliation: 0,
+            workersRevoked: 0,
+            intakeEnabledAt: null,
+            intakeEnabledBy: null,
+            dispatchEnabledAt: null,
+            dispatchEnabledBy: null,
+            workersEnabledAt: null,
+            workersEnabledBy: null,
+            releasedAt: null,
+            nextStep: "intake",
+          },
         }))
-        : route.fulfill(problem(409, "RESTORE_NOT_HELD")),
+        : route.fulfill(json({ restore: null })),
   );
   await page.route(
     (url) => url.pathname === "/v1/installation/updates/status",

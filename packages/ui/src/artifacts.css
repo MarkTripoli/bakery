@@ -191,6 +191,12 @@
 .ui-send-to-agent-dialog pre > code {
   font-family: var(--font-code);
 }
+.ui-markdown ul {
+  list-style: disc;
+}
+.ui-markdown ol {
+  list-style: decimal;
+}
 .ui-markdown ul,
 .ui-markdown ol {
   margin: 0;
@@ -280,7 +286,13 @@
   }
 }
 .ui-markdown :is(h2, h3, h4, h5, h6) {
+  margin: 0;
+  font: var(--text-body);
+  font-weight: var(--weight-semibold);
   line-height: var(--space-6);
+}
+.ui-markdown h2 {
+  font: var(--text-title);
 }
 .ui-markdown__fields dt {
   color: var(--ink-secondary);

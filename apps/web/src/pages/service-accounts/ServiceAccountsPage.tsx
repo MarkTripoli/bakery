@@ -10,6 +10,7 @@ import {
   effectiveAccessQueryOptions,
   organizationQueryOptions,
 } from "../../api/query.ts";
+import { isForbiddenFailure } from "../../app/async-state.ts";
 import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import * as organizationSelection from "../../app/organization-selection.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
@@ -224,7 +225,11 @@ export function ServiceAccountsPage() {
   const waitingOffline = loading && offline;
   const refused = !loading &&
     [access, members].some((query) => query.isError && refuses(query.error));
-  const forbidden = !loading && organizationId !== null && access.isError;
+  const forbidden = !loading && organizationId !== null &&
+    (access.isError ||
+      [principals, tokens].some((query) =>
+        query.isError && isForbiddenFailure(query.error)
+      ));
   const failed = loadQueries.some((query) => query.isError);
   const ready = !loading && !forbidden && !refused && !failed;
   const pending = (...queries: readonly { readonly isPending: boolean }[]) =>

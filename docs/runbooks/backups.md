@@ -580,7 +580,8 @@ POST /v1/installation/restore/steps   {"step": "intake", "confirmation": "<backu
 ```
 
 The confirmation is the restored backup's name, exactly as `GET` shows it as
-`backupName`. A wrong one changes nothing.
+`restore.backupName`. `restore` is `null` when no restore has run, and then there
+is nothing to confirm or step. A wrong confirmation changes nothing.
 
 | order | step       | what opens                                                     | what you do on the host first                                                                                     |
 | ----- | ---------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |

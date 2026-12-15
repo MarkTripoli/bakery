@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type {
   AgentDefinitionResponse,
@@ -659,8 +660,22 @@ export function LibraryPage() {
               variant={phone ? "list" : "table"}
             >
               {empty(
-                translate("library.agents.emptyTitle" as never),
-                translate("library.agents.emptyDescription" as never),
+                translate("library.agents.emptyTitle"),
+                translate(
+                  canManage
+                    ? "library.agents.emptyDescription"
+                    : "library.agents.emptyDescriptionMember",
+                ),
+                <Button
+                  variant={canManage ? "default" : "outline"}
+                  onClick={() =>
+                    void navigate({
+                      to: "/library",
+                      search: {},
+                    })}
+                >
+                  {translate("library.agents.emptyAction")}
+                </Button>,
               )}
             </UI.ListSection>
           )}

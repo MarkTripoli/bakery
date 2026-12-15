@@ -6,7 +6,7 @@ export function MachineLoading(
 ) {
   return (
     <LoadingArea page={page}>
-      <UI.Stack gap="compact" role="status" aria-label={label}>
+      <UI.Stack gap="compact" role="status" aria-busy="true" aria-label={label}>
         <UI.Skeleton shape="row" />
         <UI.Skeleton shape="row" />
         <UI.Skeleton shape="row" />

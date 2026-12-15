@@ -1638,6 +1638,21 @@ test.describe("contextual feature availability", () => {
 
   test("/register says New accounts are paused when signups are off", async ({ page }) => {
     await mockFeatureAvailability(page, { signups: false });
+    await page.route("**/v1/me", (route) =>
+      route.fulfill({
+        status: 401,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/auth-required",
+          title: "Authentication required",
+          status: 401,
+          detail: "Authentication is required.",
+          code: "AUTH_REQUIRED",
+          requestId: "00000000-0000-4000-8000-000000000210",
+          traceId: "00000000-0000-4000-8000-000000000211",
+          retryable: false,
+        }),
+      }));
     await page.goto("/register");
     await expect(page.getByTestId("registration-paused")).toContainText(
       "New accounts are paused",
@@ -1647,6 +1662,21 @@ test.describe("contextual feature availability", () => {
 
   test("/register shows no pause notice while signups are open", async ({ page }) => {
     await mockFeatureAvailability(page, { signups: true });
+    await page.route("**/v1/me", (route) =>
+      route.fulfill({
+        status: 401,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/auth-required",
+          title: "Authentication required",
+          status: 401,
+          detail: "Authentication is required.",
+          code: "AUTH_REQUIRED",
+          requestId: "00000000-0000-4000-8000-000000000210",
+          traceId: "00000000-0000-4000-8000-000000000211",
+          retryable: false,
+        }),
+      }));
     await page.goto("/register");
     await expect(page.getByTestId("join")).toBeVisible();
     await expect(page.getByTestId("registration-paused")).toHaveCount(0);
@@ -1802,6 +1832,18 @@ test.describe("profile page", () => {
     await page.getByLabel("Display name").fill("Alex M.");
     await expect(page.getByRole("button", { name: "Save profile" }))
       .toBeEnabled();
+  });
+
+  test("on a phone the profile page keeps the Menu tab and the Settings header", async ({ page }) => {
+    await mockProfile(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/settings/profile");
+    await expect(page.locator("main h1")).toHaveText("Profile");
+    await expect(page.getByRole("button", { name: "Menu", exact: true }))
+      .toBeVisible();
+    await expect(page.locator(".bakery-top-bar__title")).toHaveText(
+      "Settings",
+    );
   });
 
   test("shows the Verified badge only when the server says so", async ({ page }) => {

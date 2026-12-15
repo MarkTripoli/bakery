@@ -580,6 +580,7 @@ for (
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Connect GitHub" }))
         .toBeVisible();
+      await shot(page, "issues-not-connected", [], { windowOnly: true });
     });
   });
 }

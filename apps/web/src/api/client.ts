@@ -2119,10 +2119,9 @@ export type BakeryApiClient = {
     }) => Promise<ApiResult<MetricSourcePage>>;
   };
   readonly installationRestore: {
-    /** `GET /v1/installation/restore`: the restore that holds the installation; RESTORE_NOT_HELD (409) when none does. */
     readonly get: (
       signal?: AbortSignal,
-    ) => Promise<ApiResult<InstallationRestore>>;
+    ) => Promise<ApiResult<InstallationRestore | null>>;
     /** `POST /v1/installation/restore/steps`: takes the next step with the typed backup name. Idempotency-Key is required; a browser session only. */
     readonly step: (options: {
       readonly step: InstallationRestoreStep;
@@ -6621,9 +6620,9 @@ export function createBakeryApiClient({
         try {
           return {
             ok: true,
-            data: await client.actions["installationRestore.get"]({}, {
+            data: (await client.actions["installationRestore.get"]({}, {
               signal,
-            }),
+            })).restore,
           };
         } catch (error) {
           return failed(error);

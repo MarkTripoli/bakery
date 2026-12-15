@@ -299,7 +299,7 @@ export function createBackupActionRegistry(
     method: HttpMethod.Get,
     path: "/v1/installation/restore",
     input: contractSchemas.Empty,
-    output: contractSchemas.InstallationRestore,
+    output: contractSchemas.InstallationRestoreRead,
     policy: { ...policy, type: ActionKind.Query },
     handler: getInstallationRestore,
   }).register({

@@ -7,7 +7,8 @@ import {
 } from "../app/auth-form.ts";
 import { SECURITY_SETTINGS_PATH, SIGN_IN_PATH } from "../app/auth-paths.ts";
 import { clearIssuedBackupCodes } from "../app/backup-codes-handoff.ts";
-import { useSessionController } from "../app/session-context.tsx";
+import { useSession, useSessionController } from "../app/session-context.tsx";
+import { TwoFactorOff } from "../components/settings/two-factor-off.tsx";
 import {
   rememberFreshSignInReturn,
   type TwoFactorFailure,
@@ -31,6 +32,7 @@ export function TotpDisablePage() {
   const api = useBakeryApi();
   const navigate = useNavigate();
   const sessionController = useSessionController();
+  const twoFactorEnabled = useSession().identity?.twoFactorEnabled;
 
   const [state, setState] = useState<"confirm" | "disabled">("confirm");
   const [password, setPassword] = useState("");
@@ -84,6 +86,15 @@ export function TotpDisablePage() {
   }, [api, code, factorProved, navigate, password, sessionController]);
 
   const [pending, runSubmit] = useSingleFlightSubmit(submit);
+
+  if (state === "confirm" && twoFactorEnabled === false) {
+    return (
+      <TwoFactorOff
+        reason="auth.settings.twoFactor.off.disableBody"
+        testId="totp-disable-off"
+      />
+    );
+  }
 
   return (
     <TotpDisableScreen

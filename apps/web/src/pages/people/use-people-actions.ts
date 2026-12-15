@@ -9,6 +9,7 @@ import {
   effectiveAccessQueryOptions,
 } from "../../api/query.ts";
 import { failureStatus } from "../../app/async-state.ts";
+import { looksLikeEmail } from "../../app/auth-form.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { PeopleConfirm } from "./people-confirm.ts";
 import {
@@ -95,6 +96,10 @@ export function usePeopleActions(data: PeopleData) {
     const email = invite.email.trim();
     if (email === "") {
       setInviteError(translate("settings.orgAccess.invite.emailRequired"));
+      return;
+    }
+    if (!looksLikeEmail(email)) {
+      setInviteError(translate("settings.orgAccess.invite.emailInvalid"));
       return;
     }
     if (email.length > MAX_EMAIL_LENGTH) {

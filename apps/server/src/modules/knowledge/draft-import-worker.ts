@@ -1,3 +1,4 @@
+import { networkInterfaces } from "node:os";
 import process from "node:process";
 import {
   applyDraftEditCandidate,
@@ -267,10 +268,23 @@ function confined(): boolean {
   return REFUSED_SCOPES.every((scope) => !permission.has(scope));
 }
 
+const WORKER_NETWORK_EXIT_CODE = 77;
+
+function reachesOutside(): boolean {
+  return Object.values(networkInterfaces()).some((addresses) =>
+    addresses?.some((address) => !address.internal)
+  );
+}
+
 async function main(): Promise<void> {
   if (!confined()) {
     process.stderr.write("WORKER_UNCONFINED\n");
     process.exitCode = 70;
+    return;
+  }
+  if (reachesOutside()) {
+    process.stderr.write("WORKER_NETWORK_NAMESPACE_MISSING\n");
+    process.exitCode = WORKER_NETWORK_EXIT_CODE;
     return;
   }
   await writeStdout(encoder.encode("READY\n"));
@@ -293,4 +307,10 @@ async function main(): Promise<void> {
 
 if (import.meta.main) await main();
 
-export { decodeFrames, encodeFrames, execute as executeDraftWorkerFrames };
+export {
+  decodeFrames,
+  encodeFrames,
+  execute as executeDraftWorkerFrames,
+  reachesOutside,
+  WORKER_NETWORK_EXIT_CODE,
+};

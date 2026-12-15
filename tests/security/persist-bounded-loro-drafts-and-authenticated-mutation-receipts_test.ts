@@ -1144,7 +1144,7 @@ while [ "$#" -gt 0 ] && [ "$1" != "--property=InaccessiblePaths=/var/tmp" ]; do
   shift
 done
 shift
-exec "$@"`);
+exec unshare -rn "$@"`);
   try {
     const candidate = await createDraftIsolation(successful).initialize("x");
     assert(candidate.state.length > 0);
@@ -1225,7 +1225,7 @@ while [ "$#" -gt 0 ] && [ "$1" != "--property=InaccessiblePaths=/var/tmp" ]; do
   shift
 done
 shift
-exec "$@"`,
+exec unshare -rn "$@"`,
     );
     const missingSystemctl = createDraftIsolation({
       ...boundary,
@@ -1262,7 +1262,7 @@ while [ "$#" -gt 0 ] && [ "$1" != "--property=InaccessiblePaths=/var/tmp" ]; do
   shift
 done
 shift
-exec "$@"`);
+exec unshare -rn "$@"`);
   const directory = new URL(".", `file://${boundary.systemdRunPath}`).pathname;
   try {
     const { initial, input } = await validEditInput();
@@ -2634,7 +2634,7 @@ while [ "$#" -gt 0 ] && [ "$1" != "--property=InaccessiblePaths=/var/tmp" ]; do
   shift
 done
 shift
-exec "$@"`);
+exec unshare -rn "$@"`);
   const directory = new URL(".", `file://${boundary.systemdRunPath}`).pathname;
   const working = createDraftIsolation(boundary);
   const missing = createDraftIsolation({

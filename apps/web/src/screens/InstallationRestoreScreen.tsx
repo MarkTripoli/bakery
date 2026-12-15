@@ -92,13 +92,20 @@ export function InstallationRestoreScreen(
 ) {
   const { translate } = useI18n();
   const { state, restore } = props;
+  const record = state === "ready" || state === "finished";
   return (
     <UI.SettingsContent data-page="installation-restore">
       <UI.Stack gap="standard">
         <UI.PageHeader
-          description={translate("installation.restore.description")}
+          description={translate(
+            record
+              ? "installation.restore.description"
+              : "installation.restore.idle.description",
+          )}
           flush
-          title={translate("installation.restore.title")}
+          title={translate(
+            record ? "installation.restore.title" : "installation.restore.nav",
+          )}
           variant="list"
         />
         {state === "loading"

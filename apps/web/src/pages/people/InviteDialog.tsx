@@ -59,6 +59,7 @@ export function InviteDialog(
         aria-label={translate("settings.orgAccess.invite.title")}
         data-testid={FORM_ID}
         id={FORM_ID}
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           onSend();

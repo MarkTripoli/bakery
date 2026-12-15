@@ -75,6 +75,29 @@ test("native sandbox creates every symlink target before mounting the loader und
   assertEquals(args.lastIndexOf("/usr/lib64") < loaderBind, true);
 });
 
+test("native sandbox unshares the network with every other namespace", () => {
+  const args = nativeSandboxArguments({
+    executable: "/usr/bin/true",
+    args: [],
+    runtimePaths: [],
+    readOnlyPaths: [],
+    environment: {},
+    forwardStdin: false,
+  });
+  const boundary = args.slice(0, args.indexOf("--"));
+  for (
+    const flag of [
+      "--unshare-user",
+      "--unshare-pid",
+      "--unshare-net",
+      "--unshare-ipc",
+      "--unshare-uts",
+    ]
+  ) {
+    assertEquals(boundary.includes(flag), true, flag);
+  }
+});
+
 test("native sandbox makes no directory where it already made a symlink", () => {
   const args = nativeSandboxArguments({
     executable: "/usr/bin/true",

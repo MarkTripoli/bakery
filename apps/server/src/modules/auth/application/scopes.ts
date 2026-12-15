@@ -28,7 +28,33 @@ function verbOf(permission: string): string {
   return permission.slice(permission.indexOf(":") + 1);
 }
 
-/** True when `scope` covers `permission`: read = `:read`, operate = non-`manage`, admin = all. */
+export const READ_SCOPE_VERBS: ReadonlySet<string> = new Set(["read"]);
+
+export const OPERATE_SCOPE_VERBS: ReadonlySet<string> = new Set([
+  "accept",
+  "access",
+  "author",
+  "control",
+  "create",
+  "decide",
+  "export",
+  "invoke",
+  "manageOwn",
+  "merge",
+  "preview",
+  "promote",
+  "read",
+  "readPinned",
+  "readSelf",
+  "reconcile",
+  "register",
+  "respond",
+  "share",
+  "write",
+]);
+
+export const ADMIN_ONLY_SCOPE_VERBS: ReadonlySet<string> = new Set(["manage"]);
+
 export function scopeCovers(
   scope: AccessScope,
   permission: CatalogPermissionKey | string,
@@ -37,9 +63,9 @@ export function scopeCovers(
     case AccessScope.Admin:
       return true;
     case AccessScope.Operate:
-      return verbOf(permission) !== "manage";
+      return OPERATE_SCOPE_VERBS.has(verbOf(permission));
     case AccessScope.Read:
-      return verbOf(permission) === "read";
+      return READ_SCOPE_VERBS.has(verbOf(permission));
   }
 }
 
@@ -58,9 +84,9 @@ export function minimalScopes(
   permission: CatalogPermissionKey | string,
 ): AccessScope[] {
   const verb = verbOf(permission);
-  if (verb === "read") return [AccessScope.Read];
-  if (verb === "manage") return [AccessScope.Admin];
-  return [AccessScope.Operate];
+  if (READ_SCOPE_VERBS.has(verb)) return [AccessScope.Read];
+  if (OPERATE_SCOPE_VERBS.has(verb)) return [AccessScope.Operate];
+  return [AccessScope.Admin];
 }
 
 /** Narrowest single bundle covering every listed permission. */

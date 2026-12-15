@@ -679,6 +679,29 @@ for (
       await expect(page.getByTestId("org-access-error")).toHaveCount(0);
     });
 
+    test("a Viewer refused the service accounts reads sees Admins only, with no Try again", async ({ page }) => {
+      const world = fullWorld();
+      world.role = "viewer";
+      await accessFixture(page, world);
+      for (const pattern of ["**/v1/principals?**", "**/v1/access-tokens**"]) {
+        await page.route(
+          pattern,
+          (route) => route.fulfill(problem(403, "FORBIDDEN")),
+        );
+      }
+      await page.route(
+        "**/v1/access-bindings**",
+        (route) => route.fulfill(problem(404, "NOT_FOUND")),
+      );
+      await page.goto("/settings/organization/service-accounts");
+      await expect(page.getByTestId("org-access-forbidden")).toContainText(
+        "Admins only",
+      );
+      await expect(page.getByTestId("org-access-error")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Try again" }))
+        .toHaveCount(0);
+    });
+
     test("service accounts and tokens stay on their own page", async ({ page }) => {
       await accessFixture(page, fullWorld());
       await page.goto("/settings/organization/service-accounts");
@@ -865,7 +888,23 @@ for (
       if (viewport.name === "desktop") {
         await expect(
           page.getByTestId(`org-access-member-remove-${M_ADMIN}`),
-        ).toBeDisabled();
+        ).toHaveCount(0);
+        await expect(page.getByTestId(`org-access-member-${M_ADMIN}`))
+          .toContainText("You can't remove yourself.");
+        await expect(page.getByTestId("org-access-member-remove-self"))
+          .toBeDisabled();
+        await expect(page.getByTestId("org-access-member-remove-self"))
+          .toHaveAccessibleDescription("You can't remove yourself.");
+        const appsX = await page
+          .getByRole("button", { name: /^Apps and repositories for / })
+          .evaluateAll((buttons) =>
+            buttons.map((button) => {
+              const box = button.getBoundingClientRect();
+              return { x: Math.round(box.x), height: Math.round(box.height) };
+            })
+          );
+        expect(new Set(appsX.map((box) => box.x)).size).toBe(1);
+        await still(page, "members-self-row");
       } else {
         await page.getByRole("button", { name: /More.*Ada Rivera/ }).click();
         await expect(
@@ -984,6 +1023,26 @@ for (
         await still(page, `invite-${reason}`);
       });
     }
+
+    test("an invitation email without an @ gets the same inline error, not the browser's bubble", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access");
+      await page.getByTestId("org-access-invite").click();
+      const dialog = page.getByTestId("org-access-invite-dialog");
+      await dialog.getByLabel("Email address").fill("not-an-email");
+      await dialog.getByTestId("org-access-invite-send").click();
+      await expect(dialog).toContainText(
+        "Enter a valid email address, like name@example.com.",
+      );
+      await expect(dialog.getByLabel("Email address")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      expect(sent(world, "POST", `/v1/organizations/${ORG}/invitations`))
+        .toHaveLength(0);
+      await still(page, "invite-invalid-email");
+    });
 
     test("an invitation email over 254 characters is refused before anything is sent", async ({ page }) => {
       const world = fullWorld();
