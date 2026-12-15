@@ -263,7 +263,7 @@ export function usePublish(
             <UI.Button
               disabled={result.looking}
               onClick={() => void checkAgain()}
-              variant="outline"
+              variant="secondary"
             >
               {t("artifact.edit.publish.checkAgain")}
             </UI.Button>
@@ -293,7 +293,7 @@ export function usePublish(
           <UI.Button
             disabled={busy}
             onClick={() => setDialog({ step: "closed" })}
-            variant="outline"
+            variant="secondary"
           >
             {t("artifact.edit.publish.cancel")}
           </UI.Button>
@@ -338,7 +338,7 @@ export function usePublish(
           {dialog.step === "read-failed" && (
             <UI.InlineNotice
               action={
-                <UI.Button onClick={open} variant="outline">
+                <UI.Button onClick={open} variant="secondary">
                   {t("artifact.edit.retry")}
                 </UI.Button>
               }

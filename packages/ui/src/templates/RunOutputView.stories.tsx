@@ -76,7 +76,7 @@ export const Contract: StoryObj = {
             unknown.
           </p>
           <div className="ui-run-card__actions">
-            <Button variant="outline">Reload run</Button>
+            <Button variant="secondary">Reload run</Button>
           </div>
         </div>
       </RunOutputView>

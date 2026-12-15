@@ -140,7 +140,7 @@ export function SessionStepThread(
         <UI.InlineNotice
           tone="warning"
           action={
-            <UI.Button variant="outline" onClick={source.retry}>
+            <UI.Button variant="secondary" onClick={source.retry}>
               {translate("tasks.live.retry")}
             </UI.Button>
           }

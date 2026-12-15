@@ -89,7 +89,7 @@ export function ArtifactPreviewHandoffView(props: PreviewHandoffViewProps) {
         : state.kind === "preparing"
         ? (
           <UI.Button
-            variant="outline"
+            variant="secondary"
             state="loading"
             data-testid="artifact-preview-prepare"
           >
@@ -98,7 +98,7 @@ export function ArtifactPreviewHandoffView(props: PreviewHandoffViewProps) {
         )
         : (
           <UI.Button
-            variant="outline"
+            variant="secondary"
             data-testid="artifact-preview-prepare"
             onClick={props.onPrepare}
           >
@@ -153,7 +153,7 @@ export function ArtifactPreviewHandoffView(props: PreviewHandoffViewProps) {
         ? (
           <UI.Inline gap="compact">
             <UI.Button
-              variant="outline"
+              variant="secondary"
               state={props.busyClosing ? "loading" : "default"}
               data-testid="artifact-preview-close"
               onClick={props.onClose}

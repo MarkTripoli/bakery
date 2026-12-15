@@ -314,7 +314,7 @@ function SeatEntries(
               loading={list.isFetchingNextPage}
               onClick={() => void list.fetchNextPage()}
               type="button"
-              variant="outline"
+              variant="secondary"
             >
               {say("showMore")}
             </UI.Button>

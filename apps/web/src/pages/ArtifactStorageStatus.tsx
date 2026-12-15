@@ -73,7 +73,7 @@ export function ArtifactStorageView(
   },
 ) {
   const button = (
-    <UI.Button variant="outline" onClick={action.onClick}>
+    <UI.Button variant="secondary" onClick={action.onClick}>
       {action.label}
     </UI.Button>
   );

@@ -153,13 +153,6 @@
   white-space: normal;
 }
 
-.ui-step-item__action .ui-button--text {
-  /* The text button grows its hit area with a negative block margin; here the
-     action cell owns that height, as the list section does, so nothing
-     extends past the cell. */
-  margin-block: var(--space-0);
-}
-
 .ui-step-item__action > * {
   block-size: auto;
   max-inline-size: 100%;
@@ -399,14 +392,7 @@
   );
   position: sticky;
 }
-@media (pointer: coarse) {
-  [data-ui-region="editor-panel-body"] .ui-button--text {
-    align-items: center;
-    display: inline-flex;
-    margin-block: calc((1lh - var(--target-coarse)) / 2);
-    min-block-size: var(--target-coarse);
-  }
-}
+
 [data-ui-region="workflow-step-bar"] {
   background: var(--background);
   border: var(--border-default) solid var(--border);

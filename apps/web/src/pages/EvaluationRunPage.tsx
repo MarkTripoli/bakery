@@ -1087,7 +1087,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                                             }
                                             return next;
                                           })}
-                                        variant="text"
+                                        variant="quiet"
                                       >
                                         {translate(
                                           openAttempts.has(result.id)

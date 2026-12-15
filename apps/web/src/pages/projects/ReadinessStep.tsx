@@ -127,7 +127,7 @@ export function ReadinessStep(
   // full width in the step's detail only on a phone.
   const run = (label: string, primary: boolean) => (
     <UI.Button
-      variant={primary ? "primary" : "text"}
+      variant={primary ? "primary" : "quiet"}
       disabled={!canStart}
       loading={starter.pending}
       onClick={() => void starter.start()}

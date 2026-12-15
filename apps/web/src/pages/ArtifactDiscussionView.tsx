@@ -31,7 +31,7 @@ export function ArtifactDiscussionView(
       actions={
         <>
           <UI.Button
-            variant="outline"
+            variant="secondary"
             disabled={replyAction.disabled}
             aria-pressed={replyAction.pressed}
             onClick={replyAction.onClick}
@@ -41,7 +41,7 @@ export function ArtifactDiscussionView(
           {resolveAction
             ? (
               <UI.Button
-                variant="outline"
+                variant="secondary"
                 disabled={resolveAction.disabled}
                 onClick={resolveAction.onClick}
               >
@@ -185,7 +185,7 @@ export function ArtifactAgentControlView(
 ) {
   return (
     <>
-      <UI.Button variant="outline" disabled={disabled} onClick={onOpen}>
+      <UI.Button variant="secondary" disabled={disabled} onClick={onOpen}>
         {label}
       </UI.Button>
       {unavailable ? <UI.Text variant="caption">{unavailable}</UI.Text> : null}
@@ -228,7 +228,7 @@ export function ArtifactAgentDialogView(props: ArtifactAgentDialogViewProps) {
       dismissLabel={props.dismissLabel}
       actions={
         <>
-          <UI.Button variant="outline" onClick={props.cancel.onClick}>
+          <UI.Button variant="secondary" onClick={props.cancel.onClick}>
             {props.cancel.label}
           </UI.Button>
           <UI.Button

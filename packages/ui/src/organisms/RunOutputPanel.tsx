@@ -113,7 +113,7 @@ export function RunOutputPanel(
         ))}
         {archiveActions}
         <Button
-          variant="outline"
+          variant="secondary"
           onClick={() => {
             const viewer = outputRef.current?.querySelector("section");
             viewer?.scrollTo({ top: viewer.scrollHeight });

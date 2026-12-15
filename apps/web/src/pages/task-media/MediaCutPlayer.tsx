@@ -22,7 +22,7 @@ export function MediaCutPlayer(
         <UI.Text variant="muted">{t("tasks.video.cutFailed")}</UI.Text>
       </UI.Inline>
       <UI.Inline variant="actions">
-        <UI.Button variant="outline" onClick={retry}>
+        <UI.Button variant="secondary" onClick={retry}>
           {t("tasks.video.tryAgain")}
         </UI.Button>
       </UI.Inline>

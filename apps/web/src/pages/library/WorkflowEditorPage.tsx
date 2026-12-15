@@ -2918,7 +2918,7 @@ export function WorkflowEditorPage(
             }}
             cancelAction={
               <UI.Button
-                variant="outline"
+                variant="secondary"
                 disabled={publish.isPending}
                 onClick={() => setPublishOpen(false)}
               >

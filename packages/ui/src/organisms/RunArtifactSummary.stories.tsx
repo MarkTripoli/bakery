@@ -20,7 +20,7 @@ export const Contract: StoryObj = {
         actions={
           <>
             <Link variant="button" href="#artifact">Open artifact</Link>
-            <Button variant="outline">Download</Button>
+            <Button variant="secondary">Download</Button>
           </>
         }
       />
@@ -32,7 +32,7 @@ export const Contract: StoryObj = {
         actions={
           <>
             <Link variant="button" href="#artifact">Open artifact</Link>
-            <Button variant="outline">Try again</Button>
+            <Button variant="secondary">Try again</Button>
           </>
         }
       />
