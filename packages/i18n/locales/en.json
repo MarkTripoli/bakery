@@ -2031,7 +2031,7 @@
   "tasks.composer.repository": "Repository",
   "tasks.composer.preset": "Workflow",
   "tasks.composer.descriptionTooLong": "Use {limit} characters or fewer. This has {count}.",
-  "tasks.composer.pasteCut": "Only the first {limit} characters of your paste were added. It had {count}. Put long text in a file and attach it instead.",
+  "tasks.composer.pasteCut": "Only the first {limit} characters were added. Your paste had {count}. To send more, put it in a file and attach it.",
   "tasks.composer.descriptionCount": "{count} of {limit} characters",
   "tasks.composer.attach.list": "Attached files",
   "tasks.composer.attach.attached": "Attached",

@@ -1530,17 +1530,12 @@ export function NewTaskComposer(
         setupReasons={firstStep === undefined ? setupReasons : []}
         submitBlock={submitBlock}
         submitState={phase}
-        descriptionError={descriptionCount !== null
-          ? t("tasks.composer.descriptionTooLong", {
+        descriptionError={descriptionCount === null
+          ? undefined
+          : t("tasks.composer.descriptionTooLong", {
             count: formatTaskCount(locale, descriptionCount),
             limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
-          })
-          : pastedLength !== null
-          ? t("tasks.composer.pasteCut", {
-            count: formatTaskCount(locale, pastedLength),
-            limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
-          })
-          : undefined}
+          })}
         descriptionHint={values.description.length >=
             TASK_DESCRIPTION_COUNTER_FROM
           ? t("tasks.composer.descriptionCount", {
@@ -1575,6 +1570,12 @@ export function NewTaskComposer(
             max: TASK_DESCRIPTION_LIMIT,
             onCut: setPastedLength,
           },
+          pasteCut: pastedLength === null
+            ? null
+            : t("tasks.composer.pasteCut", {
+              count: formatTaskCount(locale, pastedLength),
+              limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
+            }),
         })}
         mediaConnection={media === undefined ? undefined : (
           <MediaConnectionField

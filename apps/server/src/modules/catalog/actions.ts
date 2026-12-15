@@ -3,6 +3,7 @@ import { StandardError } from "@bakery/contracts/http";
 import type { CatalogPermissionKey } from "@bakery/contracts/contracts";
 import type { AuthorizedActionContext } from "../auth/application/authority.ts";
 import { authorize } from "../auth/application/authorize.ts";
+import { SKILL_DRAFT_MAX_BYTES } from "./skill-drafts.ts";
 import {
   type ActionAuthorityRunner,
   type ActionContext,
@@ -276,7 +277,8 @@ function skillSourceUpdateDefinition(
   } as const;
 }
 
-const SKILL_DRAFT_FILE_REQUEST_MAX_BYTES = 15 * 1024 * 1024;
+const SKILL_DRAFT_FILE_REQUEST_MAX_BYTES =
+  Math.ceil(SKILL_DRAFT_MAX_BYTES / 3) * 4 + 1024 * 1024;
 
 export function createCatalogActionRegistry(
   handlers: CatalogActionHandlers,

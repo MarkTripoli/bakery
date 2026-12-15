@@ -65,6 +65,7 @@ import {
   ensureOrganizationTree,
   normalizeEntryName,
   parseStoragePath,
+  refuseEdgeSpaceSegments,
   StorageNameError,
   type StoragePolicy,
   storageQueryOf,
@@ -179,18 +180,30 @@ export function checkStorageFilePutInput(
       "mediaType must be a media type such as text/plain or application/octet-stream.",
     );
   }
-  parsePath(input.path);
+  storageNameChecked(() => refuseEdgeSpaceSegments(input.path));
 }
 
-function parsePath(path: string) {
+const STORAGE_NAME_MESSAGES: Readonly<Record<string, string>> = {
+  edge_space: "A name in path cannot start or end with a space.",
+};
+
+function storageNameChecked<T>(read: () => T): T {
   try {
-    return parseStoragePath(path);
+    return read();
   } catch (error) {
     if (error instanceof StorageNameError) {
-      unprocessable("path", error.reason);
+      unprocessable(
+        "path",
+        error.reason,
+        STORAGE_NAME_MESSAGES[error.reason] ?? error.reason,
+      );
     }
     throw error;
   }
+}
+
+function parsePath(path: string) {
+  return storageNameChecked(() => parseStoragePath(path));
 }
 
 function expectedVersion(context: ActionContext): number | undefined {

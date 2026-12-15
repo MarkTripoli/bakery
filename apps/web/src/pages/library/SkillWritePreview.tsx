@@ -4,6 +4,7 @@ import { ArtifactViewer } from "@/components/artifact-viewer";
 import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { skillPreviewParts } from "./skill-preview.ts";
+import { fittingStart } from "../../lib/fitting-start.ts";
 
 export type SkillFileMode = "write" | "preview";
 
@@ -30,9 +31,7 @@ export function SkillWritePreview(
   );
   const parts = skillPreviewParts(text);
   const previewCut = parts.body.length > SKILL_PREVIEW_CHARACTERS;
-  const shownBody = previewCut
-    ? parts.body.slice(0, SKILL_PREVIEW_CHARACTERS)
-    : parts.body;
+  const shownBody = fittingStart(parts.body, SKILL_PREVIEW_CHARACTERS);
   const preview = text.trim() === ""
     ? (
       <UI.Text variant="muted">

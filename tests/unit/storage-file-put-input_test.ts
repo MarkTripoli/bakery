@@ -16,6 +16,7 @@ import {
 } from "../../packages/contracts/src/http.ts";
 import {
   parseStoragePath,
+  refuseEdgeSpaceSegments,
   StorageNameError,
 } from "../../apps/server/src/modules/knowledge/storage-tree.ts";
 import { checkStorageFilePutInput } from "../../apps/server/src/modules/knowledge/storage-working-areas.ts";
@@ -72,19 +73,33 @@ test("a media type that is not type/subtype is refused with 422 before anything 
   }
 });
 
-test("a path segment with a leading or trailing space is refused, not trimmed", () => {
+test("a written path segment with a leading or trailing space is refused, not trimmed", () => {
   for (const bad of ["/shared/qa/ .txt", "/shared/qa/trail. ", "/ shared/a"]) {
-    const error = assertThrows(() => parseStoragePath(bad), StorageNameError);
+    const error = assertThrows(
+      () => refuseEdgeSpaceSegments(bad),
+      StorageNameError,
+    );
     assertEquals(error.reason, "edge_space", bad);
     assertEquals(
       issuesOf(() =>
         checkStorageFilePutInput({ path: bad, mediaType: "text/plain" })
       ),
-      [{ path: ["path"], code: "edge_space", message: "edge_space" }],
+      [{
+        path: ["path"],
+        code: "edge_space",
+        message: "A name in path cannot start or end with a space.",
+      }],
       bad,
     );
   }
   assertEquals(parseStoragePath("/shared/a b.txt").at(-1)?.name, "a b.txt");
+});
+
+test("a read path keeps trimming edge spaces, so existing names still resolve", () => {
+  assertEquals(
+    parseStoragePath("/shared/ briefs /a.md").map((segment) => segment.name),
+    ["shared", "briefs", "a.md"],
+  );
 });
 
 test("inline content over 1 MiB is a 422 that names the limit and the blob route", async () => {

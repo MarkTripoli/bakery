@@ -205,9 +205,6 @@ export async function run(
       return parsed.help ? 0 : 2;
     }
     const { options, command } = parsed;
-    if (parsed.flags.organization !== undefined) {
-      requireOrganizationId(parsed.flags.organization);
-    }
     if (options.range !== undefined) {
       if (command !== "cat" && command !== "get") {
         throw new UsageError("--range works only with cat and get.");
@@ -249,6 +246,9 @@ export async function run(
         throw new UsageError(
           "This session has no tool gateway configured, so no command can run.",
         );
+      }
+      if (parsed.flags.organization !== undefined) {
+        requireOrganizationId(parsed.flags.organization);
       }
       api = await runtime.createSessionApi(parsed.flags);
     } else {

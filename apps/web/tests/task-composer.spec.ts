@@ -4350,7 +4350,7 @@ test("a 5 MB paste keeps the page answering and says how much of it was added", 
   const huge = ("x".repeat(99) + "\n").repeat(52_429);
   await pasteText(page, huge);
   const notice = page.getByText(
-    "Only the first 20,000 characters of your paste were added. It had 5,242,900. Put long text in a file and attach it instead.",
+    "Only the first 20,000 characters were added. Your paste had 5,242,900. To send more, put it in a file and attach it.",
   );
   await expect(notice).toBeVisible();
   const before = Date.now();

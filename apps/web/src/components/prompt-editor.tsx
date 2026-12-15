@@ -42,6 +42,7 @@ import {
 } from "@/components/chip-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { fittingStart } from "../lib/fitting-start.ts";
 
 type OpenCard = Readonly<{
   host: HTMLElement;
@@ -70,12 +71,6 @@ function ItemIcon({ glyph }: { glyph: PromptChip["glyph"] }) {
 }
 
 const PROMPT_CHIP_HOST = CHIP_HOST + " group/chip";
-
-function fittingStart(text: string, room: number): string {
-  if (text.length <= room) return text;
-  const start = text.slice(0, room);
-  return /[\uD800-\uDBFF]$/.test(start) ? start.slice(0, -1) : start;
-}
 const TRIGGER_AT_CARET = /(^|[\s ])([/@])([^\s /@]{0,30})$/;
 
 function ChipBody(

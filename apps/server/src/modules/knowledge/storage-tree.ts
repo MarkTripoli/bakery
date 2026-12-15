@@ -87,10 +87,13 @@ export function parseStoragePath(
   if (!path.startsWith("/")) throw new StorageNameError("not_absolute");
   const segments = path.split("/").slice(1);
   if (segments.length === 1 && segments[0] === "") return [];
-  if (segments.some((segment) => segment !== segment.trim())) {
+  return segments.map(normalizeEntryName);
+}
+
+export function refuseEdgeSpaceSegments(path: string): void {
+  if (path.split("/").some((segment) => segment !== segment.trim())) {
     throw new StorageNameError("edge_space");
   }
-  return segments.map(normalizeEntryName);
 }
 
 /** A readable, stable folder name for a work item: title slug plus short id. */
