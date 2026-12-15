@@ -556,7 +556,7 @@ test("a refusal is said in words, and the token is never printed", async () => {
     [403, "You do not have access to that."],
     [
       404,
-      "Not found. It may have been removed, or you may not have access to it.",
+      `Organization ${ORG} was not found, or you are not a member of it. Check BAKERY_ORGANIZATION or --organization.`,
     ],
   ];
   for (const [status, message] of cases) {
@@ -688,7 +688,7 @@ test("pin refuses a working-area file, a folder and a revision before asking the
   assert(/working-area file/.test(working.errors.join(" ")));
   assert(working.seen.every((entry) => entry.method !== "PUT"));
   const folder = await bakery(["files", "pin", "/projects/web"]);
-  assertEquals(folder.code, 1);
+  assertEquals(folder.code, 2);
   const revision = await bakery(["files", "pin", "/projects/web/plan.md@1"]);
   assertEquals(revision.code, 1);
   assert(/not on one revision/.test(revision.errors.join(" ")));
@@ -702,4 +702,98 @@ test("a refused pin says why in words", async () => {
   );
   assertEquals(forbidden.code, 1);
   assert(/access/.test(forbidden.errors.join(" ")));
+});
+
+test("an organization id that is not an id is refused before any request, naming it", async () => {
+  for (const command of [["ls", "/"], ["stat", "/projects"], ["cat", "/x"]]) {
+    const server = fakeServer();
+    const flagged = await bakery(
+      ["files", ...command, "--organization", "x"],
+      server,
+    );
+    assertEquals(flagged.code, 2, command.join(" "));
+    assertEquals(flagged.errors, [
+      '"x" is not an organization id (an id looks like 00000000-0000-4000-8000-000000000000). Check BAKERY_ORGANIZATION or --organization.',
+    ]);
+    assertEquals(server.seen.length, 0);
+  }
+  const fromEnvironment = await bakery(["files", "ls"], fakeServer(), {
+    ...ENV,
+    BAKERY_ORGANIZATION: "acme",
+  });
+  assertEquals(fromEnvironment.code, 2);
+  assertStringIncludes(fromEnvironment.errors[0], '"acme"');
+});
+
+test("an organization the server does not know names the organization, not the folder", async () => {
+  const result = await bakery(
+    ["files", "ls", "/projects/web"],
+    fakeServer({ problem: 404 }),
+  );
+  assertEquals(result.code, 1);
+  assertEquals(result.errors, [
+    `Organization ${ORG} was not found, or you are not a member of it. Check BAKERY_ORGANIZATION or --organization.`,
+  ]);
+});
+
+test("a 404 below the top of the tree still says the entry is not found", async () => {
+  const result = await bakery(["files", "history", `@${id(999)}`]);
+  assertEquals(result.code, 1);
+  assertEquals(result.errors, [
+    "Not found. It may have been removed, or you may not have access to it.",
+  ]);
+});
+
+test("pin of the top of the tree or a folder says pins are for files", async () => {
+  const top = await bakery(["files", "pin", "/"]);
+  assertEquals(top.code, 2);
+  assertEquals(top.errors, [
+    "Pins are for files: / is the top of the file tree. Give the path of a file.",
+  ]);
+  assertEquals(top.seen.length, 0);
+  const folder = await bakery(["files", "unpin", "/projects/web"]);
+  assertEquals(folder.code, 2);
+  assertEquals(folder.errors, [
+    "Pins are for files: /projects/web is a folder. Give the path of a file.",
+  ]);
+});
+
+test("--range is refused on commands other than cat and get, and when it is reversed or malformed", async () => {
+  for (
+    const command of [["ls", "/"], ["stat", "/projects"], [
+      "history",
+      "/projects/web/plan.md",
+    ]]
+  ) {
+    const server = fakeServer();
+    const result = await bakery(
+      ["files", ...command, "--range", "bytes=0-3"],
+      server,
+    );
+    assertEquals(result.code, 2, command.join(" "));
+    assertEquals(result.errors, ["--range works only with cat and get."]);
+    assertEquals(server.seen.length, 0);
+  }
+  for (const range of ["bytes=9-1", "9-1", "bytes=a-b", "bytes=-"]) {
+    const server = fakeServer();
+    const result = await bakery(
+      ["files", "cat", "/projects/web/plan.md", "--range", range],
+      server,
+    );
+    assertEquals(result.code, 2, range);
+    assertEquals(result.errors, [
+      `--range takes bytes=start-end with start no larger than end, or bytes=start- or bytes=-count; got ${range}.`,
+    ]);
+    assertEquals(server.seen.length, 0);
+  }
+  for (const range of ["bytes=0-3", "bytes=4-", "bytes=-4", "bytes=2-2"]) {
+    const result = await bakery([
+      "files",
+      "cat",
+      "/projects/web/plan.md",
+      "--range",
+      range,
+    ]);
+    assert(result.code !== 2, range);
+  }
 });

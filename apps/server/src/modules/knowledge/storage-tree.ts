@@ -90,6 +90,12 @@ export function parseStoragePath(
   return segments.map(normalizeEntryName);
 }
 
+export function refuseEdgeSpaceSegments(path: string): void {
+  if (path.split("/").some((segment) => segment !== segment.trim())) {
+    throw new StorageNameError("edge_space");
+  }
+}
+
 /** A readable, stable folder name for a work item: title slug plus short id. */
 export function workItemFolderName(title: string, taskId: string): string {
   const slug = title.normalize("NFKD").replace(/\p{M}+/gu, "")

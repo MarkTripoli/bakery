@@ -4,8 +4,11 @@ import { ArtifactViewer } from "@/components/artifact-viewer";
 import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { skillPreviewParts } from "./skill-preview.ts";
+import { fittingStart } from "../../lib/fitting-start.ts";
 
 export type SkillFileMode = "write" | "preview";
+
+export const SKILL_PREVIEW_CHARACTERS = 100_000;
 
 export function SkillWritePreview(
   { text, wide, mode, onModeChange, children }: {
@@ -27,6 +30,8 @@ export function SkillWritePreview(
     </UI.HelpTip>
   );
   const parts = skillPreviewParts(text);
+  const previewCut = parts.body.length > SKILL_PREVIEW_CHARACTERS;
+  const shownBody = fittingStart(parts.body, SKILL_PREVIEW_CHARACTERS);
   const preview = text.trim() === ""
     ? (
       <UI.Text variant="muted">
@@ -53,9 +58,18 @@ export function SkillWritePreview(
             ))}
           </UI.DescriptionList>
         )}
-        {parts.body.trim() === "" ? null : (
+        {previewCut
+          ? (
+            <UI.Text variant="muted" data-testid="skill-editor-preview-cut">
+              {translate("library.skills.editor.preview.cut", {
+                limit: SKILL_PREVIEW_CHARACTERS,
+              })}
+            </UI.Text>
+          )
+          : null}
+        {shownBody.trim() === "" ? null : (
           <ArtifactViewer
-            content={textContent("markdown", parts.body, labels)}
+            content={textContent("markdown", shownBody, labels)}
             label={translate("library.skills.editor.preview")}
             size="full"
           />

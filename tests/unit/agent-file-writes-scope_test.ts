@@ -144,8 +144,6 @@ test("layer 3: every path trick is a named refusal, and a plain path passes", ()
 });
 
 test("layer 3 is not the tree's parser: the parser quietly accepts what the agent path refuses", () => {
-  // Without layer 3 these would reach resolution and land somewhere: the
-  // parser trims, normalizes and treats escapes as plain names.
   for (
     const path of [
       "/shared/ briefs/a.md",

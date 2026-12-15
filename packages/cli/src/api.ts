@@ -5,7 +5,7 @@ import {
   type ClientOutputMap,
   createBakeryClient,
 } from "@bakery/contracts/client";
-import type { CliConfig } from "./config.ts";
+import { type CliConfig, ORGANIZATION_ADVICE } from "./config.ts";
 
 export type StorageItem =
   ClientOutputMap["Page<StorageFolderItem>"]["items"][number];
@@ -39,6 +39,15 @@ export type FilesApi = Readonly<{
   /** Sets or clears a record file's administrator pin. */
   pin: (fileId: string, pinned: boolean) => Promise<PinResult>;
 }>;
+
+export class OrganizationUnavailable extends Error {
+  override readonly name = "OrganizationUnavailable";
+  constructor(organizationId: string) {
+    super(
+      `Organization ${organizationId} was not found, or you are not a member of it. ${ORGANIZATION_ADVICE}`,
+    );
+  }
+}
 
 /** A guard against a cursor that never ends, not a limit anyone reaches. */
 const PAGE_GUARD = 1_000;
@@ -81,7 +90,17 @@ export function createFilesApi(
   });
   const actions = client.actions;
   return {
-    roots: () => allPages(async () => await actions["storageRoots.list"]({})),
+    roots: () =>
+      allPages(async () => await actions["storageRoots.list"]({})).catch(
+        (error: unknown) => {
+          if (
+            error instanceof ApiProblemError && error.problem.status === 404
+          ) {
+            throw new OrganizationUnavailable(config.organizationId);
+          }
+          throw error;
+        },
+      ),
     entries: (folderId) =>
       allPages((cursor) =>
         actions["storageFolderEntries.list"]({
@@ -127,6 +146,7 @@ export function createFilesApi(
 
 /** What went wrong, in words a person can act on; never includes the token. */
 export function describeFailure(error: unknown): string | null {
+  if (error instanceof OrganizationUnavailable) return error.message;
   if (error instanceof ApiProblemError) {
     const { status, code } = error.problem;
     switch (status) {

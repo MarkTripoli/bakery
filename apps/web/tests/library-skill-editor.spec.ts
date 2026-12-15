@@ -1445,3 +1445,54 @@ test.describe("New skill", () => {
     await expect(page).toHaveURL(/\/library\?tab=skills/);
   });
 });
+
+test.describe("a large paste in the skill editor", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("5.2 MB pasted into SKILL.md saves without a size refusal and the page keeps its width", async ({ page }) => {
+    const { calls } = await skillEditorFixture(page);
+    await page.goto(EDITOR);
+    await openFile(page, "SKILL.md");
+    const box = page.getByRole("textbox", { name: "Text of SKILL.md" });
+    await box.focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.evaluate((value) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", value);
+      globalThis.document.activeElement?.dispatchEvent(
+        new ClipboardEvent("paste", {
+          bubbles: true,
+          cancelable: true,
+          clipboardData: data,
+        }),
+      );
+    }, ("y".repeat(99) + "\n").repeat(52_429));
+    await expect.poll(
+      () => calls.filter((call) => call.path.endsWith("/draft/files")).length,
+      { timeout: 15_000 },
+    ).toBeGreaterThan(0);
+    const saved = calls.filter((call) => call.path.endsWith("/draft/files"))
+      .at(-1)!;
+    expect(Buffer.from(String(saved.body!.contentBase64), "base64").length)
+      .toBe(5_242_900);
+    await expect(page.getByText(/larger than 10 MB/)).toHaveCount(0);
+    await expect(page.getByTestId("skill-editor-preview-cut")).toHaveText(
+      "This file is long, so the preview shows only its first 100,000 characters. The whole file is saved.",
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(1440);
+    await still(page, "skill-preview-cut", undefined, {
+      scrollTo: page.getByTestId("skill-editor-preview-cut"),
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByText("Preview", { exact: true }).click();
+    await expect(page.getByTestId("skill-editor-preview-cut")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+    await still(page, "skill-preview-cut", undefined, {
+      scrollTo: page.getByTestId("skill-editor-preview-cut"),
+    });
+  });
+});

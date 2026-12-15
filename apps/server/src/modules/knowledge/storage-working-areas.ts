@@ -16,7 +16,11 @@
  */
 
 import type { ActionContext } from "@bakery/contracts/action-registry";
-import { requireCommandMetadata, StandardError } from "@bakery/contracts/http";
+import {
+  requireCommandMetadata,
+  StandardError,
+  STORAGE_INLINE_TOO_LARGE_MESSAGE,
+} from "@bakery/contracts/http";
 import { appendAudit } from "@bakery/persistence/event-audit";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
@@ -61,6 +65,7 @@ import {
   ensureOrganizationTree,
   normalizeEntryName,
   parseStoragePath,
+  refuseEdgeSpaceSegments,
   StorageNameError,
   type StoragePolicy,
   storageQueryOf,
@@ -149,22 +154,56 @@ function conflict(reason: string): never {
   throw new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 }
 
-function unprocessable(field: string, reason: string): never {
+function unprocessable(
+  field: string,
+  reason: string,
+  message: string = reason,
+): never {
   throw new StandardError({
     code: "UNPROCESSABLE",
-    params: { issues: [{ path: [field], message: reason, code: reason }] },
+    params: { issues: [{ path: [field], message, code: reason }] },
   });
 }
 
-function parsePath(path: string) {
+const MEDIA_TOKEN = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
+const MEDIA_TYPE = new RegExp(
+  `^${MEDIA_TOKEN}/${MEDIA_TOKEN}(?:[ \\t]*;[ \\t]*${MEDIA_TOKEN}=(?:${MEDIA_TOKEN}|"[^"\\x00-\\x1f\\x7f]*"))*$`,
+);
+
+export function checkStorageFilePutInput(
+  input: Pick<PutInput, "path" | "mediaType">,
+): void {
+  if (!MEDIA_TYPE.test(input.mediaType)) {
+    unprocessable(
+      "mediaType",
+      "invalid_media_type",
+      "mediaType must be a media type such as text/plain or application/octet-stream.",
+    );
+  }
+  storageNameChecked(() => refuseEdgeSpaceSegments(input.path));
+}
+
+const STORAGE_NAME_MESSAGES: Readonly<Record<string, string>> = {
+  edge_space: "A name in path cannot start or end with a space.",
+};
+
+function storageNameChecked<T>(read: () => T): T {
   try {
-    return parseStoragePath(path);
+    return read();
   } catch (error) {
     if (error instanceof StorageNameError) {
-      unprocessable("path", error.reason);
+      unprocessable(
+        "path",
+        error.reason,
+        STORAGE_NAME_MESSAGES[error.reason] ?? error.reason,
+      );
     }
     throw error;
   }
+}
+
+function parsePath(path: string) {
+  return storageNameChecked(() => parseStoragePath(path));
 }
 
 function expectedVersion(context: ActionContext): number | undefined {
@@ -554,7 +593,11 @@ async function putBytes(
   }
   const content = decodeBase64(input.content!);
   if (content.byteLength > MAX_INLINE_FILE_BYTES) {
-    unprocessable("content", "inline_too_large");
+    unprocessable(
+      "content",
+      "inline_too_large",
+      STORAGE_INLINE_TOO_LARGE_MESSAGE,
+    );
   }
   return {
     blobId: null,
@@ -939,6 +982,7 @@ export type PutInput = Readonly<{
  * blob a completed upload stored.
  */
 export async function putStorageFile(context: ActionContext, input: PutInput) {
+  checkStorageFilePutInput(input);
   const { transaction: tx, organizationId, principalId } =
     requireWorkTransaction(context);
   return await writeWorkingFile(

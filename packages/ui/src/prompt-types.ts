@@ -78,12 +78,18 @@ export type PromptMenu = Readonly<{
 
 export type PromptTrigger = "/" | "@";
 
+export type PromptPasteLimit = Readonly<{
+  max: number;
+  onCut: (pastedLength: number) => void;
+}>;
+
 export type TaskComposerPrompt = Readonly<{
   chips: readonly PromptChip[];
   menu: (trigger: PromptTrigger, query: string) => PromptMenu | null;
   triggers: readonly PromptTrigger[];
   onQuery?: (trigger: PromptTrigger | null, query: string) => void;
   paste?: (text: string) => readonly PromptSegment[] | null;
+  pasteLimit?: PromptPasteLimit;
   card?: PromptChipCardLabels;
   fixed?: boolean;
   notices?: readonly PromptNotice[];

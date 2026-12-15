@@ -291,6 +291,7 @@ export function NewTaskComposer(
   const phone = useShellViewport() === "phone";
   const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
   const [descriptionRefusals, setDescriptionRefusals] = useState(0);
+  const [pastedLength, setPastedLength] = useState<number | null>(null);
   const [mediaConnectionId, setMediaConnectionId] = useState("");
   const [agentChoice, setAgentChoice] = useState(kept?.agentChoice ?? "");
   const [machineChoice, setMachineChoice] = useState(
@@ -518,7 +519,10 @@ export function NewTaskComposer(
   ]);
   const change = (field: keyof Values, value: string) => {
     if (field === "budget") setBudgetTyped(true);
-    if (field === "description") setDescriptionCount(null);
+    if (field === "description") {
+      setDescriptionCount(null);
+      setPastedLength(null);
+    }
     if (field === "repositoryId") {
       setBranchChangedFor(null);
       setBranchChoice("");
@@ -1562,6 +1566,16 @@ export function NewTaskComposer(
             setPromptChips(next);
             change("description", description);
           },
+          pasteLimit: {
+            max: TASK_DESCRIPTION_LIMIT,
+            onCut: setPastedLength,
+          },
+          pasteCut: pastedLength === null
+            ? null
+            : t("tasks.composer.pasteCut", {
+              count: formatTaskCount(locale, pastedLength),
+              limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
+            }),
         })}
         mediaConnection={media === undefined ? undefined : (
           <MediaConnectionField

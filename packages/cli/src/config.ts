@@ -30,6 +30,22 @@ export type ConfigSources = Readonly<{
   readFileText?: (path: string) => Promise<string>;
 }>;
 
+const ORGANIZATION_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const ORGANIZATION_ADVICE =
+  `Check ${ENVIRONMENT.organization} or --organization.`;
+
+export function requireOrganizationId(value: string): string {
+  const trimmed = value.trim();
+  if (!ORGANIZATION_ID.test(trimmed)) {
+    throw new UsageError(
+      `"${value}" is not an organization id (an id looks like 00000000-0000-4000-8000-000000000000). ${ORGANIZATION_ADVICE}`,
+    );
+  }
+  return trimmed;
+}
+
 /** Reads the settings from flags and the environment, or says which one is missing. */
 export async function readConfig(sources: ConfigSources): Promise<CliConfig> {
   const baseUrl = sources.flags.url ?? sources.environment(ENVIRONMENT.url);
@@ -72,6 +88,6 @@ export async function readConfig(sources: ConfigSources): Promise<CliConfig> {
   return {
     baseUrl: baseUrl.trim().replace(/\/+$/, ""),
     token,
-    organizationId: organizationId.trim(),
+    organizationId: requireOrganizationId(organizationId),
   };
 }
