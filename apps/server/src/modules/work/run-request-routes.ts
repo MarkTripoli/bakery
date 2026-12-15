@@ -13,6 +13,7 @@ export function createRunRequestRoutes(
     database: PgDatabase;
     session: MiddlewareHandler<{ Variables: AuthVariables }>;
     cursorSecret: string;
+    publicBaseUrl: string;
   },
 ) {
   const app = new Hono<{ Variables: AuthVariables }>();
@@ -28,6 +29,7 @@ export function createRunRequestRoutes(
         options.database,
         options.cursorSecret,
       ),
+      publicBaseUrl: options.publicBaseUrl,
       createContext: createActionContext,
       deadlineMs: RUN_REQUEST_DEADLINE_MS,
     }),

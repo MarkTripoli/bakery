@@ -81,7 +81,10 @@ test("HTTP re-emits an encoded command response byte-for-byte", async () => {
     },
   });
 
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     request(
       `/v1/phase1/${id}?ignored=query`,
       "POST",
@@ -134,7 +137,10 @@ test("HTTP requires bounded command headers without changing query behavior", as
     },
   });
 
-  const app = createApiRouter({ registry });
+  const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   for (
     const headers of [
       {},
@@ -177,7 +183,10 @@ test("HTTP emits a runner NoContent response without a body", async () => {
     policy: { type: ActionKind.Command, access: "Public" },
     handler: () => null,
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     request("/v1/phase1-no-content", "POST", {
       "idempotency-key": "no-content-1",
     }),
@@ -227,7 +236,10 @@ test("HTTP fingerprints physical and generated UUID schemas identically", async 
       return null;
     },
   });
-  const app = createApiRouter({ registry });
+  const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
 
   const invoke = (
     idValue: string,
@@ -283,7 +295,10 @@ test("authorization fails before a command runner can inspect replay metadata", 
     },
     handler: () => ({ message: "never" }),
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     request("/v1/phase1-denied", "POST", { "idempotency-key": "denied" }),
   );
   assertEquals(response.status, 403);
@@ -309,7 +324,10 @@ test("runner Problems retain their registered status and code", async () => {
     policy: { type: ActionKind.Command, access: "Public" },
     handler: () => ({ message: "never" }),
   });
-  const app = createApiRouter({ registry });
+  const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   for (
     const [key, status, code] of [
       ["mismatch", 422, "IDEMPOTENCY_PAYLOAD_MISMATCH"],

@@ -575,6 +575,7 @@ test("mentions share one conversation atomically and only with authority", async
           cursorSecret: "mention-agent-cursor-secret",
         });
         const agentApp = createApiRouter({
+          publicBaseUrl: "http://localhost:8788",
           registry,
           createContext: () =>
             ({

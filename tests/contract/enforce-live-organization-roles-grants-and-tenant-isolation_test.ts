@@ -549,7 +549,10 @@ test("HTTP validates every path ID without polluting CursorQuery or Empty", asyn
       return null;
     },
   });
-  const app = createApiRouter({ registry });
+  const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   const organizationId = "00000000-0000-4000-8000-000000000001";
   const invitationId = "00000000-0000-4000-8000-000000000002";
 

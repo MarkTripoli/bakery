@@ -236,12 +236,14 @@ nodeTest(
         { authorityRunner, commandRunner },
       );
       const app = createApiRouter({
+        publicBaseUrl: "http://localhost:8788",
         registry: taskRegistry,
         createContext: () => ({ principal }),
       });
       app.route(
         "/",
         createApiRouter({
+          publicBaseUrl: "http://localhost:8788",
           registry: projectsRegistry,
           createContext: () => ({ principal }),
         }),

@@ -281,6 +281,7 @@ test("Projects rejects foreign references without disclosure or mutation", async
       },
     );
     const app = createApiRouter({
+      publicBaseUrl: "http://localhost:8788",
       registry,
       createContext: () => ({ principal }),
     });

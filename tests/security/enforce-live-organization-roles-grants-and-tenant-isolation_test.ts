@@ -144,6 +144,7 @@ function authorityApp(
       },
     });
   return createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
     registry,
     createContext: () => ({ principal: options.principal }),
   });
@@ -1203,6 +1204,7 @@ test("effective access reflects exact service grant revocation on the next actio
     },
   });
   const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
     registry,
     createContext: () => ({ principal: service }),
   });

@@ -139,7 +139,10 @@ test("query numbers are coerced and path params stay out of strict bodies", asyn
       return null;
     },
   });
-  const server = createApiRouter({ registry });
+  const server = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   await server.fetch(
     new Request("http://test/v1/tasks/not-an-id", {
       method: "PATCH",
@@ -170,7 +173,10 @@ test("request and trace IDs are reused by action and problem response", async ()
       throw new Error("secret");
     },
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     new Request("http://test/v1/fail", {
       headers: {
         "x-request-id": "6f1c2b9e-3d4a-4f5b-8c7d-0e1f2a3b4c5d",
@@ -199,6 +205,7 @@ test("HTTP context adapter forwards the resolved principal", async () => {
     },
   });
   const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
     registry,
     createContext: () => ({ principal }),
   }).fetch(new Request("http://test/v1/context-test"));
@@ -220,7 +227,10 @@ test("path-only DELETE is bodyless and NoContent is an empty 204", async () => {
       return null;
     },
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     new Request("http://test/v1/health/00000000-0000-4000-8000-000000000001", {
       method: "DELETE",
       headers: { "idempotency-key": "delete-1" },
@@ -245,7 +255,10 @@ test("a DELETE with no route parameters and no input fields is bodyless too", as
       return null;
     },
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     new Request("http://test/v1/health/self", {
       method: "DELETE",
       headers: { "idempotency-key": "delete-self-1" },
@@ -280,7 +293,10 @@ test("GET allows implicit HEAD and DELETE with a body requires JSON", async () =
     policy: { type: "command", access: "Public" },
     handler: () => null,
   });
-  const server = createApiRouter({ registry });
+  const server = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   const method = await server.fetch(
     new Request("http://test/v1/allow-test", {
       method: "OPTIONS",
@@ -311,7 +327,10 @@ test("the HTTP server preserves an empty DELETE body as bodyless", async () => {
     policy: { type: "command", access: "Public" },
     handler: () => null,
   });
-  const app = createApiRouter({ registry });
+  const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   const server = await serveFetch({ port: 0 }, app.fetch);
   try {
     const response = await fetch(
@@ -342,8 +361,16 @@ test("all path-only mutation methods validate supplied bodies", async () => {
       },
     });
   }
-  const server = createApiRouter({ registry, maxBodyBytes: 128 });
-  const limited = createApiRouter({ registry, maxBodyBytes: 8 });
+  const server = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+    maxBodyBytes: 128,
+  });
+  const limited = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+    maxBodyBytes: 8,
+  });
   for (const method of ["POST", "PATCH", "PUT"] as const) {
     const base =
       `http://test/v1/path-only/${method.toLowerCase()}/00000000-0000-4000-8000-000000000001`;
@@ -393,7 +420,10 @@ test("path-only opaque identifiers preserve UUID-shaped casing", async () => {
       return null;
     },
   });
-  const server = createApiRouter({ registry });
+  const server = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   const response = await server.fetch(
     new Request(`http://test/v1/path-only/opaque/${opaqueId}`, {
       method: "PUT",
@@ -591,7 +621,10 @@ test("every task action has one fail-closed HTTP case", async () => {
     registry.list().map(({ name }) => name).sort(),
   );
 
-  const app = createApiRouter({ registry });
+  const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   for (const [, request] of httpCases) {
     const requestId = crypto.randomUUID();
     request.headers.set("x-request-id", requestId);

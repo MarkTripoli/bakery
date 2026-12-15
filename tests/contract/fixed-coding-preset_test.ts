@@ -141,6 +141,7 @@ test("workflowPresets.list is a Developer read route with the generated query an
   );
 
   const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
     registry: guarded,
     createContext: () => ({ principal: null }) as never,
   });

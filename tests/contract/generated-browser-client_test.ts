@@ -68,7 +68,10 @@ test("client serializes query input and validates real router output", async () 
       return { items: [], nextCursor: null };
     },
   });
-  const app = createApiRouter({ registry });
+  const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   let request: Request | undefined;
   const client = createBakeryClient({
     baseUrl: "http://test/",
@@ -105,7 +108,10 @@ test("client serializes path-only deletes and declared concurrency headers", asy
       return null;
     },
   });
-  const app = createApiRouter({ registry });
+  const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   let request: Request | undefined;
   const client = createBakeryClient({
     baseUrl: "http://test",

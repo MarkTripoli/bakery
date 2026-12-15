@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ApiProblemError } from "@bakery/contracts/client";
 import type {
   FilesApi,
   SearchFilter,
@@ -24,6 +25,11 @@ export type Output = Readonly<{
     overwrite: boolean,
   ) => Promise<void>;
 }>;
+
+export const SEARCH_QUERY_MAX_LENGTH = 200;
+
+const PIN_REFUSED =
+  "That file cannot be pinned: only a file kept as a record has a pin, not a working-area file.";
 
 /** A command's failure with a message to print, as opposed to a bug. */
 export class CommandError extends Error {
@@ -393,7 +399,12 @@ export async function setPin(
       `${file.path} is a working-area file; only a file kept as a record can be pinned.`,
     );
   }
-  const result = await api.pin(file.id, pinned);
+  const result = await api.pin(file.id, pinned).catch((error: unknown) => {
+    if (error instanceof ApiProblemError && error.problem.status === 422) {
+      throw new CommandError(PIN_REFUSED);
+    }
+    throw error;
+  });
   if (options.json) return printJson(out, { path: file.path, ...result });
   out.text(
     `${result.pinned ? "Pinned" : "Unpinned"} ${file.path}${

@@ -1249,18 +1249,24 @@ export function createApp(options: {
     createRunRequestRoutes({
       database: options.pgDatabase,
       session: tokenSession,
+      publicBaseUrl: options.config.publicBaseUrl,
       cursorSecret: options.config.auth.secret,
     }),
   );
   app.route(
     "/",
-    createGroupRoutes({ database: options.pgDatabase, session: tokenSession }),
+    createGroupRoutes({
+      database: options.pgDatabase,
+      session: tokenSession,
+      publicBaseUrl: options.config.publicBaseUrl,
+    }),
   );
   app.route(
     "/",
     createNotificationRoutes({
       database: options.pgDatabase,
       session: tokenSession,
+      publicBaseUrl: options.config.publicBaseUrl,
       cursorSecret: options.config.auth.secret,
     }),
   );

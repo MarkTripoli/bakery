@@ -148,6 +148,7 @@ test("every projects REST route rejects hostile organization headers before touc
     },
   );
   const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
     registry,
     createContext: () => ({ principal }),
   });
@@ -358,6 +359,7 @@ test("Developer cannot publish fixed repository policy before repository state i
     },
   );
   const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
     registry,
     createContext: () => ({ principal }),
   });
@@ -560,12 +562,14 @@ test(
         { authorityRunner, commandRunner },
       );
       const app = createApiRouter({
+        publicBaseUrl: "http://localhost:8788",
         registry: taskRegistry,
         createContext: () => ({ principal }),
       });
       app.route(
         "/",
         createApiRouter({
+          publicBaseUrl: "http://localhost:8788",
           registry: projectsRegistry,
           createContext: () => ({ principal }),
         }),

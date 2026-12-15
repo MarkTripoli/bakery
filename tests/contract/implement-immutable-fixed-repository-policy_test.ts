@@ -36,7 +36,10 @@ test("repository profile publication carries strong If-Match into replay metadat
     policy: { type: ActionKind.Command, access: "Public" },
     handler: (_context, value) => value,
   });
-  const app = createApiRouter({ registry });
+  const app = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  });
   const request = (ifMatch: string) =>
     app.fetch(
       new Request(

@@ -17,6 +17,7 @@ import {
   open,
   type Output,
   search,
+  SEARCH_QUERY_MAX_LENGTH,
   setPin,
   stat,
   uses,
@@ -307,6 +308,16 @@ export async function run(
           throw new UsageError("search takes one piece of text.");
         }
         const text = parsed.positionals[0];
+        if (text !== undefined && text.trim().length === 0) {
+          throw new UsageError(
+            "search text cannot be empty: give the words to look for.",
+          );
+        }
+        if (text !== undefined && text.length > SEARCH_QUERY_MAX_LENGTH) {
+          throw new UsageError(
+            `search text is too long: keep it to ${SEARCH_QUERY_MAX_LENGTH} characters.`,
+          );
+        }
         const filter = {
           ...options.search,
           ...(text === undefined ? {} : { query: text }),

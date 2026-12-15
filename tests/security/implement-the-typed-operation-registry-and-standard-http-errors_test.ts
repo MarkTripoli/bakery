@@ -25,7 +25,10 @@ test("output validation prevents secret projection leaks", async () => {
     policy: { type: "query", access: "Public" },
     handler: () => ({ leaseTokenHash: "secret" }) as never,
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     new Request("http://test/v1/safe"),
   );
   assertEquals(response.status, 500);
@@ -44,7 +47,10 @@ test("protected actions fail closed without an authorization guard", async () =>
       throw new Error("must not run");
     },
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     new Request("http://test/v1/protected"),
   );
   assertEquals(response.status, 403);
@@ -54,6 +60,7 @@ test("protected actions fail closed without an authorization guard", async () =>
 test("unknown issue shaped errors remain internal and bounded", async () => {
   const error = { issues: [{ message: "password=secret".repeat(100) }] };
   const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
     registry: new ActionRegistry().register({
       name: "unknown.issue" as CatalogActionName,
       method: HttpMethod.Get,
@@ -102,7 +109,11 @@ test("deadline aborts a body read", async () => {
     policy: { type: "command", access: "Public" },
     handler: () => ({}) as never,
   });
-  const response = await createApiRouter({ registry, deadlineMs: 1 }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+    deadlineMs: 1,
+  }).fetch(
     new Request("http://test/v1/slow", {
       method: "POST",
       body: stream,
@@ -128,7 +139,10 @@ test("pre-aborted request signal is honored", async () => {
       throw new Error("must not run");
     },
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     new Request("http://test/v1/aborted", {
       method: "POST",
       body: "{}",
@@ -162,7 +176,10 @@ test("pre-aborted GET does not call authorization or handler", async () => {
       return {} as never;
     },
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     new Request("http://test/v1/aborted-read", { signal: signal.signal }),
   );
   assertEquals(response.status, 499);
@@ -191,7 +208,11 @@ test("cancellation after authorization prevents handler dispatch", async () => {
     },
   });
   const controller = new AbortController();
-  const responsePromise = createApiRouter({ registry, deadlineMs: 5 }).fetch(
+  const responsePromise = createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+    deadlineMs: 5,
+  }).fetch(
     new Request("http://test/v1/cancel-after-auth", {
       signal: controller.signal,
     }),
@@ -220,7 +241,10 @@ test("a caller abort during synchronous authorization ends as caller closed", as
     },
     handler: () => ({}) as never,
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     new Request("http://test/v1/cancel-sync", {
       signal: requestController.signal,
     }),
@@ -246,7 +270,10 @@ test("non-UUID route slugs use string fallback validation", async () => {
       return null;
     },
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     new Request("http://test/v1/slugs/my-slug"),
   );
   assertEquals(response.status, 204);
@@ -274,7 +301,10 @@ test("path parameters are validated before authorization and handler", async () 
       return {} as never;
     },
   });
-  const response = await createApiRouter({ registry }).fetch(
+  const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
+    registry,
+  }).fetch(
     new Request("http://test/v1/tasks/not-a-uuid", {
       method: "PATCH",
       body: "{}",
@@ -289,6 +319,7 @@ test("path parameters are validated before authorization and handler", async () 
 test("standard error issues use the bounded public allowlist", async () => {
   const issueMessage = "x".repeat(1000);
   const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
     registry: new ActionRegistry().register({
       name: "bounded.issue" as CatalogActionName,
       method: HttpMethod.Get,
@@ -327,6 +358,7 @@ test("standard error issues use the bounded public allowlist", async () => {
 
 test("provider fault issues are redacted", async () => {
   const response = await createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
     registry: new ActionRegistry().register({
       name: "provider.fail" as CatalogActionName,
       method: HttpMethod.Get,

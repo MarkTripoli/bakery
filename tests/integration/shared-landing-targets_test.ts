@@ -326,6 +326,41 @@ test("a grant-only reader lands on the shared page and nowhere else", async (t) 
     );
 
     await t.test(
+      "a role reader of a conversation with no task lands on that message",
+      async () => {
+        assertEquals(
+          await resolve(dee, row("conversation_message", otherMessage, null)),
+          {
+            status: "available",
+            targetKind: "conversation_message",
+            path:
+              `/shared/conversations/${otherConversation}?message=${otherMessage}`,
+            anchor: `message:${otherMessage}`,
+          },
+        );
+        assertEquals(
+          await withPgTransaction(
+            db,
+            (transaction) =>
+              resolveDestinationSummary(
+                transaction,
+                {
+                  organizationId: f.organizationId,
+                  recipientId: dee.principalId,
+                },
+                row(
+                  "conversation_message",
+                  otherMessage,
+                  null,
+                ) as unknown as NotificationRow,
+              ),
+          ),
+          { title: "Other thread", available: true },
+        );
+      },
+    );
+
+    await t.test(
       "the inbox title is the shared thing's own name, never the task's",
       async () => {
         const title = (targetKind: string, targetId: string) =>
@@ -420,6 +455,7 @@ test("a grant-only reader lands on the shared page and nowhere else", async (t) 
           const target of [
             row("document_version", f.versionId),
             row("conversation_message", sharedMessage),
+            row("conversation_message", sharedMessage, null),
           ]
         ) {
           assertEquals(withoutTime(await resolve(ben, target)), {
