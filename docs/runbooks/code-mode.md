@@ -35,8 +35,8 @@ A skeleton in Node (run with `node --experimental-strip-types` or as plain `.mjs
 
 ```js
 const cases = [
-  { name: "health", url: "/api/health", want: 200 },
-  { name: "unknown route", url: "/api/nope", want: 404 },
+  { name: "ready", url: "/health/ready", want: 200 },
+  { name: "unknown route", url: "/v1/nope", want: 404 },
 ];
 
 const withTimeout = (ms, p) =>
@@ -44,7 +44,7 @@ const withTimeout = (ms, p) =>
 
 const results = await Promise.all(cases.map(async (c) => {
   try {
-    const res = await withTimeout(10_000, fetch(process.env.BASE + c.url));
+    const res = await withTimeout(10_000, fetch(process.env.BAKERY_API_URL + c.url));
     return { ...c, got: res.status, ok: res.status === c.want };
   } catch (e) {
     return { ...c, got: String(e.message), ok: false };
@@ -57,30 +57,45 @@ console.table(results.map(({ name, want, got, ok }) => ({ name, want, got, ok })
 process.exit(Math.min(failed.length, 100));
 ```
 
+`BAKERY_API_URL` is not exported by the stack; set it from the env file that `scripts/dev-stack.sh up` writes and `scripts/dev-stack.sh env` prints:
+
+```sh
+set -a; . "$(scripts/dev-stack.sh env)"; set +a
+export BAKERY_API_URL="http://127.0.0.1:$BAKERY_SERVER_PORT"
+```
+
 ## Recipes
 
 ### A. API probe battery (authz matrix)
 
-Rows are role x route x method x expected status. Log in once per role, keep the session cookies in memory, then fire every row.
+Rows are role x method x route x expected status. Seed the user with the real helper, sign in once per role through Better Auth, keep the session cookie in memory, then fire every row.
+
+```sh
+WEB_AUTH_SEED_PASSWORD=Browser-Admin-Passw0rd-1 node --import ./scripts/node-test/register.mjs \
+  tests/helpers/web-auth-seed.ts browser-admin@example.test
+```
+
+The seed prints `{"email", "organizationId", "status"}`; pass `organizationId` to the script as `ORG`. Sign in with `POST /api/auth/sign-in/email` and keep the `set-cookie` value for that role.
 
 ```js
-const roles = { owner: "owner@fixture.test", member: "member@fixture.test", anon: null };
+const org = process.env.ORG;
+const roles = { admin: "browser-admin@example.test", anon: null };
 const matrix = [
-  ["owner", "GET", "/api/organizations/current/members", 200],
-  ["member", "GET", "/api/organizations/current/members", 200],
-  ["member", "DELETE", "/api/organizations/current/members/m2", 403],
-  ["anon", "GET", "/api/organizations/current/members", 401],
+  ["admin", "GET", `/v1/organizations/${org}`, 200],
+  ["admin", "GET", `/v1/organizations/${org}/memberships`, 200],
+  ["admin", "GET", `/v1/organizations/${org}/invitations`, 200],
+  ["anon", "GET", `/v1/organizations/${org}/memberships`, 401],
 ];
 ```
 
-Build the cookie per role from the seeded fixture users of your own stack. Print one row per case: role, method, route, want, got. A wrong status is a failure; so is a 500 anywhere. For pen-test batteries see Security below before you print anything.
+Add a second seeded user for any other role you need. Print one row per case: role, method, route, want, got. A wrong status is a failure; so is a 500 anywhere. For pen-test batteries see Security below before you print anything.
 
 ### B. Playwright multi-route sweep
 
 Put every route in one spec as a table and run the spec once:
 
 ```ts
-const routes = ["/tasks", "/machines", "/settings/members"];
+const routes = ["/tasks", "/machines", "/library", "/settings/profile"];
 for (const route of routes) {
   test(`loads ${route}`, async ({ page }) => {
     const errors: string[] = [];
@@ -92,21 +107,29 @@ for (const route of routes) {
 }
 ```
 
-Run it with `--workers=2 --reporter=line` locally (`--workers=4` on linux-desktop) and narrow with `--grep`. The line reporter prints one line per test and full detail only for failures.
+Run it against your own stack, signed in as the seeded admin:
+
+```sh
+BAKERY_REAL_API=1 pnpm --dir apps/web exec playwright test <spec> --project=desktop --reporter=line --workers=2
+```
+
+Narrow with `--grep`. The line reporter prints one line per test and full detail only for failures.
 
 ### C. Gate bundle on the least-loaded host
 
 ```sh
 /home/marktripoli/Development/bakery-rig/bin/any-run -C "$WT" --dirty cmd '
   fail=0
-  pnpm fmt:check >/tmp/fmt.log 2>&1 || { fail=$((fail+1)); echo "FAIL fmt"; tail -20 /tmp/fmt.log; }
-  pnpm lint >/tmp/lint.log 2>&1 || { fail=$((fail+1)); echo "FAIL lint"; tail -20 /tmp/lint.log; }
-  pnpm typecheck >/tmp/tc.log 2>&1 || { fail=$((fail+1)); echo "FAIL typecheck"; tail -20 /tmp/tc.log; }
-  pnpm test:unit -- tests/unit/my_change_test.ts >/tmp/unit.log 2>&1 || { fail=$((fail+1)); echo "FAIL unit"; tail -20 /tmp/unit.log; }
+  logs=$(mktemp -d)
+  pnpm fmt:check >"$logs/fmt.log" 2>&1 || { fail=$((fail+1)); echo "FAIL fmt"; tail -20 "$logs/fmt.log"; }
+  pnpm lint >"$logs/lint.log" 2>&1 || { fail=$((fail+1)); echo "FAIL lint"; tail -20 "$logs/lint.log"; }
+  pnpm typecheck >"$logs/tc.log" 2>&1 || { fail=$((fail+1)); echo "FAIL typecheck"; tail -20 "$logs/tc.log"; }
+  pnpm test:unit -- tests/unit/my_change_test.ts >"$logs/unit.log" 2>&1 || { fail=$((fail+1)); echo "FAIL unit"; tail -20 "$logs/unit.log"; }
+  rm -rf "$logs"
   echo "failures: $fail"; exit $fail'
 ```
 
-`any-run` picks the least-loaded owner host. Use `desktop-run` or `agx32-run` directly when you are told to; never agx64 unless `any-run` chose it. Run only the test files that cover the change.
+Heavy runs (typecheck, unit lanes, stacks, browsers) go through `bin/any-run`, which picks the least-loaded of AGX-32G, agx64 and linux-desktop. Keep this machine for light gates. Run only the test files that cover the change.
 
 ### D. Stills: routes x widths x themes in one run
 
@@ -125,6 +148,12 @@ for (const route of routes) for (const { w, h } of widths) for (const theme of t
     await page.screenshot({ path: `out/${route.slice(1).replaceAll("/", "-")}-${w}-${theme}.png`, fullPage: true });
   });
 }
+```
+
+Run it with the same command as recipe B:
+
+```sh
+BAKERY_REAL_API=1 pnpm --dir apps/web exec playwright test <spec> --project=desktop --reporter=line --workers=2
 ```
 
 Capture only the states the PR changes, at most 8 per round. Then open each PNG yourself before you post it.
@@ -148,8 +177,8 @@ A probe earns a place in the repo when it caught a real bug or proves an accepta
 
 ```sh
 /home/marktripoli/Development/bakery-rig/bin/stack-gate || exit 1
-project="rig-$(basename "$WT")"
-trap 'docker compose -p "$project" down -v >/dev/null 2>&1' EXIT
+trap 'scripts/dev-stack.sh down >/dev/null 2>&1' EXIT
+scripts/dev-stack.sh up
 ```
 
 - Kill only the processes your script started. Record their pids.
@@ -162,7 +191,7 @@ The repository is public. Pen-test work follows these rules:
 
 - Findings never go into the repo, an issue, a PR, a commit message, a branch name or a GitHub comment.
 - Probe scripts and their output stay in the scratch folder, off GitHub. Delete them when the finding is fixed.
-- Report each finding privately to orch-pm, with the script and its output.
+- Write each finding, with the script and its output, into the private pen-test report kept outside the repo.
 - A fix PR describes the behaviour it adds ("members cannot remove other members"), not the weakness it closes.
 
 ## Reporting
