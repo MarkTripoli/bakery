@@ -4245,7 +4245,7 @@ async function settle(page: Page) {
         .filter((animation) =>
           animation.effect?.getComputedTiming().endTime !== Infinity
         )
-        .map((animation) => animation.finished),
+        .map((animation) => animation.finished.catch(() => undefined)),
     ])
   );
 }
