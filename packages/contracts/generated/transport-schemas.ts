@@ -4369,10 +4369,12 @@ const transportSchemas = {
         },
         {
           "name": "value",
-          "type": "secretString",
+          "type": "projectCredential",
           "required": true,
           "bounds": {
-            "maxLength": 100000
+            "minBytes": 1,
+            "maxBytes": 4096,
+            "maxLength": 4096
           },
           "description": "New plaintext credential value for this rotation; encrypted at rest and stored as the secret's next version."
         },
@@ -4447,7 +4449,7 @@ const transportSchemas = {
         },
         {
           "name": "name",
-          "type": "string",
+          "type": "nonBlankString",
           "required": true,
           "bounds": {
             "maxLength": 200

@@ -139,9 +139,9 @@ pnpm install --frozen-lockfile
 
 export BAKERY_ENV=development
 export BETTER_AUTH_SECRET="$(openssl rand -base64 32)"
-export INNGEST_EVENT_KEY=local-event-key   # matches the compose Inngest default
 
-# Start Postgres, Redis and Inngest on free ports; writes .env.local-dev
+# Start Postgres, Redis and Inngest on free ports; writes .env.local-dev with
+# the ports and the compose Inngest event and signing keys
 scripts/dev/compose-up.sh local-dev postgres redis inngest
 set -a; . ./.env.local-dev; set +a
 
@@ -151,9 +151,33 @@ pnpm dev
 ```
 
 `pnpm dev` runs the API and the web dev server and prints the web URL when it is
-ready. Set `BAKERY_WORKER_PROFILE=worker` to also run a local worker, or use
-`pnpm start` to serve the production web build. Stop the containers with
-`scripts/dev/compose-down.sh local-dev`.
+ready. Use `pnpm start` to serve the production web build. Stop the containers
+with `scripts/dev/compose-down.sh local-dev`.
+
+### Local worker
+
+`BAKERY_WORKER_PROFILE=worker pnpm dev` also starts a local worker. The worker
+runs each harness in a sandbox, so the host needs four things first:
+
+1. **A delegated cgroup.** Without one the worker stops with
+   `WORKER_CGROUP_DELEGATION_REQUIRED`. Start the shell in a delegated systemd
+   scope: `systemd-run --user --scope -p Delegate=yes bash`.
+2. **Unprivileged user namespaces.** On Ubuntu 24.04,
+   `kernel.apparmor_restrict_unprivileged_userns = 1` blocks them
+   (`unshare: write failed /proc/self/uid_map`). Either set that sysctl to 0 or
+   load the worker's AppArmor profile:
+   `sudo install -m 0644 scripts/ops/ci-runner/files/bakery-worker-bwrap /etc/apparmor.d/`
+   then `sudo apparmor_parser -r -W /etc/apparmor.d/bakery-worker-bwrap`.
+3. **A system-wide `/usr/bin/node`.** A Node.js installed for one user, as mise
+   and nvm do, fails with `NATIVE_RUNTIME_CLOSURE_UNAVAILABLE`. Install the
+   pinned Node.js version to `/usr/bin/node`.
+4. **Bubblewrap.** Install `bwrap` (`sudo apt install bubblewrap`).
+
+Then, in the delegated shell with `.env.local-dev` sourced:
+
+```sh
+BAKERY_WORKER_PROFILE=worker pnpm dev
+```
 
 To use your own Postgres and Inngest, start from [`.env.example`](.env.example)
 and export the values (for example `set -a; . ./.env; set +a`).
