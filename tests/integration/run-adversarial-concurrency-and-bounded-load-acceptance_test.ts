@@ -231,13 +231,13 @@ test("AC1: two admins demoting each other at once get a clean answer, never a se
       }),
     );
     const [a, b] = admins;
-    const demote = (by: typeof a, target: typeof a) =>
+    const demote = (by: typeof a, target: typeof a, version: number) =>
       send(
         fixture,
         { seed: by.seed },
         "PATCH",
         `/v1/organizations/${organizationId}/memberships/${target.membershipId}`,
-        { body: { role: "developer" } },
+        { body: { role: "developer" }, ifMatch: version },
       );
     for (let round = 0; round < 4; round++) {
       await database.query(
@@ -246,7 +246,17 @@ test("AC1: two admins demoting each other at once get a clean answer, never a se
           where id = any($1::uuid[])`,
         [[a.membershipId, b.membershipId]],
       );
-      const responses = await Promise.all([demote(a, b), demote(b, a)]);
+      const versions = new Map(
+        (await database.query<{ id: string; version: number }>(
+          `select id, version from bakery.organization_memberships
+            where id = any($1::uuid[])`,
+          [[a.membershipId, b.membershipId]],
+        )).rows.map((row) => [row.id, row.version]),
+      );
+      const responses = await Promise.all([
+        demote(a, b, versions.get(b.membershipId)!),
+        demote(b, a, versions.get(a.membershipId)!),
+      ]);
       const statuses = responses.map((response) => response.status);
       const problems = await Promise.all(
         responses.map(async (response) =>

@@ -144,6 +144,7 @@ async function setMemberRole(
   const items = (await memberships.json()).items as {
     id: string;
     principalId: string;
+    version: number;
   }[];
   const membership = items.find((item) => item.principalId === principalId)!;
   const response = await adminJson(
@@ -151,6 +152,7 @@ async function setMemberRole(
     "PATCH",
     `/v1/organizations/${f.organizationId}/memberships/${membership.id}`,
     { role },
+    { "If-Match": `"v${membership.version}"` },
   );
   assertEquals(response.status, 200, await response.clone().text());
 }
@@ -609,7 +611,9 @@ test("the last organization admin cannot be demoted, removed or deactivated, wit
       id: string;
       principalId: string;
       role: string;
+      version: number;
     }[]).find((item) => item.principalId === f.adminId)!;
+    const adminVersion = { "If-Match": `"v${adminMembership.version}"` };
     const url =
       `/v1/organizations/${f.organizationId}/memberships/${adminMembership.id}`;
     // A binding held by the admin changes nothing about the invariant.
@@ -621,7 +625,7 @@ test("the last organization admin cannot be demoted, removed or deactivated, wit
         { status: "inactive" },
       ]
     ) {
-      const response = await adminJson(f, "PATCH", url, body);
+      const response = await adminJson(f, "PATCH", url, body, adminVersion);
       assertEquals(
         response.status,
         409,
@@ -633,15 +637,22 @@ test("the last organization admin cannot be demoted, removed or deactivated, wit
     // sole admin is protected in turn.
     await setMemberRole(f, f.developerId!, "admin");
     assertEquals(
-      (await adminJson(f, "PATCH", url, { role: "developer" })).status,
+      (await adminJson(f, "PATCH", url, { role: "developer" }, adminVersion))
+        .status,
       200,
     );
-    const asNewAdmin = (method: string, path: string, body?: unknown) =>
+    const asNewAdmin = (
+      method: string,
+      path: string,
+      body?: unknown,
+      headers: Record<string, string> = {},
+    ) =>
       call(f, method, path, f.developerCookie, {
         body,
         headers: {
           ...orgHeader(f.organizationId),
           "Idempotency-Key": crypto.randomUUID(),
+          ...headers,
         },
       });
     const list = await asNewAdmin(
@@ -651,11 +662,13 @@ test("the last organization admin cannot be demoted, removed or deactivated, wit
     const mine = ((await list.json()).items as {
       id: string;
       principalId: string;
+      version: number;
     }[]).find((item) => item.principalId === f.developerId)!;
     const demote = await asNewAdmin(
       "PATCH",
       `/v1/organizations/${f.organizationId}/memberships/${mine.id}`,
       { role: "viewer" },
+      { "If-Match": `"v${mine.version}"` },
     );
     assertEquals(demote.status, 409, await demote.clone().text());
   } finally {

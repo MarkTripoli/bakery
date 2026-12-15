@@ -465,7 +465,7 @@ export async function runAuditMatrix(
         response: await adminCall(
           "PATCH",
           `${organizationPath}/memberships/${state.membership}`,
-          { body: { role: "developer" } },
+          { body: { role: "developer" }, headers: { "If-Match": '"v1"' } },
         ),
         organizationId: f.organizationId,
         resourceId: state.membership,

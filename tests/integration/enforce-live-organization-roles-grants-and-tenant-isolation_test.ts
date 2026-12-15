@@ -1123,18 +1123,24 @@ test("authorized lifecycle mutations remain Better Auth compatible", async () =>
     assert(acceptedMembership.rows[0].updatedAt instanceof Date);
     assertEquals(acceptedMembership.rows[0].version, 1);
 
-    const changeMembership = (
+    const changeMembership = async (
       cookie: string,
       membershipId: string,
       body: Record<string, string>,
-    ) =>
-      bakeryRequest(
+    ) => {
+      const current = await fixture.pgDatabase.query<{ version: number }>(
+        "select version from bakery.organization_memberships where id = $1",
+        [membershipId],
+      );
+      return await bakeryRequest(
         cookie,
         "PATCH",
         `/v1/organizations/${organizationB.id}/memberships/${membershipId}`,
         organizationB.id,
         body,
+        `"v${current.rows[0].version}"`,
       );
+    };
     const promoted = await changeMembership(
       founderCookie,
       acceptedMembership.rows[0].id,

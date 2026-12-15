@@ -115,6 +115,7 @@ test("a role removed from the principal takes the token's power on the next call
       "PATCH",
       `/v1/organizations/${f.organizationId}/memberships/${membership.id}`,
       { role: null },
+      { "If-Match": `"v${membership.version}"` },
     );
     assertEquals(stripped.status, 200, await stripped.clone().text());
 

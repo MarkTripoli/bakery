@@ -326,7 +326,7 @@ test("references are read with the creator's own repository access (#1531)", () 
       ],
     );
     const memberships = await expectBody<
-      { items: { id: string; principalId: string }[] }
+      { items: { id: string; principalId: string; version: number }[] }
     >(
       await adminJson(
         fixture,
@@ -344,6 +344,7 @@ test("references are read with the creator's own repository access (#1531)", () 
         "PATCH",
         `/v1/organizations/${fixture.organizationId}/memberships/${membership.id}`,
         { role: "guest" },
+        { "If-Match": `"v${membership.version}"` },
       ),
       200,
     );
