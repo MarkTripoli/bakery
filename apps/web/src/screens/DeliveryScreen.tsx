@@ -51,6 +51,7 @@ import {
 import {
   LoadFailed,
   LoadingArea,
+  /** The measurement revision the rows were counted under, for the rule line. */
   OfflineRead,
   useOffline,
 } from "../shell/offline-read.tsx";
@@ -68,6 +69,7 @@ export type DeliveryRecords = {
   readonly revision: string | null;
 };
 
+/** Records the reader may not open; the line shows only above zero. */
 export type DeliveryScreenProps = {
   readonly state:
     | "loading"
@@ -75,6 +77,7 @@ export type DeliveryScreenProps = {
     | "ready"
     | "noRepository"
     | "emptyPeriod"
+    /** The window the figures were asked for, for the empty-period sentence. */
     | "badPeriod"
     | "noAccess";
   readonly figures: Readonly<Record<(typeof FIGURES)[number]["show"], Figure>>;
@@ -82,6 +85,7 @@ export type DeliveryScreenProps = {
   readonly offline: boolean;
   readonly lastUpdated: string | null;
   readonly quality: SizeAndQuality;
+  /** How long tasks took and where the time went; null when no task was delivered. */
   readonly hiddenCount: number;
   readonly repositories: readonly DeliveryRepository[];
   readonly repositoryId: string | null;
@@ -89,6 +93,7 @@ export type DeliveryScreenProps = {
   readonly period: DeliveryPeriod;
   readonly periodProblem: DeliveryPeriodProblem | null;
   readonly custom: { readonly from: string; readonly to: string };
+  /** Admins are sent to reconnect; everyone else is told who can. */
   readonly window: { readonly from: Date; readonly to: Date };
   readonly show: DeliveryShow | null;
   readonly missingOnly: boolean;
@@ -695,6 +700,11 @@ function SizeAndQualitySection(props: DeliveryScreenProps) {
           <DetailRow
             label={translate("delivery.quality.openToMerge.label")}
           >
+            /** * How long a task took, and where the time went. * * The bar's
+            parts add up to the total. Time no record covers is its own hatched
+            * part, "Not accounted for", and Blocked is one line under the bar
+            while Bakery * keeps no history of it: unknown, never a part of zero
+            width. */
             <p className="m-0 text-sm text-foreground">
               {translate("delivery.quality.openToMerge.unknown")}
             </p>

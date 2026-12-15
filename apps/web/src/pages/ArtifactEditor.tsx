@@ -45,11 +45,19 @@ import {
   SuggestionsPanel,
   useSuggestions,
 } from "./ArtifactSuggestions.tsx";
+/**
+ * Opens an artifact's shared draft and edits it in place: the editor with
+ * everyone's changes, who is here, where this person's own changes stand, and
+ * what became of text the server did not keep (#71).
+ */
 import {
   CollaborationSession,
   DOCUMENT_LIMIT_BYTES,
+  /** The side column's element for the suggestions; null on a phone (a sheet then). */
   type RefusedPiece,
+  /** Leaves the editor for the version page (after "View version"). */
   type SocketLike,
+  /** The version number last published, or null when nothing is. */
 } from "../collaboration/session.ts";
 import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
@@ -222,6 +230,7 @@ function DraftEditor(
     suggestionsHost,
     taskId,
   }: {
+    // Text this device kept from an earlier visit is told about once, on arrival.
     readonly suggestionsHost: HTMLElement | null;
     readonly artifactId: string;
     readonly canPublish: boolean;
@@ -245,6 +254,8 @@ function DraftEditor(
 
   const time = useMemo(
     () =>
+      // The editor binds to the session's document and starts again whenever the
+      // session rebuilds it from the server's text.
       new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }),
     [locale],
   );
@@ -253,6 +264,7 @@ function DraftEditor(
   const typingNow = useRef(false);
   const announceRef = useRef(() => {});
   announceRef.current = () =>
+    // Where this person's caret and selection are, for everyone else.
     session.setPresence({
       activity: "active",
       typing: typingNow.current,
@@ -263,6 +275,7 @@ function DraftEditor(
     () => [
       ...loroExtensions(session.document),
       sizeLimit(),
+      // documentVersion is the rebuild signal; the document object changes with it.
       suggestionTint(),
       remoteCaretLayer(),
       EditorView.updateListener.of((update) => {
@@ -309,6 +322,7 @@ function DraftEditor(
         person.principalId,
         PRESENCE_COLORS[colours.current.size % PRESENCE_COLORS.length],
       );
+      // Other people's carets, in the colours their avatars have.
     }
     return {
       id: person.principalId,
@@ -337,11 +351,16 @@ function DraftEditor(
     session,
     snapshot.participants,
     snapshot.documentVersion,
+    // Access removed: nothing will reconnect or save, so the save state is gone too.
     typedAt,
     selfPrincipalId,
+    // Versions this person published themselves are not announced a second time.
   ]);
+  // The line and the next number follow a version this person just published,
+  // before the page's own list has been read again.
   const status = people
     .filter((person) => person.status !== "away" || people.length > 0)
+    // The editor's own view, for returning focus to the text after publishing.
     .map((person) =>
       t(`artifact.edit.presence.${person.status}`, { name: person.displayName })
     )
@@ -531,6 +550,7 @@ function DraftEditor(
           title={suggestions.phase === "failed" &&
               suggestions.listed.length === 0
             ? t("artifact.edit.suggestions.titleNoCount")
+            // Once the sheet is gone, show the text the card points at.
             : t("artifact.edit.suggestions.title", {
               count: suggestions.listed.length,
             })}
@@ -591,6 +611,7 @@ function DraftEditor(
         }
         onOpenChange={(open) => !open && setDiscarding(null)}
         open={discarding !== null}
+        /** The size the shared text has reached, re-read when it changes. */
         title={t("artifact.edit.discard.title")}
       >
         <p>{t("artifact.edit.discard.body")}</p>
@@ -600,6 +621,7 @@ function DraftEditor(
 }
 
 function useSizeNote(
+  // The document's own changes are the trigger.
   session: CollaborationSession,
   version: number,
   changedAt: number,

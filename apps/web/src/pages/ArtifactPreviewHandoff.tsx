@@ -11,6 +11,12 @@ import {
 } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { artifactPreviewAvailabilityQueryOptions } from "../api/query.ts";
+/**
+ * What the visitor sees of one preview. The grant secret exists only while
+ * `ready`: it lives in this component's memory and in one hidden form field,
+ * is never stored, cached, logged or put in a URL, and is dropped as soon as
+ * the form is submitted or the 30 seconds pass.
+ */
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isPreviewableMediaType } from "./artifact-media.ts";
@@ -35,6 +41,7 @@ type GrantReference = Pick<
 >;
 
 export type PreviewHandoffViewProps = {
+  /** Runs after the browser has taken the form data for its own submit. */
   readonly state: PreviewHandoffState;
   readonly revision: number;
   readonly onPrepare: () => void;
@@ -54,6 +61,13 @@ export function ArtifactPreviewHandoffView(props: PreviewHandoffViewProps) {
     : null;
   return (
     <div
+      // A real form POST in a new browsing context: the visitor's own click
+      // submits it, so popup blockers stay quiet and the grant travels in
+      // the request body, never in a URL. No `noreferrer`: the exchange
+      // needs the Origin header to prove the post came from this page. The
+      // opener link is severed anyway, because the preview response sets
+      // `Cross-Origin-Opener-Policy: same-origin` and lives on another
+      // origin, so the new tab lands in its own browsing context group.
       className="flex flex-col items-start gap-2"
       data-testid="artifact-preview-handoff"
     >
@@ -293,6 +307,9 @@ export function ArtifactPreviewHandoff(
     setState(
       result.ok ? { kind: "revoked" } : {
         kind: "closeFailed",
+        // After the browser has built the form data for its own submit, drop
+        // the secret from this page; a task keeps React from unmounting the
+        // hidden field before the submission reads it.
         grant: {
           grantId: reference.grantId,
           revisionPath: reference.revisionPath,

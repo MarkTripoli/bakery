@@ -449,6 +449,59 @@ async function stubOrganizationResolutionRetry(
  * scope and presentation rails for this route. The authenticated real-stack
  * download above remains the acceptance evidence.
  */
+const AUTH_TRANSITION_FLOWS = [
+  {
+    endpoint: "/api/auth/sign-in/email",
+    input: "Email",
+    path: "/sign-in",
+    value: "member@example.com",
+    password: true,
+    submit: /^Sign in$/,
+    nextPath: "/register",
+    arrived: (page: Page) =>
+      page.getByRole("heading", { name: "You need an invitation" }),
+    transition: async (page: Page) => {
+      await page.getByRole("link", {
+        name: "How to get one",
+        exact: true,
+      }).click();
+    },
+  },
+  {
+    endpoint: "/api/auth/two-factor/verify-totp",
+    input: "Authentication code",
+    path: "/sign-in/two-factor",
+    value: "123456",
+    password: false,
+    submit: /Verify and sign in/,
+    nextPath: "/sign-in",
+    arrived: (page: Page) =>
+      page.getByRole("heading", { name: "Welcome back" }),
+    transition: async (page: Page) => {
+      await page.getByRole("link", {
+        name: "Back to sign in",
+        exact: true,
+      }).click();
+    },
+  },
+  {
+    endpoint: "/api/auth/two-factor/verify-backup-code",
+    input: "Backup code",
+    path: "/sign-in/recovery-code",
+    value: "abcde-12345",
+    password: false,
+    submit: /Verify and sign in/,
+    nextPath: "/sign-in/two-factor",
+    arrived: (page: Page) => page.getByLabel("Authentication code"),
+    transition: async (page: Page) => {
+      await page.getByRole("link", {
+        name: "Use authenticator instead",
+        exact: true,
+      }).click();
+    },
+  },
+] as const;
+
 test.describe("artifact retrieval states", () => {
   test.beforeEach(async ({ page }) => {
     await mockAuthenticatedSession(page);
@@ -873,93 +926,41 @@ test.describe("artifact retrieval states", () => {
     expect(verificationRequests).toBe(1);
   });
 
-  test("does not continue an in-flight auth mutation after a same-document auth transition", async ({ page }) => {
-    await page.addInitScript((returnTo) => {
-      sessionStorage.setItem("bakery.auth.returnTo.v1", returnTo);
-    }, ARTIFACT_PATH);
+  for (const flow of AUTH_TRANSITION_FLOWS) {
+    test(`does not continue an in-flight ${flow.endpoint} call after a same-document auth transition`, async ({ page }) => {
+      await page.addInitScript((returnTo) => {
+        sessionStorage.setItem("bakery.auth.returnTo.v1", returnTo);
+      }, ARTIFACT_PATH);
 
-    const flows = [
-      {
-        endpoint: "/api/auth/sign-in/email",
-        input: "Email",
-        path: "/sign-in",
-        value: "member@example.com",
-        password: true,
-        submit: /^Sign in$/,
-        nextPath: "/register",
-        arrived: () =>
-          page.getByRole("heading", { name: "You need an invitation" }),
-        transition: async () => {
-          await page.getByRole("link", {
-            name: "How to get one",
-            exact: true,
-          }).click();
-        },
-      },
-      {
-        endpoint: "/api/auth/two-factor/verify-totp",
-        input: "Authentication code",
-        path: "/sign-in/two-factor",
-        value: "123456",
-        password: false,
-        submit: /Verify and sign in/,
-        nextPath: "/sign-in",
-        arrived: () => page.getByRole("heading", { name: "Welcome back" }),
-        transition: async () => {
-          await page.getByRole("link", {
-            name: "Back to sign in",
-            exact: true,
-          }).click();
-        },
-      },
-      {
-        endpoint: "/api/auth/two-factor/verify-backup-code",
-        input: "Backup code",
-        path: "/sign-in/recovery-code",
-        value: "abcde-12345",
-        password: false,
-        submit: /Verify and sign in/,
-        nextPath: "/sign-in/two-factor",
-        arrived: () => page.getByLabel("Authentication code"),
-        transition: async () => {
-          await page.getByRole("link", {
-            name: "Use authenticator instead",
-            exact: true,
-          }).click();
-        },
-      },
-    ] as const;
+      await page.route("**/v1/me", (route) =>
+        route.fulfill(
+          problemResponse(
+            401,
+            new URL(route.request().frame().url()).pathname === "/sign-in"
+              ? "AUTH_REQUIRED"
+              : "AUTH_FACTOR_REQUIRED",
+          ),
+        ));
 
-    await page.route("**/v1/me", (route) =>
-      route.fulfill(
-        problemResponse(
-          401,
-          new URL(route.request().frame().url()).pathname === "/sign-in"
-            ? "AUTH_REQUIRED"
-            : "AUTH_FACTOR_REQUIRED",
-        ),
-      ));
+      let protectedReadRequests = 0;
+      let identityRequests = 0;
+      const onRequest = (request: Request) => {
+        const pathname = new URL(request.url()).pathname;
+        if (pathname === "/v1/me") {
+          identityRequests += 1;
+        }
+        if (
+          pathname === "/v1/organizations" ||
+          pathname === "/v1/artifacts" ||
+          pathname.startsWith("/v1/artifacts/") ||
+          pathname.startsWith("/v1/artifact-versions/")
+        ) {
+          protectedReadRequests += 1;
+        }
+      };
+      page.on("request", onRequest);
 
-    let protectedReadRequests = 0;
-    let identityRequests = 0;
-    const onRequest = (request: Request) => {
-      const pathname = new URL(request.url()).pathname;
-      if (pathname === "/v1/me") {
-        identityRequests += 1;
-      }
-      if (
-        pathname === "/v1/organizations" ||
-        pathname === "/v1/artifacts" ||
-        pathname.startsWith("/v1/artifacts/") ||
-        pathname.startsWith("/v1/artifact-versions/")
-      ) {
-        protectedReadRequests += 1;
-      }
-    };
-    page.on("request", onRequest);
-
-    try {
-      for (const flow of flows) {
+      try {
         let releaseResponse: () => void = () => {};
         const responseReleased = new Promise<void>((resolve) => {
           releaseResponse = resolve;
@@ -996,9 +997,9 @@ test.describe("artifact retrieval states", () => {
           await page.getByRole("button", { name: flow.submit }).click();
           await requestInFlight;
 
-          await flow.transition();
+          await flow.transition(page);
           await expect(page).toHaveURL(flow.nextPath);
-          await expect(flow.arrived()).toBeVisible();
+          await expect(flow.arrived(page)).toBeVisible();
           const identityRequestsBeforeRelease = identityRequests;
 
           releaseResponse();
@@ -1021,11 +1022,11 @@ test.describe("artifact retrieval states", () => {
           await expect.poll(() => routeHandlersPending).toBe(0);
           await page.unroute(`**${flow.endpoint}`);
         }
+      } finally {
+        page.off("request", onRequest);
       }
-    } finally {
-      page.off("request", onRequest);
-    }
-  });
+    });
+  }
 
   test("keeps a transient organization failure on the deep link and recovers on explicit retry", async ({ page }) => {
     const organizationStatuses: number[] = [];

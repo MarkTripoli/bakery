@@ -25,6 +25,19 @@ import {
   declaredPreviewState,
   type PreviewState,
   previewState,
+  /**
+   * The artifact preview, decided by what the probe measured (#437 slice 3).
+   *
+   * Design's rule (issue comment 7029326304) is that the kind comes from the bytes,
+   * never from the name, and that each refusal has its own state. `previewState`
+   * owns that table; this component fetches, renders and adds no judgement.
+   *
+   * The bytes still come through a header-authenticated fetch, digest-checked
+   * against the version record, and handed to the player as a blob URL. A ranged
+   * `<video src>` cannot check the digest, so it is not used here yet: the
+   * mismatch state promises Bakery will not show the file, and a stream that
+   * skipped the check would be the one path that showed it anyway.
+   */
 } from "./preview-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
@@ -44,12 +57,15 @@ export function ArtifactMismatchNotice(): ReactNode {
       </Alert>
       <p className="m-0 text-sm text-foreground/70">
         {t("files.preview.state.mismatchDescription")}
+        /** The artifact page's own preview: the body of the viewer, with its
+        title. */
       </p>
     </div>
   );
 }
 
 export function ArtifactContentPreview(
+  /** Told when the bytes on screen are not the bytes the record describes. */
   { version, onDownload, onViewDetails, onMismatch, refused }: {
     readonly refused?: boolean | undefined;
     readonly version: ArtifactVersionResponse;
@@ -66,6 +82,19 @@ export function ArtifactContentPreview(
       onDownload={onDownload}
       onViewDetails={onViewDetails}
       onMismatch={onMismatch}
+      /**
+       * The preview, decided by what the probe measured (#437 slice 3).
+       *
+       * Both surfaces render this: the artifact page puts it in the viewer's body, the
+       * task pane puts it in the pane's preview region, and neither decides anything
+       * about the file itself. `previewState` owns that table.
+       *
+       * The bytes come through a header-authenticated fetch, digest-checked against
+       * the version record, and handed to the player as a blob URL. A ranged
+       * `<video src>` cannot check the digest yet, so it is not used here: the mismatch
+       * state promises Bakery will not show the file, and a stream that skipped the
+       * check would be the one path that showed it anyway.
+       */
       refused={refused}
     />
   );
@@ -94,6 +123,8 @@ export function ArtifactPreviewBody(
     readonly onViewDetails?: (() => void) | undefined;
     readonly cutText?: boolean;
     readonly onMismatch?: ((mismatch: boolean) => void) | undefined;
+    // A caller with no version still calls the hooks, so the query key is empty
+    // rather than the call being skipped.
   },
 ): ReactNode {
   const api = useBakeryApi();
@@ -114,7 +145,14 @@ export function ArtifactPreviewBody(
         organizationId: scope.organizationId,
         versionId,
         signal,
+        // No `return null` before the hooks below: a caller that mounts with a null
+        // version and then a real one would otherwise render a different number of
+        // hooks on each pass, which React refuses and the task pane did once.
       });
+      // No answer is not a refusal: a version whose bytes are stored inline, or one
+      // nothing has probed yet, has never been asked about. Falling back to the
+      // declared name is what this screen did before the probe existed, and it beats
+      // a skeleton that would never resolve.
       if (!result.ok) throw result.error;
       return result.data;
     },
@@ -125,6 +163,8 @@ export function ArtifactPreviewBody(
   const state = answer === null
     ? (probe.isPending
       ? { kind: "pending" as const }
+      // The facts keys are catalog keys like every other, but the helper takes a
+      // plain string so it stays free of React and of this file's key type.
       : declaredPreviewState(mediaType))
     : previewState(answer, { mismatch: contentMismatch(probe.error) });
   const facts = answer === null
@@ -369,6 +409,7 @@ export function ArtifactPreviewBody(
           new TextDecoder().decode(content.data),
           markdownLabels,
           cutText === true,
+          /** The words for a state with no preview, from design's table. */
           codeLanguage(mediaType, ""),
         )}
     />
@@ -376,6 +417,9 @@ export function ArtifactPreviewBody(
 }
 
 const textModes: Readonly<
+  // The file's own size and the limit are different numbers, and naming the
+  // limit twice ("10 MB; the limit is 10 MB") is the kind of copy a reader
+  // stops trusting.
   Record<string, "text" | "markdown" | "patch" | "log">
 > = {
   "text/plain": "text",
@@ -384,6 +428,7 @@ const textModes: Readonly<
   "text/csv": "text",
   "text/x-diff": "patch",
   "text/x-patch": "patch",
+  // A refusal carries no kind, so the sentence cannot name one.
   "text/log": "log",
 };
 
@@ -407,6 +452,9 @@ function stateCopy(
         description: t("files.preview.state.unreadableUnknown"),
       };
     case "unchecked":
+      // Two reporters: this page, when the parts of a read disagree with each other,
+      // and the server, which refuses bytes that do not hash to the record. Both mean
+      // the same thing to a person, so both show the Banner.
       return {
         title: t("artifact.view.previewUnavailable"),
         description: t("files.preview.state.unchecked"),

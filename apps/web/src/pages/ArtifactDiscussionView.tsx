@@ -94,6 +94,7 @@ export function ArtifactCommentComposerView(
 ) {
   return (
     <form
+      className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         composer.onSubmit();

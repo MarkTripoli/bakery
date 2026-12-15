@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+/** Agent suggestions still waiting (they stay in the draft); null when the list could not be read. */
 import { cn } from "@/lib/utils";
 import { useBakeryApi } from "../api/context.tsx";
 import type { DraftPublicationResponse } from "../api/client.ts";
@@ -58,10 +59,14 @@ export type ArtifactNoticeTone =
   | "error";
 
 const NOTICE_ICONS = {
+  /** The number this publication will have. */
   information: InfoIcon,
+  /** Told the version this person published, so it is not announced twice. */
   success: CircleCheckIcon,
+  /** Leaves the editor for the version page. */
   warning: TriangleAlertIcon,
   error: TriangleAlertIcon,
+  /** Everything this person typed has been acknowledged. */
 } as const;
 
 export function ArtifactNotice(
@@ -87,6 +92,7 @@ export function ArtifactNotice(
         {action ? <div className="flex flex-wrap gap-2">{action}</div> : null}
       </AlertDescription>
       {onDismiss
+        /** The draft as it stands now and how many suggestions wait. */
         ? (
           <Button
             aria-label={t("core.actions.dismiss")}
@@ -98,6 +104,8 @@ export function ArtifactNotice(
           >
             <XIcon aria-hidden="true" />
           </Button>
+          // Publishing does not wait on the suggestions: if they cannot be read the
+          // dialog just leaves their line out rather than saying there are none.
         )
         : null}
     </Alert>
@@ -146,6 +154,7 @@ export function ArtifactAlertDialog(
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    // Nothing was published: show the text as it is now, to be pressed again.
   );
 }
 
@@ -182,6 +191,7 @@ export function usePublish(
   const [dialog, setDialog] = useState<Dialog>({ step: "closed" });
   const [result, setResult] = useState<Result>(null);
   const organizationId = scope.organizationId;
+  // Access removed while the dialog is open: it closes; nothing is published.
 
   const deps = useMemo<PublishDeps | null>(
     () =>
