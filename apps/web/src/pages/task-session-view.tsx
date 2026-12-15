@@ -37,14 +37,6 @@ export type TaskSessionViewProps = {
   messages: readonly TaskSessionMessage[];
   thread?: ReactNode;
   children?: ReactNode;
-  pane?: {
-    action?: ReactNode;
-    body: ReactNode;
-    footer?: ReactNode;
-    summary?: { title: ReactNode; meta?: ReactNode };
-    icon: ReactNode;
-    title: string;
-  };
   aside?: ReactNode;
   asidePlacement?: "rail" | "inline";
   presence?: ReactNode;
@@ -52,48 +44,6 @@ export type TaskSessionViewProps = {
   state: TaskSessionState;
   title: string;
 };
-
-function SessionPane(
-  { pane }: { pane: NonNullable<TaskSessionViewProps["pane"]> },
-) {
-  return (
-    <aside
-      aria-label={pane.title}
-      data-slot="session-pane"
-      className="flex min-w-0 flex-col"
-    >
-      <div className="flex h-16 items-center gap-3 border-b px-6 text-sm">
-        {pane.icon}
-        <span className="flex-1">{pane.title}</span>
-        {pane.action}
-      </div>
-      <div className="flex flex-1 flex-col gap-4 p-6">
-        {pane.summary
-          ? (
-            <div className="flex flex-col gap-1">
-              <h2 className="text-xl font-semibold">{pane.summary.title}</h2>
-              {pane.summary.meta
-                ? (
-                  <p className="text-sm text-muted-foreground">
-                    {pane.summary.meta}
-                  </p>
-                )
-                : null}
-            </div>
-          )
-          : null}
-        {pane.body}
-      </div>
-      {pane.footer
-        ? (
-          <div className="flex flex-wrap gap-2 border-t px-6 py-4">
-            {pane.footer}
-          </div>
-        )
-        : null}
-    </aside>
-  );
-}
 
 function SessionMessage({ message }: { message: TaskSessionMessage }) {
   return (
@@ -150,7 +100,6 @@ export function TaskSessionView(
     messages,
     runHeading,
     meta,
-    pane,
     presence,
     state,
     thread,
@@ -159,7 +108,6 @@ export function TaskSessionView(
 ) {
   const sheet = layout === "sheet";
   const inlineAside = sheet || asidePlacement === "inline";
-  const paneElement = aside ?? (pane && <SessionPane pane={pane} />);
   const transcript = thread ?? (
     <>
       {messages.map((message) => (
@@ -178,8 +126,8 @@ export function TaskSessionView(
         </ShellSlot>
       )}
       {actions && <ShellSlot name="actions">{actions}</ShellSlot>}
-      {paneElement && !inlineAside && (
-        <ShellSlot name="inspector" size="wide">{paneElement}</ShellSlot>
+      {aside && !inlineAside && (
+        <ShellSlot name="inspector" size="wide">{aside}</ShellSlot>
       )}
       <article
         aria-busy={state === "loading" || state === "reconnecting" ||
@@ -231,8 +179,8 @@ export function TaskSessionView(
         </header>
         <div className="flex flex-1 flex-col gap-6 px-5 pt-7 pb-1 sm:px-8">
           {transcript}
-          {inlineAside && paneElement
-            ? <div className="border-t pt-4">{paneElement}</div>
+          {inlineAside && aside
+            ? <div className="border-t pt-4">{aside}</div>
             : null}
         </div>
         {composer

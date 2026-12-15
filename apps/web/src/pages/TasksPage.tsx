@@ -1,7 +1,7 @@
 import {
-  type ComponentProps,
   type ReactNode,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -9,7 +9,7 @@ import {
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createLink, useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
-import { ChevronRightIcon, FileIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,7 @@ import {
   type TaskListGroup,
   type TaskListProps,
 } from "@/components/task-list/task-list";
+import { ArtifactPreview } from "@/components/task-list/artifact-preview";
 import { Notice } from "./task-conversation/Notice.tsx";
 import { LoadFailedState, NothingHereState } from "@/components/states";
 import { useBakeryApi } from "../api/context.tsx";
@@ -77,33 +78,6 @@ import { isContentTask } from "./task-conversation/model.ts";
 import { TaskConversation } from "./task-conversation/TaskConversation.tsx";
 import type { PlanReviewAsk } from "./task-conversation/WorkflowPlan.tsx";
 
-function ArtifactPreview(
-  { meta, title, ...props }:
-    & Omit<ComponentProps<"a">, "title" | "className">
-    & { meta?: ReactNode; title: ReactNode },
-) {
-  return (
-    <a
-      {...props}
-      data-slot="artifact-preview"
-      className="flex items-center gap-3 rounded-md border bg-card p-4 text-foreground no-underline outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <FileIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-      <span className="grid min-w-0 flex-1 wrap-anywhere">
-        <span className="text-sm font-medium">{title}</span>
-        {meta
-          ? <span className="text-xs text-muted-foreground">{meta}</span>
-          : null}
-      </span>
-      <ChevronRightIcon
-        aria-hidden="true"
-        className="size-4 text-muted-foreground rtl:-scale-x-100"
-      />
-    </a>
-  );
-}
-
-const ArtifactLink = createLink(ArtifactPreview);
 import { useTaskReadSync } from "./task-read-sync.ts";
 import { scopeFailureState } from "./scope-failure.ts";
 import {
@@ -124,6 +98,8 @@ import {
   LoadingArea,
   OfflineRead,
 } from "../shell/offline-read.tsx";
+
+const ArtifactLink = createLink(ArtifactPreview);
 
 export function TasksPage(
   {
@@ -622,6 +598,7 @@ export function TaskListScreen(
   },
 ) {
   const { translate: t } = useI18n();
+  const mineId = useId();
   const viewLabel = (view: WorkView) => {
     const label = t(`tasks.list.view.${view}`);
     const count = toolbar?.counts[view];
@@ -682,7 +659,7 @@ export function TaskListScreen(
                 <ToggleGroupItem
                   key={option.value}
                   value={option.value}
-                  className="flex-1 pointer-coarse:h-11 sm:flex-none"
+                  className="flex-auto pointer-coarse:h-11 sm:flex-none"
                 >
                   {option.label}
                 </ToggleGroupItem>
@@ -690,11 +667,11 @@ export function TaskListScreen(
             </ToggleGroup>
             <div className="flex items-center gap-2">
               <Checkbox
-                id="task-list-mine"
+                id={mineId}
                 checked={toolbar.mine}
                 onCheckedChange={(checked) => toolbar.onMine(checked === true)}
               />
-              <Label htmlFor="task-list-mine">{t("tasks.list.mine")}</Label>
+              <Label htmlFor={mineId}>{t("tasks.list.mine")}</Label>
             </div>
           </>
         )
