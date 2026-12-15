@@ -30,6 +30,7 @@ import { mismatchSubject } from "./mismatch-selection.ts";
 import { offersDownload } from "../preview-actions.ts";
 import { type ReactNode, useState } from "react";
 import { useShellViewport } from "../../app/responsive.ts";
+import type { EntryAction } from "./file-changes.tsx";
 
 export type FileTab = "details" | "versions" | "uses";
 
@@ -47,7 +48,11 @@ export function FileDetails(
     onNewVersion,
     uploadRows,
     location,
+    changes = [],
+    onChange,
   }: {
+    readonly changes?: readonly EntryAction[];
+    readonly onChange?: (action: EntryAction) => void;
     readonly onNewVersion?: () => void;
     readonly uploadRows?: ReactNode;
     readonly file: StorageFolderItem;
@@ -550,6 +555,10 @@ export function FileDetails(
     ...(canStartTasks && changeFrom !== null
       ? [{ id: "change", label: translate("files.action.changeThis") }]
       : []),
+    ...changes.map((action) => ({
+      id: action,
+      label: translate(`files.change.${action}`),
+    })),
   ];
   const kindLabel = itemKindText(file, translate);
   const pagerNode = pager === undefined
@@ -612,6 +621,13 @@ export function FileDetails(
               onNewVersion?.();
             } else if (id === "change") {
               changeThis();
+            } else {
+              const action = changes.find((one) =>
+                one === id
+              );
+              if (action !== undefined) {
+                onChange?.(action);
+              }
             }
           }}
         />
