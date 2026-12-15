@@ -1,7 +1,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { SupportedLocale } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { codeLanguage } from "@bakery/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ArtifactPreviewView } from "./ArtifactRetrievalView.tsx";
 import type { ArtifactVersionResponse } from "../api/client.ts";
 import { isArtifactContentMismatch } from "./artifact-mismatch.ts";
@@ -25,19 +28,6 @@ import {
 } from "./preview-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
-/**
- * The artifact preview, decided by what the probe measured (#437 slice 3).
- *
- * Design's rule (issue comment 7029326304) is that the kind comes from the bytes,
- * never from the name, and that each refusal has its own state. `previewState`
- * owns that table; this component fetches, renders and adds no judgement.
- *
- * The bytes still come through a header-authenticated fetch, digest-checked
- * against the version record, and handed to the player as a blob URL. A ranged
- * `<video src>` cannot check the digest, so it is not used here yet: the
- * mismatch state promises Bakery will not show the file, and a stream that
- * skipped the check would be the one path that showed it anyway.
- */
 export type PreviewVersion = Pick<
   ArtifactVersionResponse,
   "id" | "mediaType" | "sha256" | "sizeBytes"
@@ -46,25 +36,25 @@ export type PreviewVersion = Pick<
 export function ArtifactMismatchNotice(): ReactNode {
   const t = useI18n().translate;
   return (
-    <UI.Stack gap="compact">
-      <UI.AlertBanner tone="error">
-        {t("files.preview.state.mismatchTitle")}
-      </UI.AlertBanner>
-      <UI.Text variant="muted">
+    <div className="flex flex-col gap-2">
+      <Alert variant="destructive">
+        <AlertDescription>
+          {t("files.preview.state.mismatchTitle")}
+        </AlertDescription>
+      </Alert>
+      <p className="m-0 text-sm text-foreground/70">
         {t("files.preview.state.mismatchDescription")}
-      </UI.Text>
-    </UI.Stack>
+      </p>
+    </div>
   );
 }
 
-/** The artifact page's own preview: the body of the viewer, with its title. */
 export function ArtifactContentPreview(
   { version, onDownload, onViewDetails, onMismatch, refused }: {
     readonly refused?: boolean | undefined;
     readonly version: ArtifactVersionResponse;
     readonly onDownload: () => void;
     readonly onViewDetails: () => void;
-    /** Told when the bytes on screen are not the bytes the record describes. */
     readonly onMismatch?: ((mismatch: boolean) => void) | undefined;
   },
 ) {
@@ -81,19 +71,6 @@ export function ArtifactContentPreview(
   );
 }
 
-/**
- * The preview, decided by what the probe measured (#437 slice 3).
- *
- * Both surfaces render this: the artifact page puts it in the viewer's body, the
- * task pane puts it in the pane's preview region, and neither decides anything
- * about the file itself. `previewState` owns that table.
- *
- * The bytes come through a header-authenticated fetch, digest-checked against
- * the version record, and handed to the player as a blob URL. A ranged
- * `<video src>` cannot check the digest yet, so it is not used here: the mismatch
- * state promises Bakery will not show the file, and a stream that skipped the
- * check would be the one path that showed it anyway.
- */
 export function ArtifactPreviewBody(
   {
     version,
@@ -122,8 +99,6 @@ export function ArtifactPreviewBody(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t, locale } = useI18n();
-  // A caller with no version still calls the hooks, so the query key is empty
-  // rather than the call being skipped.
   const versionId = version?.id ?? "";
   const markdownLabels = useMarkdownLabels();
   const probe = useQuery({
@@ -144,14 +119,7 @@ export function ArtifactPreviewBody(
       return result.data;
     },
   });
-  // No `return null` before the hooks below: a caller that mounts with a null
-  // version and then a real one would otherwise render a different number of
-  // hooks on each pass, which React refuses and the task pane did once.
   const answer = probeFromAnswer(probe.data ?? null);
-  // No answer is not a refusal: a version whose bytes are stored inline, or one
-  // nothing has probed yet, has never been asked about. Falling back to the
-  // declared name is what this screen did before the probe existed, and it beats
-  // a skeleton that would never resolve.
   const mediaType = (version?.mediaType ?? "").split(";", 1)[0].trim()
     .toLowerCase();
   const state = answer === null
@@ -162,8 +130,6 @@ export function ArtifactPreviewBody(
   const facts = answer === null
     ? ""
     : previewFacts(answer, locale, (key, values) =>
-      // The facts keys are catalog keys like every other, but the helper takes a
-      // plain string so it stays free of React and of this file's key type.
       (t as (id: string, v?: Record<string, string | number>) => string)(
         key,
         values,
@@ -231,7 +197,7 @@ export function ArtifactPreviewBody(
   const expired = isExpired(probe.error) || isExpired(content.error);
   const shownFacts = factsLine ?? facts;
   const footer = shownFacts
-    ? <UI.Text variant="muted">{shownFacts}</UI.Text>
+    ? <p className="m-0 text-sm text-foreground/70">{shownFacts}</p>
     : undefined;
 
   if (state.kind === "mismatch" || mismatched || refused) {
@@ -257,7 +223,7 @@ export function ArtifactPreviewBody(
   }
   const pendingPreview = (
     <div aria-busy="true" data-testid="artifact-preview-pending">
-      <UI.Skeleton shape="surface" />
+      <Skeleton className="motion-reduce:animate-none h-48 w-full" />
     </div>
   );
   if (probe.isLoading || state.kind === "pending") {
@@ -305,23 +271,31 @@ export function ArtifactPreviewBody(
   }
   if (content.isError) {
     return (
-      <UI.Stack gap="compact">
-        <UI.InlineNotice tone="error">
-          {t("files.preview.error")}
-        </UI.InlineNotice>
-        <UI.Inline>
-          <UI.Button variant="outline" onClick={() => void content.refetch()}>
+      <div className="flex flex-col gap-2">
+        <Alert variant="destructive">
+          <AlertDescription>{t("files.preview.error")}</AlertDescription>
+        </Alert>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="pointer-coarse:h-11"
+            onClick={() => void content.refetch()}
+          >
             {t("core.actions.retry")}
-          </UI.Button>
-          {onDownload === undefined
-            ? null
-            : (
-              <UI.Button variant="secondary" onClick={onDownload}>
-                {t("artifact.retrieval.download")}
-              </UI.Button>
-            )}
-        </UI.Inline>
-      </UI.Stack>
+          </Button>
+          {onDownload === undefined ? null : (
+            <Button
+              variant="outline"
+              size="sm"
+              className="pointer-coarse:h-11"
+              onClick={onDownload}
+            >
+              {t("artifact.retrieval.download")}
+            </Button>
+          )}
+        </div>
+      </div>
     );
   }
   if (!content.data) return <LoadingArea>{pendingPreview}</LoadingArea>;
@@ -335,21 +309,26 @@ export function ArtifactPreviewBody(
       link.click();
     };
     return (
-      <UI.Stack gap="compact" data-media-unplayable="true">
-        <UI.Text variant="muted">
+      <div className="flex flex-col gap-2" data-media-unplayable="true">
+        <p className="m-0 text-sm text-foreground/70">
           {t(
             state.kind === "video"
               ? "files.preview.unplayableVideo"
               : "files.preview.unplayable",
           )}
-        </UI.Text>
-        <UI.Inline>
-          <UI.Button variant="secondary" onClick={onDownload ?? save}>
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="pointer-coarse:h-11"
+            onClick={onDownload ?? save}
+          >
             {t("artifact.retrieval.download")}
-          </UI.Button>
-        </UI.Inline>
+          </Button>
+        </div>
         {footer}
-      </UI.Stack>
+      </div>
     );
   }
   if (state.kind === "video" || state.kind === "audio") {
@@ -390,7 +369,7 @@ export function ArtifactPreviewBody(
           new TextDecoder().decode(content.data),
           markdownLabels,
           cutText === true,
-          UI.codeLanguage(mediaType, ""),
+          codeLanguage(mediaType, ""),
         )}
     />
   );
@@ -408,7 +387,6 @@ const textModes: Readonly<
   "text/log": "log",
 };
 
-/** The words for a state with no preview, from design's table. */
 function stateCopy(
   state: PreviewState,
   t: (key: string, values?: Record<string, string | number>) => string,
@@ -416,9 +394,6 @@ function stateCopy(
 ): { title: string; description: string } {
   switch (state.kind) {
     case "too-large":
-      // The file's own size and the limit are different numbers, and naming the
-      // limit twice ("10 MB; the limit is 10 MB") is the kind of copy a reader
-      // stops trusting.
       return {
         title: t("artifact.preview.tooLargeTitle"),
         description: t("files.preview.state.tooLarge", {
@@ -427,7 +402,6 @@ function stateCopy(
         }),
       };
     case "unreadable":
-      // A refusal carries no kind, so the sentence cannot name one.
       return {
         title: t("artifact.view.previewUnavailable"),
         description: t("files.preview.state.unreadableUnknown"),
@@ -451,9 +425,6 @@ function stateCopy(
 }
 
 function contentMismatch(error: unknown): boolean {
-  // Two reporters: this page, when the parts of a read disagree with each other,
-  // and the server, which refuses bytes that do not hash to the record. Both mean
-  // the same thing to a person, so both show the Banner.
   return (error instanceof Error &&
     error.message === "ARTIFACT_PREVIEW_DIGEST_MISMATCH") ||
     isArtifactContentMismatch(error);

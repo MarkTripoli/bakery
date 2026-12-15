@@ -606,7 +606,7 @@ for (
       await expect(page.getByText("Delivery could not be loaded."))
         .toHaveCount(0);
       await expect(page).not.toHaveURL(/repository=/);
-      const notice = page.locator('[data-ui-component="inlineNotice"]').filter({
+      const notice = page.locator('[data-slot="alert"]').filter({
         hasText: NOT_FOUND,
       });
       await expect(notice).toHaveCount(1);

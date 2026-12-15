@@ -1,6 +1,23 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import {
+  CircleCheckIcon,
+  InfoIcon,
+  Loader2Icon,
+  TriangleAlertIcon,
+  XIcon,
+} from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { useBakeryApi } from "../api/context.tsx";
 import type { DraftPublicationResponse } from "../api/client.ts";
 import { RouterLink } from "../app/router-link.tsx";
@@ -17,7 +34,6 @@ import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
 type Previewed = Readonly<{
   checkpointId: string;
   textDigest: string;
-  /** Agent suggestions still waiting (they stay in the draft); null when the list could not be read. */
   waiting: number | null;
 }>;
 
@@ -35,13 +51,104 @@ type Result =
   | Readonly<{ kind: "not-published" }>
   | Readonly<{ kind: "forbidden" }>;
 
-/**
- * Publishing a draft: the header's Publish, the dialog that says exactly what
- * will be in the version, and what became of it. A lost answer is never
- * published again: "Check again" looks the checkpoint up (#71, design D).
- * Returns the pieces so the editor places them: the control for its header,
- * the notices above the text, the dialog.
- */
+export type ArtifactNoticeTone =
+  | "information"
+  | "success"
+  | "warning"
+  | "error";
+
+const NOTICE_ICONS = {
+  information: InfoIcon,
+  success: CircleCheckIcon,
+  warning: TriangleAlertIcon,
+  error: TriangleAlertIcon,
+} as const;
+
+export function ArtifactNotice(
+  { action, children, onDismiss, tone }: Readonly<{
+    action?: ReactNode;
+    children: ReactNode;
+    onDismiss?: () => void;
+    tone: ArtifactNoticeTone;
+  }>,
+) {
+  const { translate: t } = useI18n();
+  const Icon = NOTICE_ICONS[tone];
+  return (
+    <Alert
+      className={cn(onDismiss ? "pr-12" : null)}
+      data-variant={tone}
+      role={tone === "error" ? "alert" : "status"}
+      variant={tone === "error" ? "destructive" : "default"}
+    >
+      <Icon aria-hidden="true" />
+      <AlertDescription className="flex flex-col gap-2">
+        <div>{children}</div>
+        {action ? <div className="flex flex-wrap gap-2">{action}</div> : null}
+      </AlertDescription>
+      {onDismiss
+        ? (
+          <Button
+            aria-label={t("core.actions.dismiss")}
+            className="absolute top-2 right-2"
+            onClick={onDismiss}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        )
+        : null}
+    </Alert>
+  );
+}
+
+export function ArtifactAlertDialog(
+  {
+    busy = false,
+    cancelAction,
+    children,
+    confirmAction,
+    onOpenChange,
+    open,
+    title,
+  }: Readonly<{
+    busy?: boolean;
+    cancelAction: ReactNode;
+    children: ReactNode;
+    confirmAction: ReactNode;
+    onOpenChange: (open: boolean) => void;
+    open: boolean;
+    title: ReactNode;
+  }>,
+) {
+  return (
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent
+        aria-busy={busy || undefined}
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        onEscapeKeyDown={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        onInteractOutside={(event) => event.preventDefault()}
+        role="alertdialog"
+        showCloseButton={false}
+      >
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="flex min-w-0 flex-col gap-3 text-sm">{children}</div>
+        <DialogFooter>
+          {cancelAction}
+          {confirmAction}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function usePublish(
   {
     artifactId,
@@ -59,14 +166,10 @@ export function usePublish(
     readonly canPublish: boolean;
     readonly draftId: string;
     readonly focusEditor: () => void;
-    /** The number this publication will have. */
     readonly nextVersion: number;
-    /** Told the version this person published, so it is not announced twice. */
     readonly onPublished: (versionNumber: number) => void;
-    /** Leaves the editor for the version page. */
     readonly onViewVersion: () => void;
     readonly revoked: boolean;
-    /** Everything this person typed has been acknowledged. */
     readonly saved: boolean;
     readonly taskId: string;
   },
@@ -92,7 +195,6 @@ export function usePublish(
     [api, draftId, organizationId],
   );
 
-  /** The draft as it stands now and how many suggestions wait. */
   const read = async (): Promise<Previewed | null> => {
     if (organizationId === null || deps === null) return null;
     const [draft, suggestions] = await Promise.all([
@@ -104,8 +206,6 @@ export function usePublish(
         limit: 100,
       }),
     ]);
-    // Publishing does not wait on the suggestions: if they cannot be read the
-    // dialog just leaves their line out rather than saying there are none.
     if (!draft.ok) return null;
     return {
       checkpointId: draft.data.checkpointId,
@@ -154,7 +254,6 @@ export function usePublish(
       case "published":
         return finish(outcome.publication);
       case "moved": {
-        // Nothing was published: show the text as it is now, to be pressed again.
         const fresh = await read();
         return setDialog(
           fresh
@@ -191,7 +290,6 @@ export function usePublish(
     );
   };
 
-  // Access removed while the dialog is open: it closes; nothing is published.
   useEffect(() => {
     if (revoked) {
       setDialog((current) =>
@@ -202,29 +300,32 @@ export function usePublish(
 
   const control = !canPublish
     ? (
-      <UI.Text data-testid="artifact-publish-denied" variant="hint">
+      <p
+        className="text-sm text-foreground/70"
+        data-testid="artifact-publish-denied"
+      >
         {t("artifact.edit.publish.noRight")}
-      </UI.Text>
+      </p>
     )
     : (
-      <UI.Stack gap="compact">
-        <UI.Inline gap="compact">
-          <UI.Button
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
             aria-describedby={saved ? undefined : hintId}
             data-testid="artifact-publish"
             disabled={!saved || revoked || organizationId === null}
             onClick={open}
-            variant="primary"
+            variant="default"
           >
             {t("artifact.edit.publish.action")}
-          </UI.Button>
-        </UI.Inline>
+          </Button>
+        </div>
         {!saved && (
-          <UI.Text id={hintId} variant="hint">
+          <p className="text-sm text-foreground/70" id={hintId}>
             {t("artifact.edit.publish.needsSave")}
-          </UI.Text>
+          </p>
         )}
-      </UI.Stack>
+      </div>
     );
 
   const busy = dialog.step === "publishing";
@@ -236,7 +337,7 @@ export function usePublish(
   const notices = (
     <>
       {result?.kind === "published" && (
-        <UI.AlertBanner
+        <ArtifactNotice
           action={
             <RouterLink
               onClick={onViewVersion}
@@ -255,129 +356,129 @@ export function usePublish(
           {t("artifact.edit.publish.done", {
             version: result.publication.versionNumber,
           })}
-        </UI.AlertBanner>
+        </ArtifactNotice>
       )}
       {result?.kind === "unknown" && (
-        <UI.AlertBanner
+        <ArtifactNotice
           action={
-            <UI.Button
+            <Button
               disabled={result.looking}
               onClick={() => void checkAgain()}
               variant="outline"
             >
               {t("artifact.edit.publish.checkAgain")}
-            </UI.Button>
+            </Button>
           }
           tone="error"
         >
           {t("artifact.edit.publish.unknown", { version: nextVersion })}
-        </UI.AlertBanner>
+        </ArtifactNotice>
       )}
       {result?.kind === "not-published" && (
-        <UI.AlertBanner onDismiss={() => setResult(null)} tone="warning">
+        <ArtifactNotice onDismiss={() => setResult(null)} tone="warning">
           {t("artifact.edit.publish.notPublished", { version: nextVersion })}
-        </UI.AlertBanner>
+        </ArtifactNotice>
       )}
       {result?.kind === "forbidden" && (
-        <UI.AlertBanner onDismiss={() => setResult(null)} tone="error">
+        <ArtifactNotice onDismiss={() => setResult(null)} tone="error">
           {t("artifact.edit.publish.noRight")}
-        </UI.AlertBanner>
+        </ArtifactNotice>
       )}
     </>
   );
 
   const dialogNode = (
     <>
-      <UI.AlertDialog
+      <ArtifactAlertDialog
+        busy={busy}
         cancelAction={
-          <UI.Button
+          <Button
             disabled={busy}
             onClick={() => setDialog({ step: "closed" })}
             variant="outline"
           >
             {t("artifact.edit.publish.cancel")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <Button
             disabled={dialog.step === "reading" ||
               dialog.step === "read-failed" ||
               busy}
+            aria-busy={busy || undefined}
             onClick={() => void confirm()}
-            variant="primary"
+            variant="default"
           >
+            {busy
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {busy
               ? t("artifact.edit.publish.publishing")
               : t("artifact.edit.publish.confirm", { version: nextVersion })}
-          </UI.Button>
+          </Button>
         }
-        onCancel={(event) => {
-          if (busy) event.preventDefault();
-        }}
         onOpenChange={(next) => {
           if (!next && !busy) setDialog({ step: "closed" });
         }}
         open={dialog.step !== "closed"}
-        state={busy ? "confirming" : "open"}
         title={title}
-        variant="security"
       >
-        <UI.Stack gap="standard">
+        <div className="flex flex-col gap-4">
           {dialog.step === "reading" && (
             <LoadingArea>
-              <UI.Stack
+              <div
                 aria-busy="true"
                 aria-label={t("artifact.edit.publish.reading")}
-                gap="compact"
+                className="flex flex-col gap-2"
               >
-                <UI.Skeleton shape="text" />
-                <UI.Skeleton shape="text" />
-              </UI.Stack>
+                <Skeleton className="motion-reduce:animate-none h-4 w-full" />
+                <Skeleton className="motion-reduce:animate-none h-4 w-3/4" />
+              </div>
             </LoadingArea>
           )}
           {dialog.step === "read-failed" && (
-            <UI.InlineNotice
+            <ArtifactNotice
               action={
-                <UI.Button onClick={open} variant="outline">
+                <Button onClick={open} variant="outline">
                   {t("artifact.edit.retry")}
-                </UI.Button>
+                </Button>
               }
               tone="error"
             >
               {t("artifact.edit.publish.readFailed")}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )}
           {previewed !== null && (
             <>
-              <UI.Text>
+              <p>
                 {t("artifact.edit.publish.body", { version: nextVersion })}
-              </UI.Text>
+              </p>
               {previewed.waiting !== null && previewed.waiting > 0 && (
-                <UI.InlineNotice tone="warning">
+                <ArtifactNotice tone="warning">
                   {t(
                     previewed.waiting === 1
                       ? "artifact.edit.publish.waitingOne"
                       : "artifact.edit.publish.waiting",
                     { count: previewed.waiting, version: nextVersion },
                   )}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )}
               {nextVersion > 1 && (
-                <UI.Text variant="hint">
+                <p className="text-sm text-foreground/70">
                   {t("artifact.edit.publish.kept", {
                     version: nextVersion - 1,
                   })}
-                </UI.Text>
+                </p>
               )}
               {dialog.step === "ready" && dialog.moved && (
-                <UI.InlineNotice tone="warning">
+                <ArtifactNotice tone="warning">
                   {t("artifact.edit.publish.moved")}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )}
             </>
           )}
-        </UI.Stack>
-      </UI.AlertDialog>
+        </div>
+      </ArtifactAlertDialog>
     </>
   );
 

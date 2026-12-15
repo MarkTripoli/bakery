@@ -6,7 +6,8 @@ import {
   ArtifactAgentDialogView,
   ArtifactDiscussionView,
 } from "../pages/ArtifactDiscussionView.tsx";
-import * as UI from "@bakery/ui";
+import { CommentRail } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { ArtifactRevisionDetailsView } from "../pages/ArtifactRevisionDetailsView.tsx";
 import { artifactFixtureDetails } from "./artifact-fixture-data.ts";
 import {
@@ -148,12 +149,12 @@ export function ArtifactFixture(
         : `Revision ${version} / Retention`}
       notice={state === "outdated"
         ? (
-          <UI.Button
+          <Button
             variant="outline"
             onClick={() => setVersion("2")}
           >
             Open original revision
-          </UI.Button>
+          </Button>
         )
         : undefined}
       author="Alex Lee"
@@ -263,12 +264,12 @@ export function ArtifactFixture(
             description: banner.body,
             tone: banner.tone,
             actions: (
-              <UI.Button
+              <Button
                 variant="outline"
                 onClick={() => setMessage(banner.action)}
               >
                 {banner.action}
-              </UI.Button>
+              </Button>
             ),
           }]
           : []),
@@ -297,7 +298,9 @@ export function ArtifactFixture(
               />
             )
             : null}
-          {message ? <UI.Text role="status">{message}</UI.Text> : null}
+          {message
+            ? <p className="m-0 text-sm" role="status">{message}</p>
+            : null}
         </>
       }
       evidence={{
@@ -346,9 +349,7 @@ export function ArtifactFixture(
         openLabel: `Open comments (${replies.length + 1})`,
         linkedCommentId: openDiscussion ? "fixture-root" : null,
       }}
-      discussion={
-        <UI.CommentRail title="Comments">{discussion}</UI.CommentRail>
-      }
+      discussion={<CommentRail title="Comments">{discussion}</CommentRail>}
       preview={
         <ArtifactPreviewView
           label={`Preview · ${kind}`}
@@ -381,22 +382,22 @@ export function ArtifactFixture(
             : { state: "content" as const, content: contentFor(state, image) })}
           footer={state === "log"
             ? (
-              <UI.Stack>
-                <UI.Text variant="caption">
+              <div className="flex flex-col gap-3">
+                <p className="m-0 text-sm text-foreground/70">
                   Showing 64 KiB of 248 KiB. Preview truncated.
-                </UI.Text>
-                <UI.Inline>
-                  <UI.Button variant="outline" onClick={download}>
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" onClick={download}>
                     Download full log
-                  </UI.Button>
-                </UI.Inline>
-              </UI.Stack>
+                  </Button>
+                </div>
+              </div>
             )
             : state === "image"
             ? (
-              <UI.Text variant="caption">
+              <p className="m-0 text-sm text-foreground/70">
                 lifecycle.png · 640 × 240 · verified image preview
-              </UI.Text>
+              </p>
             )
             : undefined}
         />

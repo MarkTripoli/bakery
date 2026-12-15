@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { HandoffForm } from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import {
   type ArtifactPreviewGrantResponse,
   type ArtifactVersionResponse,
@@ -11,12 +15,6 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isPreviewableMediaType } from "./artifact-media.ts";
 
-/**
- * What the visitor sees of one preview. The grant secret exists only while
- * `ready`: it lives in this component's memory and in one hidden form field,
- * is never stored, cached, logged or put in a URL, and is dropped as soon as
- * the form is submitted or the 30 seconds pass.
- */
 export type PreviewHandoffState =
   | { readonly kind: "idle" }
   | { readonly kind: "preparing" }
@@ -41,14 +39,11 @@ export type PreviewHandoffViewProps = {
   readonly revision: number;
   readonly onPrepare: () => void;
   readonly onClose: () => void;
-  /** Runs after the browser has taken the form data for its own submit. */
   readonly onSubmitted: () => void;
   readonly busyClosing: boolean;
 };
 
 const HANDOFF_FORM_ID = "artifact-preview-handoff-form";
-
-/** Presentation of the handoff controls; every state is reachable in tests. */
 export function ArtifactPreviewHandoffView(props: PreviewHandoffViewProps) {
   const { translate } = useI18n();
   const { state } = props;
@@ -58,18 +53,14 @@ export function ArtifactPreviewHandoffView(props: PreviewHandoffViewProps) {
     ? state.grant
     : null;
   return (
-    <UI.Stack gap="compact" data-testid="artifact-preview-handoff">
+    <div
+      className="flex flex-col items-start gap-2"
+      data-testid="artifact-preview-handoff"
+    >
       {state.kind === "ready"
         ? (
-          // A real form POST in a new browsing context: the visitor's own click
-          // submits it, so popup blockers stay quiet and the grant travels in
-          // the request body, never in a URL. No `noreferrer`: the exchange
-          // needs the Origin header to prove the post came from this page. The
-          // opener link is severed anyway, because the preview response sets
-          // `Cross-Origin-Opener-Policy: same-origin` and lives on another
-          // origin, so the new tab lands in its own browsing context group.
           <>
-            <UI.HandoffForm
+            <HandoffForm
               action={state.grant.exchangeUrl}
               data-testid="artifact-preview-form"
               fields={{ grant: state.grant.grant }}
@@ -77,101 +68,112 @@ export function ArtifactPreviewHandoffView(props: PreviewHandoffViewProps) {
               onSubmit={props.onSubmitted}
               target="_blank"
             />
-            <UI.Button
+            <Button
               type="submit"
               form={HANDOFF_FORM_ID}
               data-testid="artifact-preview-open"
             >
               {translate("artifact.handoff.open")}
-            </UI.Button>
+            </Button>
           </>
         )
         : state.kind === "preparing"
         ? (
-          <UI.Button
+          <Button
+            aria-busy="true"
+            disabled
             variant="outline"
-            state="loading"
             data-testid="artifact-preview-prepare"
           >
+            <Loader2Icon aria-hidden="true" className="animate-spin" />
             {translate("artifact.handoff.preparing")}
-          </UI.Button>
+          </Button>
         )
         : (
-          <UI.Button
+          <Button
             variant="outline"
             data-testid="artifact-preview-prepare"
             onClick={props.onPrepare}
           >
             {translate("artifact.handoff.prepare")}
-          </UI.Button>
+          </Button>
         )}
       {state.kind === "ready"
         ? (
-          <UI.Text variant="caption" role="timer" aria-live="off">
+          <p
+            className="text-xs text-foreground/70"
+            role="timer"
+            aria-live="off"
+          >
             {translate("artifact.handoff.ready", {
               seconds: state.secondsLeft,
             })}
-          </UI.Text>
+          </p>
         )
         : null}
       {state.kind === "opened"
         ? (
-          <UI.InlineNotice tone="information">
+          <ArtifactNotice tone="information">
             {translate("artifact.handoff.opened")}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
       {state.kind === "expired"
         ? (
-          <UI.InlineNotice tone="warning">
+          <ArtifactNotice tone="warning">
             {translate("artifact.handoff.expired")}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
       {state.kind === "revoked"
         ? (
-          <UI.InlineNotice tone="success">
+          <ArtifactNotice tone="success">
             {translate("artifact.handoff.revoked")}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
       {state.kind === "failed"
         ? (
-          <UI.InlineNotice tone="error">
+          <ArtifactNotice tone="error">
             {translate("artifact.handoff.failed")}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
       {state.kind === "closeFailed"
         ? (
-          <UI.InlineNotice tone="error">
+          <ArtifactNotice tone="error">
             {translate("artifact.handoff.closeFailed")}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
       {reference
         ? (
-          <UI.Inline gap="compact">
-            <UI.Button
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              aria-busy={props.busyClosing || undefined}
+              disabled={props.busyClosing}
               variant="outline"
-              state={props.busyClosing ? "loading" : "default"}
               data-testid="artifact-preview-close"
               onClick={props.onClose}
             >
+              {props.busyClosing
+                ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                : null}
               {translate("artifact.handoff.close")}
-            </UI.Button>
-            <UI.Link
+            </Button>
+            <InlineLink
+              className="text-sm"
               data-testid="artifact-preview-revision-link"
               href={reference.revisionPath}
             >
               {translate("artifact.handoff.revisionLink", {
                 revision: props.revision,
               })}
-            </UI.Link>
-          </UI.Inline>
+            </InlineLink>
+          </div>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -193,9 +195,6 @@ export function ArtifactPreviewHandoff(
   });
 
   useEffect(() => () => controller.current?.abort(), []);
-
-  // The countdown is the only timer: it ends the grant window truthfully and
-  // drops the secret from memory when the server would refuse it.
   const readyGrant = state.kind === "ready" ? state.grant : null;
   useEffect(() => {
     if (!readyGrant) return;
@@ -229,9 +228,12 @@ export function ArtifactPreviewHandoff(
   ) return null;
   if (notConfigured) {
     return (
-      <UI.Text variant="caption" data-testid="artifact-preview-unavailable">
+      <p
+        className="text-xs text-foreground/70"
+        data-testid="artifact-preview-unavailable"
+      >
         {translate("artifact.handoff.notConfigured")}
-      </UI.Text>
+      </p>
     );
   }
 
@@ -307,9 +309,6 @@ export function ArtifactPreviewHandoff(
       onPrepare={() => void prepare()}
       onClose={() => void close()}
       onSubmitted={() => {
-        // After the browser has built the form data for its own submit, drop
-        // the secret from this page; a task keeps React from unmounting the
-        // hidden field before the submission reads it.
         globalThis.setTimeout(() =>
           setState((current) =>
             current.kind === "ready"

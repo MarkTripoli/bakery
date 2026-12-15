@@ -1574,7 +1574,7 @@ test.describe("artifact retrieval states", () => {
     await page.route("**/v1/artifact-versions/*/content**", () => {});
 
     const skeleton = page.locator(
-      '[data-ui-component="skeleton"][data-state="loading"]',
+      '[data-slot="skeleton"]',
     ).last();
     await firstRender(() => page.goto(ARTIFACT_PATH), async (timeout) => {
       await expect(skeleton).toBeVisible({ timeout });

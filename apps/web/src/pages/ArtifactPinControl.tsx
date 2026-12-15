@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { type ArtifactResponse, versionEtag } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { effectiveAccessQueryOptions } from "../api/query.ts";
@@ -105,61 +113,72 @@ export function ArtifactPinView(
   },
 ) {
   return (
-    <UI.Stack gap="compact">
-      <UI.Inline gap="compact">
-        <UI.Button
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
           variant="outline"
           disabled={busy || error}
           onClick={onPress}
         >
           {label}
-        </UI.Button>
-      </UI.Inline>
+        </Button>
+      </div>
       {error && !confirm
         ? (
-          <UI.InlineNotice tone="error">
+          <ArtifactNotice tone="error">
             {labels.error}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
       {error && !confirm
         ? (
-          <UI.Button
+          <Button
             variant="outline"
             onClick={onReload}
           >
             {labels.reload}
-          </UI.Button>
+          </Button>
         )
         : null}
-      <UI.Dialog
-        title={labels.unpin}
-        open={confirm}
-        onOpenChange={onOpenChange}
-        dismissLabel={labels.close}
-      >
-        <UI.Text>{labels.warning}</UI.Text>
-        <UI.Button disabled={busy || error} onClick={onConfirm}>
-          {labels.unpin}
-        </UI.Button>
-        {error && confirm
-          ? (
-            <UI.InlineNotice tone="error">
-              {labels.error}
-            </UI.InlineNotice>
-          )
-          : null}
-        {error && confirm
-          ? (
-            <UI.Button
-              variant="outline"
-              onClick={onReload}
+      <Dialog open={confirm} onOpenChange={onOpenChange}>
+        <DialogContent aria-describedby={undefined} showCloseButton={false}>
+          <DialogHeader className="flex-row items-center justify-between gap-2">
+            <DialogTitle>{labels.unpin}</DialogTitle>
+            <Button
+              aria-label={labels.close}
+              onClick={() => onOpenChange(false)}
+              size="icon-sm"
+              type="button"
+              variant="ghost"
             >
-              {labels.reload}
-            </UI.Button>
-          )
-          : null}
-      </UI.Dialog>
-    </UI.Stack>
+              <XIcon aria-hidden="true" />
+            </Button>
+          </DialogHeader>
+          <div className="flex min-w-0 flex-col items-start gap-3">
+            <p className="text-sm">{labels.warning}</p>
+            <Button disabled={busy || error} onClick={onConfirm}>
+              {labels.unpin}
+            </Button>
+            {error && confirm
+              ? (
+                <ArtifactNotice tone="error">
+                  {labels.error}
+                </ArtifactNotice>
+              )
+              : null}
+            {error && confirm
+              ? (
+                <Button
+                  variant="outline"
+                  onClick={onReload}
+                >
+                  {labels.reload}
+                </Button>
+              )
+              : null}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

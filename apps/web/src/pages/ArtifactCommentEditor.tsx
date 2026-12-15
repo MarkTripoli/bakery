@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { FormField } from "@/components/form-field";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { type ArtifactCommentResponse, versionEtag } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -63,50 +66,52 @@ export function ArtifactCommentEditor({ comment, onUpdated }: {
   if (comment.deletedAt) return null;
   if (!editing) {
     return (
-      <UI.Button
-        variant="secondary"
+      <Button
+        variant="outline"
         onClick={() => {
           setDraft(comment.body ?? "");
           setEditing(true);
         }}
       >
         {t("artifact.comments.edit")}
-      </UI.Button>
+      </Button>
     );
   }
   return (
-    <UI.Stack gap="compact">
-      <UI.Field
+    <div className="flex flex-col gap-3">
+      <FormField
         htmlFor={`artifact-comment-edit-${comment.id}`}
         label={t("artifact.comments.editBody")}
       >
-        <textarea
+        <Textarea
           id={`artifact-comment-edit-${comment.id}`}
           value={draft}
           disabled={busy}
           onChange={(event) => setDraft(event.currentTarget.value)}
         />
-      </UI.Field>
+      </FormField>
       {failure
         ? (
-          <UI.InlineNotice tone="error">
-            {t(`artifact.comments.${failure}`)}
-          </UI.InlineNotice>
+          <Alert variant="destructive">
+            <AlertDescription>
+              {t(`artifact.comments.${failure}`)}
+            </AlertDescription>
+          </Alert>
         )
         : null}
       {failure === "conflict"
         ? (
-          <UI.Button variant="secondary" onClick={onUpdated}>
+          <Button variant="outline" onClick={onUpdated}>
             {t("artifact.comments.refresh")}
-          </UI.Button>
+          </Button>
         )
         : null}
-      <UI.Inline gap="compact">
-        <UI.Button disabled={busy} onClick={() => void save()}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button disabled={busy} onClick={() => void save()}>
           {t("artifact.comments.save")}
-        </UI.Button>
-        <UI.Button
-          variant="secondary"
+        </Button>
+        <Button
+          variant="outline"
           disabled={busy}
           onClick={() => {
             setEditing(false);
@@ -115,8 +120,8 @@ export function ArtifactCommentEditor({ comment, onUpdated }: {
           }}
         >
           {t("core.actions.cancel")}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Stack>
+        </Button>
+      </div>
+    </div>
   );
 }

@@ -7,7 +7,7 @@ const card = (page: Page, summary: RegExp | string) =>
   page.getByRole("article", { name: summary });
 /** The visible result line; it is the live region for the result sentence. */
 const noticeText = (scope: Page | ReturnType<Page["locator"]>, text: string) =>
-  scope.locator(".ui-inline-notice__content", { hasText: text });
+  scope.locator("[data-slot=alert-description]", { hasText: text });
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 744;
 
 /** The list: in the side column from 744px, behind the Suggestions button below it. */
@@ -311,7 +311,7 @@ test.describe("Agent suggestions on a draft", () => {
     // Coming back to the tab reads the list again, and one more suggestion is there.
     await page.evaluate(() => globalThis.dispatchEvent(new Event("focus")));
     await expect(card(page, /Replace “world”/)).toBeVisible();
-    const announcer = section.locator(".bakery-visually-hidden[role=status]");
+    const announcer = section.locator(".sr-only[role=status]");
     await expect(announcer).toHaveText("1 new suggestion");
     await expect(announcer).toHaveAttribute("aria-live", "polite");
   });

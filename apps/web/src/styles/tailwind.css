@@ -57,6 +57,26 @@
 @source "../pages/SkillUpdatePage.tsx";
 @source "../pages/ArtifactRetrievalPage.tsx";
 @source "../pages/ArtifactRetrievalView.tsx";
+@source "../pages/ArtifactEditor.tsx";
+@source "../pages/ArtifactPublish.tsx";
+@source "../pages/ArtifactStorageStatus.tsx";
+@source "../pages/ArtifactPinControl.tsx";
+@source "../pages/ArtifactPreviewHandoff.tsx";
+@source "../pages/ArtifactComments.tsx";
+@source "../pages/ArtifactCommentThread.tsx";
+@source "../pages/ArtifactCommentEditor.tsx";
+@source "../pages/ArtifactCommentAnchor.tsx";
+@source "../pages/ArtifactDiscussionView.tsx";
+@source "../pages/ArtifactSuggestions.tsx";
+@source "../pages/ArtifactRevisionDetailsView.tsx";
+@source "../pages/ArtifactContentPreview.tsx";
+@source "../pages/TaskArtifactPane.tsx";
+@source "../pages/RunArtifactsLink.tsx";
+@source "../pages/DeliveryReportMenu.tsx";
+@source "../pages/issues/DeliveryLine.tsx";
+@source "../fixtures/ArtifactFixture.tsx";
+@source "../screens/DeliveryScreen.tsx";
+@source "../screens/delivery/DeliveryChart.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

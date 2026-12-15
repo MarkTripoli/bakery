@@ -7,7 +7,11 @@ import {
   useState,
 } from "react";
 import type { LoroDoc } from "loro-crdt/base64";
-import * as UI from "@bakery/ui";
+import { ExpandableText, SuggestionCard } from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { DeliveryDialog } from "@/components/delivery-controls";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { useBakeryApi } from "../api/context.tsx";
 import type { DraftSuggestionResponse } from "../api/client.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -319,9 +323,9 @@ export function SuggestionsPanel(
   if (listed.length === 0 && !firstFailed && result === null && !denied) {
     return announcement
       ? (
-        <UI.VisuallyHidden aria-live="polite" as="div" role="status">
+        <div aria-live="polite" className="sr-only" role="status">
           {announcement}
-        </UI.VisuallyHidden>
+        </div>
       )
       : null;
   }
@@ -351,7 +355,7 @@ export function SuggestionsPanel(
       : t("artifact.edit.suggestions.originNoName", { time: when });
   };
   const tryAgain = (): ReactNode => (
-    <UI.Button
+    <Button
       disabled={retrying}
       onClick={() => void state.retry()}
       variant="outline"
@@ -359,22 +363,26 @@ export function SuggestionsPanel(
       {retrying
         ? t("artifact.edit.suggestions.loading")
         : t("artifact.edit.retry")}
-    </UI.Button>
+    </Button>
   );
 
   return (
-    <UI.Stack data-testid="draft-suggestions" gap="compact">
-      <UI.Inline gap="compact" variant="between">
-        {hideTitle ? null : (
-          <UI.Heading level="subsection" rank={2}>
-            {firstFailed
-              ? t("artifact.edit.suggestions.titleNoCount")
-              : t("artifact.edit.suggestions.title", { count: listed.length })}
-          </UI.Heading>
-        )}
+    <div className="flex flex-col gap-2" data-testid="draft-suggestions">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {hideTitle
+          ? null
+          : (
+            <h2 className="m-0 text-base font-medium text-foreground">
+              {firstFailed
+                ? t("artifact.edit.suggestions.titleNoCount")
+                : t("artifact.edit.suggestions.title", {
+                  count: listed.length,
+                })}
+            </h2>
+          )}
         {waiting >= BULK_FROM && !denied && (
-          <UI.Inline gap="compact">
-            <UI.Button
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
               disabled={busy}
               onClick={() => state.askBulk("accept")}
               variant="outline"
@@ -382,8 +390,8 @@ export function SuggestionsPanel(
               {bulkRunning === "accept"
                 ? t("artifact.edit.suggestions.accepting")
                 : t("artifact.edit.suggestions.acceptAll")}
-            </UI.Button>
-            <UI.Button
+            </Button>
+            <Button
               disabled={busy}
               onClick={() => state.askBulk("reject")}
               variant="outline"
@@ -391,51 +399,53 @@ export function SuggestionsPanel(
               {bulkRunning === "reject"
                 ? t("artifact.edit.suggestions.rejecting")
                 : t("artifact.edit.suggestions.rejectAll")}
-            </UI.Button>
-          </UI.Inline>
+            </Button>
+          </div>
         )}
-      </UI.Inline>
-      <UI.VisuallyHidden aria-live="polite" as="div" role="status">
+      </div>
+      <div aria-live="polite" className="sr-only" role="status">
         {announcement}
-      </UI.VisuallyHidden>
+      </div>
       {firstFailed && (
-        <UI.InlineNotice action={tryAgain()} tone="error">
+        <SuggestionNotice action={tryAgain()} tone="error">
           {t("artifact.edit.suggestions.loadFailed")}
-        </UI.InlineNotice>
+        </SuggestionNotice>
       )}
       {stale && (
-        <UI.InlineNotice action={tryAgain()} tone="warning">
+        <SuggestionNotice action={tryAgain()} tone="warning">
           {t("artifact.edit.suggestions.stale")}
-        </UI.InlineNotice>
+        </SuggestionNotice>
       )}
       {result && (
-        <UI.InlineNotice
+        <SuggestionNotice
           onDismiss={state.dismissResult}
           tone={result.stopped || result.skipped > 0
             ? "warning"
             : "information"}
         >
           {resultText(result, t)}
-        </UI.InlineNotice>
+        </SuggestionNotice>
       )}
       {denied && (
-        <UI.InlineNotice tone="information">
+        <SuggestionNotice tone="information">
           {t("artifact.edit.suggestions.noRight")}
-        </UI.InlineNotice>
+        </SuggestionNotice>
       )}
       {listed.map((item) => {
         const kind = cardKind(item);
         const failure = failures.get(item.id);
         return denied
           ? (
-            <UI.Stack gap="tight" key={item.id}>
-              <UI.Text variant="strong">{headingOf(item)}</UI.Text>
-              <UI.Text>{summaryOf(item)}</UI.Text>
-              <UI.Text variant="caption">{originOf(item)}</UI.Text>
-            </UI.Stack>
+            <div className="flex flex-col gap-1" key={item.id}>
+              <p className="m-0 text-sm font-medium">{headingOf(item)}</p>
+              <p className="m-0 text-sm">{summaryOf(item)}</p>
+              <p className="m-0 text-sm text-foreground/70">
+                {originOf(item)}
+              </p>
+            </div>
           )
           : (
-            <UI.SuggestionCard
+            <SuggestionCard
               acceptLabel={t("artifact.edit.suggestions.accept")}
               checkAgainLabel={t("core.actions.checkAgain")}
               data-testid={`suggestion-${item.id}`}
@@ -469,19 +479,19 @@ export function SuggestionsPanel(
               selected={selected === item.id}
               state={working.has(item.id) || busy ? "working" : kind}
               summary={
-                <UI.ExpandableText
+                <ExpandableText
                   hideLabel={t("core.actions.showLess")}
                   showLabel={t("core.actions.showAll")}
                   lines={3}
                   variant="body"
                 >
                   {summaryOf(item)}
-                </UI.ExpandableText>
+                </ExpandableText>
               }
             />
           );
       })}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -495,24 +505,22 @@ export function SuggestionsConfirm(
   const { translate: t } = useI18n();
   const { bulk, waiting } = state;
   return (
-    <UI.AlertDialog
-      cancelAction={
-        <UI.Button onClick={() => state.askBulk(null)} variant="outline">
-          {t("core.actions.cancel")}
-        </UI.Button>
-      }
-      confirmAction={
-        <UI.Button
-          onClick={() => bulk && void state.decideAll(bulk)}
-          variant="primary"
-        >
-          {t(
-            bulk === "reject"
-              ? "artifact.edit.suggestions.rejectAll.confirm"
-              : "artifact.edit.suggestions.acceptAll.confirm",
-            { count: waiting },
-          )}
-        </UI.Button>
+    <DeliveryDialog
+      alert
+      footer={
+        <>
+          <Button onClick={() => state.askBulk(null)} variant="outline">
+            {t("core.actions.cancel")}
+          </Button>
+          <Button onClick={() => bulk && void state.decideAll(bulk)}>
+            {t(
+              bulk === "reject"
+                ? "artifact.edit.suggestions.rejectAll.confirm"
+                : "artifact.edit.suggestions.acceptAll.confirm",
+              { count: waiting },
+            )}
+          </Button>
+        </>
       }
       onOpenChange={(open) => !open && state.askBulk(null)}
       open={bulk !== null}
@@ -523,11 +531,47 @@ export function SuggestionsConfirm(
         { count: waiting },
       )}
     >
-      {t(
-        bulk === "reject"
-          ? "artifact.edit.suggestions.rejectAll.body"
-          : "artifact.edit.suggestions.acceptAll.body",
-      )}
-    </UI.AlertDialog>
+      <p className="m-0 text-sm text-foreground/70">
+        {t(
+          bulk === "reject"
+            ? "artifact.edit.suggestions.rejectAll.body"
+            : "artifact.edit.suggestions.acceptAll.body",
+        )}
+      </p>
+    </DeliveryDialog>
+  );
+}
+
+function SuggestionNotice(
+  { action, children, onDismiss, tone }: Readonly<{
+    action?: ReactNode;
+    children: ReactNode;
+    onDismiss?: () => void;
+    tone: "error" | "warning" | "information";
+  }>,
+) {
+  return (
+    <Alert
+      data-variant={tone}
+      role={tone === "error" ? "alert" : "status"}
+      variant={tone === "error" ? "destructive" : "default"}
+    >
+      <AlertDescription>{children}</AlertDescription>
+      {action ? <div className="mt-2 flex gap-2">{action}</div> : null}
+      {onDismiss
+        ? (
+          <AlertAction>
+            <Button
+              aria-label="Dismiss notice"
+              onClick={onDismiss}
+              size="icon-xs"
+              variant="ghost"
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          </AlertAction>
+        )
+        : null}
+    </Alert>
   );
 }

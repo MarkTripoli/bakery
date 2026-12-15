@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { landOn } from "../notifications/landed.ts";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { CommentRail } from "@bakery/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import {
   type ArtifactCommentResponse,
@@ -320,29 +323,31 @@ export function ArtifactComments(
     lastReplyId.current = reply?.id ?? null;
   }, [reply?.id]);
   return (
-    <UI.CommentRail title={t("artifact.comments.title")}>
+    <CommentRail title={t("artifact.comments.title")}>
       {missingComment
         ? (
-          <UI.InlineNotice tone="error">
-            {t("artifact.comments.missing")}
-          </UI.InlineNotice>
+          <Alert variant="destructive">
+            <AlertDescription>
+              {t("artifact.comments.missing")}
+            </AlertDescription>
+          </Alert>
         )
         : null}
       {comments.isError
         ? (
-          <UI.InlineNotice tone="error">
-            {t("artifact.comments.error")}
-          </UI.InlineNotice>
+          <Alert variant="destructive">
+            <AlertDescription>{t("artifact.comments.error")}</AlertDescription>
+          </Alert>
         )
         : null}
       {comments.isPending
         ? (
           <LoadingArea>
-            <UI.Skeleton shape="text" />
+            <Skeleton className="motion-reduce:animate-none h-4 w-full" />
           </LoadingArea>
         )
         : roots.length === 0 && !comments.isError
-        ? <UI.Text>{t("artifact.comments.empty")}</UI.Text>
+        ? <p className="m-0 text-sm">{t("artifact.comments.empty")}</p>
         : null}
       {roots.map((root) => (
         <ArtifactCommentThread
@@ -379,36 +384,37 @@ export function ArtifactComments(
       ))}
       {comments.hasNextPage
         ? (
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
             onClick={() => void comments.fetchNextPage()}
             disabled={comments.isFetchingNextPage}
           >
             {t("artifact.comments.more")}
-          </UI.Button>
+          </Button>
         )
         : null}
       {failure
         ? (
-          <UI.InlineNotice tone="error">
-            {failure === "failed" && mentionField.failed !== null
-              // A post that was giving access failed: nothing was given, and the draft is still here.
-              ? `${mentionField.failed.line} ${mentionField.failed.detail}`
-              : t(`artifact.comments.${failure}`)}
-          </UI.InlineNotice>
+          <Alert variant="destructive">
+            <AlertDescription>
+              {failure === "failed" && mentionField.failed !== null
+                ? `${mentionField.failed.line} ${mentionField.failed.detail}`
+                : t(`artifact.comments.${failure}`)}
+            </AlertDescription>
+          </Alert>
         )
         : null}
       {comments.isError || failure === "conflict"
         ? (
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
             onClick={() => {
               setSelected([]);
               void comments.refetch();
             }}
           >
             {t("artifact.comments.refresh")}
-          </UI.Button>
+          </Button>
         )
         : null}
       {!reply ? <ArtifactCommentComposerView {...composer} /> : null}
@@ -417,9 +423,9 @@ export function ArtifactComments(
           <>
             {addedCount > 0 || addedOpen
               ? (
-                <UI.Button onClick={() => setAddedOpen(true)} variant="text">
+                <Button onClick={() => setAddedOpen(true)} variant="link">
                   {t("mentions.added.link", { count: addedCount })}
-                </UI.Button>
+                </Button>
               )
               : null}
             <PeopleAddedDialog
@@ -430,6 +436,6 @@ export function ArtifactComments(
           </>
         )
         : null}
-    </UI.CommentRail>
+    </CommentRail>
   );
 }

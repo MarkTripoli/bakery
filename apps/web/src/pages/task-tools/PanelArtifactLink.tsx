@@ -1,13 +1,15 @@
 import type { ComponentProps } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { InlineLink } from "@/components/ui/inline-link";
+import { cn } from "@/lib/utils";
 import { openInViewer } from "../file-viewer/open-in-viewer.ts";
 import { useOpenArtifactInPanel } from "./open-artifact.ts";
 
 export function PanelArtifactLink(
-  { taskId, artifactId, versionId, ...link }:
-    & Omit<ComponentProps<typeof UI.Link>, "href" | "onClick">
+  { taskId, artifactId, versionId, variant, className, ...link }:
+    & Omit<ComponentProps<typeof InlineLink>, "href" | "onClick">
     & {
+      readonly variant?: "quiet";
       readonly taskId: string;
       readonly artifactId: string;
       readonly versionId?: string;
@@ -17,8 +19,14 @@ export function PanelArtifactLink(
   const navigate = useNavigate();
   const page = `/tasks/${taskId}/artifacts/${artifactId}`;
   return (
-    <UI.Link
+    <InlineLink
       {...link}
+      className={cn(
+        variant === "quiet"
+          ? "font-normal text-foreground no-underline hover:underline"
+          : null,
+        className,
+      )}
       href={versionId === undefined
         ? page
         : `${page}?version=${encodeURIComponent(versionId)}`}

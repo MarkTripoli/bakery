@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import {
+  ArtifactPane,
+  type ArtifactPaneLabels,
+  type ArtifactPaneState,
+} from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   artifactExtractionQueryOptions,
@@ -43,7 +47,6 @@ import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 import { FileViewer } from "./file-viewer/FileViewer.tsx";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
 
-/** Preview window: bounded text, far below the 64 KiB extraction cap. */
 const PREVIEW_BYTES = 8_192;
 
 function isForbidden(error: unknown): boolean {
@@ -87,8 +90,6 @@ export function TaskArtifactPane(
     | null
   >(null);
   const scoped = scope.organizationId !== null;
-  // Same read and key as the run section: a run that is not this task's must
-  // suppress every child read here too, not only in the timeline.
   const run = useQuery({
     ...runQueryOptions(api, scope, runId),
     enabled: scoped,
@@ -99,8 +100,6 @@ export function TaskArtifactPane(
     ...runOutputStepIdsQueryOptions(api, scope, runId),
     enabled,
   });
-  // The first page of steps, the same read (and cache entry) the run section
-  // makes, names the step that made the selected version.
   const stepNames = useQuery({
     ...runStepsListQueryOptions(api, scope, runId, {
       cursor: undefined,
@@ -109,10 +108,6 @@ export function TaskArtifactPane(
     enabled,
   });
   const taskSteps = useTaskStepNames(taskId, enabled);
-  // The server can only filter by type over the whole task, so page the task's
-  // artifact list (no type filter) until one owns a version from this run;
-  // versions are fetched in order so a task with many artifacts never fans out
-  // concurrent requests.
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const pages = useQueries({
     queries: cursors.map((cursor) => ({
@@ -125,9 +120,6 @@ export function TaskArtifactPane(
     })),
   });
   const artifacts = pages[0]!;
-  // Run-owned artifacts in list order, patches first. Transcript logs never
-  // become the card (the server publishes them per session with a run-step
-  // owner); otherwise the type does not gate it, only run-step ownership below.
   const candidates = pages.flatMap((page) =>
     page.data?.items.filter((item) =>
       item.taskId === taskId && item.artifactType !== "log"
@@ -143,7 +135,6 @@ export function TaskArtifactPane(
     : steps.data ?? [];
   const stepsUnread = steps.data === undefined ||
     (drafts !== undefined && stepNames.isPending);
-  // Candidates unlock one at a time, in list order.
   const [unlocked, setUnlocked] = useState(1);
   const versionQueries = useQueries({
     queries: candidates.map((item, index) => ({
@@ -151,9 +142,6 @@ export function TaskArtifactPane(
       enabled: enabled && steps.data !== undefined && index < unlocked,
     })),
   });
-  // Same rule as the revision card: a version published by one of this run's
-  // steps. No fallback to another run: an unowned artifact of any type never
-  // becomes the card.
   const ownsRun = (index: number) =>
     versionQueries[index]?.data?.items.some((version) =>
       version.runStepId !== null && stepIds.includes(version.runStepId)
@@ -163,8 +151,6 @@ export function TaskArtifactPane(
   const unlockedSettled = versionQueries.slice(0, unlocked).every((q) =>
     !q.isPending
   );
-  // A run-owned patch wins wherever it sits in the list; another run-owned
-  // type is the card only once every page has been searched for a patch.
   const patchMatch = candidates.findIndex((item, index) =>
     item.artifactType === "patch" && ownsRun(index)
   );
@@ -232,8 +218,6 @@ export function TaskArtifactPane(
       item.id === picked.versionId
     ) ?? list.find((item) => item.id === artifact?.currentVersionId) ??
     list[0];
-  // A patch or diff is text too: its verified bytes are read the way the
-  // revision card reads them (the server's extract does not serve diffs).
   const isDiff = selected !== undefined &&
     isDiffMediaType(selected.mediaType) &&
     selected.sizeBytes <= MAX_TEXT_PREVIEW_BYTES;
@@ -286,8 +270,6 @@ export function TaskArtifactPane(
     ? read.data
     : undefined;
 
-  // A failing candidate that is not this run's artifact must not hide a readable
-  // match; with no match yet, any candidate failure still surfaces.
   const candidateError = matchIndex >= 0
     ? versionQueries[matchIndex]?.error
     : versionQueries.find((q) => q.error)?.error;
@@ -299,7 +281,7 @@ export function TaskArtifactPane(
     pages.find((page) => page.error)?.error ??
     candidateError ??
     (isArtifactContentMismatch(read.error) ? null : read.error);
-  const state: UI.ArtifactPaneState = failure
+  const state: ArtifactPaneState = failure
     ? (isForbidden(failure) ? "forbidden" : "error")
     : artifacts.isPending ||
         ((candidates.length > 0 || !pageSettled || nextCursor !== null) &&
@@ -308,10 +290,6 @@ export function TaskArtifactPane(
     ? "loading"
     : artifact === undefined || selected === undefined
     ? "empty"
-    // Extraction is how a *text* file is read; an image, a video or a refusal is
-    // decided by `previewState` inside the body, which owns that table. Marking
-    // anything else "unavailable" here hid every picture and every refusal the
-    // pane could have shown (#437).
     : !extractable || isArtifactContentMismatch(read.error)
     ? "ready"
     : extraction === undefined
@@ -328,19 +306,17 @@ export function TaskArtifactPane(
   useEffect(() => {
     onShown?.(shownArtifactId);
   }, [onShown, shownArtifactId]);
-  // A run that has published nothing draws no pane: the section appears with its
-  // first artifact (the run section design, "Removed").
   if (state === "empty") return null;
   if (failure && refuses(failure)) {
     if (guest) return null;
     return (
-      <UI.PaneSection data-testid="outputs-no-access-pane">
+      <section data-testid="outputs-no-access-pane" className="p-4">
         <OutputsNoAccess />
-      </UI.PaneSection>
+      </section>
     );
   }
   const unread = areaOffline && state === "loading";
-  const labels: UI.ArtifactPaneLabels = {
+  const labels: ArtifactPaneLabels = {
     paneTitle: draftEntries === undefined
       ? t("tasks.artifactPane.label")
       : t("tasks.artifactPane.draftLabel"),
@@ -380,28 +356,21 @@ export function TaskArtifactPane(
   const openHref = artifact
     ? `/tasks/${taskId}/artifacts/${artifact.id}`
     : undefined;
-  // What the selected version is, said the same way the artifact page says it.
-  // The pane has its own Download and Open in the footer, so the preview offers
-  // no second copy of them.
-  // Rendered, not called: a function call would put the preview's hooks on this
-  // component and change its hook count whenever the selection appears (#437).
   const preview = selected === undefined ? undefined : (
     <ArtifactPreviewBody
       version={selected}
       refused={isArtifactContentMismatch(read.error)}
       frame="bare"
       label={t("tasks.artifactPane.preview")}
-      // The pane caps the text and fades the cut, so its Download and Open stay above
-      // the fold (#437).
       cutText
     />
   );
   return (
     <>
-      <UI.ArtifactPane
+      <ArtifactPane
         details={artifact && selected
           ? (
-            <UI.Stack gap="compact">
+            <div className="flex flex-col gap-2">
               <FingerprintRow
                 copyFailedText={t("tasks.artifact.idCopyFailed")}
                 display={artifact.id.slice(0, 8)}
@@ -414,19 +383,29 @@ export function TaskArtifactPane(
                 fingerprint={selected.sha256}
                 testId="artifact-fingerprint-row"
               />
-              <UI.DetailRow label={t("tasks.artifact.size")}>
-                {t("artifact.retrieval.sizeValue", {
-                  size: formatFileSize(
-                    selected.sizeBytes,
-                    locale,
-                    translateForSize,
-                  ),
-                })}
-              </UI.DetailRow>
-              <UI.DetailRow label={t("tasks.artifact.madeBy")}>
-                {madeBy}
-              </UI.DetailRow>
-            </UI.Stack>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
+                <span className="min-w-24 text-foreground/70">
+                  {t("tasks.artifact.size")}
+                </span>
+                <span className="min-w-0 break-words">
+                  {t("artifact.retrieval.sizeValue", {
+                    size: formatFileSize(
+                      selected.sizeBytes,
+                      locale,
+                      translateForSize,
+                    ),
+                  })}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
+                <span className="min-w-24 text-foreground/70">
+                  {t("tasks.artifact.madeBy")}
+                </span>
+                <span className="min-w-0 break-words">
+                  {madeBy}
+                </span>
+              </div>
+            </div>
           )
           : undefined}
         descriptor={artifact && selected

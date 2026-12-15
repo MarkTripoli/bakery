@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { CapacityBanner } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   artifactStorageQueryOptions,
@@ -24,12 +26,16 @@ export function ArtifactStorageStatus() {
   if (!admin) return null;
   if (storage.isError) {
     return (
-      <UI.InlineNotice tone="error">
+      <ArtifactNotice
+        action={
+          <Button onClick={() => void storage.refetch()} variant="outline">
+            {t("artifact.storage.retry")}
+          </Button>
+        }
+        tone="error"
+      >
         {t("artifact.storage.error")}
-        <UI.Button variant="secondary" onClick={() => void storage.refetch()}>
-          {t("artifact.storage.retry")}
-        </UI.Button>
-      </UI.InlineNotice>
+      </ArtifactNotice>
     );
   }
   if (!storage.data) return null;
@@ -73,21 +79,21 @@ export function ArtifactStorageView(
   },
 ) {
   const button = (
-    <UI.Button variant="outline" onClick={action.onClick}>
+    <Button variant="outline" onClick={action.onClick}>
       {action.label}
-    </UI.Button>
+    </Button>
   );
   return (
-    <UI.CapacityBanner
+    <CapacityBanner
       state={state}
       title={title}
       description={description}
       actions={usage
         ? (
-          <UI.Stack gap="compact">
-            <UI.Text variant="caption">{usage}</UI.Text>
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-foreground/70">{usage}</p>
             {button}
-          </UI.Stack>
+          </div>
         )
         : button}
     />
