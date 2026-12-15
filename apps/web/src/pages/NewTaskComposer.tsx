@@ -27,6 +27,13 @@ import {
   TASK_DESCRIPTION_LIMIT,
 } from "../app/task-limits.ts";
 import * as UI from "@bakery/ui";
+import {
+  FormError,
+  NewTaskForm,
+  NewTaskRegion,
+  NoticeButton,
+} from "../components/new-task/new-task-form.tsx";
+import { Notice } from "./task-conversation/Notice.tsx";
 import type { RunCreate, TaskCreate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -1218,8 +1225,8 @@ export function NewTaskComposer(
     ? "empty" as const
     : "ready" as const;
   return (
-    <UI.Stack gap="standard" ref={composer} data-ui-region="new-task">
-      <UI.TaskComposerForm
+    <NewTaskRegion ref={composer}>
+      <NewTaskForm
         source={targeting || repositoryFree ? undefined : {
           label: t("tasks.composer.source.label"),
           describe: t("tasks.composer.source.describe"),
@@ -1280,7 +1287,7 @@ export function NewTaskComposer(
                 role="alert"
                 tabIndex={-1}
               >
-                <UI.InlineNotice tone="error">
+                <Notice role="none" tone="error">
                   {t("tasks.composer.refusal.defaultBranchChanged", {
                     repository: `${branchChanged.owner}/${branchChanged.name}`,
                   })}{" "}
@@ -1291,12 +1298,12 @@ export function NewTaskComposer(
                   >
                     {t("tasks.composer.refusal.openSettings")}
                   </RouterLink>
-                </UI.InlineNotice>
+                </Notice>
               </div>
             )}
             {branchCheck !== null && (
               <div>
-                <UI.InlineNotice
+                <Notice
                   tone={branchCheck.step === "refused"
                     ? "error"
                     : "information"}
@@ -1314,41 +1321,37 @@ export function NewTaskComposer(
                           : branchCheck.name,
                       },
                     )}
-                </UI.InlineNotice>
+                </Notice>
               </div>
             )}
             {targetProblem !== null && (
               <div role="alert">
-                <UI.InlineNotice tone="error">
+                <Notice role="none" tone="error">
                   {targetProblem === "target_unavailable"
                     ? t("tasks.composer.target.unavailable", {
                       name: targetFile.state === "ready" ? targetFile.name : "",
                     })
                     : t("tasks.composer.target.needsApproval")}
-                </UI.InlineNotice>
+                </Notice>
               </div>
             )}
             {earlier.failed && (
-              <UI.InlineNotice
+              <Notice
                 tone="error"
                 action={
-                  <UI.Button
-                    variant="secondary"
-                    type="button"
-                    onClick={earlier.retry}
-                  >
+                  <NoticeButton onClick={earlier.retry}>
                     {t("core.actions.retry")}
-                  </UI.Button>
+                  </NoticeButton>
                 }
               >
                 {t("tasks.target.briefUnread")}
-              </UI.InlineNotice>
+              </Notice>
             )}
             {noWorkflow && (
               <div id={noWorkflowReasonId}>
-                <UI.InlineNotice tone="error">
+                <Notice tone="error">
                   {t("tasks.composer.target.noWorkflow")}
-                </UI.InlineNotice>
+                </Notice>
               </div>
             )}
           </>
@@ -1375,18 +1378,18 @@ export function NewTaskComposer(
             <>
               {overflowed && full
                 ? (
-                  <UI.Text variant="error" role="alert">
+                  <FormError role="alert">
                     {t("tasks.composer.attach.full", {
                       count: MAX_ATTACHMENTS,
                     })}
-                  </UI.Text>
+                  </FormError>
                 )
                 : null}
               {attachmentError === undefined
                 ? null
                 : (
                   <div ref={attachError} role="alert" tabIndex={-1}>
-                    <UI.Text variant="error">{attachmentError}</UI.Text>
+                    <FormError>{attachmentError}</FormError>
                   </div>
                 )}
             </>
@@ -1549,6 +1552,6 @@ export function NewTaskComposer(
         values={{ ...values, budget }}
         view={view}
       />
-    </UI.Stack>
+    </NewTaskRegion>
   );
 }

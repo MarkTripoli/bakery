@@ -262,7 +262,7 @@ for (
         name: "Select all notifications",
       });
       await tick(page, 0);
-      await expect(all).toHaveJSProperty("indeterminate", true);
+      await expect(all).toHaveAttribute("aria-checked", "mixed");
       await all.check();
       await expect(page.getByText("30 selected").locator("visible=true"))
         .toBeVisible();

@@ -238,33 +238,6 @@ button.ui-prompt-chip__body {
 .ui-prompt-card__action:focus-visible {
   outline: var(--focus-width) solid var(--accent);
 }
-.ui-task-composer__prompt-notice {
-  align-items: center;
-  color: var(--ink-muted);
-  display: flex;
-  flex-wrap: wrap;
-  font: var(--text-small);
-  gap: var(--space-2);
-  padding: var(--space-0) var(--space-4) var(--space-2);
-}
-.ui-task-composer__prompt-notice[data-tone="warning"] {
-  color: var(--ink-primary);
-}
-.ui-task-composer__prompt-notice button {
-  background: none;
-  border: var(--border-none);
-  color: var(--accent);
-  cursor: pointer;
-  font: inherit;
-  padding: var(--space-0);
-  text-decoration: underline;
-}
-.ui-task-composer__prompt-hint {
-  color: var(--ink-muted);
-  font: var(--text-small);
-  padding: var(--space-0) var(--space-4) var(--space-2);
-  text-align: end;
-}
 @media (max-width: 743px) {
   .ui-prompt-menu__meta,
   .ui-prompt-menu__keys {
