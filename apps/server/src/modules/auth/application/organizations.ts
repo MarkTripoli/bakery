@@ -5,10 +5,12 @@ import {
   OrganizationRole,
   type OrganizationRole as OrganizationRoleValue,
 } from "@bakery/contracts/contracts";
-import { StandardError } from "@bakery/contracts/http";
+import { StandardError, unprocessable } from "@bakery/contracts/http";
 import { normalizeEmail } from "../domain/registration.ts";
 
 const INVITATION_LIFETIME_MS = 48 * 60 * 60 * 1_000;
+const EMAIL_ADDRESS =
+  /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 export type OrganizationCreateInput = { name: string; slug: string };
 export type OrganizationUpdateInput = {
@@ -73,7 +75,7 @@ const serializedJson = z.unknown().transform((value, context) => {
   return serialized;
 }).describe("Metadata serialized to a JSON string.");
 const email = z.string().transform(normalizeEmail).pipe(
-  z.string().min(3).max(320).regex(/^[^\s@]+@[^\s@]+$/).describe(
+  z.string().min(3).max(320).regex(EMAIL_ADDRESS).describe(
     "Normalized email address.",
   ),
 ).describe("Trimmed, lowercased email address.");
@@ -151,9 +153,15 @@ export function prepareInvitationCreate(
   if (!Number.isFinite(now.getTime())) {
     throw new StandardError({ code: "UNPROCESSABLE" });
   }
-  const values = parse(invitationCreate, input);
+  const parsed = invitationCreate.safeParse(input);
+  if (!parsed.success) {
+    if (parsed.error.issues.some((issue) => issue.path[0] === "email")) {
+      throw unprocessable(["email"], "invalid_email");
+    }
+    throw new StandardError({ code: "UNPROCESSABLE" });
+  }
   return {
-    ...values,
+    ...parsed.data,
     expiresAt: new Date(now.getTime() + INVITATION_LIFETIME_MS),
   };
 }

@@ -616,10 +616,10 @@ export function createRunQueryHandlers(secret: string) {
         requireWorkTransaction(context);
       const taskId = context.params.id;
       if (!taskId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-      await assertTaskVisible(transaction, organizationId, taskId);
       const query = input as CursorQuery;
       const binding = runBinding(organizationId, principalId, taskId);
       const position = await decodeCursor(secret, query.cursor, binding);
+      await assertTaskVisible(transaction, organizationId, taskId);
       const limit = query.limit ?? 25;
       const result = await transaction.query<KeysetRunRow>(
         `select ${RUN_COLUMNS},

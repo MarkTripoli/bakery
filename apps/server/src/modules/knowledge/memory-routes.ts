@@ -17,6 +17,7 @@ export function createMemoryRoutes(options: {
   database: PgDatabase;
   browserSession: MiddlewareHandler<{ Variables: AuthVariables }>;
   publicBaseUrl: string;
+  cursorSecret: string;
 }) {
   const app = new Hono<{ Variables: AuthVariables }>();
   app.use("/v1/memories", options.browserSession);
@@ -26,7 +27,7 @@ export function createMemoryRoutes(options: {
     createApiRouter({
       registry: createMemoryActionRegistry(
         options.database,
-        createMemoryHandlers(),
+        createMemoryHandlers(options.cursorSecret),
       ),
       publicBaseUrl: options.publicBaseUrl,
       createContext: createActionContext,
