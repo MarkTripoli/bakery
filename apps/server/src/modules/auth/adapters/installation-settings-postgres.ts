@@ -4,7 +4,11 @@ import {
   type InstallationSettingsUpdate,
   InstallationSettingsUpdateSchema,
 } from "@bakery/contracts/installation-settings";
-import { principalId, PrincipalType } from "@bakery/contracts/contracts";
+import {
+  isUuid,
+  principalId,
+  PrincipalType,
+} from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import type {
   PgDatabase,
@@ -57,7 +61,7 @@ export async function lockInstallationPrincipals(
   transaction: PgTransactionClient,
   ids: readonly string[],
 ): Promise<void> {
-  const ordered = [...new Set(ids.map(principalId))].sort();
+  const ordered = [...new Set(ids.filter(isUuid).map(principalId))].sort();
   await transaction.query(
     `select id from bakery.principals where id = any($1::uuid[])
      order by id for update`,

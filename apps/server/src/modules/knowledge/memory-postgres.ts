@@ -11,6 +11,11 @@ import type { PgTransactionClient } from "../../platform/database.ts";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import {
+  type CursorBinding,
+  decodeCursor,
+  encodeCursor,
+} from "../../platform/cursor.ts";
+import {
   type MemorySource,
   readerMayReadArtifactVersions,
   resolveMemorySources,
@@ -743,7 +748,7 @@ export async function listMemoryRevisions(
 ): Promise<{ items: MemoryRevision[]; nextCursor: string | null }> {
   const { transaction, organizationId } = requireWorkTransaction(context);
   const limit = search.limit ?? 25;
-  const after = search.cursor ? Number(search.cursor) : null;
+  const after = revisionCursor(search.cursor);
   const rows = await transaction.query<RevisionRow>(
     `select ${REVISION_COLUMNS}
        from bakery.memory_revisions r
@@ -949,10 +954,14 @@ export async function updateMemory(
 export async function listMemory(
   context: ActionContext,
   search: { cursor?: string; limit?: number },
+  cursorSecret: string,
 ): Promise<{ items: MemoryEntry[]; nextCursor: string | null }> {
-  const { transaction, organizationId } = requireWorkTransaction(context);
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
   const limit = search.limit ?? 25;
-  const after = search.cursor ?? null;
+  const binding = memoryListBinding(organizationId, principalId);
+  const after = await decodeCursor(cursorSecret, search.cursor, binding);
   const rows = await transaction.query<MemoryRow & { cursor_at: string }>(
     `select ${MEMORY_COLUMNS},
             to_char(m.created_at at time zone 'UTC',
@@ -963,7 +972,7 @@ export async function listMemory(
              or (m.created_at, m.id) < ($2::timestamptz, $3::uuid))
       order by m.created_at desc, m.id desc
       limit $4`,
-    [organizationId, after, after, limit + 1],
+    [organizationId, after?.createdAt ?? null, after?.id ?? null, limit + 1],
   );
   const visible = rows.rows.slice(0, limit);
   const last = visible.at(-1);
@@ -974,6 +983,35 @@ export async function listMemory(
       organizationId,
       visible,
     ),
-    nextCursor: rows.rows.length > limit && last ? last.cursor_at : null,
+    nextCursor: rows.rows.length > limit && last
+      ? await encodeCursor(cursorSecret, binding, {
+        createdAt: last.cursor_at,
+        id: last.id,
+      })
+      : null,
   };
+}
+
+function memoryListBinding(
+  organizationId: string,
+  principalId: string,
+): CursorBinding {
+  return {
+    action: "memories.list",
+    principalId,
+    organizationId,
+    ordering: "createdAt:desc,id:desc",
+    filters: "{}",
+    schemaVersion: 1,
+  };
+}
+
+const REVISION_CURSOR = /^[1-9][0-9]{0,8}$/;
+
+function revisionCursor(cursor: string | undefined): number | null {
+  if (cursor === undefined) return null;
+  if (!REVISION_CURSOR.test(cursor)) {
+    throw new StandardError({ code: "INVALID_CURSOR" });
+  }
+  return Number(cursor);
 }

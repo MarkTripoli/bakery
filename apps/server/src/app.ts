@@ -1002,7 +1002,7 @@ export function createApp(options: {
           }),
           createMemoryActionRegistry(
             options.pgDatabase,
-            createMemoryHandlers(),
+            createMemoryHandlers(options.config.auth.secret),
           ),
         ],
         offered: sessionOperationScopes(),
@@ -1127,6 +1127,7 @@ export function createApp(options: {
       database: options.pgDatabase,
       browserSession,
       publicBaseUrl: options.config.publicBaseUrl,
+      cursorSecret: options.config.auth.secret,
     }),
   );
   app.route(

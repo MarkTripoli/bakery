@@ -106,6 +106,22 @@ export function rewritePasskeyResponse(
   return undefined;
 }
 
+const twoFactorEnablePath = "/api/auth/two-factor/enable";
+
+export function createKeyedQueue() {
+  const tails = new Map<string, Promise<unknown>>();
+  return async <T>(key: string, work: () => Promise<T>): Promise<T> => {
+    const previous = tails.get(key) ?? Promise.resolve();
+    const current = previous.catch(() => undefined).then(work);
+    tails.set(key, current);
+    try {
+      return await current;
+    } finally {
+      if (tails.get(key) === current) tails.delete(key);
+    }
+  };
+}
+
 const ssoRegistrationPath = "/api/auth/sso/register";
 const DISCOVERY_CODE_PREFIX = "discovery_";
 
@@ -238,6 +254,7 @@ export function createAuthRoutes(options: {
   app.route("/", createAuthV1Routes(options));
   app.route("/", createDesktopSignInPages(options));
   app.route("/", createDesktopHandoffPage(options));
+  const enableQueue = createKeyedQueue();
   app.all("/api/auth/*", async (context) => {
     if (
       deniedProviderPaths.has(
@@ -253,12 +270,14 @@ export function createAuthRoutes(options: {
     if (addr?.transport === "tcp") {
       headers.set(REMOTE_ADDRESS_HEADER, addr.hostname);
     }
-    return await secureAuthResponse(
-      context.req.raw,
-      await options.auth.handler(
-        new Request(context.req.raw, { headers }),
-      ),
-    );
+    const forward = () =>
+      options.auth.handler(new Request(context.req.raw, { headers }));
+    const cookie = headers.get("cookie");
+    const pathname = new URL(context.req.url).pathname;
+    const response = pathname === twoFactorEnablePath && cookie
+      ? await enableQueue(cookie, forward)
+      : await forward();
+    return await secureAuthResponse(context.req.raw, response);
   });
   return app;
 }

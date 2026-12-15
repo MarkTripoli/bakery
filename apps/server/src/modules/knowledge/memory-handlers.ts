@@ -15,9 +15,11 @@ import {
  * from the action context rather than asking the body to repeat it - a body
  * that named its own id could disagree with the path it was sent to.
  */
-export function createMemoryHandlers(): MemoryActionHandlers {
+export function createMemoryHandlers(
+  cursorSecret: string,
+): MemoryActionHandlers {
   return {
-    listMemories: listMemory,
+    listMemories: (context, input) => listMemory(context, input, cursorSecret),
     getMemory: (context) => getMemory(context, memoryId(context)),
     createMemory,
     updateMemory: (context, input) =>
