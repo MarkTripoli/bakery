@@ -158,6 +158,7 @@ for (
       const lookup: Lookup = { delayMs: 1500, failing: false, requests: 0 };
       await stubOrganizations(page, lookup);
       await watchStartup(page);
+      await page.clock.install();
       await page.goto("/settings/profile");
       const skeleton = page.getByTestId("startup-skeleton");
       await expect(skeleton).toBeVisible();
@@ -170,7 +171,7 @@ for (
       await shot(page, "startup-skeleton");
       await expect(page.getByLabel("Display name")).toBeVisible();
       await expect(skeleton).toHaveCount(0);
-      await page.waitForTimeout(400);
+      await page.clock.runFor(400);
       await expect(page.getByLabel("Display name")).toBeVisible();
       const log = await startupLog(page);
       expect(log.filter((entry) => entry === "skeleton-added")).toHaveLength(1);

@@ -326,6 +326,7 @@ for (
     });
 
     test("typing a reply straight after landing keeps every character and the focus", async ({ page }) => {
+      await page.clock.install();
       await conversationWorld(page, 1200);
       await stubNotification(
         page,
@@ -344,7 +345,7 @@ for (
       await expect(
         page.locator("[data-message-id][data-landed='true']"),
       ).toBeVisible();
-      await page.waitForTimeout(1500);
+      await page.clock.runFor(3_000);
       await expect(box).toHaveValue("Looks right to me");
       await expect(box).toBeFocused();
     });
@@ -432,6 +433,7 @@ for (
     });
 
     test("Send with text keeps the focus in the reply box and the box in view", async ({ page }) => {
+      await page.clock.install();
       await conversationWorld(page);
       const sent: unknown[] = [];
       await page.route(
@@ -481,7 +483,7 @@ for (
       await expect.poll(() => sent.length).toBe(1);
       await expect(box).toHaveValue("");
       await expect(box).toBeFocused();
-      await page.waitForTimeout(1500);
+      await page.clock.runFor(3_000);
       await expect(box).toBeFocused();
       await expect(box).toBeInViewport();
     });

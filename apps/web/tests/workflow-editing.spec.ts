@@ -115,6 +115,7 @@ test("on a phone a floating message never hides the last step's +", async ({ pag
 });
 
 test("the keys leave a step written in code alone", async ({ page }) => {
+  await page.clock.install();
   const { seen } = await editor(page, [
     { id: "research", uses: "rpi.research" },
     { id: "brief", uses: "task.brief" },
@@ -124,7 +125,7 @@ test("the keys leave a step written in code alone", async ({ page }) => {
   await page.keyboard.press("Alt+ArrowUp");
   await page.keyboard.press("Alt+ArrowDown");
   await page.keyboard.press("Delete");
-  await page.waitForTimeout(1500);
+  await page.clock.runFor(1_500);
   expect(seen.draftSaves).toHaveLength(0);
   await expect(page.locator("[data-card]:not([data-card='start'])"))
     .toHaveCount(3);
@@ -302,6 +303,7 @@ test("at 430 wide the step opens from a bar under the list instead of squeezing 
 });
 
 test("offline, the change is kept and saved when the connection returns", async ({ page, context }) => {
+  await page.clock.install();
   const { seen, saved } = await editor(page);
   await context.setOffline(true);
   await block(page, "implement").focus();
@@ -314,7 +316,7 @@ test("offline, the change is kept and saved when the connection returns", async 
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("You are offline. Publish when you are back."))
     .toBeVisible();
-  await page.waitForTimeout(1500);
+  await page.clock.runFor(1_500);
   expect(seen.draftSaves).toHaveLength(0);
   await context.setOffline(false);
   await expect.poll(saved).toEqual(["research", "review"]);

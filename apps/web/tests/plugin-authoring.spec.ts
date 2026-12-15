@@ -326,11 +326,16 @@ async function everyLineLegible(page: Page, state: string) {
       const line = page.locator(`[data-sweep="${index}"]`);
       if (await line.count() === 0) continue;
       const text = ((await line.textContent()) ?? "").trim().slice(0, 60);
-      let ratio = await measureContrast(page, line);
-      for (let retry = 0; retry < 4 && (ratio ?? 5) < 4.5; retry += 1) {
-        await page.waitForTimeout(250);
-        ratio = await measureContrast(page, line);
-      }
+      await line.evaluate((node) =>
+        Promise.all(
+          node.ownerDocument.getAnimations()
+            .filter((animation) =>
+              animation.effect?.getComputedTiming().iterations !== Infinity
+            )
+            .map((animation) => animation.finished.catch(() => undefined)),
+        )
+      );
+      const ratio = await measureContrast(page, line);
       if (ratio === null) {
         console.log(`unmeasured ${state} ${scheme} "${text}"`);
       } else if (ratio < 4.5) {
@@ -555,9 +560,6 @@ test.describe("Create with AI", () => {
       "Run on a schedule",
       "Read the data it has saved",
     ]);
-    if (process.env.BAKERY_EVIDENCE_VIDEO === "1") {
-      await page.waitForTimeout(2000);
-    }
     await page.getByRole("button", { name: "Build plugin" }).click();
     const status = page.getByRole("status").filter({
       hasText: "Bakery is writing and checking your plugin.",
@@ -568,9 +570,6 @@ test.describe("Create with AI", () => {
     await expect(page.getByText("Keep this page open.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Build plugin" }))
       .toHaveCount(0);
-    if (process.env.BAKERY_EVIDENCE_VIDEO === "1") {
-      await page.waitForTimeout(2000);
-    }
     release();
     const heading = page.getByRole("heading", { name: "Meetings is ready." });
     await expect(heading).toBeVisible();
@@ -585,9 +584,6 @@ test.describe("Create with AI", () => {
     await expect(page.getByText("$0.42")).toBeVisible();
     await expect(page.getByText("Read the data it has saved")).toBeVisible();
     await expectButtonsFullWidth(page);
-    if (process.env.BAKERY_EVIDENCE_VIDEO === "1") {
-      await page.waitForTimeout(1500);
-    }
     const created = fixture.sent[0];
     expect(created.path).toBe("/v1/plugin-authoring-runs");
     expect(created.body).toEqual({

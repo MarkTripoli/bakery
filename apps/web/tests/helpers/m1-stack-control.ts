@@ -525,6 +525,39 @@ export async function createFirstAdmin(
   }
 }
 
+export const SWEEP_FUNCTION_SLUG =
+  "bakery-server-bakery-conversation-turn-recovery";
+
+export async function sweepRunsStartedSince(since: Date): Promise<number> {
+  const context = control("sweepRunsStartedSince");
+  try {
+    const environment = composeEnvironment(
+      runtime.env(),
+      readStackEnv(context.stackEnvFile),
+    );
+    const output = await compose(context, environment, [
+      "exec",
+      "-T",
+      "postgres",
+      "psql",
+      "-U",
+      "inngest",
+      "-d",
+      "inngest",
+      "-Atqc",
+      `select count(*) from public.function_runs as run join public.functions as f on f.id = run.function_id where f.slug = '${SWEEP_FUNCTION_SLUG}' and run.run_started_at > '${since.toISOString()}'::timestamptz`,
+    ], 60_000);
+    const count = Number(output.trim().split("\n").at(-1));
+    if (!Number.isInteger(count)) {
+      throw new Error(`M1_SWEEP_RUNS_UNREADABLE:${output.slice(0, 200)}`);
+    }
+    record(context, `since=${since.toISOString()} runs=${count} (read only)`);
+    return count;
+  } catch (error) {
+    throw logged(context, `since=${since.toISOString()}`, error);
+  }
+}
+
 /**
  * Operator step 3, the only owner-SQL write in the spec: moves one approval's
  * `expires_at` into the past. It runs exactly `FORCE_APPROVAL_EXPIRY_SQL`

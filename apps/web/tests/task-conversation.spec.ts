@@ -4186,7 +4186,7 @@ for (
       await openRun(page, status);
       await expect(page.getByRole("textbox", { name: "Message this task" }))
         .toBeVisible();
-      await page.waitForTimeout(500);
+      await settle(page);
       const result = await scrollEverythingToItsEnd(page);
       // The frame is exactly the window: the document has nothing to scroll,
       // and the message area ends inside it.
@@ -4218,7 +4218,7 @@ test("still: the task page at the window top and the very bottom", async ({ page
       await page.goto(`/tasks/${taskId}`);
       await expect(page.getByRole("textbox", { name: "Message this task" }))
         .toBeVisible();
-      await page.waitForTimeout(800);
+      await settle(page);
       await scrollEverythingToItsEnd(page);
       await page.screenshot({
         path: `${directory}/task-page-window-${label}-${scheme}-bottom.png`,
@@ -4237,12 +4237,31 @@ test("still: the task page at the window top and the very bottom", async ({ page
   }
 });
 
+async function settle(page: Page) {
+  await page.evaluate(() =>
+    Promise.all([
+      document.fonts.ready,
+      ...document.getAnimations()
+        .filter((animation) =>
+          animation.effect?.getComputedTiming().endTime !== Infinity
+        )
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ])
+  );
+}
+
 async function shootWindow(page: Page, name: string, device: string) {
   const directory = process.env.BAKERY_STILLS_DIR ?? "";
   await page.mouse.move(5, 5);
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(400);
+    await expect.poll(() =>
+      page.evaluate(
+        (name) => matchMedia(`(prefers-color-scheme: ${name})`).matches,
+        scheme,
+      )
+    ).toBe(true);
+    await settle(page);
     await page.screenshot({
       path: `${directory}/${name}-${device}-${scheme}.png`,
     });
@@ -4384,7 +4403,7 @@ test(
     await page.reload();
     await expect(page.getByRole("textbox", { name: "Message this task" }))
       .toBeVisible();
-    await page.waitForTimeout(800);
+    await settle(page);
     await shootWindow(page, "rework-running", device);
     await page.getByRole("button", {
       name: phone ? "Tools" : "Changes",
@@ -4392,7 +4411,7 @@ test(
     }).click();
     await expect(page.locator('[data-ui-region="tool-panel"]')).toBeVisible();
     if (phone) await page.getByRole("tab", { name: "Changes" }).click();
-    await page.waitForTimeout(600);
+    await settle(page);
     await shootWindow(page, "rework-tools", device);
     await page.keyboard.press("Escape");
     await expect(page.locator('[data-ui-region="tool-panel"]')).toHaveCount(0);
@@ -4416,7 +4435,7 @@ test(
     );
     await expect(page.getByRole("textbox", { name: "Message this task" }))
       .toBeVisible();
-    await page.waitForTimeout(600);
+    await settle(page);
     await shootWindow(page, "rework-empty", phone ? "phone" : "desktop");
   },
 );
@@ -4440,27 +4459,27 @@ test(
     await page.reload();
     const box = page.getByRole("textbox", { name: "Message this task" });
     await expect(box).toBeVisible();
-    await page.waitForTimeout(1200);
+    await settle(page);
     await box.pressSequentially("Keep the retry to three attempts.", {
       delay: 35,
     });
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(box).toHaveValue("");
-    await page.waitForTimeout(1200);
+    await settle(page);
     await planCard(page).locator("summary").click();
     await expect(planCard(page)).toHaveJSProperty("open", true);
-    await page.waitForTimeout(1500);
+    await settle(page);
     await planCard(page).locator("summary").click();
     await page.getByRole("button", { name: "Changes", exact: true }).click();
     await expect(page.locator('[data-ui-region="tool-panel"]')).toBeVisible();
-    await page.waitForTimeout(2000);
+    await settle(page);
     await page.getByRole("tab", { name: "Chat" }).click();
     await expect(page.getByText("Ask the agent on the side")).toBeVisible();
-    await page.waitForTimeout(1200);
+    await settle(page);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "More task actions" }).click();
     await expect(page.getByRole("menu")).toBeVisible();
-    await page.waitForTimeout(1500);
+    await settle(page);
     await context.close();
   },
 );
@@ -4604,10 +4623,10 @@ test(
       '[data-ui-component="runTimeline"] > li [data-slot="collapsible-trigger"]',
     ).first();
     await step.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(1000);
+    await settle(page);
     if (!phone) {
       await page.locator('[data-variant="agent"]').first().hover();
-      await page.waitForTimeout(400);
+      await settle(page);
       await page.emulateMedia({ colorScheme: "light" });
       await page.screenshot({
         path: `${process.env.BAKERY_STILLS_DIR}/message-copy-desktop-light.png`,
@@ -4616,16 +4635,16 @@ test(
     await shootWindow(page, "step-card-closed", device);
     await step.click();
     await expect(step).toHaveAttribute("aria-expanded", "true");
-    await page.waitForTimeout(1200);
+    await settle(page);
     await shootWindow(page, "step-card-open", device);
     await page.getByRole("button", {
       name: phone ? "Tools" : "Run",
       exact: true,
     }).click();
     await expect(page.locator('[data-ui-region="tool-panel"]')).toBeVisible();
-    await page.waitForTimeout(1500);
+    await settle(page);
     await page.getByRole("tab", { name: "Changes" }).click();
-    await page.waitForTimeout(1500);
+    await settle(page);
     await context.close();
   },
 );
@@ -4641,7 +4660,7 @@ test(
     await open(page);
     await expect(page.getByRole("textbox", { name: "Message this task" }))
       .toBeVisible();
-    await page.waitForTimeout(800);
+    await settle(page);
     await shootWindow(page, "rework-needs-you", phone ? "phone" : "desktop");
   },
 );
@@ -4662,7 +4681,7 @@ test(
       .toBeVisible();
     await openRunTool(page);
     await expect(rawOutput(page)).toContainText("Opened the pull request");
-    await page.waitForTimeout(600);
+    await settle(page);
     await shootWindow(page, "rework-run-tool", phone ? "phone" : "desktop");
   },
 );
@@ -4733,10 +4752,10 @@ test(
     await page.reload();
     await expect(runStepsToggle(page)).toBeVisible();
     await runStepsToggle(page).scrollIntoViewIfNeeded();
-    await page.waitForTimeout(600);
+    await settle(page);
     await shootWindow(page, "rework-finished", device);
     await showRunSteps(page);
-    await page.waitForTimeout(400);
+    await settle(page);
     await shootWindow(page, "rework-steps", device);
   },
 );
@@ -4755,7 +4774,7 @@ test(
       { questions: [] },
     );
     await start.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(600);
+    await settle(page);
     await shootWindow(page, "rework-start-run", phone ? "phone" : "desktop");
   },
 );
@@ -8413,6 +8432,7 @@ test.describe("a written content task", () => {
   test("a content run reads its media once and keeps the answer (#442)", async ({ page }) => {
     let mediaReads = 0;
     let targetReads = 0;
+    await page.clock.install();
     await page.route(`**/v1/tasks/${contentTask.id}/target`, (route) => {
       targetReads += 1;
       return route.fulfill({
@@ -8451,21 +8471,21 @@ test.describe("a written content task", () => {
         globalThis.dispatchEvent(new Event("focus"));
         globalThis.dispatchEvent(new Event("online"));
       });
-      await page.waitForTimeout(400);
+      await page.clock.runFor(400);
     }
     await page.getByLabel("Artifact version").first().focus();
-    await page.waitForTimeout(6000);
+    await page.clock.runFor(16_000);
     await page.evaluate(() => {
       history.pushState(null, "", "/tasks");
       dispatchEvent(new PopStateEvent("popstate"));
     });
-    await page.waitForTimeout(500);
+    await expect(page.getByText(DRAFT_TEXT)).toHaveCount(0);
     await page.evaluate((taskPath) => {
       history.pushState(null, "", taskPath);
       dispatchEvent(new PopStateEvent("popstate"));
     }, `/tasks/${contentTask.id}`);
     await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
-    await page.waitForTimeout(1500);
+    await page.clock.runFor(16_000);
     expect(mediaReads).toBe(1);
     expect(targetReads).toBeLessThanOrEqual(1);
   });
@@ -9157,7 +9177,6 @@ test.describe("a video task's approval", () => {
         "Approve needs a cut that plays. Ask for changes to get a new cut.",
       ),
     ).toBeVisible();
-    await page.waitForTimeout(500);
     expect(decisions).toEqual([]);
     await page.mouse.move(5, 5);
     await still(page, "task-video-unplayable-cut");
@@ -9193,7 +9212,6 @@ test.describe("a video task's approval", () => {
       "Approve needs the cut to load. Press Try again.",
     );
     await expect(needsCut).toBeVisible();
-    await page.waitForTimeout(500);
     expect(decisions).toEqual([]);
     await page.mouse.move(5, 5);
     await frame(page, "task-video-cut-load-failed");
@@ -9264,10 +9282,8 @@ test.describe("a video task's approval", () => {
     }
     await page.mouse.move(5, 5);
     await frame(page, "task-video-recut-slow");
-    await page.waitForTimeout(500);
     const settled = mediaReads;
     await page.clock.runFor(30_000);
-    await page.waitForTimeout(300);
     expect(mediaReads - settled).toBeLessThan(10);
     await expect(
       page.getByText("Check again in a few minutes.", { exact: true }),

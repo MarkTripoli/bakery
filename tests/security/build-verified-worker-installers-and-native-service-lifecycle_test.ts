@@ -11,7 +11,6 @@ import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
   chmod,
   lstat,
-  mkdir,
   mkdtemp,
   readdir,
   readFile,
@@ -804,8 +803,6 @@ test("an unreadable code file or one others can read is refused and the code is 
     assertEquals(result.code, 2, result.text);
     assertFalse(result.text.includes(SECRET));
     assertEquals(bakery.requests, [], "the Bakery was never asked");
-    await mkdir(join(root, "x"));
-    assert(true);
     assertStringIncludes(result.text.toLowerCase(), "code");
   } finally {
     await releases.close();

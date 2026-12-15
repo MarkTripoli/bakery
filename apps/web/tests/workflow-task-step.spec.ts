@@ -147,10 +147,13 @@ test.describe("workflow editor: a tall step panel", () => {
     const last = panel.locator("input, select, textarea, button").last();
     const box = await panel.boundingBox();
     await page.mouse.move(box!.x + box!.width / 2, box!.y + 120);
-    for (let step = 0; step < 14; step += 1) {
+    await expect.poll(async () => {
       await page.mouse.wheel(0, 400);
-      await page.waitForTimeout(100);
-    }
+      return last.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= globalThis.innerHeight;
+      });
+    }).toBe(true);
     await expect(last).toBeInViewport({ ratio: 1 });
     await page.evaluate(() =>
       globalThis.scrollTo(0, document.documentElement.scrollHeight)

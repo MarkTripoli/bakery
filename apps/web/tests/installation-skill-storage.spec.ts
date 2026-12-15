@@ -589,16 +589,15 @@ test("its loading, failed and refused reads each say so", async ({ page }) => {
 
 test("a failed load offers Try again", async ({ page }) => {
   const f = await storageFixture(page, "error");
+  await page.clock.install();
   await page.goto(PAGE_PATH);
   const failed = section(page).getByText(
     "Object storage settings could not be loaded.",
   );
   await expect(failed).toBeVisible();
-  await expect.poll(async () => {
-    const seen = f.reads;
-    await page.waitForTimeout(1000);
-    return f.reads - seen;
-  }).toBe(0);
+  const seen = f.reads;
+  await page.clock.runFor(1000);
+  expect(f.reads - seen).toBe(0);
   await expect(failed).toBeVisible();
   f.current = configured;
   await section(page).getByRole("button", { name: "Try again" }).click();

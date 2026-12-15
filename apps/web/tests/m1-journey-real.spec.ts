@@ -4,6 +4,7 @@ import {
   coordinatorModels,
   createFirstAdmin,
   forceApprovalExpiry,
+  sweepRunsStartedSince,
   killWorker,
   restartInngest,
   restartServer,
@@ -968,7 +969,13 @@ test("P5 wait and restart: browser, server and engine restart with the approval 
   // A private draft stays on this device; it is never sent.
   const draft = "A private thought across the restart";
   await messageBox(page).fill(draft);
-  await page.waitForTimeout(1_000);
+  await expect.poll(() =>
+    page.evaluate(
+      (text) =>
+        Object.values(localStorage).some((value) => value.includes(text)),
+      draft,
+    )
+  ).toBe(true);
   const saved = await context.storageState();
   await context.close();
 
@@ -1037,13 +1044,21 @@ test("P6 approve and run: revision 2 by keyboard, one run on the enrolled host",
       /^\/v1\/approvals\/[^/]+\/decision$/.test(url.pathname)
     ) decisionStatuses.push(response.status());
   });
+  let decisionRequests = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      /^\/v1\/approvals\/[^/]+\/decision$/.test(new URL(request.url()).pathname)
+    ) decisionRequests += 1;
+  });
   await approve(page, 2).focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   j.keyboardApprove = true;
   await expect(page.getByText("You approved revision 2")).toBeVisible();
   await expect(approve(page, 2)).toHaveCount(0);
-  await page.waitForTimeout(1_000);
+  await expect.poll(() => decisionStatuses.length).toBeGreaterThan(0);
+  await expect.poll(() => decisionStatuses.length).toBe(decisionRequests);
   j.decisionStatuses = [...decisionStatuses];
   expect(decisionStatuses.length, "the page sent a decision").toBeGreaterThan(
     0,
@@ -1098,6 +1113,21 @@ test("P6 approve and run: revision 2 by keyboard, one run on the enrolled host",
   await fundedStep("P6 executor run");
   // A double click on Start run admits one run, not two.
   await chooseWorkflow(page);
+  const startRequests: string[] = [];
+  const startResponses: number[] = [];
+  const startsRun = (method: string, url: string) =>
+    method === "POST" &&
+    /^\/v1\/tasks\/[^/]+\/runs$/.test(new URL(url).pathname);
+  page.on("request", (request) => {
+    if (startsRun(request.method(), request.url())) {
+      startRequests.push(request.url());
+    }
+  });
+  page.on("response", (response) => {
+    if (startsRun(response.request().method(), response.url())) {
+      startResponses.push(response.status());
+    }
+  });
   await startRunButton(page).dblclick();
   await expect.poll(
     async () => (await api.get<Task>(`/v1/tasks/${j.taskId}`)).currentRunId,
@@ -1105,7 +1135,7 @@ test("P6 approve and run: revision 2 by keyboard, one run on the enrolled host",
   ).not.toBeNull();
   j.runId = (await api.get<Task>(`/v1/tasks/${j.taskId}`)).currentRunId!;
   remember("runId", j.runId);
-  await page.waitForTimeout(3_000);
+  await expect.poll(() => startResponses.length).toBe(startRequests.length);
   expect(await runsOf(api, j.taskId), "one run").toHaveLength(1);
   await page.reload();
   await expect(page.getByText("A run is in progress.")).toBeVisible();
@@ -1389,8 +1419,12 @@ test("P8 faults on a run: lost response, offline window, worker killed mid-run, 
     timeout: 12 * MINUTE,
   });
   const offlineAt = new Date();
+  const failedWhileOffline = page.waitForEvent("requestfailed", {
+    predicate: (request) => new URL(request.url()).pathname.startsWith("/v1/"),
+    timeout: 2 * MINUTE,
+  });
   await context.setOffline(true);
-  await page.waitForTimeout(10_000);
+  await failedWhileOffline;
   await context.setOffline(false);
   const onlineAt = new Date();
   await expect(stepRow(page, "Implement")).toHaveCount(1);
@@ -1561,7 +1595,26 @@ test("P9 changes, cancel and recover: revision 3, a cancelled run, a run queued 
   const recoverRunId = (await api.get<Task>(`/v1/tasks/${recoverTaskId}`))
     .currentRunId!;
   remember("recoverRunId", recoverRunId);
-  await page.waitForTimeout(45_000);
+  await expect.poll(
+    async () => (await api.get<Run>(`/v1/runs/${recoverRunId}`)).status,
+    { timeout: 90_000, message: "the run is admitted and queued" },
+  ).toBe("queued");
+  const downWindowFrom = new Date();
+  const downStatuses: Run["status"][] = [];
+  await expect.poll(async () => {
+    downStatuses.push(
+      (await api.get<Run>(`/v1/runs/${recoverRunId}`)).status,
+    );
+    return sweepRunsStartedSince(downWindowFrom);
+  }, {
+    timeout: 3 * MINUTE,
+    intervals: [5_000],
+    message: "a scheduled engine tick passes while the worker is down",
+  }).toBeGreaterThanOrEqual(1);
+  expect(
+    downStatuses.filter((status) => TERMINAL_RUN_STATUSES.includes(status)),
+    "nothing runs on a dead worker",
+  ).toEqual([]);
   const waiting = (await api.get<Run>(`/v1/runs/${recoverRunId}`)).status;
   expect(TERMINAL_RUN_STATUSES, "nothing runs on a dead worker").not.toContain(
     waiting,
@@ -1739,6 +1792,7 @@ test("P10 negatives: reject, expiry, stale and duplicate approvals never execute
   const approved = await approvalForRevision(api, expiring.id, 2);
   expect(approved.decision).toBe("approve");
   remember("expiryApprovalApprovedId", approved.id);
+  const approvedExpiredAt = new Date();
   await forceApprovalExpiry(approved.id);
   await page.reload();
   await expect(approve(page, 2)).toHaveCount(0);
@@ -1763,9 +1817,10 @@ test("P10 negatives: reject, expiry, stale and duplicate approvals never execute
     reason: "approval_unavailable",
   });
   expect(await runsOf(api, expiring.id), "zero runs").toHaveLength(0);
-  // The sweep touches open approvals only: give it two cron ticks, then the
-  // stored status must still be the one the decision wrote.
-  await page.waitForTimeout(130_000);
+  await expect.poll(() => sweepRunsStartedSince(approvedExpiredAt), {
+    timeout: 180_000,
+    message: "two scheduled sweeps ran after the approved approval expired",
+  }).toBeGreaterThanOrEqual(2);
   const storedAfterSweeps = await storedStatus(approved.id);
   expect(storedAfterSweeps, "the sweep writes nothing for an approved approval")
     .toBe("answered");

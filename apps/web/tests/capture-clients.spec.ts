@@ -31,9 +31,10 @@ if (shotDir !== undefined) {
           for (const screen of screens) {
             await page.goto(screen.fixture);
             await expect(page.locator("main h1")).toHaveCount(1);
-            await page.waitForTimeout(600);
+            await page.waitForLoadState("networkidle");
             await page.screenshot({
               path: `${shotDir}/${screen.name}-${shape.name}-${theme}.png`,
+              animations: "disabled",
               fullPage: true,
             });
           }
@@ -51,9 +52,10 @@ if (shotDir !== undefined) {
         /\/settings\/organization\/integrations\/clients$/,
       );
       await page.locator("main h1").waitFor();
-      await page.waitForTimeout(900);
+      await page.waitForLoadState("networkidle");
       await page.screenshot({
         path: `${shotDir}/clients-moved-route-desktop-light.png`,
+        animations: "disabled",
         fullPage: true,
       });
     });
@@ -69,9 +71,9 @@ if (shotDir !== undefined) {
         .click();
       await page.getByRole("heading", { name: "Revoke client access?" })
         .waitFor();
-      await page.waitForTimeout(400);
       await page.screenshot({
         path: `${shotDir}/clients-revoke-dialog-desktop-light.png`,
+        animations: "disabled",
         fullPage: true,
       });
     });

@@ -511,11 +511,11 @@ test.describe("workflow editor: the start panel is reachable", () => {
       });
       const box = await panel.boundingBox();
       await page.mouse.move(box!.x + box!.width / 2, box!.y + 120);
-      for (let step = 0; step < 14; step += 1) {
-        if (await last.isVisible() && await last.evaluate(inView)) break;
+      await expect.poll(async () => {
+        if (await last.isVisible() && await last.evaluate(inView)) return true;
         await page.mouse.wheel(0, 400);
-        await page.waitForTimeout(100);
-      }
+        return false;
+      }).toBe(true);
       await expect(last).toBeInViewport({ ratio: 1 });
       expect(await last.evaluate(topmost)).toBe(true);
       if (size.width < 1280) return;
@@ -540,12 +540,10 @@ test.describe("workflow editor: the start panel is reachable", () => {
     await expect.poll(() => body.evaluate((element) => element.scrollTop))
       .toBeGreaterThan(0);
     expect(await page.evaluate(() => globalThis.scrollY)).toBe(0);
-    for (let step = 0; step < 14; step += 1) {
+    await expect.poll(async () => {
       await page.mouse.wheel(0, 400);
-      await page.waitForTimeout(100);
-    }
-    await expect.poll(() => page.evaluate(() => globalThis.scrollY))
-      .toBeGreaterThan(0);
+      return page.evaluate(() => globalThis.scrollY);
+    }).toBeGreaterThan(0);
   });
 
   test.describe("on a touch screen", () => {

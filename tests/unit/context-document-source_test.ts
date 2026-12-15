@@ -63,8 +63,8 @@ test("an unnamed slot is either refused or a known gap, never silently new", () 
     inputs: [{ ...source.inputs[0], slot: "" }],
   });
   const verdict = validateContextDocument(document);
-  if (verdict?.reason === "context_input_slot_missing") {
-    assert(true, "the fix is present and the unnamed slot is refused");
+  if (verdict !== null) {
+    assertEquals(verdict, { reason: "context_input_slot_missing" });
     return;
   }
   assertEquals(

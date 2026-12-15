@@ -270,6 +270,7 @@ for (
 
     test("a search over 200 characters says so under the box and sends nothing", async ({ page }) => {
       const { seen } = await filesFixture(page);
+      await page.clock.install();
       await page.goto("/files/projects/web-app");
       const box = page.getByRole("searchbox", { name: "Search files by name" });
       await box.fill("a".repeat(201));
@@ -277,7 +278,7 @@ for (
         page.getByText("Use 200 characters or fewer. This search has 201."),
       ).toBeVisible();
       await expect(box).toHaveAttribute("aria-invalid", "true");
-      await page.waitForTimeout(700);
+      await page.clock.runFor(700);
       await expect(page.getByText("The search did not run.")).toHaveCount(0);
       expect(seen.searches.filter((search) => search.includes("aaaa")))
         .toHaveLength(0);

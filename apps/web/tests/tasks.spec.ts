@@ -313,8 +313,14 @@ test.describe("tasks organization restore", () => {
     await revealShellNavigation(page);
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     await expect(page).toHaveURL(/\/settings/);
+    const isOrganizations = (request: { url(): string }) =>
+      new URL(request.url()).pathname === "/v1/organizations";
+    const answered = Promise.race([
+      page.waitForEvent("requestfinished", isOrganizations),
+      page.waitForEvent("requestfailed", isOrganizations),
+    ]);
     release();
-    await page.waitForTimeout(300);
+    await answered;
     expect(await observed.rejections()).toEqual([]);
     expect(observed.pageErrors).toEqual([]);
   });

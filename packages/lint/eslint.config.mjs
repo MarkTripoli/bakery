@@ -94,6 +94,45 @@ export default [
     },
   },
   {
+    files: [
+      "tests/**",
+      "apps/*/tests/**",
+      "packages/*/tests/**",
+      "apps/**/*.test.*",
+      "packages/**/*.test.*",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.name=/^(assert|expect)$/][arguments.0.type='Literal'][arguments.0.value=true]",
+          message:
+            "This check can never fail. Assert the value the test is about, or delete the line.",
+        },
+      ],
+    },
+  },
+  {
+    files: ["apps/web/tests/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.name=/^(assert|expect)$/][arguments.0.type='Literal'][arguments.0.value=true]",
+          message:
+            "This check can never fail. Assert the value the test is about, or delete the line.",
+        },
+        {
+          selector: "CallExpression[callee.property.name='waitForTimeout']",
+          message:
+            "A fixed sleep passes whether the app is slow or broken. Wait for the event (web-first assertion, waitForResponse, expect.poll) or drive time with page.clock.",
+        },
+      ],
+    },
+  },
+  {
     files: ["apps/desktop/src-tauri/src/probe.js"],
     rules: { "no-eval": "off" },
   },

@@ -530,10 +530,11 @@ for (
       });
 
       test(`a refused licence saved on leaving the field keeps its alert when ${action} is pressed later`, async ({ page }) => {
+        await page.clock.install();
         const { calls, state } = await refusedAfterMit(page);
         await page.getByRole("textbox", { name: "Licence" }).press("Tab");
         await expect(page.getByRole("alert")).toBeVisible();
-        await page.waitForTimeout(3000);
+        await page.clock.runFor(3000);
         const button = page.getByRole("button", { name: action, exact: true });
         await button.click();
         await expect(button).toBeEnabled();

@@ -34,7 +34,11 @@ async function still(page: Page, name: string) {
       height: Math.min(Math.max(tall, 900), 4000),
     });
     await page.evaluate(() => globalThis.scrollTo(0, 0));
-    await page.waitForTimeout(500);
+    await page.evaluate(() =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      )
+    );
     await page.screenshot({
       path: `${dir}/${name}-${phone ? "phone" : "desktop"}-${theme}.png`,
     });

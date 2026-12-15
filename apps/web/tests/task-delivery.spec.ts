@@ -4546,7 +4546,6 @@ async function releaseStill(page: Page, file: string) {
   );
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
-  await page.waitForTimeout(300);
   await page.screenshot({ path: `${STILLS}/${file}`, animations: "disabled" });
 }
 
@@ -4593,7 +4592,6 @@ for (const [size, width, height] of STILL_SIZES) {
     await button(nowCard(page), "Roll back").click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toBeVisible();
-    await page.waitForTimeout(300);
     await page.screenshot({
       path: `${STILLS}/release-dialog-before-${size}-light.png`,
       animations: "disabled",
@@ -4601,7 +4599,6 @@ for (const [size, width, height] of STILL_SIZES) {
     await dialog.getByRole("button", { name: "Roll back", exact: true })
       .click();
     await expect(dialog).toContainText("Write why you are rolling back.");
-    await page.waitForTimeout(300);
     await page.screenshot({
       path: `${STILLS}/release-dialog-empty-reason-${size}-light.png`,
       animations: "disabled",
@@ -4614,7 +4611,6 @@ for (const [size, width, height] of STILL_SIZES) {
       await dialog.getByRole("button", { name: "Roll back", exact: true })
         .click();
       await expect(dialog.getByTestId("delivery-go-back-notice")).toBeVisible();
-      await page.waitForTimeout(300);
       await page.screenshot({
         path: `${STILLS}/release-dialog-${notice}-${size}-light.png`,
         animations: "disabled",
