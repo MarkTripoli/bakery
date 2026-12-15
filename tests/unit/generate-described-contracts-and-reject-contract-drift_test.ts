@@ -883,8 +883,11 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "58be481f817c8f2ab713dbb1e3c18cc4d5aabcc6",
+    "338d7eef62fecefe875922a4aa1f6e868ac3240a",
   ];
+  const restoreReadOn58beBase = "58be481f817c8f2ab713dbb1e3c18cc4d5aabcc6";
+  const restoreReadOn58beDigest =
+    "sha256:e97dfbf998d6dc0ad89180120fb58415fdeb6589ca58c70d409179ace4769c3f";
   const answeringOn5166Base = "51660c29e553943c53fa24c4173dea0d8b32a866";
   const answeringOn5166Digest =
     "sha256:9b17dac143858606874b58557cc61e42953b0792abbe2b7a2df2fc3159dd1f8c";
@@ -1122,7 +1125,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:e97dfbf998d6dc0ad89180120fb58415fdeb6589ca58c70d409179ace4769c3f";
+    "sha256:4762300a32f659c0a104180810f7f84d61c6ab468623fb03c2f14d581dee0846";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1570,6 +1573,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    restoreReadOn58be,
     answeringOn5166,
     startFreshOn12e8,
     startFreshOnEc4d,
@@ -1653,6 +1657,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
+      restoreReadOn58be,
       answeringOn5166,
       startFreshOn12e8,
       startFreshOnEc4d,
@@ -1739,6 +1744,7 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[restoreReadOn58beBase], restoreReadOn58beDigest],
       [[answeringOn5166Base], answeringOn5166Digest],
       [[startFreshOn12e8Base], startFreshOn12e8Digest],
       [[startFreshOnEc4dBase], startFreshOnEc4dDigest],
