@@ -3053,6 +3053,13 @@
 .ui-menu button[data-tone="danger"]:not(:disabled) {
   color: var(--destructive);
 }
+.ui-menu
+  li:not(:has(> button[data-tone="danger"]))
+  + li:has(> button[data-tone="danger"]) {
+  border-block-start: var(--border-default) solid var(--border);
+  margin-block-start: var(--space-1);
+  padding-block-start: var(--space-1);
+}
 
 .ui-data-table[data-row-links="true"] tbody tr {
   position: relative;
