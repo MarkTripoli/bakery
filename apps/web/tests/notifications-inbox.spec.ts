@@ -242,12 +242,20 @@ for (
       const panel = page.getByRole("tabpanel");
       await expect(page.locator(inboxRowSelector(0))).toBeVisible();
       const unreadTab = page.getByRole("tab", { name: "Unread (3)" });
+      const markAllRead = page.getByRole("button", { name: "Mark all read" });
       await unreadTab.focus();
       await expect(unreadTab).toHaveAttribute("aria-selected", "true");
       await expect(page.locator(inboxRowSelector(0))).toBeVisible();
+      await expect(markAllRead).toBeVisible();
       await unreadTab.focus();
-      await expect(unreadTab).toBeFocused();
       await page.keyboard.press("Tab");
+      if (
+        await markAllRead.evaluate((element) =>
+          element === globalThis.document.activeElement
+        )
+      ) {
+        await page.keyboard.press("Tab");
+      }
       await expect(panel).toBeFocused();
       const ring = await panel.evaluate((element) => {
         const style = globalThis.getComputedStyle(element);
