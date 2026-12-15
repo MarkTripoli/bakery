@@ -128,7 +128,7 @@ export function SimulatorReady(
               role="alert"
               tone="warning"
               action={
-                <UI.Button variant="text" onClick={retry}>
+                <UI.Button variant="quiet" onClick={retry}>
                   {message("tryAgain")}
                 </UI.Button>
               }

@@ -129,6 +129,10 @@ test("Evidence context leaves out the commits a version does not have", async ({
   await expect(identity).not.toContainText("base");
   await expect(identity).not.toContainText("head");
   await expect(identity).not.toContainText("Not available");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() =>
+    identity.evaluate((element) => element.scrollWidth <= element.clientWidth)
+  ).toBe(true);
   await stubArtifactPage(page, {
     current: { ...version(CONTENT), subjectHeadSha: "5d138ac" },
   });

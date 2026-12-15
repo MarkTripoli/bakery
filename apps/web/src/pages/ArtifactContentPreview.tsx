@@ -310,7 +310,7 @@ export function ArtifactPreviewBody(
           {t("files.preview.error")}
         </UI.InlineNotice>
         <UI.Inline>
-          <UI.Button variant="outline" onClick={() => void content.refetch()}>
+          <UI.Button variant="secondary" onClick={() => void content.refetch()}>
             {t("core.actions.retry")}
           </UI.Button>
           {onDownload === undefined

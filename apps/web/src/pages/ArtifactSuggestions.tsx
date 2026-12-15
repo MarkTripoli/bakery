@@ -354,7 +354,7 @@ export function SuggestionsPanel(
     <UI.Button
       disabled={retrying}
       onClick={() => void state.retry()}
-      variant="outline"
+      variant="secondary"
     >
       {retrying
         ? t("artifact.edit.suggestions.loading")
@@ -377,7 +377,7 @@ export function SuggestionsPanel(
             <UI.Button
               disabled={busy}
               onClick={() => state.askBulk("accept")}
-              variant="outline"
+              variant="secondary"
             >
               {bulkRunning === "accept"
                 ? t("artifact.edit.suggestions.accepting")
@@ -386,7 +386,7 @@ export function SuggestionsPanel(
             <UI.Button
               disabled={busy}
               onClick={() => state.askBulk("reject")}
-              variant="outline"
+              variant="secondary"
             >
               {bulkRunning === "reject"
                 ? t("artifact.edit.suggestions.rejecting")
@@ -497,7 +497,7 @@ export function SuggestionsConfirm(
   return (
     <UI.AlertDialog
       cancelAction={
-        <UI.Button onClick={() => state.askBulk(null)} variant="outline">
+        <UI.Button onClick={() => state.askBulk(null)} variant="secondary">
           {t("core.actions.cancel")}
         </UI.Button>
       }

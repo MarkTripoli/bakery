@@ -27,7 +27,7 @@ export const Contract: StoryObj = {
           description:
             "Your draft remains attached to this immutable revision.",
           tone: "information",
-          actions: <Button variant="outline">Open newer revision</Button>,
+          actions: <Button variant="secondary">Open newer revision</Button>,
         }]}
         title="Implementation notes"
         description="Revision 3 · Markdown · 8.4 KB"
@@ -77,7 +77,7 @@ export const Contract: StoryObj = {
         <ErrorState
           title="Artifact access denied"
           description="Request access from an organization administrator."
-          action={<Button variant="outline">Back to task</Button>}
+          action={<Button variant="secondary">Back to task</Button>}
         />
       </ArtifactLayout>
     </>

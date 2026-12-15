@@ -376,7 +376,7 @@ function Detail(
                 tone="warning"
                 action={
                   <UI.Button
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => void query.refetch()}
                   >
                     {t("tasks.live.retry")}
@@ -590,7 +590,7 @@ export function TaskListScreen(
             aria-busy={older.busy || undefined}
             disabled={older.busy}
             onClick={older.onClick}
-            variant="text"
+            variant="quiet"
           >
             {t("tasks.list.older")}
           </UI.Button>

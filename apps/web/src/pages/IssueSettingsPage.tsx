@@ -898,7 +898,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                     <UI.Button
                       onClick={() => setShowingIssues(true)}
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                     >
                       {translate("issues.settings.preview.seeIssues")}
                     </UI.Button>
@@ -1028,7 +1028,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                           setRulesNotice(null);
                         }}
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                       >
                         {translate("issues.settings.draft.discard")}
                       </UI.Button>

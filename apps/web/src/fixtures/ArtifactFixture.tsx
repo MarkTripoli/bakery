@@ -149,7 +149,7 @@ export function ArtifactFixture(
       notice={state === "outdated"
         ? (
           <UI.Button
-            variant="outline"
+            variant="secondary"
             onClick={() => setVersion("2")}
           >
             Open original revision
@@ -264,7 +264,7 @@ export function ArtifactFixture(
             tone: banner.tone,
             actions: (
               <UI.Button
-                variant="outline"
+                variant="secondary"
                 onClick={() => setMessage(banner.action)}
               >
                 {banner.action}
@@ -386,7 +386,7 @@ export function ArtifactFixture(
                   Showing 64 KiB of 248 KiB. Preview truncated.
                 </UI.Text>
                 <UI.Inline>
-                  <UI.Button variant="outline" onClick={download}>
+                  <UI.Button variant="secondary" onClick={download}>
                     Download full log
                   </UI.Button>
                 </UI.Inline>

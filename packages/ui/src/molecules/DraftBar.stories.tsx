@@ -14,7 +14,7 @@ export const Contract: StoryObj = {
         detail="based on revision 3 · nothing applies until you publish"
         primaryAction={<Button type="button">Review and publish</Button>}
         secondaryAction={
-          <Button type="button" variant="outline">Discard</Button>
+          <Button type="button" variant="secondary">Discard</Button>
         }
         summary="2 unpublished changes"
       />
@@ -24,7 +24,7 @@ export const Contract: StoryObj = {
           <Button disabled type="button">Review and publish</Button>
         }
         secondaryAction={
-          <Button type="button" variant="outline">Discard all of them</Button>
+          <Button type="button" variant="secondary">Discard all of them</Button>
         }
         summary="1 unpublished change in the organization's repository rules, which every repository inherits"
       />

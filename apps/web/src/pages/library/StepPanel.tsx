@@ -843,7 +843,7 @@ function SkillRow(
                     ? t("slot.removeMissing")
                     : t("remove.label", { name })}
                   onClick={row.onRemove}
-                  variant="text"
+                  variant="quiet"
                 >
                   {t("remove.action")}
                 </UI.Button>
@@ -885,7 +885,7 @@ function SkillRow(
           <UI.Button
             aria-label={t("remove.label", { name })}
             onClick={row.onRemove}
-            variant="text"
+            variant="quiet"
           >
             {t("remove.action")}
           </UI.Button>

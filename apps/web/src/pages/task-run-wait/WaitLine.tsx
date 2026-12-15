@@ -12,7 +12,7 @@ export function WaitLine(
   const { translate: t } = useI18n();
   const action = (label: string, onClick: () => void) => (
     <UI.Inline>
-      <UI.Button onClick={onClick} variant="outline">{label}</UI.Button>
+      <UI.Button onClick={onClick} variant="secondary">{label}</UI.Button>
     </UI.Inline>
   );
   const openMachines = (label: string) => (

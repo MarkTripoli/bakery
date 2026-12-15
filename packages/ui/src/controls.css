@@ -86,18 +86,6 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]):where(:not([data-s
 .ui-button--secondary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--accent-wash);
 }
-.ui-button--outline {
-  background: transparent;
-  border-color: var(--input);
-  color: var(--ink-strong);
-  padding-block: var(--space-0);
-}
-.ui-button--outline:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--muted);
-}
-.ui-button--outline .ui-icon {
-  stroke-width: var(--icon-stroke-compact);
-}
 .ui-button--quiet {
   background: transparent;
   color: var(--ink-secondary);
@@ -867,21 +855,6 @@ input.ui-password-input__field {
 }
 .ui-link--back {
   gap: var(--space-1);
-}
-
-.ui-button--text {
-  background: transparent;
-  color: var(--accent);
-  font: var(--text-small-medium);
-  justify-content: flex-start;
-  /* The 20px label line keeps its Paper box; the hit area grows to the
-     pointer's target around it without moving layout. */
-  margin-block: calc(
-    (var(--space-5) + 2 * var(--border-default) - var(--target-min)) / 2
-  );
-  min-block-size: var(--target-min);
-  min-inline-size: var(--target-min);
-  padding: var(--space-0);
 }
 
 /* Disclosure: a text control with a chevron, and its facts beneath when open. */

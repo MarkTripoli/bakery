@@ -416,7 +416,7 @@ export function TaskCoordinationPage(
                   cancelAction={
                     <UI.Button
                       data-plan-cancel-keep=""
-                      variant="outline"
+                      variant="secondary"
                       disabled={phase === "canceling"}
                       onClick={() => setPhase("idle")}
                     >
@@ -706,7 +706,10 @@ export function TaskCoordinationPage(
           <UI.InlineNotice tone="warning">
             <UI.Stack gap="compact">
               <UI.Text>{t("tasks.coordination.stale")}</UI.Text>
-              <UI.Button variant="outline" onClick={() => void plans.refetch()}>
+              <UI.Button
+                variant="secondary"
+                onClick={() => void plans.refetch()}
+              >
                 {t("tasks.coordination.refresh")}
               </UI.Button>
             </UI.Stack>

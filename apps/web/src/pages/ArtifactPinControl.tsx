@@ -108,7 +108,7 @@ export function ArtifactPinView(
     <UI.Stack gap="compact">
       <UI.Inline gap="compact">
         <UI.Button
-          variant="outline"
+          variant="secondary"
           disabled={busy || error}
           onClick={onPress}
         >
@@ -125,7 +125,7 @@ export function ArtifactPinView(
       {error && !confirm
         ? (
           <UI.Button
-            variant="outline"
+            variant="secondary"
             onClick={onReload}
           >
             {labels.reload}
@@ -152,7 +152,7 @@ export function ArtifactPinView(
         {error && confirm
           ? (
             <UI.Button
-              variant="outline"
+              variant="secondary"
               onClick={onReload}
             >
               {labels.reload}

@@ -60,19 +60,19 @@ export const Contract: StoryObj = {
           identity={<Identity type="person" name="Alex Chen" />}
           metadata="Updated just now"
           status={<StatusBadge status="active">active</StatusBadge>}
-          actions={<Button variant="outline">Manage</Button>}
+          actions={<Button variant="secondary">Manage</Button>}
         />
         <ObjectRow
           aligned
           identity={<Identity type="person" name="Sam Okafor" />}
           status={<StatusBadge status="degraded">degraded</StatusBadge>}
-          actions={<Button variant="outline">Reconnect now</Button>}
+          actions={<Button variant="secondary">Reconnect now</Button>}
         />
         <ObjectRow
           aligned
           identity={<Identity type="person" name="Robin Diaz" />}
           metadata="Updated yesterday"
-          actions={<Button variant="outline">Open</Button>}
+          actions={<Button variant="secondary">Open</Button>}
         />
       </Stack>
     );

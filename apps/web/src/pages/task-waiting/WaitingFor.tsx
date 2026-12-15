@@ -35,7 +35,10 @@ export function WaitingFor(
           <UI.Stack gap="compact">
             <UI.Text>{translate("tasks.waitingFor.loadFailed")}</UI.Text>
             <UI.Inline gap="compact">
-              <UI.Button onClick={() => void read.refetch()} variant="outline">
+              <UI.Button
+                onClick={() => void read.refetch()}
+                variant="secondary"
+              >
                 {translate("tasks.waitingFor.retry")}
               </UI.Button>
             </UI.Inline>
