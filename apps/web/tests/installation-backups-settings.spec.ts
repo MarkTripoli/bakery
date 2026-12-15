@@ -136,7 +136,7 @@ async function fixture(page: Page, options: Options = {}) {
   );
   await page.route(
     "**/v1/installation/restore",
-    (route) => route.fulfill(problem(409, "RESTORE_NOT_HELD")),
+    (route) => route.fulfill(json({ restore: null })),
   );
   await page.route(
     (url) => url.pathname === "/v1/installation/updates/status",

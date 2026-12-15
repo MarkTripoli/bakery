@@ -883,8 +883,11 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "51660c29e553943c53fa24c4173dea0d8b32a866",
+    "58be481f817c8f2ab713dbb1e3c18cc4d5aabcc6",
   ];
+  const answeringOn5166Base = "51660c29e553943c53fa24c4173dea0d8b32a866";
+  const answeringOn5166Digest =
+    "sha256:9b17dac143858606874b58557cc61e42953b0792abbe2b7a2df2fc3159dd1f8c";
   const startFreshOn12e8Base = "12e8f20dafe78a9ce3bd3dd9f7dc791fed9b7ee6";
   const startFreshOn12e8Digest =
     "sha256:e208eec732d8c5fad58d82ab933fe109d0ff5b3ee9d844fafcce9533c18a8765";
@@ -1119,7 +1122,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:9b17dac143858606874b58557cc61e42953b0792abbe2b7a2df2fc3159dd1f8c";
+    "sha256:e97dfbf998d6dc0ad89180120fb58415fdeb6589ca58c70d409179ace4769c3f";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1567,6 +1570,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    answeringOn5166,
     startFreshOn12e8,
     startFreshOnEc4d,
     previewDefaultOn48f9,
@@ -1649,6 +1653,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
+      answeringOn5166,
       startFreshOn12e8,
       startFreshOnEc4d,
       previewDefaultOn48f9,
@@ -1734,6 +1739,7 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[answeringOn5166Base], answeringOn5166Digest],
       [[startFreshOn12e8Base], startFreshOn12e8Digest],
       [[startFreshOnEc4dBase], startFreshOnEc4dDigest],
       [[previewDefaultOn48f9Base], previewDefaultOn48f9Digest],

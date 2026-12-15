@@ -2559,7 +2559,7 @@ const installationRestoreRoute = createRoute({
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => (
-    <InstallationBreadcrumbs section="installation.restore.title">
+    <InstallationBreadcrumbs section="installation.restore.nav">
       <InstallationRestorePage />
     </InstallationBreadcrumbs>
   ),

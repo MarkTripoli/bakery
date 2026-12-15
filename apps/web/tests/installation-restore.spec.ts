@@ -100,24 +100,21 @@ async function restoreWorld(
       },
     }));
   await page.route("**/v1/installation/restore", (route) => {
-    if (state.readStatus !== 200 || state.taken === null) {
-      const status = state.taken === null && state.readStatus === 200
-        ? 409
-        : state.readStatus;
+    if (state.readStatus === 200 && state.taken === null) {
+      return route.fulfill({ json: { restore: null } });
+    }
+    if (state.readStatus !== 200) {
+      const status = state.readStatus;
       return route.fulfill({
         status,
         contentType: "application/problem+json",
         json: problem(
           status,
-          status === 409
-            ? "RESTORE_NOT_HELD"
-            : status === 403
-            ? "AUTH_FORBIDDEN"
-            : "INTERNAL_ERROR",
+          status === 403 ? "AUTH_FORBIDDEN" : "INTERNAL_ERROR",
         ),
       });
     }
-    return route.fulfill({ json: record(state.taken) });
+    return route.fulfill({ json: { restore: record(state.taken) } });
   });
   await page.route("**/v1/installation/restore/steps", (route) => {
     const request = route.request();
@@ -384,8 +381,22 @@ test("one confirmation covers one step: each next step starts unticked, empty an
 
 test("opened when nothing is held: no restore is waiting, with a way to the audit trail", async ({ page }) => {
   await restoreWorld(page, { taken: null });
+  const failed: string[] = [];
+  page.on("response", (response) => {
+    if (
+      response.status() >= 400 &&
+      new URL(response.url()).pathname === "/v1/installation/restore"
+    ) {
+      failed.push(`${response.status()} ${response.url()}`);
+    }
+  });
   await open(page);
   await expect(page.getByText("No restore is waiting")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Restore", exact: true }))
+    .toBeVisible();
+  await expect(page.getByRole("heading", { name: "Finish the restore" }))
+    .toHaveCount(0);
+  expect(failed).toEqual([]);
   await page.mouse.move(700, 100);
   await stillAtBothSizes(page, "restore-not-held");
   await page.getByRole("button", { name: "Open Audit" }).click();
