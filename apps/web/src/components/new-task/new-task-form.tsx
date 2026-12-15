@@ -895,6 +895,7 @@ export function NewTaskForm(
           ? (
             <div
               data-ui-component="inlineNotice"
+              data-ui-region="setup"
               id={setupId}
             >
               <Notice role="none" tone="warning">
