@@ -66,6 +66,7 @@ test("a draft of an inline version starts from the version's text", async () => 
     }),
     ORGANIZATION,
     ARTIFACT,
+    undefined,
   );
   assertEquals("kind" in prepared && prepared.text, PUBLISHED);
 });

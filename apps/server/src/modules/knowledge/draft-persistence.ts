@@ -215,7 +215,7 @@ export async function prepareDraftOpen(
   transaction: PgTransactionClient,
   organizationId: string,
   artifactId: string,
-  blobStore?: OrganizationBlobStore,
+  blobStore: OrganizationBlobStore | undefined,
 ): Promise<DraftRead | PreparedDraftOpen> {
   const existing = await transaction.query<{ id: string }>(
     `select d.id
@@ -253,28 +253,20 @@ export async function prepareDraftOpen(
   );
   const row = result.rows[0];
   if (!row) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  const stored = row.current_version_id !== null &&
-      row.sha256 !== null && row.size_bytes !== null &&
-      (row.content !== null || row.blob_id !== null)
-    ? {
+  let text = "";
+  if (row.current_version_id !== null) {
+    if (
+      row.sha256 === null || row.size_bytes === null ||
+      (row.content === null && row.blob_id === null) ||
+      row.size_bytes > DRAFT_LIMITS.bodyBytes ||
+      !["text/plain", "text/markdown"].includes(row.media_type ?? "")
+    ) throw new StandardError({ code: "UNPROCESSABLE" });
+    const bytes = await readStoredVersionBytes(blobStore, organizationId, {
       content: row.content,
       blob_id: row.blob_id,
       sha256: row.sha256,
       size_bytes: row.size_bytes,
-    }
-    : null;
-  if (
-    stored &&
-    (row.size_bytes === null || row.size_bytes > DRAFT_LIMITS.bodyBytes ||
-      !["text/plain", "text/markdown"].includes(row.media_type ?? ""))
-  ) throw new StandardError({ code: "UNPROCESSABLE" });
-  let text = "";
-  if (stored) {
-    const bytes = await readStoredVersionBytes(
-      blobStore,
-      organizationId,
-      stored,
-    );
+    });
     try {
       text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch {

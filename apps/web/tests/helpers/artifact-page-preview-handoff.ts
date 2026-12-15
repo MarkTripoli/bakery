@@ -48,7 +48,7 @@ function secret(): string {
   return crypto.randomUUID().replaceAll("-", "").padEnd(43, "x");
 }
 
-test("preview handoff stays hidden behind one note when no preview origin is configured", async ({ page }) => {
+test("preview handoff shows no note and no action when live preview is off", async ({ page }) => {
   let created = 0;
   await stubArtifactPage(page);
   await page.route(
@@ -59,9 +59,8 @@ test("preview handoff stays hidden behind one note when no preview origin is con
     },
   );
   await page.goto(PATH);
-  await expect(page.getByTestId("artifact-preview-unavailable")).toHaveText(
-    "Previews are not set up for this deployment. Download the file to inspect it.",
-  );
+  await expect(page.getByTestId("artifact-retrieval-page")).toBeVisible();
+  await expect(page.getByTestId("artifact-preview-unavailable")).toHaveCount(0);
   await expect(page.getByTestId("artifact-preview-prepare")).toHaveCount(0);
   expect(created).toBe(0);
 });
@@ -247,7 +246,9 @@ test("a server that lost its preview origin turns the action into the note", asy
   );
   await page.goto(PATH);
   await page.getByTestId("artifact-preview-prepare").click();
-  await expect(page.getByTestId("artifact-preview-unavailable")).toBeVisible();
+  await expect(page.getByTestId("artifact-preview-unavailable")).toHaveText(
+    "Live preview is off on this server. Download the file to open it.",
+  );
   await expect(page.getByTestId("artifact-preview-prepare")).toHaveCount(0);
 });
 
