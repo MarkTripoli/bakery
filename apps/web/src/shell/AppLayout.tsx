@@ -369,6 +369,8 @@ function usePageTitle(pathname: string): string | undefined {
   return undefined;
 }
 
+const TASK_DETAIL_PATH = /^\/tasks\/(?!new\/?$|issues(?:\/|$))[^/]+\/?$/;
+
 export function AppLayout() {
   return (
     <ShellSlotsProvider>
@@ -593,7 +595,8 @@ function ShellFrame() {
     if (target) void navigate({ to: target.href });
   };
 
-  const bottomBar = !isNorthwindFixturePath(pathname);
+  const bottomBar = !isNorthwindFixturePath(pathname) &&
+    !TASK_DETAIL_PATH.test(navigationPath);
   const tabs: UI.ApplicationRailItem[] = [
     {
       id: "new-task",

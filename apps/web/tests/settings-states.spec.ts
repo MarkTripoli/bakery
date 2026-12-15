@@ -1804,6 +1804,18 @@ test.describe("profile page", () => {
       .toBeEnabled();
   });
 
+  test("on a phone the profile page keeps the Menu tab and the Settings header", async ({ page }) => {
+    await mockProfile(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/settings/profile");
+    await expect(page.locator("main h1")).toHaveText("Profile");
+    await expect(page.getByRole("button", { name: "Menu", exact: true }))
+      .toBeVisible();
+    await expect(page.locator(".bakery-top-bar__title")).toHaveText(
+      "Settings",
+    );
+  });
+
   test("shows the Verified badge only when the server says so", async ({ page }) => {
     await mockProfile(page, { emailVerified: true });
     await page.goto("/settings/profile");
