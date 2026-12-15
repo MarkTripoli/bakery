@@ -672,6 +672,7 @@ test("admit tasks and keep fixed-workflow run snapshots immutable", async () => 
       { authorityRunner, commandRunner: createPostgresCommandRunner() },
     );
     const app = createApiRouter({
+      publicBaseUrl: "http://localhost:8788",
       registry,
       createContext: () => ({ principal }),
     });

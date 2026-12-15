@@ -624,6 +624,39 @@ test("Caddy origin escaping and invalid slots are rejected", () => {
   assert.throws(() => renderCaddy(config, { slot: "red" }), /SLOT_INVALID/);
 });
 
+test("Caddy HTML responses refuse framing while API and assets keep their headers", () => {
+  const rendered = renderCaddy(
+    {
+      publicIp: "203.0.113.10",
+      publicHost: "bakery.example.com",
+      acmeEmail: "ops@example.com",
+    },
+    { slot: "blue" },
+  );
+  const block = (opening) => {
+    const start = rendered.indexOf(opening);
+    assert.notEqual(start, -1, opening);
+    return rendered.slice(start, rendered.indexOf("\n  }\n", start));
+  };
+  const frameHeaders = [
+    /header X-Frame-Options "DENY"/,
+    /header Content-Security-Policy "frame-ancestors 'none'"/,
+  ];
+  for (const html of [block("  handle {\n"), block("  handle_errors")]) {
+    for (const header of frameHeaders) assert.match(html, header);
+  }
+  const api = block("  handle @api {");
+  const assets = block("  handle /assets/* {");
+  for (const other of [api, assets, block("  handle @maps {")]) {
+    assert.doesNotMatch(other, /X-Frame-Options|Content-Security-Policy/);
+  }
+  assert.match(api, /reverse_proxy 127\.0\.0\.1:18000/);
+  assert.match(
+    assets,
+    /header Cache-Control "public, max-age=31536000, immutable"/,
+  );
+});
+
 test("public smoke exercises HTTP release identity, assets, deep links and auth boundary", async (t) => {
   let version = green,
     assetType = "application/javascript",

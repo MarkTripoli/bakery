@@ -1048,7 +1048,7 @@ export function createApiRouter(
   options: {
     registry: ActionRegistry;
     createContext?: (context: Context) => ActionContextSeed;
-    publicBaseUrl?: string;
+    publicBaseUrl: string;
     maxBodyBytes?: number;
     deadlineMs?: number;
   },
@@ -1056,7 +1056,7 @@ export function createApiRouter(
   const app = new Hono();
   const maxBodyBytes = options.maxBodyBytes ?? 1024 * 1024;
   const deadlineMs = options.deadlineMs ?? 10_000;
-  const base = options.publicBaseUrl ?? "http://localhost:8788";
+  const base = options.publicBaseUrl;
   for (const action of options.registry.list()) {
     const handler = async (context: Context) => {
       const controller = new AbortController();

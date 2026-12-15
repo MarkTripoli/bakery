@@ -52,7 +52,7 @@ function failingRouter() {
       throw new Error("secret");
     },
   });
-  return createApiRouter({ registry });
+  return createApiRouter({ publicBaseUrl: "http://localhost:8788", registry });
 }
 
 async function requestIdFor(header: string): Promise<string> {

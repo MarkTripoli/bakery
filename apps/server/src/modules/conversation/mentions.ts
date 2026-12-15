@@ -245,6 +245,30 @@ export async function memberRoleHolds(
   principalId: string,
   permission: CatalogPermissionKey,
 ): Promise<boolean> {
+  return await memberRoleHoldsAll(transaction, organizationId, principalId, [
+    permission,
+  ]);
+}
+
+export async function memberRoleRepliesInConversations(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  principalId: string,
+): Promise<boolean> {
+  return await memberRoleHoldsAll(
+    transaction,
+    organizationId,
+    principalId,
+    CONVERSATION_REPLY,
+  );
+}
+
+async function memberRoleHoldsAll(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  principalId: string,
+  permissions: readonly CatalogPermissionKey[],
+): Promise<boolean> {
   const result = await transaction.query<MemberRow>(
     `select principal.id as "principalId",
             principal.display_name as "displayName", membership.role,
@@ -255,7 +279,7 @@ export async function memberRoleHolds(
     [organizationId, principalId],
   );
   const row = result.rows[0];
-  return row !== undefined && memberHolds(row, [permission]);
+  return row !== undefined && memberHolds(row, permissions);
 }
 
 /** The most people a "who can give access" answer names. */

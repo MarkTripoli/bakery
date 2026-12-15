@@ -6,6 +6,7 @@ import {
 import type { QueryScopeController } from "./query-scope.ts";
 import { clear as clearOrganizationSelection } from "./organization-selection.ts";
 import { clearIssuedBackupCodes } from "./backup-codes-handoff.ts";
+import { clearBriefDrafts } from "./brief-draft.ts";
 
 export type SessionStatus =
   | "unknown"
@@ -152,6 +153,7 @@ export class SessionController {
         // load has no prior principal and keeps the remembered choice.
         if (this.#lastAuthenticatedPrincipalId !== null) {
           clearOrganizationSelection();
+          clearBriefDrafts();
         }
       }
       this.#lastAuthenticatedPrincipalId = result.data.principalId;
@@ -191,6 +193,7 @@ export class SessionController {
     // Freshly issued backup codes belong to the principal that signed out;
     // they never cross to the next sign-in in this tab.
     clearIssuedBackupCodes();
+    clearBriefDrafts();
     this.#set({ status: "anonymous", identity: null });
   }
 

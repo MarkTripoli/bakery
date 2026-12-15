@@ -11,7 +11,7 @@ import { readRuntimeConfig } from "../../packages/config/src/env.ts";
 import { desktopUpdatesGetAction } from "../../apps/server/src/modules/auth/transport/http/v1/desktop-update-handler.ts";
 import { createApp } from "../../apps/server/src/app.ts";
 import { signSessionCookie } from "../helpers/auth.ts";
-import { writeFile, rm, mkdtemp } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -30,6 +30,7 @@ function app(configured: DesktopUpdateFeed | undefined, signedIn = true) {
   const registry = new ActionRegistry();
   registry.register(desktopUpdatesGetAction(configured));
   return createApiRouter({
+    publicBaseUrl: "http://localhost:8788",
     registry,
     createContext: () =>
       signedIn

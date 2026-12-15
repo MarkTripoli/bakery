@@ -90,9 +90,8 @@ test.describe("Opening a notification about a document", () => {
       { taskId: TASK_ID },
     );
     await open(page);
-    // The same information notice the task page uses, not a card with a title.
     await expect(
-      page.locator(".ui-inline-notice", {
+      page.locator('[data-slot="alert"]', {
         hasText: "The part this notification was about is no longer here.",
       }),
     ).toBeVisible();

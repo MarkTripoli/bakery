@@ -36,6 +36,69 @@ import {
   prepareOrganizationUpdate,
 } from "../application/organizations.ts";
 
+async function assertInviterMayStillGrant(
+  client: PgTransactionClient,
+  organizationId: string,
+  invitationId: string,
+): Promise<void> {
+  const inviter = await client.query<{
+    principalType: string;
+    role: string | null;
+    status: string | null;
+    holdsCreateGrant: boolean;
+  }>(
+    `select principal.principal_type as "principalType",
+      inviter_membership.role, inviter_membership.status,
+      exists (
+        select 1 from bakery.permission_grants as create_grant
+        where create_grant.organization_id = sent.organization_id
+          and create_grant.principal_id = principal.id
+          and create_grant.capability = 'organizationInvitations.create'
+          and create_grant.policy_revision = 1
+          and create_grant.revoked_at is null
+          and (create_grant.expires_at is null
+            or create_grant.expires_at > current_timestamp)
+      ) as "holdsCreateGrant"
+    from bakery.organization_invitations as sent
+    join bakery.principals as principal
+      on principal.id = sent.inviter_principal_id
+      and principal.disabled_at is null
+    left join bakery.organization_memberships as inviter_membership
+      on inviter_membership.organization_id = sent.organization_id
+      and inviter_membership.principal_id = principal.id
+    where sent.id = $2 and sent.organization_id = $1`,
+    [organizationId, invitationId],
+  );
+  const standing = inviter.rows[0];
+  if (!standing || standing.status === MembershipStatus.Inactive) {
+    throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  }
+  const activeAdmin = standing.role === OrganizationRole.Admin &&
+    standing.status === MembershipStatus.Active;
+  const grantedService = standing.principalType !== PrincipalType.Human &&
+    standing.holdsCreateGrant;
+  if (!activeAdmin && !grantedService) {
+    throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  }
+}
+
+async function cancelPendingInvitationsSentBy(
+  client: PgTransactionClient,
+  organizationId: string,
+  inviterPrincipalId: string | null,
+): Promise<void> {
+  if (inviterPrincipalId === null) return;
+  await client.query(
+    `update bakery.organization_invitations
+    set status = 'canceled', updated_at = current_timestamp,
+      version = version + 1
+    where organization_id = $1
+      and inviter_principal_id = $2
+      and status = 'pending'`,
+    [organizationId, inviterPrincipalId],
+  );
+}
+
 const CREATED_AT_ORDERING = "createdAt:asc,id:asc";
 const MAX_METADATA_BYTES = 16 * 1024;
 const invitationStatuses: Record<
@@ -619,6 +682,11 @@ export class PostgresOrganizationStore {
           actor.organizationId,
           target.id,
         );
+        await cancelPendingInvitationsSentBy(
+          client,
+          actor.organizationId,
+          target.principalId,
+        );
       }
       if (nextRole === target.role && nextStatus === target.status) {
         return membership(target);
@@ -680,13 +748,16 @@ export class PostgresOrganizationStore {
         );
       }
 
+      await cancelPendingInvitationsSentBy(
+        client,
+        actor.organizationId,
+        target.principalId,
+      );
       const grants = await client.query(
         `delete from bakery.permission_grants
         where organization_id = $1 and principal_id = $2`,
         [actor.organizationId, target.principalId],
       );
-      // Resource bindings die with the membership, so re-adding the person
-      // later cannot silently restore the old narrower access.
       const bindings = await client.query(
         `delete from bakery.access_bindings
         where organization_id = $1 and principal_id = $2`,
@@ -1005,6 +1076,11 @@ export class PostgresOrganizationStore {
       createdAt: string;
     } | null = null;
     if (nextStatus === "accepted") {
+      await assertInviterMayStillGrant(
+        client,
+        organizationId,
+        input.invitationId,
+      );
       const existing = await client.query(
         `select id
         from bakery.organization_memberships

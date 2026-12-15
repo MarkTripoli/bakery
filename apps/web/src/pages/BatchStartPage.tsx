@@ -461,7 +461,7 @@ export function BatchStartPage() {
   if (lookups.refused) {
     return (
       <>
-        <ShellActiveNavigation id="issues" />
+        <ShellActiveNavigation id="work" />
         <BatchBreadcrumbs current={translate("batches.start.title" as never)} />
         <UI.Stack gap="spacious" data-testid="batch-start-page">
           <UI.PageHeader
@@ -478,7 +478,7 @@ export function BatchStartPage() {
   if (lookups.sourcesReady && choices.length === 0) {
     return (
       <>
-        <ShellActiveNavigation id="issues" />
+        <ShellActiveNavigation id="work" />
         <BatchBreadcrumbs current={translate("batches.start.title" as never)} />
         <UI.Stack gap="spacious" data-testid="batch-start-page">
           <UI.PageHeader
@@ -518,7 +518,7 @@ export function BatchStartPage() {
 
   return (
     <>
-      <ShellActiveNavigation id="issues" />
+      <ShellActiveNavigation id="work" />
       <BatchBreadcrumbs current={translate("batches.start.title" as never)} />
       <LeaveGuard
         count={dirty ? 1 : 0}

@@ -296,6 +296,7 @@ test("repository archive serializes against run admission", async () => {
       { authorityRunner, commandRunner: createPostgresCommandRunner() },
     );
     const app = createApiRouter({
+      publicBaseUrl: "http://localhost:8788",
       registry,
       createContext: () => ({
         principal: {

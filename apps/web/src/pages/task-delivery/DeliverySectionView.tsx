@@ -4,6 +4,19 @@ import { focusAfterPaint } from "../../app/focus.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import * as UI from "@bakery/ui";
 import { LoadFailedState } from "@/components/load-failed";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  DeliveryActionButton,
+  DeliveryDialog,
+  DeliveryNotice,
+} from "@/components/delivery-controls";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Textarea } from "@/components/ui/textarea";
 import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
@@ -543,11 +556,15 @@ export function DeliverySectionView(
       {state === "loading" && (
         <DeliveryRow>
           <LoadingArea>
-            <UI.Stack aria-label={t("tasks.delivery.loading")} role="status">
-              <UI.Skeleton shape="surface" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <div
+              aria-label={t("tasks.delivery.loading")}
+              className="flex flex-col gap-3"
+              role="status"
+            >
+              <Skeleton className="h-24 w-full" data-shape="surface" />
+              <Skeleton className="h-5 w-full" data-shape="row" />
+              <Skeleton className="h-5 w-full" data-shape="row" />
+            </div>
           </LoadingArea>
         </DeliveryRow>
       )}
@@ -622,8 +639,11 @@ type ApprovalDialog = "approve" | "changes" | "reject";
 const MAX_NOTE = 4000;
 
 /** Opens a dialog's field only once the dialog really is open. */
+const OPEN_DIALOG = '[data-slot="dialog-content"][data-state="open"]';
+const MOUNTED_DIALOG = '[data-slot="dialog-content"]';
+
 const fieldInOpenDialog = (id: string) => () =>
-  document.querySelector<HTMLElement>(`dialog[open] [id="${id}"]`);
+  document.querySelector<HTMLElement>(`${OPEN_DIALOG} [id="${id}"]`);
 
 function ReadyView(
   {
@@ -765,6 +785,17 @@ function ReadyView(
   const known = knownCommits(model.commits);
   const note = comment.trim();
   const tooLong = note.length > MAX_NOTE;
+  const changesHint = t("tasks.delivery.approval.changesDialog.hint");
+  const changesError = tooLong
+    ? t("tasks.delivery.approval.changesDialog.tooLong", {
+      count: note.length,
+      max: MAX_NOTE,
+    })
+    : undefined;
+  const reasonHint = t("tasks.delivery.release.dialog.reason.help");
+  const reasonError = reasonMissing
+    ? t("tasks.delivery.release.dialog.reason.empty")
+    : undefined;
   const waiting = model.approval?.state === "waiting";
 
   // Someone else decided, or the changes moved: a dialog asking for a decision
@@ -791,7 +822,7 @@ function ReadyView(
     // until no dialog is open: a refusal's notice then takes focus, else the
     // card's title, which announces the new state.
     focusAfterPaint(() =>
-      document.querySelector("dialog[open]") !== null ? null : (
+      document.querySelector(MOUNTED_DIALOG) !== null ? null : (
         document.getElementById(NOTICE_ID) ??
           document.getElementById(NOW_TITLE_ID)
       )
@@ -820,7 +851,7 @@ function ReadyView(
     // once, in the card, where the person looks next.
     setMergeOpen(false);
     focusAfterPaint(() =>
-      document.querySelector("dialog[open]") !== null ? null : (
+      document.querySelector(MOUNTED_DIALOG) !== null ? null : (
         document.getElementById(MERGE_NOTICE_ID) ??
           document.getElementById(NOW_TITLE_ID)
       )
@@ -862,7 +893,7 @@ function ReadyView(
     setGoBackOpen(false);
     setReason("");
     focusAfterPaint(() =>
-      document.querySelector("dialog[open]") !== null
+      document.querySelector(MOUNTED_DIALOG) !== null
         ? null
         : document.getElementById(NOW_TITLE_ID)
     );
@@ -1198,8 +1229,6 @@ function ReadyView(
   const refusal = decisionPhase in NOTICE_COPY
     ? NOTICE_COPY[decisionPhase as keyof typeof NOTICE_COPY]
     : null;
-  // A failure that can be tried again is shown inside the open dialog, where
-  // the person is; the card's notice shows once the dialog is closed.
   const inDialog = refusal !== null &&
     (decisionPhase === "error" || decisionPhase === "unknown" ||
       decisionPhase === "forbidden");
@@ -1209,7 +1238,7 @@ function ReadyView(
   };
   const dialogNotice = inDialog
     ? (
-      <UI.InlineNotice
+      <DeliveryNotice
         data-testid="delivery-approval-dialog-notice"
         role="alert"
         {...noticeProps}
@@ -1217,7 +1246,7 @@ function ReadyView(
         {decisionPhase === "unknown"
           ? t("tasks.delivery.approval.unknownInDialog")
           : t(refusal)}
-      </UI.InlineNotice>
+      </DeliveryNotice>
     )
     : null;
   const confirmDisabled = deciding || offline || decisionPhase === "forbidden";
@@ -1258,7 +1287,7 @@ function ReadyView(
   const mergeNoticeElement = mergeNotice !== null && !mergeOpen
     ? (
       <DeliveryRow>
-        <UI.InlineNotice
+        <DeliveryNotice
           data-testid="delivery-merge-notice"
           id={MERGE_NOTICE_ID}
           role="status"
@@ -1272,7 +1301,7 @@ function ReadyView(
               noticeArgs,
             )}
           />
-        </UI.InlineNotice>
+        </DeliveryNotice>
       </DeliveryRow>
     )
     : null;
@@ -1293,22 +1322,24 @@ function ReadyView(
               : copy.body}
             busy={working}
             extra={blockedOutput.length === 0 ? null : (
-              <UI.Disclosure
-                summary={t("tasks.checks.blockedHost.output" as never)}
-              >
-                <UI.Stack gap="compact">
+              <Collapsible>
+                <CollapsibleTrigger className="text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11">
+                  {t("tasks.checks.blockedHost.output" as never)}
+                </CollapsibleTrigger>
+                <CollapsibleContent className="flex flex-col gap-1 pt-2">
                   {blockedOutput.map((output) => (
-                    <UI.Link
+                    <a
+                      className="inline-flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
                       key={output.versionId}
                       href={`/files/versions/${output.versionId}`}
                       {...IN_NEW_TAB}
                     >
                       {output.name}
                       <OpensInNewTab />
-                    </UI.Link>
+                    </a>
                   ))}
-                </UI.Stack>
-              </UI.Disclosure>
+                </CollapsibleContent>
+              </Collapsible>
             )}
             note={offline
               ? `${t("tasks.delivery.offline")}${
@@ -1327,7 +1358,7 @@ function ReadyView(
         )}
         {refusal !== null && dialog === null && (
           <DeliveryRow>
-            <UI.InlineNotice
+            <DeliveryNotice
               data-testid="delivery-approval-notice"
               id={NOTICE_ID}
               role="status"
@@ -1335,7 +1366,7 @@ function ReadyView(
               {...noticeProps}
             >
               {t(refusal)}
-            </UI.InlineNotice>
+            </DeliveryNotice>
           </DeliveryRow>
         )}
         {!noticeAbove && mergeNoticeElement}
@@ -1351,74 +1382,66 @@ function ReadyView(
           />
         )}
       </DeliveryRows>
-      <UI.AlertDialog
-        cancelAction={
-          <UI.Button
-            disabled={deciding}
-            onClick={closeDialog}
-            variant="secondary"
-          >
-            {t("core.actions.cancel")}
-          </UI.Button>
-        }
-        confirmAction={
-          <UI.Button
-            disabled={confirmDisabled}
-            loading={deciding && dialog === "approve"}
-            onClick={() => void send("approve", "")}
-            variant="primary"
-          >
-            {t("tasks.delivery.approval.approveDialog.confirm")}
-          </UI.Button>
+      <DeliveryDialog
+        alert
+        footer={
+          <>
+            <DeliveryActionButton
+              disabled={deciding}
+              onClick={closeDialog}
+              variant="outline"
+            >
+              {t("core.actions.cancel")}
+            </DeliveryActionButton>
+            <DeliveryActionButton
+              disabled={confirmDisabled}
+              loading={deciding && dialog === "approve"}
+              onClick={() => void send("approve", "")}
+            >
+              {t("tasks.delivery.approval.approveDialog.confirm")}
+            </DeliveryActionButton>
+          </>
         }
         onOpenChange={(open) => !open && closeDialog()}
         open={dialog === "approve"}
-        state={deciding && dialog === "approve"
-          ? "confirming"
-          : inDialog && dialog === "approve"
-          ? "error"
-          : "open"}
         title={t("tasks.delivery.approval.approveDialog.title")}
-        variant="security"
       >
-        <UI.Text>
+        <p className="text-sm">
           <ReferenceText
             known={known}
             text={t("tasks.delivery.approval.approveDialog.body", { head })}
           />
-        </UI.Text>
+        </p>
         {dialog === "approve" && dialogNotice}
-      </UI.AlertDialog>
-      <UI.AlertDialog
-        cancelAction={
-          <UI.Button
-            disabled={mergeWorking}
-            onClick={() => !mergeWorking && setMergeOpen(false)}
-            variant="secondary"
-          >
-            {t("core.actions.cancel")}
-          </UI.Button>
-        }
-        confirmAction={
-          <UI.Button
-            disabled={mergeDisabled || mergePhase === "forbidden"}
-            loading={mergeWorking}
-            onClick={() => void confirmMerge()}
-            variant="primary"
-          >
-            {t("tasks.delivery.merge.confirm.confirm")}
-          </UI.Button>
+      </DeliveryDialog>
+      <DeliveryDialog
+        alert
+        footer={
+          <>
+            <DeliveryActionButton
+              disabled={mergeWorking}
+              onClick={() => !mergeWorking && setMergeOpen(false)}
+              variant="outline"
+            >
+              {t("core.actions.cancel")}
+            </DeliveryActionButton>
+            <DeliveryActionButton
+              disabled={mergeDisabled || mergePhase === "forbidden"}
+              loading={mergeWorking}
+              onClick={() => void confirmMerge()}
+            >
+              {t("tasks.delivery.merge.confirm.confirm")}
+            </DeliveryActionButton>
+          </>
         }
         onOpenChange={(open) => !open && !mergeWorking && setMergeOpen(false)}
         open={mergeOpen && merge !== null}
-        state={mergeWorking ? "confirming" : "open"}
         title={t("tasks.delivery.merge.confirm.title", {
           number: merge?.providerNumber ?? 0,
         })}
-        variant="security"
       >
-        <UI.Stack gap="compact">
-          <UI.Text>
+        <div className="flex flex-col gap-2 text-sm">
+          <p>
             <ReferenceText
               known={known}
               text={t("tasks.delivery.merge.confirm.body", {
@@ -1432,105 +1455,92 @@ function ReadyView(
                 ),
               })}
             />
-          </UI.Text>
-          <UI.Text>{t("tasks.delivery.merge.confirm.changed")}</UI.Text>
-          <UI.Text>{t("tasks.delivery.merge.confirm.final")}</UI.Text>
-        </UI.Stack>
-      </UI.AlertDialog>
-      <UI.Dialog
-        dismissLabel={t("core.actions.close")}
-        onOpenChange={(open) => !open && closeDialog()}
-        open={dialog === "changes"}
-        state={deciding && dialog === "changes"
-          ? "submitting"
-          : inDialog && dialog === "changes"
-          ? "error"
-          : "open"}
-        title={t("tasks.delivery.approval.changesDialog.title")}
-        variant="form"
-      >
-        <UI.Stack>
-          <UI.Text variant="muted">
-            {t("tasks.delivery.approval.changesDialog.intro")}
-          </UI.Text>
-          <UI.Field
-            error={tooLong
-              ? t("tasks.delivery.approval.changesDialog.tooLong", {
-                count: note.length,
-                max: MAX_NOTE,
-              })
-              : undefined}
-            hint={t("tasks.delivery.approval.changesDialog.hint")}
-            htmlFor={changesFieldId}
-            label={t("tasks.delivery.approval.changesDialog.label")}
-            state={tooLong ? "invalid" : "default"}
-            variant="textarea"
-          >
-            <textarea
-              aria-invalid={tooLong || undefined}
-              aria-required="true"
-              id={changesFieldId}
-              name="comment"
-              onChange={(event) => setComment(event.currentTarget.value)}
-              readOnly={deciding}
-              required
-              rows={4}
-              value={comment}
-            />
-          </UI.Field>
-          {dialog === "changes" && dialogNotice}
-          <UI.Inline>
-            <UI.Button
+          </p>
+          <p>{t("tasks.delivery.merge.confirm.changed")}</p>
+          <p>{t("tasks.delivery.merge.confirm.final")}</p>
+        </div>
+      </DeliveryDialog>
+      <DeliveryDialog
+        footer={
+          <>
+            <DeliveryActionButton
               disabled={deciding}
               onClick={closeDialog}
-              variant="secondary"
+              variant="outline"
             >
               {t("core.actions.cancel")}
-            </UI.Button>
-            <UI.Button
+            </DeliveryActionButton>
+            <DeliveryActionButton
               disabled={confirmDisabled || note === "" || tooLong}
               loading={deciding && dialog === "changes"}
               onClick={() => void send("request_changes", note)}
-              variant="primary"
             >
               {t("tasks.delivery.approval.changesDialog.send")}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
-      </UI.Dialog>
-      <UI.AlertDialog
-        cancelAction={
-          <UI.Button
-            disabled={deciding}
-            onClick={closeDialog}
-            variant="secondary"
-          >
-            {t("core.actions.cancel")}
-          </UI.Button>
+            </DeliveryActionButton>
+          </>
         }
-        confirmAction={
-          <UI.Button
-            disabled={confirmDisabled}
-            loading={deciding && dialog === "reject"}
-            onClick={() => void send("reject", "")}
-            variant="destructive"
-          >
-            {t("tasks.delivery.approval.rejectDialog.confirm")}
-          </UI.Button>
+        onOpenChange={(open) => !open && closeDialog()}
+        open={dialog === "changes"}
+        title={t("tasks.delivery.approval.changesDialog.title")}
+      >
+        <p className="text-sm text-muted-foreground">
+          {t("tasks.delivery.approval.changesDialog.intro")}
+        </p>
+        <FormField
+          error={changesError}
+          hint={changesHint}
+          htmlFor={changesFieldId}
+          label={t("tasks.delivery.approval.changesDialog.label")}
+        >
+          <Textarea
+            aria-describedby={fieldDescription(
+              changesFieldId,
+              changesError,
+              changesHint,
+            )}
+            aria-invalid={tooLong || undefined}
+            aria-required="true"
+            id={changesFieldId}
+            name="comment"
+            onChange={(event) => setComment(event.currentTarget.value)}
+            readOnly={deciding}
+            required
+            rows={4}
+            value={comment}
+          />
+        </FormField>
+        {dialog === "changes" && dialogNotice}
+      </DeliveryDialog>
+      <DeliveryDialog
+        alert
+        footer={
+          <>
+            <DeliveryActionButton
+              disabled={deciding}
+              onClick={closeDialog}
+              variant="outline"
+            >
+              {t("core.actions.cancel")}
+            </DeliveryActionButton>
+            <DeliveryActionButton
+              disabled={confirmDisabled}
+              loading={deciding && dialog === "reject"}
+              onClick={() => void send("reject", "")}
+              variant="destructive"
+            >
+              {t("tasks.delivery.approval.rejectDialog.confirm")}
+            </DeliveryActionButton>
+          </>
         }
         onOpenChange={(open) => !open && closeDialog()}
         open={dialog === "reject"}
-        state={deciding && dialog === "reject"
-          ? "confirming"
-          : inDialog && dialog === "reject"
-          ? "error"
-          : "open"}
         title={t("tasks.delivery.approval.rejectDialog.title")}
-        variant="destructive"
       >
-        <UI.Text>{t("tasks.delivery.approval.rejectDialog.body")}</UI.Text>
+        <p className="text-sm">
+          {t("tasks.delivery.approval.rejectDialog.body")}
+        </p>
         {dialog === "reject" && dialogNotice}
-      </UI.AlertDialog>
+      </DeliveryDialog>
       {triesOffer !== null && (
         <MoreTriesDialog
           count={triesOffer.count}
@@ -1547,33 +1557,29 @@ function ReadyView(
         />
       )}
       {goBackOpen && release !== null && (
-        <UI.AlertDialog
-          cancelAction={
-            <UI.Button
-              disabled={goingBack}
-              onClick={closeGoBack}
-              variant="secondary"
-            >
-              {t("tasks.delivery.release.dialog.keep")}
-            </UI.Button>
-          }
-          confirmAction={
-            <UI.Button
-              disabled={goBackDisabled}
-              loading={goingBack}
-              onClick={() => void confirmGoBack()}
-              variant="destructive"
-            >
-              {t("tasks.delivery.release.dialog.confirm")}
-            </UI.Button>
+        <DeliveryDialog
+          alert
+          footer={
+            <>
+              <DeliveryActionButton
+                disabled={goingBack}
+                onClick={closeGoBack}
+                variant="outline"
+              >
+                {t("tasks.delivery.release.dialog.keep")}
+              </DeliveryActionButton>
+              <DeliveryActionButton
+                disabled={goBackDisabled}
+                loading={goingBack}
+                onClick={() => void confirmGoBack()}
+                variant="destructive"
+              >
+                {t("tasks.delivery.release.dialog.confirm")}
+              </DeliveryActionButton>
+            </>
           }
           onOpenChange={(open) => !open && closeGoBack()}
           open
-          state={goingBack
-            ? "confirming"
-            : goBackNotice !== null
-            ? "error"
-            : "open"}
           title={
             <ReferenceText
               known={known}
@@ -1585,64 +1591,62 @@ function ReadyView(
               })}
             />
           }
-          variant="destructive"
         >
-          <UI.Stack gap="compact">
-            <UI.Text>
-              <ReferenceText
-                known={known}
-                text={release === null ? "" : t(
-                  "tasks.delivery.release.dialog.body",
-                  {
-                    environment: environmentWord(
-                      t,
-                      release.environment,
-                      true,
-                    ),
-                    commit: release.previousCommitSha === null
-                      ? ""
-                      : UI.shortReference("commit", release.previousCommitSha),
-                  },
-                )}
-              />
-            </UI.Text>
-            <UI.Field
-              error={reasonMissing
-                ? t("tasks.delivery.release.dialog.reason.empty")
-                : undefined}
-              hint={t("tasks.delivery.release.dialog.reason.help")}
-              htmlFor={reasonId}
-              label={t("tasks.delivery.release.dialog.reason.label")}
+          <p className="text-sm">
+            <ReferenceText
+              known={known}
+              text={release === null ? "" : t(
+                "tasks.delivery.release.dialog.body",
+                {
+                  environment: environmentWord(
+                    t,
+                    release.environment,
+                    true,
+                  ),
+                  commit: release.previousCommitSha === null
+                    ? ""
+                    : UI.shortReference("commit", release.previousCommitSha),
+                },
+              )}
+            />
+          </p>
+          <FormField
+            error={reasonError}
+            hint={reasonHint}
+            htmlFor={reasonId}
+            label={t("tasks.delivery.release.dialog.reason.label")}
+            required
+          >
+            <Textarea
+              aria-describedby={fieldDescription(
+                reasonId,
+                reasonError,
+                reasonHint,
+              )}
+              aria-invalid={reasonMissing || undefined}
+              aria-required="true"
+              id={reasonId}
+              name="reason"
+              onChange={(event) => {
+                setReason(event.currentTarget.value);
+                setReasonMissing(false);
+              }}
+              readOnly={goingBack}
               required
-              state={reasonMissing ? "invalid" : "default"}
-              variant="textarea"
+              rows={3}
+              value={reason}
+            />
+          </FormField>
+          {goBackNotice === null ? null : (
+            <DeliveryNotice
+              data-testid="delivery-go-back-notice"
+              role="alert"
+              tone="error"
             >
-              <textarea
-                aria-invalid={reasonMissing || undefined}
-                aria-required="true"
-                id={reasonId}
-                name="reason"
-                onChange={(event) => {
-                  setReason(event.currentTarget.value);
-                  setReasonMissing(false);
-                }}
-                readOnly={goingBack}
-                required
-                rows={3}
-                value={reason}
-              />
-            </UI.Field>
-            {goBackNotice === null ? null : (
-              <UI.InlineNotice
-                data-testid="delivery-go-back-notice"
-                role="alert"
-                tone="error"
-              >
-                {t(goBackNotice)}
-              </UI.InlineNotice>
-            )}
-          </UI.Stack>
-        </UI.AlertDialog>
+              {t(goBackNotice)}
+            </DeliveryNotice>
+          )}
+        </DeliveryDialog>
       )}
     </>
   );

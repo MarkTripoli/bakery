@@ -12,6 +12,7 @@ export function createGroupRoutes(
   options: {
     database: PgDatabase;
     session: MiddlewareHandler<{ Variables: AuthVariables }>;
+    publicBaseUrl: string;
   },
 ) {
   const app = new Hono<{ Variables: AuthVariables }>();
@@ -21,6 +22,7 @@ export function createGroupRoutes(
     "/",
     createApiRouter({
       registry: createGroupActionRegistry(options.database),
+      publicBaseUrl: options.publicBaseUrl,
       createContext: createActionContext,
       deadlineMs: GROUP_DEADLINE_MS,
     }),

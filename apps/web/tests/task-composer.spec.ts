@@ -616,10 +616,9 @@ test("on a phone the setup links sit in their line with no gap above", async ({ 
   await field.repository(page).selectOption(repositoryId);
   await choose(page, "fixed-coding");
   await field.description(page).fill("Needs setup");
-  const links = form(page).locator(
-    "[data-ui-component='inlineNotice'][tabindex='-1'] a",
-  );
-  expect(await links.count()).toBeGreaterThan(0);
+  await expect(setupNotice(page)).toBeVisible();
+  const links = setupNotice(page).getByRole("link");
+  await expect(links.first()).toBeVisible();
   for (const link of await links.all()) {
     const box = await link.boundingBox();
     expect(box?.height ?? 0).toBeLessThan(30);

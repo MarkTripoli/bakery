@@ -86,6 +86,9 @@ env_file="$repo_root/.env.${project}"
   fi
   if [ -n "$inngest_port" ]; then
     printf 'INNGEST_URL=http://127.0.0.1:%s\n' "$inngest_port"
+    printf 'INNGEST_EVENT_KEY=%s\n' "${BAKERY_INNGEST_EVENT_KEY:-local-event-key}"
+    printf 'INNGEST_SIGNING_KEY=%s\n' \
+      "${BAKERY_INNGEST_SIGNING_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}"
   fi
 } >"$env_file"
 

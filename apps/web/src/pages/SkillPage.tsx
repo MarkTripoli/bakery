@@ -1,7 +1,22 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Loader2Icon } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { NothingHereState } from "@/components/states";
+import {
+  DataText,
+  DetailItem,
+  DetailList,
+  SkillCrumbs,
+  SkillNotice,
+  SkillPageFrame,
+  SkillPageHeader,
+  SkillPanel,
+} from "@/components/skills/skill-layout";
+import { HelpTip } from "@/components/help-tip";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import type {
   SkillResponse,
@@ -62,7 +77,6 @@ import {
 } from "./library/skills-state.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
-/** A card's own small failure: what did not load, and Try again. */
 function CardError(
   { message, onRetry }: {
     readonly message: string;
@@ -71,16 +85,21 @@ function CardError(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.InlineNotice
+    <SkillNotice
       tone="error"
       action={
-        <UI.Button variant="secondary" onClick={onRetry}>
+        <Button
+          className="pointer-coarse:h-11"
+          variant="outline"
+          size="sm"
+          onClick={onRetry}
+        >
           {translate("library.retry")}
-        </UI.Button>
+        </Button>
       }
     >
       {message}
-    </UI.InlineNotice>
+    </SkillNotice>
   );
 }
 
@@ -92,14 +111,15 @@ function Explained(
   },
 ) {
   return (
-    <UI.Inline data-line="help" gap="compact">
-      <UI.Text variant="muted">{text}</UI.Text>
-      <UI.HelpTip label={label}>{help}</UI.HelpTip>
-    </UI.Inline>
+    <div className="flex items-start gap-2" data-line="help">
+      <p className="m-0 min-w-0 text-sm text-muted-foreground">{text}</p>
+      <span className="flex h-5 shrink-0 items-center">
+        <HelpTip label={label}>{help}</HelpTip>
+      </span>
+    </div>
   );
 }
 
-/** One card of the skill page. */
 function Card(
   { id, title, children }: {
     readonly id: string;
@@ -108,10 +128,9 @@ function Card(
   },
 ) {
   return (
-    <UI.Panel data-testid={id}>
-      <UI.PanelHead title={title} />
+    <SkillPanel data-testid={id} title={title}>
       {children}
-    </UI.Panel>
+    </SkillPanel>
   );
 }
 
@@ -164,9 +183,9 @@ function FilesCard(
   if (skill.activeVersionId === null) {
     return (
       <Card id="skill-files" title={title}>
-        <UI.Text variant="muted">
+        <p className="text-sm text-muted-foreground">
           {translate("library.skill.files.none")}
-        </UI.Text>
+        </p>
       </Card>
     );
   }
@@ -186,13 +205,13 @@ function FilesCard(
         {versions.isPending || versions.hasNextPage
           ? (
             <LoadingArea>
-              <UI.Skeleton shape="row" />
+              <Skeleton className="h-9 w-full" />
             </LoadingArea>
           )
           : (
-            <UI.Text variant="muted">
+            <p className="text-sm text-muted-foreground">
               {translate("library.skill.files.missing")}
-            </UI.Text>
+            </p>
           )}
       </Card>
     );
@@ -207,57 +226,62 @@ function FilesCard(
       });
   return (
     <Card id="skill-files" title={title}>
-      <UI.Text variant="muted">
+      <p className="text-sm text-muted-foreground">
         {translate("library.skill.files.of", {
           number: active.revision,
         })}
-      </UI.Text>
-      <UI.Text variant="muted">
+      </p>
+      <p className="text-sm text-muted-foreground">
         {translate(
           skill.scope === "personal"
             ? "library.skill.files.versionsKeptPrivate"
             : "library.skill.files.versionsKept",
         )}
-      </UI.Text>
-      <UI.DescriptionList labels="quiet">
-        <UI.DescriptionItem
+      </p>
+      <DetailList>
+        <DetailItem
           title={translate("library.skill.files.instructions")}
           description={files.entry === null
             ? active.entryPath
             : (
-              <UI.Stack gap="compact">
-                <UI.Stack gap="none">
-                  <UI.DataText title={files.entry.path}>
+              <div className="flex min-w-0 flex-col gap-2">
+                <div className="flex min-w-0 flex-col gap-0">
+                  <DataText title={files.entry.path}>
                     {middleTruncated(files.entry.path)}
-                  </UI.DataText>
-                  <UI.Text variant="caption">{line(files.entry)}</UI.Text>
-                </UI.Stack>
+                  </DataText>
+                  <p className="text-xs text-muted-foreground">
+                    {line(files.entry)}
+                  </p>
+                </div>
                 <SkillFileView
                   versionId={active.id}
                   file={files.entry}
                   instructions
                 />
-              </UI.Stack>
+              </div>
             )}
         />
         {files.others.length === 0 ? null : (
-          <UI.DescriptionItem
+          <DetailItem
             title={translate("library.skill.files.others")}
             description={
-              <UI.Stack
+              <div
+                className="flex min-w-0 flex-col gap-2"
                 aria-label={translate("library.skill.files.others")}
-                gap="compact"
                 role="list"
               >
                 {files.others.map((file) => (
                   <div key={file.path} role="listitem">
-                    <UI.Stack gap="compact">
-                      <UI.Stack gap="none">
-                        <UI.Inline gap="compact">
-                          <UI.Button
-                            variant="text"
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <div className="flex min-w-0 flex-col gap-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            className="pointer-coarse:h-11"
+                            variant="link"
+                            size="sm"
                             title={file.path}
-                            aria-label={middleTruncated(file.path) === file.path
+                            aria-label={middleTruncated(file.path) ===
+                                file.path
                               ? undefined
                               : file.path}
                             aria-expanded={opened === file.path}
@@ -267,17 +291,19 @@ function FilesCard(
                               )}
                           >
                             {middleTruncated(file.path)}
-                          </UI.Button>
-                        </UI.Inline>
-                        <UI.Text variant="caption">{line(file)}</UI.Text>
-                      </UI.Stack>
+                          </Button>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {line(file)}
+                        </p>
+                      </div>
                       {opened === file.path
                         ? <SkillFileView versionId={active.id} file={file} />
                         : null}
-                    </UI.Stack>
+                    </div>
                   </div>
                 ))}
-              </UI.Stack>
+              </div>
             }
           />
         )}
@@ -293,12 +319,12 @@ function FilesCard(
           )
           ? null
           : (
-            <UI.DescriptionItem
+            <DetailItem
               title={translate("library.skill.files.license")}
               description={files.license}
             />
           )}
-      </UI.DescriptionList>
+      </DetailList>
     </Card>
   );
 }
@@ -315,15 +341,15 @@ function DraftRow({ skill }: { readonly skill: SkillResponse }) {
   });
   if (!canChange || draft.data === undefined) return null;
   return (
-    <UI.Stack gap="tight" data-testid="skill-draft-row">
-      <UI.Text variant="strong">
+    <div className="flex min-w-0 flex-col gap-1" data-testid="skill-draft-row">
+      <p className="text-sm font-medium">
         {draft.data.baseRevision === null
           ? translate("library.skills.editor.draftNew")
           : translate("library.skills.editor.draftBased", {
             number: draft.data.baseRevision,
           })}
-      </UI.Text>
-    </UI.Stack>
+      </p>
+    </div>
   );
 }
 
@@ -363,19 +389,19 @@ function VersionsCard(
         : versions.isPending
         ? (
           <LoadingArea>
-            <UI.Skeleton shape="row" />
+            <Skeleton className="h-9 w-full" />
           </LoadingArea>
         )
         : ordered.length === 0
         ? (
-          <UI.Text variant="muted">
+          <p className="text-sm text-muted-foreground">
             {translate("library.skill.versions.empty")}
-          </UI.Text>
+          </p>
         )
         : (
-          <UI.Stack
+          <div
+            className="flex min-w-0 flex-col gap-2"
             aria-label={translate("library.skill.versions.title")}
-            gap="compact"
             role="list"
           >
             {ordered.map((version) => (
@@ -385,10 +411,10 @@ function VersionsCard(
                 role="listitem"
                 tabIndex={-1}
               >
-                <UI.Stack gap="compact">
-                  <UI.Stack gap="none">
-                    <UI.Inline gap="compact">
-                      <UI.Text>
+                <div className="flex min-w-0 flex-col gap-2">
+                  <div className="flex min-w-0 flex-col gap-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm">
                         {version.label === null
                           ? translate("library.skills.version", {
                             number: version.revision,
@@ -397,41 +423,47 @@ function VersionsCard(
                             number: version.revision,
                             label: version.label,
                           })}
-                      </UI.Text>
+                      </p>
                       {version.id === skill.activeVersionId
                         ? (
-                          <UI.Badge tone="success">
+                          <Badge className="bg-success/10 text-success">
                             {translate("library.skill.versions.inUse")}
-                          </UI.Badge>
+                          </Badge>
                         )
                         : null}
-                    </UI.Inline>
-                    <UI.Text variant="caption">
+                    </div>
+                    <p className="text-xs text-muted-foreground">
                       {translate("library.skill.versions.meta", {
                         status: words(versionStatusWords(version.status)),
                         date: when(version.publishedAt ?? version.createdAt),
                         fingerprint: fingerprint(version.digest),
                       })}
-                    </UI.Text>
-                  </UI.Stack>
+                    </p>
+                  </div>
                   {canChange && version.status === "published" &&
                       version.id !== skill.activeVersionId
                     ? <SkillUseVersion skill={skill} version={version} />
                     : null}
-                </UI.Stack>
+                </div>
               </div>
             ))}
-          </UI.Stack>
+          </div>
         )}
       {versions.hasNextPage && !versions.isError
         ? (
-          <UI.Button
-            loading={versions.isFetchingNextPage}
+          <Button
+            className="pointer-coarse:h-11"
+            variant="outline"
+            size="sm"
+            disabled={versions.isFetchingNextPage}
+            aria-busy={versions.isFetchingNextPage || undefined}
             onClick={() => void versions.fetchNextPage()}
-            variant="secondary"
           >
+            {versions.isFetchingNextPage
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate("library.skill.more")}
-          </UI.Button>
+          </Button>
         )
         : null}
     </Card>
@@ -500,60 +532,70 @@ function UsedByCard(
         : "library.skill.usedBy.workflows",
     );
     return rows.length === 0 ? null : (
-      <UI.DescriptionItem
+      <DetailItem
         title={kind === "agents" &&
             behind.length >= 2
           ? (
-            <UI.Inline gap="compact">
+            <div className="flex flex-wrap items-center gap-2">
               <span>{label}</span>
-              <UI.Button
+              <Button
+                className="pointer-coarse:h-11"
+                variant="link"
+                size="sm"
                 onClick={() => ask(behind)}
-                variant="text"
               >
                 {translate("library.skill.usedBy.updateAll", {
                   count: behind.length,
                   version: given,
                 })}
-              </UI.Button>
-            </UI.Inline>
+              </Button>
+            </div>
           )
           : label}
         description={
-          <UI.Stack aria-label={label} gap="standard" role="list">
+          <div
+            className="flex min-w-0 flex-col gap-4"
+            aria-label={label}
+            role="list"
+          >
             {rows.map((row) => (
               <div key={row.versionId} role="listitem">
-                <UI.Inline variant="trailing">
-                  <UI.Stack gap="tight">
-                    <UI.Text>
+                <div className="flex flex-wrap items-start gap-4 justify-between">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <p className="text-sm">
                       <UsedByName row={row} />
-                    </UI.Text>
-                    <UI.Text variant="muted">{detailOf(row)}</UI.Text>
-                  </UI.Stack>
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {detailOf(row)}
+                    </p>
+                  </div>
                   {behind.includes(row)
                     ? (
-                      <UI.Button
+                      <Button
+                        className="pointer-coarse:h-11"
+                        variant="outline"
+                        size="sm"
                         aria-label={translate(
                           "library.skill.usedBy.updateNamed",
                           { name: row.definitionName },
                         )}
                         onClick={() => ask([row])}
-                        variant="secondary"
                       >
                         {translate("library.skill.usedBy.update")}
-                      </UI.Button>
+                      </Button>
                     )
                     : null}
-                </UI.Inline>
+                </div>
               </div>
             ))}
             {kind === "workflows" && workflowBehind
               ? (
-                <UI.Text variant="muted">
+                <p className="text-sm text-muted-foreground">
                   {translate("library.skill.usedBy.workflowsBehind")}
-                </UI.Text>
+                </p>
               )
               : null}
-          </UI.Stack>
+          </div>
         }
       />
     );
@@ -576,30 +618,36 @@ function UsedByCard(
         : usedBy.isPending
         ? (
           <LoadingArea>
-            <UI.Skeleton shape="row" />
+            <Skeleton className="h-9 w-full" />
           </LoadingArea>
         )
         : groups.agents.length === 0 && groups.workflows.length === 0
         ? (
-          <UI.Text variant="muted">
+          <p className="text-sm text-muted-foreground">
             {translate("library.skill.usedBy.empty")}
-          </UI.Text>
+          </p>
         )
         : (
-          <UI.DescriptionList labels="quiet">
+          <DetailList>
             {group("agents", groups.agents)}
             {group("workflows", groups.workflows)}
-          </UI.DescriptionList>
+          </DetailList>
         )}
       {usedBy.hasNextPage && !usedBy.isError
         ? (
-          <UI.Button
-            loading={usedBy.isFetchingNextPage}
+          <Button
+            className="pointer-coarse:h-11"
+            variant="outline"
+            size="sm"
+            disabled={usedBy.isFetchingNextPage}
+            aria-busy={usedBy.isFetchingNextPage || undefined}
             onClick={() => void usedBy.fetchNextPage()}
-            variant="secondary"
           >
+            {usedBy.isFetchingNextPage
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate("library.skill.more")}
-          </UI.Button>
+          </Button>
         )
         : null}
       {asked === null ? null : (
@@ -651,7 +699,7 @@ function AccessCard(
         : grants.isPending
         ? (
           <LoadingArea>
-            <UI.Skeleton shape="row" />
+            <Skeleton className="h-9 w-full" />
           </LoadingArea>
         )
         : items.length === 0
@@ -663,15 +711,15 @@ function AccessCard(
           />
         )
         : (
-          <UI.Stack gap="compact">
+          <div className="flex min-w-0 flex-col gap-2">
             <Explained
               text={translate("library.skill.access.shared")}
               label={translate("library.skill.access.helpLabel")}
               help={translate("library.skill.access.help")}
             />
-            <UI.Stack
+            <div
+              className="flex min-w-0 flex-col gap-2"
               aria-label={translate("library.skill.access.title")}
-              gap="compact"
               role="list"
             >
               {items.map((grant) => (
@@ -683,25 +731,38 @@ function AccessCard(
                   since={when(grant.createdAt)}
                 />
               ))}
-            </UI.Stack>
-          </UI.Stack>
+            </div>
+          </div>
         )}
-      {shareCopy === null ? null : (
-        <UI.Inline>
-          <UI.Button variant="quiet" onClick={shareCopy}>
-            {translate("library.skill.access.share")}
-          </UI.Button>
-        </UI.Inline>
-      )}
+      {shareCopy === null
+        ? null
+        : (
+          <div className="flex flex-wrap items-center gap-4">
+            <Button
+              className="pointer-coarse:h-11"
+              variant="ghost"
+              size="sm"
+              onClick={shareCopy}
+            >
+              {translate("library.skill.access.share")}
+            </Button>
+          </div>
+        )}
       {grants.hasNextPage && !grants.isError
         ? (
-          <UI.Button
-            loading={grants.isFetchingNextPage}
+          <Button
+            className="pointer-coarse:h-11"
+            variant="outline"
+            size="sm"
+            disabled={grants.isFetchingNextPage}
+            aria-busy={grants.isFetchingNextPage || undefined}
             onClick={() => void grants.fetchNextPage()}
-            variant="secondary"
           >
+            {grants.isFetchingNextPage
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate("library.skill.more")}
-          </UI.Button>
+          </Button>
         )
         : null}
     </Card>
@@ -727,7 +788,7 @@ function CopiedLine(
   if (original.isPending) {
     return (
       <LoadingArea>
-        <UI.Skeleton shape="row" />
+        <Skeleton className="h-9 w-full" />
       </LoadingArea>
     );
   }
@@ -738,7 +799,7 @@ function CopiedLine(
   const words = copiedWords(original.data?.name ?? null, revision);
   const name = original.data?.name ?? null;
   if (name === null) {
-    return <UI.Text>{translate(words.key, words.values)}</UI.Text>;
+    return <p className="text-sm">{translate(words.key, words.values)}</p>;
   }
   // The reader can open the original: its name is a link to its page. The whole
   // sentence stays one translation; the name is set apart and put back as the link.
@@ -747,9 +808,10 @@ function CopiedLine(
     .split(MARK);
   const href = `/library/skills/${skillId}`;
   return (
-    <UI.Text>
+    <p className="text-sm">
       {before}
-      <UI.Link
+      <a
+        className="font-medium text-primary underline-offset-4 hover:underline"
         href={href}
         onClick={(event) => {
           event.preventDefault();
@@ -760,9 +822,9 @@ function CopiedLine(
         }}
       >
         {name}
-      </UI.Link>
+      </a>
       {after ?? ""}
-    </UI.Text>
+    </p>
   );
 }
 
@@ -788,7 +850,7 @@ function SourceDetails(
   if (source.isPending) {
     return (
       <LoadingArea>
-        <UI.Skeleton shape="row" />
+        <Skeleton className="h-9 w-full" />
       </LoadingArea>
     );
   }
@@ -796,25 +858,25 @@ function SourceDetails(
   const kind = sourceKindWords(data.sourceType);
   if (data.locator.startsWith("bakery://")) {
     return (
-      <UI.Stack gap="compact">
-        <UI.Text>{translate("library.skill.origin.written")}</UI.Text>
+      <div className="flex min-w-0 flex-col gap-2">
+        <p className="text-sm">{translate("library.skill.origin.written")}</p>
         {data.license === null ? null : (
-          <UI.DescriptionList labels="quiet">
-            <UI.DescriptionItem
+          <DetailList>
+            <DetailItem
               title={translate("library.skill.origin.license")}
               description={data.license}
             />
-          </UI.DescriptionList>
+          </DetailList>
         )}
-      </UI.Stack>
+      </div>
     );
   }
   const versionId = skill.activeVersionId;
   const checkable = canChange && versionId !== null &&
     data.sourceType !== "local_bundle";
   const details = (
-    <UI.DescriptionList labels="quiet">
-      <UI.DescriptionItem
+    <DetailList>
+      <DetailItem
         title={translate("library.skill.origin.kind")}
         description={data.name === null
           ? translate(kind.key)
@@ -823,23 +885,23 @@ function SourceDetails(
             name: data.name,
           })}
       />
-      <UI.DescriptionItem
+      <DetailItem
         title={translate("library.skill.origin.address")}
-        description={<UI.DataText>{data.locator}</UI.DataText>}
+        description={<DataText>{data.locator}</DataText>}
       />
       {data.publisher === null ? null : (
-        <UI.DescriptionItem
+        <DetailItem
           title={translate("library.skill.origin.publisher")}
           description={data.publisher}
         />
       )}
       {data.license === null ? null : (
-        <UI.DescriptionItem
+        <DetailItem
           title={translate("library.skill.origin.license")}
           description={data.license}
         />
       )}
-      <UI.DescriptionItem
+      <DetailItem
         title={translate("library.skill.origin.checked")}
         description={data.lastCheckedAt === null
           ? translate("library.skill.origin.neverChecked")
@@ -849,18 +911,18 @@ function SourceDetails(
             timeZone,
           }).format(new Date(data.lastCheckedAt))}
       />
-    </UI.DescriptionList>
+    </DetailList>
   );
   return checkable
     ? (
-      <UI.Stack gap="standard">
+      <div className="flex min-w-0 flex-col gap-4">
         {details}
         <SkillSourceCheckControl
           address={data.locator}
           skill={{ ...skill, activeVersionId: versionId }}
           archive={data.sourceType === "url"}
         />
-      </UI.Stack>
+      </div>
     )
     : details;
 }
@@ -871,7 +933,7 @@ function OriginCard({ skill }: { readonly skill: SkillResponse }) {
   return (
     <Card id="skill-origin" title={translate("library.skill.origin.title")}>
       {origin.kind === "written"
-        ? <UI.Text>{translate("library.skill.origin.written")}</UI.Text>
+        ? <p className="text-sm">{translate("library.skill.origin.written")}</p>
         : origin.kind === "copied"
         ? <CopiedLine skillId={origin.skillId} versionId={origin.versionId} />
         : <SourceDetails skill={skill} sourceId={origin.sourceId} />}
@@ -897,7 +959,7 @@ function SkillBody(
 ) {
   const state = useVersions(skill);
   return (
-    <UI.Stack gap="standard">
+    <div className="flex min-w-0 flex-col gap-4">
       <FilesCard skill={skill} state={state} />
       <VersionsCard skill={skill} state={state} />
       <UsedByCard skill={skill} versions={state.items} />
@@ -911,7 +973,7 @@ function SkillBody(
         )
         : null}
       <OriginCard skill={skill} />
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -929,31 +991,36 @@ function SkillHeader(
   const { locale, timeZone } = useI18n();
   return (
     <>
-      <UI.PageHeader
-        variant="list"
-        flush
-        heroActions
+      <SkillPageHeader
         title={skill.name}
         actions={actions}
         subtitle={
-          <UI.Stack gap="compact">
-            {skill.activeRevision === null ? null : (
-              <UI.Text variant="muted">
-                {translate("library.skill.lead", {
-                  number: skill.activeRevision,
-                  date: new Intl.DateTimeFormat(locale, {
-                    dateStyle: "medium",
-                    timeZone,
-                  }).format(new Date(skill.updatedAt)),
-                })}
-              </UI.Text>
-            )}
+          <div className="flex min-w-0 flex-col gap-2">
+            {skill.activeRevision === null
+              ? null
+              : (
+                <p className="text-sm text-muted-foreground">
+                  {translate("library.skill.lead", {
+                    number: skill.activeRevision,
+                    date: new Intl.DateTimeFormat(locale, {
+                      dateStyle: "medium",
+                      timeZone,
+                    }).format(new Date(skill.updatedAt)),
+                  })}
+                </p>
+              )}
             {skill.description === null || skill.description === ""
               ? null
-              : <UI.Text variant="muted">{skill.description}</UI.Text>}
-            <UI.Inline gap="compact">
-              <UI.Badge>{words(scopeWords(skill.scope))}</UI.Badge>
-              <UI.HelpTip
+              : (
+                <p className="text-sm text-muted-foreground">
+                  {skill.description}
+                </p>
+              )}
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary">
+                {words(scopeWords(skill.scope))}
+              </Badge>
+              <HelpTip
                 label={translate("library.skill.scope.helpLabel", {
                   scope: words(scopeWords(skill.scope)),
                 })}
@@ -961,21 +1028,21 @@ function SkillHeader(
                 {translate(`library.skill.scope.help.${skill.scope}`, {
                   organization: organizationName,
                 })}
-              </UI.HelpTip>
+              </HelpTip>
               {skill.enabled ? null : (
-                <UI.Badge tone="warning">
+                <Badge variant="outline">
                   {translate("library.skills.badge.turnedOff")}
-                </UI.Badge>
+                </Badge>
               )}
-            </UI.Inline>
+            </div>
             {skill.scope === "organization" && canChange === false
               ? (
-                <UI.Text variant="muted">
+                <p className="text-sm text-muted-foreground">
                   {translate("library.skill.organizationReadOnly")}
-                </UI.Text>
+                </p>
               )
               : null}
-          </UI.Stack>
+          </div>
         }
       />
       {below}
@@ -1005,8 +1072,8 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
 
   const breadcrumbs = (
     <ShellSlot name="breadcrumbs">
-      <UI.Breadcrumbs
-        aria-label={translate("shell.navigation.breadcrumb")}
+      <SkillCrumbs
+        label={translate("shell.navigation.breadcrumb")}
         items={[
           { href: "/library?tab=skills", label: translate("library.title") },
           {
@@ -1019,9 +1086,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
     </ShellSlot>
   );
   const heading = (
-    <UI.PageHeader
-      variant="list"
-      flush
+    <SkillPageHeader
       title={translate("library.skill.back")}
     />
   );
@@ -1032,18 +1097,18 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="skill-page" variant="wide">
+        <SkillPageFrame wide data-testid="skill-page">
           {heading}
           <LoadingArea page>
-            <UI.Stack gap="standard" aria-busy="true">
-              <UI.Text variant="muted" role="status">
+            <div className="flex min-w-0 flex-col gap-4" aria-busy="true">
+              <p className="text-sm text-muted-foreground" role="status">
                 {translate("library.skill.loading")}
-              </UI.Text>
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+              </p>
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
           </LoadingArea>
-        </UI.SettingsContent>
+        </SkillPageFrame>
       </>
     );
   }
@@ -1054,21 +1119,19 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="skill-page" variant="wide">
+        <SkillPageFrame wide data-testid="skill-page">
           {heading}
           {refused
             ? <NoAccess page={translate("library.title")} />
             : missing
             ? (
-              <UI.EmptyState
+              <NothingHereState
                 title={translate("library.skill.notFound.title")}
                 description={translate("library.skill.notFound.description")}
-                action={
-                  <UI.Button variant="secondary" onClick={back}>
-                    {translate("library.skill.notFound.back")}
-                  </UI.Button>
-                }
-                variant="filtered"
+                action={{
+                  label: translate("library.skill.notFound.back"),
+                  onClick: back,
+                }}
               />
             )
             : (
@@ -1083,16 +1146,18 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
                     : "library.error.description",
                 )}
                 action={
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    className="pointer-coarse:h-11"
+                    variant="outline"
+                    size="sm"
                     onClick={() => void read.refetch()}
                   >
                     {translate("library.retry")}
-                  </UI.Button>
+                  </Button>
                 }
               />
             )}
-        </UI.SettingsContent>
+        </SkillPageFrame>
       </>
     );
   }
@@ -1100,10 +1165,10 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
   return (
     <>
       {breadcrumbs}
-      <UI.SettingsContent data-testid="skill-page" variant="wide">
+      <SkillPageFrame wide data-testid="skill-page">
         <SkillToast />
         <SkillView key={skill.id} skill={skill} />
-      </UI.SettingsContent>
+      </SkillPageFrame>
     </>
   );
 }

@@ -160,6 +160,7 @@ nodeTest(
         commandRunner: createPostgresCommandRunner(),
       });
       const failingApp = createApiRouter({
+        publicBaseUrl: "http://localhost:8788",
         registry: failingRegistry,
         createContext: () => ({ principal }),
       });
@@ -206,6 +207,7 @@ nodeTest(
         commandRunner: createPostgresCommandRunner(),
       });
       const app = createApiRouter({
+        publicBaseUrl: "http://localhost:8788",
         registry,
         createContext: () => ({ principal }),
       });
@@ -626,6 +628,7 @@ nodeTest(
       }
 
       const deadlineApp = createApiRouter({
+        publicBaseUrl: "http://localhost:8788",
         registry,
         createContext: () => ({ principal }),
         deadlineMs: 100,
@@ -754,6 +757,7 @@ nodeTest(
         displayName: "Task Service",
       };
       const serviceApp = createApiRouter({
+        publicBaseUrl: "http://localhost:8788",
         registry,
         createContext: () => ({ principal: servicePrincipal }),
       });
@@ -835,6 +839,7 @@ nodeTest(
         const [negativePrincipalId, key, status, code] of negativeGrantRequests
       ) {
         const negativeApp = createApiRouter({
+          publicBaseUrl: "http://localhost:8788",
           registry,
           createContext: () => ({
             principal: {
