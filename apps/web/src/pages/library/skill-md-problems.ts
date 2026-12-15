@@ -119,6 +119,9 @@ function nextStep(problem: DraftProblem): NextStep {
       }),
     };
   }
+  if (problem.code === "license") {
+    return { problem, words: said("library.skills.editor.next.licence") };
+  }
   if (problem.code === "description_missing") {
     return { problem, words: said("library.skills.editor.next.description") };
   }

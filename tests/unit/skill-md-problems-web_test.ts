@@ -137,3 +137,13 @@ test("a problem with no mechanical fix offers none", () => {
   assert(problem !== undefined);
   assertEquals(fixFor(problem, "a"), null);
 });
+
+test("a missing licence names the field, and a SKILL.md description problem still asks for a description", () => {
+  const licence = skillStatus([server("license", null)]);
+  assertEquals(licence.next?.words.key, "library.skills.editor.next.licence");
+  const onLineThree = { ...server("description_missing", "SKILL.md"), line: 3 };
+  assertEquals(
+    skillStatus([onLineThree]).next?.words.key,
+    "library.skills.editor.next.description",
+  );
+});

@@ -458,6 +458,23 @@ for (
       await expect(marks).toHaveCount(0);
     });
 
+    test("a missing licence names the field in the next step", async ({ page }) => {
+      await skillEditorFixture(page, {
+        problems: [{
+          file: null,
+          line: null,
+          code: "license",
+          message: "Add a licence.",
+        }],
+      });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Publish" }).click();
+      await expect(
+        page.getByTestId("skill-editor-problems").getByRole("status"),
+      ).toContainText("Fix 1 problem to publish. Next: add a licence");
+      await still(page, "skill-editor-licence-next");
+    });
+
     test("typing the licence then pressing Publish once saves it and asks to publish", async ({ page }) => {
       const { calls } = await skillEditorFixture(page);
       await page.goto(EDITOR);
