@@ -5,7 +5,11 @@ import { useBakeryApi } from "../../api/context.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { copyFileLink, downloadStoredFile } from "./file-actions.ts";
-import type { EntryAction } from "./file-changes.tsx";
+import {
+  DESTRUCTIVE_ACTIONS,
+  type EntryAction,
+  inTrash,
+} from "./file-changes.tsx";
 
 const CHANGE_IDS: readonly EntryAction[] = [
   "rename",
@@ -29,7 +33,7 @@ export function FileRowMenu(
   const { translate } = useI18n();
   const [open, setOpen] = useState(false);
   const label = translate("files.row.actions", { name });
-  const trashed = changes.includes("restore");
+  const trashed = inTrash(file.path);
   const fileItems = file.kind !== "file" || trashed ? [] : [
     ...(file.contentRemoved
       ? []
@@ -41,6 +45,7 @@ export function FileRowMenu(
     ...changes.map((action) => ({
       id: action,
       label: translate(`files.change.${action}`),
+      ...(DESTRUCTIVE_ACTIONS.has(action) ? { tone: "danger" as const } : {}),
     })),
   ];
   if (items.length === 0) return null;

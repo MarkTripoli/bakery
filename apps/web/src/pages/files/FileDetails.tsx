@@ -30,7 +30,7 @@ import { mismatchSubject } from "./mismatch-selection.ts";
 import { offersDownload } from "../preview-actions.ts";
 import { type ReactNode, useState } from "react";
 import { useShellViewport } from "../../app/responsive.ts";
-import type { EntryAction } from "./file-changes.tsx";
+import { DESTRUCTIVE_ACTIONS, type EntryAction } from "./file-changes.tsx";
 
 export type FileTab = "details" | "versions" | "uses";
 
@@ -558,6 +558,7 @@ export function FileDetails(
     ...changes.map((action) => ({
       id: action,
       label: translate(`files.change.${action}`),
+      ...(DESTRUCTIVE_ACTIONS.has(action) ? { tone: "danger" as const } : {}),
     })),
   ];
   const kindLabel = itemKindText(file, translate);

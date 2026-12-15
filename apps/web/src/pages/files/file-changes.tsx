@@ -1,5 +1,15 @@
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { AppToast } from "@/components/app-toast";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,10 +24,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ApiFailure, StorageFolderItem } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
-import { organizationsListQueryOptions } from "../../api/query.ts";
+import {
+  organizationsListQueryOptions,
+  storageFolderChainQueryOptions,
+  storageFolderEntriesQueryOptions,
+  storageRootsQueryOptions,
+} from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { isOwnFolder } from "./files-state.ts";
+import { isOwnFolder, rootNameKey } from "./files-state.ts";
 
 export type EntryAction = "rename" | "move" | "delete" | "restore" | "purge";
 
@@ -52,15 +67,31 @@ export function entryActions(
   admin: boolean,
 ): readonly EntryAction[] {
   if (inTrash(item.path)) {
-    return admin ? ["restore", "purge"] : ["restore"];
+    const trashedItself = parentPathOf(item.path) === "/trash";
+    if (trashedItself) return admin ? ["restore", "purge"] : ["restore"];
+    return admin ? ["purge"] : [];
   }
   const changeable = CHANGEABLE_POLICIES.has(item.policy) &&
     item.parentId !== null && !isOwnFolder(item) && item.runFolder === null;
   return changeable ? ["rename", "move", "delete"] : [];
 }
 
-function entryRef(item: Entry): { id: string; version: number } {
-  return { id: item.id, version: item.version ?? 1 };
+export const DESTRUCTIVE_ACTIONS: ReadonlySet<EntryAction> = new Set([
+  "delete",
+  "purge",
+]);
+
+type EntryRef = { readonly id: string; readonly version: number };
+
+const VERSION_UNKNOWN: ApiFailure = {
+  kind: "invalid-response",
+  status: 0,
+};
+
+function entryRef(item: Entry): EntryRef | null {
+  return typeof item.version === "number"
+    ? { id: item.id, version: item.version }
+    : null;
 }
 
 export type NameProblem = "empty" | "slash" | null;
@@ -72,14 +103,8 @@ export function nameProblem(name: string): NameProblem {
   return null;
 }
 
-export function folderPathProblem(path: string): "empty" | "relative" | null {
-  const trimmed = path.trim();
-  if (trimmed === "") return "empty";
-  if (!trimmed.startsWith("/")) return "relative";
-  return null;
-}
-
 export type ChangeFailure =
+  | "versionUnknown"
   | "nameTaken"
   | "notFound"
   | "refused"
@@ -92,8 +117,14 @@ export function changeFailure(
   error: ApiFailure,
   action: EntryAction | "newFolder",
 ): ChangeFailure {
+  if (error === VERSION_UNKNOWN) return "versionUnknown";
   if (error.kind !== "problem") return "failed";
   const { problem } = error;
+  if (
+    problem.reason === "entry_trashed" || problem.reason === "entry_not_trashed"
+  ) {
+    return "changed";
+  }
   if (problem.reason === "name_taken") return "nameTaken";
   if (problem.reason === "restore_parent_gone") return "parentGone";
   if (problem.status === 412 || problem.code === "PRECONDITION_FAILED") {
@@ -163,7 +194,10 @@ export function useFileChanges(
   const restore = async (item: Entry, label: string) => {
     const organizationId = scope.organizationId;
     if (organizationId === null) return;
-    const result = await api.files.restore(organizationId, entryRef(item));
+    const ref = entryRef(item);
+    const result = ref === null
+      ? { ok: false as const, error: VERSION_UNKNOWN }
+      : await api.files.restore(organizationId, ref);
     void refresh();
     setToast(
       result.ok
@@ -182,7 +216,10 @@ export function useFileChanges(
   const trash = async (item: Entry, label: string) => {
     const organizationId = scope.organizationId;
     if (organizationId === null) return;
-    const result = await api.files.trash(organizationId, entryRef(item));
+    const ref = entryRef(item);
+    const result = ref === null
+      ? { ok: false as const, error: VERSION_UNKNOWN }
+      : await api.files.trash(organizationId, ref);
     void refresh();
     if (!result.ok) {
       setToast({
@@ -266,20 +303,17 @@ function ChangeDialog(
   const initial = editing.kind === "rename"
     ? editing.item.name
     : editing.kind === "move"
-    ? parentPathOf(editing.item.path) || "/"
+    ? parentPathOf(editing.item.path)
     : "";
   const [value, setValue] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [destination, setDestination] = useState<StorageFolderItem | null>(
+    null,
+  );
 
   const fieldProblem = (): string | null => {
-    if (editing.kind === "purge") return null;
-    if (editing.kind === "move") {
-      const path = folderPathProblem(value);
-      return path === null
-        ? null
-        : translate(`files.change.error.path.${path}`);
-    }
+    if (editing.kind === "purge" || editing.kind === "move") return null;
     const name = nameProblem(value);
     return name === null ? null : translate(`files.change.error.name.${name}`);
   };
@@ -338,12 +372,10 @@ function ChangeDialog(
     }
     const destination = editing.kind === "rename"
       ? `${parentPathOf(editing.item.path)}/${typed}`
-      : `${typed.replace(/\/+$/, "")}/${editing.item.name}`;
-    const result = await api.files.move(
-      organizationId,
-      entryRef(editing.item),
-      destination,
-    );
+      : `${value}/${editing.item.name}`;
+    const ref = entryRef(editing.item);
+    if (ref === null) return { ok: false, error: VERSION_UNKNOWN };
+    const result = await api.files.move(organizationId, ref, destination);
     if (!result.ok) return result;
     return editing.kind === "rename"
       ? {
@@ -355,7 +387,7 @@ function ChangeDialog(
         ok: true,
         message: translate("files.change.moved", {
           name: editing.label,
-          folder: typed,
+          folder: value,
         }),
         left: editing.item,
       };
@@ -365,9 +397,9 @@ function ChangeDialog(
     ? translate("files.change.newFolderTitle", { folder: editing.label })
     : translate(`files.change.${editing.kind}Title`, { name: editing.label });
   const submitLabel = translate(`files.change.${editing.kind}Submit`);
-  const fieldLabel = editing.kind === "move"
-    ? translate("files.change.folderLabel")
-    : translate("files.change.nameLabel");
+  const fieldLabel = translate("files.change.nameLabel");
+  const moveBlocked = editing.kind === "move" &&
+    (destination === null || value === parentPathOf(editing.item.path));
   const help = editing.kind === "move"
     ? translate("files.change.moveHelp")
     : editing.kind === "purge"
@@ -384,26 +416,40 @@ function ChangeDialog(
               ? null
               : <DialogDescription>{help}</DialogDescription>}
           </DialogHeader>
-          {editing.kind === "purge" ? null : (
-            <div className="grid gap-2">
-              <Label htmlFor="files-change-field">{fieldLabel}</Label>
-              <Input
-                id="files-change-field"
-                autoFocus
-                autoComplete="off"
-                spellCheck={false}
-                value={value}
-                aria-invalid={problem !== null}
-                aria-describedby={problem === null
-                  ? undefined
-                  : "files-change-problem"}
-                onChange={(event) => {
-                  setValue(event.target.value);
+          {editing.kind === "move"
+            ? (
+              <FolderPicker
+                moving={editing.item}
+                at={value}
+                onAt={(next) => {
+                  setValue(next);
                   setProblem(null);
                 }}
+                onDestination={setDestination}
               />
-            </div>
-          )}
+            )
+            : editing.kind === "purge"
+            ? null
+            : (
+              <div className="grid gap-2">
+                <Label htmlFor="files-change-field">{fieldLabel}</Label>
+                <Input
+                  id="files-change-field"
+                  autoFocus
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={value}
+                  aria-invalid={problem !== null}
+                  aria-describedby={problem === null
+                    ? undefined
+                    : "files-change-problem"}
+                  onChange={(event) => {
+                    setValue(event.target.value);
+                    setProblem(null);
+                  }}
+                />
+              </div>
+            )}
           {problem === null ? null : (
             <p
               id="files-change-problem"
@@ -425,7 +471,7 @@ function ChangeDialog(
             <Button
               type="submit"
               variant={editing.kind === "purge" ? "destructive" : "default"}
-              disabled={busy}
+              disabled={busy || moveBlocked}
             >
               {submitLabel}
             </Button>
@@ -433,5 +479,116 @@ function ChangeDialog(
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function FolderPicker(
+  { moving, at, onAt, onDestination }: {
+    readonly moving: Entry;
+    readonly at: string;
+    readonly onAt: (path: string) => void;
+    readonly onDestination: (folder: StorageFolderItem | null) => void;
+  },
+) {
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const { translate } = useI18n();
+  const atTop = at === "";
+  const roots = useQuery({
+    ...storageRootsQueryOptions(api, scope),
+    enabled: atTop,
+  });
+  const chain = useQuery({
+    ...storageFolderChainQueryOptions(api, scope, at),
+    enabled: !atTop,
+  });
+  const current = atTop ? null : chain.data?.at(-1) ?? null;
+  const entries = useInfiniteQuery({
+    ...storageFolderEntriesQueryOptions(api, scope, current?.id ?? ""),
+    enabled: current !== null,
+  });
+  const destination = current !== null && current.canAddFiles === true
+    ? current
+    : null;
+  useEffect(() => onDestination(destination), [destination, onDestination]);
+  const source = atTop
+    ? roots.data?.items
+    : entries.data?.pages.flatMap((page) => page.items);
+  const folders = (source ?? []).filter((item) =>
+    item.kind === "folder" && !inTrash(item.path) && item.path !== "/trash" &&
+    item.path !== moving.path && !item.path.startsWith(`${moving.path}/`)
+  );
+  const nameOf = (item: StorageFolderItem) => {
+    if (isOwnFolder(item)) return translate("files.root.yoursName");
+    const designed = item.parentId === null ? rootNameKey(item) : null;
+    return designed !== null
+      ? translate(designed)
+      : item.displayName ?? item.name;
+  };
+  const failed = atTop ? roots.isError : chain.isError || entries.isError;
+  const loading = source === undefined && !failed;
+  const hereName = current === null
+    ? translate("files.breadcrumb.root")
+    : nameOf(current);
+  return (
+    <div className="grid gap-2" data-testid="files-move-picker">
+      <div className="flex items-center gap-2">
+        {atTop ? null : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onAt(parentPathOf(at))}
+          >
+            {translate("files.change.pickerUp")}
+          </Button>
+        )}
+        <span className="text-sm font-medium" data-testid="files-move-here">
+          {hereName}
+        </span>
+      </div>
+      <ul
+        aria-label={translate("files.change.pickerLabel", { name: hereName })}
+        className="grid max-h-64 gap-1 overflow-y-auto rounded-md border p-1"
+      >
+        {failed
+          ? (
+            <li role="alert" className="p-2 text-sm text-destructive">
+              {translate("files.change.pickerFailed")}
+            </li>
+          )
+          : loading
+          ? (
+            <li className="p-2 text-sm text-muted-foreground">
+              {translate("files.change.pickerLoading")}
+            </li>
+          )
+          : folders.length === 0
+          ? (
+            <li className="p-2 text-sm text-muted-foreground">
+              {translate("files.change.pickerEmpty")}
+            </li>
+          )
+          : folders.map((item) => (
+            <li key={item.id}>
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full justify-start"
+                onClick={() => onAt(item.path)}
+              >
+                {nameOf(item)}
+              </Button>
+            </li>
+          ))}
+      </ul>
+      <p className="text-sm text-muted-foreground" data-testid="files-move-to">
+        {destination === null
+          ? translate("files.change.pickerNotHere")
+          : at === parentPathOf(moving.path)
+          ? translate("files.change.pickerAlreadyHere")
+          : translate("files.change.pickerDestination", { path: at })}
+      </p>
+    </div>
   );
 }

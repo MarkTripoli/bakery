@@ -289,7 +289,10 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     );
   const folderActions = (suffix: string) =>
     dropFiles === null && !canNewFolder ? undefined : (
-      <UI.Inline gap="compact">
+      <UI.Inline
+        gap="compact"
+        variant={phone && dropFiles !== null && canNewFolder ? "split" : "flow"}
+      >
         {newFolderButton(`files-new-folder${suffix}`)}
         {uploadButton(`files-upload${suffix}`)}
       </UI.Inline>
@@ -445,13 +448,22 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     const designed = index === 0 ? topNameKey(segment) : null;
     return designed === null ? segment : translate(designed);
   };
+  const namedTop = (segment: string) => {
+    const designed = topNameKey(segment);
+    return designed === null ? undefined : translate(designed);
+  };
   const folderTitle = folderItem === undefined
     ? segmentName(segments.length - 1) ?? translate("files.title")
     : nameOf(folderItem);
+  const parentSegment = segments.length > 1
+    ? segments.length === 2
+      ? namedTop(segments[0] ?? "")
+      : segmentName(segments.length - 2)
+    : undefined;
   const parentLabel = chainItems.length > 1
     ? crumbs.at(-2)?.label
-    : segments.length > 1
-    ? segmentName(segments.length - 2)
+    : chain.data === undefined
+    ? parentSegment
     : undefined;
 
   const failed = atTop ? roots.isError : chain.isError || entries.isError;

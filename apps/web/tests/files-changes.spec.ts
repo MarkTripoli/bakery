@@ -56,6 +56,28 @@ function startingTree(): Entry[] {
       sizeBytes: 800,
       version: 2,
     },
+    {
+      id: 63,
+      parent: TRASH_ID,
+      path: "/trash/old-drafts",
+      name: "old-drafts",
+      kind: "folder",
+      policy: "personal",
+      version: 4,
+      totalBytes: 300,
+      fileCount: 1,
+    },
+    {
+      id: 64,
+      parent: 63,
+      path: "/trash/old-drafts/inner.md",
+      name: "inner.md",
+      kind: "file",
+      policy: "personal",
+      mediaType: "text/markdown",
+      sizeBytes: 300,
+      version: 1,
+    },
   ];
 }
 
@@ -180,6 +202,23 @@ async function storageWrites(page: Page, tree: Entry[]): Promise<Calls> {
         return reply(route, entry);
       }
       if (verb === "restore") {
+        if (entry.parent !== TRASH_ID) {
+          return route.fulfill({
+            status: 409,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "about:blank",
+              title: "Conflict",
+              status: 409,
+              code: "STATE_CONFLICT",
+              retryable: false,
+              detail: "refused",
+              requestId: crypto.randomUUID(),
+              traceId: crypto.randomUUID(),
+              reason: "entry_not_trashed",
+            }),
+          });
+        }
         const home = tree.find((other) =>
           other.id === (remembered.get(entry.id) ?? 12)
         )!;
@@ -265,7 +304,7 @@ test.describe("desktop: changing files", () => {
     ).toBeVisible();
   });
 
-  test("Move sends a file to another folder by its path", async ({ page }) => {
+  test("Move picks the destination from a list of folders", async ({ page }) => {
     const tree = startingTree();
     await filesFixture(page, { tree });
     const calls = await storageWrites(page, tree);
@@ -273,10 +312,22 @@ test.describe("desktop: changing files", () => {
     await openRowMenu(page, "draft.md");
     await page.getByRole("button", { name: "Move" }).click();
     const dialog = page.getByTestId("files-change-dialog");
-    await expect(dialog.getByLabel("Move to folder")).toHaveValue("/users/me");
-    await dialog.getByLabel("Move to folder").fill("/users/me/notes");
-    await still(page, "files-move-dialog");
-    await dialog.getByRole("button", { name: "Move" }).click();
+    const picker = dialog.getByTestId("files-move-picker");
+    await expect(picker.getByTestId("files-move-here")).toHaveText(
+      "Your files",
+    );
+    await expect(dialog.getByRole("button", { name: "Move", exact: true }))
+      .toBeDisabled();
+    await expect(picker.getByTestId("files-move-to")).toHaveText(
+      "It is already in this folder. Open the folder to move it to.",
+    );
+    await still(page, "files-move-picker");
+    await picker.getByRole("button", { name: "notes" }).click();
+    await expect(picker.getByTestId("files-move-here")).toHaveText("notes");
+    await expect(picker.getByTestId("files-move-to")).toHaveText(
+      "Moves to /users/me/notes",
+    );
+    await dialog.getByRole("button", { name: "Move", exact: true }).click();
     await expect(rowOf(page, "draft.md")).toHaveCount(0);
     expect(calls.at(-1)!.body).toEqual({
       destinationPath: "/users/me/notes/draft.md",
@@ -309,6 +360,10 @@ test.describe("desktop: changing files", () => {
       .toBeVisible();
     await expect(page.getByRole("button", { name: "Rename" }))
       .toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Delete forever" }))
+      .toHaveAttribute("data-tone", "danger");
+    await expect(page.getByRole("button", { name: "Restore" }))
+      .not.toHaveAttribute("data-tone", "danger");
     await still(page, "files-trash-row-menu");
     await page.getByRole("button", { name: "Delete forever" }).click();
     const dialog = page.getByTestId("files-change-dialog");
@@ -317,7 +372,38 @@ test.describe("desktop: changing files", () => {
     await still(page, "files-delete-forever-confirm");
     await dialog.getByRole("button", { name: "Delete forever" }).click();
     await expect(rowOf(page, "old-brief.md")).toHaveCount(0);
-    await expect(page.getByText(/Nothing is in Trash/)).toBeVisible();
+    await expect(page.getByTestId("files-change-toast"))
+      .toContainText("old-brief.md was deleted forever.");
+    await expect(rowOf(page, "old-drafts")).toBeVisible();
+  });
+
+  test("a file inside a deleted folder offers no Restore, only Delete forever", async ({ page }) => {
+    const tree = startingTree();
+    await filesFixture(page, { tree });
+    const calls = await storageWrites(page, tree);
+    await page.goto("/files/trash/old-drafts");
+    await openRowMenu(page, "inner.md");
+    await expect(page.getByRole("button", { name: "Delete forever" }))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Restore" }))
+      .toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Copy link" }))
+      .toHaveCount(0);
+    expect(calls.filter((call) => call.path.endsWith("/restore")))
+      .toHaveLength(0);
+  });
+
+  test("Delete in a row menu reads as destructive", async ({ page }) => {
+    const tree = startingTree();
+    await filesFixture(page, { tree });
+    await storageWrites(page, tree);
+    await page.goto("/files/users/me");
+    await openRowMenu(page, "draft.md");
+    await expect(page.getByRole("button", { name: "Delete" }))
+      .toHaveAttribute("data-tone", "danger");
+    await expect(page.getByRole("button", { name: "Rename" }))
+      .not.toHaveAttribute("data-tone", "danger");
+    await still(page, "files-row-menu-delete");
   });
 
   test("a record folder offers no rename, move or delete", async ({ page }) => {
@@ -342,5 +428,25 @@ test.describe("phone: changing files", () => {
     await openRowMenu(page, "draft.md");
     await expect(page.getByRole("button", { name: "Rename" })).toBeVisible();
     await still(page, "files-phone-row-menu");
+  });
+
+  test("the phone back link names the parent, and New folder sits beside Upload", async ({ page }) => {
+    const tree = startingTree();
+    await filesFixture(page, { tree });
+    await storageWrites(page, tree);
+    await page.goto("/files/users/me");
+    const back = page.getByRole("link", { name: "Files" }).first();
+    await expect(back).toBeVisible();
+    await expect(page.getByRole("link", { name: "users" })).toHaveCount(0);
+    const newFolder = page.getByTestId("files-new-folder");
+    const upload = page.getByTestId("files-upload");
+    await expect(newFolder).toBeVisible();
+    await expect(upload).toBeVisible();
+    const [a, b] = await Promise.all([
+      newFolder.boundingBox(),
+      upload.boundingBox(),
+    ]);
+    expect(Math.abs(a!.y - b!.y)).toBeLessThan(2);
+    await still(page, "files-phone-back-and-actions");
   });
 });
