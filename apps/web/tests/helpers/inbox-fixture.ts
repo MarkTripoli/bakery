@@ -15,6 +15,7 @@ export type InboxOptions = {
   failMarkAll?: boolean;
   failReadMany?: boolean;
   unavailable?: readonly number[];
+  sharedTitle?: Readonly<{ rows: readonly number[]; title: string }>;
   targetGone?: boolean;
   targetMissing?: boolean;
   stopped?: Readonly<Record<number, string | null>>;
@@ -99,7 +100,12 @@ export async function inboxFixture(page: Page, options: InboxOptions = {}) {
     approvalOutcome: null,
     destination: options.unavailable?.includes(index)
       ? { available: false, title: null }
-      : { available: true, title: `Task ${index}` },
+      : {
+        available: true,
+        title: options.sharedTitle?.rows.includes(index)
+          ? options.sharedTitle.title
+          : `Task ${index}`,
+      },
     read: index >= unread,
     revision: 1,
     createdAt: new Date(now - (index * 40 + 5) * 60_000).toISOString(),

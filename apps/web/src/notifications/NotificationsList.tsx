@@ -119,6 +119,7 @@ export function NotificationsList(
         selection={onSelectedChange === undefined ? undefined : {
           checked: selectedIds?.has(row.id) ?? false,
           label: translate("notifications.row.select", {
+            headline,
             title: destinationTitle,
           }),
           onChange: (selected) => onSelectedChange(row, selected),
@@ -129,6 +130,12 @@ export function NotificationsList(
             row.read
               ? "notifications.row.markUnread"
               : "notifications.row.markRead",
+          ),
+          name: translate(
+            row.read
+              ? "notifications.row.markUnreadNamed"
+              : "notifications.row.markReadNamed",
+            { headline },
           ),
           onToggle: () => onToggleRead(row),
         }}

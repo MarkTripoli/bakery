@@ -5,7 +5,6 @@ import {
   type Ref,
   useEffect,
   useId,
-  useRef,
   useState,
 } from "react";
 import {
@@ -84,6 +83,9 @@ export type NewTaskFormProps = Readonly<{
   descriptionRefusals?: number;
   mediaConnection?: ReactNode;
   note?: ReactNode;
+  firstStep?: NewTaskFirstStep;
+  blockedReason?: ReactNode;
+  savesWithoutStarting?: boolean;
   moreOpen?: boolean;
   onChange: <Name extends TaskComposerField>(
     field: Name,
@@ -96,6 +98,12 @@ export type NewTaskFormProps = Readonly<{
   submitState?: TaskComposerSubmitState;
   view?: TaskComposerView;
   waitingLine?: ReactNode;
+}>;
+
+export type NewTaskFirstStep = Readonly<{
+  title: ReactNode;
+  body: ReactNode;
+  action?: ReactNode;
 }>;
 
 export function NewTaskRegion(
@@ -439,6 +447,34 @@ function Option(
   );
 }
 
+function FirstStep({ title, body, action }: NewTaskFirstStep) {
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      data-ui-region="first-step"
+      className={cn(CARD, "flex min-w-0 items-start gap-4 p-5 max-md:flex-col")}
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+        <ServerIcon aria-hidden="true" className="size-5" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h2 id={titleId} className="text-base font-semibold">
+          {title}
+        </h2>
+        <p className={ON_PAGE_MUTED}>{body}</p>
+      </div>
+      {action
+        ? (
+          <div className="shrink-0 self-center max-md:w-full max-md:[&>*]:w-full">
+            {action}
+          </div>
+        )
+        : null}
+    </section>
+  );
+}
+
 const OPTION_LABEL = "font-medium";
 const OPTION_HINT = "text-xs text-muted-foreground";
 
@@ -446,6 +482,9 @@ export function NewTaskForm(
   {
     agent,
     alerts,
+    blockedReason,
+    firstStep,
+    savesWithoutStarting = true,
     approval,
     branch,
     branchChoice,
@@ -487,9 +526,9 @@ export function NewTaskForm(
   const setupId = `${id}-setup`;
   const noticeId = `${id}-notice`;
   const noteId = `${id}-note`;
+  const blockedId = `${id}-blocked`;
   const messageId = `${id}-description-message`;
   const descriptionId = `${id}-description`;
-  const setupRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (descriptionError) document.getElementById(descriptionId)?.focus();
   }, [descriptionId, descriptionError, descriptionRefusals]);
@@ -507,16 +546,11 @@ export function NewTaskForm(
     }`
     : "idle";
   const canSubmit = view === "ready" && submitState === "idle" &&
-    submitBlock === undefined &&
+    submitBlock === undefined && blockedReason === undefined && !setup &&
     (repositoryFree || values.repositoryId !== "") &&
     values.description.trim() !== "";
   const send = () => {
-    if (!canSubmit) return;
-    if (setup) {
-      setupRef.current?.focus();
-      return;
-    }
-    onSubmit();
+    if (canSubmit) onSubmit();
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -577,6 +611,7 @@ export function NewTaskForm(
           )
           : null)}
       </div>
+      {firstStep ? <FirstStep {...firstStep} /> : null}
       {alerts}
       {source
         ? (
@@ -764,6 +799,17 @@ export function NewTaskForm(
               />
             )}
             <span className="ms-auto flex flex-wrap items-center gap-2 max-md:col-span-2 max-md:w-full max-md:[&>button]:flex-1">
+              {blockedReason !== undefined && !failed
+                ? (
+                  <span
+                    data-ui-region="start-blocked"
+                    id={blockedId}
+                    className="text-xs text-muted-foreground max-md:order-last max-md:w-full max-md:text-center"
+                  >
+                    {blockedReason}
+                  </span>
+                )
+                : null}
               {failed
                 ? (
                   <>
@@ -801,7 +847,13 @@ export function NewTaskForm(
                 : (
                   <Button
                     aria-describedby={submitBlock?.describedBy ??
-                      (setup ? setupId : note ? noteId : undefined)}
+                      (blockedReason !== undefined
+                        ? setup ? `${blockedId} ${setupId}` : blockedId
+                        : setup
+                        ? setupId
+                        : note
+                        ? noteId
+                        : undefined)}
                     aria-keyshortcuts="Control+Enter Meta+Enter"
                     disabled={!canSubmit}
                     type="submit"
@@ -843,10 +895,8 @@ export function NewTaskForm(
           ? (
             <div
               data-ui-component="inlineNotice"
+              data-ui-region="setup"
               id={setupId}
-              ref={setupRef}
-              tabIndex={-1}
-              className="rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-ring focus:outline-solid"
             >
               <Notice role="none" tone="warning">
                 <span className="flex flex-col gap-1">
@@ -868,7 +918,7 @@ export function NewTaskForm(
                         ))}
                       </ul>
                     )}
-                  {repositoryNeeded === undefined
+                  {savesWithoutStarting
                     ? <span>{labels.setupNoWorkflow}</span>
                     : null}
                 </span>

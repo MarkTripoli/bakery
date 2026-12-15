@@ -16,7 +16,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { formatList } from "@bakery/i18n";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import { RouterLink } from "../app/router-link.tsx";
 import { problemReason } from "../app/async-state.ts";
 import { focusAfterPaint } from "../app/focus.ts";
@@ -29,6 +30,7 @@ import {
 import * as UI from "@bakery/ui";
 import {
   FormError,
+  type NewTaskFirstStep,
   NewTaskForm,
   NewTaskRegion,
   NoticeButton,
@@ -1050,6 +1052,24 @@ export function NewTaskComposer(
   const startableMachines = (machines.data?.items ?? []).filter((machine) =>
     machineBadge(machine) !== "retired"
   );
+  const firstStep: NewTaskFirstStep | undefined =
+    machines.data !== undefined && startableMachines.length === 0
+      ? {
+        title: t("tasks.composer.firstStep.title"),
+        body: admin
+          ? t("tasks.composer.firstStep.body")
+          : t("tasks.composer.firstStep.bodyMember"),
+        action: admin
+          ? (
+            <Button asChild>
+              <Link to="/machines/new" search={{ finish: undefined }}>
+                {t("machines.add")}
+              </Link>
+            </Button>
+          )
+          : undefined,
+      }
+      : undefined;
   const chosenAgent = (agentOptions.data?.items ?? []).find((agent) =>
     agent.agentId === agentChoice
   );
@@ -1473,8 +1493,17 @@ export function NewTaskComposer(
         budgeted={preset !== undefined && spendLimited}
         moreOpen={targeting || planFirst || values.presetId !== "" ||
           setupReasons.includes("budget_below_reservation")}
-        note={startNote}
-        repositoryNeeded={noRepository && offersRepositoryFree
+        note={firstStep === undefined ? startNote : undefined}
+        firstStep={firstStep}
+        blockedReason={firstStep !== undefined && presetId !== NO_RUN_PRESET_ID
+          ? t("tasks.composer.blocked.noMachine")
+          : setupReasons.length > 0 && !planning
+          ? t("tasks.composer.blocked.setup")
+          : undefined}
+        savesWithoutStarting={!noRepository}
+        repositoryNeeded={firstStep !== undefined || repositoryFree
+          ? undefined
+          : noRepository && offersRepositoryFree
           ? (
             <>
               {t("tasks.composer.codingNeedsRepository")}{" "}
@@ -1494,7 +1523,7 @@ export function NewTaskComposer(
           id: item.id,
           label: `${item.owner}/${item.name}`,
         }))}
-        setupReasons={setupReasons}
+        setupReasons={firstStep === undefined ? setupReasons : []}
         submitBlock={submitBlock}
         submitState={phase}
         descriptionError={descriptionCount === null

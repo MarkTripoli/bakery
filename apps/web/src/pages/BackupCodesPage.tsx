@@ -15,6 +15,8 @@ import {
   type TwoFactorFailure,
   twoFactorFailure,
 } from "../app/two-factor-failures.ts";
+import { useSession } from "../app/session-context.tsx";
+import { TwoFactorOff } from "../components/settings/two-factor-off.tsx";
 import {
   BACKUP_CODES_CODE_INPUT_ID,
   BACKUP_CODES_PASSWORD_INPUT_ID,
@@ -41,6 +43,7 @@ export function BackupCodesPage(
 ) {
   const api = useBakeryApi();
   const navigate = useNavigate();
+  const twoFactorEnabled = useSession().identity?.twoFactorEnabled;
 
   const issued = readIssuedBackupCodes();
   const [codes, setCodes] = useState<readonly string[]>(
@@ -109,6 +112,15 @@ export function BackupCodesPage(
   const view: BackupCodesView = codes.length === 0
     ? { kind: "regenerate", code, password }
     : { codes, copied, kind: "codes", regenerated };
+
+  if (view.kind === "regenerate" && twoFactorEnabled === false) {
+    return (
+      <TwoFactorOff
+        reason="auth.settings.twoFactor.off.backupCodesBody"
+        testId="backup-codes-off"
+      />
+    );
+  }
 
   return (
     <BackupCodesScreen

@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { IssueSourceNotConnectedState } from "@/components/issue-source-not-connected";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -397,32 +398,12 @@ export function IssuesPage() {
           : null}
         {notConnected
           ? (
-            <UI.Panel>
-              <UI.EmptyState
-                scene="welcome"
-                title={translate("issues.notConnected.title")}
-                description={isAdmin
-                  ? translate("issues.notConnected.description")
-                  : [
-                    translate("issues.notConnected.description"),
-                    translate("issues.notConnected.askAdmin"),
-                  ].join(" ")}
-                action={isAdmin
-                  ? (
-                    <UI.Button
-                      variant="primary"
-                      onClick={() =>
-                        void navigate({
-                          to: "/settings/organization/integrations",
-                        })}
-                    >
-                      {translate("issues.notConnected.connect")}
-                    </UI.Button>
-                  )
-                  : undefined}
-                variant="firstUse"
-              />
-            </UI.Panel>
+            <IssueSourceNotConnectedState
+              data-testid="issues-not-connected"
+              isAdmin={isAdmin}
+              onConnect={() =>
+                void navigate({ to: "/settings/organization/integrations" })}
+            />
           )
           : (
             <UI.Inline variant="rail" gap="spacious">

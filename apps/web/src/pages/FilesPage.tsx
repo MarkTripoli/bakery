@@ -460,7 +460,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       ? namedTop(segments[0] ?? "")
       : segmentName(segments.length - 2)
     : undefined;
-  const parentLabel = chainItems.length > 1
+  const parentLabel = chainItems.length > 0
     ? crumbs.at(-2)?.label
     : chain.data === undefined
     ? parentSegment
@@ -835,15 +835,14 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         ? waiting.length > 0 ? null : (
           <UI.EmptyState
             layout="centered"
+            align="center"
             scene="empty-search"
             title={translate("files.empty.title")}
-            description={translate(
-              path === "/trash"
-                ? "files.trash.empty"
-                : dropFiles === null
-                ? "files.empty.description"
-                : "files.empty.uploadDescription",
-            )}
+            description={segments[0] === "trash"
+              ? translate("files.empty.trashDescription")
+              : dropFiles === null
+              ? translate("files.empty.description")
+              : undefined}
             action={folderActions("-empty")}
           />
         )

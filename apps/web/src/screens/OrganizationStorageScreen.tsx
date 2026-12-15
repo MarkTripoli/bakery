@@ -28,6 +28,9 @@ import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
 export const storageFieldId = (field: StorageField): string =>
   `organization-storage-${field}`;
 
+const storageHintId = (field: StorageField): string =>
+  `${storageFieldId(field)}-hint`;
+
 const LABEL: Readonly<Record<StorageField, MessageKey>> = {
   organizationQuotaBytes: "organizationStorage.field.organization.label",
   projectQuotaBytes: "organizationStorage.field.project.label",
@@ -323,7 +326,7 @@ function EditForm(
       <UI.Stack gap="compact" key={name}>
         <UI.Field
           error={error}
-          hint={translate(HELP[name])}
+          hint={<span id={storageHintId(name)}>{translate(HELP[name])}</span>}
           htmlFor={storageFieldId(name)}
           label={translate(LABEL[name])}
           layout="inline"
@@ -331,7 +334,9 @@ function EditForm(
           <UI.Inline gap="compact">
             <UI.TextInput
               autoComplete="off"
-              describedBy={undefined}
+              describedBy={error === undefined
+                ? storageHintId(name)
+                : undefined}
               disabled={isDisconnected(async)}
               id={storageFieldId(name)}
               inputMode="numeric"

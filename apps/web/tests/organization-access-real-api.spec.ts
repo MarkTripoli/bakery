@@ -1077,7 +1077,7 @@ test.describe("organization access against the real API", () => {
           await shot(adminPage, "11-desktop-refusal");
           await expect(
             adminPage.getByTestId(`org-access-member-remove-${own.id}`),
-          ).toBeDisabled();
+          ).toHaveCount(0);
           await openAccess(adminPage);
           await expect(
             adminPage.getByTestId(`org-access-role-${own.id}`),

@@ -183,6 +183,29 @@ export function peekReturnTo(
   return target;
 }
 
+export const SIGNED_IN_HOME = "/tasks/new";
+
+export function signedInExit(
+  storage: Pick<Storage, "getItem" | "removeItem"> | null =
+    safeSessionStorage(),
+): { readonly href: string; readonly reloadDocument: boolean } {
+  const href = signedInLanding(storage);
+  if (!isDesktopSignInReturn(href)) return { href, reloadDocument: false };
+  consumeReturnTo(storage);
+  return { href, reloadDocument: true };
+}
+
+export function signedInLanding(
+  storage: Pick<Storage, "getItem"> | null = safeSessionStorage(),
+): string {
+  const pending = peekReturnTo(storage);
+  if (pending === null) return SIGNED_IN_HOME;
+  const pathname = new URL(pending, currentOrigin()).pathname;
+  return isPublicAuthPath(pathname) || pathname === ORGANIZATIONS_PATH
+    ? SIGNED_IN_HOME
+    : pending;
+}
+
 /**
  * Decides where a just-authenticated tab lands, once `session.refresh()`
  * and `organizationSelection.resolve()` have both settled. A stored deep
