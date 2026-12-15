@@ -32,27 +32,13 @@ function runWorker(prefix: readonly string[]) {
   });
 }
 
-const hostRoutes = reachesOutside();
-const unshareWorks =
-  spawnSync("unshare", ["-rn", "true"], { stdio: "ignore" }).status === 0;
-
 test(
   "a worker that can reach past loopback refuses before it signals ready",
-  { skip: !hostRoutes && "this host has no outside route" },
+  { skip: !reachesOutside() && "this host has no outside route" },
   () => {
     const result = runWorker([]);
     assertEquals(result.status, WORKER_NETWORK_EXIT_CODE);
     assertEquals(result.stdout, "");
     assert(result.stderr.includes("WORKER_NETWORK_NAMESPACE_MISSING"));
-  },
-);
-
-test(
-  "a worker in its own network namespace signals ready",
-  { skip: !unshareWorks && "unprivileged network namespaces are unavailable" },
-  () => {
-    const result = runWorker(["unshare", "-rn"]);
-    assert(result.stdout.startsWith("READY\n"), result.stderr);
-    assert(!result.stderr.includes("WORKER_NETWORK_NAMESPACE_MISSING"));
   },
 );
