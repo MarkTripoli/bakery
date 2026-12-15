@@ -976,7 +976,10 @@ test("a save after the session ended says so, offers Sign in and keeps the brief
   await expect(page).toHaveURL(/\/sign-in\?reason=expired$/);
   state.taskPatchStatus = 200;
   ended = false;
-  await page.goto(`/tasks/${taskId}`);
+  await firstRender(
+    () => page.goto(`/tasks/${taskId}`),
+    (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
+  );
   await expect(brief(page).getByLabel("Brief")).toHaveValue(
     "Keep this unsaved brief.",
   );
@@ -989,28 +992,35 @@ test("a save after the session ended says so, offers Sign in and keeps the brief
 });
 
 for (const width of [1440, 390]) {
-  test(`a long unbroken word wraps inside the brief bubble at ${width}`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    const token = `https://example.test/${"a1b2c3d4".repeat(35)}`;
-    await open(
-      page,
-      world({ task: { ...baseTask, description: `See ${token} first.` } }),
-    );
-    await expect(brief(page)).toContainText(token);
-    const overflowing = await brief(page).evaluate((root) =>
-      [root, ...root.querySelectorAll("*")].filter((element) =>
-        !element.classList.contains("sr-only") &&
-        element.scrollWidth > element.clientWidth + 1
-      ).map((element) => element.outerHTML.slice(0, 120))
-    );
-    expect(overflowing).toEqual([]);
-    const pageOverflow = await page.evaluate(() =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth
-    );
-    expect(pageOverflow).toBeLessThanOrEqual(0);
-    await still(page, `task-brief-long-word-${width}`);
-  });
+  test(
+    `a long unbroken word wraps inside the brief bubble at ${width}`,
+    async ({ page }, testInfo) => {
+      test.skip(
+        testInfo.project.name !== "desktop",
+        "the window width is set by the test",
+      );
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const token = `https://example.test/${"a1b2c3d4".repeat(35)}`;
+      await open(
+        page,
+        world({ task: { ...baseTask, description: `See ${token} first.` } }),
+      );
+      await expect(brief(page)).toContainText(token);
+      const overflowing = await brief(page).evaluate((root) =>
+        [root, ...root.querySelectorAll("*")].filter((element) =>
+          !element.classList.contains("sr-only") &&
+          element.scrollWidth > element.clientWidth + 1
+        ).map((element) => element.outerHTML.slice(0, 120))
+      );
+      expect(overflowing).toEqual([]);
+      const pageOverflow = await page.evaluate(() =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+      );
+      expect(pageOverflow).toBeLessThanOrEqual(0);
+      await still(page, `task-brief-long-word-${width}`);
+    },
+  );
 }
 
 const readNineMinutesAgo = () =>
