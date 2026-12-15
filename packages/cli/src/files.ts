@@ -26,12 +26,12 @@ export type Output = Readonly<{
   ) => Promise<void>;
 }>;
 
-/** A command's failure with a message to print, as opposed to a bug. */
 export const SEARCH_QUERY_MAX_LENGTH = 200;
 
 const PIN_REFUSED =
   "That file cannot be pinned: only a file kept as a record has a pin, not a working-area file.";
 
+/** A command's failure with a message to print, as opposed to a bug. */
 export class CommandError extends Error {
   override readonly name = "CommandError";
 }

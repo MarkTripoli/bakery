@@ -560,6 +560,10 @@ function taskTarget(
   };
 }
 
+function isTasklessConversation(row: TargetRow): boolean {
+  return row.targetKind === "conversation_message" && row.taskId === null;
+}
+
 function roleConversationTarget(
   facts: PageFacts,
   row: TargetRow,
@@ -590,10 +594,7 @@ function resolveFromFacts(facts: PageFacts, row: TargetRow): ResolvedTarget {
   if (taskReachable && (!grantable || facts.readsTasks)) {
     return taskTarget(facts, row, targetKind);
   }
-  if (
-    targetKind === "conversation_message" && row.taskId === null &&
-    facts.readsConversations
-  ) {
+  if (isTasklessConversation(row) && facts.readsConversations) {
     return roleConversationTarget(facts, row);
   }
   if (grantable) {
@@ -613,10 +614,7 @@ function titleFromFacts(
   if (target.status !== "unavailable" && target.viaGrant) {
     return facts.shared.get(row.targetId)?.name ?? null;
   }
-  if (
-    row.targetKind === "conversation_message" && row.taskId === null &&
-    target.status !== "unavailable"
-  ) {
+  if (isTasklessConversation(row) && target.status !== "unavailable") {
     return facts.shared.get(row.targetId)?.name ?? null;
   }
   if (row.targetKind === "document_version") {
