@@ -12,6 +12,7 @@ import {
   CircleDotIcon,
   CircleDotDashedIcon,
 } from "lucide-react";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 export type TaskListState =
@@ -148,17 +149,19 @@ function TaskListSection(
     <section aria-labelledby={headingId} className="mt-2 flex flex-col gap-2">
       <h2
         id={headingId}
-        className="px-1 text-sm font-medium text-muted-foreground"
+        className="px-1 text-sm font-medium text-foreground"
       >
         {group.title} <span className="ms-1">{group.count}</span>
       </h2>
-      <ul className="m-0 list-none divide-y overflow-hidden rounded-xl border bg-card p-0">
-        {group.items.map((item) => (
-          <li key={item.id}>
-            <TaskListRow item={item} onOpen={onOpen} />
-          </li>
-        ))}
-      </ul>
+      <Card className="gap-0 py-0">
+        <ul className="m-0 list-none divide-y p-0">
+          {group.items.map((item) => (
+            <li key={item.id}>
+              <TaskListRow item={item} onOpen={onOpen} />
+            </li>
+          ))}
+        </ul>
+      </Card>
     </section>
   );
 }

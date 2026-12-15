@@ -682,7 +682,7 @@ export function TaskListScreen(
                 <ToggleGroupItem
                   key={option.value}
                   value={option.value}
-                  className="flex-1 sm:flex-none"
+                  className="flex-1 pointer-coarse:h-11 sm:flex-none"
                 >
                   {option.label}
                 </ToggleGroupItem>
@@ -724,7 +724,7 @@ function TaskSearch(
         placeholder={label}
         value={value}
         onChange={(event) => onSearch(event.target.value)}
-        className="pe-9 [&::-webkit-search-cancel-button]:hidden"
+        className="pe-9 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
       />
       {value === "" ? null : (
         <Button
@@ -803,15 +803,17 @@ function TaskListPage(
     : null;
   const nothing = list.firstUse
     ? (
-      <NothingHereState
-        scene="empty-tasks"
-        title={t("tasks.queue.empty.none.title")}
-        description={t("tasks.queue.empty.none.body")}
-        action={{
-          label: t("tasks.queue.newTask"),
-          onClick: () => void navigate({ to: "/tasks/new" }),
-        }}
-      />
+      <div
+        data-slot="tasks-empty"
+        className="flex flex-col items-center gap-4 pb-6"
+      >
+        <NothingHereState
+          scene="empty-tasks"
+          title={t("tasks.queue.empty.none.title")}
+          description={t("tasks.queue.empty.none.body")}
+        />
+        {newTask}
+      </div>
     )
     : noneText === null
     ? skeleton
