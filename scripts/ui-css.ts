@@ -30,6 +30,7 @@ const localVariables = new Set([
 const structuralLines = [
   /^block-size: 1px$/,
   /^inline-size: 1px$/,
+  /^margin: -1px$/,
   /^min-block-size: 100dvh$/,
   /^max-block-size: 28rem$/,
   /^max-block-size: calc\(100dvb - var\(--space-8\)\)$/,
