@@ -650,6 +650,7 @@ test.describe("settings routes and navigation", () => {
       "Plugins",
       "Default agents",
       "Repository rules",
+      "Account switching",
       "Connections",
       "Activity log",
       "Organization settings",
@@ -683,8 +684,8 @@ test.describe("settings routes and navigation", () => {
     )
       .toHaveCount(0);
     const links = sheet.getByRole("link");
-    await expect(links).toHaveCount(18);
-    for (let index = 0; index < 18; index += 1) {
+    await expect(links).toHaveCount(19);
+    for (let index = 0; index < 19; index += 1) {
       const clipped = await links.nth(index).evaluate((node) =>
         node.scrollWidth > node.clientWidth + 1
       );

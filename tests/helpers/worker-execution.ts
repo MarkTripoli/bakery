@@ -894,6 +894,26 @@ export async function registeredWorker(
   return { enrollment, registration, credential };
 }
 
+export async function heartbeatWorker(
+  fixture: WorkerFixture,
+  worker: { registration: WorkerRegistration; credential: string },
+): Promise<void> {
+  const response = await workerRequest(
+    fixture,
+    worker.credential,
+    "/v1/worker/heartbeat",
+    {
+      workerHostId: worker.registration.workerHostId,
+      observedAt: new Date().toISOString(),
+      load: 0,
+      ackCommandIds: [],
+      rejectedCommandIds: [],
+    },
+    { idempotencyKey: crypto.randomUUID() },
+  );
+  assertEquals(response.status, 200, await response.clone().text());
+}
+
 /** Raw fixture for deliberate invalid, legacy, and non-model jobs. */
 export async function seedEligibleJob(
   database: PgDatabase,
