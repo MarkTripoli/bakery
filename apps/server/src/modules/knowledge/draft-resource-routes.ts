@@ -665,6 +665,7 @@ export function createDraftResourceRoutes(
             transaction,
             organizationId,
             draftId(context),
+            options.blobStore,
           );
           if (!("kind" in prepared)) {
             return withCapabilities(context, prepared);

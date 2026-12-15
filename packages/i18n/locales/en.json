@@ -5440,7 +5440,7 @@
   "artifact.handoff.revoked": "Preview closed.",
   "artifact.handoff.failed": "The preview could not be prepared. Try again.",
   "artifact.handoff.closeFailed": "The preview could not be closed. Try again.",
-  "artifact.handoff.notConfigured": "Previews are not set up for this deployment. Download the file to inspect it.",
+  "artifact.handoff.notConfigured": "Live preview is off on this server. Download the file to open it.",
   "artifact.handoff.revisionLink": "Link to version {revision}",
   "repository.rules.summary.repositoryOnly": "· {count} only in this repository",
   "repository.rules.summary.noOrganizationRules": "The organization has not published any rules.",

@@ -54,6 +54,18 @@ test("keeps steps, levels and quotes and runs nothing in a preview", async ({ pa
   await expect(preview.locator("dd").first()).toHaveText("review-a-change");
   await expect(preview.locator("ol > li")).toHaveCount(2);
   await expect(preview.locator("ol > li > ul > li")).toHaveCount(2);
+  await expect(preview.locator("ol").first()).toHaveCSS(
+    "list-style-type",
+    "decimal",
+  );
+  await expect(preview.locator("ol ul").first()).toHaveCSS(
+    "list-style-type",
+    "disc",
+  );
+  const heading = preview.getByRole("heading", { name: "Review a change" });
+  await expect(heading).toHaveCSS("font-size", "15px");
+  await expect(heading).toHaveCSS("font-weight", "600");
+  await expect(preview.locator("blockquote")).toHaveCSS("font-size", "13px");
   await expect(preview.locator("blockquote")).toContainText(
     "Say what is wrong and show the evidence.",
   );

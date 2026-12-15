@@ -175,11 +175,6 @@ export function ArtifactPreviewHandoffView(props: PreviewHandoffViewProps) {
   );
 }
 
-/**
- * Action next to Download for previewable media. It renders nothing until the
- * deployment reports a configured preview origin; when none is configured the
- * action stays hidden behind one short note.
- */
 export function ArtifactPreviewHandoff(
   { version }: { readonly version: ArtifactVersionResponse },
 ) {
@@ -228,8 +223,11 @@ export function ArtifactPreviewHandoff(
     return () => globalThis.clearInterval(timer);
   }, [readyGrant]);
 
-  if (!previewable || availability.data === undefined) return null;
-  if (!availability.data.available || notConfigured) {
+  if (
+    !previewable || availability.data === undefined ||
+    !availability.data.available
+  ) return null;
+  if (notConfigured) {
     return (
       <UI.Text variant="caption" data-testid="artifact-preview-unavailable">
         {translate("artifact.handoff.notConfigured")}
