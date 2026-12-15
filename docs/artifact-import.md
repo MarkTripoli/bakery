@@ -95,7 +95,7 @@ fetching from its configured remote. Each server process runs at most four
 proofs concurrently; excess import requests receive retryable
 `503 DEPENDENCY_UNAVAILABLE`.
 
-The default `infra/compose.yaml` server starts Deno directly and does not grant
+The default `infra/compose.yaml` server starts Node.js directly and does not grant
 Git subprocess execution; its base image is not a verified import runtime.
 Enable trusted imports only on a server with executable `/usr/bin/git` that
 starts through `apps/server/scripts/run-main.sh`, then verify an authenticated

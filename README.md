@@ -12,8 +12,7 @@ every result against your rules, and review it all in one place.
 
 [![License: AGPL-3.0 or commercial](https://img.shields.io/badge/license-AGPL--3.0_or_commercial-f4a340?style=flat-square)](#license)
 [![Status: pre-1.0](https://img.shields.io/badge/status-pre--1.0-c4552d?style=flat-square)](#status)
-[![Deno 2.9](https://img.shields.io/badge/deno-2.9-000000?style=flat-square&logo=deno)](https://deno.com)
-[![Node 22](https://img.shields.io/badge/node-22-5fa04e?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Node 24](https://img.shields.io/badge/node-24-5fa04e?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![PostgreSQL](https://img.shields.io/badge/postgres-4169e1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-5b3a29?style=flat-square)](CONTRIBUTING.md)
 [![M8ven Verified](https://m8ven.ai/badge/mcp/marktripoli-bakery-13z16k?variant=verified)](https://m8ven.ai/mcp/marktripoli-bakery-13z16k?s=readme)
@@ -113,7 +112,7 @@ roles and audit export.
 flowchart TB
   web["Web client<br/>React + Vite"] --> api
   mcp["MCP / API clients"] --> api
-  api["apps/server<br/>Deno + Hono + Better Auth"] --> pg[("PostgreSQL<br/>state + outbox")]
+  api["apps/server<br/>Node.js + Hono + Better Auth"] --> pg[("PostgreSQL<br/>state + outbox")]
   api --> inngest["Inngest<br/>durable workflows"]
   api --> dispatch["Outbox dispatcher"]
   worker["apps/worker<br/>runs agent harnesses"] -- "claim · heartbeat · results" --> api
@@ -132,8 +131,8 @@ flowchart TB
 
 ## Quickstart
 
-You need Docker with Compose and the toolchain pinned in `.tool-versions` (Deno,
-Node.js, pnpm).
+You need Docker with Compose and the toolchain pinned in `.tool-versions`
+(Node.js, pnpm).
 
 ```sh
 pnpm install --frozen-lockfile

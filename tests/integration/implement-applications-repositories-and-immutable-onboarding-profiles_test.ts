@@ -4131,7 +4131,6 @@ test("Projects inspection publishes exact immutable eligible and blocked evidenc
               reason: check.reason,
             })),
             [
-              { id: "tool.deno", status: "missing", reason: "tool_missing" },
               { id: "tool.node", status: "missing", reason: "tool_missing" },
             ],
           );
@@ -4985,8 +4984,8 @@ test("Observed task/run/job pins survive reinspection and incapable authenticate
           );
           assertEquals(payload.readiness, "eligible");
           assertEquals(
-            payload.host.tools.find((tool) => tool.tool === "deno")?.status,
-            "missing",
+            payload.host.tools.map((tool) => tool.tool).sort(),
+            ["git", "node"],
           );
           return { ...observation, payload };
         };

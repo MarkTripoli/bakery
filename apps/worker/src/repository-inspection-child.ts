@@ -24,8 +24,7 @@ async function command(tool, args) {
   const started = performance.now();
   const missing = () => ({ status: 'missing', reason: 'tool_missing', exitCode: null, outputDigest: null, durationMs: Math.min(limits.commandMs, Math.floor(performance.now()-started)), text: '' });
   if (!executables[tool]) return missing();
-  const env = tool === 'deno' ? { DENO_DIR: require('node:path').join(require('node:os').tmpdir(), 'deno-cache') } : {};
-  const child = spawn(executables[tool], args, { cwd: sourceDirectory, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(executables[tool], args, { cwd: sourceDirectory, env: {}, stdio: ['ignore', 'pipe', 'pipe'] });
   const exited = new Promise(resolve => { child.once('error', () => resolve({ failedToStart: true })); child.once('close', (code, signal) => resolve({ code, signal })); });
   let breach = null;
   let total = 0;
@@ -71,7 +70,6 @@ for (const check of input.profile.config.checkPolicy.checks) {
   else if (!check.tool || !evidence[check.tool]?.available) result = { status: 'missing', reason: 'tool_missing', exitCode: null, outputDigest: null, durationMs: evidence[check.tool]?.durationMs ?? 0 };
   else if (check.template === 'tool.version.v1') result = evidence[check.tool];
   else if (check.template === 'node.syntax.v1' && check.tool === 'node' && check.paths.length === 1) result = await command('node', ['--check', check.paths[0]]);
-  else if (check.template === 'deno.check.v1' && check.tool === 'deno' && check.paths.length > 0) result = await command('deno', ['check', '--no-remote', '--no-npm', '--no-config', '--no-lock', ...check.paths]);
   else result = { status: 'unsupported', reason: 'unsupported_command', exitCode: null, outputDigest: null, durationMs: 0 };
   checks.push({ id: check.id, template: check.template, required: check.required, status: result.status, reason: result.reason, exitCode: result.exitCode, outputDigest: result.outputDigest, durationMs: Math.min(60000, result.durationMs) });
 }

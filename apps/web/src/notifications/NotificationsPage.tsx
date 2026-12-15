@@ -23,12 +23,22 @@ import { NotificationsList } from "./NotificationsList.tsx";
 import { useMarkAllRead } from "./useMarkAllRead.ts";
 import { isNotificationView, type NotificationView } from "./presentation.ts";
 import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
+import { LoaderCircleIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  InboxEmpty,
+  InboxFrame,
+  InboxHeader,
+  InboxLoading,
+  InboxMore,
+  InboxPage,
+} from "../components/inbox/inbox.tsx";
+import { Notice } from "../pages/task-conversation/Notice.tsx";
 
 export type NotificationsPageProps = {
   readonly view: NotificationView;
   readonly onViewChange: (view: NotificationView) => void;
   readonly onOpenRow?: (row: NotificationResponse) => void;
-  /** The row to outline once, from `/notifications?item=`. */
   readonly item?: string | null;
   readonly missing?: boolean;
   readonly onMissingShown?: () => void;
@@ -37,10 +47,6 @@ export type NotificationsPageProps = {
 const SCROLL_MEMORY_KEY = "bakery.notifications.scroll";
 const PAGE_SIZE = 30;
 
-/**
- * `/notifications`: the whole inbox, with the three views in the URL so Back and
- * a reload return to the tab the person was reading.
- */
 export function NotificationsPage(
   {
     item = null,
@@ -199,22 +205,18 @@ export function NotificationsPage(
     [client, refresh, scope.organizationId, translate],
   );
 
-  const tabs = [
-    { id: "all", content: null },
-    { id: "unread", content: null },
-    { id: "mentions", content: null },
-  ].map((tab) => ({
-    ...tab,
-    label: tab.id === "all"
-      ? translate("notifications.views.all")
-      : tab.id === "unread"
-      ? hasUnread
+  const views = [
+    { id: "all", label: translate("notifications.views.all") },
+    {
+      id: "unread",
+      label: hasUnread
         ? translate("notifications.views.unreadWithCount", {
           count: unreadCount,
         })
-        : translate("notifications.views.unread")
-      : translate("notifications.views.mentions"),
-  }));
+        : translate("notifications.views.unread"),
+    },
+    { id: "mentions", label: translate("notifications.views.mentions") },
+  ];
 
   const empty = rows.length === 0 && !list.isPending && !list.isError;
   const refuses = useAccessRefusal();
@@ -246,147 +248,105 @@ export function NotificationsPage(
 
   const markAllButton = hasUnread
     ? (
-      <UI.Button
+      <Button
         disabled={marking || list.isPending}
         onClick={() => void markAllRead()}
-        variant={phone ? "quiet" : "secondary"}
+        size="sm"
+        variant={phone ? "ghost" : "outline"}
+        className="pointer-coarse:h-11"
       >
         {marking
           ? translate("notifications.markAllRead.running")
           : translate("notifications.markAllRead")}
-      </UI.Button>
+      </Button>
     )
     : null;
 
   const heading = (
-    <UI.NotificationPageHeader>
-      <UI.Heading level="page">{translate("notifications.title")}</UI.Heading>
-      {phone ? markAllButton : null}
-    </UI.NotificationPageHeader>
+    <InboxHeader
+      action={phone ? markAllButton : null}
+      title={translate("notifications.title")}
+    />
   );
 
   if (refused) {
     return (
-      <UI.Stack gap="spacious">
+      <InboxPage>
         {heading}
         <NoAccess page={translate("notifications.title")} />
-      </UI.Stack>
+      </InboxPage>
     );
   }
 
-  const retry = (
-    <UI.Button onClick={() => void refresh()} variant="quiet">
+  const tryAgain = (onClick: () => void) => (
+    <Button
+      onClick={onClick}
+      size="xs"
+      variant="outline"
+      className="pointer-coarse:h-11"
+    >
       {translate("notifications.tryAgain")}
-    </UI.Button>
+    </Button>
   );
+  const retry = tryAgain(() => void refresh());
 
-  const lead = (
-    <>
-      <UI.Tabs
-        aria-label={translate("notifications.title")}
-        onSelect={(id) => {
-          if (isNotificationView(id)) onViewChange(id);
-        }}
-        selectedId={view}
-        tabs={tabs}
-      />
-      {phone ? null : markAllButton}
-    </>
-  );
-
-  const bulkButton = (
+  const bulkAction = (
+    key: "read" | "unread",
     label: string,
     allowed: boolean,
-    read: boolean,
     reason: string,
-  ) => {
-    const button = (
-      <UI.Button
-        disabled={marking || offline || !allowed}
-        onClick={() => void markSelected(read)}
-        data-mark={read ? "read" : "unread"}
-        variant="secondary"
-      >
-        {label}
-      </UI.Button>
-    );
-    const why = offline
+  ) => ({
+    key,
+    label,
+    disabled: marking || offline || !allowed,
+    reason: offline
       ? translate("notifications.bulk.offline")
       : allowed
       ? null
-      : reason;
-    return why === null
-      ? button
-      : <UI.Tooltip content={why}>{button}</UI.Tooltip>;
-  };
+      : reason,
+    onAct: () => void markSelected(key === "read"),
+  });
 
-  const selection = selected.size === 0 ? undefined : (
-    <>
-      <UI.Text>
-        {translate("notifications.bulk.selected", { count: selected.size })}
-      </UI.Text>
-      {bulkButton(
+  const selection = selected.size === 0 ? undefined : {
+    label: translate("notifications.bulk.label"),
+    count: translate("notifications.bulk.selected", { count: selected.size }),
+    actions: [
+      bulkAction(
+        "read",
         translate("notifications.row.markRead"),
         canMarkRead,
-        true,
         translate("notifications.bulk.noneUnread"),
-      )}
-      {bulkButton(
+      ),
+      bulkAction(
+        "unread",
         translate("notifications.row.markUnread"),
         canMarkUnread,
-        false,
         translate("notifications.bulk.noneRead"),
-      )}
-      <UI.Tooltip content={translate("notifications.bulk.clear")}>
-        <UI.IconButton
-          label={translate("notifications.bulk.clear")}
-          onClick={clearSelection}
-        >
-          <UI.IconGlyph name="close" size="small" />
-        </UI.IconButton>
-      </UI.Tooltip>
-    </>
-  );
-
-  const selectAll = (disabled: boolean) => (
-    <UI.Checkbox
-      checked={everySelected}
-      disabled={disabled}
-      mixed={selectedRows.length > 0 && !everySelected}
-      onChange={() =>
-        setSelected(everySelected ? new Set() : new Set(loadedIds))}
-    >
-      <UI.VisuallyHidden>
-        {translate("notifications.bulk.selectAll")}
-      </UI.VisuallyHidden>
-    </UI.Checkbox>
-  );
+      ),
+    ],
+    clearLabel: translate("notifications.bulk.clear"),
+    onClear: clearSelection,
+  };
 
   const body = list.isPending
     ? (
       <LoadingArea page>
-        <UI.Stack gap="compact">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <UI.Inline key={index}>
-              <UI.Skeleton shape="control" />
-              <UI.Skeleton shape="text" />
-            </UI.Inline>
-          ))}
-        </UI.Stack>
+        <InboxLoading />
       </LoadingArea>
     )
     : list.isError && rows.length === 0
     ? (
-      <UI.InlineNotice tone="error" action={retry}>
-        {translate("notifications.failed")}
-      </UI.InlineNotice>
+      <InboxMore>
+        <Notice tone="error" action={retry}>
+          {translate("notifications.failed")}
+        </Notice>
+      </InboxMore>
     )
     : empty
     ? (
-      <UI.EmptyState
+      <InboxEmpty
         title={emptyKey().title}
         description={emptyKey().sentence}
-        variant="filtered"
       />
     )
     : (
@@ -412,13 +372,25 @@ export function NotificationsPage(
         />
         {list.hasNextPage
           ? (
-            <UI.Button
-              loading={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-              variant="secondary"
-            >
-              {translate("notifications.showMore")}
-            </UI.Button>
+            <InboxMore>
+              <Button
+                disabled={list.isFetchingNextPage}
+                onClick={() => void list.fetchNextPage()}
+                size="sm"
+                variant="outline"
+                className="pointer-coarse:h-11"
+              >
+                {list.isFetchingNextPage
+                  ? (
+                    <LoaderCircleIcon
+                      aria-hidden="true"
+                      className="animate-spin"
+                    />
+                  )
+                  : null}
+                {translate("notifications.showMore")}
+              </Button>
+            </InboxMore>
           )
           : null}
       </>
@@ -427,7 +399,7 @@ export function NotificationsPage(
   const selectable = list.isPending || rows.length > 0;
 
   return (
-    <UI.Stack gap="spacious">
+    <InboxPage>
       {heading}
       <MarkAllReadToast />
       {markAllToast !== null || toast === null
@@ -438,50 +410,48 @@ export function NotificationsPage(
           </UI.Toast>
         )}
       {missingNotice
-        ? (
-          <UI.InlineNotice tone="information">
-            {translate("notifications.missing")}
-          </UI.InlineNotice>
-        )
+        ? <Notice>{translate("notifications.missing")}</Notice>
         : null}
       {offline && !(disconnected && list.isPending)
-        ? (
-          <UI.InlineNotice tone="information">
-            {translate("notifications.offline")}
-          </UI.InlineNotice>
-        )
+        ? <Notice>{translate("notifications.offline")}</Notice>
         : null}
       {markAllFailed
         ? (
-          <UI.InlineNotice
-            tone="error"
-            action={
-              <UI.Button onClick={() => void markAllRead()} variant="quiet">
-                {translate("notifications.tryAgain")}
-              </UI.Button>
-            }
-          >
+          <Notice tone="error" action={tryAgain(() => void markAllRead())}>
             {translate("notifications.markAll.failed")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
       {list.isError && rows.length > 0
         ? (
-          <UI.InlineNotice tone="error" action={retry}>
+          <Notice tone="error" action={retry}>
             {translate("notifications.failed")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
-      <UI.Panel padding="flush">
-        <UI.NotificationListFrame
-          lead={lead}
-          select={selectable ? selectAll(list.isPending) : undefined}
-          selection={selection}
-          selectionLabel={translate("notifications.bulk.label")}
-        >
-          {body}
-        </UI.NotificationListFrame>
-      </UI.Panel>
-    </UI.Stack>
+      <InboxFrame
+        action={phone ? null : markAllButton}
+        label={translate("notifications.title")}
+        onView={(id) => {
+          if (isNotificationView(id)) onViewChange(id);
+        }}
+        phone={phone}
+        selectAll={selectable
+          ? {
+            label: translate("notifications.bulk.selectAll"),
+            checked: everySelected,
+            mixed: selectedRows.length > 0 && !everySelected,
+            disabled: list.isPending,
+            onChange: (checked) =>
+              setSelected(checked ? new Set(loadedIds) : new Set()),
+          }
+          : undefined}
+        selection={selection}
+        view={view}
+        views={views}
+      >
+        {body}
+      </InboxFrame>
+    </InboxPage>
   );
 }

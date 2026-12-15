@@ -3758,6 +3758,7 @@ test("the Artifacts tab shows an older version of a file and downloads that vers
   });
   await expect(viewer.getByRole("button", { name: "Show latest" }))
     .toBeVisible();
+  await still(page, "task-artifacts-tool-older-version");
   await expect(viewer.getByRole("heading", { name: "Checks" })).toHaveCount(0);
   await expect(viewer).toContainText(
     "Ship the webhook change behind the checkout flag.",

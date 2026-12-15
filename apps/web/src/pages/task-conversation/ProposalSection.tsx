@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import type {
   WorkflowDefinitionProposalResponse,
   WorkflowValidationInput,
@@ -14,6 +15,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import { withoutUnboundAgent } from "../library/editor-validation.ts";
+import { Notice } from "./Notice.tsx";
 import { ProposalCard } from "./ProposalCard.tsx";
 import { proposalChanges, proposalSteps } from "./proposal-state.ts";
 import { useProposalDecisions } from "./useProposalDecisions.ts";
@@ -24,6 +26,8 @@ type ProposalsValue = Readonly<{
   canDecide: boolean;
   offline: boolean;
 }>;
+
+const SECTION = "flex min-w-0 flex-col gap-3 px-6 py-5";
 
 const ProposalsContext = createContext<ProposalsValue | null>(null);
 
@@ -116,9 +120,9 @@ export function MessageProposals(
   return (
     <>
       {items.map((proposal) => (
-        <UI.PaneSection key={proposal.id}>
+        <div key={proposal.id} data-slot="proposal-section" className={SECTION}>
           <ProposalItem proposal={proposal} />
-        </UI.PaneSection>
+        </div>
       ))}
     </>
   );
@@ -133,33 +137,41 @@ export function UnplacedProposals(
   const { translate: t } = useI18n();
   const { query } = useProposals();
   if (query.isPending) {
-    return offlineLineShown
-      ? null
-      : (
-        <UI.PaneSection data-ui-region="proposals-loading">
-          <LoadingArea>
-            <UI.Skeleton shape="row" />
-          </LoadingArea>
-        </UI.PaneSection>
-      );
+    return offlineLineShown ? null : (
+      <div
+        data-slot="proposal-section"
+        data-ui-region="proposals-loading"
+        className={SECTION}
+      >
+        <LoadingArea>
+          <Skeleton className="h-9 w-full" />
+        </LoadingArea>
+      </div>
+    );
   }
   if (query.data === undefined) {
     return (
-      <UI.PaneSection data-ui-region="proposals-error">
-        <UI.InlineNotice
+      <div
+        data-slot="proposal-section"
+        data-ui-region="proposals-error"
+        className={SECTION}
+      >
+        <Notice
           tone="warning"
           action={
-            <UI.Button
+            <Button
+              size="sm"
               variant="outline"
+              className="pointer-coarse:h-11"
               onClick={() => void query.refetch()}
             >
               {t("tasks.conversation.proposal.retry")}
-            </UI.Button>
+            </Button>
           }
         >
           {t("tasks.conversation.proposal.loadFailed")}
-        </UI.InlineNotice>
-      </UI.PaneSection>
+        </Notice>
+      </div>
     );
   }
   return (
@@ -167,9 +179,9 @@ export function UnplacedProposals(
       {query.data.items.filter((proposal) =>
         !placedMessageIds.has(proposal.messageId)
       ).map((proposal) => (
-        <UI.PaneSection key={proposal.id}>
+        <div key={proposal.id} data-slot="proposal-section" className={SECTION}>
           <ProposalItem proposal={proposal} />
-        </UI.PaneSection>
+        </div>
       ))}
     </>
   );

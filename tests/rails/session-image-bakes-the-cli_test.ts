@@ -119,13 +119,11 @@ test("a native action's sandbox has no session, so bakery refuses there", () => 
         `an action's sandbox carries ${name}, so bakery would think it has a session`,
       );
     }
-    // The map is closed: PATH and the Deno cache, plus skill roots when a step
-    // pinned some. A new key here is a visible decision, not an addition.
     assertEquals(
       Object.keys(environment).sort(),
       skillRoots === undefined
-        ? ["DENO_DIR", "PATH"]
-        : ["BAKERY_WORKER_SKILL_ROOTS", "DENO_DIR", "PATH"],
+        ? ["PATH"]
+        : ["BAKERY_WORKER_SKILL_ROOTS", "PATH"],
     );
   }
 });

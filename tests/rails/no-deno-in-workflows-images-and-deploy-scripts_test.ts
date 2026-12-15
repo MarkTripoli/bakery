@@ -7,13 +7,9 @@ import { assertEquals } from "../helpers/assert.ts";
 type Step = { uses?: string; run?: string };
 type Workflow = { jobs: Record<string, { steps?: Step[] }> };
 
-const REPOSITORY_CHECK_TOOL_DENO = {
-  dockerfiles: ["apps/worker/Dockerfile"],
-  deployScripts: [
-    "apps/worker/scripts/run-worker.sh",
-    "scripts/deploy/bootstrap-host.sh",
-  ],
-};
+const FORWARDS_THE_OPERATORS_DENO_CACHE_TO_CODING_AGENTS = [
+  "apps/worker/scripts/run-worker.sh",
+];
 
 const DENO_WORD = /\bdeno\b/i;
 const DENO_ANYWHERE = /deno/i;
@@ -58,23 +54,23 @@ test("no workflow installs deno", () => {
   assertEquals(installingDeno, []);
 });
 
-test("only the listed Dockerfiles install or call deno", () => {
+test("no Dockerfile installs or calls deno", () => {
   const dockerfiles = trackedFiles().filter((path) =>
     /(^|\/)([^/]*\.)?Dockerfile$/.test(path)
   );
   assertEquals(
     mentioning(dockerfiles, DENO_ANYWHERE),
-    REPOSITORY_CHECK_TOOL_DENO.dockerfiles,
+    [],
   );
 });
 
-test("only the listed deploy and launch scripts install or call deno", () => {
+test("no deploy or launch script installs or calls deno", () => {
   const scripts = trackedFiles().filter((path) =>
     /^(scripts\/deploy|infra|apps\/[^/]+\/scripts|\.devcontainer)\/.*\.(sh|mjs)$/
       .test(path) || /^\.devcontainer\/[^/]+$/.test(path)
   );
   assertEquals(
     mentioning(scripts, DENO_ANYWHERE),
-    REPOSITORY_CHECK_TOOL_DENO.deployScripts,
+    FORWARDS_THE_OPERATORS_DENO_CACHE_TO_CODING_AGENTS,
   );
 });

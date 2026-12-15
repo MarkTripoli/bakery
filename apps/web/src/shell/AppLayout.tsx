@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { AppToaster } from "@/components/app-toast";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   organizationQueryOptions,
@@ -841,6 +842,7 @@ function ShellFrame() {
           />
         )
         : null}
+      <AppToaster />
     </UI.AppShell>
   );
 }

@@ -10,7 +10,6 @@ import { availableParallelism, constants as osConstants } from "node:os";
 import { dirname } from "node:path";
 import process from "node:process";
 import { allowRunFor, describeAllowRun } from "./ci/lane-allow-run.ts";
-import { resolveOnPath } from "./node-test/spawn-allow.mjs";
 import {
   ISOLATED_HOME_LANES,
   isolatedLaneEnvironment,
@@ -83,16 +82,12 @@ function installedTypescriptCompiler(): string {
   const platform = `typescript-${process.platform}-${process.arch}`;
   return `${dirname(installed)}/@typescript/${platform}/lib/tsc`;
 }
-function denoBinary(): string {
-  return resolveOnPath("deno", process.env.PATH ?? "") ?? "deno";
-}
 function serverLauncher(name: string): string {
   return new URL(`../infra/server-exec/${name}`, import.meta.url).pathname;
 }
 const providerRealCli =
   (process.env.BAKERY_PROVIDER_REAL_CLI ?? "").trim().length > 0;
 const laneAllowRun = describeAllowRun(allowRunFor(lane, {
-  denoBinary: denoBinary(),
   serverLauncher,
   workerLaunchers: [
     new URL("../apps/worker/scripts/run-worker.sh", import.meta.url).pathname,

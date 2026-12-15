@@ -20,7 +20,7 @@ Bakery is a platform: durable infrastructure, primitives and building blocks fro
 
 ## Operating Context
 
-Deno, TypeScript, Mastra, Inngest, Postgres; responsive React/shadcn UI; Turborepo. Pi/OpenRouter, Claude Code, and subscription-authenticated Codex execute on self-hosted Linux workers and a spare MacBook for iOS. The complete factory also runs on one local machine.
+Node.js, TypeScript, Mastra, Inngest, Postgres; responsive React/shadcn UI; Turborepo. Pi/OpenRouter, Claude Code, and subscription-authenticated Codex execute on self-hosted Linux workers and a spare MacBook for iOS. The complete factory also runs on one local machine.
 
 ## Capabilities and Constraints
 

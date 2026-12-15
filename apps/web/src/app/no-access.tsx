@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { NoAccessLine, NoAccessState } from "@/components/states";
 import { useBakeryApi } from "../api/context.tsx";
 import { organizationsListQueryOptions } from "../api/query.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -26,21 +26,19 @@ export function useAccessRefusal(): (error: unknown) => boolean {
 export function OutputsNoAccess() {
   const { translate } = useI18n();
   return (
-    <UI.Text data-testid="outputs-no-access" variant="muted">
+    <NoAccessLine data-testid="outputs-no-access">
       {translate("tasks.outputs.noAccess")}
-    </UI.Text>
+    </NoAccessLine>
   );
 }
 
 export function NoAccess({ page }: { readonly page: string }) {
   const { translate } = useI18n();
   return (
-    <UI.EmptyState
+    <NoAccessState
       data-testid="no-access"
-      scene="forbidden"
       title={translate("shell.states.noAccessTitle", { page })}
       description={translate("shell.states.noAccessDescription")}
-      variant="firstUse"
     />
   );
 }

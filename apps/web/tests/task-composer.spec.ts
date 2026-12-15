@@ -941,7 +941,7 @@ test("the agent and the machine chosen on the form are sent with the run", async
     .toBeDisabled();
   const machine = page.getByRole("combobox", { name: "Machine" });
   await expect(machine).toBeVisible();
-  await expect(page.locator(".ui-task-composer__summary")).toHaveText(
+  await expect(page.locator("[data-slot='more-summary']")).toHaveText(
     "Plan first, workflow",
   );
   await expect(machine).toHaveValue("");
@@ -1464,7 +1464,7 @@ test("keyboard order follows the form", async ({ page }) => {
     "select",
     "button",
     "summary",
-    "input",
+    "button",
     "select",
     "input",
   ]);

@@ -1,5 +1,9 @@
 import type { NotificationResponse } from "../api/client.ts";
-import * as UI from "@bakery/ui";
+import {
+  InboxGroup,
+  InboxGroups,
+  InboxRow,
+} from "../components/inbox/inbox.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   DAY_GROUP_LABEL,
@@ -84,7 +88,7 @@ export function NotificationsList(
       })
       : destinationTitle;
     return (
-      <UI.NotificationRow
+      <InboxRow
         key={row.id}
         id={row.id}
         unread={!row.read}
@@ -136,15 +140,12 @@ export function NotificationsList(
   };
 
   return (
-    <UI.NotificationGroups>
+    <InboxGroups>
       {groups.map(([group, groupRows]) => (
-        <UI.NotificationGroup
-          key={group}
-          heading={translate(DAY_GROUP_LABEL[group])}
-        >
+        <InboxGroup key={group} heading={translate(DAY_GROUP_LABEL[group])}>
           {groupRows.map(renderRow)}
-        </UI.NotificationGroup>
+        </InboxGroup>
       ))}
-    </UI.NotificationGroups>
+    </InboxGroups>
   );
 }

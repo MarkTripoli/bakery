@@ -121,8 +121,8 @@ All domain operations live in `apps/server`. Hono, WebSocket, MCP, webhook and I
 bakery/
 ├── apps/
 │   ├── web/          React + Vite + TanStack Router/Query
-│   ├── server/       Deno + Hono + Better Auth + Mastra + Inngest HTTP
-│   └── worker/       Deno supervisor; native coding harness subprocesses
+│   ├── server/       Node.js + Hono + Better Auth + Mastra + Inngest HTTP
+│   └── worker/       Node.js supervisor; native coding harness subprocesses
 ├── packages/
 │   ├── contracts/    v1 schemas, faults, events, generated API/MCP types
 │   ├── i18n/         locale resolution, typed message keys, shared catalogs
@@ -136,7 +136,7 @@ bakery/
 └── turbo.json
 ```
 
-Use pnpm/Turborepo for workspace coordination and frontend tooling. Deno remains the server and worker runtime. Node-based build tools and separately installed harness executables do not redefine the server runtime. Use direct Deno-compatible Inngest HTTP handling; do not force the Node-oriented Mastra/Inngest connector into the design.
+Use pnpm/Turborepo for workspace coordination and frontend tooling. Node.js 24 is the server and worker runtime (#139). Separately installed harness executables do not redefine the server runtime. Use direct Inngest HTTP handling; do not force the Mastra/Inngest connector into the design.
 
 The dependency rule is `web -> ui + contracts`, `server -> contracts`, `worker -> contracts`. Shared config is development-only. Within server: `v1/routes -> v1/handlers -> service/guards -> store + provider ports`; cross-module imports use explicit public exports. Ordinary functions implement business operations. Interfaces are limited to real interchangeable boundaries: harnesses, Git provider, deployment target, secrets, storage transactions and skill file storage (R2/filesystem).
 

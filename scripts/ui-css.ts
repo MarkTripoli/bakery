@@ -167,6 +167,7 @@ const tailwindSourceDirectories = [
   "apps/web/src/components/",
   "apps/web/src/pages/task-conversation/",
   "apps/web/src/pages/task-tools/",
+  "apps/web/src/pages/task-targets/",
   "apps/web/src/pages/task-run-dock/",
   "apps/web/src/pages/task-run-steps/",
   "apps/web/src/pages/task-delivery/",

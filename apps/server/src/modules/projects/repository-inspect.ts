@@ -382,14 +382,15 @@ class SkippedEntries {
 const REGISTRY_FILE_LIMIT = 32;
 const REGISTRY_FILE_BYTES = 64 * 1024;
 
+const INSPECTION_TOOLS = ["git", "node"] as const;
+
 const MANIFEST_PATH = /(?:^|\/)(?:package\.json|deno\.json|deno\.jsonc)$/;
 
 function isManifestPath(path: string): boolean {
   return MANIFEST_PATH.test(path);
 }
 
-const CHECK_COMMAND =
-  /^(?:node --check|deno check) ([A-Za-z0-9_.@+\/-]+(?: [A-Za-z0-9_.@+\/-]+)*)$/;
+const CHECK_COMMAND = /^node --check ([A-Za-z0-9_.@+\/-]+)$/;
 
 function manifestCommandPaths(
   manifestPath: string,
@@ -416,7 +417,7 @@ function manifestCommandPaths(
       const match = typeof command === "string"
         ? CHECK_COMMAND.exec(command)
         : null;
-      return match ? match[1].split(" ").map((path) => `${prefix}${path}`) : [];
+      return match ? [`${prefix}${match[1]}`] : [];
     },
   );
 }
@@ -688,46 +689,6 @@ export async function repositoryInspectionSourceMetadata(
   };
 }
 
-function permitsConfigFreeDenoCheck(
-  prefix: string,
-  manifests: ReadonlyMap<string, Record<string, unknown> | null>,
-): boolean {
-  let directory = prefix;
-  let nearest = true;
-  for (;;) {
-    const path = manifests.has(`${directory}deno.json`)
-      ? `${directory}deno.json`
-      : `${directory}deno.jsonc`;
-    if (manifests.has(path)) {
-      const config = manifests.get(path);
-      if (!config) return false;
-      if (nearest) {
-        // --no-config cannot reproduce compiler options, injected types/libs,
-        // or unstable API settings. An empty setting does not alter the check.
-        const options = config.compilerOptions;
-        if (
-          options !== undefined &&
-          (options === null || typeof options !== "object" ||
-            Array.isArray(options) || Object.keys(options).length !== 0)
-        ) return false;
-        if (
-          config.unstable !== undefined &&
-          (!Array.isArray(config.unstable) || config.unstable.length !== 0)
-        ) return false;
-        nearest = false;
-      }
-      // Ancestor workspace discovery may apply root settings to a member even
-      // when a nearer config exists. No workspace graph is admitted here.
-      if (
-        config.workspace !== undefined &&
-        (!Array.isArray(config.workspace) || config.workspace.length !== 0)
-      ) return false;
-    }
-    if (directory === "") return true;
-    directory = directory.replace(/[^/]+\/$/, "");
-  }
-}
-
 export function deriveRepositoryInspectionConfig(
   baseline: RepositoryVersionedProfileConfig,
   envelope: RepositoryInspectionSourceEnvelope,
@@ -741,7 +702,7 @@ export function deriveRepositoryInspectionConfig(
       paths: [],
       required: true,
     },
-    ...(["git", "deno", "node"] as const).map((tool) => ({
+    ...INSPECTION_TOOLS.map((tool) => ({
       id: `tool.${tool}`,
       template: "tool.version.v1" as const,
       tool,
@@ -802,45 +763,19 @@ export function deriveRepositoryInspectionConfig(
     for (let ordinal = 0; ordinal < commands.length; ordinal++) {
       const [, command] = commands[ordinal];
       const match = typeof command === "string"
-        ? /^(node --check|deno check) ([A-Za-z0-9_.@+\/-]+(?: [A-Za-z0-9_.@+\/-]+)*)$/
-          .exec(command)
+        ? CHECK_COMMAND.exec(command)
         : null;
       const prefix = manifest.path.includes("/")
         ? manifest.path.slice(0, manifest.path.lastIndexOf("/") + 1)
         : "";
-      const paths = match
-        ? match[2].split(" ").map((path) => `${prefix}${path}`)
-        : [];
-      const tool = match?.[1] === "node --check"
-        ? "node"
-        : match
-        ? "deno"
-        : null;
-      const valid = tool &&
-        (tool !== "deno" || permitsConfigFreeDenoCheck(prefix, objects)) &&
-        paths.length > 0 && paths.length <= 64 &&
-        (tool !== "node" || paths.length === 1) && paths.every((path) => {
-          const entry = envelope.entries.find((candidate) =>
-            candidate.path === path
-          );
-          if (
-            !entry || !RepositoryInspectionPathSchema.safeParse(path).success
-          ) return false;
-          if (tool === "node") return /\.(?:js|cjs|mjs)$/.test(path);
-          try {
-            const content = decoder.decode(
-              Uint8Array.from(
-                atob(entry.contentBase64),
-                (character) => character.charCodeAt(0),
-              ),
-            );
-            return /\.(?:ts|js)$/.test(path) &&
-              !/\b(?:import|from|require)\b|<reference\b|sourceMappingURL|sourceURL|\\u/
-                .test(content);
-          } catch {
-            return false;
-          }
-        });
+      const paths = match ? [`${prefix}${match[1]}`] : [];
+      const tool = match ? "node" as const : null;
+      const valid = tool !== null &&
+        paths.every((path) =>
+          envelope.entries.some((candidate) => candidate.path === path) &&
+          RepositoryInspectionPathSchema.safeParse(path).success &&
+          /\.(?:js|cjs|mjs)$/.test(path)
+        );
       const skippedTargets = paths.filter((path) => skippedPaths.has(path));
       if (tool && skippedTargets.length > 0) {
         for (const path of skippedTargets) skippedScriptPaths.add(path);
@@ -853,7 +788,7 @@ export function deriveRepositoryInspectionConfig(
       }
       supportedChecks.push({
         id: `manifest.${index}.check.${ordinal}`,
-        template: tool === "node" ? "node.syntax.v1" : "deno.check.v1",
+        template: "node.syntax.v1",
         tool,
         paths,
         required: true,
@@ -910,9 +845,7 @@ export function deriveRepositoryInspectionConfig(
   ];
   for (const check of boundedChecks) {
     if (
-      check.tool !== null &&
-      (check.template === "node.syntax.v1" ||
-        check.template === "deno.check.v1")
+      check.tool !== null && check.template === "node.syntax.v1"
     ) requiredTools.add(check.tool);
   }
   for (const check of boundedChecks) {
@@ -923,7 +856,7 @@ export function deriveRepositoryInspectionConfig(
   const checkPolicy = {
     schemaVersion: 1 as const,
     platform: "linux" as const,
-    tools: (["git", "deno", "node"] as const).map((tool) => ({
+    tools: INSPECTION_TOOLS.map((tool) => ({
       tool,
       required: requiredTools.has(tool),
     })),

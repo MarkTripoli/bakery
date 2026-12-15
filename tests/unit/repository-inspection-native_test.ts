@@ -32,6 +32,7 @@ import {
   inspectionDigest,
   loadRepositoryInspectionSource,
   removeRepositoryInspectionDirectory,
+  repositoryInspectionFault,
 } from "../../apps/worker/src/repository-inspection-source.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import {
@@ -297,6 +298,9 @@ async function sourceFixture(
     transport?: (value: Uint8Array) => void;
     chunk?: (value: RepositoryInspectionSourceChunk) => void;
     chunkBytes?: number;
+    config?: (
+      value: ReturnType<typeof deriveRepositoryInspectionConfig>,
+    ) => void;
   } = {},
 ) {
   const entries = await Promise.all(
@@ -332,6 +336,7 @@ async function sourceFixture(
   mutation.envelope?.(envelope);
   RepositoryInspectionSourceEnvelopeSchema.parse(envelope);
   const config = deriveRepositoryInspectionConfig(baseline, envelope);
+  mutation.config?.(config);
   const input: RepositoryInspectionJobInput = RepositoryInspectionJobInputSchema
     .parse({
       ...scope,
@@ -535,6 +540,46 @@ for (const [name, mutation] of sourceRejections) {
     }
   });
 }
+
+test("a stored profile with a deno.check.v1 check is refused as retired, in words the owner can act on", async () => {
+  const host = await makeTempDir({ prefix: "inspection-retired-deno-" });
+  try {
+    const { options } = await sourceFixture({
+      "package.json": '{"scripts":{"syntax":"node --check check.js"}}',
+      "check.js": "const valid = 1;\n",
+    }, {
+      config: (config) => {
+        config.checkPolicy.tools.push({ tool: "deno", required: true });
+        config.checkPolicy.checks.push({
+          id: "manifest.0.check.9",
+          template: "deno.check.v1",
+          tool: "deno",
+          paths: ["check.js"],
+          required: true,
+        });
+      },
+    });
+    const refusal = await assertRejects(() =>
+      loadRepositoryInspectionSource({
+        ...options,
+        directory: `${host}/inspection`,
+        signal: new AbortController().signal,
+      })
+    );
+    assertEquals(repositoryInspectionFault(refusal), {
+      code: "INSPECTION_TEMPLATE_RETIRED",
+      detail:
+        "This repository's saved checks include a Deno check, which Bakery no longer runs. Inspect the repository again to clear it.",
+    });
+    assert(isNotFound(await assertRejects(() => lstat(`${host}/inspection`))));
+    assertEquals(
+      repositoryInspectionFault(new Error("INSPECTION_FILE_INVALID")).code,
+      "INSPECTION_EXECUTION_FAILED",
+    );
+  } finally {
+    await removeRepositoryInspectionDirectory(host);
+  }
+});
 
 test("materialization path collision removes partial source and neutral package without removing siblings", async () => {
   const host = await makeTempDir({
