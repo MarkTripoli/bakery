@@ -3,10 +3,12 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { assert, assertEquals } from "../helpers/assert.ts";
 
 const run = promisify(execFile);
+const REPO = fileURLToPath(new URL("../..", import.meta.url));
 
 const FAKE_DOCKER = `#!/usr/bin/env bash
 case " $* " in
@@ -28,7 +30,7 @@ async function composeUpEnv(
 ): Promise<Map<string, string>> {
   const bin = await mkdtemp(join(tmpdir(), "compose-up-"));
   const project = `compose-up-test-${process.pid}-${Date.now()}`;
-  const envFile = `.env.${project}`;
+  const envFile = join(REPO, `.env.${project}`);
   try {
     await writeFile(join(bin, "docker"), FAKE_DOCKER);
     await chmod(join(bin, "docker"), 0o755);
@@ -36,8 +38,13 @@ async function composeUpEnv(
       PATH: `${bin}:/usr/bin:/bin`,
       ...extra,
     };
-    await run("bash", ["scripts/dev/compose-up.sh", project, "inngest"], {
+    await run("bash", [
+      join(REPO, "scripts/dev/compose-up.sh"),
+      project,
+      "inngest",
+    ], {
       env: environment,
+      cwd: tmpdir(),
     });
     const lines = (await readFile(envFile, "utf8")).trim().split("\n");
     return new Map(lines.map((line) => {
@@ -51,7 +58,7 @@ async function composeUpEnv(
 }
 
 test("compose-up writes the compose Inngest keys so pnpm dev starts without exporting them", async () => {
-  const compose = await readFile("infra/compose.yaml", "utf8");
+  const compose = await readFile(join(REPO, "infra/compose.yaml"), "utf8");
   const values = await composeUpEnv({});
   assertEquals(values.get("INNGEST_URL"), "http://127.0.0.1:48288");
   assertEquals(
@@ -74,7 +81,7 @@ test("compose-up writes the keys the stack was started with when they are overri
 });
 
 test("the README lists every local worker prerequisite", async () => {
-  const readme = await readFile("README.md", "utf8");
+  const readme = await readFile(join(REPO, "README.md"), "utf8");
   const section = readme.split("### Local worker")[1]?.split(/^## /m)[0] ?? "";
   assert(section.length > 0, "README must have a Local worker section");
   for (
