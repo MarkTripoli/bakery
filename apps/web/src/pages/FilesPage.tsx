@@ -784,17 +784,14 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         ? waiting.length > 0 ? null : (
           <UI.EmptyState
             layout="centered"
+            align="center"
             scene="empty-search"
             title={translate("files.empty.title")}
-            description={translate(
-              segments[0] === "trash"
-                ? "files.empty.trashDescription"
-                : dropFiles === null
-                ? "files.empty.description"
-                : phone
-                ? "files.empty.phoneUploadDescription"
-                : "files.empty.uploadDescription",
-            )}
+            description={segments[0] === "trash"
+              ? translate("files.empty.trashDescription")
+              : dropFiles === null
+              ? translate("files.empty.description")
+              : undefined}
             action={uploadButton("files-upload-empty")}
           />
         )

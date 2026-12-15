@@ -227,9 +227,10 @@ test.describe("at a phone width", () => {
   test("an empty folder offers one Upload and no filters (#446)", async ({ page }) => {
     await uploadServer(page, writable().filter((entry) => entry.parent !== 20));
     await page.goto(FOLDER);
-    await expect(page.getByText("Upload files.", { exact: true }))
-      .toBeVisible();
-    await expect(page.getByText(/drop them/)).toHaveCount(0);
+    await expect(page.getByText("This folder is empty")).toBeVisible();
+    await expect(page.getByText(/Upload files/)).toHaveCount(0);
+    await expect(page.getByText("This folder is empty"))
+      .toHaveCSS("text-align", "center");
     await expect(page.getByRole("button", { name: "Upload", exact: true }))
       .toHaveCount(1);
     await expect(page.getByRole("searchbox")).toHaveCount(0);
@@ -470,7 +471,8 @@ test("an empty file sends no parts and saves (#446)", async ({ page }) => {
 test("an empty folder says how to add files (#446)", async ({ page }) => {
   await uploadServer(page, writable().filter((entry) => entry.parent !== 20));
   await page.goto(FOLDER);
-  await expect(page.getByText("Upload files or drop them here.")).toBeVisible();
+  await expect(page.getByText("This folder is empty")).toBeVisible();
+  await expect(page.getByText(/Upload files/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Upload", exact: true }))
     .toHaveCount(1);
   await expect(page.getByRole("searchbox")).toHaveCount(0);

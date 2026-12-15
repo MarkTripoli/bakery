@@ -9003,8 +9003,6 @@
   "files.retry": "Try again",
   "files.empty.title": "This folder is empty",
   "files.empty.description": "Files saved here will appear in this list.",
-  "files.empty.uploadDescription": "Upload files or drop them here.",
-  "files.empty.phoneUploadDescription": "Upload files.",
   "files.empty.trashDescription": "Files you delete appear here.",
   "files.upload.action": "Upload",
   "files.upload.newVersion": "Upload a new version",
