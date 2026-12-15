@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import * as UI from "@bakery/ui";
+import { ArtifactViewer } from "@/components/artifact-viewer";
+import { Button } from "@/components/ui/button";
 import { useShellViewport } from "../app/responsive.ts";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 
@@ -247,46 +249,52 @@ export function ArtifactPreviewView(props: ArtifactPreviewViewProps) {
             state="expired"
             variant="embedded"
             actions={props.unavailable.action === undefined ? null : (
-              <UI.Button
+              <Button
                 variant="outline"
+                size="sm"
+                className="pointer-coarse:h-11"
                 onClick={props.unavailable.action.onClick}
               >
                 {props.unavailable.action.label}
-              </UI.Button>
+              </Button>
             )}
           />
         )
         : (
-          <UI.Stack>
-            <UI.Heading level="subsection" rank={2}>
+          <div className="flex flex-col items-start gap-3">
+            <h2 className="m-0 text-base font-medium text-foreground">
               {props.unavailable.title}
-            </UI.Heading>
-            <UI.Text variant="muted">{props.unavailable.description}</UI.Text>
-            <UI.Inline>
+            </h2>
+            <p className="m-0 text-sm text-muted-foreground">
+              {props.unavailable.description}
+            </p>
+            <div className="flex flex-wrap gap-2">
               {props.unavailable.action === undefined ? null : (
-                <UI.Button
+                <Button
                   variant="outline"
+                  size="sm"
+                  className="pointer-coarse:h-11"
                   onClick={props.unavailable.action.onClick}
                 >
                   {props.unavailable.action.label}
-                </UI.Button>
+                </Button>
               )}
-              {props.unavailable.secondaryAction === undefined
-                ? null
-                : (
-                  <UI.Button
-                    variant="secondary"
-                    onClick={props.unavailable.secondaryAction.onClick}
-                  >
-                    {props.unavailable.secondaryAction.label}
-                  </UI.Button>
-                )}
-            </UI.Inline>
-          </UI.Stack>
+              {props.unavailable.secondaryAction === undefined ? null : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="pointer-coarse:h-11"
+                  onClick={props.unavailable.secondaryAction.onClick}
+                >
+                  {props.unavailable.secondaryAction.label}
+                </Button>
+              )}
+            </div>
+          </div>
         ),
     };
   return (
-    <UI.ArtifactViewer
+    <ArtifactViewer
       label={props.label}
       content={content}
       footer={props.footer}

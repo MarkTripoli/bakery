@@ -45,7 +45,7 @@ const LITERAL_MARKER = "[ref\u200b:";
 const CARD_GAP = 6;
 const SCREEN_EDGE = 16;
 const PHONE_WIDTH = 640;
-const CHIP_HOST = "inline-block max-w-full align-baseline select-all";
+export const CHIP_HOST = "inline-block max-w-full align-baseline select-all";
 
 const CHIP_ICON: Readonly<Record<string, LucideIcon>> = {
   issue: CircleDotIcon,
@@ -63,10 +63,10 @@ const SURFACE = {
     "box-border max-h-80 min-h-16 w-full cursor-text overflow-y-auto rounded-md border border-input bg-transparent px-2.5 py-2 text-base shadow-xs transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30",
 } as const;
 
-const CHIP_FRAME =
+export const CHIP_FRAME =
   "h-6 max-w-full gap-1.5 rounded-md border border-border bg-muted px-2 font-sans text-xs font-normal whitespace-nowrap text-foreground";
 
-const CHIP_UNREADABLE = "border-amber-500/40 bg-amber-500/10";
+export const CHIP_UNREADABLE = "border-amber-500/40 bg-amber-500/10";
 
 function chipHost(key: string): HTMLElement {
   const host = globalThis.document.createElement("span");
@@ -228,8 +228,17 @@ function placeCard(card: HTMLElement, anchor: DOMRect): void {
   card.style.width = phone ? width + "px" : "";
 }
 
-function ChipContent({ chip }: { chip: PromptChip }) {
-  const Icon = CHIP_ICON[chip.glyph] ?? LinkIcon;
+export function chipIcon(glyph: PromptChip["glyph"]): LucideIcon {
+  return CHIP_ICON[glyph] ?? LinkIcon;
+}
+
+export function isUnreadableChip(chip: PromptChip): boolean {
+  return chip.state === "no_access" || chip.state === "not_found" ||
+    chip.state === "unavailable";
+}
+
+export function ChipContent({ chip }: { chip: PromptChip }) {
+  const Icon = chipIcon(chip.glyph);
   return (
     <>
       {chip.state === "looking"
@@ -258,8 +267,7 @@ function ChipBody(
     onOpen: (host: HTMLElement) => void;
   },
 ) {
-  const unreadable = chip.state === "no_access" ||
-    chip.state === "not_found" || chip.state === "unavailable";
+  const unreadable = isUnreadableChip(chip);
   return chip.detail === undefined
     ? (
       <span
@@ -309,18 +317,14 @@ function ChipCard(
   },
 ) {
   const panel = useRef<HTMLDivElement>(null);
-  const [placed, setPlaced] = useState(false);
   const detail = chip.detail;
   useLayoutEffect(() => {
-    if (panel.current === null) return;
-    placeCard(panel.current, anchor);
-    setPlaced(true);
+    if (panel.current !== null) placeCard(panel.current, anchor);
   }, [anchor, chip]);
-  useEffect(() => {
-    if (!placed) return;
+  useLayoutEffect(() => {
     (panel.current?.querySelector<HTMLElement>("button, a") ?? panel.current)
       ?.focus();
-  }, [placed]);
+  }, []);
   useEffect(() => {
     const outside = (event: MouseEvent) => {
       const target = event.target as Element;
@@ -348,10 +352,7 @@ function ChipCard(
       ref={panel}
       role="dialog"
       tabIndex={-1}
-      className={cn(
-        "fixed top-0 left-0 z-50 box-border flex w-80 max-w-full flex-col gap-3 rounded-lg bg-popover p-4 font-sans text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden",
-        placed ? "visible" : "invisible",
-      )}
+      className="fixed top-0 left-0 z-50 box-border flex w-80 max-w-full flex-col gap-3 rounded-lg bg-popover p-4 font-sans text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden"
     >
       <div className="flex flex-col gap-1">
         <span className="text-xs text-muted-foreground">{detail.kind}</span>

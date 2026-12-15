@@ -1,4 +1,4 @@
-import { anyLoadFailure } from "./helpers/load-failed.ts";
+import { loadFailed } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import {
   chooseFilter,
@@ -579,7 +579,7 @@ for (
           }),
       );
       await page.goto("/tasks/issues");
-      const error = anyLoadFailure(page);
+      const error = loadFailed(page);
       await expect(error).toContainText("Issues could not be loaded.");
       await expectScene(error, "server-error");
       await expect(page.getByTestId("issues-missing-hint")).toHaveCount(0);

@@ -3,6 +3,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
 import * as UI from "@bakery/ui";
+import { LoadFailedState } from "@/components/load-failed";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   applicationRepositoryRolesQueryOptions,
@@ -277,7 +278,7 @@ export function TaskCoordinationPage(
     ? <UI.Text>{t("tasks.coordination.notFound")}</UI.Text>
     : forbidden
     ? (
-      <UI.ErrorState
+      <LoadFailedState
         scene="forbidden"
         title={t("shell.states.forbiddenTitle")}
         description={t("tasks.coordination.forbidden")}

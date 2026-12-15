@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   connectionRepositoriesQueryOptions,
@@ -444,8 +445,7 @@ export function IssuesPage() {
                   : issues.isError && rows.length === 0
                   ? (
                     <UI.Panel>
-                      <UI.ErrorState
-                        layout="centered"
+                      <LoadFailedState
                         scene={loadOffline ? "offline" : "server-error"}
                         title={translate(
                           loadOffline
@@ -458,12 +458,11 @@ export function IssuesPage() {
                             : "issues.error.description",
                         )}
                         action={
-                          <UI.Button
-                            variant="secondary"
+                          <LoadFailedAction
                             onClick={() => void issues.refetch()}
                           >
                             {translate("issues.retry")}
-                          </UI.Button>
+                          </LoadFailedAction>
                         }
                       />
                     </UI.Panel>

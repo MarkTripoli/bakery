@@ -1,4 +1,4 @@
-import * as UI from "@bakery/ui";
+import { ArtifactViewer } from "@/components/artifact-viewer";
 import {
   LoadFailedState,
   LoadingRows,
@@ -76,7 +76,7 @@ function ChangesContent(
   }
   if (patch.files !== null && patch.files.length > 0) {
     return (
-      <UI.ArtifactViewer
+      <ArtifactViewer
         data-ui-region="tool-changes-ready"
         content={{
           kind: "diff",

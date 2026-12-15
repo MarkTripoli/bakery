@@ -9,7 +9,6 @@ import {
   useState,
 } from "react";
 import {
-  PromptEditor,
   ProviderMark,
   type TaskComposerChoice,
   type TaskComposerFile,
@@ -28,6 +27,7 @@ import {
   type TaskComposerView,
   type TaskComposerWorkflow,
 } from "@bakery/ui";
+import { PromptEditor } from "@/components/prompt-editor";
 import {
   ArrowUpIcon,
   BotIcon,

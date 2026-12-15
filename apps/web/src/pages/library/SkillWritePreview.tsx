@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import * as UI from "@bakery/ui";
+import { ArtifactViewer } from "@/components/artifact-viewer";
 import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { skillPreviewParts } from "./skill-preview.ts";
@@ -53,7 +54,7 @@ export function SkillWritePreview(
           </UI.DescriptionList>
         )}
         {parts.body.trim() === "" ? null : (
-          <UI.ArtifactViewer
+          <ArtifactViewer
             content={textContent("markdown", parts.body, labels)}
             label={translate("library.skills.editor.preview")}
             size="full"

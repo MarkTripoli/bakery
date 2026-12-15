@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type { SkillResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -156,7 +157,7 @@ export function SkillsTab(
   if (skills.isError) {
     const offline = asyncKindForError(skills.error) === "offline";
     body = (
-      <UI.ErrorState
+      <LoadFailedState
         scene={offline ? "offline" : "server-error"}
         title={translate(
           offline ? "library.offlineTitle" : "library.skills.error",
@@ -165,12 +166,11 @@ export function SkillsTab(
           offline ? "library.offlineDescription" : "library.error.description",
         )}
         action={
-          <UI.Button
-            variant="secondary"
+          <LoadFailedAction
             onClick={() => void skills.refetch()}
           >
             {translate("library.retry")}
-          </UI.Button>
+          </LoadFailedAction>
         }
       />
     );

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import * as UI from "@bakery/ui";
+import { LoadFailedState } from "@/components/load-failed";
 import { formatDate } from "@bakery/i18n";
 import type {
   ArtifactExtractionResponse,
@@ -215,7 +216,7 @@ export function ArtifactRevisionDetailsView(
         )
         : selectedVersion === null
         ? (
-          <UI.ErrorState
+          <LoadFailedState
             data-testid="artifact-retrieval-missing-version"
             description={translate(
               "artifact.retrieval.missingVersionDescription",

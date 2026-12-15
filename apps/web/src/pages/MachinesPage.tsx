@@ -3,6 +3,7 @@ import type { Translator } from "@bakery/i18n";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type { WorkerResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -52,23 +53,19 @@ function StateError({
   readonly translate: Translator;
 }) {
   return (
-    <UI.ErrorState
-      data-span="column"
+    <LoadFailedState
       scene={kind === "offline" ? "offline" : "server-error"}
       state={busy ? "retrying" : "default"}
       title={translate(`machines.${kind}.title` as never)}
       description={translate(`machines.${kind}.description` as never)}
       action={
-        <UI.Button
-          aria-busy={busy || undefined}
-          variant="secondary"
+        <LoadFailedAction
+          busy={busy}
           onClick={busy ? undefined : onRetry}
-          // The paged-focus rule's retry target: a retried first read that
-          // fails again puts focus back on this button.
           data-paged-retry="machines"
         >
           {translate("machines.retry" as never)}
-        </UI.Button>
+        </LoadFailedAction>
       }
     />
   );
