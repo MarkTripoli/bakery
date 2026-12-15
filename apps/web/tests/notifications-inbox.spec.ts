@@ -241,7 +241,12 @@ for (
       await page.goto("/notifications");
       const panel = page.getByRole("tabpanel");
       await expect(page.locator(inboxRowSelector(0))).toBeVisible();
-      await page.getByRole("tab", { name: "Unread (3)" }).focus();
+      const unreadTab = page.getByRole("tab", { name: "Unread (3)" });
+      await unreadTab.focus();
+      await expect(unreadTab).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator(inboxRowSelector(0))).toBeVisible();
+      await unreadTab.focus();
+      await expect(unreadTab).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(panel).toBeFocused();
       const ring = await panel.evaluate((element) => {
