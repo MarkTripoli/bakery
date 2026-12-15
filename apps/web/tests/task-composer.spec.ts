@@ -610,9 +610,11 @@ test("a setup-required preset names every missing requirement and Start task wai
   await expect(setupNotice(page).getByRole("listitem")).toHaveCount(
     Object.keys(REASON_COPY).length,
   );
-  await expect(setupNotice(page).getByText(
-    "You can still save the task: under More options, choose “Don't start yet”.",
-  )).toBeVisible();
+  await expect(
+    setupNotice(page).getByText(
+      "You can still save the task: under More options, choose “Don't start yet”.",
+    ),
+  ).toBeVisible();
   const list = setupNotice(page).getByRole("listitem");
   await expect(list).toHaveCount(Object.keys(REASON_COPY).length);
   for (const [reason, copy] of Object.entries(REASON_COPY)) {
