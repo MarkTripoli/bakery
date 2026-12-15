@@ -1,3 +1,4 @@
+import { anyLoadFailure, loadFailed } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
@@ -41,14 +42,13 @@ test("a failed Work load is one error block with a content-width secondary butto
       }),
   );
   await page.goto("/tasks");
-  const error = page.locator('[data-ui-component="errorState"]');
+  const error = anyLoadFailure(page);
   await expect(error).toBeVisible();
   await expect(error).toContainText("Tasks could not be loaded");
   await expect(error).toContainText("Check your connection, then try again.");
   const retry = error.getByRole("button", { name: "Try again", exact: true });
   await expect(retry).toBeVisible();
-  // Secondary, and as wide as its label, never a bar across the block.
-  await expect(retry).toHaveClass(/secondary/);
+  await expect(retry).toHaveAttribute("data-variant", "outline");
   const [button, block] = await Promise.all([
     retry.boundingBox(),
     error.boundingBox(),
@@ -85,7 +85,7 @@ test("trying again after a failed Work load reads the list again", async ({ page
   failing = false;
   await retry.click();
   await expect.poll(() => reads).toBeGreaterThan(before);
-  await expect(page.locator('[data-ui-component="errorState"]')).toHaveCount(0);
+  await expect(anyLoadFailure(page)).toHaveCount(0);
 });
 
 async function openRefusedTask(page: Page, status: 404 | 403) {
@@ -100,7 +100,11 @@ async function openRefusedTask(page: Page, status: 404 | 403) {
       }),
   );
   await page.goto(`/tasks/${taskId}`);
-  return page.locator('[data-ui-component="emptyState"]');
+  return page.locator(
+    status === 404
+      ? '[data-slot="empty"][data-state="empty"]'
+      : '[data-slot="empty"][data-state="no-access"]',
+  );
 }
 
 async function expectTaskTrail(page: Page, project: string) {
@@ -198,7 +202,7 @@ test("a Work list the person cannot read says so, with no button and no filters"
       }),
   );
   await page.goto("/tasks");
-  const empty = page.locator('[data-ui-component="emptyState"]');
+  const empty = page.locator('[data-slot="empty"][data-state="no-access"]');
   await expect(empty).toContainText("You don’t have access to Tasks");
   await expect(empty).toContainText(
     "Your role in this organization doesn’t include it.",
@@ -298,7 +302,7 @@ test("a task that fails to load says so, with Try again and Back to Tasks", asyn
       })
       : route.fulfill({ json: listedTask }));
   await page.goto(`/tasks/${taskId}`);
-  const error = page.locator('[data-ui-component="errorState"]');
+  const error = loadFailed(page);
   await expect(error).toContainText("This task could not be loaded");
   await expect(error).toContainText("Check your connection, then try again.");
   await expectScene(error, "server-error");

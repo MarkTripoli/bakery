@@ -310,7 +310,6 @@ export function PluginsPage() {
             <UI.Panel data-testid="plugins-error">
               <LoadFailed
                 error={loadFailure}
-                layout="centered"
                 title={translate("settings.plugins.loadFailed.title")}
                 action={
                   <UI.Button

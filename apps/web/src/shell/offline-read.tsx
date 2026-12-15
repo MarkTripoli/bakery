@@ -1,6 +1,10 @@
 import { onlineManager } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { type ReactNode, useSyncExternalStore } from "react";
+import {
+  LoadFailedState,
+  type LoadFailedStateProps,
+} from "@/components/load-failed";
 import { isNetworkFailure } from "../app/async-state.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
@@ -50,12 +54,18 @@ export function OfflineRead(
 
 export function LoadFailed(
   { error, page = true, ...state }:
-    & Omit<UI.ErrorStateProps, "scene">
+    & Omit<LoadFailedStateProps, "scene" | "size">
     & { readonly error?: unknown; readonly page?: boolean },
 ) {
   const offline = useOffline() || isNetworkFailure(error);
   const scene = offline ? "offline" : "server-error";
-  return <UI.ErrorState scene={page ? scene : undefined} {...state} />;
+  return (
+    <LoadFailedState
+      scene={page ? scene : undefined}
+      size={page ? "page" : "panel"}
+      {...state}
+    />
+  );
 }
 
 export function LoadingArea(

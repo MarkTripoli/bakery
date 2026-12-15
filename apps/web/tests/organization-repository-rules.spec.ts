@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import {
   MOCK_ORGANIZATION_ID,
@@ -280,7 +281,7 @@ test.describe("organization repository rules", () => {
       }),
     ).toBeVisible();
     await expectScene(
-      page.locator('[data-ui-component="errorState"]'),
+      loadFailed(page),
       "server-error",
     );
     await shot(page, "rules-load-error");

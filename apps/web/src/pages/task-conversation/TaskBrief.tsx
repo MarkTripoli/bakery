@@ -1,5 +1,6 @@
 import {
   type FormEvent,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -7,12 +8,9 @@ import {
   useState,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  PromptEditor,
-  type PromptChip,
-  type TaskComposerPrompt,
-} from "@bakery/ui";
+import type { PromptChip } from "@bakery/ui";
 import { LoaderCircleIcon } from "lucide-react";
+import { type BriefCardLabels, BriefEditor } from "@/components/brief-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -140,25 +138,18 @@ export function TaskBrief(props: TaskBriefProps) {
   );
 }
 
-function useBriefPrompt(
+function useBriefChips(
   items: readonly TaskReferenceItem[],
   readAt: number,
-  onChange: (text: string, shown: readonly PromptChip[]) => void,
-): TaskComposerPrompt {
+): Readonly<{ chips: readonly PromptChip[]; card: BriefCardLabels }> {
   const { translate: t, locale } = useI18n();
   return useMemo(() => ({
     chips: briefChips(items, readAt, locale, t),
-    menu: () => null,
-    triggers: [],
-    fixed: true,
     card: {
       gets: t("tasks.conversation.brief.cardGot"),
       open: t("tasks.composer.prompt.cardOpen"),
-      keep: "",
-      remove: "",
     },
-    onChange,
-  }), [items, readAt, locale, t, onChange]);
+  }), [items, readAt, locale, t]);
 }
 
 function BriefReferences(
@@ -170,27 +161,18 @@ function BriefReferences(
 ) {
   const { translate: t } = useI18n();
   const id = useId();
-  const prompt = useBriefPrompt(items, readAt, noChange);
+  const { chips, card } = useBriefChips(items, readAt);
   return (
-    <PromptEditor
+    <BriefEditor
+      card={card}
+      chips={chips}
       id={id}
       label={t("tasks.conversation.brief")}
-      onSubmit={noSubmit}
-      placeholder=""
-      prompt={prompt}
       readOnly
       surface="text"
       value={briefText(description, items, "")}
     />
   );
-}
-
-function noChange(): undefined {
-  return undefined;
-}
-
-function noSubmit(): undefined {
-  return undefined;
 }
 
 function briefHint(
@@ -237,16 +219,15 @@ function TaskBriefForm(
   const [brief, setBrief] = useState(
     tagged ? briefText(task.description, references, "") : task.description,
   );
-  const onBriefChange = useMemo(() =>
-  (
+  const onBriefChange = useCallback((
     text: string,
-    chips: readonly PromptChip[],
+    kept: readonly PromptChip[],
   ) => {
-    setShown(chips);
+    setShown(kept);
     setBrief(text);
   }, []);
-  const prompt = useBriefPrompt(references, readAt, onBriefChange);
-  const stored = tagged ? storedText(brief, shown ?? prompt.chips) : brief;
+  const { chips, card } = useBriefChips(references, readAt);
+  const stored = tagged ? storedText(brief, shown ?? chips) : brief;
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<"changed" | "failed" | null>(null);
@@ -404,15 +385,15 @@ function TaskBriefForm(
         </label>
         {tagged
           ? (
-            <PromptEditor
+            <BriefEditor
+              card={card}
+              chips={chips}
               describedBy={briefHintText === undefined
                 ? undefined
                 : briefHintId}
               id={`${id}-brief`}
               label={t("tasks.conversation.brief.field")}
-              onSubmit={noSubmit}
-              placeholder=""
-              prompt={prompt}
+              onChange={onBriefChange}
               readOnly={locked}
               surface="field"
               value={brief}

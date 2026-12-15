@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
-  ArtifactViewer,
   Combobox,
   RevisionSummary,
   shortReference,
   summarizePatch,
 } from "@bakery/ui";
+import { ArtifactViewer } from "@/components/artifact-viewer";
 import { Button } from "@/components/ui/button";
 import { useBakeryApi } from "../api/context.tsx";
 import {

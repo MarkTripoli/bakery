@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
@@ -526,7 +527,7 @@ for (
     test("a list that cannot be read shows the server-error scene", async ({ page }) => {
       await evaluationsFixture(page, { listStatus: 500 });
       await page.goto(LIST);
-      const error = page.locator('[data-ui-component="errorState"]');
+      const error = loadFailed(page);
       await expect(error.getByRole("button", { name: "Try again" }))
         .toBeVisible();
       await expectScene(error, "server-error");
@@ -540,7 +541,7 @@ for (
         (route) => route.abort("connectionrefused"),
       );
       await page.goto(LIST);
-      const error = page.locator('[data-ui-component="errorState"]');
+      const error = loadFailed(page);
       await expect(error).toContainText("You are offline");
       await expectScene(error, "offline");
     });
@@ -561,7 +562,7 @@ for (
       await expect(failing.getByText("This run could not be loaded."))
         .toBeVisible();
       await expectScene(
-        failing.locator('[data-ui-component="errorState"]'),
+        loadFailed(failing),
         "server-error",
       );
       await expect(failing.getByRole("button", { name: "Try again" }))

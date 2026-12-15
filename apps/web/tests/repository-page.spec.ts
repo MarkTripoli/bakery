@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import {
   CHECK_ID,
@@ -480,7 +481,7 @@ test.describe("who may change it, and what the page cannot know", () => {
     await expect(page.getByText("The repository could not be loaded."))
       .toBeVisible();
     await expectScene(
-      page.locator('[data-ui-component="errorState"]'),
+      loadFailed(page),
       "server-error",
     );
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();

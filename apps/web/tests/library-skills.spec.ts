@@ -1,3 +1,4 @@
+import { anyLoadFailure } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
@@ -211,7 +212,7 @@ for (
       await expect(page.getByRole("button", { name: "Try again" }))
         .toBeVisible();
       await expectScene(
-        page.locator('[data-ui-component="errorState"]'),
+        anyLoadFailure(page),
         "server-error",
       );
       await page.mouse.move(700, 700);

@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import {
   expect as baseExpect,
   type Page,
@@ -408,7 +409,7 @@ test("a read that failed says so and can be tried again", async ({ page }) => {
   await expect(page.getByText("The restore could not be loaded."))
     .toBeVisible();
   await expectScene(
-    page.locator('[data-ui-component="errorState"]'),
+    loadFailed(page),
     "server-error",
   );
   await stillAtBothSizes(page, "restore-load-failed");

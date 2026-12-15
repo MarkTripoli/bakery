@@ -1,3 +1,4 @@
+import { anyLoadFailure, loadFailed } from "./helpers/load-failed.ts";
 import { shot } from "./helpers/real-api.ts";
 import {
   expect,
@@ -768,7 +769,7 @@ test("a failed read shows an error with retry", async ({ page }) => {
   await expect(page.getByText("The split could not be loaded."))
     .toBeVisible();
   await expectScene(
-    page.locator('[data-ui-component="errorState"]'),
+    loadFailed(page),
     "server-error",
   );
   state.plansStatus = 200;
@@ -783,7 +784,7 @@ test("a forbidden read shows no plan data", async ({ page }) => {
   )
     .toBeVisible();
   await expectScene(
-    page.locator('[data-ui-component="errorState"]'),
+    anyLoadFailure(page),
     "forbidden",
   );
   await expect(page.locator("[data-lane-key]")).toHaveCount(0);

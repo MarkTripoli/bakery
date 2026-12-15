@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import {
   ANA,
@@ -116,7 +117,7 @@ for (
       await expect(failing.getByText("Batches could not be loaded."))
         .toBeVisible();
       await expectScene(
-        failing.locator('[data-ui-component="errorState"]'),
+        loadFailed(failing),
         "server-error",
       );
       await expect(failing.getByRole("button", { name: "Try again" }))

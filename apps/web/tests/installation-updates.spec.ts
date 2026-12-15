@@ -1,3 +1,4 @@
+import { loadFailed } from "./helpers/load-failed.ts";
 import {
   expect,
   type Locator,
@@ -866,12 +867,12 @@ for (
       await expect(page.getByText("Updates could not be loaded."))
         .toBeVisible();
       await expectScene(
-        page.locator('[data-ui-component="errorState"]'),
+        loadFailed(page),
         "server-error",
       );
       await expect(page.getByRole("button", { name: "Try again" }))
         .toBeVisible();
-      const alertBox = (await page.locator("[data-ui-component='errorState']")
+      const alertBox = (await loadFailed(page)
         .boundingBox())!;
       const cardBox =
         (await page.locator("[data-page='installation-updates'] .ui-panel")
