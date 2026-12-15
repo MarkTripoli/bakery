@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { orgHeader } from "../helpers/account-settings.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
+import { signIn } from "../helpers/account-settings.ts";
 import { parseTotpSecret, totpCode } from "../helpers/totp.ts";
 import {
   authRequest,
@@ -247,5 +248,56 @@ test("two enable-two-factor requests at once both end cleanly and one secret ver
       ),
     );
     assertEquals(verify.status, 200, await verify.clone().text());
+  });
+});
+
+test("two sessions of one person enabling two-factor at once both end cleanly", async () => {
+  await withFixture(async (f) => {
+    const secondCookie = await signIn(f, f.developerEmail!, f.password);
+    assert(secondCookie !== f.developerCookie);
+    const enable = (cookie: string) =>
+      f.app.fetch(
+        authRequest("/api/auth/two-factor/enable", { password: f.password }, {
+          cookie,
+        }),
+      );
+    for (let round = 0; round < 3; round++) {
+      const answers = await Promise.all([
+        enable(f.developerCookie!),
+        enable(secondCookie),
+      ]);
+      for (const answer of answers) {
+        assertEquals(answer.status, 200, await answer.clone().text());
+      }
+    }
+    const rows = await f.pgDatabase.query(
+      `select 1 from public."twoFactor" as factor
+       join bakery.principals as principal
+         on principal.provider_user_id = factor."userId"
+       where principal.id = $1`,
+      [f.developerId],
+    );
+    assertEquals(rows.rowCount, 1);
+  });
+});
+
+test("removing a membership without If-Match answers 428 and a stale one 412", async () => {
+  await withFixture(async (f) => {
+    const developer = await membershipOf(f, f.developerId!);
+    const path =
+      `/v1/organizations/${f.organizationId}/memberships/${developer.id}`;
+    const missing = await asAdmin(f, "DELETE", path);
+    assertEquals(missing.status, 428, await missing.clone().text());
+    assertEquals(await problemCode(missing), "PRECONDITION_REQUIRED");
+    const stale = await asAdmin(f, "DELETE", path, undefined, {
+      "If-Match": `"v${developer.version + 1}"`,
+    });
+    assertEquals(stale.status, 412, await stale.clone().text());
+    assertEquals(await problemCode(stale), "PRECONDITION_FAILED");
+    assert(await membershipOf(f, f.developerId!) !== undefined);
+    const removed = await asAdmin(f, "DELETE", path, undefined, {
+      "If-Match": `"v${developer.version}"`,
+    });
+    assertEquals(removed.status, 204, await removed.clone().text());
   });
 });

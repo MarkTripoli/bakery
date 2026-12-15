@@ -478,14 +478,21 @@ export async function runAuditMatrix(
           "DELETE",
           `${organizationPath}/memberships/${state.membership}`,
         ),
-      success: async () => ({
-        response: await adminCall(
-          "DELETE",
-          `${organizationPath}/memberships/${state.membership}`,
-        ),
-        organizationId: f.organizationId,
-        resourceId: state.membership,
-      }),
+      success: async () => {
+        const current = await f.pgDatabase.query<{ version: number }>(
+          "select version from bakery.organization_memberships where id = $1",
+          [state.membership],
+        );
+        return {
+          response: await adminCall(
+            "DELETE",
+            `${organizationPath}/memberships/${state.membership}`,
+            { headers: { "If-Match": `"v${current.rows[0].version}"` } },
+          ),
+          organizationId: f.organizationId,
+          resourceId: state.membership,
+        };
+      },
     },
     {
       operation: "organizationInvitations.create",

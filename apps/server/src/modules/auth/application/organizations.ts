@@ -153,12 +153,15 @@ export function prepareInvitationCreate(
   if (!Number.isFinite(now.getTime())) {
     throw new StandardError({ code: "UNPROCESSABLE" });
   }
-  if (!email.safeParse(input.email).success) {
-    throw unprocessable(["email"], "invalid_email");
+  const parsed = invitationCreate.safeParse(input);
+  if (!parsed.success) {
+    if (parsed.error.issues.some((issue) => issue.path[0] === "email")) {
+      throw unprocessable(["email"], "invalid_email");
+    }
+    throw new StandardError({ code: "UNPROCESSABLE" });
   }
-  const values = parse(invitationCreate, input);
   return {
-    ...values,
+    ...parsed.data,
     expiresAt: new Date(now.getTime() + INVITATION_LIFETIME_MS),
   };
 }

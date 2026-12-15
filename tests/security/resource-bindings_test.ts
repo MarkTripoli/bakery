@@ -581,11 +581,14 @@ test("removing a member removes their bindings", async () => {
     const membership = ((await memberships.json()).items as {
       id: string;
       principalId: string;
+      version: number;
     }[]).find((item) => item.principalId === f.developerId)!;
     const removed = await adminJson(
       f,
       "DELETE",
       `/v1/organizations/${f.organizationId}/memberships/${membership.id}`,
+      undefined,
+      { "If-Match": `"v${membership.version}"` },
     );
     assertEquals(removed.status, 204, await removed.clone().text());
     const left = await f.pgDatabase.query(
@@ -632,7 +635,10 @@ test("the last organization admin cannot be demoted, removed or deactivated, wit
         `${JSON.stringify(body)} ${await response.clone().text()}`,
       );
     }
-    assertEquals((await adminJson(f, "DELETE", url)).status, 409);
+    assertEquals(
+      (await adminJson(f, "DELETE", url, undefined, adminVersion)).status,
+      409,
+    );
     // Promote the developer, then the first admin can step down; the new
     // sole admin is protected in turn.
     await setMemberRole(f, f.developerId!, "admin");

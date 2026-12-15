@@ -108,18 +108,46 @@ export function rewritePasskeyResponse(
 
 const twoFactorEnablePath = "/api/auth/two-factor/enable";
 
-export function createKeyedQueue() {
-  const tails = new Map<string, Promise<unknown>>();
-  return async <T>(key: string, work: () => Promise<T>): Promise<T> => {
-    const previous = tails.get(key) ?? Promise.resolve();
-    const current = previous.catch(() => undefined).then(work);
-    tails.set(key, current);
+export async function withTwoFactorEnableLock<T>(
+  database: PgDatabase,
+  userId: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  const lockKey = `twoFactor.enable:${userId}`;
+  const client = await database.connect();
+  let broken: unknown;
+  try {
+    await client.query("select pg_advisory_lock(hashtextextended($1, 0))", [
+      lockKey,
+    ]);
     try {
-      return await current;
+      return await work();
     } finally {
-      if (tails.get(key) === current) tails.delete(key);
+      await client.query(
+        "select pg_advisory_unlock(hashtextextended($1, 0))",
+        [lockKey],
+      ).catch((error: unknown) => {
+        broken = error;
+      });
     }
-  };
+  } catch (error) {
+    broken ??= error;
+    throw error;
+  } finally {
+    client.release(broken instanceof Error ? broken : undefined);
+  }
+}
+
+async function hasPendingTwoFactor(
+  database: PgDatabase,
+  userId: string,
+): Promise<boolean> {
+  const pending = await database.query(
+    `select 1 from public."twoFactor"
+     where "userId" = $1 and verified is not true`,
+    [userId],
+  );
+  return (pending.rowCount ?? 0) > 0;
 }
 
 const ssoRegistrationPath = "/api/auth/sso/register";
@@ -135,6 +163,34 @@ export function rewriteSsoRegistrationResponse(
   const refusedIssuer = typeof body.code === "string" &&
     body.code.startsWith(DISCOVERY_CODE_PREFIX);
   return refusedIssuer ? { status: 400, body } : undefined;
+}
+
+async function enableTwoFactor(
+  options: { auth: AuthHttpProvider; database: PgDatabase },
+  raw: Request,
+  headers: Headers,
+): Promise<Response> {
+  const body = await raw.arrayBuffer();
+  const forward = () =>
+    options.auth.handler(
+      new Request(raw.url, { method: raw.method, headers, body }),
+    );
+  const session = await options.auth.api.getSession({
+    headers,
+    query: { disableCookieCache: true },
+  });
+  if (!session) return await forward();
+  const userId = session.user.id;
+  return await withTwoFactorEnableLock(options.database, userId, async () => {
+    const response = await forward();
+    if (
+      response.status < 500 ||
+      !(await hasPendingTwoFactor(options.database, userId))
+    ) {
+      return response;
+    }
+    return await forward();
+  });
 }
 
 async function readJsonBody(response: Response): Promise<unknown> {
@@ -254,7 +310,6 @@ export function createAuthRoutes(options: {
   app.route("/", createAuthV1Routes(options));
   app.route("/", createDesktopSignInPages(options));
   app.route("/", createDesktopHandoffPage(options));
-  const enableQueue = createKeyedQueue();
   app.all("/api/auth/*", async (context) => {
     if (
       deniedProviderPaths.has(
@@ -270,13 +325,10 @@ export function createAuthRoutes(options: {
     if (addr?.transport === "tcp") {
       headers.set(REMOTE_ADDRESS_HEADER, addr.hostname);
     }
-    const forward = () =>
-      options.auth.handler(new Request(context.req.raw, { headers }));
-    const cookie = headers.get("cookie");
     const pathname = new URL(context.req.url).pathname;
-    const response = pathname === twoFactorEnablePath && cookie
-      ? await enableQueue(cookie, forward)
-      : await forward();
+    const response = pathname === twoFactorEnablePath
+      ? await enableTwoFactor(options, context.req.raw, headers)
+      : await options.auth.handler(new Request(context.req.raw, { headers }));
     return await secureAuthResponse(context.req.raw, response);
   });
   return app;

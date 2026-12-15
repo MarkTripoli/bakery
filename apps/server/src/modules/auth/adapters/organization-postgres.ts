@@ -656,6 +656,7 @@ export class PostgresOrganizationStore {
     actor: OrganizationActor,
     resourceOrganizationId: string,
     membershipId: string,
+    expectedVersion: number,
   ): Promise<{ permissionGrantsRemoved: number; bindingsRemoved: number }> {
     return await boundedMutation(async () => {
       const { target } = await this.membershipForChange(
@@ -665,6 +666,9 @@ export class PostgresOrganizationStore {
         membershipId,
         "organizationMemberships.delete",
       );
+      if (Number(target.version) !== expectedVersion) {
+        throw new StandardError({ code: "PRECONDITION_FAILED" });
+      }
       if (
         target.role === OrganizationRole.Admin &&
         target.status === MembershipStatus.Active

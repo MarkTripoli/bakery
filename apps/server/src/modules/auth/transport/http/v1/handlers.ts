@@ -425,11 +425,18 @@ export async function organizationMembershipsDelete(
   store: PostgresOrganizationStore,
 ) {
   const authorized = requireAuthorizedContext(context);
+  const expectedVersion = parseStrongIfMatch(
+    context.request.headers.get("if-match"),
+  );
+  if (expectedVersion === undefined) {
+    throw new StandardError({ code: "PRECONDITION_REQUIRED" });
+  }
   const removal = await store.deleteMembership(
     authorized.transaction,
     requireOrganizationActor(authorized),
     authorized.params.id,
     authorized.params.membershipId,
+    expectedVersion,
   );
   await audit(authorized, {
     organizationId: authorized.params.id,

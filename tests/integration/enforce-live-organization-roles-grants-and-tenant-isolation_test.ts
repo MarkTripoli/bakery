@@ -1141,6 +1141,20 @@ test("authorized lifecycle mutations remain Better Auth compatible", async () =>
         `"v${current.rows[0].version}"`,
       );
     };
+    const removeMembership = async (cookie: string, membershipId: string) => {
+      const current = await fixture.pgDatabase.query<{ version: number }>(
+        "select version from bakery.organization_memberships where id = $1",
+        [membershipId],
+      );
+      return await bakeryRequest(
+        cookie,
+        "DELETE",
+        `/v1/organizations/${organizationB.id}/memberships/${membershipId}`,
+        organizationB.id,
+        undefined,
+        `"v${current.rows[0].version}"`,
+      );
+    };
     const promoted = await changeMembership(
       founderCookie,
       acceptedMembership.rows[0].id,
@@ -1167,14 +1181,8 @@ test("authorized lifecycle mutations remain Better Auth compatible", async () =>
       200,
     );
     assertEquals(
-      (await bakeryRequest(
-        founderCookie,
-        "DELETE",
-        `/v1/organizations/${organizationB.id}/memberships/${
-          acceptedMembership.rows[0].id
-        }`,
-        organizationB.id,
-      )).status,
+      (await removeMembership(founderCookie, acceptedMembership.rows[0].id))
+        .status,
       204,
     );
     const recreated = await bakeryRequest(
@@ -1265,12 +1273,7 @@ test("authorized lifecycle mutations remain Better Auth compatible", async () =>
         founderMembership.rows[0].id,
         { status: "inactive" },
       ),
-      bakeryRequest(
-        memberCookie,
-        "DELETE",
-        `/v1/organizations/${organizationB.id}/memberships/${recreatedMembership.id}`,
-        organizationB.id,
-      ),
+      removeMembership(memberCookie, recreatedMembership.id),
     ]);
     const successful = [demotion.status, deactivation.status, removal.status]
       .filter((status) => status >= 200 && status < 300);
@@ -1389,11 +1392,9 @@ test("authorized lifecycle mutations remain Better Auth compatible", async () =>
     const remainingAdminCookie = remainingAdmin.rows[0].email === founderEmail
       ? founderCookie
       : memberCookie;
-    const deletedInviterMembership = await bakeryRequest(
+    const deletedInviterMembership = await removeMembership(
       remainingAdminCookie,
-      "DELETE",
-      `/v1/organizations/${organizationB.id}/memberships/${deletedInviterMembershipId}`,
-      organizationB.id,
+      deletedInviterMembershipId,
     );
     assertEquals(
       deletedInviterMembership.status,
