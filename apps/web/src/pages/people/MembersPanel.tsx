@@ -9,10 +9,10 @@ import { AccountMenu } from "../AccountMenu.tsx";
 import {
   bindingLine,
   isRole,
+  type Role,
   ROLE_KEYS,
   roleLabel,
   ROLES,
-  type Role,
 } from "./people-shared.ts";
 
 type MembersPanelProps = {
@@ -37,7 +37,10 @@ export function MembersPanel(props: MembersPanelProps) {
   const selfHint = (membership: Membership) =>
     isMe(membership)
       ? (
-        <UI.Text id={selfHintId} variant="hint">
+        <UI.Text
+          id={selfHintId}
+          variant="hint"
+        >
           {translate("settings.orgAccess.member.removeSelf")}
         </UI.Text>
       )
@@ -148,6 +151,24 @@ export function MembersPanel(props: MembersPanelProps) {
     );
   };
 
+  const selfRemoveSlot = () => (
+    <>
+      <UI.Button
+        aria-describedby={selfHintId}
+        data-testid="org-access-member-remove-self"
+        disabled
+        title={translate("settings.orgAccess.member.removeSelf")}
+        type="button"
+        variant="destructive-quiet"
+      >
+        {translate("settings.orgAccess.member.remove")}
+      </UI.Button>
+      <UI.VisuallyHidden id={selfHintId}>
+        {translate("settings.orgAccess.member.removeSelf")}
+      </UI.VisuallyHidden>
+    </>
+  );
+
   const appsButton = (membership: Membership) => (
     <UI.Button
       aria-label={translate("settings.orgAccess.member.scopedNamed", {
@@ -253,7 +274,7 @@ export function MembersPanel(props: MembersPanelProps) {
           width: "36%",
           cell: (membership) => (
             <UI.Inline gap="compact" variant="end">
-              {selfHint(membership) ?? removeButton(membership)}
+              {isMe(membership) ? selfRemoveSlot() : removeButton(membership)}
               {appsButton(membership)}
             </UI.Inline>
           ),

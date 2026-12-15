@@ -164,6 +164,8 @@
   "shell.health.degraded": "Degraded",
   "shell.health.dependencies": "Dependencies",
   "shell.health.dependency.database": "Database",
+  "shell.health.dependency.object-storage": "Object storage",
+  "shell.health.dependency.queue": "Queue",
   "shell.health.reason.DEPENDENCY_UNAVAILABLE": "Bakery cannot reach it.",
   "shell.health.reason.CONFIGURATION_MISSING": "Its settings are missing on the server.",
   "shell.health.reason.CONFIGURATION_INVALID": "Its settings on the server are not valid.",

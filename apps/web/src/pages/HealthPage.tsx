@@ -15,6 +15,24 @@ const REASON_KEYS = {
   DEPENDENCY_CHECKS_MISSING: "shell.health.reason.DEPENDENCY_CHECKS_MISSING",
 } as const;
 
+const DEPENDENCY_KEYS = {
+  database: "shell.health.dependency.database",
+  queue: "shell.health.dependency.queue",
+  "object-storage": "shell.health.dependency.object-storage",
+} as const;
+
+function isKnownDependency(
+  name: string,
+): name is keyof typeof DEPENDENCY_KEYS {
+  return Object.hasOwn(DEPENDENCY_KEYS, name);
+}
+
+function titleCased(name: string): string {
+  const words = name.split(/[-_\s]+/).filter((word) => word.length > 0);
+  const sentence = words.join(" ");
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+}
+
 const STATE_RANK = { ok: 0, degraded: 1, unavailable: 2 } as const;
 
 type Dependency = {
@@ -212,9 +230,9 @@ export function HealthPage() {
                   {stateLabel(dependency.state)}
                 </UI.StatusDot>
               }
-              title={dependency.name === "database"
-                ? translate("shell.health.dependency.database")
-                : dependency.name}
+              title={isKnownDependency(dependency.name)
+                ? translate(DEPENDENCY_KEYS[dependency.name])
+                : titleCased(dependency.name)}
               titleLines="wrap"
             >
               {dependency.state === "ok" ? null : (

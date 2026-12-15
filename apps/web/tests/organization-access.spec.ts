@@ -868,6 +868,19 @@ for (
         ).toHaveCount(0);
         await expect(page.getByTestId(`org-access-member-${M_ADMIN}`))
           .toContainText("You can't remove yourself.");
+        await expect(page.getByTestId("org-access-member-remove-self"))
+          .toBeDisabled();
+        await expect(page.getByTestId("org-access-member-remove-self"))
+          .toHaveAccessibleDescription("You can't remove yourself.");
+        const appsX = await page
+          .getByRole("button", { name: /^Apps and repositories for / })
+          .evaluateAll((buttons) =>
+            buttons.map((button) => {
+              const box = button.getBoundingClientRect();
+              return { x: Math.round(box.x), height: Math.round(box.height) };
+            })
+          );
+        expect(new Set(appsX.map((box) => box.x)).size).toBe(1);
         await still(page, "members-self-row");
       } else {
         await page.getByRole("button", { name: /More.*Ada Rivera/ }).click();

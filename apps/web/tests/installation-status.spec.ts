@@ -71,8 +71,13 @@ for (
       )
         .toBeVisible();
       await expect(page.getByTestId("health-ready")).toBeVisible();
-      await expect(page.getByText("object-storage")).toBeVisible();
       await expect(page.locator("[data-dependency]")).toHaveCount(3);
+      await expect(page.getByText("object-storage")).toHaveCount(0);
+      await expect(page.locator('[data-dependency="object-storage"]'))
+        .toContainText("Object storage");
+      await expect(page.locator('[data-dependency="queue"]')).toContainText(
+        "Queue",
+      );
       await expect(page.locator('[data-dependency="database"]')).toContainText(
         "Database",
       );
@@ -96,7 +101,7 @@ for (
       await statusFixture(page, "empty");
       await page.goto("/installation/status");
       await expect(page.getByTestId("health-ready")).toBeVisible();
-      await expect(page.getByText("object-storage")).toHaveCount(0);
+      await expect(page.getByText("Object storage")).toHaveCount(0);
       await page.mouse.move(5, 5);
       await still(page, "status-empty");
     });
@@ -117,6 +122,26 @@ for (
         .toBeVisible();
       await page.mouse.move(5, 5);
       await still(page, "status-failed");
+    });
+
+    test("an unknown dependency gets a title-cased name", async ({ page }) => {
+      await mockAuthenticatedSession(page);
+      await page.route("**/health/ready", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ...READY,
+            dependencies: [{
+              name: "search-index",
+              state: "ok",
+              reason: "AVAILABLE",
+            }],
+          }),
+        }));
+      await page.goto("/installation/status");
+      await expect(page.locator('[data-dependency="search-index"]'))
+        .toContainText("Search index");
     });
 
     test("the old /status address lands on Service status", async ({ page }) => {
