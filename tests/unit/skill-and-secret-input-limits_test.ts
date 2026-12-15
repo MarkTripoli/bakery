@@ -5,7 +5,10 @@ import contracts from "../../packages/contracts/generated/contracts.json" with {
   type: "json",
 };
 import { SkillCreatePersistenceSchema } from "../../apps/server/src/modules/catalog/persistence.ts";
-import { skillReadNotFound } from "../../apps/web/src/pages/library/skill-read-failure.ts";
+import {
+  skillLinkWellFormed,
+  skillReadNotFound,
+} from "../../apps/web/src/pages/library/skill-read-failure.ts";
 
 type JsonSchema = Record<string, unknown> & {
   properties?: Record<string, Record<string, unknown>>;
@@ -60,13 +63,18 @@ test("a secret rotation value has the same limits as a secret create value", () 
 });
 
 test("a malformed skill link reads as not found, and a network failure does not", () => {
+  const id = "00000000-0000-4000-8000-000000000001";
   const problem = (status: number) => ({
     kind: "problem" as const,
     problem: { status, code: "VALIDATION_FAILED" },
   });
-  assert(skillReadNotFound(problem(404)));
-  assert(skillReadNotFound(problem(400)));
-  assert(skillReadNotFound(problem(422)));
-  assert(!skillReadNotFound(problem(500)));
-  assert(!skillReadNotFound({ kind: "network" }));
+  assertEquals(skillLinkWellFormed("bad"), false);
+  assertEquals(skillLinkWellFormed(id), true);
+  assert(skillReadNotFound("bad", { kind: "network" }));
+  assert(skillReadNotFound("bad", null));
+  assert(skillReadNotFound(id, problem(404)));
+  assert(skillReadNotFound(id, problem(400)));
+  assert(skillReadNotFound(id, problem(422)));
+  assert(!skillReadNotFound(id, problem(500)));
+  assert(!skillReadNotFound(id, { kind: "network" }));
 });

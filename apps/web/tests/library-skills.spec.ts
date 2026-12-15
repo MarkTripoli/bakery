@@ -716,25 +716,12 @@ for (
     });
 
     test("a malformed skill link says the skill is not here, not to check the connection", async ({ page }) => {
-      await skillsFixture(page);
-      await page.route("**/v1/skills/bad", (route) =>
-        route.fulfill({
-          status: 400,
-          contentType: "application/problem+json",
-          body: JSON.stringify({
-            type: "https://bakery.example/problems/validation_failed",
-            title: "VALIDATION_FAILED",
-            status: 400,
-            detail: "VALIDATION_FAILED",
-            code: "VALIDATION_FAILED",
-            requestId: "00000000-0000-4000-8000-0000000000e1",
-            traceId: "00000000-0000-4000-8000-0000000000e2",
-            retryable: false,
-          }),
-        }));
+      const { seen } = await skillsFixture(page);
       await page.goto(skillPage("bad"));
       await expect(page.getByText("This skill is not here")).toBeVisible();
       await expect(page.getByText("Check your connection")).toHaveCount(0);
+      expect(seen.filter((entry) => entry.path.endsWith("/skills/bad")))
+        .toEqual([]);
       await still(page, "skill-malformed-link");
       await page.getByRole("button", { name: "Back to Skills" }).click();
       await expect(page).toHaveURL(/tab=skills/);
