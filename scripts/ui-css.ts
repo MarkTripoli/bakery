@@ -187,6 +187,12 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/TaskRunArtifactCard.tsx",
   "apps/web/src/pages/task-attachments/AttachedFiles.tsx",
   "apps/web/src/pages/task-handover/HandOver.tsx",
+  "apps/web/src/pages/AddSkillPage.tsx",
+  "apps/web/src/pages/SkillPage.tsx",
+  "apps/web/src/pages/SkillEditorPage.tsx",
+  "apps/web/src/pages/SkillUpdatePage.tsx",
+  "apps/web/src/pages/ArtifactRetrievalPage.tsx",
+  "apps/web/src/pages/ArtifactRetrievalView.tsx",
 ]);
 
 const tailwindRootSelectors = new Set([

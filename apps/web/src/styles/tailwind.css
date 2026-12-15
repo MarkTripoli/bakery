@@ -140,6 +140,7 @@
   --color-popover-foreground: var(--shadcn-popover-foreground);
   --color-primary: var(--shadcn-primary);
   --color-primary-foreground: var(--shadcn-primary-foreground);
+  --color-primary-hover: var(--shadcn-primary-hover);
   --color-secondary: var(--shadcn-secondary);
   --color-secondary-foreground: var(--shadcn-secondary-foreground);
   --color-muted: var(--shadcn-muted);
@@ -182,8 +183,9 @@
   --shadcn-card-foreground: oklch(0.145 0 0);
   --shadcn-popover: oklch(1 0 0);
   --shadcn-popover-foreground: oklch(0.145 0 0);
-  --shadcn-primary: var(--accent-fill);
-  --shadcn-primary-foreground: var(--accent-ink);
+  --shadcn-primary: oklch(0.567 0.159 275.206);
+  --shadcn-primary-foreground: oklch(1 0 0);
+  --shadcn-primary-hover: oklch(0.5 0.163 274.364);
   --shadcn-secondary: oklch(0.97 0 0);
   --shadcn-secondary-foreground: oklch(0.205 0 0);
   --shadcn-muted: oklch(0.97 0 0);
@@ -226,8 +228,9 @@
   --shadcn-card-foreground: oklch(0.985 0 0);
   --shadcn-popover: oklch(0.205 0 0);
   --shadcn-popover-foreground: oklch(0.985 0 0);
-  --shadcn-primary: var(--accent-fill);
-  --shadcn-primary-foreground: var(--accent-ink);
+  --shadcn-primary: oklch(0.567 0.159 275.206);
+  --shadcn-primary-foreground: oklch(1 0 0);
+  --shadcn-primary-hover: oklch(0.5 0.163 274.364);
   --shadcn-secondary: oklch(0.269 0 0);
   --shadcn-secondary-foreground: oklch(0.985 0 0);
   --shadcn-muted: oklch(0.269 0 0);

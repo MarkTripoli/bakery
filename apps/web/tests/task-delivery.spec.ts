@@ -13,7 +13,7 @@ import {
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { expectReferenceCardUsable } from "./helpers/reference-card.ts";
-import { still } from "./helpers/stills.ts";
+import { still, transitionsFinished } from "./helpers/stills.ts";
 import { presetRead } from "./helpers/preset-read.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import { openRunTool } from "./helpers/run-view.ts";
@@ -2069,6 +2069,7 @@ test("the approval card and its dialogs have no accessibility violations and fit
   await openApproval(page);
   const section = page.getByTestId("delivery-section");
   const scan = async (selector: string) => {
+    await transitionsFinished(page);
     const results = await new AxeBuilder({ page }).include(selector).analyze();
     expect(results.violations).toEqual([]);
   };
