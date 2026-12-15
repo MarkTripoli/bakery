@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { InlineLink } from "@/components/ui/inline-link";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { type IssueDeliveryView, pageDeliveryLine } from "./delivery-line.ts";
 
@@ -11,11 +11,14 @@ export function DeliveryLine(
   const words = pageDeliveryLine(delivery, translate);
   if (words === null) return null;
   return (
-    <UI.Inline gap="compact" data-testid="issue-delivery-line">
-      {delivery.runId === null ? <UI.Text>{words}</UI.Text> : (
-        <UI.Link
+    <div
+      className="flex flex-wrap items-center gap-2 text-sm"
+      data-testid="issue-delivery-line"
+    >
+      {delivery.runId === null ? <span>{words}</span> : (
+        <InlineLink
+          className="font-normal text-foreground no-underline hover:underline"
           href={`/tasks/${delivery.taskId}`}
-          variant="quiet"
           onClick={(event) => {
             event.preventDefault();
             void navigate({
@@ -25,8 +28,8 @@ export function DeliveryLine(
           }}
         >
           {words}
-        </UI.Link>
+        </InlineLink>
       )}
-    </UI.Inline>
+    </div>
   );
 }

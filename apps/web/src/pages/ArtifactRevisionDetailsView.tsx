@@ -1,6 +1,14 @@
 import { useId } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { CheckIcon } from "lucide-react";
+import { ArtifactDescriptor, CodeBlock, DataText } from "@bakery/ui";
+import {
+  DeliveryActionButton,
+  DeliveryNotice,
+} from "@/components/delivery-controls";
+import { fieldDescription, FormField } from "@/components/form-field";
 import { LoadFailedState } from "@/components/load-failed";
+import { Input } from "@/components/ui/input";
 import { formatDate } from "@bakery/i18n";
 import type {
   ArtifactExtractionResponse,
@@ -31,24 +39,26 @@ function Detail({
   readonly value: string;
   readonly variant?: "identifier" | "timestamp";
 }) {
+  /**
+   * A labelled, scrollable source block. The accessible name comes from a
+   * visible heading instead of an `aria-label` on the `<pre>`: `<pre>` maps to
+   * role `generic`, which prohibits an accessible name (axe
+   * `aria-prohibited-attr`). The block therefore takes `role="region"` — a role
+   * that legitimately names — and points at that heading, so the keyboard stop
+   * `state="overflowing"` creates for `.ui-code-block`'s always-`overflow:auto`
+   * box (WCAG 2.1.1 scrollable region) is a named stop rather than an anonymous
+   * one.
+   */
   return (
-    <UI.DescriptionItem
-      description={<UI.DataText variant={variant}>{value}</UI.DataText>}
-      title={label}
-    />
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <dt className="text-sm text-foreground/70">{label}</dt>
+      <dd className="m-0 min-w-0 text-sm break-words">
+        <DataText variant={variant}>{value}</DataText>
+      </dd>
+    </div>
   );
 }
 
-/**
- * A labelled, scrollable source block. The accessible name comes from a
- * visible heading instead of an `aria-label` on the `<pre>`: `<pre>` maps to
- * role `generic`, which prohibits an accessible name (axe
- * `aria-prohibited-attr`). The block therefore takes `role="region"` — a role
- * that legitimately names — and points at that heading, so the keyboard stop
- * `state="overflowing"` creates for `.ui-code-block`'s always-`overflow:auto`
- * box (WCAG 2.1.1 scrollable region) is a named stop rather than an anonymous
- * one.
- */
 function LabelledCode({
   code,
   label,
@@ -62,11 +72,11 @@ function LabelledCode({
 }) {
   const labelId = useId();
   return (
-    <UI.Stack gap="compact">
-      <UI.Heading id={labelId} level="subsection" rank={3}>
+    <div className="flex flex-col gap-2">
+      <h3 id={labelId} className="m-0 text-sm font-medium text-foreground">
         {label}
-      </UI.Heading>
-      <UI.CodeBlock
+      </h3>
+      <CodeBlock
         aria-labelledby={labelId}
         code={code}
         data-testid={testId}
@@ -74,7 +84,7 @@ function LabelledCode({
         role="region"
         state="overflowing"
       />
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -104,6 +114,10 @@ export function ArtifactRevisionDetailsView(
   {
     artifact,
     organizationName,
+    // The header must use the same formatter as the facts line under the preview:
+    // "317705 bytes" above "310.3 KB" is one file described two ways (#437). The
+    // translator's keys are a closed union, so the formatter takes the cast the
+    // Files panel already uses.
     artifactCount,
     retrying,
     selectedVersion,
@@ -114,10 +128,6 @@ export function ArtifactRevisionDetailsView(
 ) {
   const { translate, locale, timeZone: dateTimeZone } = useI18n();
   const offline = useOffline();
-  // The header must use the same formatter as the facts line under the preview:
-  // "317705 bytes" above "310.3 KB" is one file described two ways (#437). The
-  // translator's keys are a closed union, so the formatter takes the cast the
-  // Files panel already uses.
   const t = (key: string, values?: Record<string, string | number>) =>
     (translate as (id: string, v?: Record<string, string | number>) => string)(
       key,
@@ -130,55 +140,57 @@ export function ArtifactRevisionDetailsView(
     isExtractableMediaType(selectedVersion.mediaType);
   const extractionResult = extraction.result;
   return (
-    <UI.Stack gap="spacious">
-      <UI.Stack gap="compact">
-        <UI.Text>{translate("artifact.retrieval.description")}</UI.Text>
-        <UI.Inline gap="compact">
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-2">
+        <p className="m-0 text-sm">
+          {translate("artifact.retrieval.description")}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
           {organizationName
             ? (
-              <UI.Text variant="caption">
+              <span className="text-xs text-foreground/70">
                 {translate("artifact.retrieval.organization", {
                   organization: organizationName,
                 })}
-              </UI.Text>
+              </span>
             )
             : null}
           {artifact.taskTitle
             ? (
-              <UI.Text variant="caption">
+              <span className="text-xs text-foreground/70">
                 {translate("artifact.retrieval.task", {
                   task: artifact.taskTitle,
                 })}
-              </UI.Text>
+              </span>
             )
             : null}
-          {
-            /* Only a complete first page is a total; a cursor means more
-                    rows exist, so no count is asserted at all. */
-          }
           {artifactCount !== undefined
             ? (
-              <UI.Text variant="caption">
+              <span className="text-xs text-foreground/70">
                 {translate("artifact.retrieval.taskArtifactCount", {
                   count: artifactCount,
                 })}
-              </UI.Text>
+              </span>
             )
             : null}
-        </UI.Inline>
+        </div>
         {retrying
           ? (
-            <UI.InlineNotice
+            <DeliveryNotice
               data-testid="artifact-retrieval-reconnecting"
-              tone="information"
+              role="status"
+              tone="neutral"
             >
               {translate("shell.states.reconnectingDescription")}
-            </UI.InlineNotice>
+            </DeliveryNotice>
           )
           : null}
-      </UI.Stack>
+      </div>
 
-      <UI.DescriptionList data-testid="artifact-retrieval-metadata">
+      <dl
+        data-testid="artifact-retrieval-metadata"
+        className="grid gap-3 sm:grid-cols-2"
+      >
         <Detail
           label={translate("artifact.retrieval.artifactTypeLabel")}
           value={kindText(artifact.artifactType, translate)}
@@ -203,16 +215,17 @@ export function ArtifactRevisionDetailsView(
           })}
           variant="timestamp"
         />
-      </UI.DescriptionList>
+      </dl>
 
       {artifact.currentVersionId === null
         ? (
-          <UI.InlineNotice
+          <DeliveryNotice
             data-testid="artifact-retrieval-empty"
-            tone="information"
+            role="status"
+            tone="neutral"
           >
             {translate("artifact.retrieval.emptyNotice")}
-          </UI.InlineNotice>
+          </DeliveryNotice>
         )
         : selectedVersion === null
         ? (
@@ -227,40 +240,59 @@ export function ArtifactRevisionDetailsView(
         )
         : (
           <>
-            <UI.Stack gap="standard">
-              <UI.Heading level="section" rank={2}>
+            <div className="flex flex-col gap-4">
+              <h2 className="m-0 text-base font-semibold text-foreground">
                 {translate("artifact.retrieval.versionsTitle")}
-              </UI.Heading>
-              <UI.DescriptionList data-testid="artifact-retrieval-versions">
+              </h2>
+              <ul
+                data-testid="artifact-retrieval-versions"
+                className="m-0 flex list-none flex-col gap-1 p-0"
+              >
                 {versionItems.map((version) => (
-                  <UI.DescriptionItem
-                    action={version.id === selectedVersion.id
-                      ? <UI.IconGlyph name="check" size="large" />
-                      : undefined}
-                    aria-pressed={version.id === selectedVersion.id}
-                    data-testid={`artifact-version-${version.revision}`}
-                    description={t("artifact.retrieval.versionSummary", {
-                      mediaType: version.mediaType,
-                      size: formatFileSize(version.sizeBytes, locale, t),
-                    })}
-                    onSelect={() => onSelectVersion(version.id)}
-                    title={translate("artifact.retrieval.versionLabel", {
-                      revision: version.revision,
-                    })}
-                    key={version.id}
-                  />
+                  <li key={version.id}>
+                    <Button
+                      aria-pressed={version.id === selectedVersion.id}
+                      variant="ghost"
+                      className="flex h-auto w-full items-center justify-start gap-3 rounded-md border border-border px-3 py-2 text-left font-normal whitespace-normal hover:bg-muted aria-pressed:border-primary"
+                      data-testid={`artifact-version-${version.revision}`}
+                      onClick={() => onSelectVersion(version.id)}
+                      type="button"
+                    >
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="text-sm font-medium">
+                          {translate("artifact.retrieval.versionLabel", {
+                            revision: version.revision,
+                          })}
+                        </span>
+                        <span className="truncate text-xs text-foreground/70">
+                          {t("artifact.retrieval.versionSummary", {
+                            mediaType: version.mediaType,
+                            size: formatFileSize(version.sizeBytes, locale, t),
+                          })}
+                        </span>
+                      </span>
+                      {version.id === selectedVersion.id
+                        ? (
+                          <CheckIcon
+                            aria-hidden="true"
+                            className="size-5 shrink-0 text-primary"
+                          />
+                        )
+                        : null}
+                    </Button>
+                  </li>
                 ))}
-              </UI.DescriptionList>
-            </UI.Stack>
+              </ul>
+            </div>
 
-            <UI.Stack
+            <div
               data-testid="artifact-retrieval-provenance"
-              gap="standard"
+              className="flex flex-col gap-4"
             >
-              <UI.Heading level="section" rank={2}>
+              <h2 className="m-0 text-base font-semibold text-foreground">
                 {translate("artifact.retrieval.provenanceTitle")}
-              </UI.Heading>
-              <UI.ArtifactDescriptor
+              </h2>
+              <ArtifactDescriptor
                 artifactId={artifact.id}
                 digest={selectedVersion.sha256}
                 labels={{
@@ -286,7 +318,7 @@ export function ArtifactRevisionDetailsView(
                 size={formatFileSize(selectedVersion.sizeBytes, locale, t)}
                 version={String(selectedVersion.revision)}
               />
-              <UI.DescriptionList>
+              <dl className="grid gap-3 sm:grid-cols-2">
                 <Detail
                   label={translate("artifact.retrieval.authorLabel")}
                   value={selectedVersion.authorName ??
@@ -319,7 +351,7 @@ export function ArtifactRevisionDetailsView(
                   )}
                   variant="timestamp"
                 />
-              </UI.DescriptionList>
+              </dl>
               {metadata !== null
                 ? (
                   <LabelledCode
@@ -330,28 +362,28 @@ export function ArtifactRevisionDetailsView(
                   />
                 )
                 : null}
-            </UI.Stack>
+            </div>
 
-            <UI.Stack gap="standard">
-              <UI.Heading level="section" rank={2}>
+            <div className="flex flex-col gap-4">
+              <h2 className="m-0 text-base font-semibold text-foreground">
                 {translate("artifact.retrieval.downloadTitle")}
-              </UI.Heading>
-              <UI.Text>
+              </h2>
+              <p className="m-0 text-sm">
                 {translate("artifact.retrieval.downloadDescription")}
-              </UI.Text>
-            </UI.Stack>
+              </p>
+            </div>
 
-            <UI.Stack
+            <div
               data-testid="artifact-retrieval-extraction"
-              gap="standard"
+              className="flex flex-col gap-4"
             >
-              <UI.Heading level="section" rank={2}>
+              <h2 className="m-0 text-base font-semibold text-foreground">
                 {translate("artifact.retrieval.extractionTitle")}
-              </UI.Heading>
+              </h2>
               {extractable
                 ? (
                   <>
-                    <UI.Field
+                    <FormField
                       error={extraction.validationError ?? undefined}
                       hint={translate(
                         "artifact.retrieval.extractionHint",
@@ -364,63 +396,71 @@ export function ArtifactRevisionDetailsView(
                         "artifact.retrieval.startByteLabel",
                       )}
                     >
-                      <UI.TextInput
+                      <Input
+                        aria-describedby={fieldDescription(
+                          "artifact-extraction-start-byte",
+                          extraction.validationError,
+                          translate("artifact.retrieval.extractionHint", {
+                            maxBytes: extraction.maxBytes,
+                          }),
+                        )}
+                        aria-invalid={extraction.validationError
+                          ? true
+                          : undefined}
                         autoComplete="off"
                         id="artifact-extraction-start-byte"
                         inputMode="numeric"
                         name="startByte"
-                        onChange={extraction.onStartByteChange}
+                        onChange={(event) =>
+                          extraction.onStartByteChange(event.target.value)}
                         type="text"
                         value={extraction.startByte}
                       />
-                    </UI.Field>
-                    <UI.Button
-                      aria-busy={extraction.loading || undefined}
+                    </FormField>
+                    <DeliveryActionButton
+                      className="self-start"
                       data-testid="artifact-retrieval-extract"
+                      loading={extraction.loading}
                       onClick={extraction.onExtract}
-                      state={extraction.loading ? "loading" : "default"}
+                      size="default"
                     >
                       {translate("artifact.retrieval.extract")}
-                    </UI.Button>
+                    </DeliveryActionButton>
                     {extraction.failed
                       ? (
-                        <UI.InlineNotice tone="error">
+                        <DeliveryNotice role="alert" tone="error">
                           {translate(
                             "artifact.retrieval.extractionFailed",
                           )}
-                        </UI.InlineNotice>
+                        </DeliveryNotice>
                       )
                       : offline && extraction.requested &&
                           extraction.result === null && !extraction.invalid
                       ? <OfflineRead />
                       : extraction.requested && extraction.loading
                       ? (
-                        <UI.InlineNotice tone="information">
+                        <DeliveryNotice role="status" tone="neutral">
                           {translate(
                             "artifact.retrieval.extractionLoading",
                           )}
-                        </UI.InlineNotice>
+                        </DeliveryNotice>
                       )
                       : extraction.requested &&
                           extraction.invalid
                       ? (
-                        <UI.InlineNotice tone="error">
+                        <DeliveryNotice role="alert" tone="error">
                           {translate(
                             "artifact.retrieval.extractionFailed",
                           )}
-                        </UI.InlineNotice>
+                        </DeliveryNotice>
                       )
                       : extractionResult !== null
                       ? (
-                        <UI.Stack
+                        <div
                           data-testid="artifact-retrieval-extraction-result"
-                          gap="compact"
+                          className="flex flex-col gap-2"
                         >
-                          <UI.InlineNotice
-                            tone={extractionResult.hasMore
-                              ? "warning"
-                              : "success"}
-                          >
+                          <DeliveryNotice role="status" tone="neutral">
                             {extractionResult.hasMore
                               ? translate(
                                 "artifact.retrieval.extractionTruncated",
@@ -436,14 +476,14 @@ export function ArtifactRevisionDetailsView(
                                   end: extractionResult.endByteExclusive,
                                 },
                               )}
-                          </UI.InlineNotice>
+                          </DeliveryNotice>
                           {extractionResult.text.length === 0
                             ? (
-                              <UI.InlineNotice tone="information">
+                              <DeliveryNotice role="status" tone="neutral">
                                 {translate(
                                   "artifact.retrieval.extractionEmpty",
                                 )}
-                              </UI.InlineNotice>
+                              </DeliveryNotice>
                             )
                             : (
                               <LabelledCode
@@ -455,24 +495,25 @@ export function ArtifactRevisionDetailsView(
                                 testId="artifact-retrieval-extraction-text"
                               />
                             )}
-                        </UI.Stack>
+                        </div>
                       )
                       : null}
                   </>
                 )
                 : (
-                  <UI.InlineNotice
+                  <DeliveryNotice
                     data-testid="artifact-retrieval-unsafe-media"
-                    tone="warning"
+                    role="status"
+                    tone="neutral"
                   >
                     {translate(
                       "artifact.retrieval.unsupportedMediaDescription",
                     )}
-                  </UI.InlineNotice>
+                  </DeliveryNotice>
                 )}
-            </UI.Stack>
+            </div>
           </>
         )}
-    </UI.Stack>
+    </div>
   );
 }

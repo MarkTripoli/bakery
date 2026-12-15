@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { FormField } from "@/components/form-field";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { ArtifactVersionResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { protectedQueryKey } from "../app/query-scope.ts";
@@ -26,32 +31,32 @@ export function ArtifactAnchorDescription(
   switch (anchor.kind) {
     case "text":
       return (
-        <UI.Text>
+        <p className="m-0 text-sm">
           {t("artifact.comments.anchorText")}{" "}
           {anchor.startLine}–{anchor.endLine}: {anchor.quote}
-        </UI.Text>
+        </p>
       );
     case "markdown":
       return (
-        <UI.Text>
+        <p className="m-0 text-sm">
           {t("artifact.comments.anchorMarkdown")} {anchor.blockIndex + 1}:{" "}
           {anchor.selectedText}
-        </UI.Text>
+        </p>
       );
     case "image":
       return (
-        <UI.Text>
+        <p className="m-0 text-sm">
           {t("artifact.comments.anchorImage")}: {anchor.x * 100}%,{" "}
           {anchor.y * 100}%; {anchor.width * 100}% × {anchor.height * 100}%
-        </UI.Text>
+        </p>
       );
     case "patch":
       return (
-        <UI.Text>
+        <p className="m-0 text-sm">
           {t("artifact.comments.anchorPatch")}: {anchor.path} ({anchor.side})
           {" "}
           {anchor.startLine}–{anchor.endLine}
-        </UI.Text>
+        </p>
       );
     default: {
       const unreachable: never = anchor;
@@ -68,6 +73,7 @@ export function ArtifactCommentAnchor({ version, disabled, onChange }: {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t } = useI18n();
+  const checkboxId = useId();
   const [enabled, setEnabled] = useState(false);
   const [location, setLocation] = useState(1);
   const [endLocation, setEndLocation] = useState(1);
@@ -169,22 +175,24 @@ export function ArtifactCommentAnchor({ version, disabled, onChange }: {
   }, [enabled, valid, anchorKey, onChange]);
   if (!supported) return null;
   return (
-    <UI.Stack gap="compact">
-      <UI.Checkbox
-        checked={enabled}
-        disabled={disabled}
-        onChange={(event) => setEnabled(event.currentTarget.checked)}
-      >
-        {t("artifact.comments.anchor")}
-      </UI.Checkbox>
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id={checkboxId}
+          checked={enabled}
+          disabled={disabled}
+          onCheckedChange={(checked) => setEnabled(checked === true)}
+        />
+        <Label htmlFor={checkboxId}>{t("artifact.comments.anchor")}</Label>
+      </div>
       {enabled
         ? (
           <>
             {image
               ? (
-                <UI.Stack gap="compact">
+                <div className="flex flex-col gap-2">
                   {(["x", "y", "width", "height"] as const).map((field) => (
-                    <UI.Field
+                    <FormField
                       key={field}
                       htmlFor={`artifact-anchor-${field}`}
                       label={t(
@@ -196,7 +204,7 @@ export function ArtifactCommentAnchor({ version, disabled, onChange }: {
                         } as const)[field],
                       )}
                     >
-                      <UI.TextInput
+                      <Input
                         id={`artifact-anchor-${field}`}
                         name={`artifact-anchor-${field}`}
                         type="number"
@@ -205,23 +213,23 @@ export function ArtifactCommentAnchor({ version, disabled, onChange }: {
                         max={100}
                         value={String(region[field])}
                         disabled={disabled}
-                        onChange={(value) =>
+                        onChange={(event) =>
                           setRegion({
                             ...region,
-                            [field]: Number(value),
+                            [field]: Number(event.currentTarget.value),
                           })}
                       />
-                    </UI.Field>
+                    </FormField>
                   ))}
-                </UI.Stack>
+                </div>
               )
               : (
-                <UI.Stack gap="compact">
-                  <UI.Field
+                <div className="flex flex-col gap-2">
+                  <FormField
                     htmlFor="artifact-anchor-location"
                     label={t("artifact.comments.anchorSource")}
                   >
-                    <UI.TextInput
+                    <Input
                       id="artifact-anchor-location"
                       name="artifact-anchor-location"
                       type="number"
@@ -230,20 +238,20 @@ export function ArtifactCommentAnchor({ version, disabled, onChange }: {
                       max={locationCount}
                       value={String(location)}
                       disabled={disabled}
-                      onChange={(value) => {
-                        const next = Number(value);
+                      onChange={(event) => {
+                        const next = Number(event.currentTarget.value);
                         setLocation(next);
                         setEndLocation(next);
                       }}
                     />
-                  </UI.Field>
+                  </FormField>
                   {plainText
                     ? (
-                      <UI.Field
+                      <FormField
                         htmlFor="artifact-anchor-end-location"
                         label={t("artifact.comments.anchorEnd")}
                       >
-                        <UI.TextInput
+                        <Input
                           id="artifact-anchor-end-location"
                           name="artifact-anchor-end-location"
                           type="number"
@@ -252,33 +260,36 @@ export function ArtifactCommentAnchor({ version, disabled, onChange }: {
                           max={locationCount}
                           value={String(endLocation)}
                           disabled={disabled}
-                          onChange={(value) => setEndLocation(Number(value))}
+                          onChange={(event) =>
+                            setEndLocation(Number(event.currentTarget.value))}
                         />
-                      </UI.Field>
+                      </FormField>
                     )
                     : null}
-                </UI.Stack>
+                </div>
               )}
             {content.isPending
               ? (
                 <LoadingArea>
-                  <UI.Skeleton shape="text" />
+                  <Skeleton className="motion-reduce:animate-none h-4 w-full" />
                 </LoadingArea>
               )
               : valid && anchor
               ? <ArtifactAnchorDescription anchor={anchor} />
               : (
-                <UI.InlineNotice tone="error">
-                  {t(
-                    content.isError
-                      ? "artifact.comments.anchorUnavailable"
-                      : "artifact.comments.anchorInvalid",
-                  )}
-                </UI.InlineNotice>
+                <Alert variant="destructive">
+                  <AlertDescription>
+                    {t(
+                      content.isError
+                        ? "artifact.comments.anchorUnavailable"
+                        : "artifact.comments.anchorInvalid",
+                    )}
+                  </AlertDescription>
+                </Alert>
               )}
           </>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

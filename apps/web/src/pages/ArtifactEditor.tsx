@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -7,7 +8,18 @@ import {
 } from "react";
 import { EditorView } from "@codemirror/view";
 import { createPortal } from "react-dom";
-import * as UI from "@bakery/ui";
+import { DataText, DocumentEditor, PresenceRow } from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { HelpTip } from "@/components/help-tip";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useBakeryApi } from "../api/context.tsx";
 import type { DraftResponse } from "../api/client.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -23,17 +35,29 @@ import {
 import { peopleOf } from "../collaboration/people.ts";
 import { encodeCursorAt, remoteCarets } from "../collaboration/carets.ts";
 import { useSession } from "../app/session-context.tsx";
-import { usePublish } from "./ArtifactPublish.tsx";
+import {
+  ArtifactAlertDialog,
+  ArtifactNotice,
+  usePublish,
+} from "./ArtifactPublish.tsx";
 import {
   SuggestionsConfirm,
   SuggestionsPanel,
   useSuggestions,
 } from "./ArtifactSuggestions.tsx";
+/**
+ * Opens an artifact's shared draft and edits it in place: the editor with
+ * everyone's changes, who is here, where this person's own changes stand, and
+ * what became of text the server did not keep (#71).
+ */
 import {
   CollaborationSession,
   DOCUMENT_LIMIT_BYTES,
+  /** The side column's element for the suggestions; null on a phone (a sheet then). */
   type RefusedPiece,
+  /** Leaves the editor for the version page (after "View version"). */
   type SocketLike,
+  /** The version number last published, or null when nothing is. */
 } from "../collaboration/session.ts";
 import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
@@ -45,19 +69,11 @@ type Opened =
 
 const PRESENCE_COLORS = [1, 2, 3, 4, 5, 6] as const;
 
-/**
- * Opens an artifact's shared draft and edits it in place: the editor with
- * everyone's changes, who is here, where this person's own changes stand, and
- * what became of text the server did not keep (#71).
- */
 export function ArtifactEditor(
   { artifactId, onViewVersion, publishedVersion, suggestionsHost, taskId }: {
     readonly artifactId: string;
-    /** The side column's element for the suggestions; null on a phone (a sheet then). */
     readonly suggestionsHost: HTMLElement | null;
-    /** Leaves the editor for the version page (after "View version"). */
     readonly onViewVersion: () => void;
-    /** The version number last published, or null when nothing is. */
     readonly publishedVersion: number | null;
     readonly taskId: string;
   },
@@ -95,34 +111,31 @@ export function ArtifactEditor(
   if (opened.status === "loading") {
     return (
       <LoadingArea page>
-        <UI.Stack
+        <div
           aria-busy="true"
           aria-label={t("artifact.edit.loading")}
-          gap="standard"
+          className="flex flex-col gap-4"
         >
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="surface" />
-        </UI.Stack>
+          <Skeleton className="motion-reduce:animate-none h-6 w-full" />
+          <Skeleton className="motion-reduce:animate-none h-64 w-full" />
+        </div>
       </LoadingArea>
     );
   }
   if (opened.status === "forbidden") {
     return (
-      <UI.InlineNotice tone="error">
+      <ArtifactNotice tone="error">
         {t("artifact.edit.forbidden")}
-      </UI.InlineNotice>
+      </ArtifactNotice>
     );
   }
   if (opened.status === "error") {
     return (
       <LoadFailed
         action={
-          <UI.Button
-            onClick={() => setAttempt((n) => n + 1)}
-            variant="secondary"
-          >
+          <Button onClick={() => setAttempt((n) => n + 1)} variant="outline">
             {t("artifact.edit.retry")}
-          </UI.Button>
+          </Button>
         }
         description={t("artifact.edit.error.body")}
         title={t("artifact.edit.error.title")}
@@ -217,6 +230,7 @@ function DraftEditor(
     suggestionsHost,
     taskId,
   }: {
+    // Text this device kept from an earlier visit is told about once, on arrival.
     readonly suggestionsHost: HTMLElement | null;
     readonly artifactId: string;
     readonly canPublish: boolean;
@@ -233,7 +247,6 @@ function DraftEditor(
   const [discarding, setDiscarding] = useState<RefusedPiece | null>(null);
   const [typedAt, setTypedAt] = useState(0);
   const typing = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Text this device kept from an earlier visit is told about once, on arrival.
   const [restored] = useState(() =>
     session.getSnapshot().refused[0]?.typedAt ?? null
   );
@@ -241,33 +254,32 @@ function DraftEditor(
 
   const time = useMemo(
     () =>
+      // The editor binds to the session's document and starts again whenever the
+      // session rebuilds it from the server's text.
       new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }),
     [locale],
   );
   const clock = (milliseconds: number) => time.format(new Date(milliseconds));
-
-  // This person's own presence: typing, and where the caret and selection are.
   const cursorRef = useRef<{ anchor: string; head: string } | null>(null);
   const typingNow = useRef(false);
   const announceRef = useRef(() => {});
   announceRef.current = () =>
+    // Where this person's caret and selection are, for everyone else.
     session.setPresence({
       activity: "active",
       typing: typingNow.current,
       cursor: cursorRef.current,
     });
   const selfPrincipalId = useSession().identity?.principalId ?? null;
-  // The editor binds to the session's document and starts again whenever the
-  // session rebuilds it from the server's text.
   const extensions = useMemo(
     () => [
       ...loroExtensions(session.document),
       sizeLimit(),
+      // documentVersion is the rebuild signal; the document object changes with it.
       suggestionTint(),
       remoteCaretLayer(),
       EditorView.updateListener.of((update) => {
         if (update.selectionSet || update.docChanged) {
-          // Where this person's caret and selection are, for everyone else.
           const main = update.state.selection.main;
           const anchor = encodeCursorAt(session.document, main.anchor);
           const head = encodeCursorAt(session.document, main.head);
@@ -278,11 +290,8 @@ function DraftEditor(
         setTypedAt(Date.now());
       }),
     ],
-    // documentVersion is the rebuild signal; the document object changes with it.
     [session, snapshot.documentVersion],
   );
-
-  // Others see "is typing" while this person's changes keep coming.
   useEffect(() => {
     if (typedAt === 0) return;
     typingNow.current = true;
@@ -296,8 +305,6 @@ function DraftEditor(
       if (typing.current !== null) clearTimeout(typing.current);
     };
   }, [session, typedAt]);
-
-  // Closing the tab with text not yet sent or kept asks first (the browser's own warning).
   useEffect(() => {
     if (snapshot.pendingCount === 0 && snapshot.refused.length === 0) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -315,6 +322,7 @@ function DraftEditor(
         person.principalId,
         PRESENCE_COLORS[colours.current.size % PRESENCE_COLORS.length],
       );
+      // Other people's carets, in the colours their avatars have.
     }
     return {
       id: person.principalId,
@@ -325,7 +333,6 @@ function DraftEditor(
       color: colours.current.get(person.principalId),
     };
   });
-  // Other people's carets, in the colours their avatars have.
   useEffect(() => {
     const view = editorView.current;
     if (!view) return;
@@ -344,26 +351,26 @@ function DraftEditor(
     session,
     snapshot.participants,
     snapshot.documentVersion,
+    // Access removed: nothing will reconnect or save, so the save state is gone too.
     typedAt,
     selfPrincipalId,
+    // Versions this person published themselves are not announced a second time.
   ]);
+  // The line and the next number follow a version this person just published,
+  // before the page's own list has been read again.
   const status = people
     .filter((person) => person.status !== "away" || people.length > 0)
+    // The editor's own view, for returning focus to the text after publishing.
     .map((person) =>
       t(`artifact.edit.presence.${person.status}`, { name: person.displayName })
     )
     .join(" · ");
   const pieces = snapshot.refused;
-  // Access removed: nothing will reconnect or save, so the save state is gone too.
   const ended = snapshot.connection === "ended";
   const bytesUsed = useSizeNote(session, snapshot.documentVersion, typedAt);
-  // Versions this person published themselves are not announced a second time.
   const [ownVersion, setOwnVersion] = useState<number | null>(null);
-  // The line and the next number follow a version this person just published,
-  // before the page's own list has been read again.
   const latestVersion = Math.max(publishedVersion ?? 0, ownVersion ?? 0) ||
     null;
-  // The editor's own view, for returning focus to the text after publishing.
   const editorView = useRef<EditorView | null>(null);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const chosenRange = useRef<{ from: number; to: number } | null>(null);
@@ -397,15 +404,14 @@ function DraftEditor(
   const copy = (piece: RefusedPiece) =>
     void globalThis.navigator?.clipboard?.writeText(piece.text);
   const sheet = (
-    <UI.Sheet
+    <SidePanel
       dismissLabel={t("artifact.edit.sheet.close")}
       onOpenChange={setSheetOpen}
       open={sheetOpen && pieces.length > 0}
       title={t("artifact.edit.sheet.title")}
-      variant="side"
     >
-      <UI.Stack gap="standard">
-        <UI.Text>{t("artifact.edit.sheet.intro")}</UI.Text>
+      <div className="flex flex-col gap-4">
+        <p className="text-sm">{t("artifact.edit.sheet.intro")}</p>
         <Pieces
           clock={clock}
           copy={copy}
@@ -413,29 +419,29 @@ function DraftEditor(
           pieces={pieces}
           t={t}
         />
-      </UI.Stack>
-    </UI.Sheet>
+      </div>
+    </SidePanel>
   );
 
   return (
-    <UI.Stack gap="standard">
-      <UI.Stack gap="compact">
-        <UI.Inline gap="compact" variant="between">
-          <UI.Inline gap="compact">
-            <UI.Badge>{t("artifact.edit.draft.badge")}</UI.Badge>
-            <UI.HelpTip label={t("artifact.edit.draft.helpLabel")}>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">{t("artifact.edit.draft.badge")}</Badge>
+            <HelpTip label={t("artifact.edit.draft.helpLabel")}>
               {t("artifact.edit.draft.help")}
-            </UI.HelpTip>
-          </UI.Inline>
+            </HelpTip>
+          </div>
           {publish.control}
-        </UI.Inline>
-        <UI.Text variant="hint">
+        </div>
+        <p className="text-sm text-foreground/70">
           {latestVersion === null
             ? t("artifact.edit.draft.lineNone")
             : t("artifact.edit.draft.line", { version: latestVersion })}
-        </UI.Text>
-      </UI.Stack>
-      <UI.PresenceRow
+        </p>
+      </div>
+      <PresenceRow
         aria-label={t("artifact.edit.presence.label")}
         overflowLabel={t("artifact.edit.presence.more", {
           count: Math.max(presence.length - 5, 0),
@@ -450,7 +456,7 @@ function DraftEditor(
       {publish.notices}
       {snapshot.banner?.kind === "published" &&
         snapshot.banner.versionNumber !== ownVersion && (
-        <UI.AlertBanner
+        <ArtifactNotice
           onDismiss={() => session.dismissBanner()}
           tone="information"
         >
@@ -462,51 +468,51 @@ function DraftEditor(
             : t("artifact.edit.banner.publishedUnnamed", {
               version: snapshot.banner.versionNumber,
             })}
-        </UI.AlertBanner>
+        </ArtifactNotice>
       )}
       {snapshot.banner?.kind === "replaced" && (
-        <UI.AlertBanner
+        <ArtifactNotice
           onDismiss={() => session.dismissBanner()}
           tone="information"
         >
           {t("artifact.edit.banner.replaced")}
-        </UI.AlertBanner>
+        </ArtifactNotice>
       )}
       {snapshot.banner?.kind === "revoked" && (
-        <UI.AlertBanner tone="error">
+        <ArtifactNotice tone="error">
           {t(
             pieces.length > 0
               ? "artifact.edit.banner.revokedUnsaved"
               : "artifact.edit.banner.revoked",
           )}
-        </UI.AlertBanner>
+        </ArtifactNotice>
       )}
       {restoredShown && restored !== null && pieces.length > 0 &&
         snapshot.banner?.kind !== "revoked" && (
-        <UI.AlertBanner
+        <ArtifactNotice
           action={
-            <UI.Button
+            <Button
               onClick={() => {
                 setRestoredShown(false);
                 setSheetOpen(true);
               }}
-              variant="secondary"
+              variant="outline"
             >
               {t("artifact.edit.restored.review")}
-            </UI.Button>
+            </Button>
           }
           onDismiss={() => setRestoredShown(false)}
           tone="information"
         >
           {t("artifact.edit.restored.body", { time: clock(restored) })}
-        </UI.AlertBanner>
+        </ArtifactNotice>
       )}
       {pieces.length > 0 && snapshot.banner?.kind !== "revoked" && (
-        <UI.InlineNotice
+        <ArtifactNotice
           action={
-            <UI.Button onClick={() => setSheetOpen(true)} variant="secondary">
+            <Button onClick={() => setSheetOpen(true)} variant="outline">
               {t("artifact.edit.refused.show")}
-            </UI.Button>
+            </Button>
           }
           tone="error"
         >
@@ -515,57 +521,56 @@ function DraftEditor(
             : pieces[0].cause === "stale"
             ? t("artifact.edit.refused.stale")
             : t("artifact.edit.refused.one")}
-        </UI.InlineNotice>
+        </ArtifactNotice>
       )}
       {suggestionsHost === null &&
         suggestions.listed.length + (suggestions.phase === "failed" ? 1 : 0) >
           0 &&
         (
-          <UI.Button
+          <Button
             data-testid="suggestions-open"
             onClick={() => setSuggestionsOpen(true)}
-            variant="secondary"
+            variant="outline"
           >
             {suggestions.phase === "failed" && suggestions.listed.length === 0
               ? t("artifact.edit.suggestions.titleNoCount")
               : t("artifact.edit.suggestions.title", {
                 count: suggestions.listed.length,
               })}
-          </UI.Button>
+          </Button>
         )}
       {suggestionsHost !== null &&
         createPortal(<SuggestionsPanel state={suggestions} />, suggestionsHost)}
       <SuggestionsConfirm state={suggestions} />
       {suggestionsHost === null && suggestionsOpen && (
-        <UI.Sheet
+        <SidePanel
           dismissLabel={t("artifact.edit.suggestions.sheetClose")}
           onOpenChange={setSuggestionsOpen}
           open
           title={suggestions.phase === "failed" &&
               suggestions.listed.length === 0
             ? t("artifact.edit.suggestions.titleNoCount")
+            // Once the sheet is gone, show the text the card points at.
             : t("artifact.edit.suggestions.title", {
               count: suggestions.listed.length,
             })}
-          variant="side"
         >
           <SuggestionsPanel
             hideTitle
             afterChoose={() => {
               setSuggestionsOpen(false);
-              // Once the sheet is gone, show the text the card points at.
               globalThis.requestAnimationFrame(() => reshowChosen());
             }}
             state={suggestions}
           />
-        </UI.Sheet>
+        </SidePanel>
       )}
       {bytesUsed >= DOCUMENT_LIMIT_BYTES && (
-        <UI.InlineNotice tone="warning">
+        <ArtifactNotice tone="warning">
           {t("artifact.edit.limit")}
-        </UI.InlineNotice>
+        </ArtifactNotice>
       )}
-      <UI.DocumentEditor
+      <DocumentEditor
         aria-label={t("artifact.edit.label")}
         data-testid="artifact-editor"
         extensions={extensions}
@@ -587,14 +592,14 @@ function DraftEditor(
       )}
       {sheet}
       {publish.dialog}
-      <UI.AlertDialog
+      <ArtifactAlertDialog
         cancelAction={
-          <UI.Button onClick={() => setDiscarding(null)} variant="secondary">
+          <Button onClick={() => setDiscarding(null)} variant="outline">
             {t("artifact.edit.discard.cancel")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <Button
             onClick={() => {
               if (discarding) session.discardRefused(discarding.id);
               setDiscarding(null);
@@ -602,20 +607,21 @@ function DraftEditor(
             variant="destructive"
           >
             {t("artifact.edit.discard.confirm")}
-          </UI.Button>
+          </Button>
         }
         onOpenChange={(open) => !open && setDiscarding(null)}
         open={discarding !== null}
+        /** The size the shared text has reached, re-read when it changes. */
         title={t("artifact.edit.discard.title")}
       >
-        {t("artifact.edit.discard.body")}
-      </UI.AlertDialog>
-    </UI.Stack>
+        <p>{t("artifact.edit.discard.body")}</p>
+      </ArtifactAlertDialog>
+    </div>
   );
 }
 
-/** The size the shared text has reached, re-read when it changes. */
 function useSizeNote(
+  // The document's own changes are the trigger.
   session: CollaborationSession,
   version: number,
   changedAt: number,
@@ -624,7 +630,6 @@ function useSizeNote(
     () =>
       new TextEncoder().encode(session.document.getText("body").toString())
         .length,
-    // The document's own changes are the trigger.
     [session, version, changedAt],
   );
 }
@@ -639,27 +644,66 @@ function Pieces(
   },
 ) {
   return (
-    <UI.Stack gap="standard">
+    <div className="flex flex-col gap-4">
       {[...pieces].sort((a, b) => b.typedAt - a.typedAt).map((piece) => (
-        <UI.Stack gap="compact" key={piece.id}>
-          <UI.Text variant="caption">
+        <div className="flex flex-col gap-2" key={piece.id}>
+          <p className="text-xs text-foreground/70">
             {t("artifact.edit.sheet.typedAt", { time: clock(piece.typedAt) })}
-          </UI.Text>
-          <UI.DataText state="wrapped" variant="code">{piece.text}</UI.DataText>
-          <UI.Inline gap="compact">
-            <UI.Button onClick={() => copy(piece)} variant="secondary">
+          </p>
+          <DataText state="wrapped" variant="code">{piece.text}</DataText>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              onClick={() =>
+                copy(piece)}
+              variant="outline"
+            >
               {t("artifact.edit.sheet.copy")}
-            </UI.Button>
-            <UI.Button
+            </Button>
+            <Button
               onClick={() =>
                 onDiscard(piece)}
-              variant="secondary"
+              variant="outline"
             >
               {t("artifact.edit.sheet.discard")}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
+            </Button>
+          </div>
+        </div>
       ))}
-    </UI.Stack>
+    </div>
+  );
+}
+
+function SidePanel(
+  { children, dismissLabel, onOpenChange, open, title }: Readonly<{
+    children: ReactNode;
+    dismissLabel: string;
+    onOpenChange: (open: boolean) => void;
+    open: boolean;
+    title: ReactNode;
+  }>,
+) {
+  return (
+    <Sheet onOpenChange={onOpenChange} open={open}>
+      <SheetContent
+        aria-describedby={undefined}
+        className="overflow-y-auto"
+        showCloseButton={false}
+        side="right"
+      >
+        <SheetHeader className="flex-row items-center justify-between gap-2">
+          <SheetTitle>{title}</SheetTitle>
+          <Button
+            aria-label={dismissLabel}
+            onClick={() => onOpenChange(false)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4 pb-4">{children}</div>
+      </SheetContent>
+    </Sheet>
   );
 }

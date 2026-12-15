@@ -1,5 +1,5 @@
-import * as UI from "@bakery/ui";
 import { useSyncExternalStore } from "react";
+import { InlineLink } from "@/components/ui/inline-link";
 
 export const RUN_OUTPUTS_ID = "task-run-artifacts";
 
@@ -26,9 +26,8 @@ export function RunArtifactsLink(
   const onPage = useSyncExternalStore(watchPage, () => runOutputs() !== null);
   if (!onPage) return null;
   return (
-    <UI.Link
+    <InlineLink
       href={`#${RUN_OUTPUTS_ID}`}
-      variant="sentence"
       onClick={(event) => {
         event.preventDefault();
         if (onLeave === undefined) return showRunOutputs();
@@ -37,6 +36,6 @@ export function RunArtifactsLink(
       }}
     >
       {label}
-    </UI.Link>
+    </InlineLink>
   );
 }

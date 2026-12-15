@@ -1,9 +1,14 @@
 import type { ComponentProps, MutableRefObject, ReactNode, Ref } from "react";
 import type { MentionField } from "../mentions/useMentionField.tsx";
-import * as UI from "@bakery/ui";
+import { ArtifactDiscussion, CodeBlock, SendToAgentDialog } from "@bakery/ui";
+import { FormField } from "@/components/form-field";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 export type ArtifactDiscussionViewProps =
-  & Omit<ComponentProps<typeof UI.ArtifactDiscussion>, "actions" | "composer">
+  & Omit<ComponentProps<typeof ArtifactDiscussion>, "actions" | "composer">
   & {
     readonly replyAction: {
       readonly label: string;
@@ -26,27 +31,27 @@ export function ArtifactDiscussionView(
     ArtifactDiscussionViewProps,
 ) {
   return (
-    <UI.ArtifactDiscussion
+    <ArtifactDiscussion
       {...thread}
       actions={
         <>
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
             disabled={replyAction.disabled}
             aria-pressed={replyAction.pressed}
             onClick={replyAction.onClick}
           >
             {replyAction.label}
-          </UI.Button>
+          </Button>
           {resolveAction
             ? (
-              <UI.Button
-                variant="secondary"
+              <Button
+                variant="outline"
                 disabled={resolveAction.disabled}
                 onClick={resolveAction.onClick}
               >
                 {resolveAction.label}
-              </UI.Button>
+              </Button>
             )
             : null}
           {additionalActions}
@@ -89,6 +94,7 @@ export function ArtifactCommentComposerView(
 ) {
   return (
     <form
+      className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         composer.onSubmit();
@@ -96,14 +102,14 @@ export function ArtifactCommentComposerView(
     >
       {composer.mentionField?.notice
         ? (
-          <UI.InlineNotice role="alert" tone="error">
-            {composer.mentionField.notice}
-          </UI.InlineNotice>
+          <Alert role="alert" variant="destructive">
+            <AlertDescription>{composer.mentionField.notice}</AlertDescription>
+          </Alert>
         )
         : null}
       {composer.mentionField?.picker ?? null}
-      <UI.Label htmlFor={composer.id}>{composer.label}</UI.Label>
-      <textarea
+      <Label htmlFor={composer.id}>{composer.label}</Label>
+      <Textarea
         {...(composer.mentionField?.fieldProps ?? {})}
         id={composer.id}
         ref={(node) => {
@@ -146,8 +152,8 @@ export function ArtifactCommentComposerView(
       />
       {composer.mentionField?.row ?? null}
       {composer.mode.kind === "comment" ? composer.mode.anchor : null}
-      <UI.Inline>
-        <UI.Button
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
           type="submit"
           aria-describedby={composer.sendReason
             ? `${composer.id}-reason`
@@ -155,18 +161,18 @@ export function ArtifactCommentComposerView(
           disabled={composer.disabled}
         >
           {composer.submitLabel}
-        </UI.Button>
+        </Button>
         {composer.agentAction}
-      </UI.Inline>
+      </div>
       {composer.sendReason
         ? (
-          <UI.Text
+          <p
+            className="m-0 text-sm text-foreground/70"
             id={`${composer.id}-reason`}
             role="status"
-            variant="caption"
           >
             {composer.sendReason}
-          </UI.Text>
+          </p>
         )
         : null}
     </form>
@@ -185,11 +191,19 @@ export function ArtifactAgentControlView(
 ) {
   return (
     <>
-      <UI.Button variant="secondary" disabled={disabled} onClick={onOpen}>
+      <Button variant="outline" disabled={disabled} onClick={onOpen}>
         {label}
-      </UI.Button>
-      {unavailable ? <UI.Text variant="caption">{unavailable}</UI.Text> : null}
-      {sent ? <UI.InlineNotice tone="success">{sent}</UI.InlineNotice> : null}
+      </Button>
+      {unavailable
+        ? <p className="m-0 text-sm text-foreground/70">{unavailable}</p>
+        : null}
+      {sent
+        ? (
+          <Alert role="status">
+            <AlertDescription>{sent}</AlertDescription>
+          </Alert>
+        )
+        : null}
       {dialog}
     </>
   );
@@ -220,7 +234,7 @@ export type ArtifactAgentDialogViewProps = {
 
 export function ArtifactAgentDialogView(props: ArtifactAgentDialogViewProps) {
   return (
-    <UI.SendToAgentDialog
+    <SendToAgentDialog
       title={props.title}
       description={props.description}
       open={props.open}
@@ -228,37 +242,41 @@ export function ArtifactAgentDialogView(props: ArtifactAgentDialogViewProps) {
       dismissLabel={props.dismissLabel}
       actions={
         <>
-          <UI.Button variant="secondary" onClick={props.cancel.onClick}>
+          <Button variant="outline" onClick={props.cancel.onClick}>
             {props.cancel.label}
-          </UI.Button>
-          <UI.Button
+          </Button>
+          <Button
             onClick={props.submit.onClick}
             disabled={props.submit.disabled}
           >
             {props.submit.label}
-          </UI.Button>
+          </Button>
         </>
       }
     >
-      <UI.CodeBlock code={props.context} />
-      <UI.Field htmlFor={props.message.id} label={props.message.label}>
-        <textarea
+      <CodeBlock code={props.context} />
+      <FormField htmlFor={props.message.id} label={props.message.label}>
+        <Textarea
           id={props.message.id}
           value={props.message.value}
           onChange={(event) =>
             props.message.onChange(event.currentTarget.value)}
         />
-      </UI.Field>
+      </FormField>
       {props.failure
-        ? <UI.InlineNotice tone="error">{props.failure}</UI.InlineNotice>
+        ? (
+          <Alert variant="destructive">
+            <AlertDescription>{props.failure}</AlertDescription>
+          </Alert>
+        )
         : null}
       {props.reload
         ? (
-          <UI.Button variant="secondary" onClick={props.reload.onClick}>
+          <Button variant="outline" onClick={props.reload.onClick}>
             {props.reload.label}
-          </UI.Button>
+          </Button>
         )
         : null}
-    </UI.SendToAgentDialog>
+    </SendToAgentDialog>
   );
 }

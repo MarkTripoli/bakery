@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Label } from "@/components/ui/label";
 import {
   type ArtifactCommentComposerModel,
   ArtifactDiscussionView,
@@ -101,7 +105,11 @@ export function ArtifactCommentThread(
     if (expanded) void replies.refetch();
   }, [expanded, root.version, replies.refetch]);
   return (
-    <UI.Stack gap="compact" id={`comment-${root.id}`} tabIndex={-1}>
+    <div
+      className="flex flex-col gap-2"
+      id={`comment-${root.id}`}
+      tabIndex={-1}
+    >
       <ArtifactDiscussionView
         composer={composer}
         title={t("artifact.comments.discussion")}
@@ -134,9 +142,9 @@ export function ArtifactCommentThread(
             author: authorOf(item.authorName),
             body: (
               <>
-                <UI.Text>
+                <p className="m-0 text-sm">
                   {item.deletedAt ? t("artifact.comments.deleted") : item.body}
-                </UI.Text>
+                </p>
                 {canEdit(item)
                   ? (
                     <ArtifactCommentEditor
@@ -175,49 +183,56 @@ export function ArtifactCommentThread(
         ? <ArtifactCommentEditor comment={root} onUpdated={onUpdated} />
         : null}
       {shared ? null : (
-        <UI.Link
+        <InlineLink
+          className="text-primary-hover"
           href={`/tasks/${artifact.taskId}/artifacts/${artifact.id}?version=${
             encodeURIComponent(root.artifactVersionId)
           }&comment=${encodeURIComponent(root.id)}`}
         >
           {t("artifact.comments.original")}
-        </UI.Link>
+        </InlineLink>
       )}
-      <UI.Inline gap="compact">
-        <UI.Button variant="secondary" onClick={() => setExpanded(!expanded)}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" onClick={() => setExpanded(!expanded)}>
           {t("artifact.comments.replies")}
-        </UI.Button>
-      </UI.Inline>
+        </Button>
+      </div>
       {!root.deletedAt && selectable && artifact.taskTitle
         ? (
-          <UI.Checkbox
-            checked={selected}
-            onChange={(event) => onSelect(event.currentTarget.checked)}
-          >
-            {t("artifact.comments.select")}
-          </UI.Checkbox>
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id={`artifact-comment-select-${root.id}`}
+              checked={selected}
+              onCheckedChange={(checked) => onSelect(checked === true)}
+            />
+            <Label htmlFor={`artifact-comment-select-${root.id}`}>
+              {t("artifact.comments.select")}
+            </Label>
+          </div>
         )
         : null}
       {expanded
         ? (
-          <UI.Stack gap="compact">
+          <div className="flex flex-col gap-2">
             {replies.isError
               ? (
-                <UI.InlineNotice tone="error">
-                  {t("artifact.comments.error")}
-                </UI.InlineNotice>
+                <Alert variant="destructive">
+                  <AlertDescription>
+                    {t("artifact.comments.error")}
+                  </AlertDescription>
+                </Alert>
               )
               : null}
             {replies.hasNextPage
               ? (
-                <UI.Button onClick={() => void replies.fetchNextPage()}>
+                <Button onClick={() => void replies.fetchNextPage()}>
                   {t("artifact.comments.more")}
-                </UI.Button>
+                </Button>
               )
               : null}
-          </UI.Stack>
+          </div>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

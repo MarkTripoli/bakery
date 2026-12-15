@@ -541,31 +541,33 @@ for (
       await still(page, "delivery-range-reversed");
     });
 
-    test("a missing or unreadable custom date says which to choose and loads nothing", async ({ page }) => {
-      const seen = await deliveryFixture(page);
-      const before = seen.metricReads;
-      for (
-        const [query, words] of [
-          ["from=notadate&to=2026-11-10", "Choose a start date."],
-          ["from=2026-11-10", "Choose an end date."],
-          ["from=&to=", "Choose a start date and an end date."],
-          [
-            "from=2026-11-29&to=2026-11-28",
-            "Choose an end date on or after the start date.",
-          ],
-        ] as const
-      ) {
+    for (
+      const [query, words, shot] of [
+        ["from=notadate&to=2026-11-10", "Choose a start date.", null],
+        ["from=2026-11-10", "Choose an end date.", null],
+        [
+          "from=&to=",
+          "Choose a start date and an end date.",
+          "delivery-date-missing",
+        ],
+      ] as const
+    ) {
+      test(`a custom range of ${query} says "${words}" and loads nothing`, async ({ page }) => {
+        const seen = await deliveryFixture(page);
+        const before = seen.metricReads;
         await page.goto(`/delivery?period=custom&${query}`);
         await expect(page.getByText(words, { exact: true })).toBeVisible();
         await expect(page.getByRole("heading", { name: "Over time" }))
           .toHaveCount(0);
         await expect(page.getByText("Delivery could not be loaded."))
           .toHaveCount(0);
-      }
-      expect(seen.metricReads).toBe(before);
-      await page.mouse.move(700, 700);
-      await still(page, "delivery-date-missing");
-    });
+        expect(seen.metricReads).toBe(before);
+        if (shot !== null) {
+          await page.mouse.move(700, 700);
+          await still(page, shot);
+        }
+      });
+    }
 
     const NOT_FOUND =
       "That repository wasn't found, so this shows all repositories.";
@@ -606,7 +608,7 @@ for (
       await expect(page.getByText("Delivery could not be loaded."))
         .toHaveCount(0);
       await expect(page).not.toHaveURL(/repository=/);
-      const notice = page.locator('[data-ui-component="inlineNotice"]').filter({
+      const notice = page.locator('[data-slot="alert"]').filter({
         hasText: NOT_FOUND,
       });
       await expect(notice).toHaveCount(1);

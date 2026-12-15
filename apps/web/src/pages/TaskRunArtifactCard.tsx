@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { FileTextIcon } from "lucide-react";
-import * as UI from "@bakery/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { ArtifactResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -115,12 +116,13 @@ export function TaskRunArtifactCard(
     return (
       <div className="px-3 py-1">
         <LoadingArea>
-          <UI.Stack
+          <div
             aria-busy="true"
             aria-label={t("tasks.fileDetails.loading")}
+            className="flex flex-col gap-4"
           >
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+            <Skeleton className="motion-reduce:animate-none h-5 w-full" />
+          </div>
         </LoadingArea>
       </div>
     );
@@ -198,9 +200,11 @@ export function TaskRunArtifactCard(
       </div>
       {downloadState === "error" && (
         <div className="basis-full pb-1">
-          <UI.InlineNotice tone="error">
-            {t("tasks.run.artifact.downloadError")}
-          </UI.InlineNotice>
+          <Alert variant="destructive">
+            <AlertDescription>
+              {t("tasks.run.artifact.downloadError")}
+            </AlertDescription>
+          </Alert>
         </div>
       )}
       {tooLarge && (

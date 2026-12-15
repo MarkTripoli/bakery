@@ -1,5 +1,9 @@
 import { type ReactNode, useState } from "react";
-import * as UI from "@bakery/ui";
+import { LineChart } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LoadFailedState } from "@/components/load-failed";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
   chartGaps,
@@ -75,34 +79,40 @@ export function DeliveryChart(
   }));
   const gapCount = chartMissingDays(points, to);
   return (
-    <UI.Panel data-section="delivery-over-time">
-      <UI.Stack gap="standard">
-        <UI.PanelHead title={translate("delivery.chart.heading")} />
-        <UI.Inline gap="compact" variant="between">
-          <UI.Inline gap="compact">{showMenu}</UI.Inline>
-          <UI.Button
+    <Card className="px-6" data-section="delivery-over-time">
+      <div className="flex flex-col gap-4">
+        <h2 className="m-0 text-base font-medium text-foreground">
+          {translate("delivery.chart.heading")}
+        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">{showMenu}</div>
+          <Button
             aria-pressed={asTable}
             onClick={() => setAsTable(!asTable)}
-            variant="secondary"
+            variant="outline"
           >
             {translate(
               asTable ? "delivery.chart.asChart" : "delivery.chart.asTable",
             )}
-          </UI.Button>
-        </UI.Inline>
+          </Button>
+        </div>
         {status === "loading"
           ? (
             <LoadingArea>
-              <UI.Skeleton aria-label={translate("delivery.loading")} />
+              <Skeleton
+                aria-label={translate("delivery.loading")}
+                className="h-48 w-full"
+              />
             </LoadingArea>
           )
           : status === "error"
           ? (
-            <UI.ErrorState
+            <LoadFailedState
+              size="panel"
               action={
-                <UI.Button onClick={onRetry} variant="secondary">
+                <Button onClick={onRetry} variant="outline">
                   {translate("delivery.chart.retry")}
-                </UI.Button>
+                </Button>
               }
               title={translate("delivery.chart.error")}
               variant="region"
@@ -112,12 +122,15 @@ export function DeliveryChart(
           ? table
           : measured === 0
           ? (
-            <UI.Text data-result="chart-empty" variant="muted">
+            <p
+              className="m-0 text-sm text-foreground/70"
+              data-result="chart-empty"
+            >
               {translate("delivery.chart.noDataPeriod")}
-            </UI.Text>
+            </p>
           )
           : (
-            <UI.LineChart
+            <LineChart
               data-testid="delivery-chart"
               describe={(hiddenGapLabels) =>
                 gaps.length === 0
@@ -148,7 +161,7 @@ export function DeliveryChart(
               startLabel={day.format(new Date(points[0]!.at))}
             />
           )}
-      </UI.Stack>
-    </UI.Panel>
+      </div>
+    </Card>
   );
 }
