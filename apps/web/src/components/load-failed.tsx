@@ -62,7 +62,7 @@ export function LoadFailedState(
       data-state={state}
       data-variant={variant}
       className={cn(
-        "font-sans text-foreground",
+        "bg-card font-sans text-card-foreground",
         FRAME[size],
         variant === "page" && "min-h-60",
       )}

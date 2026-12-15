@@ -1,6 +1,7 @@
 import {
   type ClipboardEvent,
   type KeyboardEvent,
+  type RefObject,
   useCallback,
   useEffect,
   useId,
@@ -21,12 +22,24 @@ import {
 } from "@bakery/ui";
 import {
   CHIP_FRAME,
-  CHIP_HOST,
   CHIP_UNREADABLE,
   ChipContent,
   chipIcon,
   isUnreadableChip,
 } from "@/components/brief-editor";
+import {
+  caretAfter,
+  CHIP_HOST,
+  chipHost,
+  chipsOf,
+  deleteTextIn,
+  endMarker,
+  neighbour,
+  placePopover,
+  rangeHasChip,
+  seed,
+  serialize,
+} from "@/components/chip-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -56,168 +69,8 @@ function ItemIcon({ glyph }: { glyph: PromptChip["glyph"] }) {
   return <Icon aria-hidden="true" className="size-4 shrink-0" />;
 }
 
-const MARKER = /\[ref:(\d+)\]/g;
-const LITERAL_MARKER = "[ref\u200b:";
+const PROMPT_CHIP_HOST = CHIP_HOST + " group/chip";
 const TRIGGER_AT_CARET = /(^|[\s ])([/@])([^\s /@]{0,30})$/;
-const MENU_GAP = 6;
-const SCREEN_EDGE = 16;
-const PHONE_WIDTH = 640;
-
-function chipHost(key: string): HTMLElement {
-  const host = globalThis.document.createElement("span");
-  host.contentEditable = "false";
-  host.dataset.chipKey = key;
-  host.className = CHIP_HOST + " group/chip";
-  return host;
-}
-
-function endMarker(): HTMLElement {
-  const end = globalThis.document.createElement("br");
-  end.dataset.promptEnd = "true";
-  return end;
-}
-
-function isEnd(node: Node): boolean {
-  return node instanceof HTMLElement && node.dataset.promptEnd !== undefined;
-}
-
-function chipKeyOf(node: Node): string | undefined {
-  return node instanceof HTMLElement ? node.dataset.chipKey : undefined;
-}
-
-function serialize(box: HTMLElement): { value: string; keys: string[] } {
-  const keys: string[] = [];
-  let value = "";
-  const walk = (node: Node) => {
-    const key = chipKeyOf(node);
-    if (node instanceof Text) {
-      value += node.data.replaceAll("\u00a0", " ").replaceAll(
-        "[ref:",
-        LITERAL_MARKER,
-      );
-    } else if (key !== undefined) {
-      keys.push(key);
-      value += "[ref:" + keys.length + "]";
-    } else if (isEnd(node)) {
-      return;
-    } else if (node instanceof HTMLBRElement) {
-      value += "\n";
-    } else if (node instanceof HTMLElement) {
-      if (value !== "" && !value.endsWith("\n")) value += "\n";
-      node.childNodes.forEach(walk);
-    }
-  };
-  box.childNodes.forEach(walk);
-  return { value, keys };
-}
-
-function seed(
-  box: HTMLElement,
-  value: string,
-  chips: readonly PromptChip[],
-): void {
-  box.replaceChildren();
-  let from = 0;
-  for (const found of value.matchAll(MARKER)) {
-    const chip = chips[Number(found[1]) - 1];
-    if (chip === undefined) continue;
-    if (found.index > from) {
-      box.append(
-        globalThis.document.createTextNode(value.slice(from, found.index)),
-      );
-    }
-    box.append(chipHost(chip.key));
-    from = found.index + found[0].length;
-  }
-  if (from < value.length) {
-    box.append(globalThis.document.createTextNode(value.slice(from)));
-  }
-  box.append(endMarker());
-}
-
-function chipsOf(box: HTMLElement): HTMLElement[] {
-  return Array.from(box.querySelectorAll<HTMLElement>("[data-chip-key]"));
-}
-
-function caretAfter(node: Node): void {
-  const selection = globalThis.getSelection();
-  const range = globalThis.document.createRange();
-  range.setStartAfter(node);
-  range.collapse(true);
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-}
-
-function neighbour(box: HTMLElement, forward: boolean): Node | null {
-  const selection = globalThis.getSelection();
-  if (!selection?.rangeCount || !selection.isCollapsed) return null;
-  const { startContainer: container, startOffset: offset } = selection
-    .getRangeAt(0);
-  let node: Node | null = null;
-  if (container === box) {
-    node = box.childNodes[forward ? offset : offset - 1] ?? null;
-  } else if (container instanceof Text && box.contains(container)) {
-    const length = container.data.length;
-    if (forward ? offset === length : offset === 0) {
-      node = forward ? container.nextSibling : container.previousSibling;
-    }
-  }
-  while (node instanceof Text && node.data === "") {
-    node = forward ? node.nextSibling : node.previousSibling;
-  }
-  return node;
-}
-
-function rangeHasChip(box: HTMLElement, range: Range): boolean {
-  return chipsOf(box).some((host) => range.intersectsNode(host));
-}
-
-function deleteTextIn(box: HTMLElement, range: Range): void {
-  const walker = globalThis.document.createTreeWalker(
-    box,
-    NodeFilter.SHOW_TEXT,
-  );
-  const hit: Text[] = [];
-  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-    if (
-      node instanceof Text && range.intersectsNode(node) &&
-      node.parentElement?.closest("[data-chip-key]") === null
-    ) {
-      hit.push(node);
-    }
-  }
-  const { startContainer, startOffset, endContainer, endOffset } = range;
-  for (const node of hit) {
-    const from = node === startContainer ? startOffset : 0;
-    const to = node === endContainer ? endOffset : node.length;
-    if (to > from) node.deleteData(from, to - from);
-  }
-  range.collapse(true);
-  const selection = globalThis.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-}
-
-function placeMenu(menu: HTMLElement, anchor: DOMRect): void {
-  const screenWidth = globalThis.document.documentElement.clientWidth;
-  const phone = screenWidth < PHONE_WIDTH;
-  const width = Math.min(
-    phone ? screenWidth : menu.offsetWidth,
-    screenWidth - SCREEN_EDGE * 2,
-  );
-  let left = phone ? SCREEN_EDGE : anchor.left;
-  if (!phone && left + width > screenWidth - SCREEN_EDGE) {
-    left = anchor.right - width;
-  }
-  left = Math.max(SCREEN_EDGE, left);
-  const room = globalThis.innerHeight - anchor.bottom - MENU_GAP;
-  const top = menu.offsetHeight > room && anchor.top > room
-    ? anchor.top - MENU_GAP - menu.offsetHeight
-    : anchor.bottom + MENU_GAP;
-  menu.style.left = (phone ? left : Math.round(left)) + "px";
-  menu.style.top = Math.round(top) + "px";
-  menu.style.width = phone ? width + "px" : "";
-}
 
 function ChipBody(
   { chip, host, expanded, onOpen }: {
@@ -285,7 +138,7 @@ function ChipCard(
   const panel = useRef<HTMLDivElement>(null);
   const detail = chip.detail;
   useLayoutEffect(() => {
-    if (panel.current !== null) placeMenu(panel.current, anchor);
+    if (panel.current !== null) placePopover(panel.current, anchor);
   }, [anchor, chip]);
   useLayoutEffect(() => {
     (panel.current?.querySelector<HTMLElement>("button, a") ?? panel.current)
@@ -379,8 +232,9 @@ function ChipCard(
 }
 
 function PromptMenuPanel(
-  { menu, open, active, listId, onHover, onPick }: {
+  { menu, open, column, active, listId, onHover, onPick }: {
     menu: PromptMenu;
+    column: RefObject<HTMLDivElement | null>;
     open: OpenMenu;
     active: number;
     listId: string;
@@ -390,8 +244,14 @@ function PromptMenuPanel(
 ) {
   const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (panel.current !== null) placeMenu(panel.current, open.anchor);
-  }, [open.anchor, menu]);
+    if (panel.current !== null) {
+      placePopover(
+        panel.current,
+        open.anchor,
+        column.current?.parentElement?.getBoundingClientRect(),
+      );
+    }
+  }, [open.anchor, menu, column]);
   let index = -1;
   return createPortal(
     <div
@@ -585,7 +445,7 @@ export function PromptEditor(
     const same = emitted.current?.value === value &&
       (emitted.current.keys === keys || !value.includes("[ref:"));
     if (same) return;
-    seed(el, value, chips);
+    seed(el, value, chips, PROMPT_CHIP_HOST);
     emitted.current = null;
     refresh();
   }, [value, chips, refresh]);
@@ -686,7 +546,7 @@ export function PromptEditor(
     } else {
       const space = globalThis.document.createTextNode(" ");
       range.insertNode(space);
-      range.insertNode(chipHost(chip.key));
+      range.insertNode(chipHost(chip.key, PROMPT_CHIP_HOST));
       caretAfter(space);
     }
     setOpen(null);
@@ -722,7 +582,7 @@ export function PromptEditor(
         fragment.append(globalThis.document.createTextNode(segment));
       } else {
         known.current.set(segment.key, segment);
-        fragment.append(chipHost(segment.key));
+        fragment.append(chipHost(segment.key, PROMPT_CHIP_HOST));
       }
     }
     const last = fragment.lastChild;
@@ -948,6 +808,7 @@ export function PromptEditor(
         ? (
           <PromptMenuPanel
             active={active}
+            column={box}
             listId={listId}
             menu={menu}
             onHover={setActive}

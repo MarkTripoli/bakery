@@ -10,7 +10,6 @@ import {
   type PromptChipCardLabels,
   type PromptChipDetail,
   type PromptChipState,
-  PromptEditor,
   type PromptMenu,
   type PromptMenuGroup,
   type PromptMenuItem,
@@ -18,13 +17,13 @@ import {
   type PromptSegment,
   type PromptTrigger,
   type TaskComposerPrompt,
-} from "./prompt-editor.tsx";
+} from "./prompt-types.ts";
 
 export type TaskComposerSetupReason = NonNullable<
   ClientOutputMap["Page<WorkflowPreset>"]["items"][number]["availability"]
 >["reasons"][number];
 
-export { isTaskComposerTaskType, PromptEditor, TASK_COMPOSER_TASK_TYPES };
+export { isTaskComposerTaskType, TASK_COMPOSER_TASK_TYPES };
 export type { TaskComposerTaskType };
 
 export type TaskComposerOption = {

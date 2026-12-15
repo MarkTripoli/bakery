@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import * as UI from "@bakery/ui";
 import { ArtifactViewer } from "@/components/artifact-viewer";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { Button } from "@/components/ui/button";
 import { useShellViewport } from "../app/responsive.ts";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
@@ -335,18 +336,16 @@ export function ArtifactUnavailableView(
       >
         {preview.state === "denied"
           ? (
-            <UI.ErrorState
+            <LoadFailedState
               title={preview.denied.title}
               description={preview.denied.description}
+              size="panel"
               action={preview.denied.action === undefined
                 ? undefined
                 : (
-                  <UI.Button
-                    variant="outline"
-                    onClick={preview.denied.action.onClick}
-                  >
+                  <LoadFailedAction onClick={preview.denied.action.onClick}>
                     {preview.denied.action.label}
-                  </UI.Button>
+                  </LoadFailedAction>
                 )}
             />
           )
