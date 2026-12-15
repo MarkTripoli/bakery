@@ -1,4 +1,4 @@
-import { loadFailed } from "./helpers/load-failed.ts";
+import { anyLoadFailure, loadFailed } from "./helpers/load-failed.ts";
 import {
   expect as baseExpect,
   type Locator,
@@ -299,7 +299,7 @@ test("a page that cannot be shown says why in place of the frame", async ({ page
     await expect(page.locator("iframe.ui-sealed-frame")).toHaveCount(0);
     if (words === "You do not have access to this page") {
       await expectScene(
-        loadFailed(page),
+        anyLoadFailure(page),
         "forbidden",
       );
     }

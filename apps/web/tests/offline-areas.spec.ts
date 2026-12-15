@@ -1,4 +1,4 @@
-import { loadFailed } from "./helpers/load-failed.ts";
+import { anyLoadFailure } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import { followInApp, goOffline } from "./helpers/go-offline.ts";
 import {
@@ -235,7 +235,7 @@ test.describe("desktop: a sidebar area never read, opened offline", () => {
         .toHaveCount(0);
       await expect(main.locator("[data-ui-component=emptyState]"))
         .toHaveCount(0);
-      await expect(loadFailed(main))
+      await expect(anyLoadFailure(main))
         .toHaveCount(0);
       await expect(main.getByRole("button", { name: "Try again" }))
         .toHaveCount(0);

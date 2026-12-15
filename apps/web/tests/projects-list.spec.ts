@@ -1,4 +1,4 @@
-import { loadFailed } from "./helpers/load-failed.ts";
+import { anyLoadFailure } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import {
   application,
@@ -192,7 +192,7 @@ for (
       await expect(retry).toBeVisible();
       await page.mouse.move(700, 700);
       await expectScene(
-        loadFailed(page),
+        anyLoadFailure(page),
         "server-error",
       );
       await shot(page, "projects-repositories-failed");

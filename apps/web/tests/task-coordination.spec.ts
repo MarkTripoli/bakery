@@ -1,4 +1,4 @@
-import { loadFailed } from "./helpers/load-failed.ts";
+import { anyLoadFailure, loadFailed } from "./helpers/load-failed.ts";
 import { shot } from "./helpers/real-api.ts";
 import {
   expect,
@@ -784,7 +784,7 @@ test("a forbidden read shows no plan data", async ({ page }) => {
   )
     .toBeVisible();
   await expectScene(
-    loadFailed(page),
+    anyLoadFailure(page),
     "forbidden",
   );
   await expect(page.locator("[data-lane-key]")).toHaveCount(0);

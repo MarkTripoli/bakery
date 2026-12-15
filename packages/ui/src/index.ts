@@ -183,12 +183,7 @@ export {
   markInvisible,
   withoutTransportReturns,
 } from "./code-diff.ts";
-export {
-  type DiffPosition,
-  DiffReview,
-  type DiffReviewFile,
-  type DiffReviewLabels,
-} from "./code-diff-review.tsx";
+export { type DiffPosition, DiffReview } from "./code-diff-review.tsx";
 export { CodeDiff, HighlightedCode } from "./code-diff-view.tsx";
 export { markedNodes } from "./invisible-marks.ts";
 export { useOverflowClip } from "./use-overflow-clip.ts";

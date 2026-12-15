@@ -1,4 +1,4 @@
-import { loadFailed } from "./helpers/load-failed.ts";
+import { anyLoadFailure } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import {
   MOCK_ORGANIZATION_ID,
@@ -114,7 +114,7 @@ async function expectNoAccess(page: Page, name: string) {
   await expect(state.getByRole("button")).toHaveCount(0);
   await expectScene(state, "forbidden");
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-  await expect(loadFailed(page))
+  await expect(anyLoadFailure(page))
     .toHaveCount(0);
   await expect(page.getByRole("button", { name: /^(Try again|Retry)$/ }))
     .toHaveCount(0);
@@ -139,7 +139,7 @@ for (const { path, name } of PAGES) {
 test("a member whose read is not found is not told their role is the reason", async ({ page }) => {
   await refuseEverything(page, "developer", 404);
   await page.goto("/library?tab=agents");
-  await expect(loadFailed(page))
+  await expect(anyLoadFailure(page))
     .toContainText("The library could not be loaded.");
   await expect(page.getByTestId("no-access")).toHaveCount(0);
 });
@@ -174,7 +174,7 @@ for (const { path, name } of MORE) {
     await expect(state).toHaveCount(1);
     await expect(state).toContainText(`You don’t have access to ${name}`);
     await expect(state.getByRole("button")).toHaveCount(0);
-    await expect(loadFailed(page))
+    await expect(anyLoadFailure(page))
       .toHaveCount(0);
     await expect(
       page.getByText(
