@@ -2,34 +2,55 @@ const RESTORE_WINDOW_MS = 15_000;
 
 type Restore = { count: number; at: number };
 
-let restores: Restore[] = [];
+export type OwnUnreadRestore = {
+  settle(count: number): void;
+  cancel(): void;
+};
 
-function dropStale(now: number) {
-  restores = restores.filter((restore) =>
+const restoresByScope = new Map<string, Restore[]>();
+
+function liveRestores(scopeKey: string, now: number): Restore[] {
+  const live = (restoresByScope.get(scopeKey) ?? []).filter((restore) =>
     restore.count > 0 && now - restore.at <= RESTORE_WINDOW_MS
   );
+  if (live.length === 0) restoresByScope.delete(scopeKey);
+  else restoresByScope.set(scopeKey, live);
+  return live;
 }
 
-export function noteOwnUnreadRestore(count: number, now = Date.now()) {
-  dropStale(now);
-  if (count > 0) restores.push({ count, at: now });
+export function noteOwnUnreadRestore(
+  scopeKey: string,
+  count: number,
+  now = Date.now(),
+): OwnUnreadRestore {
+  const live = liveRestores(scopeKey, now);
+  const restore: Restore = { count: Math.max(count, 0), at: now };
+  if (restore.count > 0) restoresByScope.set(scopeKey, [...live, restore]);
+  return {
+    settle(settled) {
+      restore.count = Math.max(Math.min(restore.count, settled), 0);
+    },
+    cancel() {
+      restore.count = 0;
+    },
+  };
 }
 
 export function arrivalsBeyondOwnRestores(
+  scopeKey: string,
   increase: number,
   now = Date.now(),
 ): number {
-  dropStale(now);
   let remaining = increase;
-  for (const restore of restores) {
+  for (const restore of liveRestores(scopeKey, now)) {
     const taken = Math.min(restore.count, remaining);
     restore.count -= taken;
     remaining -= taken;
   }
-  dropStale(now);
+  liveRestores(scopeKey, now);
   return remaining;
 }
 
 export function forgetOwnUnreadRestores() {
-  restores = [];
+  restoresByScope.clear();
 }

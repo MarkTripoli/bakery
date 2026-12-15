@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   inboxFixture,
   inboxRowId,
+  inboxStream,
   inboxRowSelector,
 } from "./helpers/inbox-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
@@ -179,6 +180,37 @@ for (
       await expect(page.getByText(/new notification/)).toHaveCount(0);
     });
 
+    test("a real arrival after Undo of Mark all read is announced as 1 new notification", async ({ page }) => {
+      const { rows } = await inboxFixture(page);
+      const stream = await inboxStream(page);
+      await page.goto("/notifications");
+      await page.getByRole("button", { name: "Mark all read" }).click();
+      await expect(page.getByText("Marked 3 read.")).toBeVisible();
+      await page.mouse.move(700, 700);
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
+      rows[10].read = false;
+      stream.push();
+      await expect(page.getByRole("tab", { name: "Unread (4)" })).toBeVisible();
+      await expect(
+        page.getByRole("status").filter({ hasText: "1 new notification" }),
+      ).toHaveCount(1);
+    });
+
+    test("an arrival that lands with the Undo restore is still announced as 1 new notification", async ({ page }) => {
+      const { rows } = await inboxFixture(page);
+      await page.goto("/notifications");
+      await page.getByRole("button", { name: "Mark all read" }).click();
+      await expect(page.getByText("Marked 3 read.")).toBeVisible();
+      await page.mouse.move(700, 700);
+      rows[10].read = false;
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(page.getByRole("tab", { name: "Unread (4)" })).toBeVisible();
+      await expect(
+        page.getByRole("status").filter({ hasText: "1 new notification" }),
+      ).toHaveCount(1);
+    });
+
     test("two rows about one task have checkboxes and read switches with different names", async ({ page }) => {
       await inboxFixture(page, {
         sharedTitle: { rows: [0, 1], title: "Fix login" },
@@ -208,6 +240,7 @@ for (
       await inboxFixture(page);
       await page.goto("/notifications");
       const panel = page.getByRole("tabpanel");
+      await expect(page.locator(inboxRowSelector(0))).toBeVisible();
       await page.getByRole("tab", { name: "Unread (3)" }).focus();
       await page.keyboard.press("Tab");
       await expect(panel).toBeFocused();

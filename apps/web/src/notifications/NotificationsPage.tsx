@@ -180,6 +180,10 @@ export function NotificationsPage(
   const toggleRead = useCallback(
     async (row: NotificationResponse) => {
       setPendingReadIds((current) => new Set(current).add(row.id));
+      const ownRestore = noteOwnUnreadRestore(
+        scope.organizationId!,
+        row.read ? 1 : 0,
+      );
       try {
         const result = await client.setNotificationRead({
           organizationId: scope.organizationId!,
@@ -189,9 +193,9 @@ export function NotificationsPage(
           idempotencyKey: `read-${row.id}-${row.revision}-${!row.read}`,
         });
         if (result.ok) {
-          if (row.read) noteOwnUnreadRestore(1);
           await refresh();
         } else {
+          ownRestore.cancel();
           setToast({
             tone: "error",
             message: translate("notifications.row.saveFailed"),

@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   arrivalsBeyondOwnRestores,
@@ -6,26 +6,45 @@ import {
   noteOwnUnreadRestore,
 } from "../../apps/web/src/notifications/ownUnreadRestores.ts";
 
+beforeEach(() => forgetOwnUnreadRestores());
+
+test("a restore recorded before the request hides the count rise it causes", () => {
+  noteOwnUnreadRestore("org-a", 2, 1_000);
+  assertEquals(arrivalsBeyondOwnRestores("org-a", 3, 1_500), 1);
+});
+
+test("a cancelled restore hides nothing", () => {
+  noteOwnUnreadRestore("org-a", 2, 1_000).cancel();
+  assertEquals(arrivalsBeyondOwnRestores("org-a", 2, 1_500), 2);
+});
+
+test("settling lowers a restore to what the server changed", () => {
+  noteOwnUnreadRestore("org-a", 5, 1_000).settle(1);
+  assertEquals(arrivalsBeyondOwnRestores("org-a", 3, 1_500), 2);
+});
+
+test("a restore in one organization never hides arrivals in another", () => {
+  noteOwnUnreadRestore("org-a", 2, 1_000);
+  assertEquals(arrivalsBeyondOwnRestores("org-b", 2, 1_500), 2);
+  assertEquals(arrivalsBeyondOwnRestores("org-a", 2, 1_500), 0);
+});
+
+test("a restore expires after its window", () => {
+  noteOwnUnreadRestore("org-a", 2, 1_000);
+  assertEquals(arrivalsBeyondOwnRestores("org-a", 2, 17_000), 2);
+});
+
 test("an unread rise from the person's own Undo is not an arrival", () => {
-  forgetOwnUnreadRestores();
-  noteOwnUnreadRestore(32, 1_000);
-  assertEquals(arrivalsBeyondOwnRestores(32, 1_500), 0);
+  noteOwnUnreadRestore("org-a", 32, 1_000);
+  assertEquals(arrivalsBeyondOwnRestores("org-a", 32, 1_500), 0);
 });
 
 test("a real arrival with no restore is announced", () => {
-  forgetOwnUnreadRestores();
-  assertEquals(arrivalsBeyondOwnRestores(1, 1_000), 1);
+  assertEquals(arrivalsBeyondOwnRestores("org-a", 1, 1_000), 1);
 });
 
 test("an arrival beside a restore counts only the rows beyond the restore", () => {
-  forgetOwnUnreadRestores();
-  noteOwnUnreadRestore(3, 1_000);
-  assertEquals(arrivalsBeyondOwnRestores(4, 1_200), 1);
-  assertEquals(arrivalsBeyondOwnRestores(1, 1_300), 1);
-});
-
-test("a restore the count never showed expires and does not hide a later arrival", () => {
-  forgetOwnUnreadRestores();
-  noteOwnUnreadRestore(5, 1_000);
-  assertEquals(arrivalsBeyondOwnRestores(1, 60_000), 1);
+  noteOwnUnreadRestore("org-a", 3, 1_000);
+  assertEquals(arrivalsBeyondOwnRestores("org-a", 4, 1_200), 1);
+  assertEquals(arrivalsBeyondOwnRestores("org-a", 1, 1_300), 1);
 });
