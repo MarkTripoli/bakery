@@ -3,7 +3,7 @@ import { REPOSITORY_INSPECTION_EXECUTABLES } from "../../packages/config/src/env
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-async function pinned(tool: "deno" | "nodejs"): Promise<string> {
+async function pinned(tool: "nodejs"): Promise<string> {
   const line = (await readFile(".tool-versions", "utf8")).split("\n").find((
     entry,
   ) => entry.startsWith(`${tool} `));
@@ -22,22 +22,6 @@ test("the production host installs the Node version .tool-versions pins", async 
   assert(script.includes(`node-v${version}-linux-arm64/bin/node`));
 });
 
-test("the production host installs a checksummed deno for deno.check.v1", async () => {
-  const script = await readFile("scripts/deploy/bootstrap-host.sh", "utf8");
-  assertEquals(
-    [...script.matchAll(
-      /^download https:\/\/github\.com\/denoland\/deno\/releases\/download\/v([0-9.]+)\/deno-aarch64-unknown-linux-gnu\.zip deno\.zip [0-9a-f]{64}$/gm,
-    )].map((match) => match[1]),
-    [await pinned("deno")],
-  );
-  assert(
-    script.includes(
-      `install -m 0755 "$temporary/deno/deno" ${REPOSITORY_INSPECTION_EXECUTABLES.deno}\n`,
-    ),
-  );
-  assert(/apt-get install .* unzip /.test(script), "unzip is not installed");
-});
-
 test("the production host installs and loads the persistent server AppArmor profile", async () => {
   const script = await readFile("scripts/deploy/bootstrap-host.sh", "utf8");
   assert(/apt-get install .* apparmor /.test(script));
@@ -50,17 +34,6 @@ test("the production host installs and loads the persistent server AppArmor prof
 
 test("the worker image carries every check tool where the worker looks for it", async () => {
   const image = await readFile("apps/worker/Dockerfile", "utf8");
-  assertEquals(
-    [...image.matchAll(/^FROM denoland\/deno:bin-([0-9.]+)@/gm)].map((match) =>
-      match[1]
-    ),
-    [await pinned("deno")],
-  );
-  assert(
-    image.includes(
-      `COPY --from=repository-check-deno /deno ${REPOSITORY_INSPECTION_EXECUTABLES.deno}\n`,
-    ),
-  );
   for (const path of Object.values(REPOSITORY_INSPECTION_EXECUTABLES)) {
     assert(
       image.includes(`test -x ${path} `),

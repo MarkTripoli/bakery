@@ -18,30 +18,6 @@ const entries = Object.entries(importMap.imports ?? {});
 const prefixes = entries.filter(([key]) => key.endsWith("/"));
 const exact = new Map(entries);
 
-function npmName(spec) {
-  const body = spec.slice("npm:".length);
-  const at = body.indexOf("@", 1);
-  if (at === -1) return body;
-  const slash = body.indexOf("/", at);
-  return body.slice(0, at) + (slash === -1 ? "" : body.slice(slash));
-}
-
-function jsrPackage(spec) {
-  const body = spec.slice("jsr:".length);
-  const at = body.indexOf("@", 1);
-  const name = at === -1 ? body : body.slice(0, at);
-  const [scope, pkg] = name.slice(1).split("/");
-  return "@jsr/" + scope + "__" + pkg;
-}
-
-function lowered(spec) {
-  if (spec.startsWith("npm:")) return { spec: npmName(spec) };
-  if (spec.startsWith("jsr:")) {
-    return { spec: jsrPackage(spec), parentURL: jsrParent };
-  }
-  return { spec };
-}
-
 function fromImportMap(spec) {
   const target = exact.get(spec);
   if (target !== undefined) return target;
@@ -52,18 +28,16 @@ function fromImportMap(spec) {
 }
 
 export async function resolve(specifier, context, next) {
-  const fromMap = fromImportMap(specifier);
-  const mapped = fromMap ?? specifier;
-  const rooted = fromMap !== undefined &&
-    (mapped.startsWith("./") || mapped.startsWith("../"));
-  const target = rooted
-    ? { spec: new URL(mapped, rootUrl).href }
-    : lowered(mapped);
+  const mapped = fromImportMap(specifier);
+  if (mapped === undefined) return await next(specifier, context);
+  if (mapped.startsWith("./") || mapped.startsWith("../")) {
+    return await next(new URL(mapped, rootUrl).href, context);
+  }
   return await next(
-    target.spec,
-    target.parentURL === undefined
-      ? context
-      : { ...context, parentURL: target.parentURL.href },
+    mapped,
+    mapped.startsWith("@jsr/")
+      ? { ...context, parentURL: jsrParent.href }
+      : context,
   );
 }
 

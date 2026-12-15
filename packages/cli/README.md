@@ -9,10 +9,10 @@ export BAKERY_URL=https://bakery.example.com
 export BAKERY_ORGANIZATION=<organization id>
 export BAKERY_TOKEN_FILE=~/.config/bakery/token   # or BAKERY_TOKEN; there is no --token flag
 
-deno run -A packages/cli/src/main.ts files ls /projects
-deno run -A packages/cli/src/main.ts files history /projects/web/plan.md
-deno run -A packages/cli/src/main.ts files cat /projects/web/plan.md@2
-deno run -A packages/cli/src/main.ts files open <version id>
+node packages/cli/src/main.ts files ls /projects
+node packages/cli/src/main.ts files history /projects/web/plan.md
+node packages/cli/src/main.ts files cat /projects/web/plan.md@2
+node packages/cli/src/main.ts files open <version id>
 ```
 
 `ls`, `stat`, `history`, `uses`, `cat`, `get`, `open` and `search` are
@@ -62,7 +62,7 @@ What changes for a session:
 
 ## In the session image
 
-The image builds `bakery` with `deno compile` and installs it at
+The image bundles `bakery` with esbuild and installs it at
 `/opt/bakery/bin/bakery`. The native action's sandbox binds that one file
 read-only and puts its directory on the child's `PATH`, so nothing is mounted
 from the host:

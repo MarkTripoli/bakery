@@ -40,6 +40,25 @@ export function inspectionDecodeBase64(value: string): Uint8Array {
   if (btoa(binary) !== value) throw new Error("INSPECTION_BASE64_INVALID");
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
+const RETIRED_DENO_CHECK = "INSPECTION_TEMPLATE_RETIRED";
+
+export type RepositoryInspectionFault = { code: string; detail: string };
+
+export function repositoryInspectionFault(
+  error: unknown,
+): RepositoryInspectionFault {
+  return error instanceof Error && error.message === RETIRED_DENO_CHECK
+    ? {
+      code: RETIRED_DENO_CHECK,
+      detail:
+        "This repository's saved checks include a Deno check, which Bakery no longer runs. Inspect the repository again to clear it.",
+    }
+    : {
+      code: "INSPECTION_EXECUTION_FAILED",
+      detail: "Bounded source or inspection evidence was unavailable.",
+    };
+}
+
 export type LoadedRepositoryInspection = {
   input: RepositoryInspectionJobInput;
   receipt: RepositoryInspectionReceipt;
@@ -174,29 +193,19 @@ export async function loadRepositoryInspectionSource(options: {
         ) !== input.source.manifestDigest
     ) throw new Error("INSPECTION_MANIFEST_INVALID");
     for (const check of input.profile.config.checkPolicy.checks) {
-      if (
-        check.template !== "node.syntax.v1" &&
-        check.template !== "deno.check.v1"
-      ) continue;
-      if (
-        check.paths.length === 0 ||
-        (check.template === "node.syntax.v1" && check.paths.length !== 1)
-      ) throw new Error("INSPECTION_TEMPLATE_INVALID");
+      if (check.template === "deno.check.v1") {
+        throw new Error(RETIRED_DENO_CHECK);
+      }
+      if (check.template !== "node.syntax.v1") continue;
+      if (check.paths.length !== 1) {
+        throw new Error("INSPECTION_TEMPLATE_INVALID");
+      }
       for (const path of check.paths) {
         const file = files.find((candidate) => candidate.path === path);
         if (!file) throw new Error("INSPECTION_TEMPLATE_FILE_MISSING");
-        if (
-          check.template === "node.syntax.v1" &&
-          (check.tool !== "node" || !/\.(?:js|cjs|mjs)$/.test(path))
-        ) throw new Error("INSPECTION_TEMPLATE_INVALID");
-        if (
-          check.template === "deno.check.v1" &&
-          (check.tool !== "deno" || !/\.(?:ts|js)$/.test(path) ||
-            /\b(?:import|from|require)\b|<reference\b|sourceMappingURL|sourceURL|\\u/
-              .test(
-                new TextDecoder("utf-8", { fatal: true }).decode(file.bytes),
-              ))
-        ) throw new Error("INSPECTION_TEMPLATE_INVALID");
+        if (check.tool !== "node" || !/\.(?:js|cjs|mjs)$/.test(path)) {
+          throw new Error("INSPECTION_TEMPLATE_INVALID");
+        }
       }
     }
     await mkdir(directory, { mode: 0o700 });

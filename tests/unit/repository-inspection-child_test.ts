@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertEquals } from "../helpers/assert.ts";
@@ -16,7 +15,7 @@ const payload = JSON.stringify({
     profile: {
       config: {
         checkPolicy: {
-          tools: [{ tool: "node" }, { tool: "deno" }],
+          tools: [{ tool: "node" }, { tool: "git" }],
           checks: [
             {
               id: "version",
@@ -26,11 +25,11 @@ const payload = JSON.stringify({
               paths: [],
             },
             {
-              id: "deno",
-              template: "deno.check.v1",
-              tool: "deno",
+              id: "git",
+              template: "tool.version.v1",
+              tool: "git",
               required: false,
-              paths: ["mod.ts"],
+              paths: [],
             },
             {
               id: "source",
@@ -76,89 +75,29 @@ function inspect(
 test("the inspection child reports a check tool the host lacks as missing", () => {
   assertEquals(
     inspect(
-      repositoryInspectionChild({ deno: "/nonexistent/deno" }),
+      repositoryInspectionChild({ git: "/nonexistent/git" }),
       payload,
     ),
-    [["version", "passed"], ["deno", "missing"], ["source", "passed"]],
+    [["version", "passed"], ["git", "missing"], ["source", "passed"]],
   );
 });
 
-const hostDeno = spawnSync("deno", ["eval", "console.log(Deno.execPath())"], {
-  encoding: "utf8",
-}).stdout?.trim();
-
-test(
-  "deno.check.v1 passes code that type-checks and fails code that does not",
-  { skip: !hostDeno },
-  () => {
-    const source = mkdtempSync(join(tmpdir(), "inspection-deno-check-"));
-    try {
-      writeFileSync(join(source, "good.ts"), "export const n: number = 1;\n");
-      writeFileSync(
-        join(source, "bad.ts"),
-        'export const n: number = "one";\n',
-      );
-      const request = JSON.parse(payload);
-      request.sourceDirectory = source;
-      request.input.profile.config.checkPolicy = {
-        tools: [{ tool: "deno" }],
-        checks: ["good", "bad"].map((id) => ({
-          id,
-          template: "deno.check.v1",
-          tool: "deno",
-          required: true,
-          paths: [`${id}.ts`],
-        })),
-      };
-      assertEquals(
-        inspect(
-          repositoryInspectionChild({ deno: hostDeno }),
-          JSON.stringify(request),
-          source,
-        ),
-        [["good", "passed"], ["bad", "failed"]],
-      );
-    } finally {
-      rmSync(source, { recursive: true, force: true });
-    }
-  },
-);
-
-test("the inspection child gives deno a cache directory under the temporary directory", () => {
-  const source = mkdtempSync(join(tmpdir(), "inspection-deno-cache-"));
-  try {
-    const deno = join(source, "deno");
-    writeFileSync(
-      deno,
-      `#!/bin/sh
-[ "$1" = --version ] && echo deno-stand-in && exit 0
-[ "$DENO_DIR" = "${source}/deno-cache" ]
-`,
-      { mode: 0o755 },
-    );
-    const request = JSON.parse(payload);
-    request.sourceDirectory = source;
-    request.input.profile.config.checkPolicy = {
-      tools: [{ tool: "deno" }],
-      checks: [{
-        id: "cache",
-        template: "deno.check.v1",
-        tool: "deno",
-        required: true,
-        paths: ["cache.ts"],
-      }],
-    };
-    assertEquals(
-      inspect(
-        repositoryInspectionChild({ deno }),
-        JSON.stringify(request),
-        source,
-      ),
-      [["cache", "passed"]],
-    );
-  } finally {
-    rmSync(source, { recursive: true, force: true });
-  }
+test("the inspection child runs nothing for a stored deno.check.v1 check", () => {
+  const request = JSON.parse(payload);
+  request.input.profile.config.checkPolicy = {
+    tools: [{ tool: "node" }],
+    checks: [{
+      id: "legacy",
+      template: "deno.check.v1",
+      tool: "node",
+      required: true,
+      paths: ["mod.ts"],
+    }],
+  };
+  assertEquals(
+    inspect(REPOSITORY_INSPECTION_CHILD, JSON.stringify(request)),
+    [["legacy", "unsupported"]],
+  );
 });
 
 test("an expired receipt stops the inspection child before it reports", () => {

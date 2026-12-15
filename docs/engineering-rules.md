@@ -134,8 +134,8 @@ CI re-runs both; never suppress a gate. Suppression rules live in
 ### Runtime configuration
 
 Application and worker code reads runtime configuration only through
-`@bakery/config`; no raw `Deno.env`/`process.env` reads at call sites. Tooling
-and test harnesses may snapshot `Deno.env.toObject()` only to feed a
+`@bakery/config`; no raw `process.env` reads at call sites. Tooling
+and test harnesses may snapshot `process.env` only to feed a
 `@bakery/config` reader or drive compose.
 
 ### PostgreSQL responsibility boundary
