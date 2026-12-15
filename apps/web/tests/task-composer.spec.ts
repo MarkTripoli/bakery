@@ -371,6 +371,9 @@ const field = {
 const startBlocked = (page: Page) =>
   form(page).locator("[data-ui-region='start-blocked']");
 
+const setupNotice = (page: Page) =>
+  form(page).locator("[data-ui-region='setup']");
+
 const moreOptions = (page: Page) =>
   form(page).locator("[data-ui-component='disclosure']");
 
@@ -602,18 +605,15 @@ test("a setup-required preset names every missing requirement and Start task wai
   await field.repository(page).selectOption(repositoryId);
   await choose(page, "fixed-coding");
   await field.description(page).fill("Needs setup");
-  const setupNotice = form(page).locator(
-    "[data-ui-component='inlineNotice'][tabindex='-1']",
-  );
-  await expect(setupNotice).toBeVisible();
-  await expect(setupNotice.getByRole("list")).toHaveCount(1);
-  await expect(setupNotice.getByRole("listitem")).toHaveCount(
+  await expect(setupNotice(page)).toBeVisible();
+  await expect(setupNotice(page).getByRole("list")).toHaveCount(1);
+  await expect(setupNotice(page).getByRole("listitem")).toHaveCount(
     Object.keys(REASON_COPY).length,
   );
-  await expect(setupNotice.getByText(
+  await expect(setupNotice(page).getByText(
     "You can still save the task: under More options, choose “Don't start yet”.",
   )).toBeVisible();
-  const list = setupNotice.getByRole("listitem");
+  const list = setupNotice(page).getByRole("listitem");
   await expect(list).toHaveCount(Object.keys(REASON_COPY).length);
   for (const [reason, copy] of Object.entries(REASON_COPY)) {
     // The budget reason also names the smallest budget that works ($6.00).
@@ -657,10 +657,7 @@ test("still: the composer pressed with one requirement missing", async ({ page }
   await field.repository(page).selectOption(repositoryId);
   await choose(page, "fixed-coding");
   await field.description(page).fill("Needs a coding agent");
-  const setupNotice = form(page).locator(
-    "[data-ui-component='inlineNotice'][tabindex='-1']",
-  );
-  await expect(setupNotice.getByRole("listitem")).toHaveCount(0);
+  await expect(setupNotice(page).getByRole("listitem")).toHaveCount(0);
   await expect(
     form(page).getByText(REASON_COPY.coding_agent_unbound, { exact: true }),
   ).toBeVisible();
@@ -701,9 +698,7 @@ test("a budget below the reservation names the smallest one that works and sends
     /budget_below_reservation/,
   );
   await expect(
-    form(page).locator(
-      "[data-ui-component='inlineNotice'][tabindex='-1']",
-    ),
+    setupNotice(page),
   ).toHaveCount(0);
   await field.budget(page).fill("1.5");
   await expect(form(page)).not.toHaveAttribute(
@@ -737,9 +732,7 @@ test("the default-budget server reason clears when the user raises the budget", 
     /budget_below_reservation/,
   );
   await expect(
-    form(page).locator(
-      "[data-ui-component='inlineNotice'][tabindex='-1']",
-    ),
+    setupNotice(page),
   ).toHaveCount(0);
   await expect(field.start(page)).toBeEnabled();
 });
