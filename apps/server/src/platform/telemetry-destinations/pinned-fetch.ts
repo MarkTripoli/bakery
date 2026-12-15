@@ -68,12 +68,15 @@ export function createPinnedFetch(options: {
         return;
       }
       const body = init.body;
-      if (body !== undefined && body !== null && typeof body !== "string") {
-        reject(new TypeError("A pinned send takes a text body only."));
+      if (
+        body !== undefined && body !== null && typeof body !== "string" &&
+        !(body instanceof Uint8Array)
+      ) {
+        reject(new TypeError("A pinned send takes a text or byte body only."));
         return;
       }
       const headers = Object.fromEntries(new Headers(init.headers).entries());
-      if (typeof body === "string") {
+      if (typeof body === "string" || body instanceof Uint8Array) {
         headers["content-length"] = String(Buffer.byteLength(body));
       }
       const req = request({
@@ -136,7 +139,11 @@ export function createPinnedFetch(options: {
         res.on("error", finish);
       });
       req.on("error", reject);
-      req.end(typeof body === "string" ? body : undefined);
+      req.end(
+        typeof body === "string" || body instanceof Uint8Array
+          ? body
+          : undefined,
+      );
     })) as typeof fetch;
 }
 

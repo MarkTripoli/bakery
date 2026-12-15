@@ -440,6 +440,7 @@ const NATIVE_SANDBOX_LINKS = ["/bin", "/lib", "/lib64"] as const;
 const NATIVE_SANDBOX_BASE_ARGS = [
   "--unshare-user",
   "--unshare-pid",
+  "--unshare-net",
   "--unshare-ipc",
   "--unshare-uts",
   "--die-with-parent",
