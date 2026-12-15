@@ -27,6 +27,7 @@ type RunDock = Readonly<{
   setStarting: (starting: boolean) => void;
   startOffered: boolean;
   offerStart: (offered: boolean) => void;
+  arrivedToReply: boolean;
   openPanel: () => void;
 }>;
 
@@ -40,11 +41,14 @@ const NO_TARGETS: Targets = {
 const RunDockContext = createContext<RunDock | null>(null);
 
 export function RunDockProvider(
-  { children, onOpenPanel }: Readonly<{
+  { arrivedToReply = false, children, onOpenPanel }: Readonly<{
+    arrivedToReply?: boolean;
     children: ReactNode;
     onOpenPanel: () => void;
   }>,
 ) {
+  const [replying, setReplying] = useState(arrivedToReply);
+  if (arrivedToReply && !replying) setReplying(true);
   const [targets, setTargets] = useState<Targets>(NO_TARGETS);
   const [starting, setStarting] = useState(false);
   const [offers, setOffers] = useState(0);
@@ -68,9 +72,10 @@ export function RunDockProvider(
       setStarting,
       startOffered: offers > 0,
       offerStart,
+      arrivedToReply: replying,
       openPanel: onOpenPanel,
     }),
-    [targets, setTarget, starting, offers, offerStart, onOpenPanel],
+    [targets, setTarget, starting, offers, offerStart, replying, onOpenPanel],
   );
   return (
     <RunDockContext.Provider value={dock}>{children}</RunDockContext.Provider>
