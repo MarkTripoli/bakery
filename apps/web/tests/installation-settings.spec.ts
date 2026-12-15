@@ -143,11 +143,7 @@ test("development fixture alias preserves controller states and phone navigation
   const section = await page.locator(".bakery-section-navigation__summary")
     .boundingBox();
   expect(section?.height).toBeGreaterThanOrEqual(44);
-  const logo = await page.locator(
-    ".bakery-top-bar__title .ui-logo-mark img",
-  ).boundingBox();
-  expect(logo?.width).toBe(28);
-  expect(logo?.height).toBe(28);
+  await expect(page.locator(".bakery-top-bar__title")).toHaveText("Server");
 
   f.fail(503);
   await page.getByRole("radio", { name: /^Closed/ }).check();

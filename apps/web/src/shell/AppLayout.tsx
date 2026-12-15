@@ -356,7 +356,8 @@ function usePageTitle(pathname: string): string | undefined {
   }
   if (
     pathname === INSTALLATION_INTEGRATIONS_PATH ||
-    pathname.startsWith("/installation/")
+    pathname.startsWith("/installation/") ||
+    pathname.startsWith("/__fixtures__/installation/")
   ) {
     return translate("shell.navigation.installation");
   }
@@ -625,7 +626,9 @@ function ShellFrame() {
 
   return (
     <UI.AppShell
-      appearance={installationSettings
+      appearance={viewport === "phone"
+        ? undefined
+        : installationSettings
         ? "installation"
         : organizationSettings
         ? "organization"
