@@ -1459,7 +1459,7 @@ for (
       await filesFixture(page);
       await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
       await expect(page.getByTestId("file-details")).toBeVisible();
-      await page.getByRole("button", { name: "Open navigation" }).click();
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
       await expect(page.getByRole("link", { name: "Library" })).toBeVisible();
       await still(page, "files-phone-menu-open");
     });

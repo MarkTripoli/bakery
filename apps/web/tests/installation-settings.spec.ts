@@ -136,7 +136,7 @@ test("development fixture alias preserves controller states and phone navigation
     ),
   ).toHaveAttribute("aria-current", "page");
 
-  const menu = await page.getByRole("button", { name: "Open navigation" })
+  const menu = await page.getByRole("button", { name: "Menu", exact: true })
     .boundingBox();
   expect(menu?.width).toBeGreaterThanOrEqual(44);
   expect(menu?.height).toBeGreaterThanOrEqual(44);

@@ -354,7 +354,10 @@ function usePageTitle(pathname: string): string | undefined {
   if (pathname === "/delivery") {
     return translate("shell.navigation.delivery");
   }
-  if (pathname === INSTALLATION_INTEGRATIONS_PATH) {
+  if (
+    pathname === INSTALLATION_INTEGRATIONS_PATH ||
+    pathname.startsWith("/installation/")
+  ) {
     return translate("shell.navigation.installation");
   }
   if (
@@ -364,21 +367,6 @@ function usePageTitle(pathname: string): string | undefined {
   if (pathname === "/__fixtures__/components") return "Components";
   return undefined;
 }
-
-const BOTTOM_BAR_PATHS: readonly string[] = [
-  "/tasks",
-  "/tasks/new",
-  "/notifications",
-  "/files",
-  "/library",
-  "/tasks/issues",
-  "/settings",
-  "/projects",
-  "/machines",
-  "/delivery",
-];
-
-const REPOSITORY_PATH = /^\/projects\/repositories\/[^/]+(\/rules)?\/?$/;
 
 export function AppLayout() {
   return (
@@ -561,7 +549,6 @@ function ShellFrame() {
     pathname === "/__fixtures__/installation/settings";
   const organizationSettings = ORGANIZATION_FIXTURE_PATHS.includes(pathname);
   const productionSettings = isSettingsSectionPath(pathname);
-  const settingsChrome = installationSettings || organizationSettings;
   // A settings page's breadcrumb, until the page claims its own: Settings, then
   // the section, so it never reads "Workspace / Settings".
   const settingsSection = isSettingsPath(pathname)
@@ -605,9 +592,7 @@ function ShellFrame() {
     if (target) void navigate({ to: target.href });
   };
 
-  const topLevel = !isNorthwindFixturePath(pathname) &&
-    (BOTTOM_BAR_PATHS.includes(navigationPath.replace(/(?<=.)\/$/, "")) ||
-      REPOSITORY_PATH.test(navigationPath));
+  const bottomBar = !isNorthwindFixturePath(pathname);
   const tabs: UI.ApplicationRailItem[] = [
     {
       id: "new-task",
@@ -645,7 +630,7 @@ function ShellFrame() {
         : organizationSettings
         ? "organization"
         : undefined}
-      bottomNavigation={topLevel
+      bottomNavigation={bottomBar
         ? (
           <UI.BottomNav
             currentPath={navigationPath}
@@ -772,30 +757,8 @@ function ShellFrame() {
                 items={defaultCrumbs}
               />
             )}
-          leading={viewport === "phone" && !topLevel
-            ? (
-              <UI.IconButton
-                aria-expanded={navigationOpen}
-                aria-haspopup="dialog"
-                label={translate("shell.navigation.openNavigation")}
-                onClick={() => setNavigationOpen(true)}
-              >
-                <UI.IconGlyph
-                  name="menu"
-                  size={settingsChrome ? "large" : "medium"}
-                />
-              </UI.IconButton>
-            )
-            : undefined}
           title={slots?.claimed.has("back") && viewport === "phone"
             ? <span ref={slots.target("back")} />
-            : settingsChrome && viewport === "phone"
-            ? (
-              <>
-                <UI.LogoMark variant="compact" />
-                {productName}
-              </>
-            )
             : title}
           variant={viewport === "phone" ? "title" : "bar"}
         />
