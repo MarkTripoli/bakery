@@ -1135,6 +1135,17 @@ test("recipient acceptance locks canonical state and returns one member", async 
       if (sql.startsWith("select set_config")) {
         return { rows: [], rowCount: 1 };
       }
+      if (sql.includes("from bakery.organization_invitations as sent")) {
+        return {
+          rows: [{
+            principalType: PrincipalType.Human,
+            role: OrganizationRole.Admin,
+            status: MembershipStatus.Active,
+            holdsCreateGrant: false,
+          }],
+          rowCount: 1,
+        };
+      }
       if (sql.includes("from bakery.organization_invitations as invitation")) {
         return {
           rows: [{
@@ -1210,6 +1221,279 @@ test("recipient acceptance locks canonical state and returns one member", async 
     true,
   );
 });
+
+function invitationLedger() {
+  const inviterPrincipal = asPrincipalId(
+    "00000000-0000-4000-8000-000000000021",
+  );
+  const peerAdminPrincipal = asPrincipalId(
+    "00000000-0000-4000-8000-000000000022",
+  );
+  const recipientPrincipal = asPrincipalId(
+    "00000000-0000-4000-8000-000000000023",
+  );
+  const inviterMembershipId = "00000000-0000-4000-8000-000000000024";
+  const invitationId = "00000000-0000-4000-8000-000000000025";
+  const createdAt = new Date("2026-09-10T12:00:00Z");
+  const memberships = new Map([
+    [inviterPrincipal, {
+      id: inviterMembershipId,
+      role: OrganizationRole.Admin as string,
+      status: MembershipStatus.Active as string,
+      version: 1,
+    }],
+    [peerAdminPrincipal, {
+      id: "00000000-0000-4000-8000-000000000026",
+      role: OrganizationRole.Admin as string,
+      status: MembershipStatus.Active as string,
+      version: 1,
+    }],
+  ]);
+  const invitation = {
+    id: invitationId,
+    inviter: inviterPrincipal as string,
+    status: "pending",
+  };
+  const inserted: unknown[][] = [];
+  const membershipById = (id: unknown) =>
+    [...memberships.entries()].find(([, row]) => row.id === id);
+  const invitationRow = (status: string) => ({
+    id: invitationId,
+    organizationId: organizationA,
+    email: "recipient@example.test",
+    role: OrganizationRole.Developer,
+    status,
+    expiresAt: new Date("2099-01-01T00:00:00Z"),
+    inviterId: null,
+    createdAt,
+    cursorCreatedAt: createdAt,
+  });
+  const client = {
+    query(statement: string, values: unknown[] = []) {
+      const sql = statement.replaceAll(/\s+/g, " ").trim().toLowerCase();
+      if (sql.includes("pg_advisory_xact_lock")) return { rows: [] };
+      if (sql.includes('select organization_id as "organizationid"')) {
+        return { rows: [{ organizationId: organizationA }] };
+      }
+      if (sql.includes('join public."user" as provider_user')) {
+        return {
+          rows: [{
+            id: recipientPrincipal,
+            providerUserId: "00000000-0000-4000-8000-000000000027",
+            principalType: PrincipalType.Human,
+            disabledAt: null,
+            email: "recipient@example.test",
+          }],
+        };
+      }
+      if (sql.includes("from bakery.principals where id = $1 for update")) {
+        return {
+          rows: [{
+            id: values[0],
+            providerUserId: "provider",
+            principalType: PrincipalType.Human,
+            disabledAt: null,
+          }],
+        };
+      }
+      if (sql.includes("from bakery.organization_invitations as sent")) {
+        const standing = memberships.get(invitation.inviter as never);
+        return {
+          rows: [{
+            principalType: PrincipalType.Human,
+            role: standing?.role ?? null,
+            status: standing?.status ?? null,
+            holdsCreateGrant: false,
+          }],
+        };
+      }
+      if (sql.includes("from bakery.organization_invitations as invitation")) {
+        return invitation.status === "pending"
+          ? { rows: [invitationRow("pending")] }
+          : { rows: [] };
+      }
+      if (sql.startsWith("update bakery.organization_invitations")) {
+        if (sql.includes("inviter_principal_id = $2")) {
+          const matches = values[1] === invitation.inviter &&
+            invitation.status === "pending";
+          if (matches) invitation.status = "canceled";
+          return { rows: [], rowCount: matches ? 1 : 0 };
+        }
+        invitation.status = String(values[2]);
+        return { rows: [invitationRow(invitation.status)] };
+      }
+      if (sql.includes("from bakery.permission_grants")) {
+        return sql.startsWith("delete") ? { rowCount: 0 } : { rows: [] };
+      }
+      if (sql.startsWith("delete from bakery.access_bindings")) {
+        return { rowCount: 0 };
+      }
+      if (
+        sql.startsWith(
+          "select role, status from bakery.organization_memberships",
+        )
+      ) {
+        const row = memberships.get(values[1] as never);
+        return { rows: row ? [row] : [] };
+      }
+      if (sql.includes("membership.id = $2 for update of membership")) {
+        const found = membershipById(values[1]);
+        if (!found) return { rows: [] };
+        const [principal, row] = found;
+        return {
+          rows: [{
+            ...row,
+            organizationId: organizationA,
+            principalId: principal,
+            displayName: "Inviter",
+            joinedAt: createdAt,
+            createdAt,
+            updatedAt: createdAt,
+            cursorCreatedAt: createdAt,
+          }],
+        };
+      }
+      if (sql.includes("membership.id <> $5")) {
+        return {
+          rows: [...memberships.values()]
+            .filter((row) =>
+              row.id !== values[4] && row.role === OrganizationRole.Admin &&
+              row.status === MembershipStatus.Active
+            )
+            .map((row) => ({ id: row.id })),
+        };
+      }
+      if (sql.startsWith("update bakery.organization_memberships")) {
+        const found = membershipById(values[1]);
+        if (!found) return { rows: [] };
+        const [principal, row] = found;
+        row.role = String(values[2]);
+        row.status = String(values[3]);
+        row.version += 1;
+        return {
+          rows: [{
+            ...row,
+            organizationId: organizationA,
+            principalId: principal,
+            displayName: "Inviter",
+            joinedAt: createdAt,
+            createdAt,
+            updatedAt: createdAt,
+            cursorCreatedAt: createdAt,
+          }],
+        };
+      }
+      if (sql.startsWith("delete from bakery.organization_memberships")) {
+        const found = membershipById(values[1]);
+        if (found) memberships.delete(found[0]);
+        return { rowCount: found ? 1 : 0 };
+      }
+      if (sql.includes("from bakery.organization_memberships")) {
+        return { rows: [] };
+      }
+      if (sql.startsWith("insert into bakery.organization_memberships")) {
+        inserted.push(values);
+        return { rows: [{ id: values[0] }] };
+      }
+      throw new Error(`unexpected statement: ${sql}`);
+    },
+  };
+  const store = new PostgresOrganizationStore("inviter-standing-secret");
+  const peerAdmin = {
+    subject: {
+      principalId: peerAdminPrincipal,
+      principalType: PrincipalType.Human,
+      displayName: "Peer admin",
+    },
+    organizationId: asOrganizationId(organizationA),
+    role: OrganizationRole.Admin,
+    capabilities: [],
+  };
+  const accept = () =>
+    store.acceptRecipientInvitation(
+      client as never,
+      {
+        principalId: recipientPrincipal,
+        principalType: PrincipalType.Human,
+        displayName: "Recipient",
+      },
+      { invitationId },
+    );
+  return {
+    client,
+    store,
+    peerAdmin,
+    accept,
+    invitation,
+    inserted,
+    memberships,
+    inviterPrincipal,
+    inviterMembershipId,
+  };
+}
+
+test("an invitation from a sender who is still an active admin is accepted", async () => {
+  const ledger = invitationLedger();
+  const result = await ledger.accept();
+  assertEquals(result.invitation.status, "accepted");
+  assertEquals(result.member?.role, OrganizationRole.Developer);
+  assertEquals(ledger.inserted.length, 1);
+});
+
+test("demoting the sender cancels their invitation and acceptance is refused", async () => {
+  const ledger = invitationLedger();
+  await ledger.store.updateMembership(
+    ledger.client as never,
+    ledger.peerAdmin,
+    organizationA,
+    ledger.inviterMembershipId,
+    { role: OrganizationRole.Developer },
+    1,
+  );
+  assertEquals(ledger.invitation.status, "canceled");
+  await assertRejects(ledger.accept, StandardError, "RESOURCE_NOT_FOUND");
+  assertEquals(ledger.inserted.length, 0);
+});
+
+test("removing the sender cancels their invitation and acceptance is refused", async () => {
+  const ledger = invitationLedger();
+  await ledger.store.deleteMembership(
+    ledger.client as never,
+    ledger.peerAdmin,
+    organizationA,
+    ledger.inviterMembershipId,
+    1,
+  );
+  assertEquals(ledger.invitation.status, "canceled");
+  await assertRejects(ledger.accept, StandardError, "RESOURCE_NOT_FOUND");
+  assertEquals(ledger.inserted.length, 0);
+});
+
+for (
+  const [label, standing] of [
+    ["demoted", {
+      role: OrganizationRole.Developer,
+      status: MembershipStatus.Active,
+    }],
+    ["deactivated", {
+      role: OrganizationRole.Admin,
+      status: MembershipStatus.Inactive,
+    }],
+    ["removed", undefined],
+  ] as const
+) {
+  test(`a pending invitation from a ${label} sender cannot become a membership`, async () => {
+    const ledger = invitationLedger();
+    if (standing) {
+      Object.assign(ledger.memberships.get(ledger.inviterPrincipal)!, standing);
+    } else {
+      ledger.memberships.delete(ledger.inviterPrincipal);
+    }
+    await assertRejects(ledger.accept, StandardError, "RESOURCE_NOT_FOUND");
+    assertEquals(ledger.inserted.length, 0);
+    assertEquals(ledger.invitation.status, "pending");
+  });
+}
 
 test("organizationIdQuery is only for a GET action with required organization context", () => {
   const base = {
