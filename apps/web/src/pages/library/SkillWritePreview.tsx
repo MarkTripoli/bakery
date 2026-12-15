@@ -7,6 +7,8 @@ import { skillPreviewParts } from "./skill-preview.ts";
 
 export type SkillFileMode = "write" | "preview";
 
+export const SKILL_PREVIEW_CHARACTERS = 100_000;
+
 export function SkillWritePreview(
   { text, wide, mode, onModeChange, children }: {
     readonly text: string;
@@ -27,6 +29,10 @@ export function SkillWritePreview(
     </UI.HelpTip>
   );
   const parts = skillPreviewParts(text);
+  const previewCut = parts.body.length > SKILL_PREVIEW_CHARACTERS;
+  const shownBody = previewCut
+    ? parts.body.slice(0, SKILL_PREVIEW_CHARACTERS)
+    : parts.body;
   const preview = text.trim() === ""
     ? (
       <UI.Text variant="muted">
@@ -53,9 +59,18 @@ export function SkillWritePreview(
             ))}
           </UI.DescriptionList>
         )}
-        {parts.body.trim() === "" ? null : (
+        {previewCut
+          ? (
+            <UI.Text variant="muted" data-testid="skill-editor-preview-cut">
+              {translate("library.skills.editor.preview.cut", {
+                limit: SKILL_PREVIEW_CHARACTERS,
+              })}
+            </UI.Text>
+          )
+          : null}
+        {shownBody.trim() === "" ? null : (
           <ArtifactViewer
-            content={textContent("markdown", parts.body, labels)}
+            content={textContent("markdown", shownBody, labels)}
             label={translate("library.skills.editor.preview")}
             size="full"
           />

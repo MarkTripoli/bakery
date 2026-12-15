@@ -9,7 +9,12 @@
  */
 
 import { test } from "node:test";
-import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
@@ -144,11 +149,9 @@ test("layer 3: every path trick is a named refusal, and a plain path passes", ()
 });
 
 test("layer 3 is not the tree's parser: the parser quietly accepts what the agent path refuses", () => {
-  // Without layer 3 these would reach resolution and land somewhere: the
-  // parser trims, normalizes and treats escapes as plain names.
+  assertThrows(() => parseStoragePath("/shared/ briefs/a.md"));
   for (
     const path of [
-      "/shared/ briefs/a.md",
       "/shared/cafe\u0301.md",
       "/shared/%2e%2e/a.md",
       "/shared/~admin/a.md",

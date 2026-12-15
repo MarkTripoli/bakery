@@ -1,4 +1,7 @@
-import { AgentImplementedAction } from "./implemented-actions.ts";
+import {
+  AgentImplementedAction,
+  StorageImplementedAction,
+} from "./implemented-actions.ts";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
@@ -124,10 +127,35 @@ export function unprocessable(
   });
 }
 
+export const STORAGE_INLINE_TOO_LARGE_MESSAGE =
+  "content holds at most 1 MiB. Upload a larger file through blobUploads and put it with blobId.";
+
+function isOversizedInlineContent(actionName: string, error: unknown): boolean {
+  return actionName === StorageImplementedAction.StorageFilesPut &&
+    error instanceof z.ZodError &&
+    error.issues.some((issue) =>
+      issue.path.length === 1 && issue.path[0] === "content" &&
+      issue.code === "too_big"
+    );
+}
+
 function normalizeActionValidationError(
   actionName: string,
   error: unknown,
 ): unknown {
+  if (isOversizedInlineContent(actionName, error)) {
+    return new StandardError({
+      code: "UNPROCESSABLE",
+      cause: error,
+      params: {
+        issues: [{
+          path: ["content"],
+          code: "inline_too_large",
+          message: STORAGE_INLINE_TOO_LARGE_MESSAGE,
+        }],
+      },
+    });
+  }
   if (
     actionName !== AgentImplementedAction.AgentVersionsCreate ||
     !(error instanceof z.ZodError) || error.issues.length === 0 ||

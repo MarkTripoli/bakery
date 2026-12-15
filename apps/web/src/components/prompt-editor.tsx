@@ -70,6 +70,12 @@ function ItemIcon({ glyph }: { glyph: PromptChip["glyph"] }) {
 }
 
 const PROMPT_CHIP_HOST = CHIP_HOST + " group/chip";
+
+function fittingStart(text: string, room: number): string {
+  if (text.length <= room) return text;
+  const start = text.slice(0, room);
+  return /[\uD800-\uDBFF]$/.test(start) ? start.slice(0, -1) : start;
+}
 const TRIGGER_AT_CARET = /(^|[\s ])([/@])([^\s /@]{0,30})$/;
 
 function ChipBody(
@@ -730,15 +736,34 @@ export function PromptEditor(
     return () => el.removeEventListener("beforeinput", guard);
   }, [fixed, readOnly]);
 
+  const pasteRoom = (max: number) => {
+    const used = emitted.current?.value.length ?? 0;
+    const selection = globalThis.getSelection();
+    const selected = selection !== null && selection.rangeCount > 0 &&
+        box.current?.contains(selection.getRangeAt(0).commonAncestorContainer)
+      ? selection.toString().length
+      : 0;
+    return Math.max(0, max - used + selected);
+  };
+
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
     const pasted = [...event.clipboardData.files];
     if (pasted.length > 0 && onFiles !== undefined) return onFiles(pasted);
-    const text = event.clipboardData.getData("text/plain");
-    if (text === "") return;
-    const segments = prompt.paste?.(text) ?? null;
-    if (segments === null) return insertText(text);
-    insertSegments(segments);
+    const whole = event.clipboardData.getData("text/plain");
+    if (whole === "") return;
+    const limit = prompt.pasteLimit;
+    const text = limit === undefined
+      ? whole
+      : fittingStart(whole, pasteRoom(limit.max));
+    if (text !== "") {
+      const segments = prompt.paste?.(text) ?? null;
+      if (segments === null) insertText(text);
+      else insertSegments(segments);
+    }
+    if (limit !== undefined && text.length < whole.length) {
+      limit.onCut(whole.length);
+    }
   };
 
   return (

@@ -193,6 +193,7 @@ export function composerPrompt(
     t,
     onChange,
     onQuery,
+    pasteLimit,
   }: {
     skills: readonly Skill[];
     chips: readonly PromptChip[];
@@ -202,6 +203,7 @@ export function composerPrompt(
     t: Translator;
     onChange: TaskComposerPrompt["onChange"];
     onQuery: NonNullable<TaskComposerPrompt["onQuery"]>;
+    pasteLimit?: TaskComposerPrompt["pasteLimit"];
   },
 ): TaskComposerPrompt {
   return {
@@ -210,6 +212,7 @@ export function composerPrompt(
     hint: t("tasks.composer.prompt.hint"),
     notices: notices(chips, mismatch, t),
     paste: (text) => linkSegments(text, chips.length, t),
+    pasteLimit,
     card: {
       gets: t("tasks.composer.prompt.cardGets"),
       open: t("tasks.composer.prompt.cardOpen"),

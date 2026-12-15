@@ -377,7 +377,17 @@ export async function setPin(
       "A pin is on the file, not on one revision: give a path without @.",
     );
   }
-  const file = fileFor(await entryFor(api, ref));
+  if (ref.path === "/") {
+    throw new UsageError(
+      "Pins are for files: / is the top of the file tree. Give the path of a file.",
+    );
+  }
+  const { item: file } = await entryFor(api, ref);
+  if (file.kind !== "file") {
+    throw new UsageError(
+      `Pins are for files: ${file.path} is a folder. Give the path of a file.`,
+    );
+  }
   if (file.artifactId === null) {
     throw new CommandError(
       `${file.path} is a working-area file; only a file kept as a record can be pinned.`,

@@ -291,6 +291,7 @@ export function NewTaskComposer(
   const phone = useShellViewport() === "phone";
   const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
   const [descriptionRefusals, setDescriptionRefusals] = useState(0);
+  const [pastedLength, setPastedLength] = useState<number | null>(null);
   const [mediaConnectionId, setMediaConnectionId] = useState("");
   const [agentChoice, setAgentChoice] = useState(kept?.agentChoice ?? "");
   const [machineChoice, setMachineChoice] = useState(
@@ -518,7 +519,10 @@ export function NewTaskComposer(
   ]);
   const change = (field: keyof Values, value: string) => {
     if (field === "budget") setBudgetTyped(true);
-    if (field === "description") setDescriptionCount(null);
+    if (field === "description") {
+      setDescriptionCount(null);
+      setPastedLength(null);
+    }
     if (field === "repositoryId") {
       setBranchChangedFor(null);
       setBranchChoice("");
@@ -1526,12 +1530,17 @@ export function NewTaskComposer(
         setupReasons={firstStep === undefined ? setupReasons : []}
         submitBlock={submitBlock}
         submitState={phase}
-        descriptionError={descriptionCount === null
-          ? undefined
-          : t("tasks.composer.descriptionTooLong", {
+        descriptionError={descriptionCount !== null
+          ? t("tasks.composer.descriptionTooLong", {
             count: formatTaskCount(locale, descriptionCount),
             limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
-          })}
+          })
+          : pastedLength !== null
+          ? t("tasks.composer.pasteCut", {
+            count: formatTaskCount(locale, pastedLength),
+            limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
+          })
+          : undefined}
         descriptionHint={values.description.length >=
             TASK_DESCRIPTION_COUNTER_FROM
           ? t("tasks.composer.descriptionCount", {
@@ -1561,6 +1570,10 @@ export function NewTaskComposer(
           onChange: (description, next) => {
             setPromptChips(next);
             change("description", description);
+          },
+          pasteLimit: {
+            max: TASK_DESCRIPTION_LIMIT,
+            onCut: setPastedLength,
           },
         })}
         mediaConnection={media === undefined ? undefined : (

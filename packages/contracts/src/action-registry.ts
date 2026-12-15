@@ -901,7 +901,9 @@ export function coerceQueryInput(
   const fields = typeof shape === "function" ? shape() : shape;
   return Object.fromEntries(
     Object.entries(value).map(([key, raw]) => {
-      let field = fields[key] as z.ZodType | undefined;
+      let field = Object.hasOwn(fields, key)
+        ? fields[key] as z.ZodType
+        : undefined;
       while (
         field?._def.type === "optional" || field?._def.type === "nullable"
       ) {

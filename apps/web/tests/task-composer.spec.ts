@@ -4343,3 +4343,26 @@ test("a pasted Jira link becomes a chip that resolves and opens in Jira", async 
     references: [{ type: "jira.issue", key: "PAY-9" }],
   });
 });
+
+test("a 5 MB paste keeps the page answering and says how much of it was added", async ({ page }) => {
+  await startSkillPrompt(page);
+  const editor = field.description(page);
+  const huge = ("x".repeat(99) + "\n").repeat(52_429);
+  await pasteText(page, huge);
+  const notice = page.getByText(
+    "Only the first 20,000 characters of your paste were added. It had 5,242,900. Put long text in a file and attach it instead.",
+  );
+  await expect(notice).toBeVisible();
+  const before = Date.now();
+  await field.budget(page).click({ timeout: 1_000 });
+  expect(Date.now() - before).toBeLessThan(1_000);
+  expect(
+    await editor.evaluate((element) => element.textContent?.length ?? 0),
+  ).toBeLessThanOrEqual(20_000);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await editor.click();
+  await page.keyboard.type("y");
+  await expect(notice).toBeHidden();
+});

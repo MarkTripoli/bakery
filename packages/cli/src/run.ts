@@ -1,7 +1,12 @@
 import { createFilesApi, describeFailure, type FilesApi } from "./api.ts";
 import { SessionFileMismatch } from "./session-files.ts";
 import { SessionRefusal } from "./session-call.ts";
-import { type CliConfig, readConfig, UsageError } from "./config.ts";
+import {
+  type CliConfig,
+  readConfig,
+  requireOrganizationId,
+  UsageError,
+} from "./config.ts";
 import {
   cat,
   CommandError,
@@ -172,6 +177,22 @@ function single(parsed: Parsed, what: string): string {
   return first;
 }
 
+const BYTE_RANGE = /^bytes=(?:(\d+)-(\d*)|-(\d+))$/;
+
+function requireByteRange(range: string): void {
+  const match = BYTE_RANGE.exec(range);
+  const [, start, end] = match ?? [];
+  if (
+    match === null ||
+    (start !== undefined && end !== undefined && end !== "" &&
+      BigInt(start) > BigInt(end))
+  ) {
+    throw new UsageError(
+      `--range takes bytes=start-end with start no larger than end, or bytes=start- or bytes=-count; got ${range}.`,
+    );
+  }
+}
+
 /** Runs one command line; returns the exit code (0 done, 1 failed, 2 not understood). */
 export async function run(
   argv: readonly string[],
@@ -184,6 +205,15 @@ export async function run(
       return parsed.help ? 0 : 2;
     }
     const { options, command } = parsed;
+    if (parsed.flags.organization !== undefined) {
+      requireOrganizationId(parsed.flags.organization);
+    }
+    if (options.range !== undefined) {
+      if (command !== "cat" && command !== "get") {
+        throw new UsageError("--range works only with cat and get.");
+      }
+      requireByteRange(options.range);
+    }
     // `tools` answers before any transport is built: it is a question about the
     // credential, not a call made with it.
     if (command === "tools") {

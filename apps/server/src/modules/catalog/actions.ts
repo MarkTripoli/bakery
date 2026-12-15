@@ -276,6 +276,8 @@ function skillSourceUpdateDefinition(
   } as const;
 }
 
+const SKILL_DRAFT_FILE_REQUEST_MAX_BYTES = 15 * 1024 * 1024;
+
 export function createCatalogActionRegistry(
   handlers: CatalogActionHandlers,
   options: {
@@ -479,6 +481,7 @@ export function createCatalogActionRegistry(
     input: contractSchemas.SkillDraftFileSave,
     output: contractSchemas.SkillDraft,
     successStatus: 200,
+    requestMaxBytes: SKILL_DRAFT_FILE_REQUEST_MAX_BYTES,
     explicitIdempotency: "key-and-if-match",
     policy: { ...commandPolicy, access: draftAccess },
     handler: handlers.saveSkillDraftFile,
