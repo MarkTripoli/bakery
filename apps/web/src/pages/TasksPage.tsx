@@ -21,7 +21,7 @@ import {
   type TaskListGroup,
   type TaskListProps,
 } from "@/components/task-list/task-list";
-import { ArtifactPreview } from "@/components/task-list/artifact-preview";
+import { ArtifactPreview } from "@/components/ui/artifact-preview";
 import { Notice } from "./task-conversation/Notice.tsx";
 import { LoadFailedState, NothingHereState } from "@/components/states";
 import { useBakeryApi } from "../api/context.tsx";
