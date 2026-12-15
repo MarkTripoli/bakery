@@ -105,7 +105,7 @@ export function NotificationOpening(
     };
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="m-0 text-xl font-semibold tracking-tight break-words text-foreground">
+      <h1 className="text-2xl font-semibold tracking-tight">
         {translate("notifications.title")}
       </h1>
       {target.isError && !missing
