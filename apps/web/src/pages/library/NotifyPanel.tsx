@@ -1,8 +1,17 @@
 import { useEffect, useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { FormField } from "@/components/form-field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
+import { Notice } from "../task-conversation/Notice.tsx";
 import {
   afterName,
   type ListStates,
@@ -37,6 +46,66 @@ export type NotifyPanelProps = Readonly<{
   focus: Readonly<{ field: "from" | "next"; request: number }> | null;
 }>;
 
+type Option = Readonly<{ value: string; label: string }>;
+
+function SelectField(
+  { id, label, value, options, onChange, disabled, error }: Readonly<{
+    id: string;
+    label: string;
+    value: string;
+    options: readonly Option[];
+    onChange: (value: string) => void;
+    disabled?: boolean;
+    error?: string;
+  }>,
+) {
+  return (
+    <FormField error={error} htmlFor={id} label={label}>
+      <NativeSelect
+        aria-describedby={error ? `${id}-error` : undefined}
+        aria-invalid={error ? true : undefined}
+        className="w-full"
+        disabled={disabled}
+        id={id}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        value={value}
+      >
+        {options.map((option) => (
+          <NativeSelectOption key={option.value} value={option.value}>
+            {option.label}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </FormField>
+  );
+}
+
+function SwitchField(
+  { id, label, checked, onChange, disabled }: Readonly<{
+    id: string;
+    label: string;
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+    disabled?: boolean;
+  }>,
+) {
+  return (
+    <div className="flex items-center gap-2">
+      <Switch
+        checked={checked}
+        disabled={disabled}
+        id={id}
+        onCheckedChange={onChange}
+      />
+      <Label htmlFor={id}>{label}</Label>
+    </div>
+  );
+}
+
+function Caption({ children }: { readonly children: string }) {
+  return <p className="text-xs text-muted-foreground">{children}</p>;
+}
+
 export function NotifyPanelBody(props: NotifyPanelProps) {
   return props.onChange === undefined
     ? <ReadOnlyNotify {...props} />
@@ -46,18 +115,18 @@ export function NotifyPanelBody(props: NotifyPanelProps) {
 function EndNote({ escalates }: { readonly escalates: boolean }) {
   const { translate } = useI18n();
   return (
-    <UI.InlineNotice tone="information">
-      <UI.Stack gap="tight">
-        <UI.Text variant="strong">
+    <Notice role="note">
+      <span className="flex flex-col gap-1">
+        <span className="font-medium">
           {translate(
             escalates
               ? "library.editor.notify.expiry.stillTitle"
               : "library.editor.notify.expiry.title",
           )}
-        </UI.Text>
-        <UI.Text>{translate("library.editor.notify.expiry.body")}</UI.Text>
-      </UI.Stack>
-    </UI.InlineNotice>
+        </span>
+        <span>{translate("library.editor.notify.expiry.body")}</span>
+      </span>
+    </Notice>
   );
 }
 
@@ -79,52 +148,52 @@ function ReadOnlyNotify(
   const nextUnread = offline && fields.next !== null &&
     isStillBeingRead(fields.next.who, choices, lists);
   return (
-    <UI.Stack gap="compact">
+    <div className="flex flex-col gap-2 text-sm">
       {whoUnread || nextUnread ? <OfflineRead /> : null}
       {whoUnread ? null : (
-        <UI.Text>
+        <p>
           {translate("library.editor.notify.read.who", {
             who: whoName(fields.who, choices, lists, translate),
           })}
-        </UI.Text>
+        </p>
       )}
-      <UI.Text>
+      <p>
         {translate(`library.editor.notify.need.${fields.need}`)}
-      </UI.Text>
+      </p>
       {fields.need === "review"
         ? (
-          <UI.Text>
+          <p>
             {translate("library.editor.notify.read.from", {
               step: documents.find((one) => one.value === fields.from)?.label ??
                 fields.from,
             })}
-          </UI.Text>
+          </p>
         )
         : null}
       {fields.note === "" ? null : (
-        <UI.Text>
+        <p>
           {translate("library.editor.notify.read.note", {
             note: fields.note,
           })}
-        </UI.Text>
+        </p>
       )}
-      <UI.Text>
+      <p>
         {translate(
           fields.wait
             ? "library.editor.notify.wait.on"
             : "library.editor.notify.wait.off",
         )}
-      </UI.Text>
+      </p>
       {fields.next === null || nextUnread ? null : (
-        <UI.Text>
+        <p>
           {translate("library.editor.notify.read.next", {
             time: afterName(fields.next.after, translate),
             who: whoName(fields.next.who, choices, lists, translate),
           })}
-        </UI.Text>
+        </p>
       )}
       {fields.wait ? <EndNote escalates={fields.next !== null} /> : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -175,47 +244,45 @@ function EditableNotify(
   const failed = props.lists.people === "failed" ||
     props.lists.groups === "failed";
   return (
-    <UI.Stack gap="standard" data-testid="notify-fields">
-      <UI.Stack gap="tight">
+    <div className="flex flex-col gap-4" data-testid="notify-fields">
+      <div className="flex flex-col gap-2">
         {offline && isStillBeingRead(fields.who, choices, props.lists)
           ? null
           : (
-            <UI.Combobox
+            <SelectField
               disabled={loading}
+              id={`${base}-who`}
               label={translate("library.editor.notify.who.label")}
-              onChange={(event) =>
-                onChange({ ...fields, who: event.currentTarget.value })}
+              onChange={(who) => onChange({ ...fields, who })}
               options={options(fields.who)}
               value={fields.who}
             />
           )}
         {offline && loading ? <OfflineRead /> : null}
-        <UI.Text variant="caption">
-          {translate("library.editor.notify.who.help")}
-        </UI.Text>
+        <Caption>{translate("library.editor.notify.who.help")}</Caption>
         {props.whoWarning === undefined
           ? null
-          : <UI.InlineNotice tone="warning">{props.whoWarning}
-          </UI.InlineNotice>}
+          : <Notice tone="warning">{props.whoWarning}</Notice>}
         {failed
           ? (
-            <UI.InlineNotice
+            <Notice
               tone="error"
               action={
-                <UI.Button variant="secondary" onClick={props.onRetry}>
+                <Button onClick={props.onRetry} size="sm" variant="outline">
                   {translate("library.editor.ask.retry")}
-                </UI.Button>
+                </Button>
               }
             >
               {translate("library.editor.notify.who.failed")}
-            </UI.InlineNotice>
+            </Notice>
           )
           : null}
-      </UI.Stack>
-      <UI.Combobox
+      </div>
+      <SelectField
+        id={`${base}-need`}
         label={translate("library.editor.notify.need.label")}
-        onChange={(event) => {
-          const need = event.currentTarget.value as NotifyNeed;
+        onChange={(value) => {
+          const need = value as NotifyNeed;
           onChange({
             ...fields,
             need,
@@ -237,13 +304,12 @@ function EditableNotify(
       />
       {fields.need === "review"
         ? (
-          <UI.Stack gap="tight">
-            <UI.Combobox
+          <div className="flex flex-col gap-2">
+            <SelectField
               error={props.fromProblem}
               id={fromId}
               label={translate("library.editor.notify.from.label")}
-              onChange={(event) =>
-                onChange({ ...fields, from: event.currentTarget.value })}
+              onChange={(from) => onChange({ ...fields, from })}
               options={[
                 {
                   value: "",
@@ -259,42 +325,39 @@ function EditableNotify(
                 ? fields.from
                 : ""}
             />
-            <UI.Text variant="caption">
-              {translate("library.editor.notify.from.help")}
-            </UI.Text>
-          </UI.Stack>
+            <Caption>{translate("library.editor.notify.from.help")}</Caption>
+          </div>
         )
         : null}
-      <UI.Field
+      <FormField
         hint={translate("library.editor.notify.note.help")}
         htmlFor={`${base}-note`}
         label={translate("library.editor.notify.note.label")}
       >
-        <UI.TextInput
+        <Input
+          aria-describedby={`${base}-note-hint`}
           autoComplete="off"
           id={`${base}-note`}
           name="note"
-          onChange={(value) => {
-            const typed = value.slice(0, NOTE_MAX);
+          onChange={(event) => {
+            const typed = event.currentTarget.value.slice(0, NOTE_MAX);
             setNote(typed);
             onChange({ ...fields, note: typed }, "note");
           }}
           type="text"
           value={note}
         />
-      </UI.Field>
-      <UI.Stack gap="tight">
-        <UI.Switch
+      </FormField>
+      <div className="flex flex-col gap-2">
+        <SwitchField
           checked={fields.wait}
           disabled={fields.need !== "review"}
-          onChange={(event) => {
-            const wait = event.currentTarget.checked;
-            onChange({ ...fields, wait, next: wait ? fields.next : null });
-          }}
-        >
-          {translate("library.editor.notify.wait.label")}
-        </UI.Switch>
-        <UI.Text variant="caption">
+          id={`${base}-wait`}
+          label={translate("library.editor.notify.wait.label")}
+          onChange={(wait) =>
+            onChange({ ...fields, wait, next: wait ? fields.next : null })}
+        />
+        <Caption>
           {translate(
             fields.need !== "review"
               ? "library.editor.notify.wait.unavailable"
@@ -302,36 +365,32 @@ function EditableNotify(
               ? "library.editor.notify.wait.on"
               : "library.editor.notify.wait.off",
           )}
-        </UI.Text>
-      </UI.Stack>
+        </Caption>
+      </div>
       {fields.wait
         ? (
-          <UI.Stack gap="tight">
-            <UI.Switch
+          <div className="flex flex-col gap-2">
+            <SwitchField
               checked={next !== null}
-              onChange={(event) =>
+              id={`${base}-escalate`}
+              label={translate("library.editor.notify.next.label")}
+              onChange={(on) =>
                 onChange({
                   ...fields,
-                  next: event.currentTarget.checked
+                  next: on
                     ? props.remembered ??
                       { after: DEFAULT_AFTER_HOURS, who: "" }
                     : null,
                 })}
-            >
-              {translate("library.editor.notify.next.label")}
-            </UI.Switch>
-            <UI.Text variant="caption">
-              {translate("library.editor.notify.next.help")}
-            </UI.Text>
+            />
+            <Caption>{translate("library.editor.notify.next.help")}</Caption>
             {next === null ? null : (
-              <UI.Stack gap="compact">
-                <UI.Combobox
+              <div className="flex flex-col gap-2">
+                <SelectField
+                  id={`${base}-after`}
                   label={translate("library.editor.notify.next.after")}
-                  onChange={(event) =>
-                    setNext({
-                      ...next,
-                      after: Number(event.currentTarget.value),
-                    })}
+                  onChange={(value) =>
+                    setNext({ ...next, after: Number(value) })}
                   options={(AFTER_HOURS.includes(next.after)
                     ? AFTER_HOURS
                     : [...AFTER_HOURS, next.after]).map((hours) => ({
@@ -343,12 +402,11 @@ function EditableNotify(
                 {offline && isStillBeingRead(next.who, choices, props.lists)
                   ? <OfflineRead />
                   : (
-                    <UI.Combobox
+                    <SelectField
                       error={props.nextProblem}
                       id={nextId}
                       label={translate("library.editor.notify.next.who")}
-                      onChange={(event) =>
-                        setNext({ ...next, who: event.currentTarget.value })}
+                      onChange={(who) => setNext({ ...next, who })}
                       options={[
                         {
                           value: "",
@@ -361,17 +419,13 @@ function EditableNotify(
                   )}
                 {props.nextWarning === undefined
                   ? null
-                  : (
-                    <UI.InlineNotice tone="warning">
-                      {props.nextWarning}
-                    </UI.InlineNotice>
-                  )}
-              </UI.Stack>
+                  : <Notice tone="warning">{props.nextWarning}</Notice>}
+              </div>
             )}
             <EndNote escalates={next !== null} />
-          </UI.Stack>
+          </div>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

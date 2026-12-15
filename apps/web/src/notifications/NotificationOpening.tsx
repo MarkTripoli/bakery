@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Notice } from "../pages/task-conversation/Notice.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   invalidateNotificationQueries,
@@ -94,75 +104,87 @@ export function NotificationOpening(
       description: translate("notifications.unavailable.sentence"),
     };
   return (
-    <UI.Stack gap="spacious">
-      <UI.Heading level="page">{translate("notifications.title")}</UI.Heading>
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-semibold tracking-tight">
+        {translate("notifications.title")}
+      </h1>
       {target.isError && !missing
         ? (
-          <UI.InlineNotice
+          <Notice
             tone="error"
             action={
-              <UI.Button onClick={() => void target.refetch()} variant="quiet">
+              <Button
+                onClick={() => void target.refetch()}
+                size="sm"
+                variant="ghost"
+              >
                 {translate("notifications.tryAgain")}
-              </UI.Button>
+              </Button>
             }
           >
             {translate("notifications.failed")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : gone
         ? (
-          <UI.EmptyState
-            title={unavailable.title}
-            description={unavailable.description}
-            variant="filtered"
+          <Empty
+            className="border"
             data-testid={reason === null
               ? "notification-unavailable"
               : `shared-unavailable-${reason}`}
-            action={
-              <UI.Inline gap="compact">
-                <UI.Button onClick={onBack} variant="primary">
-                  {translate("notifications.unavailable.back")}
-                </UI.Button>
-                {revision === null || marking === "done" ? null : (
-                  <UI.Button
-                    loading={marking === "saving"}
-                    onClick={() => void markRead()}
-                    variant="secondary"
-                  >
-                    {translate("notifications.row.markRead")}
-                  </UI.Button>
-                )}
-              </UI.Inline>
-            }
-          />
+          >
+            <EmptyHeader>
+              <EmptyTitle>{unavailable.title}</EmptyTitle>
+              <EmptyDescription>{unavailable.description}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent className="flex-row flex-wrap justify-center gap-2">
+              <Button onClick={onBack}>
+                {translate("notifications.unavailable.back")}
+              </Button>
+              {revision === null || marking === "done" ? null : (
+                <Button
+                  aria-busy={marking === "saving" || undefined}
+                  disabled={marking === "saving"}
+                  onClick={() => void markRead()}
+                  variant="outline"
+                >
+                  {marking === "saving"
+                    ? (
+                      <LoaderCircleIcon
+                        aria-hidden="true"
+                        className="animate-spin"
+                      />
+                    )
+                    : null}
+                  {translate("notifications.row.markRead")}
+                </Button>
+              )}
+            </EmptyContent>
+          </Empty>
         )
         : (
           <LoadingArea page>
-            <UI.Stack
+            <div
               aria-busy="true"
               aria-label={translate("notifications.loading")}
-              gap="compact"
+              className="flex flex-col gap-2"
             >
               {Array.from({ length: 3 }).map((_, index) => (
-                <UI.Skeleton key={index} shape="text" />
+                <Skeleton className="h-4 w-full" key={index} />
               ))}
-            </UI.Stack>
+            </div>
           </LoadingArea>
         )}
       {gone && marking === "done"
-        ? (
-          <UI.InlineNotice tone="information">
-            {translate("notifications.unavailable.marked")}
-          </UI.InlineNotice>
-        )
+        ? <Notice>{translate("notifications.unavailable.marked")}</Notice>
         : null}
       {gone && marking === "failed"
         ? (
-          <UI.InlineNotice tone="error">
+          <Notice tone="error">
             {translate("notifications.row.saveFailed")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
