@@ -117,7 +117,7 @@ export function RunRulesChangedNotice(
       <UI.Text variant="muted" data-testid="run-rules-changed-notice">
         {t("tasks.run.rules.changedNotice")}
       </UI.Text>
-      <UI.Button onClick={onShowDetails} type="button" variant="text">
+      <UI.Button onClick={onShowDetails} type="button" variant="quiet">
         {t("tasks.run.rules.showDetails")}
       </UI.Button>
     </UI.Inline>

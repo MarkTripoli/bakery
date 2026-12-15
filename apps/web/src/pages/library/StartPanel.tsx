@@ -136,7 +136,7 @@ export function StartPanelBody(props: StartPanelProps) {
                 aria-label={copy("removeNamed", { number: index + 1 })}
                 onClick={() =>
                   onChange(starts.filter((one) => one.id !== start.id))}
-                variant="text"
+                variant="quiet"
               >
                 {copy("remove")}
               </UI.Button>

@@ -179,7 +179,7 @@ export function WorkflowPlan(
             <UI.Text>{t("tasks.conversation.workflowPlan.failed")}</UI.Text>
             <UI.Inline gap="compact">
               <UI.Button
-                variant="outline"
+                variant="secondary"
                 onClick={() => void text.refetch()}
               >
                 {t("tasks.conversation.workflowPlan.retry")}
@@ -190,7 +190,7 @@ export function WorkflowPlan(
       )}
       {!allShown && phases.length > SHOWN_PHASES && (
         <UI.Inline gap="compact">
-          <UI.Button variant="text" onClick={() => setAllShown(true)}>
+          <UI.Button variant="quiet" onClick={() => setAllShown(true)}>
             {t("tasks.conversation.workflowPlan.showAll", {
               count: String(phases.length),
             })}

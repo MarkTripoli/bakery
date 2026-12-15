@@ -104,7 +104,7 @@ export function FinishingSetup(
                 actions={
                   <>
                     <UI.Button
-                      variant="outline"
+                      variant="secondary"
                       aria-label={translate(
                         "machines.finishing.continueNamed" as never,
                         { name: row.name },

@@ -77216,8 +77216,10 @@
             "value": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 100000,
-              "description": "New plaintext credential value for this rotation; encrypted at rest and stored as the secret's next version. SecretRotation.value must contain at most 100000 characters."
+              "maxLength": 4096,
+              "description": "New plaintext credential value for this rotation; encrypted at rest and stored as the secret's next version. SecretRotation.value must contain at most 4096 characters. SecretRotation.value must contain between 1 and 4096 UTF-8 bytes.",
+              "x-utf8-min-bytes": 1,
+              "x-utf8-max-bytes": 4096
             },
             "expiresAt": {
               "description": "SecretRotation.expiresAt may be null in this transport value.",
@@ -77296,6 +77298,7 @@
             "name": {
               "type": "string",
               "maxLength": 200,
+              "pattern": "\\S",
               "description": "Organization-facing display name for the skill created with its private local-bundle source. SkillCreate.name must contain at most 200 characters."
             },
             "scope": {
@@ -349393,8 +349396,10 @@
         "value": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 100000,
-          "description": "New plaintext credential value for this rotation; encrypted at rest and stored as the secret's next version. SecretRotation.value must contain at most 100000 characters."
+          "maxLength": 4096,
+          "description": "New plaintext credential value for this rotation; encrypted at rest and stored as the secret's next version. SecretRotation.value must contain at most 4096 characters. SecretRotation.value must contain between 1 and 4096 UTF-8 bytes.",
+          "x-utf8-min-bytes": 1,
+          "x-utf8-max-bytes": 4096
         },
         "expiresAt": {
           "description": "SecretRotation.expiresAt may be null in this transport value.",
@@ -349473,6 +349478,7 @@
         "name": {
           "type": "string",
           "maxLength": 200,
+          "pattern": "\\S",
           "description": "Organization-facing display name for the skill created with its private local-bundle source. SkillCreate.name must contain at most 200 characters."
         },
         "scope": {

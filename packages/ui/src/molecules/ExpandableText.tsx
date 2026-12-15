@@ -111,7 +111,7 @@ export function ExpandableText(
               ? hideControlLabel ?? hideLabel
               : showControlLabel ?? showLabel}
             onClick={() => setExpanded((open) => !open)}
-            variant="text"
+            variant="quiet"
           >
             {expanded ? hideLabel : showLabel}
           </Button>

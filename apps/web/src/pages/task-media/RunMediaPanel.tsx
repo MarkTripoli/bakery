@@ -41,7 +41,10 @@ export function RunMediaPanel(
               {t("tasks.video.readFailed")}
             </UI.InlineNotice>
             <UI.Inline variant="actions">
-              <UI.Button variant="outline" onClick={() => void read.refetch()}>
+              <UI.Button
+                variant="secondary"
+                onClick={() => void read.refetch()}
+              >
                 {t("tasks.video.tryAgain")}
               </UI.Button>
             </UI.Inline>
@@ -176,7 +179,10 @@ export function VideoReadNotice({ runId }: { readonly runId: string }) {
       role="alert"
       data-video-read-failed={runId}
       action={
-        <UI.Button variant="outline" onClick={() => void read.refetch()}>
+        <UI.Button
+          variant="secondary"
+          onClick={() => void read.refetch()}
+        >
           {t("tasks.video.tryAgain")}
         </UI.Button>
       }

@@ -1116,7 +1116,6 @@
   font: var(--text-small);
   margin: var(--space-0);
 }
-.ui-message-composer__footnote .ui-button--text,
 .ui-message-composer__footnote .ui-popover__trigger {
   background: transparent;
   color: var(--accent);
@@ -1133,7 +1132,6 @@
   display: inline;
 }
 @media (pointer: coarse) {
-  .ui-message-composer__footnote .ui-button--text,
   .ui-message-composer__footnote .ui-popover__trigger {
     padding-block: calc(var(--target-coarse) / 2 - var(--space-2));
     padding-inline: var(--space-1);
@@ -1801,9 +1799,6 @@
   color: var(--ink-secondary);
   font: var(--text-small);
   margin: var(--space-0);
-}
-.ui-pane-section > .ui-button--text {
-  align-self: flex-start;
 }
 .ui-pane-section[data-heading="strong"] {
   gap: var(--space-2-5);
@@ -2812,9 +2807,6 @@ button.ui-activity-line__row:hover {
 }
 .ui-access-offer[data-tone="success"] {
   background: var(--bg-success-soft);
-}
-.ui-access-offer .ui-button--text {
-  color: var(--accent-on-tint);
 }
 .ui-access-offer__actions {
   display: flex;

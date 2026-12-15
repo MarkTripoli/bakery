@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "58be481f817c8f2ab713dbb1e3c18cc4d5aabcc6"
+    "338d7eef62fecefe875922a4aa1f6e868ac3240a"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:e97dfbf998d6dc0ad89180120fb58415fdeb6589ca58c70d409179ace4769c3f",
-  "reason": "Reading the installation's restore answers 200 with InstallationRestoreRead, whose restore is null when no restore has ever run, instead of RESTORE_NOT_HELD (#1763), onto main 58be481f. The earlier approval for 51660c29 is displaced.",
+  "targetCompatibilityDigest": "sha256:4762300a32f659c0a104180810f7f84d61c6ab468623fb03c2f14d581dee0846",
+  "reason": "A rotated secret value holds between 1 and 4096 UTF-8 bytes, so SecretRotation.value maxLength drops from 100000 to 4096 (#1832), onto main 338d7eef. The earlier approval for 58be481f is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "58be481f817c8f2ab713dbb1e3c18cc4d5aabcc6"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:e97dfbf998d6dc0ad89180120fb58415fdeb6589ca58c70d409179ace4769c3f",
+      "reason": "Reading the installation's restore answers 200 with InstallationRestoreRead, whose restore is null when no restore has ever run, instead of RESTORE_NOT_HELD (#1763), onto main 58be481f. The earlier approval for 51660c29 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

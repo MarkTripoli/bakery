@@ -11,7 +11,7 @@ export const Contract: StoryObj = {
   render: () => (
     <>
       <ListSection
-        actions={<Button variant="outline">Register repository</Button>}
+        actions={<Button variant="secondary">Register repository</Button>}
         description="Register repositories and review their profiles."
         title="Repositories"
       >

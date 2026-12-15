@@ -32,7 +32,7 @@ const BaseContract: StoryObj = {
         header={header}
         footer={
           <>
-            <Button variant="outline">Request pause</Button>
+            <Button variant="secondary">Request pause</Button>
             <Button>Request cancellation</Button>
           </>
         }

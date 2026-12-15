@@ -105,7 +105,7 @@ function RunOutputPage({
         <span className="ui-run-view__footer">{footer}</span>
       </aside>
       <div className="ui-run-view__phone">
-        <Button variant="outline" onClick={onMenu}>{menuLabel}</Button>
+        <Button variant="secondary" onClick={onMenu}>{menuLabel}</Button>
         <strong>{brand}</strong>
         <span className="ui-run-card__meta">{workspace}</span>
       </div>

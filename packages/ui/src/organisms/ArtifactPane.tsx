@@ -137,7 +137,7 @@ export function ArtifactPane(
             {download
               ? (
                 <a
-                  className="ui-button ui-button--outline"
+                  className="ui-button ui-button--secondary"
                   download
                   href={download}
                 >
@@ -148,7 +148,7 @@ export function ArtifactPane(
             {open
               ? (
                 <a
-                  className="ui-button ui-button--outline"
+                  className="ui-button ui-button--secondary"
                   href={open}
                   onClick={onOpen}
                 >

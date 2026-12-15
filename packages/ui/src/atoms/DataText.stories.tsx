@@ -33,7 +33,7 @@ const FitStory: StoryObj = {
   render: () => (
     <Inline gap="compact">
       <DataText fit>abababab…abab</DataText>
-      <Button variant="outline">Copy</Button>
+      <Button variant="secondary">Copy</Button>
     </Inline>
   ),
 };

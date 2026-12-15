@@ -26,7 +26,7 @@ export const Contract: StoryObj = {
   render: () => (
     <StepList label="Delivery steps">
       <StepItem
-        action={<Button variant="text">View changes</Button>}
+        action={<Button variant="quiet">View changes</Button>}
         status="done"
         statusLabel="Done"
         summary={
@@ -39,7 +39,7 @@ export const Contract: StoryObj = {
         title="Changes"
       />
       <StepItem
-        action={<Button variant="text">View output</Button>}
+        action={<Button variant="quiet">View output</Button>}
         status="failed"
         statusLabel="Failed"
         summary={

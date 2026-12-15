@@ -323,7 +323,7 @@ export function StepApprovalPane(
               </UI.InlineNotice>
               <UI.Inline variant="actions">
                 <UI.Button
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => setPollRound((round) => round + 1)}
                 >
                   {t("tasks.video.checkAgain")}
@@ -419,7 +419,7 @@ export function StepApprovalPane(
             : t("tasks.seatHandover.handOver")}
         </UI.Button>
         <UI.Button
-          variant="outline"
+          variant="secondary"
           disabled={unavailable}
           onClick={() => setAsking("request_changes")}
         >
@@ -458,7 +458,7 @@ export function StepApprovalPane(
   const dialog = (
     <UI.AlertDialog
       cancelAction={
-        <UI.Button variant="outline" onClick={cancelAsk}>
+        <UI.Button variant="secondary" onClick={cancelAsk}>
           {t("tasks.stepApproval.cancel")}
         </UI.Button>
       }

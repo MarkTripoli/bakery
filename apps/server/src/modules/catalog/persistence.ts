@@ -105,7 +105,9 @@ type SkillUpdateInput = {
 /** Persistence-boundary contract for creating a local skill identity. */
 export const SkillCreatePersistenceSchema = z.object({
   slug: z.string().min(1).max(120).describe("Tenant-unique skill slug."),
-  name: z.string().min(1).max(200).describe("Human-readable skill name."),
+  name: z.string().max(200).regex(/\S/).describe(
+    "Human-readable skill name with at least one visible character.",
+  ),
   scope: z.enum(["global", "organization", "personal"]).optional().describe(
     "Whether the skill comes with Bakery, belongs to the organization or only to its creator.",
   ),

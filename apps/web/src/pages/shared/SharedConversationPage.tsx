@@ -216,7 +216,7 @@ export function SharedConversationPage(
             {messages.hasNextPage
               ? (
                 <UI.Button
-                  variant="outline"
+                  variant="secondary"
                   loading={messages.isFetchingNextPage}
                   onClick={() => void messages.fetchNextPage()}
                 >
