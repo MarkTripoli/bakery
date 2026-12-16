@@ -1,7 +1,13 @@
 import { type ReactNode, useId, useState } from "react";
-import * as UI from "@bakery/ui";
 import { LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { Notice } from "./Notice.tsx";
@@ -307,38 +313,42 @@ export function usePlanRevision(
           </p>
         </div>
       )}
-      <UI.AlertDialog
-        cancelAction={
-          <UI.Button
-            variant="secondary"
-            onClick={() => setRejecting(false)}
-          >
-            {t("core.actions.cancel")}
-          </UI.Button>
-        }
-        confirmAction={
-          <UI.Button
-            variant="destructive"
-            onClick={() => {
-              setRejecting(false);
-              onDecide("reject", undefined);
-            }}
-          >
-            {t("tasks.conversation.plan.reject")}
-          </UI.Button>
-        }
+      <Dialog
         onOpenChange={(open) => !open && setRejecting(false)}
         open={rejecting && decidable}
-        state="open"
-        title={t("tasks.conversation.plan.rejectDialog.title")}
-        variant="destructive"
       >
-        <UI.Text>
-          {t("tasks.conversation.plan.rejectDialog.body", {
-            revision: String(revision),
-          })}
-        </UI.Text>
-      </UI.AlertDialog>
+        <DialogContent
+          aria-describedby={undefined}
+          onInteractOutside={(event) => event.preventDefault()}
+          role="alertdialog"
+          showCloseButton={false}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {t("tasks.conversation.plan.rejectDialog.title")}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm">
+            {t("tasks.conversation.plan.rejectDialog.body", {
+              revision: String(revision),
+            })}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejecting(false)}>
+              {t("core.actions.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setRejecting(false);
+                onDecide("reject", undefined);
+              }}
+            >
+              {t("tasks.conversation.plan.reject")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
   const footer = !decidable && phase === "unknown" && onRefresh

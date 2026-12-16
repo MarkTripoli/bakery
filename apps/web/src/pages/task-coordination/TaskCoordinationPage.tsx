@@ -2,7 +2,26 @@ import { useEffect, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
-import * as UI from "@bakery/ui";
+import { ChevronLeftIcon, LoaderCircleIcon, WaypointsIcon } from "lucide-react";
+import {
+  Breadcrumbs,
+  DataTable,
+  PageHeader,
+  StackedRow,
+  StatusDot,
+  TopBar,
+} from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { NothingHereState } from "@/components/states";
+import { Notice } from "../task-conversation/Notice.tsx";
 import { LoadFailedState } from "@/components/load-failed";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -257,7 +276,7 @@ export function TaskCoordinationPage(
   const reference = (id: string) => references?.[id] ?? id.slice(0, 8);
   const heading = t("tasks.coordination.heading");
   const emptyHeader = (
-    <UI.PageHeader
+    <PageHeader
       variant="split"
       title={heading}
       subtitle={task.data ? <span>{task.data.title}</span> : undefined}
@@ -275,7 +294,11 @@ export function TaskCoordinationPage(
     ? "neutral"
     : "information";
   const body = missing
-    ? <UI.Text>{t("tasks.coordination.notFound")}</UI.Text>
+    ? (
+      <p className="text-sm text-foreground">
+        {t("tasks.coordination.notFound")}
+      </p>
+    )
     : forbidden
     ? (
       <LoadFailedState
@@ -287,11 +310,13 @@ export function TaskCoordinationPage(
     : loading
     ? (
       <LoadingArea page>
-        <UI.Stack gap="standard" role="status" aria-busy="true">
-          <UI.Text>{t("tasks.coordination.loading")}</UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <div className="flex flex-col gap-3" role="status" aria-busy="true">
+          <p className="text-sm text-foreground">
+            {t("tasks.coordination.loading")}
+          </p>
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+        </div>
       </LoadingArea>
     )
     : failure !== null && plans.data === undefined
@@ -300,23 +325,23 @@ export function TaskCoordinationPage(
         error={failure}
         title={t("tasks.coordination.error")}
         action={
-          <UI.Button
+          <Button
+            className="pointer-coarse:h-11"
             onClick={() => {
               void plans.refetch();
               void task.refetch();
             }}
           >
             {t("tasks.coordination.retry")}
-          </UI.Button>
+          </Button>
         }
       />
     )
     : !plan
     ? (
-      <UI.EmptyState
+      <NothingHereState
         data-ui-region="plan-empty"
-        inset="page"
-        icon={<UI.IconGlyph name="lanes" size="large" />}
+        icon={<WaypointsIcon aria-hidden="true" />}
         title={t("tasks.coordination.empty.title")}
         description={t("tasks.coordination.empty.description")}
       />
@@ -324,34 +349,22 @@ export function TaskCoordinationPage(
     : (
       <>
         {plan.status === "partially_delivered" && (
-          <UI.InlineNotice
-            layout="bar"
-            inset="page"
-            icon="caution"
-            tone="warning"
-            data-ui-region="partial-delivery"
-          >
+          <Notice tone="warning" data-ui-region="partial-delivery">
             {t("tasks.coordination.partial", {
               completed: String(counts.completed),
               stopped: String(counts.stopped + counts.failed),
             })}
-          </UI.InlineNotice>
+          </Notice>
         )}
         {counts.stale > 0 && (
-          <UI.InlineNotice
-            layout="bar"
-            inset="page"
-            icon="caution"
-            tone="warning"
-            data-ui-region="stale-lanes"
-          >
+          <Notice tone="warning" data-ui-region="stale-lanes">
             {t("tasks.coordination.staleNotice")}
-          </UI.InlineNotice>
+          </Notice>
         )}
         {plan.status === "superseded" && (
-          <UI.InlineNotice layout="bar" inset="page" tone="neutral">
+          <Notice tone="neutral">
             {t("tasks.coordination.superseded")}
-          </UI.InlineNotice>
+          </Notice>
         )}
         {phone
           ? (
@@ -370,7 +383,7 @@ export function TaskCoordinationPage(
               }
               {provenance && hasProvenance(plan) &&
                 origin?.kind !== "saved_workflow" && (
-                <UI.StackedRow
+                <StackedRow
                   data-ui-region="plan-provenance-phone"
                   title={
                     <PlanProvenance
@@ -382,12 +395,12 @@ export function TaskCoordinationPage(
                   }
                 >
                   <PlanTicketClaim plan={plan} />
-                </UI.StackedRow>
+                </StackedRow>
               )}
             </>
           )
           : (
-            <UI.DataTable
+            <DataTable
               variant="ruled"
               inset="page"
               caption={t("tasks.coordination.lanes")}
@@ -401,80 +414,106 @@ export function TaskCoordinationPage(
             />
           )}
         {cancelable(plan) && phase !== "idle" && (
-          <UI.Stack gap="compact" data-ui-region="plan-cancel">
+          <div className="flex flex-col gap-2" data-ui-region="plan-cancel">
             {phase === "confirming" || phase === "canceling" ||
                 phase === "unknown"
               ? (
-                /* The shared alert dialog (design-ux, #396): the question is the
-                   title, what stopping costs is the body, and Keep comes before
-                   the danger action. */
-                <UI.AlertDialog
+                <Dialog
                   open
-                  variant="destructive"
-                  title={t("tasks.coordination.cancel.title")}
-                  state={phase === "canceling" ? "confirming" : "open"}
-                  cancelAction={
-                    <UI.Button
-                      data-plan-cancel-keep=""
-                      variant="secondary"
-                      disabled={phase === "canceling"}
-                      onClick={() => setPhase("idle")}
-                    >
-                      {t("tasks.coordination.cancel.keep")}
-                    </UI.Button>
-                  }
-                  confirmAction={
-                    <UI.Button
-                      variant="destructive"
-                      loading={phase === "canceling"}
-                      disabled={phase === "canceling" || !online}
-                      onClick={() => void cancel()}
-                    >
-                      {phase === "unknown"
-                        ? t("tasks.coordination.cancel.retry")
-                        : t("tasks.coordination.cancel.confirmAction")}
-                    </UI.Button>
-                  }
+                  onOpenChange={(open) => {
+                    if (!open && phase !== "canceling") setPhase("idle");
+                  }}
                 >
-                  <UI.Text>{t("tasks.coordination.cancel.confirm")}</UI.Text>
-                </UI.AlertDialog>
+                  <DialogContent
+                    role="alertdialog"
+                    aria-busy={phase === "canceling" || undefined}
+                    aria-describedby={undefined}
+                    showCloseButton={false}
+                    onEscapeKeyDown={(event) => {
+                      if (phase === "canceling") {
+                        event.preventDefault();
+                      }
+                    }}
+                    onInteractOutside={(event) =>
+                      event.preventDefault()}
+                  >
+                    <DialogHeader>
+                      <DialogTitle>
+                        {t("tasks.coordination.cancel.title")}
+                      </DialogTitle>
+                    </DialogHeader>
+                    <p className="text-sm text-foreground">
+                      {t("tasks.coordination.cancel.confirm")}
+                    </p>
+                    <DialogFooter>
+                      <Button
+                        data-plan-cancel-keep=""
+                        variant="outline"
+                        className="pointer-coarse:h-11"
+                        disabled={phase === "canceling"}
+                        onClick={() =>
+                          setPhase("idle")}
+                      >
+                        {t("tasks.coordination.cancel.keep")}
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        className="pointer-coarse:h-11"
+                        aria-busy={phase === "canceling" || undefined}
+                        disabled={phase === "canceling" || !online}
+                        onClick={() => void cancel()}
+                      >
+                        {phase === "canceling" && (
+                          <LoaderCircleIcon
+                            aria-hidden="true"
+                            className="animate-spin"
+                          />
+                        )}
+                        {phase === "unknown"
+                          ? t("tasks.coordination.cancel.retry")
+                          : t("tasks.coordination.cancel.confirmAction")}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               )
               : null}
             <div aria-atomic="true" aria-live="polite" role="status">
               {phase === "unknown" && (
-                <UI.InlineNotice role="none" tone="warning">
+                <Notice role="none" tone="warning">
                   {t("tasks.coordination.cancel.unknown")}
-                </UI.InlineNotice>
+                </Notice>
               )}
               {phase === "forbidden" && (
-                <UI.InlineNotice role="none" tone="error">
+                <Notice role="none" tone="error">
                   {t("tasks.coordination.cancel.forbidden")}
-                </UI.InlineNotice>
+                </Notice>
               )}
               {phase === "conflict" && (
-                <UI.InlineNotice role="none" tone="error">
+                <Notice role="none" tone="error">
                   {t("tasks.coordination.cancel.conflict")}
-                </UI.InlineNotice>
+                </Notice>
               )}
               {phase === "error" && (
-                <UI.InlineNotice role="none" tone="error">
+                <Notice role="none" tone="error">
                   {t("tasks.coordination.cancel.failed")}
-                </UI.InlineNotice>
+                </Notice>
               )}
             </div>
-          </UI.Stack>
+          </div>
         )}
       </>
     );
   const cancelAction = plan && cancelable(plan) && phase === "idle"
     ? (
-      <UI.Button
-        variant="destructive-outline"
+      <Button
+        variant="outline"
+        className="text-destructive pointer-coarse:h-11"
         disabled={!online}
         onClick={() => setPhase("confirming")}
       >
         {t("tasks.coordination.cancel.action")}
-      </UI.Button>
+      </Button>
     )
     : null;
   return (
@@ -482,17 +521,21 @@ export function TaskCoordinationPage(
       {!embedded && <ShellFlushMain inset="pageWide" phoneHeader="page" />}
       {!embedded && !phone && (
         <ShellSlot name="breadcrumbs">
-          <UI.Breadcrumbs
+          <Breadcrumbs
             items={[
               {
                 label: (
                   <RouterLink to="/tasks/$taskId" params={{ taskId }}>
-                    <UI.IconGlyph name="chevron-left" size="small" />
+                    <ChevronLeftIcon aria-hidden="true" className="size-4" />
                     {t("tasks.coordination.back")}
                   </RouterLink>
                 ),
               },
-              { label: <UI.DataText>{reference(taskId)}</UI.DataText> },
+              {
+                label: (
+                  <span className="font-mono text-xs">{reference(taskId)}</span>
+                ),
+              },
             ]}
           />
         </ShellSlot>
@@ -502,40 +545,41 @@ export function TaskCoordinationPage(
       )}
       <div data-ui-region="task-coordination">
         {embedded && cancelAction && (
-          <UI.Inline variant="end">{cancelAction}</UI.Inline>
+          <div className="flex justify-end">{cancelAction}</div>
         )}
         {!embedded && phone && (
-          <UI.TopBar
+          <TopBar
             variant="compact"
             leading={
-              <UI.Link
+              <a
                 href={"/tasks/" + taskId}
-                variant="back"
+                className="inline-flex items-center gap-1 rounded-sm text-sm text-foreground outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11"
                 onClick={(event) => {
                   event.preventDefault();
                   void navigate({ to: "/tasks/$taskId", params: { taskId } });
                 }}
               >
-                <UI.IconGlyph name="chevron-left" size="small" />
+                <ChevronLeftIcon aria-hidden="true" className="size-4" />
                 {t("tasks.coordination.back")}
-              </UI.Link>
+              </a>
             }
             actions={plan && cancelable(plan) && phase === "idle"
               ? (
-                <UI.Button
-                  variant="destructive-quiet"
+                <Button
+                  variant="ghost"
+                  className="text-destructive pointer-coarse:h-11"
                   disabled={!online}
                   onClick={() => setPhase("confirming")}
                 >
                   {t("tasks.coordination.cancel.action")}
-                </UI.Button>
+                </Button>
               )
               : undefined}
           />
         )}
         {plan
           ? (
-            <UI.PageHeader
+            <PageHeader
               variant="split"
               title={heading}
               /* One explanation, once, under the heading (design-ux, O12): what
@@ -625,23 +669,23 @@ export function TaskCoordinationPage(
               summary={phone
                 ? (
                   <>
-                    <UI.Inline gap="compact">
-                      <UI.StatusDot
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusDot
                         size="small"
                         tone={planTone}
                         data-plan-status={plan.status}
                       >
                         {t(`tasks.coordination.status.${plan.status}`)}
-                      </UI.StatusDot>
-                      <UI.Text variant="caption">
+                      </StatusDot>
+                      <span className="text-xs text-foreground/70">
                         {t("tasks.coordination.progress", {
                           completed: String(counts.completed),
                           total: String(counts.total),
                         })}
-                      </UI.Text>
-                    </UI.Inline>
+                      </span>
+                    </div>
                     {spendLimited && plan.budgetLimitUsd !== null && (
-                      <UI.Text variant="caption">
+                      <span className="text-xs text-foreground/70">
                         {t("tasks.coordination.budget", {
                           amount: Number.isFinite(Number(plan.budgetLimitUsd))
                             ? new Intl.NumberFormat(locale, {
@@ -650,20 +694,20 @@ export function TaskCoordinationPage(
                             }).format(Number(plan.budgetLimitUsd))
                             : plan.budgetLimitUsd,
                         })}
-                      </UI.Text>
+                      </span>
                     )}
                   </>
                 )
                 : (
                   <>
-                    <UI.StatusDot
+                    <StatusDot
                       size="strong"
                       tone={planTone}
                       data-plan-status={plan.status}
                     >
                       {t(`tasks.coordination.status.${plan.status}`)}
-                    </UI.StatusDot>
-                    <UI.Text variant="hint">
+                    </StatusDot>
+                    <span className="text-xs text-foreground/70">
                       {[
                         t("tasks.coordination.progress", {
                           completed: String(counts.completed),
@@ -680,7 +724,7 @@ export function TaskCoordinationPage(
                           })
                           : null,
                       ].filter((part) => part !== null).join(" · ")}
-                    </UI.Text>
+                    </span>
                     <PlanTicketClaim plan={plan} />
                   </>
                 )}
@@ -688,32 +732,34 @@ export function TaskCoordinationPage(
           )
           : emptyHeader}
         {connectivity === "offline" && (
-          <UI.InlineNotice tone="warning">
+          <Notice tone="warning">
             {t("tasks.coordination.offline")}
-          </UI.InlineNotice>
+          </Notice>
         )}
         {connectivity === "reconnecting" && (
-          <UI.InlineNotice tone="warning">
+          <Notice tone="warning">
             {t("tasks.coordination.reconnecting")}
-          </UI.InlineNotice>
+          </Notice>
         )}
         {live === "lost" && online && (
-          <UI.InlineNotice tone="warning" data-ui-region="live-lost">
+          <Notice tone="warning" data-ui-region="live-lost">
             {t("tasks.conversation.live.lost")}
-          </UI.InlineNotice>
+          </Notice>
         )}
         {stale && (
-          <UI.InlineNotice tone="warning">
-            <UI.Stack gap="compact">
-              <UI.Text>{t("tasks.coordination.stale")}</UI.Text>
-              <UI.Button
-                variant="secondary"
+          <Notice tone="warning">
+            <div className="flex flex-col items-start gap-2">
+              <p>{t("tasks.coordination.stale")}</p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="pointer-coarse:h-11"
                 onClick={() => void plans.refetch()}
               >
                 {t("tasks.coordination.refresh")}
-              </UI.Button>
-            </UI.Stack>
-          </UI.InlineNotice>
+              </Button>
+            </div>
+          </Notice>
         )}
         {body}
         {plan && typeof plan.digest === "string" && plan.digest !== ""

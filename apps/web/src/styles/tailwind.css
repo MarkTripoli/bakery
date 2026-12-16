@@ -148,6 +148,24 @@
 @source "../pages/TasksPage.tsx";
 @source "../pages/NewTaskComposer.tsx";
 @source "../pages/task-session-view.tsx";
+@source "../pages/task-coordination/LaneRow.tsx";
+@source "../pages/task-coordination/PlanProvenance.tsx";
+@source "../pages/task-coordination/TaskCoordinationPage.tsx";
+@source "../pages/task-given/DocumentList.tsx";
+@source "../pages/task-given/GivenFolderRow.tsx";
+@source "../pages/task-given/GivenPanel.tsx";
+@source "../pages/task-media/MediaCutPlayer.tsx";
+@source "../pages/task-media/RunMediaPanel.tsx";
+@source "../pages/task-media/VideoSpend.tsx";
+@source "../pages/task-step-approval/SeatHandover.tsx";
+@source "../pages/task-step-approval/StepApprovalPane.tsx";
+@source "../pages/task-waiting/AgentWaiting.tsx";
+@source "../pages/task-waiting/Chooser.tsx";
+@source "../pages/task-waiting/RouteWaiting.tsx";
+@source "../pages/task-waiting/WaitingFor.tsx";
+@source "../pages/TaskRunArchive.tsx";
+@source "../pages/task-run-retry";
+@source "../pages/task-run-wait";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -280,7 +298,7 @@
   --shadcn-secondary: oklch(0.97 0 0);
   --shadcn-secondary-foreground: oklch(0.205 0 0);
   --shadcn-muted: oklch(0.97 0 0);
-  --shadcn-muted-foreground: oklch(0.556 0 0);
+  --shadcn-muted-foreground: oklch(0.5 0 0);
   --shadcn-success: oklch(0.527 0.154 150.069);
   --shadcn-warning: oklch(0.555 0.163 48.998);
   --shadcn-accent: oklch(0.97 0 0);

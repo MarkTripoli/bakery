@@ -2930,8 +2930,9 @@ button.ui-activity-line__row:hover {
   inline-size: auto;
 }
 [data-ui-region="tool-simulator-message"] {
-  min-block-size: calc(var(--space-12) + var(--space-4));
+  block-size: calc(var(--space-16) + var(--space-12));
   flex: 0 0 auto;
+  overflow-y: auto;
 }
 [data-ui-region="tool-simulator"]
   .ui-empty-state--centered

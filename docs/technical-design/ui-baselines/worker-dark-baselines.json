@@ -34,8 +34,8 @@
       "packages/ui/scripts/render-enterprise-references.mjs",
       "packages/ui/scripts/worker-readiness-reference.mjs"
     ],
-    "revision": "paper:ebf667e2; mock:d7650b13; rendered:2026-11-13",
-    "digest": "d7650b132e34f767801dff26f882a8f673860f518fdba636b2cf9e63b753ea70"
+    "revision": "paper:ebf667e2; mock:d933e2b9; rendered:2026-11-13",
+    "digest": "d933e2b901197359e5c121ca8f4cb9199ee5cbcbcd4a01fae4ca3cf65039af85"
   },
   "reference": {
     "hidden": [],

@@ -333,15 +333,16 @@ test("by default a path is on disk when it can be read, a symlink included", asy
 test("C1 controls and the line separators are replaced like any other control character", () => {
   const text = describeSpawnCapability({
     ...baseFacts,
-    currentPath: "/usr/bin\u0085next\u009b31m\u2028two\u2029three\u007fend",
+    currentPath:
+      "/usr/bin\u0080lo\u0085next\u009b31m\u009fhi\u2028two\u2029three\u007fend",
   });
-  for (const code of [0x7f, 0x85, 0x9b, 0x2028, 0x2029]) {
+  for (const code of [0x7f, 0x80, 0x85, 0x9b, 0x9f, 0x2028, 0x2029]) {
     assert(
       !text.includes(String.fromCodePoint(code)),
       `U+${code.toString(16)} reached the report`,
     );
   }
-  assertStringIncludes(text, "/usr/bin?next?31m?two?three?end");
+  assertStringIncludes(text, "/usr/bin?lo?next?31m?hi?two?three?end");
   assertEquals(
     text.split("\n").length,
     describeSpawnCapability(baseFacts).split("\n").length,

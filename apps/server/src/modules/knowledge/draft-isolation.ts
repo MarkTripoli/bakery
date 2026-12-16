@@ -1208,22 +1208,12 @@ export function draftWorkerNodeArgs(
   ];
 }
 
-/** Why a worker slot was refused: the whole pool, or the caller's share. */
 export type DraftWorkerRefusal = "pool" | "share";
 
-/**
- * Bounds how many isolated draft workers run at the same time (#243) and
- * shares them fairly across organizations (#297). An organization always
- * gets up to its share, half the pool (rounded up, at least 1); beyond that
- * it may take more only while at least one slot stays free for another
- * organization, so a single-organization install is not throttled to half
- * yet no organization can starve the others. There is no queue; a refusal
- * is immediate.
- */
+export type DraftWorkerSlot = { readonly release: () => void };
+
 export type DraftWorkerLimiter = {
-  /** A slot for `organizationId` (or an unscoped one), or why not. */
-  tryAcquire(organizationId?: string): DraftWorkerRefusal | undefined;
-  release(organizationId?: string): void;
+  tryAcquire(organizationId?: string): DraftWorkerRefusal | DraftWorkerSlot;
   readonly active: number;
   readonly organizationShare: number;
 };
@@ -1232,24 +1222,31 @@ export function createDraftWorkerLimiter(max: number): DraftWorkerLimiter {
   const share = Math.max(1, Math.ceil(max / 2));
   const byOrganization = new Map<string, number>();
   let active = 0;
+  const releaseFor = (organizationId: string | undefined) => {
+    active -= 1;
+    if (organizationId === undefined) return;
+    const held = byOrganization.get(organizationId) ?? 0;
+    if (held <= 1) byOrganization.delete(organizationId);
+    else byOrganization.set(organizationId, held - 1);
+  };
   return {
     tryAcquire(organizationId) {
       if (active >= max) return "pool";
       if (organizationId !== undefined) {
         const held = byOrganization.get(organizationId) ?? 0;
-        // Beyond the share only while a slot would still be left free.
-        if (held >= share && active + 1 >= max) return "share";
+        const lastFreeSlot = active + 1 >= max;
+        if (held >= share && lastFreeSlot) return "share";
         byOrganization.set(organizationId, held + 1);
       }
       active += 1;
-      return undefined;
-    },
-    release(organizationId) {
-      if (active > 0) active -= 1;
-      if (organizationId === undefined) return;
-      const held = byOrganization.get(organizationId) ?? 0;
-      if (held <= 1) byOrganization.delete(organizationId);
-      else byOrganization.set(organizationId, held - 1);
+      let released = false;
+      return {
+        release() {
+          if (released) return;
+          released = true;
+          releaseFor(organizationId);
+        },
+      };
     },
     get active() {
       return active;
@@ -1390,17 +1387,17 @@ export function createDraftIsolation(
     if (frames[0]?.length > DRAFT_LIMITS.metadataBytes) {
       throw new DraftIsolationError("limit", "WORKER_METADATA_TOO_LARGE");
     }
-    const refused = limiter.tryAcquire(organizationId);
-    if (refused) {
+    const slot = limiter.tryAcquire(organizationId);
+    if (typeof slot === "string") {
       throw new DraftIsolationError(
         "unavailable",
-        DRAFT_WORKER_REFUSAL_MESSAGES[refused],
+        DRAFT_WORKER_REFUSAL_MESSAGES[slot],
       );
     }
     try {
       return await runWorker(frames, signal);
     } finally {
-      limiter.release(organizationId);
+      slot.release();
     }
   };
   const runWorker = async (

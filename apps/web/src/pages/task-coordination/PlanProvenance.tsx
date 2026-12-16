@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { InlineLink } from "@/components/ui/inline-link";
+import { HelpTip } from "@/components/help-tip";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import type { CoordinationPlanResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { planOrigin, shortId } from "./model.ts";
@@ -72,13 +75,13 @@ export function PlanProvenance(
     // version" badge with its tip. The badge and the tip are one item of the
     // row, so a wrapping line moves them together and never separates them.
     return (
-      <UI.Inline
-        gap="compact"
+      <div
+        className="flex flex-wrap items-center gap-2"
         data-plan-origin={origin.kind}
         data-ui-region="plan-provenance"
       >
         {href === null ? <span>{label}</span> : (
-          <UI.Link
+          <InlineLink
             href={href}
             onClick={(event) => {
               event.preventDefault();
@@ -86,22 +89,22 @@ export function PlanProvenance(
             }}
           >
             {breakable(label)}
-          </UI.Link>
+          </InlineLink>
         )}
         {olderVersion && (
-          <UI.Inline gap="compact" data-ui-region="plan-older-version">
-            <UI.Badge tone="neutral">
+          <span
+            className="inline-flex items-center gap-1"
+            data-ui-region="plan-older-version"
+          >
+            <Badge variant="outline" data-ui-component="badge">
               {t("tasks.coordination.origin.older")}
-            </UI.Badge>
-            <UI.HelpTip
-              closeLabel={t("core.actions.close")}
-              label={t("tasks.coordination.origin.older")}
-            >
+            </Badge>
+            <HelpTip label={t("tasks.coordination.origin.older")}>
               {t("tasks.coordination.origin.olderHelp")}
-            </UI.HelpTip>
-          </UI.Inline>
+            </HelpTip>
+          </span>
         )}
-      </UI.Inline>
+      </div>
     );
   }
   return (
@@ -120,15 +123,24 @@ export function PlanTicketClaim(
   const origin = planOrigin(plan);
   if (origin?.kind !== "ticket") return null;
   return (
-    <UI.Inline gap="compact" data-ui-region="plan-ticket-claim">
-      <UI.Text variant="caption">
+    <div
+      className="flex flex-wrap items-center gap-2"
+      data-ui-region="plan-ticket-claim"
+    >
+      <span className="text-xs text-foreground/70">
         {t("tasks.coordination.origin.ticketClaim")}
-      </UI.Text>
+      </span>
       {origin.url !== null && (
-        <UI.Link variant="external" href={origin.url}>
+        <InlineLink
+          href={origin.url}
+          {...IN_NEW_TAB}
+          rel="noopener noreferrer"
+          className="text-foreground"
+        >
           {t("tasks.coordination.origin.ticketLink")}
-        </UI.Link>
+          <OpensInNewTab />
+        </InlineLink>
       )}
-    </UI.Inline>
+    </div>
   );
 }

@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
-import { readRuntimeConfig } from "../../packages/config/src/env.ts";
+import {
+  readDraftIsolationLauncher,
+  readRuntimeConfig,
+} from "../../packages/config/src/env.ts";
 import {
   draftIsolationOptionsFor,
   sharedWorkerLimiterFor,
@@ -77,7 +80,9 @@ test("createApp builds its one isolation from the config, through draftIsolation
     new URL("../../apps/server/src/app.ts", import.meta.url),
     "utf8",
   );
-  const calls = source.match(/createDraftIsolation\([^;]*\);/g) ?? [];
+  const calls = (source.match(/createDraftIsolation\([^;]*\);/g) ?? []).map(
+    (call) => call.replace(/\s+/g, "").replace(/,\)/g, ")"),
+  );
   assertEquals(calls, [
     "createDraftIsolation(draftIsolationOptionsFor(options.config));",
   ]);
@@ -108,4 +113,20 @@ test("one configured worker pool size is one limiter, and another size is anothe
     draftIsolationLauncher: "process",
   });
   assertEquals(unconfigured.workerLimiter, undefined);
+});
+
+test("the launcher reader has no whole-environment default (#315)", () => {
+  assertEquals(readDraftIsolationLauncher.length, 1);
+});
+
+test("the draft routes take their isolation from the caller, with no systemd fallback (#315)", async () => {
+  const source = await readFile(
+    new URL(
+      "../../apps/server/src/modules/knowledge/draft-resource-routes.ts",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assertEquals(/\bisolation\?\s*:/.test(source), false);
+  assertEquals(source.includes("createDraftIsolation("), false);
 });

@@ -1,5 +1,25 @@
 import { useEffect, useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Loader2Icon, MonitorIcon, RefreshCwIcon } from "lucide-react";
+import {
+  CodeBlock,
+  DataText,
+  ErrorState,
+  HandoffForm,
+  PreviewFrame,
+  StatusDot,
+} from "@bakery/ui";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { PreviewStartResponse } from "../../api/client.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -36,17 +56,17 @@ function useMessage() {
 export function PreviewLoading() {
   const message = useMessage();
   return (
-    <UI.Stack
-      gap="compact"
+    <div
       aria-busy="true"
       role="status"
       aria-label={message("loading")}
       data-ui-region="tool-preview-loading"
+      className="flex flex-col gap-2"
     >
-      <UI.Skeleton shape="row" />
-      <UI.Skeleton shape="row" />
-      <UI.Skeleton shape="row" />
-    </UI.Stack>
+      <Skeleton className="motion-reduce:animate-none h-5 w-full" />
+      <Skeleton className="motion-reduce:animate-none h-5 w-full" />
+      <Skeleton className="motion-reduce:animate-none h-5 w-full" />
+    </div>
   );
 }
 
@@ -56,14 +76,14 @@ export function PreviewLoadFailed(
   const message = useMessage();
   const { translate } = useI18n();
   return (
-    <UI.ErrorState
+    <ErrorState
       data-ui-region="tool-preview-error"
       title={message("loadFailed.title")}
       description={message("loadFailed.body")}
       action={
-        <UI.Button variant="secondary" onClick={onRetry}>
+        <Button variant="outline" onClick={onRetry}>
           {translate("tasks.tools.retry")}
-        </UI.Button>
+        </Button>
       }
     />
   );
@@ -72,13 +92,15 @@ export function PreviewLoadFailed(
 export function PreviewNoRepository() {
   const message = useMessage();
   return (
-    <UI.EmptyState
-      layout="centered"
-      data-ui-region="tool-preview-empty"
-      icon={<UI.IconGlyph name="monitor" size="large" />}
-      title={message("noRepository.title")}
-      description={message("noRepository.body")}
-    />
+    <Empty data-ui-region="tool-preview-empty">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <MonitorIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>{message("noRepository.title")}</EmptyTitle>
+        <EmptyDescription>{message("noRepository.body")}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   );
 }
 
@@ -89,15 +111,17 @@ export function StartFailureNotice(
 ) {
   const message = useMessage();
   return failure === null ? null : (
-    <UI.InlineNotice
+    <Alert
       role="alert"
-      tone="error"
+      variant="destructive"
       data-ui-region="tool-preview-start-failure"
     >
-      {failure === "machineOffline" && machine !== null
-        ? message("failure.machineOfflineNamed", { machine })
-        : message(`failure.${failure}`)}
-    </UI.InlineNotice>
+      <AlertDescription>
+        {failure === "machineOffline" && machine !== null
+          ? message("failure.machineOfflineNamed", { machine })
+          : message(`failure.${failure}`)}
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -118,44 +142,57 @@ export function PreviewIdle(
 ) {
   const message = useMessage();
   return (
-    <UI.EmptyState
-      layout="centered"
-      data-ui-region="tool-preview-empty"
-      icon={<UI.IconGlyph name="monitor" size="large" />}
-      title={message("idle.title")}
-      description={message("idle.body")}
-      action={
-        <UI.Stack gap="standard">
-          <UI.Stack gap="compact">
-            <UI.CodeBlock code={command} variant="command" />
-            <UI.Text variant="caption">
+    <Empty data-ui-region="tool-preview-empty">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <MonitorIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>{message("idle.title")}</EmptyTitle>
+        <EmptyDescription>{message("idle.body")}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex w-full flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <CodeBlock code={command} variant="command" />
+            <p className="text-sm text-foreground/70">
               {message("idle.source", { repository })}
-            </UI.Text>
-          </UI.Stack>
-          <UI.Text variant="caption">{message("idle.limit")}</UI.Text>
+            </p>
+          </div>
+          <p className="text-sm text-foreground/70">{message("idle.limit")}</p>
           <StartFailureNotice failure={failure} machine={machine} />
-          <UI.Inline gap="compact" variant="stack">
-            <UI.Button
-              variant="primary"
-              state={pending ? "loading" : "default"}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="default"
+              disabled={pending}
+              aria-busy={pending || undefined}
               onClick={onStart}
             >
+              {pending
+                ? (
+                  <Loader2Icon
+                    aria-hidden="true"
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                )
+                : null}
               {message("start")}
-            </UI.Button>
+            </Button>
             {admin
               ? (
-                <UI.Button variant="secondary" onClick={onChange}>
+                <Button variant="outline" onClick={onChange}>
                   {message("change")}
-                </UI.Button>
+                </Button>
               )
               : null}
-          </UI.Inline>
-          {admin
-            ? null
-            : <UI.Text variant="caption">{message("askAdminChange")}</UI.Text>}
-        </UI.Stack>
-      }
-    />
+          </div>
+          {admin ? null : (
+            <p className="text-sm text-foreground/70">
+              {message("askAdminChange")}
+            </p>
+          )}
+        </div>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -169,20 +206,30 @@ export function PreviewNoCommand(
 ) {
   const message = useMessage();
   return (
-    <UI.EmptyState
-      layout="centered"
-      data-ui-region="tool-preview-no-command"
-      icon={<UI.IconGlyph name="monitor" size="large" />}
-      title={message("noCommand.title", { repository })}
-      description={message(NO_COMMAND_BODY[defaultRead])}
-      action={admin
-        ? (
-          <UI.Button variant="primary" onClick={onSet}>
-            {message("set")}
-          </UI.Button>
-        )
-        : <UI.Text variant="caption">{message("askAdminSet")}</UI.Text>}
-    />
+    <Empty data-ui-region="tool-preview-no-command">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <MonitorIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>{message("noCommand.title", { repository })}</EmptyTitle>
+        <EmptyDescription>
+          {message(NO_COMMAND_BODY[defaultRead])}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        {admin
+          ? (
+            <Button variant="default" onClick={onSet}>
+              {message("set")}
+            </Button>
+          )
+          : (
+            <p className="text-sm text-foreground/70">
+              {message("askAdminSet")}
+            </p>
+          )}
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -196,7 +243,7 @@ function Log(
   const shown = lines === null ? text : lastLines(text, lines);
   return shown.trim() === ""
     ? null
-    : <UI.CodeBlock code={shown} aria-label={label} />;
+    : <CodeBlock code={shown} aria-label={label} />;
 }
 
 export function PreviewStarting(
@@ -209,36 +256,53 @@ export function PreviewStarting(
 ) {
   const message = useMessage();
   return (
-    <UI.EmptyState
-      layout="centered"
+    <Empty
       data-ui-region="tool-preview-starting"
-      titleStyle="heading"
       role="status"
       aria-busy="true"
-      icon={<UI.Spinner />}
-      title={message("starting.title", {
-        command: start.command,
-        machine: start.machineName,
-      })}
-      description={message("starting.body")}
-      action={
-        <UI.Stack gap="standard">
+    >
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Loader2Icon
+            aria-hidden="true"
+            className="animate-spin motion-reduce:animate-none"
+          />
+        </EmptyMedia>
+        <EmptyTitle>
+          {message("starting.title", {
+            command: start.command,
+            machine: start.machineName,
+          })}
+        </EmptyTitle>
+        <EmptyDescription>{message("starting.body")}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex w-full flex-col gap-4">
           <Log
             text={start.logTail}
             label={message("starting.log")}
             lines={LOG_LINES_SHOWN}
           />
           <StartFailureNotice failure={failure} machine={null} />
-          <UI.Button
-            variant="secondary"
-            state={pending ? "loading" : "default"}
+          <Button
+            variant="outline"
+            disabled={pending}
+            aria-busy={pending || undefined}
             onClick={onStop}
           >
+            {pending
+              ? (
+                <Loader2Icon
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+              )
+              : null}
             {message("stop")}
-          </UI.Button>
-        </UI.Stack>
-      }
-    />
+          </Button>
+        </div>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -253,29 +317,38 @@ export function PreviewOffline(
   const message = useMessage();
   const [pressed, setPressed] = useState(false);
   return (
-    <UI.ErrorState
+    <ErrorState
       data-ui-region="tool-preview-offline"
       title={message("offline", { machine })}
       description={message(
         pressed && !pending ? "offline.checkedAgain" : "offline.next",
       )}
       action={
-        <UI.Stack gap="standard">
+        <div className="flex flex-col gap-4">
           <StartFailureNotice
             failure={failure === "machineOffline" ? null : failure}
             machine={machine}
           />
-          <UI.Button
-            variant="primary"
-            state={pending ? "loading" : "default"}
+          <Button
+            variant="default"
+            disabled={pending}
+            aria-busy={pending || undefined}
             onClick={() => {
               setPressed(true);
               onStartAgain();
             }}
           >
+            {pending
+              ? (
+                <Loader2Icon
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+              )
+              : null}
             {message("startAgain")}
-          </UI.Button>
-        </UI.Stack>
+          </Button>
+        </div>
       }
     />
   );
@@ -320,12 +393,12 @@ export function PreviewStopped(
         : message("failed.generic", values));
   const logLines = kind === "portNotFound" && full ? null : LOG_LINES_SHOWN;
   return (
-    <UI.ErrorState
+    <ErrorState
       data-ui-region={`tool-preview-${kind}`}
       title={title}
       description={body}
       action={
-        <UI.Stack gap="standard">
+        <div className="flex flex-col gap-4">
           {kind === "portNotFound" && !full ? null : (
             <Log
               text={start.logTail}
@@ -334,46 +407,57 @@ export function PreviewStopped(
             />
           )}
           {kind === "exited"
-            ? <UI.Text variant="caption">{message("exited.next")}</UI.Text>
+            ? (
+              <p className="text-sm text-foreground/70">
+                {message("exited.next")}
+              </p>
+            )
             : null}
           <StartFailureNotice failure={failure} machine={start.machineName} />
-          <UI.Inline gap="compact" variant="stack">
+          <div className="flex flex-wrap items-center gap-2">
             {admin && kind === "portNotFound"
               ? (
-                <UI.Button variant="primary" onClick={onSetPort}>
+                <Button variant="default" onClick={onSetPort}>
                   {message("setPort")}
-                </UI.Button>
+                </Button>
               )
               : null}
-            <UI.Button
-              variant={admin && kind === "portNotFound"
-                ? "secondary"
-                : "primary"}
-              state={pending ? "loading" : "default"}
+            <Button
+              variant={admin && kind === "portNotFound" ? "outline" : "default"}
+              disabled={pending}
+              aria-busy={pending || undefined}
               onClick={onStartAgain}
             >
+              {pending
+                ? (
+                  <Loader2Icon
+                    aria-hidden="true"
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                )
+                : null}
               {message("startAgain")}
-            </UI.Button>
+            </Button>
             {admin && kind !== "portNotFound"
               ? (
-                <UI.Button variant="secondary" onClick={onChange}>
+                <Button variant="outline" onClick={onChange}>
                   {message("change")}
-                </UI.Button>
+                </Button>
               )
               : null}
             {kind === "portNotFound"
               ? (
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  variant="outline"
                   aria-expanded={full}
                   onClick={() => setFull(!full)}
                 >
                   {message(full ? "hideLog" : "showLog")}
-                </UI.Button>
+                </Button>
               )
               : null}
-          </UI.Inline>
-        </UI.Stack>
+          </div>
+        </div>
       }
     />
   );
@@ -419,99 +503,121 @@ export function PreviewReady(
   const widths: readonly PreviewWidth[] = ["fit", "laptop", "phone"];
   const showsFrame = frame.kind !== "notConfigured";
   return (
-    <UI.Stack gap="compact" data-ui-region="tool-preview-ready">
+    <div className="flex flex-col gap-2" data-ui-region="tool-preview-ready">
       {showsFrame
         ? (
-          <UI.Inline gap="compact">
-            <UI.IconButton
-              label={message("ready.reload")}
-              variant="compact"
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              aria-label={message("ready.reload")}
+              size="icon-sm"
+              variant="ghost"
               onClick={() => setAttempt(attempt + 1)}
             >
-              <UI.IconGlyph name="refresh" />
-            </UI.IconButton>
-            <UI.DataText
+              <RefreshCwIcon aria-hidden="true" />
+            </Button>
+            <DataText
               variant="code"
               fit
               aria-label={message("ready.address")}
             >
               {address}
-            </UI.DataText>
+            </DataText>
             {phone ? null : (
-              <UI.SegmentedControl
+              <ToggleGroup
                 aria-label={message("ready.width")}
-                name={`${frameName}-width`}
+                type="single"
+                variant="outline"
                 value={width}
-                onChange={(value) =>
-                  setWidth(widths.find((option) => option === value) ?? "fit")}
-                options={widths.map((option) => ({
-                  value: option,
-                  label: message(`ready.width.${option}`),
-                }))}
-              />
+                onValueChange={(value) => {
+                  if (value === "") return;
+                  setWidth(
+                    widths.find((option) =>
+                      option === value
+                    ) ?? "fit",
+                  );
+                }}
+              >
+                {widths.map((option) => (
+                  <ToggleGroupItem key={option} value={option}>
+                    {message(`ready.width.${option}`)}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
             )}
-          </UI.Inline>
+          </div>
         )
         : null}
-      <UI.Inline gap="compact" variant="trailing">
-        <UI.StatusDot tone="success" size="small" role="status">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <StatusDot tone="success" size="small" role="status">
           {message("ready.status", {
             command: start.command,
             machine: start.machineName,
             port: start.port ?? "",
           })}
-        </UI.StatusDot>
-        <UI.Inline gap="compact">
+        </StatusDot>
+        <div className="flex flex-wrap items-center gap-2">
           {showsFrame
             ? (
-              <UI.Button variant="quiet" onClick={() => void openTab()}>
+              <Button
+                variant="ghost"
+                onClick={() => void openTab()}
+              >
                 {message("ready.openTab")}
-              </UI.Button>
+              </Button>
             )
             : null}
-          <UI.Button
-            variant="secondary"
-            state={pending ? "loading" : "default"}
+          <Button
+            variant="outline"
+            disabled={pending}
+            aria-busy={pending || undefined}
             onClick={onStop}
           >
+            {pending
+              ? (
+                <Loader2Icon
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+              )
+              : null}
             {message("stop")}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Inline>
+          </Button>
+        </div>
+      </div>
       <StartFailureNotice failure={failure} machine={null} />
       {frame.kind === "notConfigured" || tabFailed === "notConfigured"
         ? (
-          <UI.InlineNotice role="alert" tone="warning">
-            {message(
-              serverAdmin
-                ? "ready.notConfigured.admin"
-                : "ready.notConfigured.member",
-            )}
-          </UI.InlineNotice>
+          <Alert className="border-warning/40 text-warning" role="alert">
+            <AlertDescription>
+              {message(
+                serverAdmin
+                  ? "ready.notConfigured.admin"
+                  : "ready.notConfigured.member",
+              )}
+            </AlertDescription>
+          </Alert>
         )
         : frame.kind === "failed" || tabFailed === "failed"
         ? (
-          <UI.InlineNotice
-            role="alert"
-            tone="error"
-            action={
-              <UI.Button
-                variant="quiet"
+          <Alert role="alert" variant="destructive">
+            <AlertDescription>{message("ready.grantFailed")}</AlertDescription>
+            <AlertAction>
+              <Button
+                size="sm"
+                variant="ghost"
                 onClick={() => {
                   setTabFailed(null);
                   setAttempt(attempt + 1);
                 }}
               >
                 {message("ready.tryAgain")}
-              </UI.Button>
-            }
-          >
-            {message("ready.grantFailed")}
-          </UI.InlineNotice>
+              </Button>
+            </AlertAction>
+          </Alert>
         )
         : null}
       {frame.kind === "notConfigured" ? null : (
-        <UI.PreviewFrame
+        <PreviewFrame
           name={frameName}
           title={message("ready.frame", { task: title })}
           deviceWidth={PREVIEW_WIDTH_PIXELS[width]}
@@ -519,7 +625,7 @@ export function PreviewReady(
       )}
       {frame.kind === "ready"
         ? (
-          <UI.HandoffForm
+          <HandoffForm
             key={frame.grant.grantId}
             action={frame.grant.exchangeUrl}
             fields={{ grant: frame.grant.grant }}
@@ -529,7 +635,7 @@ export function PreviewReady(
         )
         : null}
       {tabGrant === null ? null : (
-        <UI.HandoffForm
+        <HandoffForm
           key={tabGrant.grantId}
           action={tabGrant.exchangeUrl}
           fields={{ grant: tabGrant.grant }}
@@ -537,6 +643,6 @@ export function PreviewReady(
           autoSubmit
         />
       )}
-    </UI.Stack>
+    </div>
   );
 }

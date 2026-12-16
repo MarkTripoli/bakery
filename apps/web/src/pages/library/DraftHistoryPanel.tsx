@@ -1,5 +1,10 @@
 import { useMemo } from "react";
-import * as UI from "@bakery/ui";
+import { DataTable } from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { SkillNotice } from "@/components/skills/skill-layout";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { WorkflowVersionResponse } from "../../api/client.ts";
@@ -131,7 +136,7 @@ export function DraftHistoryPanel(
     const words = say("byBakery", { name });
     const conversationId = entry.origin.conversationId;
     return conversationId === null ? words : (
-      <UI.Link
+      <InlineLink
         href={`/shared/conversations/${conversationId}`}
         onClick={(event) => {
           event.preventDefault();
@@ -142,7 +147,7 @@ export function DraftHistoryPanel(
         }}
       >
         {words}
-      </UI.Link>
+      </InlineLink>
     );
   };
 
@@ -160,78 +165,86 @@ export function DraftHistoryPanel(
     : "ready";
 
   const closeButton = (
-    <UI.Button onClick={onClose} variant="secondary">
+    <Button onClick={onClose} variant="outline">
       {say("close")}
-    </UI.Button>
+    </Button>
   );
 
   const content = (
-    <UI.Stack gap="standard">
-      {last === undefined ? null : (
-        <UI.Stack gap="compact">
-          <UI.Text>{lastChangeOf(last)}</UI.Text>
-          <UI.Button
-            disabled={!saved || undo.isPending}
-            loading={undo.isPending}
-            onClick={() => undo.mutate()}
-            variant="primary"
-          >
-            {say("undo")}
-          </UI.Button>
-          {saved ? null : <UI.Text variant="muted">{say("undoWait")}</UI.Text>}
-        </UI.Stack>
-      )}
+    <div className="flex flex-col gap-4">
+      {last === undefined
+        ? null
+        : (
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-sm">{lastChangeOf(last)}</p>
+            <Button
+              aria-busy={undo.isPending || undefined}
+              disabled={!saved || undo.isPending}
+              onClick={() => undo.mutate()}
+            >
+              {undo.isPending
+                ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                : null}
+              {say("undo")}
+            </Button>
+            {saved
+              ? null
+              : <p className="text-sm text-foreground/70">{say("undoWait")}</p>}
+          </div>
+        )}
       {!undo.isError ? null : (
-        <UI.InlineNotice role="alert" tone="error">
-          <UI.Stack gap="compact">
-            <UI.Text>
+        <SkillNotice role="alert" tone="error">
+          <div className="flex flex-col gap-2">
+            <p>
               {conflict ? say("conflict") : say("undoFailed")}
-            </UI.Text>
-            {!conflict ? null : (
-              <UI.Inline gap="compact">
-                <UI.Button
-                  onClick={() => {
-                    undo.reset();
-                    void revisions.refetch();
-                  }}
-                  variant="secondary"
-                >
-                  {say("reload")}
-                </UI.Button>
-              </UI.Inline>
-            )}
-          </UI.Stack>
-        </UI.InlineNotice>
+            </p>
+            {!conflict
+              ? null
+              : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    onClick={() => {
+                      undo.reset();
+                      void revisions.refetch();
+                    }}
+                    variant="outline"
+                  >
+                    {say("reload")}
+                  </Button>
+                </div>
+              )}
+          </div>
+        </SkillNotice>
       )}
       {state === "error"
         ? (
-          <UI.InlineNotice role="alert" tone="error">
-            <UI.Stack gap="compact">
-              <UI.Text>{say("failed")}</UI.Text>
-              <UI.Inline gap="compact">
-                <UI.Button
+          <SkillNotice role="alert" tone="error">
+            <div className="flex flex-col gap-2">
+              <p>{say("failed")}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
                   onClick={() => void revisions.refetch()}
-                  variant="secondary"
+                  variant="outline"
                 >
                   {say("retry")}
-                </UI.Button>
-              </UI.Inline>
-            </UI.Stack>
-          </UI.InlineNotice>
+                </Button>
+              </div>
+            </div>
+          </SkillNotice>
         )
         : waitsForConnection(revisions)
         ? <OfflineRead message={translate("shell.states.historyOffline")} />
         : state === "loading"
         ? (
-          <UI.Stack gap="compact" role="status">
-            <UI.Text variant="muted">{say("loading")}</UI.Text>
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <div className="flex flex-col gap-2" role="status">
+            <p className="text-sm text-foreground/70">{say("loading")}</p>
+            <Skeleton className="h-5 w-full motion-reduce:animate-none" />
+            <Skeleton className="h-5 w-full motion-reduce:animate-none" />
+            <Skeleton className="h-5 w-full motion-reduce:animate-none" />
+          </div>
         )
         : (
-          <UI.DataTable<HistoryEntry>
+          <DataTable<HistoryEntry>
             caption={say("caption")}
             captionHidden
             columns={[
@@ -240,14 +253,15 @@ export function DraftHistoryPanel(
                 header: say("colWhen"),
                 width: "30%",
                 cell: (entry) => (
-                  <UI.Text
+                  <span
+                    className="text-sm"
                     title={new Date(entry.replacedAt).toLocaleString(
                       locale,
                       { timeZone },
                     )}
                   >
                     {changedWhen(entry.replacedAt, now, locale, timeZone)}
-                  </UI.Text>
+                  </span>
                 ),
               },
               {
@@ -271,16 +285,20 @@ export function DraftHistoryPanel(
           />
         )}
       {!revisions.hasNextPage ? null : (
-        <UI.Button
+        <Button
+          aria-busy={revisions.isFetchingNextPage || undefined}
+          className="self-start"
           disabled={revisions.isFetchingNextPage}
-          loading={revisions.isFetchingNextPage}
           onClick={() => void revisions.fetchNextPage()}
-          variant="secondary"
+          variant="outline"
         >
+          {revisions.isFetchingNextPage
+            ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+            : null}
           {say("older")}
-        </UI.Button>
+        </Button>
       )}
-    </UI.Stack>
+    </div>
   );
 
   return (

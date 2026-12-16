@@ -1,5 +1,13 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Textarea } from "@/components/ui/textarea";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { cn } from "@/lib/utils";
+import { Notice } from "../task-conversation/Notice.tsx";
 import type { Translator } from "@bakery/i18n";
 import {
   HANDOVER_RADIO_LIMIT,
@@ -78,139 +86,168 @@ export function SeatHandover(
     : chosen.exit
     ? t("tasks.seatHandover.helpExit")
     : t("tasks.seatHandover.helpSeat", { seat: chosen.title });
+  const clamped = longInstructions && !instructionsOpen;
   return (
-    <UI.Stack gap="standard" data-ui-region="seat-handover">
-      {instructions.trim() === ""
-        ? null
-        : (
-          <UI.Stack gap="tight" data-ui-region="seat-instructions">
-            <UI.Text variant="strong">
-              {t("tasks.seatHandover.instructions")}
-            </UI.Text>
-            <UI.Text
-              id={`${id}-instructions`}
-              lines={longInstructions && !instructionsOpen ? 6 : undefined}
-            >
-              {instructions}
-            </UI.Text>
-            {longInstructions && (
-              <UI.Button
-                variant="quiet"
-                aria-expanded={instructionsOpen}
-                aria-controls={`${id}-instructions`}
-                onClick={() => setInstructionsOpen((open) => !open)}
-              >
-                {instructionsOpen
-                  ? t("core.actions.showLess")
-                  : t("core.actions.showAll")}
-              </UI.Button>
+    <div className="flex flex-col gap-3" data-ui-region="seat-handover">
+      {instructions.trim() === "" ? null : (
+        <div
+          className="flex flex-col gap-1"
+          data-ui-region="seat-instructions"
+        >
+          <p className="text-sm font-medium text-foreground">
+            {t("tasks.seatHandover.instructions")}
+          </p>
+          <p
+            id={`${id}-instructions`}
+            data-lines={clamped ? 6 : undefined}
+            className={cn(
+              "text-sm whitespace-pre-line text-foreground",
+              clamped && "line-clamp-6",
             )}
-          </UI.Stack>
-        )}
-      <UI.Stack gap="tight">
-        <UI.Text variant="strong">{fromLabel}</UI.Text>
+          >
+            {instructions}
+          </p>
+          {longInstructions && (
+            <Button
+              variant="ghost"
+              className="self-start pointer-coarse:h-11"
+              aria-expanded={instructionsOpen}
+              aria-controls={`${id}-instructions`}
+              onClick={() => setInstructionsOpen((open) => !open)}
+            >
+              {instructionsOpen
+                ? t("core.actions.showLess")
+                : t("core.actions.showAll")}
+            </Button>
+          )}
+        </div>
+      )}
+      <div className="flex flex-col gap-1">
+        <p className="text-sm font-medium text-foreground">{fromLabel}</p>
         {route.fromSeatTitle !== null && route.fromSummary === null
-          ? targetDeleted === undefined ? null : (
-            <UI.Text variant="hint">
-              {t(
-                targetDeleted
-                  ? "tasks.seatHandover.deleted"
-                  : "tasks.seatHandover.hidden",
-                { seat: route.fromSeatTitle },
-              )}
-            </UI.Text>
-          )
+          ? targetDeleted === undefined
+            ? null
+            : (
+              <p className="text-sm text-foreground/70">
+                {t(
+                  targetDeleted
+                    ? "tasks.seatHandover.deleted"
+                    : "tasks.seatHandover.hidden",
+                  { seat: route.fromSeatTitle },
+                )}
+              </p>
+            )
           : (
-            <UI.Text>
+            <p className="text-sm whitespace-pre-line text-foreground">
               {route.fromSeatTitle === null
                 ? firstVisitText
                 : route.fromSummary}
-            </UI.Text>
+            </p>
           )}
         {route.fromSeatTitle !== null && route.fromDocuments.length > 0
           ? route.fromDocuments.map((document) => (
-            <UI.Link
+            <InlineLink
               key={document.artifactId}
               href={documentHref(document)}
-              variant="sentence"
+              className="self-start text-sm"
             >
               {document.name}
-            </UI.Link>
+            </InlineLink>
           ))
           : previousHref !== null && route.fromSeatTitle !== null && (
-            <UI.Link href={previousHref} variant="sentence">
+            <InlineLink href={previousHref} className="self-start text-sm">
               {t("tasks.seatHandover.seeWrote", { seat: route.fromSeatTitle })}
-            </UI.Link>
+            </InlineLink>
           )}
-      </UI.Stack>
+      </div>
       {route.deciding && (
-        <UI.InlineNotice tone="information">
+        <Notice tone="information">
           {route.fromSeatStuck && route.fromSeatTitle !== null
             ? t("tasks.seatHandover.decidingStuck", {
               seat: route.fromSeatTitle,
             })
             : t("tasks.seatHandover.deciding")}
-        </UI.InlineNotice>
+        </Notice>
       )}
       {choices.length > HANDOVER_RADIO_LIMIT
         ? (
-          <UI.Combobox
-            id={`${id}-target`}
-            name="handover-target"
+          <FormField
+            htmlFor={`${id}-target`}
             label={t("tasks.seatHandover.sendTo")}
             error={targetError}
             required
-            disabled={disabled}
-            value={target ?? ""}
-            onChange={(event) => onTarget(event.currentTarget.value)}
-            options={[
-              {
-                value: "",
-                label: t("tasks.seatHandover.choose"),
-                disabled: true,
-              },
-              ...choices.map((choice) => ({
-                value: choice.name,
-                label: choiceLabel(t, choice),
-              })),
-            ]}
-          />
+          >
+            <NativeSelect
+              id={`${id}-target`}
+              name="handover-target"
+              className="w-full"
+              required
+              disabled={disabled}
+              value={target ?? ""}
+              aria-invalid={targetError === undefined ? undefined : true}
+              aria-describedby={fieldDescription(
+                `${id}-target`,
+                targetError,
+                undefined,
+              )}
+              onChange={(event) => onTarget(event.currentTarget.value)}
+            >
+              <option value="" disabled>
+                {t("tasks.seatHandover.choose")}
+              </option>
+              {choices.map((choice) => (
+                <option key={choice.name} value={choice.name}>
+                  {choiceLabel(t, choice)}
+                </option>
+              ))}
+            </NativeSelect>
+          </FormField>
         )
         : (
-          <UI.Stack
-            gap="tight"
-            role="radiogroup"
-            aria-label={t("tasks.seatHandover.sendTo")}
-            aria-invalid={targetError === undefined ? undefined : true}
-          >
-            <UI.Text variant="strong">
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-medium text-foreground">
               {t("tasks.seatHandover.sendTo")}
-            </UI.Text>
-            {choices.map((choice) => (
-              <UI.Radio
-                key={choice.name}
-                checked={target === choice.name}
-                disabled={disabled}
-                name={`${id}-target`}
-                onChange={() => onTarget(choice.name)}
-                value={choice.name}
-              >
-                {choiceLabel(t, choice)}
-              </UI.Radio>
-            ))}
+            </p>
+            <RadioGroup
+              className="gap-1"
+              aria-label={t("tasks.seatHandover.sendTo")}
+              aria-invalid={targetError === undefined ? undefined : true}
+              name={`${id}-target`}
+              disabled={disabled}
+              value={target ?? ""}
+              onValueChange={onTarget}
+            >
+              {choices.map((choice) => (
+                <div
+                  key={choice.name}
+                  className="flex items-center gap-2 pointer-coarse:min-h-11"
+                >
+                  <RadioGroupItem
+                    id={`${id}-target-${choice.name}`}
+                    value={choice.name}
+                  />
+                  <Label htmlFor={`${id}-target-${choice.name}`}>
+                    {choiceLabel(t, choice)}
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
             {targetError === undefined
               ? null
-              : <UI.Text variant="error" role="alert">{targetError}</UI.Text>}
-          </UI.Stack>
+              : (
+                <p className="text-sm text-destructive" role="alert">
+                  {targetError}
+                </p>
+              )}
+          </div>
         )}
-      <UI.Field
+      <FormField
         htmlFor={`${id}-summary`}
         label={t("tasks.seatHandover.summary")}
         hint={help}
         error={summaryError}
-        variant="textarea"
       >
-        <textarea
+        <Textarea
           id={`${id}-summary`}
           name="handover-summary"
           required
@@ -218,10 +255,18 @@ export function SeatHandover(
           maxLength={1200}
           disabled={disabled}
           value={summary}
+          aria-invalid={summaryError === undefined ? undefined : true}
+          aria-describedby={fieldDescription(
+            `${id}-summary`,
+            summaryError,
+            help,
+          )}
           onChange={(event) => onSummary(event.currentTarget.value)}
         />
-      </UI.Field>
-      <UI.Text variant="hint">{t("tasks.seatHandover.endsRun")}</UI.Text>
-    </UI.Stack>
+      </FormField>
+      <p className="text-sm text-foreground/70">
+        {t("tasks.seatHandover.endsRun")}
+      </p>
+    </div>
   );
 }

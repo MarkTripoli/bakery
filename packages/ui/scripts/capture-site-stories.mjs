@@ -34,6 +34,7 @@ import {
 import { expectedWorkerQualification } from "./native-viewport-bundle-v2.mjs";
 import { viewportBundleIdentity } from "./native-viewport-bundle.mjs";
 import { pngDimensions } from "./image-score.mjs";
+import { runtimeContractFor } from "./runtime-contract.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const root = resolve(scriptDirectory, "../../..");
@@ -75,29 +76,6 @@ export function storyContext(designCase) {
     zoom: 1,
     interaction: "load",
   };
-}
-
-// The registered runtime case whose assertions the capture runs: the unique
-// runtime case for the same story, args, theme and pointer outside any Paper
-// binding. Its id names the assertions; the case's own context is used.
-export function runtimeContractFor(designCase, runtime) {
-  const matches = runtime.cases.filter((entry) => {
-    const context = runtime.contexts[entry.context];
-    return entry.storyId === designCase.candidate.storyId &&
-      same(entry.args, designCase.candidate.args) &&
-      !entry.paperBaselineId && context?.theme === designCase.theme &&
-      context?.pointer === designCase.pointer &&
-      context?.viewport?.width <= designCase.viewport.width &&
-      context?.locale === designCase.locale &&
-      context?.direction === designCase.direction && context?.zoom === 1 &&
-      context?.interaction === "load";
-  });
-  if (matches.length !== 1) {
-    throw new Error(
-      `${designCase.id}: expected one registered runtime case for ${designCase.candidate.storyId} in ${designCase.theme}/${designCase.pointer}, found ${matches.length}`,
-    );
-  }
-  return matches[0];
 }
 
 async function storybookBuildDigest(directory) {
@@ -162,12 +140,17 @@ async function captureOne({
   designCase,
   metadata,
   runtime,
+  runtimeCaseIds,
   catalog,
   helpers,
   outputDirectory,
 }) {
   const { storyUrl, runtimeAssertions } = helpers;
-  const contract = runtimeContractFor(designCase, runtime);
+  const contract = runtimeContractFor(
+    designCase,
+    runtime,
+    runtimeCaseIds[designCase.id],
+  );
   const catalogEntry = catalog.entries.find((entry) =>
     entry.id === contract.catalogId
   );
@@ -344,6 +327,7 @@ async function captureOne({
 
 export async function captureSiteStoryCases({
   manifestName,
+  runtimeCaseIds = {},
   args = parseStoryCaptureArguments(process.argv.slice(2)),
 }) {
   const profile = manifestProfile(manifestName);
@@ -431,6 +415,7 @@ export async function captureSiteStoryCases({
             designCase,
             metadata,
             runtime,
+            runtimeCaseIds,
             catalog,
             helpers: { storyUrl, runtimeAssertions, captureViewportBundleV2 },
             outputDirectory,

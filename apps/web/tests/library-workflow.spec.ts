@@ -2326,7 +2326,7 @@ for (
       const nameToLine = async (name: string) => {
         const row = skills.getByRole("listitem").filter({ hasText: name });
         const title = await row.getByText(name, { exact: true }).boundingBox();
-        const line = await row.locator(".ui-text--muted").boundingBox();
+        const line = await row.getByText(/^Version \d/).boundingBox();
         if (title === null || line === null) throw new Error("no boxes");
         return line.y - title.y;
       };

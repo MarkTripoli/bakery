@@ -1509,7 +1509,7 @@ for (
     await expect(pane(page).getByRole("radio").first()).toBeDisabled();
     const box = pane(page).locator('textarea[name="handover-summary"]');
     await expect(box).toBeDisabled();
-    await expect(box).toHaveCSS("opacity", "0.55");
+    await expect(box).toHaveCSS("opacity", "0.5");
     await expect(box).toHaveCSS("cursor", "not-allowed");
     for (const name of ["Hand over", "Request changes", "Reject"]) {
       await expect(page.getByRole("button", { name, exact: true }))

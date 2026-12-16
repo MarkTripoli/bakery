@@ -68,12 +68,6 @@ function randomId(byteLength: number, random: RandomBytes): string {
   return `${"0".repeat(byteLength * 2 - 1)}1`;
 }
 
-/**
- * Reads a `traceparent` header. Anything that is not exactly the version-00
- * layout is refused, so the caller starts a new trace instead of continuing
- * one it cannot trust. A later version is read by the version-00 layout, which
- * the specification requires, and may only add fields after a dash.
- */
 export function parseTraceparent(
   value: string | null | undefined,
 ): TraceContext | undefined {

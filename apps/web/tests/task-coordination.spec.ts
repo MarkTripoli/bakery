@@ -1108,15 +1108,15 @@ test("a saved workflow whose newer version is in use says this run's version is 
   // The badge is a normal badge (not taller than a text badge) and its tip follows
   // it directly, the pair in one group that does not break across lines.
   const group = origin.locator('[data-ui-region="plan-older-version"]');
-  await expect(group.locator('[data-ui-component="badge"]')).toHaveCount(1);
+  await expect(group.locator('[data-slot="badge"]')).toHaveCount(1);
   await expect(group.getByRole("button", { name: "Older version" }))
     .toHaveCount(
       1,
     );
   await expect(
-    origin.locator('[data-ui-component="badge"]').getByRole("button"),
+    origin.locator('[data-slot="badge"]').getByRole("button"),
   ).toHaveCount(0);
-  const older = await group.locator('[data-ui-component="badge"]')
+  const older = await group.locator('[data-slot="badge"]')
     .boundingBox();
   // A normal badge is about 20px tall; with the tip inside it was 2.4 times that.
   expect(older!.height).toBeLessThan(32);
@@ -1171,9 +1171,7 @@ test("a saved workflow whose newer version is in use says this run's version is 
   const tip = origin.getByRole("button", { name: "Older version" });
   await tip.scrollIntoViewIfNeeded();
   await tip.click();
-  const panel = page.locator(
-    '[data-ui-component="helpTip"] .ui-help-tip__panel',
-  ).filter({
+  const panel = page.getByRole("dialog").filter({
     has: page.getByText(
       "A newer version is in use for new tasks. This task keeps the one it started with.",
     ),
@@ -1224,7 +1222,7 @@ test("a long unbroken workflow name wraps on its line and never widens the page"
   await expect(page.locator("[data-plan-origin]")).toContainText("version 3");
   // Where the line wraps, the badge and its tip stay together on one line.
   const group = page.locator('[data-ui-region="plan-older-version"]');
-  const badge = await group.locator('[data-ui-component="badge"]')
+  const badge = await group.locator('[data-slot="badge"]')
     .boundingBox();
   const tip = await group.getByRole("button", { name: "Older version" })
     .boundingBox();

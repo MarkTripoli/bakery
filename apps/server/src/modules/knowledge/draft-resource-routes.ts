@@ -77,7 +77,6 @@ import {
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import type { PgDatabase } from "../../platform/database.ts";
 import {
-  createDraftIsolation,
   type DraftIsolation,
   DraftIsolationError,
   type IsolatedDraftSlice,
@@ -116,7 +115,7 @@ export type DraftResourceRouteOptions = {
   database: PgDatabase;
   browserSession: MiddlewareHandler<{ Variables: AuthVariables }>;
   publicBaseUrl: string;
-  isolation?: DraftIsolation;
+  isolation: DraftIsolation;
   /**
    * Secret the keyset cursors are signed with, so a cursor cannot be edited
    * into another listing's position.
@@ -392,7 +391,7 @@ const directCommandRunner: CommandRunner = {
 export function createDraftResourceRoutes(
   options: DraftResourceRouteOptions,
 ) {
-  const isolation = options.isolation ?? createDraftIsolation();
+  const isolation = options.isolation;
   const postgresAuthority = new PostgresAuthorityRunner(options.database);
   const admission = new DraftAdmission();
 

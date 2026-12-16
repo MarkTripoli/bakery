@@ -415,6 +415,30 @@ test("an agent version must be a uuid, and a container cannot take one", async (
   );
 });
 
+test("an agent version is a uuid of version 1 to 8: versions 0 and 9 and the nil uuid are refused", async () => {
+  for (
+    const bad of [
+      "123e4567-e89b-92d3-a456-426614174000",
+      "123e4567-e89b-02d3-a456-426614174000",
+      "00000000-0000-0000-0000-000000000000",
+    ]
+  ) {
+    assertEquals(
+      await diagnose([model({ agentVersionId: bad })], { typed: false }),
+      [{ path: "/steps/0/agentVersionId", code: "agent_binding_invalid" }],
+      bad,
+    );
+  }
+  for (const version of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const good = `123e4567-e89b-${version}2d3-a456-426614174000`;
+    assertEquals(
+      await diagnose([model({ agentVersionId: good })], { typed: false }),
+      [],
+      good,
+    );
+  }
+});
+
 test("the capability rule needs no catalog: it reads the static registry", async () => {
   // A model action takes an id, a non-model action never does, and a malformed
   // id is refused, whether or not the compile has a catalog.

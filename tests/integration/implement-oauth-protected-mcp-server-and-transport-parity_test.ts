@@ -924,6 +924,7 @@ async function seedArtifactVersions(
     text: crypto.randomUUID(),
     binary: crypto.randomUUID(),
     multibyte: crypto.randomUUID(),
+    badMediaType: crypto.randomUUID(),
   };
   const db = fixture.pgDatabase;
   await db.query(
@@ -966,6 +967,7 @@ async function seedArtifactVersions(
       [ids.binary, 2, png, "image/png"],
       // 90,000 bytes of 3-byte characters: byte 65,536 falls inside one.
       [ids.multibyte, 3, multibyte, "text/plain"],
+      [ids.badMediaType, 4, png, "not a media type"],
     ] as const
   ) {
     const digest = Array.from(
@@ -1119,6 +1121,21 @@ test("artifact content reaches MCP only as bounded text or a reference, never as
     });
     assert("error" in unknown.body, JSON.stringify(unknown.body));
     assertEquals("result" in unknown.body, false);
+    const notFoundCode = (unknown.body as { error: { code: number } }).error
+      .code;
+
+    const faulty = await rpc(fixture, accessToken, "resources/read", {
+      uri: `bakery://artifact-versions/${ids.badMediaType}`,
+    });
+    assertEquals("result" in faulty.body, false, JSON.stringify(faulty.body));
+    const fault = (faulty.body as { error: { code: number; message: string } })
+      .error;
+    assertEquals(fault.code, -32603, JSON.stringify(faulty.body));
+    assert(fault.code !== notFoundCode, JSON.stringify(faulty.body));
+    assert(
+      fault.message.includes("ARTIFACT_RESOURCE_READ_FAILED"),
+      JSON.stringify(faulty.body),
+    );
 
     // A window never splits a character: it stops at the last whole one.
     const cut = await rpc(fixture, accessToken, "resources/read", {

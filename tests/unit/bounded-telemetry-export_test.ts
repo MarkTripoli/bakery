@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
@@ -8,6 +9,12 @@ import {
   MAX_TIMER_MS,
   MIN_LOSS_REPORT_GAP_MS,
 } from "../../packages/config/src/telemetry-export.ts";
+import {
+  createTelemetry,
+  type TelemetryRecord,
+} from "../../packages/config/src/telemetry.ts";
+import { createTelemetryRedactor } from "../../packages/config/src/telemetry-attributes.ts";
+import type { MetricSample } from "../../packages/config/src/telemetry-metrics.ts";
 
 /** Seeded xorshift32, so a schedule is the same on every run. */
 function seeded(seed: number): () => number {
@@ -328,18 +335,36 @@ test("a stuck send that finally settles lets the exporter send again", async () 
 });
 
 test("the caller's own timers keep running while the sink hangs", async () => {
-  const exporter = make<number>(() => new Promise(() => {}), {
-    sendTimeoutMs: 60_000,
-  });
+  let sinkCalls = 0;
+  const exporter = make<number>(() => {
+    sinkCalls += 1;
+    return new Promise(() => {});
+  }, { sendTimeoutMs: 60_000 });
   for (let item = 0; item < 100; item += 1) exporter.offer(item);
-  let ticks = 0;
+  const cpuMs = () => {
+    const usage = process.cpuUsage();
+    return (usage.user + usage.system) / 1_000;
+  };
+  let last = cpuMs();
+  let longestCpuGapMs = 0;
   const heartbeat = setInterval(() => {
-    ticks += 1;
+    const now = cpuMs();
+    longestCpuGapMs = Math.max(longestCpuGapMs, now - last);
+    last = now;
   }, 2);
-  await pause(120);
+  await until(
+    () => sinkCalls > 0,
+    "the exporter to hand a batch to the sink",
+    10_000,
+  );
+  await pause(10);
   clearInterval(heartbeat);
-  // Lease renewal, completion and settlement are timers and promises like this.
-  assert(ticks >= 15, `only ${ticks} ticks in 120 ms`);
+  assert(
+    longestCpuGapMs < 50,
+    `the exporter held the caller's timers for ${
+      longestCpuGapMs.toFixed(0)
+    } ms of CPU`,
+  );
   await exporter.close(20);
 });
 
@@ -903,6 +928,13 @@ const reporters: Array<[string, () => unknown]> = [
         depth > 0 ? link(depth - 1) : Promise.reject(new Error("deep")),
     });
     return link(3);
+  }],
+  ["a thenable chain twelve deep that ends in a rejection", () => {
+    const link = (depth: number): unknown => ({
+      then: () =>
+        depth > 0 ? link(depth - 1) : Promise.reject(new Error("deeper")),
+    });
+    return link(12);
   }],
   ["a thenable whose then hands back itself", () => {
     const self: { then: () => unknown } = { then: () => self };
@@ -1731,4 +1763,48 @@ test("close stops at its deadline with a synchronous sink (#199)", async () => {
       `batch ${batchSize}: neither shed nor finished (${stats.exported} exported)`,
     );
   }
+});
+
+test("a sink that keeps every record it reads holds at most batchSize snapshots", async () => {
+  const batchSize = 5;
+  const perBatch: Array<Set<readonly MetricSample[]>> = [];
+  const telemetry = createTelemetry({
+    send: async (batch: readonly TelemetryRecord[]) => {
+      const kept = new Set<readonly MetricSample[]>();
+      perBatch.push(kept);
+      for (const record of batch) {
+        if (record.kind !== "metrics") continue;
+        kept.add(record.samples);
+        await pause(4);
+      }
+    },
+    exporter: {
+      capacity: 20,
+      batchSize,
+      sendTimeoutMs: 1000,
+      maxAttempts: 1,
+      retryDelayMs: 1,
+      intervalMs: 3,
+    },
+    redact: createTelemetryRedactor({ outcomes: [] }),
+    events: [],
+    metrics: {
+      jobs_total: { kind: "counter", help: "Jobs finished.", labels: {} },
+    },
+  });
+  const churn = setInterval(() => telemetry.metrics.inc("jobs_total", {}), 1);
+  try {
+    for (let flush = 0; flush < 15; flush += 1) telemetry.flushMetrics();
+    await until(() => perBatch.length >= 3, "three batches sent");
+  } finally {
+    clearInterval(churn);
+  }
+  await telemetry.close(1000);
+  assert(perBatch.length >= 3, "the records went out in batches");
+  for (const kept of perBatch) assert(kept.size <= batchSize, `${kept.size}`);
+  assertEquals(
+    perBatch[0].size,
+    batchSize,
+    "a changing registry reaches the bound",
+  );
 });
