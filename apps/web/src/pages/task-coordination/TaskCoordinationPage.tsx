@@ -402,7 +402,6 @@ export function TaskCoordinationPage(
           : (
             <DataTable
               variant="ruled"
-              inset="page"
               caption={t("tasks.coordination.lanes")}
               columns={laneColumns}
               rows={lanes}
@@ -543,7 +542,10 @@ export function TaskCoordinationPage(
       {!embedded && !phone && cancelAction && (
         <ShellSlot name="actions">{cancelAction}</ShellSlot>
       )}
-      <div data-ui-region="task-coordination">
+      <div
+        data-ui-region="task-coordination"
+        className="flex min-w-0 flex-col gap-4 overflow-x-clip px-4 py-4 md:px-8 md:py-6"
+      >
         {embedded && cancelAction && (
           <div className="flex justify-end">{cancelAction}</div>
         )}

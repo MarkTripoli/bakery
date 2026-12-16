@@ -15,7 +15,7 @@ import {
   ClockIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { shortReference } from "@/lib/short-reference";
+import { shortCommit } from "@/lib/short-reference";
 import { ExpandableFindingText } from "./ExpandableFindingText.tsx";
 import { Button } from "@/components/ui/button";
 import { HelpTip } from "@/components/help-tip";
@@ -386,7 +386,7 @@ function PathPart(
           <ReferenceText
             known={known}
             text={t("tasks.delivery.path.merged", {
-              commit: shortReference("commit", part.sha),
+              commit: shortCommit(part.sha),
             })}
           />
         </>
@@ -797,7 +797,7 @@ function ReleaseGroup(
   const details = releaseDetails(
     t,
     release,
-    (sha) => shortReference("commit", sha),
+    (sha) => shortCommit(sha),
   );
   return (
     <div
@@ -866,11 +866,11 @@ function Details(
     ? t("tasks.delivery.changes.preparing")
     : model.baseSha === null
     ? t("tasks.delivery.changes.summaryNoBase", {
-      head: shortReference("commit", model.headSha),
+      head: shortCommit(model.headSha),
     })
     : t("tasks.delivery.changes.summary", {
-      head: shortReference("commit", model.headSha),
-      base: shortReference("commit", model.baseSha),
+      head: shortCommit(model.headSha),
+      base: shortCommit(model.baseSha),
     });
   const known = knownCommits(model.commits);
   const current = orderChecks(

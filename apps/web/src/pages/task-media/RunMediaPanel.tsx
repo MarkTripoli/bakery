@@ -1,4 +1,4 @@
-import { FilmIcon } from "lucide-react";
+import { MediaPoster } from "./MediaPoster.tsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Notice } from "../task-conversation/Notice.tsx";
@@ -160,13 +160,7 @@ export function VideoScenes({ video }: { readonly video: RunMediaResponse }) {
               {scene.state === "ready"
                 ? (
                   <span className="flex items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      data-ui-component="mediaPoster"
-                      className="inline-flex size-12 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
-                    >
-                      <FilmIcon className="size-6" />
-                    </span>
+                    <MediaPoster />
                     <span className="text-xs text-foreground/70">
                       {facts(scene)}
                     </span>
