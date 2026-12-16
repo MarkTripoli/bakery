@@ -17,6 +17,9 @@
 export const RUNTIME_CASES_PATH =
   "docs/technical-design/ui-baselines/runtime-cases.json";
 export const WORKER_DARK_RUNTIME_CONTEXT = "paper-detail-light-phone";
+export const WORKER_DARK_RUNTIME_CASE_IDS = Object.freeze({
+  "detail.default.dark.phone": "wr.detail.ready.phone-dark-coarse",
+});
 
 const NOTE =
   "Derived from runtime-cases.json by render-worker-dark-references.mjs: the one runtime context the worker-dark renderer reads. Not edited by hand.";
