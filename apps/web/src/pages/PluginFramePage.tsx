@@ -26,7 +26,7 @@ import { installedPlugins, mayChangeInstall } from "../app/plugins.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useSession } from "../app/session-context.tsx";
-import { useTheme } from "../app/theme.ts";
+import { useTheme } from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import { pluginPageDocumentUrl } from "./plugins/page-url.ts";
