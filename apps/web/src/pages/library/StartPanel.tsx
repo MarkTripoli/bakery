@@ -1,5 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Combobox } from "@bakery/ui";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import {
   WORKFLOW_START_EVENT_KINDS,
   WORKFLOW_START_MAX,
@@ -110,16 +116,20 @@ export function StartPanelBody(props: StartPanelProps) {
       typing === undefined ? undefined : `${next.id}/${typing}`,
     );
   return (
-    <UI.Stack gap="standard" data-testid="start-fields">
-      <UI.Text>
+    <div className="flex flex-col gap-4" data-testid="start-fields">
+      <p className="text-sm">
         {translate("library.editor.startsByHand")}
-      </UI.Text>
+      </p>
       {starts.map((start, index) => (
-        <UI.Stack gap="compact" key={start.id} data-testid="start-row">
-          <UI.Divider />
-          <UI.Text variant="strong">
+        <div
+          className="flex flex-col gap-2"
+          key={start.id}
+          data-testid="start-row"
+        >
+          <Separator />
+          <p className="text-sm font-medium">
             {copy("heading", { number: index + 1 })}
-          </UI.Text>
+          </p>
           {onChange === undefined
             ? <ReadOnlyStart {...props} start={start} />
             : (
@@ -130,21 +140,23 @@ export function StartPanelBody(props: StartPanelProps) {
                 start={start}
               />
             )}
-          {onChange === undefined ? null : (
-            <UI.Inline gap="compact">
-              <UI.Button
-                aria-label={copy("removeNamed", { number: index + 1 })}
-                onClick={() =>
-                  onChange(starts.filter((one) => one.id !== start.id))}
-                variant="quiet"
-              >
-                {copy("remove")}
-              </UI.Button>
-            </UI.Inline>
-          )}
-        </UI.Stack>
+          {onChange === undefined
+            ? null
+            : (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  aria-label={copy("removeNamed", { number: index + 1 })}
+                  onClick={() =>
+                    onChange(starts.filter((one) => one.id !== start.id))}
+                  variant="ghost"
+                >
+                  {copy("remove")}
+                </Button>
+              </div>
+            )}
+        </div>
       ))}
-      <UI.Text variant="caption">
+      <p className="text-xs text-foreground/70">
         {copy(
           starts.length === 0
             ? "none"
@@ -152,17 +164,17 @@ export function StartPanelBody(props: StartPanelProps) {
             ? "scopeUnlisted"
             : "scope",
         )}
-      </UI.Text>
+      </p>
       {onChange === undefined ? null : (
-        <UI.Button
+        <Button
           disabled={starts.length >= WORKFLOW_START_MAX}
           onClick={() => onChange([...starts, newStart(starts)])}
-          variant="secondary"
+          variant="outline"
         >
           {copy("add")}
-        </UI.Button>
+        </Button>
       )}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -190,7 +202,7 @@ function ReadOnlyStart(
     : null;
   return (
     <>
-      <UI.Text>
+      <p className="text-sm">
         {start.on.kind === "event"
           ? eventName(start.on.eventKind, copy)
           : simple === null
@@ -203,19 +215,21 @@ function ReadOnlyStart(
             time: simple.time,
             timezone: start.on.timezone,
           })}
-      </UI.Text>
-      {offline && repositories.state === "loading" ? <OfflineRead /> : (
-        <UI.Text>
-          {chosen === undefined
-            ? copy("anyRepository")
-            : copy("readRepository", { name: chosen.name })}
-        </UI.Text>
-      )}
+      </p>
+      {offline && repositories.state === "loading"
+        ? <OfflineRead />
+        : (
+          <p className="text-sm">
+            {chosen === undefined
+              ? copy("anyRepository")
+              : copy("readRepository", { name: chosen.name })}
+          </p>
+        )}
       {spendLimited
         ? (
-          <UI.Text>
+          <p className="text-sm">
             {copy("readBudget", { amount: start.budgetUsd ?? 0 })}
-          </UI.Text>
+          </p>
         )
         : null}
     </>
@@ -249,7 +263,7 @@ function ScheduleFields(
     : [...SCHEDULE_TIMES, simple.time].sort();
   return (
     <>
-      <UI.Combobox
+      <Combobox
         id={`${base}-repeat`}
         label={copy("repeats")}
         onChange={(event) => {
@@ -279,7 +293,7 @@ function ScheduleFields(
         value={simple?.repeat ?? CUSTOM_REPEAT}
       />
       {simple === null ? null : (
-        <UI.Combobox
+        <Combobox
           id={`${base}-time`}
           label={copy("time")}
           onChange={(event) =>
@@ -290,7 +304,7 @@ function ScheduleFields(
           value={simple.time}
         />
       )}
-      <UI.Combobox
+      <Combobox
         id={`${base}-timezone`}
         label={copy("timezone")}
         onChange={(event) => set({ timezone: event.currentTarget.value })}
@@ -300,17 +314,22 @@ function ScheduleFields(
         }))}
         value={on.timezone}
       />
-      {simple === null ? null : (
-        <UI.Stack gap="none" data-testid="start-next">
-          <UI.Text variant="caption">{copy("next")}</UI.Text>
-          {nextRunDays(simple, on.timezone, new Date()).map((next) => (
-            <UI.Text key={next.toISOString()} variant="caption">
-              {`${day.format(next)} ${simple.time}`}
-            </UI.Text>
-          ))}
-        </UI.Stack>
-      )}
-      <UI.Text variant="caption">{copy("clockChange")}</UI.Text>
+      {simple === null
+        ? null
+        : (
+          <div className="flex flex-col" data-testid="start-next">
+            <p className="text-xs text-foreground/70">{copy("next")}</p>
+            {nextRunDays(simple, on.timezone, new Date()).map((next) => (
+              <p
+                className="text-xs text-foreground/70"
+                key={next.toISOString()}
+              >
+                {`${day.format(next)} ${simple.time}`}
+              </p>
+            ))}
+          </div>
+        )}
+      <p className="text-xs text-foreground/70">{copy("clockChange")}</p>
     </>
   );
 }
@@ -367,7 +386,7 @@ function StartFields(
     problems.find((one) => one.startId === start.id && one.name === need.name);
   return (
     <>
-      <UI.Combobox
+      <Combobox
         id={`${base}-event`}
         label={copy("when")}
         onChange={(event) => choose(event.currentTarget.value)}
@@ -376,13 +395,13 @@ function StartFields(
       />
       {repositories.state === "ready" && !schedulable
         ? (
-          <UI.Text variant="caption">
+          <p className="text-xs text-foreground/70">
             {copy("scheduleNeedsRepository")}
-          </UI.Text>
+          </p>
         )
         : null}
       {on.kind === "event" && on.eventKind.endsWith("labeled")
-        ? <UI.Text variant="caption">{copy("anyLabel")}</UI.Text>
+        ? <p className="text-xs text-foreground/70">{copy("anyLabel")}</p>
         : null}
       {on.kind === "schedule"
         ? (
@@ -410,11 +429,11 @@ function StartFields(
           otherFilters(start, repositories.list).length === 0
         ? null
         : (
-          <UI.Text variant="caption">
+          <p className="text-xs text-foreground/70">
             {copy("filter", {
               filter: otherFilters(start, repositories.list).join(", "),
             })}
-          </UI.Text>
+          </p>
         )}
       {needs.filter((need) => need.kind !== "repository").map((need) => (
         <NeedField
@@ -428,8 +447,8 @@ function StartFields(
       ))}
       {spendLimited
         ? (
-          <UI.Stack
-            gap="none"
+          <div
+            className="flex flex-col"
             onFocus={() => {
               settledBudget.current = start.budgetUsd;
             }}
@@ -452,7 +471,7 @@ function StartFields(
               shows={shownBudget}
               value={budgetText(start)}
             />
-          </UI.Stack>
+          </div>
         )
         : null}
     </>
@@ -482,53 +501,49 @@ function RepositoryField(
     ? "anyRepository"
     : "chooseRepository";
   return (
-    <UI.Stack gap="tight">
-      {offline && repositories.state === "loading"
-        ? <OfflineRead />
-        : (
-          <UI.Combobox
-            disabled={repositories.state !== "ready"}
-            error={problem === undefined
-              ? undefined
-              : copy("problem.repository")}
-            id={`${base}-repository`}
-            label={copy("repository")}
-            onChange={(event) => {
-              const id = event.currentTarget.value;
-              onChange(
-                withRepository(
-                  start,
-                  need,
-                  repositories.list.find((one) => one.id === id),
-                ),
-              );
-            }}
-            options={[
-              { value: "", label: copy(placeholder) },
-              ...choosable.map((one) => ({ value: one.id, label: one.name })),
-            ]}
-            value={value}
-          />
-        )}
+    <div className="flex flex-col gap-1">
+      {offline && repositories.state === "loading" ? <OfflineRead /> : (
+        <Combobox
+          disabled={repositories.state !== "ready"}
+          error={problem === undefined ? undefined : copy("problem.repository")}
+          id={`${base}-repository`}
+          label={copy("repository")}
+          onChange={(event) => {
+            const id = event.currentTarget.value;
+            onChange(
+              withRepository(
+                start,
+                need,
+                repositories.list.find((one) => one.id === id),
+              ),
+            );
+          }}
+          options={[
+            { value: "", label: copy(placeholder) },
+            ...choosable.map((one) => ({ value: one.id, label: one.name })),
+          ]}
+          value={value}
+        />
+      )}
       {repositories.state === "failed"
         ? (
-          <UI.InlineNotice
-            action={
-              <UI.Button variant="secondary" onClick={repositories.onRetry}>
-                {copy("retry")}
-              </UI.Button>
-            }
-            tone="error"
-          >
-            {copy("repositoriesFailed")}
-          </UI.InlineNotice>
+          <Alert variant="destructive">
+            <AlertDescription className="flex flex-col gap-2">
+              <div>{copy("repositoriesFailed")}</div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={repositories.onRetry}>
+                  {copy("retry")}
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
         )
         : null}
       {need !== undefined && start.on.kind === "event" &&
           chosen?.eventRepositoryId === null
-        ? <UI.Text variant="caption">{copy("repositoryHelp")}</UI.Text>
+        ? <p className="text-xs text-foreground/70">{copy("repositoryHelp")}</p>
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -547,11 +562,15 @@ function NeedField(
     ? undefined
     : copy(`problem.${problem.kind}`, { name: inputLabel(need.name) });
   if (need.kind === "unsupported") {
-    return error === undefined ? null : (
-      <UI.Stack id={id} tabIndex={-1}>
-        <UI.InlineNotice tone="error">{error}</UI.InlineNotice>
-      </UI.Stack>
-    );
+    return error === undefined
+      ? null
+      : (
+        <div className="flex flex-col" id={id} tabIndex={-1}>
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        </div>
+      );
   }
   if (need.kind === "brief") {
     const brief = briefInput(start, need.name);
@@ -630,18 +649,19 @@ function CommittedText(
     setDraft(next);
     props.onCommit(next);
   };
+  const describedBy = fieldDescription(props.id, props.error, props.hint);
   return (
-    <UI.Field
+    <FormField
       error={props.error}
       hint={props.hint}
       htmlFor={props.id}
       label={props.label}
       required={props.required}
-      {...(props.multiline === true ? { variant: "textarea" as const } : {})}
     >
       {props.multiline === true
         ? (
-          <textarea
+          <Textarea
+            aria-describedby={describedBy}
             aria-invalid={props.error !== undefined || undefined}
             id={props.id}
             maxLength={props.maxLength}
@@ -651,17 +671,18 @@ function CommittedText(
           />
         )
         : (
-          <UI.TextInput
+          <Input
+            aria-describedby={describedBy}
+            aria-invalid={props.error !== undefined || undefined}
             autoComplete="off"
             id={props.id}
             inputMode={props.inputMode}
-            invalid={props.error !== undefined || undefined}
             name={props.id}
-            onChange={change}
+            onChange={(event) => change(event.target.value)}
             type="text"
             value={draft}
           />
         )}
-    </UI.Field>
+    </FormField>
   );
 }
