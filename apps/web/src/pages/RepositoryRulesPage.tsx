@@ -272,7 +272,7 @@ export function RepositoryRulesPage(
             count: counts.only,
           })
           : null,
-      ].filter(Boolean).join(" ")
+      ].filter(Boolean).join(" ").replaceAll(" · ", "\u00a0· ")
     : "";
   const shortFingerprint = data
     ? (
@@ -386,7 +386,7 @@ export function RepositoryRulesPage(
               <p className="text-sm" data-testid="repository-rules-summary">
                 {summary}
               </p>
-              <section className="rounded-lg border bg-card">
+              <section className="rounded-lg border bg-card **:data-[slot=data-table]:rounded-none **:data-[slot=data-table]:border-0">
                 <header className="border-b p-4">
                   <h2 className="text-base font-medium">
                     {translate("repository.rules.list.title")}
