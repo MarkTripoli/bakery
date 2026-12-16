@@ -222,6 +222,7 @@ export function MachineAccounts(
           </Button>
           <Button
             variant="ghost"
+            className="hover:bg-[var(--accent-wash)]"
             data-agent-signin-cancel={line.agent}
             onClick={signIn.cancel}
           >
