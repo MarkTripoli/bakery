@@ -27,6 +27,13 @@ test("the worker service drops to uid 1000 and adds only the three setup capabil
     'cap_add: ["CHOWN", "SETUID", "SETGID"]',
   );
   assertStringIncludes(WORKER_SERVICE, "- no-new-privileges:true");
+  assertStringIncludes(WORKER_SERVICE, 'user: "0:0"');
+});
+
+test("the worker image defaults to uid 1000 so only the compose setup step runs as root", async () => {
+  const image = await readFile(`${REPOSITORY}apps/worker/Dockerfile`, "utf8");
+  const users = [...image.matchAll(/^USER (.+)$/gm)].map((match) => match[1]);
+  assertEquals(users.at(-1), "1000:1000");
 });
 
 test(
@@ -46,6 +53,8 @@ test(
         args: [
           "run",
           "--rm",
+          "--user",
+          "0:0",
           "--cap-drop",
           "ALL",
           "--cap-add",

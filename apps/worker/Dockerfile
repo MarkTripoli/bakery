@@ -16,3 +16,4 @@ RUN set -eu; \
   ln -s /usr/local/bin/node /usr/bin/node; \
   test -x /usr/bin/node && test -x /usr/bin/bwrap && test -x /usr/bin/ldd && test -x /usr/bin/git && test -x /usr/bin/mktemp && test -x /usr/bin/ip && test -x /usr/bin/unshare && test -x /usr/local/bin/node
 WORKDIR /workspace
+USER 1000:1000
