@@ -293,7 +293,7 @@ const useControls = (page: Page) => page.getByRole("button", { name: USE });
 const pageMore = (page: Page) =>
   page.getByRole("button", { name: "More actions for Release train" });
 const menuEntry = (page: Page, name: string) =>
-  page.locator(".ui-popover__content").getByRole("button", {
+  page.locator('[data-slot="popover-content"]').getByRole("button", {
     name,
     exact: true,
   });

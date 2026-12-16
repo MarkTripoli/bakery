@@ -126,14 +126,14 @@ for (
         page.getByRole("heading", { name: "Built in" }),
       );
       const rowTitle = await left(
-        page.getByTestId("library-organization").locator(".ui-panel"),
+        page.getByTestId("library-organization").locator("[data-slot=card]"),
       );
       const own = await left(page.getByRole("heading", {
         name: "Your workflows",
       }));
       expect([heading, rowTitle, own]).toEqual([title, title, title]);
       expect(
-        await page.locator(".ui-tabs").evaluate((element) =>
+        await page.locator("[data-slot=tabs]").evaluate((element) =>
           getComputedStyle(element).borderBlockEndWidth
         ),
       ).toBe("0px");
@@ -206,7 +206,7 @@ for (
       );
       const name = page.getByRole("tabpanel").getByText("Unnamed agent");
       await expect(name).toBeVisible();
-      await expect(name).toHaveClass(/ui-text--muted/);
+      await expect(name).toHaveClass(/text-foreground\/70/);
       await shot(page, "library-agents-unnamed");
       await expect(
         page.getByRole("link", { name: "Open Unnamed agent" }),
@@ -279,7 +279,7 @@ for (
       ).toBeVisible();
       await expect(
         section(page, "library-organization").locator(
-          "[data-ui-component=skeleton]",
+          "[data-slot=skeleton]",
         ).first(),
       ).toBeVisible();
       await expect(

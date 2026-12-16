@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { CodeBlock } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -121,7 +121,7 @@ function FileChange(
               </p>
             )
             : (
-              <UI.CodeBlock
+              <CodeBlock
                 aria-label={translate("library.skills.update.diffOf", {
                   file: file.path,
                 })}

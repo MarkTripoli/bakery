@@ -1,5 +1,7 @@
 import type { Translator } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { IconGlyph, SettingsIndexRow } from "@bakery/ui";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { WorkerResponse } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -157,11 +159,11 @@ export function MachineList(
         page
         offlineMessage={translate("shell.states.areaOfflineMachines" as never)}
       >
-        <UI.Text variant="muted" role="status">
+        <p className="text-sm text-foreground/70" role="status">
           {translate("machines.loading" as never)}
-        </UI.Text>
-        <UI.Stack
-          gap="standard"
+        </p>
+        <div
+          className="flex flex-col gap-4"
           role="list"
           aria-label={translate("machines.table" as never)}
           aria-busy="true"
@@ -169,16 +171,20 @@ export function MachineList(
         >
           {[0, 1, 2].map((index) => (
             <div key={index} role="listitem">
-              <UI.Skeleton shape="row" />
+              <Skeleton className="h-12 w-full motion-reduce:animate-none" />
             </div>
           ))}
-        </UI.Stack>
+        </div>
       </LoadingArea>
     );
   }
   return (
-    <UI.Panel padding="flush" data-list-state={stale ? "stale" : "ready"}>
-      <div role="list" aria-label={translate("machines.table" as never)}>
+    <Card className="gap-0 py-0" data-list-state={stale ? "stale" : "ready"}>
+      <div
+        className="px-4"
+        role="list"
+        aria-label={translate("machines.table" as never)}
+      >
         {rows.map((row) => {
           const badge = machineBadge(row);
           const agents = found.get(row.id);
@@ -190,7 +196,7 @@ export function MachineList(
             : "off";
           return (
             <div key={row.id} role="listitem">
-              <UI.SettingsIndexRow
+              <SettingsIndexRow
                 action={missing
                   ? translate("machines.row.checksAndSoftware" as never)
                   : machineRowAction(row) === "fix"
@@ -202,7 +208,7 @@ export function MachineList(
                 href={missing
                   ? `/machines/${row.id}/checks`
                   : `/machines/${row.id}`}
-                icon={<UI.IconGlyph name="server" size="medium" />}
+                icon={<IconGlyph name="server" size="medium" />}
                 onClick={(event) => {
                   if (
                     event.defaultPrevented || event.metaKey || event.ctrlKey ||
@@ -223,6 +229,6 @@ export function MachineList(
           );
         })}
       </div>
-    </UI.Panel>
+    </Card>
   );
 }

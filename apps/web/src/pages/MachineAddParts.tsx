@@ -1,6 +1,17 @@
 import type { ReactNode } from "react";
 import { formatList, type Translator } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import {
+  CodeBlock,
+  PageHeader,
+  SettingsContent,
+  SetupKey,
+  StepItem,
+  StepList,
+} from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { SkillCrumbs } from "@/components/skills/skill-layout";
 import { useCopiedFlash } from "../app/use-copied-flash.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { MACHINES_HOME } from "../shell/breadcrumb-paths.ts";
@@ -35,8 +46,8 @@ export function AddFrame(
     <>
       <ShellActiveNavigation id="machines" />
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
+        <SkillCrumbs
+          label={translate("shell.navigation.breadcrumb")}
           items={[
             {
               href: MACHINES_HOME,
@@ -46,15 +57,15 @@ export function AddFrame(
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid={testId}>
-        <UI.PageHeader
+      <SettingsContent data-testid={testId}>
+        <PageHeader
           flush
           variant="list"
           title={title}
           {...(subtitle === undefined ? {} : { subtitle })}
         />
         {children}
-      </UI.SettingsContent>
+      </SettingsContent>
     </>
   );
 }
@@ -70,9 +81,9 @@ export function CopyBox(
 ) {
   const [copied, setCopied] = useCopiedFlash();
   return (
-    <UI.Stack gap="compact">
-      {secret ? <UI.SetupKey>{code}</UI.SetupKey> : (
-        <UI.CodeBlock
+    <div className="flex flex-col gap-2">
+      {secret ? <SetupKey>{code}</SetupKey> : (
+        <CodeBlock
           code={code}
           language="bash"
           variant="command"
@@ -80,9 +91,10 @@ export function CopyBox(
           aria-label={label}
         />
       )}
-      <UI.Inline gap="compact">
-        <UI.Button
-          variant="secondary"
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
           aria-label={copied ? undefined : copyLabel}
           onClick={() => {
             void (async () => {
@@ -100,9 +112,9 @@ export function CopyBox(
               ? "machines.wizard.copied"
               : "machines.wizard.copy") as never,
           )}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Stack>
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -132,18 +144,18 @@ export function AddChecks(
   const say = (key: string, values?: Record<string, string | number>) =>
     translate(`machines.add.${key}` as never, values as never);
   return (
-    <UI.StepList label={say("step3")} data-testid="machine-add-checks">
+    <StepList label={say("step3")} data-testid="machine-add-checks">
       {checks.map((check) => {
         const word = say(`state.${check.state}`);
         const [first, ...others] = check.needSignIn;
         return (
-          <UI.StepItem
+          <StepItem
             key={check.id}
             status={MARK[check.state]}
             statusLabel={word}
             title={say(`check.${check.id}`)}
             summary={check.agents.length > 0 ? names(check.agents) : undefined}
-            action={<UI.Text variant="muted">{word}</UI.Text>}
+            action={<span className="text-sm text-foreground/70">{word}</span>}
             data-check={check.id}
           >
             {check.noAgents ? say("found.noneHelp") : null}
@@ -152,35 +164,36 @@ export function AddChecks(
               : null}
             {first
               ? (
-                <UI.Stack gap="compact">
-                  <UI.Text>
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm">
                     {say("found.needSignIn", {
                       count: check.needSignIn.length,
                       names: names(check.needSignIn),
                     })}
-                  </UI.Text>
+                  </p>
                   {others.length === 0
                     ? (
-                      <UI.Inline gap="compact">
-                        <UI.Button
-                          variant="secondary"
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
                           onClick={() => onSignIn(first)}
                         >
                           {translate(
                             "machines.wizard.install.signInButton" as never,
                             { agent: names([first]) },
                           )}
-                        </UI.Button>
-                      </UI.Inline>
+                        </Button>
+                      </div>
                     )
                     : null}
-                </UI.Stack>
+                </div>
               )
               : null}
-          </UI.StepItem>
+          </StepItem>
         );
       })}
-    </UI.StepList>
+    </StepList>
   );
 }
 
@@ -226,20 +239,22 @@ export function AddFooter(
     ? timeLeft(expiresAt, now)
     : null;
   return (
-    <UI.Inline
-      variant="between"
-      gap="standard"
+    <div
+      className="flex flex-wrap items-center justify-between gap-4"
       data-testid="machine-add-footer"
     >
-      <UI.Stack gap="compact">
+      <div className="flex flex-col gap-2">
         {started
           ? (
-            <UI.Inline gap="compact" data-line="status">
+            <div
+              className="flex flex-wrap items-center gap-2"
+              data-line="status"
+            >
               {kind === "waiting" || kind === "checking"
-                ? <UI.Spinner />
+                ? <Loader2Icon aria-hidden="true" className="animate-spin" />
                 : null}
-              <UI.Text
-                variant="muted"
+              <p
+                className="text-sm text-foreground/70"
                 role="status"
                 aria-live="polite"
                 data-testid="machine-add-status"
@@ -249,46 +264,48 @@ export function AddFooter(
                   ? (
                     <>
                       {" "}
-                      <UI.Link href={openHref}>
+                      <InlineLink href={openHref}>
                         {translate("machines.add.open" as never, { name })}
-                      </UI.Link>
+                      </InlineLink>
                     </>
                   )
                   : null}
-              </UI.Text>
-            </UI.Inline>
+              </p>
+            </div>
           )
           : null}
-        {left === null || left.kind === "none"
-          ? null
-          : (
-            <UI.Text variant="muted" data-testid="machine-add-left">
-              {left.kind === "minutes"
-                ? translate("machines.add.left.minutes" as never, {
-                  minutes: left.minutes,
-                })
-                : translate("machines.add.left.clock" as never, {
-                  clock: left.clock,
-                })}
-            </UI.Text>
-          )}
-      </UI.Stack>
-      <UI.Inline variant="actions" gap="compact">
+        {left === null || left.kind === "none" ? null : (
+          <p
+            className="text-sm text-foreground/70"
+            data-testid="machine-add-left"
+          >
+            {left.kind === "minutes"
+              ? translate("machines.add.left.minutes" as never, {
+                minutes: left.minutes,
+              })
+              : translate("machines.add.left.clock" as never, {
+                clock: left.clock,
+              })}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {onCancel === null
           ? null
           : (
-            <UI.Button variant="secondary" onClick={onCancel}>
+            <Button type="button" variant="outline" onClick={onCancel}>
               {translate("machines.wizard.cancel" as never)}
-            </UI.Button>
+            </Button>
           )}
-        <UI.Button
-          variant="primary"
+        <Button
+          type="button"
+          variant="default"
           disabled={!doneEnabled}
           onClick={onDone}
         >
           {translate("machines.add.done" as never)}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Inline>
+        </Button>
+      </div>
+    </div>
   );
 }

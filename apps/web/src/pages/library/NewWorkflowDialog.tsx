@@ -1,5 +1,16 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { IconGlyph, LogoMark, OptionCards } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { fieldDescription, FormField } from "../../components/form-field.tsx";
 import { BLANK_WORKFLOW_DEFINITION } from "@bakery/contracts/blank-workflow-template";
 import type {
   WorkflowDefinitionResponse,
@@ -7,6 +18,7 @@ import type {
   WorkflowVersionCreate,
 } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import { presetCopy } from "../task-composer-labels.ts";
 import { clip, NAME_LIMIT, presetSource } from "./copy-workflow.ts";
 import { presetTileGlyph } from "./library-state.ts";
@@ -65,7 +77,7 @@ export function NewWorkflowDialog(
       value: BLANK,
       title: translate("library.workflow.new.blank.title"),
       description: translate("library.workflow.new.blank.description"),
-      icon: <UI.LogoMark variant="tile" />,
+      icon: <LogoMark variant="tile" />,
       meta: translate("library.workflow.new.blank.tag"),
     },
     ...presets.map((item) => {
@@ -74,39 +86,132 @@ export function NewWorkflowDialog(
         value: item.id,
         title: copy.title,
         description: copy.description ?? undefined,
-        icon: <UI.IconGlyph name={presetTileGlyph(item.id)} />,
+        icon: <IconGlyph name={presetTileGlyph(item.id)} />,
         meta: translate("library.workflow.new.builtIn.tag"),
       };
     }),
   ];
 
+  const nameHint = retrying ? translate("library.copy.locked") : undefined;
+  const nameError = tried && empty
+    ? translate("library.workflow.new.empty")
+    : nameFailed
+    ? translate(`library.draft.${failure}` as never)
+    : undefined;
+
   return (
-    <UI.Dialog
+    <Dialog
       open
       onOpenChange={(next) => !next && !draft.pending && onClose()}
-      state={draft.pending ? "submitting" : "open"}
-      title={translate("library.workflow.new.title")}
-      meta={translate("library.workflow.new.meta")}
-      variant="form"
-      fullOnPhone
-      footerNote={preset === undefined
-        ? translate("library.workflow.new.note.blank")
-        : translate("library.workflow.new.note.template", {
-          name: presetTitle,
-        })}
-      footer={
-        <>
-          <UI.Button
-            variant="secondary"
+    >
+      <DialogContent
+        aria-busy={draft.pending || undefined}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-2xl"
+      >
+        <DialogHeader>
+          <DialogTitle>{translate("library.workflow.new.title")}</DialogTitle>
+          <DialogDescription>
+            {translate("library.workflow.new.meta")}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="new-workflow-form"
+          className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1"
+          noValidate
+          data-testid="new-workflow-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <div className="flex min-w-0 flex-col gap-4">
+            <FormField
+              label={translate("library.workflow.new.name")}
+              htmlFor="new-workflow-name"
+              hint={nameHint}
+              error={nameError}
+            >
+              <Input
+                aria-describedby={fieldDescription(
+                  "new-workflow-name",
+                  nameError,
+                  nameHint,
+                )}
+                aria-invalid={(tried && empty) || nameFailed || undefined}
+                autoComplete="off"
+                className="max-w-sm"
+                disabled={made !== null}
+                id="new-workflow-name"
+                name="name"
+                onChange={(event) => {
+                  setName(clip(event.target.value, NAME_LIMIT));
+                  if (nameFailed) draft.clearFailure();
+                }}
+                placeholder={translate("library.workflow.new.placeholder")}
+                type="text"
+                value={name}
+              />
+            </FormField>
+            <OptionCards
+              disabled={draft.pending || made !== null}
+              label={translate("library.workflow.new.start")}
+              loadingCount={presetsStatus === "pending" ? LOADING_CARDS : 0}
+              onConfirm={() => void submit()}
+              onValueChange={setPicked}
+              options={options}
+              value={chosen}
+            />
+            {presetsStatus === "error"
+              ? (
+                <ArtifactNotice
+                  tone="error"
+                  action={
+                    <Button variant="outline" onClick={onRetryPresets}>
+                      {translate("core.actions.retry")}
+                    </Button>
+                  }
+                >
+                  {translate("library.workflow.new.templatesFailed")}
+                </ArtifactNotice>
+              )
+              : null}
+            {failure === null || nameFailed
+              ? null
+              : (
+                <ArtifactNotice tone="error">
+                  {translate(
+                    (failure === "stepsFailed"
+                      ? "library.copy.stepsFailed"
+                      : failure === "offline"
+                      ? "library.copy.offline"
+                      : failure === "forbidden"
+                      ? "library.copy.forbidden"
+                      : "library.copy.failed") as never,
+                    { name: made?.name ?? name.trim() },
+                  )}
+                </ArtifactNotice>
+              )}
+          </div>
+        </form>
+        <DialogFooter className="items-center">
+          <p className="mr-auto text-sm text-foreground/70">
+            {preset === undefined
+              ? translate("library.workflow.new.note.blank")
+              : translate("library.workflow.new.note.template", {
+                name: presetTitle,
+              })}
+          </p>
+          <Button
+            variant="outline"
             disabled={draft.pending}
             onClick={onClose}
           >
             {translate("core.actions.cancel")}
-          </UI.Button>
-          <UI.Button
+          </Button>
+          <Button
             form="new-workflow-form"
             type="submit"
-            variant="primary"
+            variant="default"
             disabled={draft.pending}
           >
             {translate(
@@ -116,87 +221,9 @@ export function NewWorkflowDialog(
                 ? "library.workflow.new.submit.blank"
                 : "library.workflow.new.submit.template",
             )}
-          </UI.Button>
-        </>
-      }
-    >
-      <form
-        id="new-workflow-form"
-        noValidate
-        data-testid="new-workflow-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <UI.Stack gap="standard">
-          <UI.Field
-            label={translate("library.workflow.new.name")}
-            htmlFor="new-workflow-name"
-            width="short"
-            hint={retrying ? translate("library.copy.locked") : undefined}
-            error={tried && empty
-              ? translate("library.workflow.new.empty")
-              : nameFailed
-              ? translate(`library.draft.${failure}` as never)
-              : undefined}
-          >
-            <UI.TextInput
-              id="new-workflow-name"
-              name="name"
-              type="text"
-              autoComplete="off"
-              placeholder={translate("library.workflow.new.placeholder")}
-              value={name}
-              disabled={made !== null}
-              invalid={(tried && empty) || nameFailed || undefined}
-              onChange={(value) => {
-                setName(clip(value, NAME_LIMIT));
-                if (nameFailed) draft.clearFailure();
-              }}
-            />
-          </UI.Field>
-          <UI.OptionCards
-            disabled={draft.pending || made !== null}
-            label={translate("library.workflow.new.start")}
-            loadingCount={presetsStatus === "pending" ? LOADING_CARDS : 0}
-            onConfirm={() => void submit()}
-            onValueChange={setPicked}
-            options={options}
-            value={chosen}
-          />
-          {presetsStatus === "error"
-            ? (
-              <UI.InlineNotice
-                tone="error"
-                action={
-                  <UI.Button variant="secondary" onClick={onRetryPresets}>
-                    {translate("core.actions.retry")}
-                  </UI.Button>
-                }
-              >
-                {translate("library.workflow.new.templatesFailed")}
-              </UI.InlineNotice>
-            )
-            : null}
-          {failure === null || nameFailed
-            ? null
-            : (
-              <UI.InlineNotice tone="error">
-                {translate(
-                  (failure === "stepsFailed"
-                    ? "library.copy.stepsFailed"
-                    : failure === "offline"
-                    ? "library.copy.offline"
-                    : failure === "forbidden"
-                    ? "library.copy.forbidden"
-                    : "library.copy.failed") as never,
-                  { name: made?.name ?? name.trim() },
-                )}
-              </UI.InlineNotice>
-            )}
-        </UI.Stack>
-      </form>
-    </UI.Dialog>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

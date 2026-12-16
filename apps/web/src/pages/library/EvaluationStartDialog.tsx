@@ -1,7 +1,29 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { ChevronRightIcon, XIcon } from "lucide-react";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
   EvaluationBatch,
   EvaluationDefinition,
@@ -46,6 +68,69 @@ import { workflowTitle } from "./built-in-names.ts";
 import { useSpendLimits } from "../use-spend-limits.ts";
 
 type Refusal = { readonly field: StartField; readonly problem: StartProblem };
+
+function SelectField(
+  { id, label, value, error, disabled, options, onChange }: Readonly<{
+    id: string;
+    label: string;
+    value: string;
+    error: string | undefined;
+    disabled: boolean;
+    options: readonly { readonly value: string; readonly label: string }[];
+    onChange: (value: string) => void;
+  }>,
+) {
+  return (
+    <FormField label={label} htmlFor={id} error={error} required>
+      <NativeSelect
+        aria-describedby={fieldDescription(id, error, undefined)}
+        aria-invalid={error ? true : undefined}
+        className="w-full"
+        disabled={disabled}
+        id={id}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        required
+        value={value}
+      >
+        {options.map((option) => (
+          <NativeSelectOption key={option.value} value={option.value}>
+            {option.label}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </FormField>
+  );
+}
+
+function ShortTextField(
+  { id, name, label, hint, error, inputMode, value, onChange }: Readonly<{
+    id: string;
+    name: string;
+    label: string;
+    hint?: string;
+    error: string | undefined;
+    inputMode: "numeric" | "decimal";
+    value: string;
+    onChange: (value: string) => void;
+  }>,
+) {
+  return (
+    <FormField label={label} htmlFor={id} hint={hint} error={error}>
+      <Input
+        aria-describedby={fieldDescription(id, error, hint)}
+        aria-invalid={error !== undefined || undefined}
+        autoComplete="off"
+        className="max-w-xs"
+        id={id}
+        inputMode={inputMode}
+        name={name}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        type="text"
+        value={value}
+      />
+    </FormField>
+  );
+}
 
 export function EvaluationStartDialog(
   { onClose, from }: {
@@ -308,307 +393,314 @@ export function EvaluationStartDialog(
   const body = loading
     ? (
       <LoadingArea>
-        <UI.Text variant="muted" role="status">
+        <p className="text-sm text-foreground/70" role="status">
           {translate("library.loading")}
-        </UI.Text>
+        </p>
       </LoadingArea>
     )
     : loadFailed
     ? (
-      <UI.InlineNotice
+      <ArtifactNotice
         tone="error"
-        role="alert"
         action={
-          <UI.Button type="button" variant="quiet" onClick={reload}>
+          <Button type="button" variant="ghost" onClick={reload}>
             {translate("library.retry")}
-          </UI.Button>
+          </Button>
         }
       >
         {translate("library.error.description")}
-      </UI.InlineNotice>
+      </ArtifactNotice>
     )
     : (
-      <UI.Stack gap="standard">
+      <div className="flex flex-col gap-4">
         {datasets.data?.truncated === true ||
             definitions.data?.truncated === true
           ? (
-            <UI.InlineNotice tone="warning" role="status">
+            <ArtifactNotice tone="warning">
               {translate("library.evaluations.start.truncated")}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )
           : null}
-        <UI.Combobox
+        <SelectField
+          id="evaluation-start-subject"
           label={translate("library.evaluations.start.what")}
-          required
           disabled={pending}
           value={form.subject}
           error={textOf("subject")}
           options={subjectOptions}
-          onChange={(event) =>
-            patch({ subject: event.target.value, version: "" })}
+          onChange={(value) => patch({ subject: value, version: "" })}
         />
         {offline && versionsLoading ? <OfflineRead /> : (
-          <UI.Combobox
+          <SelectField
+            id="evaluation-start-version"
             label={translate("library.evaluations.start.version")}
-            required
             disabled={pending || subject === null || versionsLoading}
             value={form.version}
             error={textOf("version")}
             options={versionOptions}
-            onChange={(event) => patch({ version: event.target.value })}
+            onChange={(value) => patch({ version: value })}
           />
         )}
-        <UI.Text variant="hint">
+        <p className="text-xs text-foreground/70">
           {noVersions
             ? translate("library.evaluations.start.version.none")
             : translate("library.evaluations.start.version.hint")}
-        </UI.Text>
-        <UI.Stack gap="none">
-          <UI.Switch checked={false} disabled onChange={() => undefined}>
+        </p>
+        <div className="flex flex-col">
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={false} disabled />
             {translate("library.evaluations.start.older")}
-          </UI.Switch>
-          <UI.Text variant="hint">
+          </label>
+          <p className="text-xs text-foreground/70">
             {translate("library.evaluations.start.older.off")}
-          </UI.Text>
-        </UI.Stack>
+          </p>
+        </div>
         {datasetList.length === 0
           ? (
-            <UI.Stack gap="tight">
-              <UI.Text variant="strong">
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-medium">
                 {translate("library.evaluations.start.cases")}
-              </UI.Text>
-              <UI.Text variant="hint">
+              </p>
+              <p className="text-xs text-foreground/70">
                 {translate("library.evaluations.start.cases.none")}
-              </UI.Text>
+              </p>
               {datasetError === undefined
                 ? null
-                : <UI.Text variant="error" role="alert">{datasetError}
-                </UI.Text>}
-            </UI.Stack>
+                : (
+                  <p className="text-xs text-destructive" role="alert">
+                    {datasetError}
+                  </p>
+                )}
+            </div>
           )
           : (
-            <UI.Stack gap="tight">
-              <UI.Combobox
+            <div className="flex flex-col gap-1">
+              <SelectField
+                id="evaluation-start-cases"
                 label={translate("library.evaluations.start.cases")}
-                required
                 disabled={pending}
                 value={form.datasetId}
                 error={datasetError}
                 options={datasetOptions}
-                onChange={(event) => patch({ datasetId: event.target.value })}
+                onChange={(value) => patch({ datasetId: value })}
               />
               {chosenSet === undefined || !phone ? null : (
-                <UI.Text
-                  variant="hint"
+                <p
+                  className="text-xs text-foreground/70"
                   data-testid="evaluation-start-set-name"
                 >
                   {datasetLabel(chosenSet)}
-                </UI.Text>
+                </p>
               )}
-            </UI.Stack>
+            </div>
           )}
-        <UI.Stack
-          gap="tight"
+        <div
+          className="flex flex-col gap-1"
           role="group"
           aria-label={translate("library.evaluations.start.scorers")}
         >
-          <UI.Text variant="strong">
+          <p className="text-sm font-medium">
             {translate("library.evaluations.start.scorers")}
-          </UI.Text>
-          {everyDefinition.some(isCheck) ? null : (
-            <UI.Text variant="hint">
-              {translate("library.evaluations.start.scorers.none")}
-            </UI.Text>
-          )}
+          </p>
+          {everyDefinition.some(isCheck)
+            ? null
+            : (
+              <p className="text-xs text-foreground/70">
+                {translate("library.evaluations.start.scorers.none")}
+              </p>
+            )}
           {scorerList.map((definition) => (
-            <UI.Stack gap="none" key={definition.id}>
-              <UI.Checkbox
-                checked={form.scorerIds.includes(definition.id)}
-                disabled={pending || !isUsable(definition)}
-                onChange={() =>
-                  toggleScorer(definition.id)}
-              >
+            <div className="flex flex-col" key={definition.id}>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={form.scorerIds.includes(definition.id)}
+                  disabled={pending || !isUsable(definition)}
+                  onCheckedChange={() =>
+                    toggleScorer(definition.id)}
+                />
                 {definition.slug}
-              </UI.Checkbox>
-              <UI.Text variant="hint">{scorerHint(definition)}</UI.Text>
-            </UI.Stack>
+              </label>
+              <p className="text-xs text-foreground/70">
+                {scorerHint(definition)}
+              </p>
+            </div>
           ))}
           {scorerError === undefined
             ? null
-            : <UI.Text variant="error" role="alert">{scorerError}</UI.Text>}
-        </UI.Stack>
-        <UI.Stack
-          gap="tight"
-          role="radiogroup"
+            : (
+              <p className="text-xs text-destructive" role="alert">
+                {scorerError}
+              </p>
+            )}
+        </div>
+        <RadioGroup
+          className="flex flex-col gap-1"
           aria-label={translate("library.evaluations.start.gate")}
+          disabled={pending}
+          name="evaluation-start-gate"
+          onValueChange={(value) =>
+            patch({ gate: value === "rate" ? "rate" : "all" })}
+          value={form.gate}
         >
-          <UI.Text variant="strong">
+          <p className="text-sm font-medium">
             {translate("library.evaluations.start.gate")}
-          </UI.Text>
-          <UI.Radio
-            checked={form.gate === "all"}
-            disabled={pending}
-            name="evaluation-start-gate"
-            onChange={() => patch({ gate: "all" })}
-            value="all"
-          >
+          </p>
+          <label className="flex items-center gap-2 text-sm">
+            <RadioGroupItem value="all" />
             {translate("library.evaluations.start.gate.all")}
-          </UI.Radio>
-          <UI.Radio
-            checked={form.gate === "rate"}
-            disabled={pending}
-            name="evaluation-start-gate"
-            onChange={() => patch({ gate: "rate" })}
-            value="rate"
-          >
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <RadioGroupItem value="rate" />
             {translate("library.evaluations.start.gate.rate")}
-          </UI.Radio>
+          </label>
           {form.gate === "rate"
             ? (
-              <UI.Field
+              <ShortTextField
+                id="evaluation-start-rate"
+                name="rate"
                 label={translate("library.evaluations.start.rate")}
-                htmlFor="evaluation-start-rate"
                 error={textOf("rate")}
-                width="short"
-              >
-                <UI.TextInput
-                  id="evaluation-start-rate"
-                  name="rate"
-                  autoComplete="off"
-                  type="text"
-                  inputMode="numeric"
-                  value={form.rate}
-                  invalid={textOf("rate") !== undefined || undefined}
-                  onChange={(value) => patch({ rate: value })}
-                />
-              </UI.Field>
+                inputMode="numeric"
+                value={form.rate}
+                onChange={(value) => patch({ rate: value })}
+              />
             )
             : null}
-        </UI.Stack>
-        <UI.Disclosure
-          summary={translate("library.evaluations.start.more")}
+        </RadioGroup>
+        <Collapsible
           defaultOpen={textOf("repeats") !== undefined ||
             textOf("stopAt") !== undefined ||
             form.repeats !== EMPTY_START_FORM.repeats ||
             entered.stopAt !== EMPTY_START_FORM.stopAt}
         >
-          <UI.Stack gap="standard">
-            <UI.Field
+          <CollapsibleTrigger className="group flex items-center gap-2 rounded-md py-1 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11">
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="size-4 shrink-0 group-data-[state=open]:rotate-90"
+            />
+            {translate("library.evaluations.start.more")}
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex flex-col gap-4 pt-2">
+            <ShortTextField
+              id="evaluation-start-repeats"
+              name="repeats"
               label={translate("library.evaluations.start.repeats")}
-              htmlFor="evaluation-start-repeats"
               hint={translate("library.evaluations.start.repeats.hint")}
               error={textOf("repeats")}
-              width="short"
-            >
-              <UI.TextInput
-                id="evaluation-start-repeats"
-                name="repeats"
-                autoComplete="off"
-                type="text"
-                inputMode="numeric"
-                value={form.repeats}
-                invalid={textOf("repeats") !== undefined || undefined}
-                onChange={(value) => patch({ repeats: value })}
-              />
-            </UI.Field>
+              inputMode="numeric"
+              value={form.repeats}
+              onChange={(value) => patch({ repeats: value })}
+            />
             {spendLimited
               ? (
-                <UI.Field
+                <ShortTextField
+                  id="evaluation-start-stop-at"
+                  name="stopAt"
                   label={translate("library.evaluations.start.stopAt")}
-                  htmlFor="evaluation-start-stop-at"
                   hint={translate("library.evaluations.start.stopAt.hint")}
                   error={textOf("stopAt")}
-                  width="short"
-                >
-                  <UI.TextInput
-                    id="evaluation-start-stop-at"
-                    name="stopAt"
-                    autoComplete="off"
-                    type="text"
-                    inputMode="decimal"
-                    value={form.stopAt}
-                    invalid={textOf("stopAt") !== undefined || undefined}
-                    onChange={(value) => patch({ stopAt: value })}
-                  />
-                </UI.Field>
+                  inputMode="decimal"
+                  value={form.stopAt}
+                  onChange={(value) => patch({ stopAt: value })}
+                />
               )
               : null}
-          </UI.Stack>
-        </UI.Disclosure>
-        {summary === null
-          ? null
-          : (
-            <UI.Stack gap="tight" data-testid="evaluation-start-summary">
-              <UI.Text>
-                {translate("library.evaluations.start.summary", {
-                  total,
-                  breakdown: summary,
-                })}
-              </UI.Text>
-              {total > RUN_LIMIT
-                ? (
-                  <UI.Text variant="hint">
-                    {translate("library.evaluations.start.summary.limit")}
-                  </UI.Text>
-                )
-                : null}
-            </UI.Stack>
-          )}
+          </CollapsibleContent>
+        </Collapsible>
+        {summary === null ? null : (
+          <div
+            className="flex flex-col gap-1"
+            data-testid="evaluation-start-summary"
+          >
+            <p className="text-sm">
+              {translate("library.evaluations.start.summary", {
+                total,
+                breakdown: summary,
+              })}
+            </p>
+            {total > RUN_LIMIT
+              ? (
+                <p className="text-xs text-foreground/70">
+                  {translate("library.evaluations.start.summary.limit")}
+                </p>
+              )
+              : null}
+          </div>
+        )}
         {refusal?.problem === "tooLarge"
           ? (
-            <UI.InlineNotice tone="error" role="alert">
+            <ArtifactNotice tone="error">
               {translate("library.evaluations.start.problem.tooLarge")}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )
           : null}
         {failed
           ? (
-            <UI.InlineNotice tone="error" role="alert">
+            <ArtifactNotice tone="error">
               {translate("library.evaluations.start.failed")}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )
           : null}
-      </UI.Stack>
+      </div>
     );
 
+  const closeIfIdle = (next: boolean) => {
+    if (!next && !pending) onClose();
+  };
+
   return (
-    <UI.Dialog
-      open
-      onOpenChange={(next) => !next && !pending && onClose()}
-      state={pending ? "submitting" : "open"}
-      title={translate("library.evaluations.start.title")}
-      variant="form"
-    >
-      <form
-        noValidate
-        data-testid="evaluation-start-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
+    <Dialog open onOpenChange={closeIfIdle}>
+      <DialogContent
+        aria-busy={pending || undefined}
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+        showCloseButton={false}
       >
-        <UI.Stack gap="standard">
-          {body}
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="secondary"
-              disabled={pending}
-              onClick={onClose}
-              type="button"
-            >
-              {translate("core.actions.cancel")}
-            </UI.Button>
-            <UI.Button
-              type="submit"
-              variant="primary"
-              loading={pending}
-              disabled={loading || loadFailed || spendPending}
-            >
-              {translate("library.evaluations.start.submit")}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
-      </form>
-    </UI.Dialog>
+        <DialogHeader className="flex-row items-center justify-between gap-2">
+          <DialogTitle>
+            {translate("library.evaluations.start.title")}
+          </DialogTitle>
+          <Button
+            aria-label={translate("core.actions.close")}
+            disabled={pending}
+            onClick={() => closeIfIdle(false)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        </DialogHeader>
+        <form
+          noValidate
+          data-testid="evaluation-start-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            {body}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                disabled={pending}
+                onClick={onClose}
+                type="button"
+              >
+                {translate("core.actions.cancel")}
+              </Button>
+              <Button
+                type="submit"
+                aria-busy={pending || undefined}
+                disabled={pending || loading || loadFailed || spendPending}
+              >
+                {translate("library.evaluations.start.submit")}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

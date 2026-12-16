@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { StackedRow } from "@bakery/ui";
+import { HelpTip } from "@/components/help-tip";
+import { DataText } from "@/components/skills/skill-layout";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { ArtifactAlertDialog } from "../ArtifactPublish.tsx";
 import type { WorkflowVersionResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { versionState } from "./workflow-state.ts";
@@ -18,26 +24,26 @@ export function VersionStateBadge(
       ? translate("library.workflow.versions.paused")
       : translate("library.workflow.versions.inUse");
     return (
-      <UI.Inline gap="compact">
-        <UI.Badge tone={state === "inUse" ? "success" : "neutral"}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant={state === "inUse" ? "default" : "secondary"}>
           {name}
-        </UI.Badge>
-        <UI.HelpTip closeLabel={translate("core.actions.close")} label={name}>
+        </Badge>
+        <HelpTip label={name}>
           {state === "paused"
             ? translate("library.workflow.versions.pausedHelp")
             : translate("library.workflow.versions.inUseHelp")}
-        </UI.HelpTip>
-      </UI.Inline>
+        </HelpTip>
+      </div>
     );
   }
   return (
-    <UI.Badge tone="neutral">
+    <Badge variant="secondary">
       {state === "draft"
         ? translate("library.workflow.versions.draft")
         : state === "retired"
         ? translate("library.workflow.versions.retired")
         : translate("library.workflow.versions.published")}
-    </UI.Badge>
+    </Badge>
   );
 }
 
@@ -72,7 +78,7 @@ export function VersionRow(
   const state = versionState(version, activeId, workflowOn);
   return (
     <div data-version-id={version.id} data-version-state={state}>
-      <UI.StackedRow
+      <StackedRow
         flush
         title={translate("library.workflow.versions.row", {
           version: version.revision,
@@ -85,8 +91,8 @@ export function VersionRow(
           />
         }
       >
-        <UI.Stack gap="compact">
-          <UI.Text variant="caption">
+        <div className="flex flex-col gap-2">
+          <p className="text-xs text-foreground/70">
             {state === "draft"
               ? translate("library.workflow.versions.changed", {
                 date: date(version.updatedAt),
@@ -94,36 +100,39 @@ export function VersionRow(
               : translate("library.workflow.versions.created", {
                 date: date(version.createdAt),
               })}
-          </UI.Text>
+          </p>
           {sheet
             ? (
-              <UI.Text variant="caption">
+              <p className="text-xs text-foreground/70">
                 {translate("library.workflow.versions.fingerprint")}
                 {": "}
-                <UI.DataText>{version.digest.slice(0, 12)}</UI.DataText>
-              </UI.Text>
+                <DataText>{version.digest.slice(0, 12)}</DataText>
+              </p>
             )
             : null}
-          <UI.Inline gap="compact">
+          <div className="flex flex-wrap items-center gap-2">
             {onUse === null ? null : (
-              <UI.Button
-                variant="secondary"
+              <Button
+                variant="outline"
                 disabled={useDisabled}
                 onClick={onUse}
               >
                 {translate("library.workflow.versions.use")}
-              </UI.Button>
+              </Button>
             )}
             {sheet || state !== "retired"
               ? shownId === version.id
                 ? (
-                  <UI.Text variant="muted">
+                  <p className="text-sm text-foreground/70">
                     {translate("library.workflow.versions.shown")}
-                  </UI.Text>
+                  </p>
                 )
                 : (
-                  <UI.Inline gap="compact" data-view-link="">
-                    <UI.Link
+                  <div
+                    className="flex flex-wrap items-center gap-2"
+                    data-view-link=""
+                  >
+                    <InlineLink
                       href={viewHref}
                       aria-label={translate(
                         "library.workflow.versions.viewNamed",
@@ -135,14 +144,14 @@ export function VersionRow(
                       }}
                     >
                       {translate("library.workflow.versions.view")}
-                    </UI.Link>
-                  </UI.Inline>
+                    </InlineLink>
+                  </div>
                 )
               : null}
             {extra}
-          </UI.Inline>
-        </UI.Stack>
-      </UI.StackedRow>
+          </div>
+        </div>
+      </StackedRow>
     </div>
   );
 }
@@ -158,34 +167,34 @@ export function UseVersionConfirm(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.AlertDialog
+    <ArtifactAlertDialog
       open
+      busy={pending}
       onOpenChange={(next) => !next && !pending && onCancel()}
-      state={pending ? "confirming" : "open"}
       title={translate("library.workflow.use.title", {
         version: version.revision,
       })}
       cancelAction={
-        <UI.Button variant="secondary" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           {translate("core.actions.cancel")}
-        </UI.Button>
+        </Button>
       }
       confirmAction={
-        <UI.Button variant="primary" disabled={pending} onClick={onConfirm}>
+        <Button disabled={pending} onClick={onConfirm}>
           {translate("library.workflow.versions.useNamed", {
             version: version.revision,
           })}
-        </UI.Button>
+        </Button>
       }
     >
-      <UI.Stack gap="compact">
-        <UI.Text>
+      <div className="flex flex-col gap-2">
+        <p className="text-sm">
           {translate("library.workflow.use.body", {
             version: version.revision,
           })}
-        </UI.Text>
+        </p>
         {children}
-      </UI.Stack>
-    </UI.AlertDialog>
+      </div>
+    </ArtifactAlertDialog>
   );
 }

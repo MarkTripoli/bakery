@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { EditorView } from "@codemirror/view";
-import * as UI from "@bakery/ui";
+import { CodeEditor, codeLanguage, Combobox, ProblemList } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -63,11 +63,7 @@ import {
   SkillWritePreview,
 } from "./library/SkillWritePreview.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
-import {
-  clearSkillToast,
-  sayAboutSkill,
-  SkillToast,
-} from "./library/SkillActions.tsx";
+import { clearSkillToast, sayAboutSkill } from "./library/SkillActions.tsx";
 import {
   AddFileDialog,
   RenameFileDialog,
@@ -758,7 +754,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         ? null
         : (
           <div className="flex min-w-0 flex-col gap-1">
-            <UI.Combobox
+            <Combobox
               label={translate("library.skills.editor.settings.entry")}
               name="skill-entry-path"
               value={draft.entryPath}
@@ -858,7 +854,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const selected = state.selected;
   const language = selected === null
     ? "text"
-    : UI.codeLanguage(selected.mediaType, selected.path);
+    : codeLanguage(selected.mediaType, selected.path);
   const onEntry = entry !== null && selected?.id === entry.id &&
     entryText !== null;
   const frontSpan = onEntry ? skillMdFrontMatterSpan(entryText) : null;
@@ -870,7 +866,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const textEditor = selected === null || state.body === null
     ? null
     : (
-      <UI.CodeEditor
+      <CodeEditor
         language={language}
         fold={frontSpan === null ? undefined : {
           endLine: frontSpan.endLine,
@@ -1211,7 +1207,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       className="flex min-w-0 flex-col gap-2"
       data-testid="skill-editor-problems"
     >
-      <UI.ProblemList
+      <ProblemList
         status={statusLine}
         statusRef={problemsStatus}
         tone={status.tone}
@@ -1327,7 +1323,6 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
 
   return (
     <>
-      <SkillToast />
       <LeaveGuard
         count={left ? 0 : state.unsavedFiles}
         discard={state.drop}

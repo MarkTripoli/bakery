@@ -1,5 +1,17 @@
 import { type FormEvent, useId } from "react";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { PasswordInput } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { NothingHereState } from "@/components/states";
+import {
+  DetailItem,
+  DetailList,
+  SkillPanel,
+} from "@/components/skills/skill-layout";
+import { ArtifactNotice } from "../pages/ArtifactPublish.tsx";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
@@ -205,56 +217,76 @@ export function SkillStorageSection(
   const pairError = half
     ? translate("settings.storage.credentials.pair")
     : undefined;
+  const accountError = accountInvalid
+    ? translate("settings.storage.accountId.invalid")
+    : undefined;
+  const bucketError = bucketInvalid
+    ? translate("settings.storage.bucket.invalid")
+    : undefined;
+  const accessError = pairError && values.accessKeyId === ""
+    ? pairError
+    : accessTooLong
+    ? translate("settings.storage.credentials.tooLong")
+    : undefined;
+  const secretError = pairError && values.secretAccessKey === ""
+    ? pairError
+    : secretTooLong
+    ? translate("settings.storage.credentials.tooLong")
+    : undefined;
+  const accountHint = translate("settings.storage.accountId.hint");
+  const bucketHint = translate("settings.storage.bucket.hint");
   return (
     <section
       aria-labelledby={`${ids.accountId}-heading`}
       data-testid="skill-storage"
     >
-      <UI.Stack gap="standard">
-        <UI.Panel>
-          <UI.PanelHead
-            headingProps={{ id: `${ids.accountId}-heading` }}
-            title={translate("settings.storage.heading")}
-          />
-          <UI.Text variant="muted">
+      <div className="flex flex-col gap-4">
+        <SkillPanel
+          title={
+            <span id={`${ids.accountId}-heading`}>
+              {translate("settings.storage.heading")}
+            </span>
+          }
+        >
+          <p className="text-sm text-foreground/70">
             {translate("settings.storage.description")}
-          </UI.Text>
+          </p>
           {view === "loading"
             ? (
               <LoadingArea>
-                <UI.Stack aria-busy="true" gap="compact">
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                </UI.Stack>
+                <div aria-busy="true" className="flex flex-col gap-2">
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                </div>
               </LoadingArea>
             )
             : null}
           {view === "forbidden"
             ? (
-              <UI.InlineNotice tone="information">
+              <ArtifactNotice tone="information">
                 {translate("settings.storage.forbidden")}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : null}
           {view === "error"
             ? (
-              <UI.InlineNotice
+              <ArtifactNotice
                 action={
-                  <UI.Button onClick={onReload} type="button">
+                  <Button onClick={onReload} type="button">
                     {translate("settings.storage.retry")}
-                  </UI.Button>
+                  </Button>
                 }
                 tone="error"
               >
                 {translate("settings.storage.loadError")}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : null}
           {view === "ready" && saved
             ? (
               <>
-                <UI.DescriptionList>
-                  <UI.DescriptionItem
+                <DetailList>
+                  <DetailItem
                     description={translate(
                       saved.backend === "r2"
                         ? "settings.storage.backend.r2"
@@ -264,7 +296,7 @@ export function SkillStorageSection(
                   />
                   {saved.accountId
                     ? (
-                      <UI.DescriptionItem
+                      <DetailItem
                         description={saved.accountId}
                         title={translate("settings.storage.account")}
                       />
@@ -272,13 +304,13 @@ export function SkillStorageSection(
                     : null}
                   {saved.bucket
                     ? (
-                      <UI.DescriptionItem
+                      <DetailItem
                         description={saved.bucket}
                         title={translate("settings.storage.bucket")}
                       />
                     )
                     : null}
-                  <UI.DescriptionItem
+                  <DetailItem
                     description={credentialsStored && saved.credentialRevision
                       ? translate("settings.storage.credentials.stored", {
                         revision: saved.credentialRevision,
@@ -287,112 +319,115 @@ export function SkillStorageSection(
                       : translate("settings.storage.credentials.none")}
                     title={translate("settings.storage.credentials")}
                   />
-                </UI.DescriptionList>
-                <UI.Text variant="muted">
+                </DetailList>
+                <p className="text-sm text-foreground/70">
                   {translate("settings.storage.backend.note")}
-                </UI.Text>
+                </p>
                 {!credentialsStored
                   ? (
-                    <UI.EmptyState
+                    <NothingHereState
                       description={translate(
                         "settings.storage.unconfigured.description",
                       )}
+                      size="panel"
                       title={translate("settings.storage.unconfigured.title")}
                     />
                   )
                   : null}
                 {locked
                   ? (
-                    <UI.Text variant="muted">
+                    <p className="text-sm text-foreground/70">
                       {translate("settings.storage.locked")}
-                    </UI.Text>
+                    </p>
                   )
                   : null}
               </>
             )
             : null}
-        </UI.Panel>
+        </SkillPanel>
         {view === "ready" && saved
           ? (
             <>
-              <UI.Panel>
-                <UI.PanelHead
-                  title={translate(
-                    credentialsStored
-                      ? "settings.storage.form.update"
-                      : "settings.storage.form.configure",
-                  )}
-                />
+              <SkillPanel
+                title={translate(
+                  credentialsStored
+                    ? "settings.storage.form.update"
+                    : "settings.storage.form.configure",
+                )}
+              >
                 <form
                   aria-busy={saving || undefined}
                   data-testid="skill-storage-form"
                   noValidate
                   onSubmit={submit}
                 >
-                  <UI.Stack gap="standard">
-                    <UI.Field
-                      error={accountInvalid
-                        ? translate("settings.storage.accountId.invalid")
-                        : undefined}
-                      hint={translate("settings.storage.accountId.hint")}
+                  <div className="flex flex-col gap-4">
+                    <FormField
+                      error={accountError}
+                      hint={accountHint}
                       htmlFor={ids.accountId}
                       label={translate("settings.storage.accountId.label")}
                       required
-                      state={accountInvalid ? "invalid" : "default"}
                     >
-                      <UI.TextInput
+                      <Input
+                        aria-describedby={fieldDescription(
+                          ids.accountId,
+                          accountError,
+                          accountHint,
+                        )}
+                        aria-invalid={accountInvalid || undefined}
                         autoComplete="off"
                         disabled={saving}
                         id={ids.accountId}
-                        invalid={accountInvalid}
                         name="accountId"
-                        onChange={(value) => onChange("accountId", value)}
+                        onChange={(event) =>
+                          onChange("accountId", event.target.value)}
                         readOnly={locked}
                         required
                         type="text"
                         value={values.accountId}
                       />
-                    </UI.Field>
-                    <UI.Field
-                      error={bucketInvalid
-                        ? translate("settings.storage.bucket.invalid")
-                        : undefined}
-                      hint={translate("settings.storage.bucket.hint")}
+                    </FormField>
+                    <FormField
+                      error={bucketError}
+                      hint={bucketHint}
                       htmlFor={ids.bucket}
                       label={translate("settings.storage.bucket.label")}
                       required
-                      state={bucketInvalid ? "invalid" : "default"}
                     >
-                      <UI.TextInput
+                      <Input
+                        aria-describedby={fieldDescription(
+                          ids.bucket,
+                          bucketError,
+                          bucketHint,
+                        )}
+                        aria-invalid={bucketInvalid || undefined}
                         autoComplete="off"
                         disabled={saving}
                         id={ids.bucket}
-                        invalid={bucketInvalid}
                         name="bucket"
-                        onChange={(value) => onChange("bucket", value)}
+                        onChange={(event) =>
+                          onChange("bucket", event.target.value)}
                         readOnly={locked}
                         required
                         type="text"
                         value={values.bucket}
                       />
-                    </UI.Field>
-                    <UI.Field
-                      error={pairError && values.accessKeyId === ""
-                        ? pairError
-                        : accessTooLong
-                        ? translate("settings.storage.credentials.tooLong")
-                        : undefined}
+                    </FormField>
+                    <FormField
+                      error={accessError}
                       hint={credentialsHint}
                       htmlFor={ids.accessKeyId}
                       label={translate("settings.storage.accessKeyId.label")}
                       required={!credentialsStored}
-                      state={(half && values.accessKeyId === "") ||
-                          accessTooLong
-                        ? "invalid"
-                        : "default"}
                     >
-                      <UI.PasswordInput
+                      <PasswordInput
                         autoComplete="new-password"
+                        describedBy={fieldDescription(
+                          ids.accessKeyId,
+                          accessError,
+                          credentialsHint,
+                        )}
                         disabled={saving}
                         id={ids.accessKeyId}
                         invalid={accessTooLong ||
@@ -403,25 +438,22 @@ export function SkillStorageSection(
                         revealLabels={reveal}
                         value={values.accessKeyId}
                       />
-                    </UI.Field>
-                    <UI.Field
-                      error={pairError && values.secretAccessKey === ""
-                        ? pairError
-                        : secretTooLong
-                        ? translate("settings.storage.credentials.tooLong")
-                        : undefined}
+                    </FormField>
+                    <FormField
+                      error={secretError}
                       htmlFor={ids.secretAccessKey}
                       label={translate(
                         "settings.storage.secretAccessKey.label",
                       )}
                       required={!credentialsStored}
-                      state={(half && values.secretAccessKey === "") ||
-                          secretTooLong
-                        ? "invalid"
-                        : "default"}
                     >
-                      <UI.PasswordInput
+                      <PasswordInput
                         autoComplete="new-password"
+                        describedBy={fieldDescription(
+                          ids.secretAccessKey,
+                          secretError,
+                          undefined,
+                        )}
                         disabled={saving}
                         id={ids.secretAccessKey}
                         invalid={secretTooLong ||
@@ -432,82 +464,97 @@ export function SkillStorageSection(
                         revealLabels={reveal}
                         value={values.secretAccessKey}
                       />
-                    </UI.Field>
+                    </FormField>
                     {outcome
                       ? (
-                        <UI.InlineNotice tone={outcome.tone}>
+                        <ArtifactNotice tone={outcome.tone}>
                           {translate(outcome.body)}
                           {outcome.tone === "error"
                             ? ` ${translate("settings.storage.cleared")}`
                             : ""}
-                        </UI.InlineNotice>
+                        </ArtifactNotice>
                       )
                       : null}
-                    <UI.Inline>
-                      <UI.Button
-                        disabled={!ready}
-                        loading={saving}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        aria-busy={saving || undefined}
+                        disabled={!ready || saving}
                         type="submit"
                       >
+                        {saving
+                          ? (
+                            <Loader2Icon
+                              aria-hidden="true"
+                              className="animate-spin"
+                            />
+                          )
+                          : null}
                         {translate(
                           saving
                             ? "settings.storage.saving"
                             : "settings.storage.submit",
                         )}
-                      </UI.Button>
-                    </UI.Inline>
-                  </UI.Stack>
+                      </Button>
+                    </div>
+                  </div>
                 </form>
-              </UI.Panel>
+              </SkillPanel>
               {credentialsStored
                 ? (
-                  <UI.Panel>
-                    <UI.PanelHead
-                      title={translate("settings.storage.verify.heading")}
-                    />
-                    <UI.Text variant="muted">
+                  <SkillPanel
+                    title={translate("settings.storage.verify.heading")}
+                  >
+                    <p className="text-sm text-foreground/70">
                       {translate("settings.storage.verify.description")}
-                    </UI.Text>
-                    <UI.Inline>
-                      <UI.Button
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        aria-busy={verifying || undefined}
                         disabled={verifying || saving}
-                        loading={verifying}
                         onClick={onVerify}
                         type="button"
-                        variant="secondary"
+                        variant="outline"
                       >
+                        {verifying
+                          ? (
+                            <Loader2Icon
+                              aria-hidden="true"
+                              className="animate-spin"
+                            />
+                          )
+                          : null}
                         {translate(
                           verifying
                             ? "settings.storage.verify.running"
                             : "settings.storage.verify.action",
                         )}
-                      </UI.Button>
-                    </UI.Inline>
+                      </Button>
+                    </div>
                     {verification.state === "done"
                       ? (
-                        <UI.InlineNotice
+                        <ArtifactNotice
                           tone={verification.outcome === "verified"
                             ? "success"
                             : "error"}
                         >
                           {translate(OUTCOME_COPY[verification.outcome])}
-                        </UI.InlineNotice>
+                        </ArtifactNotice>
                       )
                       : null}
                     {verification.state === "failed"
                       ? (
-                        <UI.InlineNotice tone="error">
+                        <ArtifactNotice tone="error">
                           {translate("settings.storage.verify.failed")}
-                        </UI.InlineNotice>
+                        </ArtifactNotice>
                       )
                       : null}
-                  </UI.Panel>
+                  </SkillPanel>
                 )
                 : null}
             </>
           )
           : null}
-      </UI.Stack>
+      </div>
     </section>
   );
 }

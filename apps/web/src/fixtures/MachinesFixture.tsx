@@ -1,4 +1,8 @@
-import * as UI from "@bakery/ui";
+import {
+  WorkerCatalog,
+  WorkerEnrollmentInstructions,
+  WorkerReadOnlyDetail,
+} from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
 export type MachinesFixtureState =
@@ -29,11 +33,11 @@ export function MachinesFixture() {
     | MachinesFixtureState
     | undefined;
   if (state === "detail") {
-    return <UI.WorkerReadOnlyDetail state="ready" t={translate} embedded />;
+    return <WorkerReadOnlyDetail state="ready" t={translate} embedded />;
   }
   if (state === "accepted" || state === "complete") {
     return (
-      <UI.WorkerEnrollmentInstructions
+      <WorkerEnrollmentInstructions
         state={enrollmentState[state]}
         t={translate}
         embedded
@@ -43,5 +47,5 @@ export function MachinesFixture() {
   const listState = state === "default" || state === undefined
     ? "ready"
     : state;
-  return <UI.WorkerCatalog state={listState} t={translate} embedded />;
+  return <WorkerCatalog state={listState} t={translate} embedded />;
 }

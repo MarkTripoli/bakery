@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { Panel, PanelHead } from "@bakery/ui";
 
 export function MachinePanel(
   { action, children, testId, title }: {
@@ -10,9 +10,9 @@ export function MachinePanel(
   },
 ) {
   return (
-    <UI.Panel {...(testId === undefined ? {} : { "data-testid": testId })}>
-      <UI.PanelHead title={title} {...(action ? { action } : {})} />
+    <Panel {...(testId === undefined ? {} : { "data-testid": testId })}>
+      <PanelHead title={title} {...(action ? { action } : {})} />
       {children}
-    </UI.Panel>
+    </Panel>
   );
 }

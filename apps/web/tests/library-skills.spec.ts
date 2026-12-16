@@ -192,7 +192,7 @@ for (
         ),
       ).toBe(true);
       await expectScene(
-        page.locator('[data-ui-component="emptyState"]'),
+        page.locator('[data-slot="empty"]'),
         "empty-search",
       );
       await page.mouse.move(700, 700);
@@ -798,6 +798,9 @@ for (
       await page.goto("/library?tab=skills");
       await page.getByRole("tab", { name: "Skills" }).focus();
       await page.keyboard.press("ArrowRight");
+      await expect(page.getByRole("tab", { name: "Memory" }))
+        .toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("tab", { name: "Memory" })).toBeFocused();
       await page.keyboard.press("ArrowRight");
       await expect(page.getByRole("tab", { name: "Evaluations" }))
         .toHaveAttribute("aria-selected", "true");

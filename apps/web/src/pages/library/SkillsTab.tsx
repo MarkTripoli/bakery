@@ -1,7 +1,17 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { Combobox, Scene, SearchField, SegmentedControl } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type { SkillResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -95,7 +105,7 @@ export function SkillsTab(
   const filterLabel = translate("library.skills.filter.label");
   const filterControl = phone
     ? (
-      <UI.Combobox
+      <Combobox
         appearance="filter"
         label={filterLabel}
         name="skills-filter"
@@ -110,7 +120,7 @@ export function SkillsTab(
       />
     )
     : (
-      <UI.SegmentedControl
+      <SegmentedControl
         aria-label={filterLabel}
         name="skills-filter"
         onChange={(value) => go({ filter: skillFilter(value) })}
@@ -123,7 +133,7 @@ export function SkillsTab(
       />
     );
   const searchField = (
-    <UI.SearchField
+    <SearchField
       clearLabel={translate("core.actions.clearSearch")}
       aria-label={translate("library.skills.search")}
       maxLength={SKILL_SEARCH_MAX}
@@ -137,16 +147,16 @@ export function SkillsTab(
   // width, the search about 280px at the end. Stacked on a phone.
   const toolbar = phone
     ? (
-      <UI.Stack gap="standard">
+      <div className="flex flex-col gap-4">
         {filterControl}
         {searchField}
-      </UI.Stack>
+      </div>
     )
     : (
-      <UI.Inline gap="standard" variant="between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         {filterControl}
         {searchField}
-      </UI.Inline>
+      </div>
     );
 
   if (skills.isError && refuses(skills.error)) {
@@ -177,54 +187,74 @@ export function SkillsTab(
   } else if (skills.isPending) {
     body = (
       <LoadingArea page>
-        <UI.Stack gap="standard" aria-busy="true">
-          <UI.Text variant="muted" role="status">
+        <div className="flex flex-col gap-4" aria-busy="true">
+          <p className="text-sm text-foreground/70" role="status">
             {translate("library.skills.loading")}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+          </p>
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+        </div>
       </LoadingArea>
     );
   } else if (rows.length === 0) {
     const empty = emptyWords(filter, q);
     const readOnly = q === undefined && filter === "organization" &&
       access.data !== undefined && !mayStart;
+    const description = readOnly
+      ? translate("library.skills.empty.organization.readOnly")
+      : empty.description === null
+      ? undefined
+      : words(empty.description);
     body = (
-      <UI.EmptyState
-        scene={q === undefined ? undefined : "empty-search"}
-        title={words(empty.title)}
-        description={readOnly
-          ? translate("library.skills.empty.organization.readOnly")
-          : empty.description === null
-          ? undefined
-          : words(empty.description)}
-        action={q !== undefined
+      <Empty
+        className="gap-4 p-8 font-sans text-foreground md:p-8"
+        data-state="empty"
+        data-variant={q === undefined ? "firstUse" : "filtered"}
+      >
+        <EmptyHeader>
+          {q === undefined ? null : (
+            <EmptyMedia>
+              <Scene scene="empty-search" />
+            </EmptyMedia>
+          )}
+          <h2 className="text-lg font-medium tracking-tight text-foreground">
+            {words(empty.title)}
+          </h2>
+          {description === undefined
+            ? null
+            : <EmptyDescription>{description}</EmptyDescription>}
+        </EmptyHeader>
+        {q !== undefined
           ? (
-            <UI.Button
-              variant="secondary"
-              onClick={() => {
-                setText("");
-                go({ q: undefined });
-              }}
-            >
-              {translate("library.skills.clearSearch")}
-            </UI.Button>
+            <EmptyContent>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setText("");
+                  go({ q: undefined });
+                }}
+              >
+                {translate("library.skills.clearSearch")}
+              </Button>
+            </EmptyContent>
           )
           : mayStart
           ? (
-            <UI.Button
-              variant="primary"
-              disabled={offline}
-              onClick={onNewSkill}
-            >
-              {translate("library.skills.new")}
-            </UI.Button>
+            <EmptyContent>
+              <Button
+                type="button"
+                variant="default"
+                disabled={offline}
+                onClick={onNewSkill}
+              >
+                {translate("library.skills.new")}
+              </Button>
+            </EmptyContent>
           )
-          : undefined}
-        variant={q === undefined ? "firstUse" : "filtered"}
-      />
+          : null}
+      </Empty>
     );
   } else {
     body = (
@@ -256,21 +286,25 @@ export function SkillsTab(
   }
 
   return (
-    <UI.Stack gap="spacious" data-testid="library-skills">
+    <div className="flex flex-col gap-6" data-testid="library-skills">
       {toolbar}
       {body}
       {skills.hasNextPage && !skills.isError
         ? (
-          <UI.Button
-            loading={skills.isFetchingNextPage}
+          <Button
+            aria-busy={skills.isFetchingNextPage || undefined}
+            disabled={skills.isFetchingNextPage}
             onClick={() => void skills.fetchNextPage()}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
+            {skills.isFetchingNextPage
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate("library.skills.loadMore")}
-          </UI.Button>
+          </Button>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

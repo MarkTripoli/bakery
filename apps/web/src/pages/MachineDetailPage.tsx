@@ -5,14 +5,28 @@ import {
   onlyModelChecks,
 } from "./machine-agent-status.ts";
 import { type AgentsRead, MachineAgents } from "./MachineAgents.tsx";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import {
+  Breadcrumbs,
+  DescriptionItem,
+  DescriptionList,
+  ErrorState,
+  PageHeader,
+  SegmentedControl,
+  SettingsContent,
+  StatTile,
+} from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { HelpTip } from "../components/help-tip.tsx";
+import { ArtifactAlertDialog, ArtifactNotice } from "./ArtifactPublish.tsx";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -114,6 +128,31 @@ const BANNER_BODY: ReadonlySet<string> = new Set([
 ]);
 
 const CHECK_IN_REFRESH_MS = 30_000;
+
+const TONE_CLASS = {
+  neutral: "text-foreground/70",
+  success: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200",
+  warning: "bg-amber-500/10 text-amber-900 dark:text-amber-200",
+  danger: "",
+} as const;
+
+function ToneBadge(
+  { tone, children }: Readonly<{
+    tone: keyof typeof TONE_CLASS;
+    children: ReactNode;
+  }>,
+) {
+  return (
+    <Badge
+      data-ui-component="badge"
+      data-variant={tone}
+      variant={tone === "danger" ? "destructive" : "secondary"}
+      className={TONE_CLASS[tone]}
+    >
+      {children}
+    </Badge>
+  );
+}
 
 function dateLabel(
   value: string | null | undefined,
@@ -565,16 +604,16 @@ export function MachineDetailPage(
     : null;
   const modeControl = isAdmin && workerData && currentMode !== null
     ? (
-      <UI.Stack gap="compact" data-testid="machine-mode">
-        <UI.Inline gap="compact">
-          <UI.Text variant="strong">
+      <div className="flex flex-col gap-2" data-testid="machine-mode">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium">
             {message(translate, "machines.mode.label")}
-          </UI.Text>
-          <UI.HelpTip label={message(translate, "machines.mode.helpLabel")}>
+          </p>
+          <HelpTip label={message(translate, "machines.mode.helpLabel")}>
             {message(translate, "machines.mode.help")}
-          </UI.HelpTip>
-        </UI.Inline>
-        <UI.SegmentedControl
+          </HelpTip>
+        </div>
+        <SegmentedControl
           aria-label={message(translate, "machines.mode.label")}
           name="machine-mode"
           variant="inline"
@@ -587,25 +626,25 @@ export function MachineDetailPage(
             disabled: offline,
           }))}
         />
-      </UI.Stack>
+      </div>
     )
     : null;
   const modeNoticeLine = isAdmin && modeNote &&
       !(modeNote.kind === "saved" && bannerSaysMode)
     ? (
-      <UI.InlineNotice
-        tone={modeNote.kind === "saved"
-          ? "success"
-          : modeNote.kind === "conflict"
-          ? "warning"
-          : "error"}
-        role="status"
-        data-testid="machine-mode-note"
-      >
-        {modeNote.kind === "saved"
-          ? message(translate, `machines.mode.saved.${modeNote.mode}`)
-          : message(translate, `machines.mode.${modeNote.kind}`)}
-      </UI.InlineNotice>
+      <div data-testid="machine-mode-note">
+        <ArtifactNotice
+          tone={modeNote.kind === "saved"
+            ? "success"
+            : modeNote.kind === "conflict"
+            ? "warning"
+            : "error"}
+        >
+          {modeNote.kind === "saved"
+            ? message(translate, `machines.mode.saved.${modeNote.mode}`)
+            : message(translate, `machines.mode.${modeNote.kind}`)}
+        </ArtifactNotice>
+      </div>
     )
     : null;
   const connectivityBanner = Boolean(asyncKindForConnectivity(connectivity)) &&
@@ -614,13 +653,13 @@ export function MachineDetailPage(
   const now = useNow(CHECK_IN_REFRESH_MS);
   const setUpAgain = isRetired && fix === "setUpAgain"
     ? (
-      <UI.Button
-        variant="secondary"
+      <Button
+        variant="outline"
         disabled={offline}
         onClick={() => runFix("setUpAgain")}
       >
         {message(translate, "machines.banner.fix.setUpAgain")}
-      </UI.Button>
+      </Button>
     )
     : null;
   const headerControl = modeControl ?? setUpAgain;
@@ -642,9 +681,12 @@ export function MachineDetailPage(
     );
   const readouts = workerData && !missing
     ? (
-      <UI.Inline gap="spacious" data-ui-region="machine-readouts">
+      <div
+        className="flex flex-wrap items-center gap-6"
+        data-ui-region="machine-readouts"
+      >
         {isRetired ? null : (
-          <UI.StatTile
+          <StatTile
             label={message(translate, "machines.readout.running")}
             value={message(translate, "machines.readout.runningValue", {
               running: workerData.activeAttemptCount,
@@ -652,7 +694,7 @@ export function MachineDetailPage(
             })}
           />
         )}
-        <UI.StatTile
+        <StatTile
           label={message(translate, "machines.readout.checkIn")}
           value={workerData.lastHeartbeatAt
             ? timeAgo(workerData.lastHeartbeatAt, now, locale)
@@ -660,20 +702,26 @@ export function MachineDetailPage(
         />
         {!isAdmin && currentMode !== null
           ? (
-            <UI.StatTile
+            <StatTile
               label={message(translate, "machines.readout.mode")}
               value={message(translate, `machines.mode.${currentMode}`)}
             />
           )
           : null}
-      </UI.Inline>
+      </div>
     )
     : null;
+  const problemTone = reason?.kind === "checkFailed" ||
+      reason?.kind === "needsAttention"
+    ? "error"
+    : reason?.kind === "offline" || reason?.kind === "stale"
+    ? "warning"
+    : "information";
   return (
     <>
       <ShellActiveNavigation id="machines" />
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
+        <Breadcrumbs
           aria-label={message(translate, "shell.navigation.breadcrumb")}
           items={[
             {
@@ -684,9 +732,9 @@ export function MachineDetailPage(
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="machine-detail-page" variant="wide">
+      <SettingsContent data-testid="machine-detail-page" variant="wide">
         {missing ? null : (
-          <UI.PageHeader
+          <PageHeader
             flush
             heroActions
             ruled={false}
@@ -714,7 +762,7 @@ export function MachineDetailPage(
               : undefined}
             summary={workerData
               ? (
-                <UI.Badge
+                <ToneBadge
                   tone={updating || signingInBadge
                     ? "neutral"
                     : machineBadgeTone(headerBadge)}
@@ -727,7 +775,7 @@ export function MachineDetailPage(
                       ? "machines.badge.signingIn"
                       : `machines.badge.${headerBadge}`,
                   )}
-                </UI.Badge>
+                </ToneBadge>
               )
               : null}
             actions={phone ? undefined : headerControl}
@@ -737,15 +785,15 @@ export function MachineDetailPage(
         {phone ? headerControl : null}
         {isRetired && !canSetUpAgain
           ? (
-            <UI.Text variant="muted">
+            <p className="text-sm text-foreground/70">
               {message(translate, "machines.retired.noInstaller")}
-            </UI.Text>
+            </p>
           )
           : null}
         {modeNoticeLine}
         {connectivityBanner
           ? (
-            <UI.AlertBanner
+            <ArtifactNotice
               tone={connectivity === "offline" ? "warning" : "information"}
             >
               {offline && worker.data
@@ -755,7 +803,7 @@ export function MachineDetailPage(
                   ),
                 })
                 : message(translate, `machines.${connectivity}.description`)}
-            </UI.AlertBanner>
+            </ArtifactNotice>
           )
           : null}
         {worker.isPending
@@ -769,18 +817,18 @@ export function MachineDetailPage(
           ? <NoAccess page={message(translate, "machines.title")} />
           : missing
           ? (
-            <UI.ErrorState
+            <ErrorState
               headingLevel={1}
               title={message(translate, "machines.missing.title")}
               description={message(translate, "machines.missing.description")}
               action={
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  variant="outline"
                   onClick={() =>
                     void navigate(leaveDeadEnd({ to: "/machines" }))}
                 >
                   {message(translate, "machines.missing.back")}
-                </UI.Button>
+                </Button>
               }
             />
           )
@@ -801,12 +849,12 @@ export function MachineDetailPage(
                   : "machines.error.description",
               )}
               action={
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  variant="outline"
                   onClick={() => void worker.refetch()}
                 >
                   {message(translate, "machines.retry")}
-                </UI.Button>
+                </Button>
               }
             />
           )
@@ -815,72 +863,81 @@ export function MachineDetailPage(
             <>
               {reason && !isRetired && !signInBanner && !emptyAgentsSaysIt
                 ? (
-                  <UI.AlertBanner
-                    tone={reason.kind === "checkFailed" ||
-                        reason.kind === "needsAttention"
-                      ? "error"
-                      : reason.kind === "offline" || reason.kind === "stale"
-                      ? "warning"
-                      : "information"}
+                  <div
                     data-testid="machine-problem-banner"
-                    action={fix
-                      ? (
-                        <UI.Button
-                          variant="secondary"
-                          loading={modeBusy}
-                          disabled={offline && fix !== "seeChecks"}
-                          onClick={() => runFix(fix)}
-                        >
-                          {message(translate, `machines.banner.fix.${fix}`)}
-                        </UI.Button>
-                      )
-                      : undefined}
+                    data-variant={problemTone}
                   >
-                    <UI.Stack gap="compact">
-                      <UI.Text variant="strong">
-                        {bannerTitle(reason, workerData, translate)}
-                      </UI.Text>
-                      {BANNER_BODY.has(reason.kind)
+                    <ArtifactNotice
+                      tone={problemTone}
+                      action={fix
                         ? (
-                          <UI.Text>
-                            {message(
-                              translate,
-                              bannerBodyKey(
-                                reason,
-                                workerData.unsettledAttemptCount,
-                              ),
-                              {
-                                count: workerData.unsettledAttemptCount ?? 0,
-                                time: formatDate(
-                                  workerData.lastHeartbeatAt ?? "",
-                                ),
-                              },
-                            )}
-                          </UI.Text>
-                        )
-                        : null}
-                      {reason.kind === "checkFailed" && blockers.data
-                        ? (
-                          <UI.Text>
-                            {blockers.data.allBlocked
-                              ? message(
-                                translate,
-                                "machines.banner.wholeMachine",
+                          <Button
+                            variant="outline"
+                            aria-busy={modeBusy || undefined}
+                            disabled={modeBusy ||
+                              offline && fix !== "seeChecks"}
+                            onClick={() => runFix(fix)}
+                          >
+                            {modeBusy
+                              ? (
+                                <LoaderCircleIcon
+                                  aria-hidden="true"
+                                  className="animate-spin"
+                                />
                               )
-                              : message(
+                              : null}
+                            {message(translate, `machines.banner.fix.${fix}`)}
+                          </Button>
+                        )
+                        : undefined}
+                    >
+                      <div className="flex flex-col gap-2">
+                        <p className="text-sm font-medium">
+                          {bannerTitle(reason, workerData, translate)}
+                        </p>
+                        {BANNER_BODY.has(reason.kind)
+                          ? (
+                            <p className="text-sm">
+                              {message(
                                 translate,
-                                "machines.banner.capabilityOnly",
+                                bannerBodyKey(
+                                  reason,
+                                  workerData.unsettledAttemptCount,
+                                ),
                                 {
-                                  what: blockers.data.blockedCapabilities.join(
-                                    ", ",
+                                  count: workerData.unsettledAttemptCount ?? 0,
+                                  time: formatDate(
+                                    workerData.lastHeartbeatAt ?? "",
                                   ),
                                 },
                               )}
-                          </UI.Text>
-                        )
-                        : null}
-                    </UI.Stack>
-                  </UI.AlertBanner>
+                            </p>
+                          )
+                          : null}
+                        {reason.kind === "checkFailed" && blockers.data
+                          ? (
+                            <p className="text-sm">
+                              {blockers.data.allBlocked
+                                ? message(
+                                  translate,
+                                  "machines.banner.wholeMachine",
+                                )
+                                : message(
+                                  translate,
+                                  "machines.banner.capabilityOnly",
+                                  {
+                                    what: blockers.data.blockedCapabilities
+                                      .join(
+                                        ", ",
+                                      ),
+                                  },
+                                )}
+                            </p>
+                          )
+                          : null}
+                      </div>
+                    </ArtifactNotice>
+                  </div>
                 )
                 : null}
               {!connectivityBanner && ((!reason && bannerAgent) || signInBanner)
@@ -906,9 +963,9 @@ export function MachineDetailPage(
                 : null}
               {repairFailed
                 ? (
-                  <UI.AlertBanner tone="error">
+                  <ArtifactNotice tone="error">
                     {message(translate, "machines.repair.failed")}
-                  </UI.AlertBanner>
+                  </ArtifactNotice>
                 )
                 : null}
               {repairToken
@@ -967,7 +1024,7 @@ export function MachineDetailPage(
                     label: message(translate, "machines.tabs.overview"),
                     content: tab === "overview"
                       ? (
-                        <UI.Stack gap="spacious">
+                        <div className="flex flex-col gap-6">
                           {!isRetired
                             ? (
                               <MachineAgents
@@ -998,8 +1055,8 @@ export function MachineDetailPage(
                             title={message(translate, "machines.about.title")}
                             testId="machine-about"
                           >
-                            <UI.DescriptionList>
-                              <UI.DescriptionItem
+                            <DescriptionList>
+                              <DescriptionItem
                                 title={message(
                                   translate,
                                   "machines.about.system",
@@ -1009,7 +1066,7 @@ export function MachineDetailPage(
                                   `machines.os.${workerData.os}`,
                                 )}
                               />
-                              <UI.DescriptionItem
+                              <DescriptionItem
                                 title={message(
                                   translate,
                                   "machines.about.processor",
@@ -1019,14 +1076,14 @@ export function MachineDetailPage(
                                   workerData.architecture,
                                 )}
                               />
-                              <UI.DescriptionItem
+                              <DescriptionItem
                                 title={message(
                                   translate,
                                   "machines.about.slots",
                                 )}
                                 description={String(workerData.slots)}
                               />
-                              <UI.DescriptionItem
+                              <DescriptionItem
                                 title={message(
                                   translate,
                                   "machines.about.worker",
@@ -1036,7 +1093,7 @@ export function MachineDetailPage(
                                   translate,
                                 )}
                               />
-                            </UI.DescriptionList>
+                            </DescriptionList>
                           </MachinePanel>
                           {isAdmin && workerData.status !== "revoked"
                             ? (
@@ -1047,16 +1104,16 @@ export function MachineDetailPage(
                                 )}
                                 testId="machine-retire"
                               >
-                                <UI.Text variant="muted">
+                                <p className="text-sm text-foreground/70">
                                   {message(
                                     translate,
                                     canSetUpAgain
                                       ? "machines.retire.description"
                                       : "machines.retire.descriptionNoAgain",
                                   )}
-                                </UI.Text>
-                                <UI.Inline gap="compact">
-                                  <UI.Button
+                                </p>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <Button
                                     variant="destructive"
                                     disabled={offline}
                                     onClick={() => {
@@ -1068,9 +1125,9 @@ export function MachineDetailPage(
                                       translate,
                                       "machines.retire.button",
                                     )}
-                                  </UI.Button>
-                                </UI.Inline>
-                                <UI.AlertDialog
+                                  </Button>
+                                </div>
+                                <ArtifactAlertDialog
                                   open={retireOpen}
                                   onOpenChange={setRetireOpen}
                                   title={message(
@@ -1081,35 +1138,43 @@ export function MachineDetailPage(
                                     },
                                   )}
                                   cancelAction={
-                                    <UI.Inline gap="compact">
-                                      <UI.Button
-                                        variant="secondary"
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <Button
+                                        variant="outline"
                                         onClick={() => setRetireOpen(false)}
                                       >
                                         {message(
                                           translate,
                                           "machines.retire.cancel",
                                         )}
-                                      </UI.Button>
+                                      </Button>
                                       {requestedMode(workerData) === "draining"
                                         ? null
                                         : (
-                                          <UI.Button
-                                            variant="secondary"
-                                            loading={modeBusy}
-                                            disabled={offline}
+                                          <Button
+                                            variant="outline"
+                                            aria-busy={modeBusy || undefined}
+                                            disabled={modeBusy || offline}
                                             onClick={() => void finishInstead()}
                                           >
+                                            {modeBusy
+                                              ? (
+                                                <LoaderCircleIcon
+                                                  aria-hidden="true"
+                                                  className="animate-spin"
+                                                />
+                                              )
+                                              : null}
                                             {message(
                                               translate,
                                               "machines.retire.finishInstead",
                                             )}
-                                          </UI.Button>
+                                          </Button>
                                         )}
-                                    </UI.Inline>
+                                    </div>
                                   }
                                   confirmAction={
-                                    <UI.Button
+                                    <Button
                                       variant="destructive"
                                       disabled={offline}
                                       onClick={() => void retire()}
@@ -1118,29 +1183,26 @@ export function MachineDetailPage(
                                         translate,
                                         "machines.retire.confirm",
                                       )}
-                                    </UI.Button>
+                                    </Button>
                                   }
                                 >
-                                  <UI.Stack gap="compact">
+                                  <div className="flex flex-col gap-2">
                                     {offline
                                       ? (
-                                        <UI.AlertBanner
-                                          tone="warning"
-                                          role="status"
-                                        >
+                                        <ArtifactNotice tone="warning">
                                           {message(
                                             translate,
                                             "machines.offline.now",
                                           )}
-                                        </UI.AlertBanner>
+                                        </ArtifactNotice>
                                       )
                                       : null}
-                                    <UI.Text>
+                                    <p className="text-sm">
                                       {message(
                                         translate,
                                         "machines.retire.dialogBody",
                                       )}
-                                    </UI.Text>
+                                    </p>
                                     <RetireWarning
                                       unfinished={workerData
                                         .unsettledAttemptCount}
@@ -1148,30 +1210,30 @@ export function MachineDetailPage(
                                         "draining"}
                                       translate={translate}
                                     />
-                                    <UI.Text>
+                                    <p className="text-sm">
                                       {message(
                                         translate,
                                         canSetUpAgain
                                           ? "machines.retire.dialogAgain"
                                           : "machines.retire.dialogNoAgain",
                                       )}
-                                    </UI.Text>
+                                    </p>
                                     {retireFailed
                                       ? (
-                                        <UI.AlertBanner tone="error">
+                                        <ArtifactNotice tone="error">
                                           {message(
                                             translate,
                                             "machines.retire.failed",
                                           )}
-                                        </UI.AlertBanner>
+                                        </ArtifactNotice>
                                       )
                                       : null}
-                                  </UI.Stack>
-                                </UI.AlertDialog>
+                                  </div>
+                                </ArtifactAlertDialog>
                               </MachinePanel>
                             )
                             : null}
-                        </UI.Stack>
+                        </div>
                       )
                       : null,
                   },
@@ -1181,7 +1243,7 @@ export function MachineDetailPage(
                     note: workNote,
                     badge: workNote === undefined
                       ? undefined
-                      : <UI.Badge tone="warning">{workNote}</UI.Badge>,
+                      : <ToneBadge tone="warning">{workNote}</ToneBadge>,
                     content: tab === "work"
                       ? (
                         <MachineWork
@@ -1197,11 +1259,11 @@ export function MachineDetailPage(
                     label: message(translate, "machines.tabs.checks"),
                     note: checksNote,
                     badge: checksNote === undefined ? undefined : (
-                      <UI.Badge
+                      <ToneBadge
                         tone={blocking.failed > 0 ? "danger" : "warning"}
                       >
                         {checksNote}
-                      </UI.Badge>
+                      </ToneBadge>
                     ),
                     content: tab === "checks"
                       ? (
@@ -1303,7 +1365,7 @@ export function MachineDetailPage(
           )
           : null}
         {signIn.dialog}
-      </UI.SettingsContent>
+      </SettingsContent>
     </>
   );
 }

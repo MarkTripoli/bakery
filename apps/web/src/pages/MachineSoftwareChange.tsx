@@ -1,4 +1,12 @@
-import * as UI from "@bakery/ui";
+import {
+  CircleCheckIcon,
+  InfoIcon,
+  Loader2Icon,
+  TriangleAlertIcon,
+} from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ArtifactAlertDialog } from "./ArtifactPublish.tsx";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { agentOfKey } from "./machine-agents.ts";
@@ -23,6 +31,13 @@ type CardView = Readonly<{
   title: string;
   body: string | null;
 }>;
+
+const TONE_ICON = {
+  information: InfoIcon,
+  success: CircleCheckIcon,
+  warning: TriangleAlertIcon,
+  error: TriangleAlertIcon,
+} as const;
 
 function cardView(
   translate: Translator,
@@ -113,34 +128,45 @@ export function SoftwareOperationCard(
   const retry = card.kind === "failed" || card.kind === "expired";
   const action = !isAdmin ? undefined : isCancelable(card)
     ? (
-      <UI.Button
-        variant="secondary"
-        loading={change.busy}
+      <Button
+        variant="outline"
+        disabled={change.busy}
+        aria-busy={change.busy || undefined}
         onClick={() => void change.cancelOperation()}
       >
+        {change.busy
+          ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+          : null}
         {message(translate, "machines.software.op.cancel")}
-      </UI.Button>
+      </Button>
     )
     : retry
     ? (
-      <UI.Button variant="secondary" onClick={change.tryAgain}>
+      <Button variant="outline" onClick={change.tryAgain}>
         {message(translate, "machines.software.op.tryAgain")}
-      </UI.Button>
+      </Button>
     )
     : undefined;
+  const Icon = TONE_ICON[view.tone];
   return (
-    <UI.AlertBanner
-      tone={view.tone}
+    <Alert
+      variant={view.tone === "error" ? "destructive" : "default"}
+      data-variant={view.tone}
       role="status"
-      action={action}
       data-testid="machine-software-operation"
       data-phase={card.kind}
     >
-      <UI.Stack gap="compact">
-        <UI.Text variant="strong">{view.title}</UI.Text>
-        {view.body === null ? null : <UI.Text>{view.body}</UI.Text>}
-      </UI.Stack>
-    </UI.AlertBanner>
+      <Icon aria-hidden="true" />
+      <AlertDescription className="flex flex-col gap-2 text-foreground">
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium">{view.title}</p>
+          {view.body === null ? null : <p className="text-sm">{view.body}</p>}
+        </div>
+        {action === undefined
+          ? null
+          : <div className="flex flex-wrap gap-2">{action}</div>}
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -155,69 +181,73 @@ export function SoftwareConfirm(
   const pending = change.pending;
   const name = pending === null ? "" : softwareName(translate, pending.name);
   return (
-    <UI.AlertDialog
+    <ArtifactAlertDialog
+      busy={change.busy}
       open={pending !== null}
       onOpenChange={(open) => {
         if (!open) change.dismiss();
       }}
-      variant="security"
       title={message(translate, "machines.software.confirm.title", {
         name,
         version: pending?.version ?? "",
       })}
       cancelAction={
-        <UI.Button variant="secondary" onClick={change.dismiss}>
+        <Button variant="outline" onClick={change.dismiss}>
           {message(translate, "machines.software.confirm.cancel")}
-        </UI.Button>
+        </Button>
       }
       confirmAction={
-        <UI.Button
-          loading={change.busy}
+        <Button
+          disabled={change.busy}
+          aria-busy={change.busy || undefined}
           onClick={() => void change.confirm()}
         >
+          {change.busy
+            ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+            : null}
           {message(translate, "machines.software.confirm.update")}
-        </UI.Button>
+        </Button>
       }
     >
-      <UI.Stack gap="compact">
+      <div className="flex flex-col gap-2">
         {pending?.replaces !== undefined
           ? (
-            <UI.Text>
+            <p className="text-sm">
               {message(translate, "machines.software.confirm.replaces")}
-            </UI.Text>
+            </p>
           )
           : null}
-        <UI.Text>
+        <p className="text-sm">
           {message(translate, "machines.software.confirm.body", { machine })}
-        </UI.Text>
+        </p>
         {pending?.agent
           ? (
-            <UI.Text variant="muted">
+            <p className="text-sm text-foreground/70">
               {message(translate, "machines.software.confirm.patience", {
                 name,
               })}
-            </UI.Text>
+            </p>
           )
           : null}
         {pending?.external
           ? (
-            <UI.Text>
+            <p className="text-sm">
               {message(translate, "machines.software.confirm.external", {
                 name,
               })}
-            </UI.Text>
+            </p>
           )
           : null}
         {offline
           ? (
-            <UI.Text>
+            <p className="text-sm">
               {message(translate, "machines.software.confirm.offline", {
                 machine,
               })}
-            </UI.Text>
+            </p>
           )
           : null}
-      </UI.Stack>
-    </UI.AlertDialog>
+      </div>
+    </ArtifactAlertDialog>
   );
 }

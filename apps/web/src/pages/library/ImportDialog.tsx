@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { EditorView } from "@codemirror/view";
-import * as UI from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { CodeEditor, Field, InlineNotice } from "@bakery/ui";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
   ValidationReportResponse,
   WorkflowDefinitionResponse,
@@ -334,13 +345,13 @@ export function ImportDialog(
     label: string,
     line: (problem: ImportProblem) => string,
   ) => (
-    <UI.Stack gap="compact" role="list" aria-label={label}>
+    <div className="flex flex-col gap-2" role="list" aria-label={label}>
       {problems.map((problem, index) => (
         <div key={index} role="listitem">
-          <UI.Text variant="caption">{line(problem)}</UI.Text>
+          <p className="text-xs">{line(problem)}</p>
         </div>
       ))}
-    </UI.Stack>
+    </div>
   );
   const readyLine = (steps: number | null, warned: boolean) => {
     const key = warned ? "library.import.checkFirst" : "library.import.valid";
@@ -379,205 +390,232 @@ export function ImportDialog(
   };
   const { failure, made } = draft;
 
+  const nameHint = made !== null
+    ? translate("library.import.locked" as never)
+    : undefined;
+  const nameError = tried && emptyName
+    ? translate("library.import.nameEmpty" as never)
+    : failure === "nameTaken" || failure === "nameRejected"
+    ? translate(`library.draft.${failure}` as never)
+    : undefined;
+  const closeIfIdle = (next: boolean) => {
+    if (!next && !draft.pending) onClose();
+  };
+
   return (
-    <UI.Dialog
-      open
-      onOpenChange={(next) => !next && !draft.pending && onClose()}
-      state={draft.pending ? "submitting" : "open"}
-      title={translate("library.import.title" as never)}
-      variant="form"
-    >
-      <form
-        noValidate
-        data-testid="import-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
+    <Dialog open onOpenChange={closeIfIdle}>
+      <DialogContent
+        aria-busy={draft.pending || undefined}
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl"
+        showCloseButton={false}
       >
-        <UI.Stack gap="standard">
-          <UI.Field
-            label={translate("library.import.file" as never)}
-            htmlFor="workflow-import-file"
-            hint={translate("library.import.fileHint" as never)}
+        <DialogHeader className="flex-row items-center justify-between gap-2">
+          <DialogTitle>
+            {translate("library.import.title" as never)}
+          </DialogTitle>
+          <Button
+            aria-label={translate("core.actions.close")}
+            disabled={draft.pending}
+            onClick={() => closeIfIdle(false)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
           >
-            <UI.Inline gap="compact">
-              <UI.Button
-                id="workflow-import-choose"
-                variant="secondary"
-                disabled={draft.pending || made !== null}
-                onClick={choose}
-              >
-                {translate("library.import.choose" as never)}
-              </UI.Button>
-              {fileName === ""
-                ? null
-                : <UI.Text variant="caption">{fileName}</UI.Text>}
-            </UI.Inline>
-          </UI.Field>
-          <UI.Field label={translate("library.import.paste" as never)}>
-            <UI.CodeEditor
-              aria-label={translate("library.import.paste" as never)}
-              data-testid="workflow-import-text"
-              extensions={[
-                EditorView.updateListener.of((update) => {
-                  if (update.docChanged) setText(update.state.doc.toString());
-                }),
-              ]}
-              language="yaml"
-              onViewChange={(view) => {
-                editor.current = view;
-              }}
-              problems={marks}
-              readOnly={draft.pending || made !== null}
-            />
-          </UI.Field>
-          <div
-            role="status"
-            aria-live="polite"
-            data-import-state={check.state}
-            ref={notice}
-            tabIndex={-1}
-          >
-            {check.state === "checking"
-              ? (
-                <UI.Text variant="muted">
-                  {translate("library.import.checking" as never)}
-                </UI.Text>
-              )
-              : check.state === "unreadable" || check.state === "offline"
-              ? (
-                <UI.InlineNotice tone="error">
-                  {translate(
-                    (check.state === "offline"
-                      ? "library.import.offline"
-                      : "library.import.unreadable") as never,
-                  )}
-                </UI.InlineNotice>
-              )
-              : check.state === "invalid"
-              ? (
-                <UI.InlineNotice tone="error">
-                  <UI.Stack gap="compact">
-                    <UI.Text>
-                      {translate("library.import.invalid" as never, {
-                        count: check.problems.length,
-                      })}
-                    </UI.Text>
-                    {lines(
-                      check.problems,
-                      translate("library.import.problems" as never),
-                      errorLine,
-                    )}
-                  </UI.Stack>
-                </UI.InlineNotice>
-              )
-              : check.state === "valid"
-              ? (
-                <UI.InlineNotice
-                  tone={check.warnings.length === 0 ? "success" : "warning"}
+            <XIcon aria-hidden="true" />
+          </Button>
+        </DialogHeader>
+        <form
+          noValidate
+          data-testid="import-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            <FormField
+              label={translate("library.import.file" as never)}
+              htmlFor="workflow-import-file"
+              hint={translate("library.import.fileHint" as never)}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  id="workflow-import-choose"
+                  type="button"
+                  variant="outline"
+                  disabled={draft.pending || made !== null}
+                  onClick={choose}
                 >
-                  <UI.Stack gap="compact">
-                    <UI.Text>
-                      {readyLine(check.read.steps, check.warnings.length > 0)}
-                    </UI.Text>
-                    {check.warnings.length === 0 ? null : lines(
-                      check.warnings,
-                      translate("library.import.warnings" as never),
-                      warningLine,
+                  {translate("library.import.choose" as never)}
+                </Button>
+                {fileName === ""
+                  ? null
+                  : <p className="text-xs text-foreground/70">{fileName}</p>}
+              </div>
+            </FormField>
+            <Field label={translate("library.import.paste" as never)}>
+              <CodeEditor
+                aria-label={translate("library.import.paste" as never)}
+                data-testid="workflow-import-text"
+                extensions={[
+                  EditorView.updateListener.of((update) => {
+                    if (update.docChanged) setText(update.state.doc.toString());
+                  }),
+                ]}
+                language="yaml"
+                onViewChange={(view) => {
+                  editor.current = view;
+                }}
+                problems={marks}
+                readOnly={draft.pending || made !== null}
+              />
+            </Field>
+            <div
+              role="status"
+              aria-live="polite"
+              data-import-state={check.state}
+              ref={notice}
+              tabIndex={-1}
+            >
+              {check.state === "checking"
+                ? (
+                  <p className="text-sm text-foreground/70">
+                    {translate("library.import.checking" as never)}
+                  </p>
+                )
+                : check.state === "unreadable" || check.state === "offline"
+                ? (
+                  <InlineNotice tone="error">
+                    {translate(
+                      (check.state === "offline"
+                        ? "library.import.offline"
+                        : "library.import.unreadable") as never,
                     )}
-                  </UI.Stack>
-                </UI.InlineNotice>
+                  </InlineNotice>
+                )
+                : check.state === "invalid"
+                ? (
+                  <InlineNotice tone="error">
+                    <div className="flex flex-col gap-2">
+                      <p className="text-sm">
+                        {translate("library.import.invalid" as never, {
+                          count: check.problems.length,
+                        })}
+                      </p>
+                      {lines(
+                        check.problems,
+                        translate("library.import.problems" as never),
+                        errorLine,
+                      )}
+                    </div>
+                  </InlineNotice>
+                )
+                : check.state === "valid"
+                ? (
+                  <InlineNotice
+                    tone={check.warnings.length === 0 ? "success" : "warning"}
+                  >
+                    <div className="flex flex-col gap-2">
+                      <p className="text-sm">
+                        {readyLine(check.read.steps, check.warnings.length > 0)}
+                      </p>
+                      {check.warnings.length === 0 ? null : lines(
+                        check.warnings,
+                        translate("library.import.warnings" as never),
+                        warningLine,
+                      )}
+                    </div>
+                  </InlineNotice>
+                )
+                : null}
+            </div>
+            {valid || made !== null
+              ? (
+                <FormField
+                  label={translate("library.import.name" as never)}
+                  htmlFor="workflow-import-name"
+                  hint={nameHint}
+                  required
+                  error={nameError}
+                >
+                  <Input
+                    aria-describedby={fieldDescription(
+                      "workflow-import-name",
+                      nameError,
+                      nameHint,
+                    )}
+                    id="workflow-import-name"
+                    name="name"
+                    type="text"
+                    autoComplete="off"
+                    value={name}
+                    disabled={made !== null}
+                    aria-invalid={(tried && emptyName) ||
+                      failure === "nameTaken" ||
+                      failure === "nameRejected" || undefined}
+                    onChange={(event) => {
+                      setNameTouched(true);
+                      setName(clip(event.currentTarget.value, NAME_LIMIT));
+                      if (
+                        failure === "nameTaken" || failure === "nameRejected"
+                      ) {
+                        draft.clearFailure();
+                      }
+                    }}
+                  />
+                </FormField>
+              )
+              : null}
+            <p className="text-sm text-foreground/70">
+              {translate("library.import.note" as never)}
+            </p>
+            {failure === null || failure === "nameTaken" ||
+                failure === "nameRejected"
+              ? null
+              : (
+                <ArtifactNotice tone="error">
+                  {translate(
+                    (failure === "stepsFailed"
+                      ? "library.import.stepsFailed"
+                      : failure === "offline"
+                      ? "library.copy.offline"
+                      : failure === "forbidden"
+                      ? "library.import.forbidden"
+                      : "library.import.failed") as never,
+                    { name: made?.name ?? name.trim() },
+                  )}
+                </ArtifactNotice>
+              )}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={draft.pending}
+                onClick={onClose}
+              >
+                {translate("core.actions.cancel")}
+              </Button>
+              <Button type="submit" disabled={draft.pending}>
+                {translate(
+                  (made !== null
+                    ? "library.copy.retry"
+                    : "library.import.submit") as never,
+                )}
+              </Button>
+            </div>
+            {check.state === "empty"
+              ? (
+                <div ref={reason} tabIndex={-1} data-testid="import-reason">
+                  <p className="text-sm text-foreground/70">
+                    {translate("library.import.empty" as never)}
+                  </p>
+                </div>
               )
               : null}
           </div>
-          {valid || made !== null
-            ? (
-              <UI.Field
-                label={translate("library.import.name" as never)}
-                htmlFor="workflow-import-name"
-                hint={made !== null
-                  ? translate("library.import.locked" as never)
-                  : undefined}
-                required
-                error={tried && emptyName
-                  ? translate("library.import.nameEmpty" as never)
-                  : failure === "nameTaken" || failure === "nameRejected"
-                  ? translate(`library.draft.${failure}` as never)
-                  : undefined}
-              >
-                <UI.TextInput
-                  id="workflow-import-name"
-                  name="name"
-                  type="text"
-                  autoComplete="off"
-                  value={name}
-                  disabled={made !== null}
-                  invalid={(tried && emptyName) || failure === "nameTaken" ||
-                    failure === "nameRejected" || undefined}
-                  onChange={(value) => {
-                    setNameTouched(true);
-                    setName(clip(value, NAME_LIMIT));
-                    // A refused name is edited, not repeated.
-                    if (failure === "nameTaken" || failure === "nameRejected") {
-                      draft.clearFailure();
-                    }
-                  }}
-                />
-              </UI.Field>
-            )
-            : null}
-          <UI.Text variant="muted">
-            {translate("library.import.note" as never)}
-          </UI.Text>
-          {failure === null || failure === "nameTaken" ||
-              failure === "nameRejected"
-            ? null
-            : (
-              <UI.InlineNotice tone="error">
-                {translate(
-                  (failure === "stepsFailed"
-                    ? "library.import.stepsFailed"
-                    : failure === "offline"
-                    ? "library.copy.offline"
-                    : failure === "forbidden"
-                    ? "library.import.forbidden"
-                    : "library.import.failed") as never,
-                  { name: made?.name ?? name.trim() },
-                )}
-              </UI.InlineNotice>
-            )}
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="secondary"
-              disabled={draft.pending}
-              onClick={onClose}
-            >
-              {translate("core.actions.cancel")}
-            </UI.Button>
-            <UI.Button
-              type="submit"
-              variant="primary"
-              disabled={draft.pending}
-            >
-              {translate(
-                (made !== null
-                  ? "library.copy.retry"
-                  : "library.import.submit") as never,
-              )}
-            </UI.Button>
-          </UI.Inline>
-          {check.state === "empty"
-            ? (
-              <div ref={reason} tabIndex={-1} data-testid="import-reason">
-                <UI.Text variant="muted">
-                  {translate("library.import.empty" as never)}
-                </UI.Text>
-              </div>
-            )
-            : null}
-        </UI.Stack>
-      </form>
-    </UI.Dialog>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

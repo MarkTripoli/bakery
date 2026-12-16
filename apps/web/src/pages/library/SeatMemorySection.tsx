@@ -1,5 +1,11 @@
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { Combobox, DataTable, ExpandableText } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SkillPanel } from "@/components/skills/skill-layout";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { SeatMemoryEntry } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -50,10 +56,10 @@ function SourceFile({ entry }: { readonly entry: SeatMemoryEntry }) {
     versionNumber === null || entry.sourceArtifactId === null ||
     entry.sourceArtifactVersionId === null
   ) {
-    return <UI.Text variant="muted">{say("notAvailable")}</UI.Text>;
+    return <p className="text-sm text-foreground/70">{say("notAvailable")}</p>;
   }
   return (
-    <UI.Text variant="muted">
+    <p className="text-sm text-foreground/70">
       <RouterLink
         to="/tasks/$taskId/artifacts/$artifactId"
         params={{ taskId, artifactId: entry.sourceArtifactId }}
@@ -62,7 +68,7 @@ function SourceFile({ entry }: { readonly entry: SeatMemoryEntry }) {
       >
         {say("source", { name: artifactName, version: versionNumber })}
       </RouterLink>
-    </UI.Text>
+    </p>
   );
 }
 
@@ -77,7 +83,7 @@ function SourceRun(
   const { taskId } = entry.source;
   if (entry.run === null || taskId === null) return null;
   return (
-    <UI.Text variant="muted">
+    <p className="text-sm text-foreground/70">
       <RouterLink
         to="/tasks/$taskId"
         params={{ taskId }}
@@ -91,7 +97,7 @@ function SourceRun(
           step: seatStepName(translate, seats, entry.run.stepName),
         })}
       </RouterLink>
-    </UI.Text>
+    </p>
   );
 }
 
@@ -99,13 +105,13 @@ function EntryText({ entry }: { readonly entry: SeatMemoryEntry }) {
   const say = useSay();
   if (entry.body === null) {
     return (
-      <UI.Text variant="muted">
+      <p className="text-sm text-foreground/70">
         {say(`hidden.${entry.source.state}`)}
-      </UI.Text>
+      </p>
     );
   }
   return (
-    <UI.ExpandableText
+    <ExpandableText
       hideLabel={say("showLess")}
       showControlLabel={say("showAllOf", {
         name: entry.source.artifactName ?? "",
@@ -115,7 +121,7 @@ function EntryText({ entry }: { readonly entry: SeatMemoryEntry }) {
       variant="body"
     >
       {entry.body}
-    </UI.ExpandableText>
+    </ExpandableText>
   );
 }
 
@@ -136,33 +142,33 @@ function Entries(
   const phone = useShellViewport() === "phone";
   if (phone) {
     return (
-      <UI.Stack gap="compact" role="list">
+      <div className="flex flex-col gap-2" role="list">
         {rows.map((entry) => (
-          <UI.Stack
+          <div
+            className="flex flex-col gap-2"
             data-memory-entry={entry.id}
-            gap="compact"
             key={entry.id}
             role="listitem"
           >
             <EntryText entry={entry} />
-            <UI.Inline gap="compact">
+            <div className="flex flex-wrap items-center gap-2">
               <SourceFile entry={entry} />
               <SourceRun entry={entry} seats={seats} />
-              <UI.Text variant="muted">
+              <p className="text-sm text-foreground/70">
                 <Recorded at={entry.createdAt} />
-              </UI.Text>
-            </UI.Inline>
+              </p>
+            </div>
             {retiring === null
               ? null
               : <RetireEntry {...retiring} entry={entry} />}
-            <UI.Divider />
-          </UI.Stack>
+            <Separator />
+          </div>
         ))}
-      </UI.Stack>
+      </div>
     );
   }
   return (
-    <UI.DataTable<SeatMemoryEntry>
+    <DataTable<SeatMemoryEntry>
       caption={say("title")}
       captionHidden
       columns={[
@@ -177,10 +183,10 @@ function Entries(
           header: say("from"),
           width: "16rem",
           cell: (entry) => (
-            <UI.Stack gap="tight">
+            <div className="flex flex-col gap-1">
               <SourceFile entry={entry} />
               <SourceRun entry={entry} seats={seats} />
-            </UI.Stack>
+            </div>
           ),
         },
         {
@@ -236,12 +242,13 @@ function SeatEntries(
       return (
         <LoadFailed
           action={
-            <UI.Button
-              variant="secondary"
+            <Button
+              type="button"
+              variant="outline"
               onClick={() => void list.refetch()}
             >
               {say("retry")}
-            </UI.Button>
+            </Button>
           }
           error={list.error}
           page={false}
@@ -251,39 +258,42 @@ function SeatEntries(
     }
     return (
       <LoadingArea>
-        <UI.Stack gap="compact">
-          <UI.Skeleton shape="text" />
-          <UI.Skeleton shape="text" />
-        </UI.Stack>
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-full" />
+        </div>
       </LoadingArea>
     );
   }
   const first = list.data.pages[0]!;
   const rows = list.data.pages.flatMap((page) => page.items);
-  const retiredLine = retiredNow === 0
-    ? null
-    : (
-      <UI.Stack id={RETIRED_LINE} role="status" tabIndex={-1}>
-        <UI.Text>{say("retired")}</UI.Text>
-      </UI.Stack>
-    );
+  const retiredLine = retiredNow === 0 ? null : (
+    <div
+      className="flex flex-col"
+      id={RETIRED_LINE}
+      role="status"
+      tabIndex={-1}
+    >
+      <p className="text-sm">{say("retired")}</p>
+    </div>
+  );
   if (rows.length === 0 && !list.hasNextPage) {
     return (
-      <UI.Stack gap="compact">
+      <div className="flex flex-col gap-2">
         {retiredLine}
-        <UI.Text>
+        <p className="text-sm">
           {say(first.totalRetired > 0 ? "allRetired" : "empty")}
-        </UI.Text>
-      </UI.Stack>
+        </p>
+      </div>
     );
   }
   return (
-    <UI.Stack gap="compact">
-      <UI.Text data-memory-count variant="muted">
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-foreground/70" data-memory-count>
         {say("count", { total: first.totalCurrent, max: first.maxCurrent })}
-      </UI.Text>
+      </p>
       {first.totalCurrent >= first.maxCurrent
-        ? <UI.Text variant="muted">{say("full")}</UI.Text>
+        ? <p className="text-sm text-foreground/70">{say("full")}</p>
         : null}
       {retiredLine}
       <Entries
@@ -302,26 +312,30 @@ function SeatEntries(
       />
       {list.isFetchNextPageError
         ? (
-          <UI.InlineNotice role="alert" tone="error">
+          <ArtifactNotice tone="error">
             {say("moreFailed")}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
       {list.hasNextPage
         ? (
-          <UI.Inline>
-            <UI.Button
-              loading={list.isFetchingNextPage}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              aria-busy={list.isFetchingNextPage || undefined}
+              disabled={list.isFetchingNextPage}
               onClick={() => void list.fetchNextPage()}
               type="button"
-              variant="secondary"
+              variant="outline"
             >
+              {list.isFetchingNextPage
+                ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                : null}
               {say("showMore")}
-            </UI.Button>
-          </UI.Inline>
+            </Button>
+          </div>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -366,17 +380,16 @@ export function SeatMemorySection(
   }).current;
   const labels = seatLabels(seats);
   return (
-    <UI.Panel data-testid="workflow-seat-memory">
-      <UI.PanelHead title={say("title")} />
+    <SkillPanel data-testid="workflow-seat-memory" title={say("title")}>
       {picked === undefined
         ? (
           <LoadingArea>
-            <UI.Skeleton shape="text" />
+            <Skeleton className="h-4 w-full" />
           </LoadingArea>
         )
         : (
-          <UI.Stack gap="compact">
-            <UI.Combobox
+          <div className="flex flex-col gap-2">
+            <Combobox
               label={say("seat")}
               onChange={(event) => onPick(event.target.value)}
               options={seats.map((seat, index) => {
@@ -403,8 +416,8 @@ export function SeatMemorySection(
               seats={seats}
               workflowId={workflowId}
             />
-          </UI.Stack>
+          </div>
         )}
-    </UI.Panel>
+    </SkillPanel>
   );
 }

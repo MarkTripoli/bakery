@@ -1,9 +1,28 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import {
+  IconGlyph,
+  ListSection,
+  PageHeader,
+  PresetTiles,
+  SearchField,
+  SettingsContent,
+} from "@bakery/ui";
 import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SkillCrumbs, SkillNotice } from "@/components/skills/skill-layout";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
+import { useTabStrip } from "@/hooks/use-tab-strip";
 import type {
   AgentDefinitionResponse,
   MemoryEntryResponse,
@@ -78,6 +97,7 @@ export function LibraryPage() {
     fact?: string;
   };
   const tab = libraryTab(search.tab);
+  const tabStrip = useTabStrip(tab);
   const [creating, setCreating] = useState(false);
   const ready = Boolean(scope.organizationId);
   const workflows = useQuery({
@@ -221,7 +241,7 @@ export function LibraryPage() {
     };
   };
   const builtInTiles = (
-    <UI.PresetTiles
+    <PresetTiles
       aria-label={translate("library.builtIn.listLabel")}
       tiles={(presets.data?.items ?? []).map((preset) => {
         const copy = presetCopy(translate, preset.id);
@@ -231,7 +251,7 @@ export function LibraryPage() {
           description: copy.description ?? undefined,
           flag: translate("library.builtIn.locked"),
           href,
-          icon: <UI.IconGlyph name={presetTileGlyph(preset.id)} />,
+          icon: <IconGlyph name={presetTileGlyph(preset.id)} />,
           onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
             if (
               event.metaKey || event.ctrlKey || event.shiftKey ||
@@ -259,7 +279,7 @@ export function LibraryPage() {
     rows: readonly LibraryRow[],
     label: string,
   ) => (
-    <UI.ListSection
+    <ListSection
       data-testid={id}
       flush
       title={title}
@@ -273,29 +293,29 @@ export function LibraryPage() {
         phone={phone}
         rows={rows}
       />
-    </UI.ListSection>
+    </ListSection>
   );
   const regionLoading = (id: string, title: string) => (
-    <UI.ListSection
+    <ListSection
       data-testid={id}
       flush
       title={title}
       variant={phone ? "list" : "table"}
     >
       <LoadingArea>
-        <UI.Stack
+        <div
           aria-busy="true"
           aria-label={translate("library.loading" as never)}
+          className="flex flex-col gap-2"
           data-testid={`${id}-loading`}
-          gap="compact"
           role="status"
         >
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
       </LoadingArea>
-    </UI.ListSection>
+    </ListSection>
   );
   const regionFailed = (
     id: string,
@@ -304,7 +324,7 @@ export function LibraryPage() {
   ) => {
     const offlineRegion = asyncKindForError(query.error) === "offline";
     return (
-      <UI.ListSection
+      <ListSection
         data-testid={id}
         flush
         title={title}
@@ -330,7 +350,7 @@ export function LibraryPage() {
               : "library.error.title") as never,
           )}
         />
-      </UI.ListSection>
+      </ListSection>
     );
   };
   const empty = (
@@ -338,12 +358,13 @@ export function LibraryPage() {
     description: string,
     action?: React.ReactNode,
   ) => (
-    <UI.EmptyState
-      action={action}
-      title={title}
-      description={description}
-      variant="firstUse"
-    />
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+      {action ? <EmptyContent>{action}</EmptyContent> : null}
+    </Empty>
   );
 
   const ownWorkflows = (workflows.data?.items ?? []).filter((row) =>
@@ -375,8 +396,8 @@ export function LibraryPage() {
     ? memories.data?.truncated
     : agents.data?.truncated;
 
-  const newWorkflowButton = (variant: "primary" | "secondary") => (
-    <UI.Button
+  const newWorkflowButton = (variant: "default" | "outline") => (
+    <Button
       variant={variant}
       disabled={offlineNow}
       onClick={() => {
@@ -387,12 +408,12 @@ export function LibraryPage() {
       }}
     >
       {translate("library.workflow.new")}
-    </UI.Button>
+    </Button>
   );
   const importAction = canManage
     ? (
-      <UI.Button
-        variant="secondary"
+      <Button
+        variant="outline"
         disabled={offlineNow}
         onClick={() => {
           dialogOpener.current = document.activeElement instanceof HTMLElement
@@ -402,7 +423,7 @@ export function LibraryPage() {
         }}
       >
         {translate("library.workflow.import")}
-      </UI.Button>
+      </Button>
     )
     : null;
   const content = tab === "memory" && openFact !== undefined
@@ -452,14 +473,14 @@ export function LibraryPage() {
     : loading
     ? (
       <LoadingArea page>
-        <UI.Stack gap="standard" aria-busy="true">
-          <UI.Text variant="muted" role="status">
+        <div className="flex flex-col gap-4" aria-busy="true">
+          <p className="text-sm text-foreground/70" role="status">
             {translate("library.loading" as never)}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+          </p>
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
       </LoadingArea>
     )
     : failure !== undefined && !regionsLoadAlone
@@ -484,32 +505,32 @@ export function LibraryPage() {
       />
     )
     : (
-      <UI.Stack gap="spacious">
+      <div className="flex flex-col gap-6">
         {truncated
           ? (
-            <UI.InlineNotice tone="warning">
+            <SkillNotice tone="warning">
               {translate("library.truncated" as never)}
-            </UI.InlineNotice>
+            </SkillNotice>
           )
           : null}
         {memoryStale
           ? (
-            <UI.InlineNotice tone="information" data-testid="memory-stale">
+            <SkillNotice tone="information" data-testid="memory-stale">
               {translate(
                 (offlineNow
                   ? "library.memory.live.offline"
                   : "library.memory.live.lost") as never,
               )}
-            </UI.InlineNotice>
+            </SkillNotice>
           )
           : null}
         {tab === "memory"
           ? memoryRows.length > 0
             ? (
               <>
-                <UI.Text variant="muted">
+                <p className="text-sm text-foreground/70">
                   {translate("library.memory.intro" as never)}
-                </UI.Text>
+                </p>
                 {section(
                   "library-memory",
                   translate("library.memory.title" as never),
@@ -520,7 +541,7 @@ export function LibraryPage() {
               </>
             )
             : (
-              <UI.ListSection
+              <ListSection
                 data-testid="library-memory"
                 flush
                 title={translate("library.memory.title" as never)}
@@ -530,7 +551,7 @@ export function LibraryPage() {
                   translate("library.memory.emptyTitle" as never),
                   translate("library.memory.emptyDescription" as never),
                 )}
-              </UI.ListSection>
+              </ListSection>
             )
           : tab === "workflows" && offlineNow && presets.isPending &&
               workflows.isPending
@@ -556,10 +577,10 @@ export function LibraryPage() {
                 )
                 : ownWorkflows.length > 0
                 ? (
-                  <UI.ListSection
+                  <ListSection
                     actions={
-                      <UI.Inline gap="compact">
-                        <UI.SearchField
+                      <div className="flex flex-wrap items-center gap-2">
+                        <SearchField
                           aria-label={translate("library.workflows.search")}
                           clearLabel={translate("core.actions.clearSearch")}
                           onChange={(event) =>
@@ -568,7 +589,7 @@ export function LibraryPage() {
                           value={searchText}
                         />
                         {importAction}
-                      </UI.Inline>
+                      </div>
                     }
                     data-testid="library-organization"
                     flush
@@ -585,28 +606,33 @@ export function LibraryPage() {
                         />
                       )
                       : (
-                        <UI.EmptyState
-                          action={
-                            <UI.Button
-                              variant="secondary"
+                        <Empty>
+                          <EmptyHeader>
+                            <EmptyTitle>
+                              {translate("library.workflows.noMatch.title", {
+                                text: searchText.trim(),
+                              })}
+                            </EmptyTitle>
+                            <EmptyDescription>
+                              {translate(
+                                "library.workflows.noMatch.description",
+                              )}
+                            </EmptyDescription>
+                          </EmptyHeader>
+                          <EmptyContent>
+                            <Button
+                              variant="outline"
                               onClick={() => setSearchText("")}
                             >
                               {translate("library.workflows.clearSearch")}
-                            </UI.Button>
-                          }
-                          description={translate(
-                            "library.workflows.noMatch.description",
-                          )}
-                          title={translate("library.workflows.noMatch.title", {
-                            text: searchText.trim(),
-                          })}
-                          variant="filtered"
-                        />
+                            </Button>
+                          </EmptyContent>
+                        </Empty>
                       )}
-                  </UI.ListSection>
+                  </ListSection>
                 )
                 : (
-                  <UI.ListSection
+                  <ListSection
                     actions={importAction}
                     data-testid="library-organization"
                     flush
@@ -616,9 +642,9 @@ export function LibraryPage() {
                     {empty(
                       translate("library.workflows.emptyTitle" as never),
                       translate("library.workflows.emptyDescription" as never),
-                      canManage ? newWorkflowButton("primary") : undefined,
+                      canManage ? newWorkflowButton("default") : undefined,
                     )}
-                  </UI.ListSection>
+                  </ListSection>
                 )}
               {presets.isPending
                 ? regionLoading(
@@ -632,7 +658,7 @@ export function LibraryPage() {
                   presets,
                 )
                 : (
-                  <UI.ListSection
+                  <ListSection
                     data-testid="library-built-in"
                     flush
                     title={translate("library.builtIn.title")}
@@ -640,7 +666,7 @@ export function LibraryPage() {
                     variant={phone ? "list" : "table"}
                   >
                     {builtInTiles}
-                  </UI.ListSection>
+                  </ListSection>
                 )}
             </>
           )
@@ -653,7 +679,7 @@ export function LibraryPage() {
             translate("library.agents.listLabel" as never),
           )
           : (
-            <UI.ListSection
+            <ListSection
               data-testid="library-organization"
               flush
               title={translate("library.agents.yours" as never)}
@@ -677,16 +703,16 @@ export function LibraryPage() {
                   {translate("library.agents.emptyAction")}
                 </Button>,
               )}
-            </UI.ListSection>
+            </ListSection>
           )}
-      </UI.Stack>
+      </div>
     );
 
   const startRunButton = tab === "evaluations" &&
       access.data?.capabilities.includes("evaluationRun:write") === true
     ? (
-      <UI.Button
-        variant="primary"
+      <Button
+        variant="default"
         disabled={offlineNow}
         onClick={() => {
           dialogOpener.current = document.activeElement instanceof HTMLElement
@@ -696,48 +722,55 @@ export function LibraryPage() {
         }}
       >
         {translate("library.evaluations.start.button")}
-      </UI.Button>
+      </Button>
     )
     : null;
   const addSkillButtons = (
-    <UI.Inline gap="compact">
-      <UI.Button
-        variant="primary"
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="default"
         disabled={offlineNow}
         onClick={openNewSkill}
       >
         {translate("library.skills.new")}
-      </UI.Button>
+      </Button>
       {mayAddSkills(access.data?.role)
         ? (
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
             disabled={offlineNow}
             onClick={() => void navigate({ to: "/library/skills/add" })}
           >
             {translate("library.skills.add.button")}
-          </UI.Button>
+          </Button>
         )
         : null}
-    </UI.Inline>
+    </div>
   );
   const heroActions = refused
     ? null
     : tab === "workflows"
-    ? (canManage ? newWorkflowButton("primary") : null)
+    ? (canManage ? newWorkflowButton("default") : null)
     : tab === "skills"
     ? addSkillButtons
     : tab === "evaluations"
     ? startRunButton
     : null;
+  const libraryTabs = [
+    { id: "workflows", label: translate("library.tab.workflows" as never) },
+    { id: "agents", label: translate("library.tab.agents" as never) },
+    { id: "skills", label: translate("library.tab.skills") },
+    { id: "memory", label: translate("library.tab.memory" as never) },
+    { id: "evaluations", label: translate("library.tab.evaluations" as never) },
+  ] as const;
   const factPage = tab === "memory" &&
     (openFact !== undefined || factProblem !== null);
 
   return (
     <>
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
+        <SkillCrumbs
+          label={translate("shell.navigation.breadcrumb")}
           items={factPage
             ? [
               { href: "/library", label: translate("library.title" as never) },
@@ -753,9 +786,9 @@ export function LibraryPage() {
       {factPage
         ? (
           <ShellSlot name="back">
-            <UI.Link
+            <InlineLink
               aria-label={translate("library.memory.fact.close" as never)}
-              variant="quiet"
+              className="inline-flex items-center gap-1 text-foreground no-underline"
               href="/library?tab=memory"
               onClick={(event) => {
                 event.preventDefault();
@@ -766,17 +799,17 @@ export function LibraryPage() {
                 });
               }}
             >
-              <UI.IconGlyph name="chevron-left" />
+              <IconGlyph name="chevron-left" />
               {translate("library.memory.fact.title" as never)}
-            </UI.Link>
+            </InlineLink>
           </ShellSlot>
         )
         : null}
-      <UI.SettingsContent data-testid="library-page" variant="wide">
+      <SettingsContent data-testid="library-page" variant="wide">
         {factPage ? content : null}
         {factPage ? null : (
           <>
-            <UI.PageHeader
+            <PageHeader
               variant="list"
               flush
               title={translate("library.title" as never)}
@@ -784,11 +817,9 @@ export function LibraryPage() {
               actions={heroActions}
               heroActions
             />
-            <UI.Tabs
-              aria-label={translate("library.tabs.label" as never)}
-              variant="route"
-              selectedId={tab}
-              onSelect={(id) =>
+            <Tabs
+              value={tab}
+              onValueChange={(id) =>
                 void navigate({
                   to: "/library",
                   search: {
@@ -800,37 +831,32 @@ export function LibraryPage() {
                   },
                   replace: true,
                 })}
-              tabs={[
-                {
-                  id: "workflows",
-                  label: translate("library.tab.workflows" as never),
-                  content: tab === "workflows" ? content : null,
-                },
-                {
-                  id: "agents",
-                  label: translate("library.tab.agents" as never),
-                  content: tab === "agents" ? content : null,
-                },
-                {
-                  id: "skills",
-                  label: translate("library.tab.skills"),
-                  content: tab === "skills" ? content : null,
-                },
-                {
-                  id: "memory",
-                  label: translate("library.tab.memory" as never),
-                  content: tab === "memory" ? content : null,
-                },
-                {
-                  id: "evaluations",
-                  label: translate("library.tab.evaluations" as never),
-                  content: tab === "evaluations" ? content : null,
-                },
-              ]}
-            />
+            >
+              <TabsList
+                {...tabStrip}
+                aria-label={translate("library.tabs.label" as never)}
+                className="w-full max-w-full justify-start overflow-x-auto [scrollbar-width:none] data-[fade-left=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-6))] data-[fade-right=true]:[mask-image:linear-gradient(to_left,transparent,black_var(--space-6))] data-[fade-left=true]:data-[fade-right=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-6),black_calc(100%-var(--space-6)),transparent)]"
+                variant="line"
+              >
+                {libraryTabs.map((item) => (
+                  <TabsTrigger
+                    className="flex-none"
+                    key={item.id}
+                    value={item.id}
+                  >
+                    {item.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              {libraryTabs.map((item) => (
+                <TabsContent key={item.id} value={item.id}>
+                  {tab === item.id ? content : null}
+                </TabsContent>
+              ))}
+            </Tabs>
           </>
         )}
-      </UI.SettingsContent>
+      </SettingsContent>
       {newSkill
         ? (
           <SkillNewDialog

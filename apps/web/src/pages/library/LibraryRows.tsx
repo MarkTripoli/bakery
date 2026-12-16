@@ -1,5 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from "react";
-import * as UI from "@bakery/ui";
+import { SettingsIndexRow } from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 
 export type LibraryRow = {
   readonly id: string;
@@ -12,6 +14,13 @@ export type LibraryRow = {
   readonly openLabel: string;
   readonly muted?: boolean;
 };
+
+const BADGE_TONE = {
+  neutral: "",
+  success: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200",
+  warning: "bg-amber-500/10 text-amber-900 dark:text-amber-200",
+  information: "bg-sky-500/10 text-sky-900 dark:text-sky-200",
+} as const;
 
 function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
   if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -46,9 +55,9 @@ export function LibraryRows(
   },
 ) {
   return (
-    <UI.Panel padding="flush">
-      <UI.Stack
-        gap="none"
+    <Card className="gap-0 py-0">
+      <div
+        className="flex flex-col px-4"
         role="list"
         aria-label={label}
         onKeyDown={arrowKeys === true ? moveBetweenRows : undefined}
@@ -57,9 +66,18 @@ export function LibraryRows(
           const badges = row.badge === undefined
             ? null
             : (
-              <UI.Inline gap="compact">
-                <UI.Badge tone={row.tone ?? "neutral"}>{row.badge}</UI.Badge>
-              </UI.Inline>
+              <div className="flex flex-wrap items-center gap-2">
+                {row.tone === "danger"
+                  ? <Badge variant="destructive">{row.badge}</Badge>
+                  : (
+                    <Badge
+                      className={BADGE_TONE[row.tone ?? "neutral"]}
+                      variant="secondary"
+                    >
+                      {row.badge}
+                    </Badge>
+                  )}
+              </div>
             );
           return (
             <div
@@ -72,16 +90,16 @@ export function LibraryRows(
               data-skill={idAttribute === "data-skill" ? row.id : undefined}
               data-run={idAttribute === "data-run" ? row.id : undefined}
             >
-              <UI.SettingsIndexRow
+              <SettingsIndexRow
                 aria-label={row.openLabel}
                 description={row.line}
                 href={row.href}
                 meta={phone === true
                   ? (
-                    <UI.Stack gap="tight">
+                    <div className="flex flex-col gap-1">
                       {row.note === "" ? null : row.note}
                       {badges}
-                    </UI.Stack>
+                    </div>
                   )
                   : row.note === ""
                   ? undefined
@@ -96,13 +114,13 @@ export function LibraryRows(
                 }}
                 summary={phone === true ? undefined : badges}
                 title={row.muted === true
-                  ? <UI.Text variant="muted">{row.name}</UI.Text>
+                  ? <span className="text-foreground/70">{row.name}</span>
                   : row.name}
               />
             </div>
           );
         })}
-      </UI.Stack>
-    </UI.Panel>
+      </div>
+    </Card>
   );
 }

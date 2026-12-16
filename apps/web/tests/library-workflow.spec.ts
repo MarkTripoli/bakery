@@ -594,7 +594,8 @@ for (
       const viewport = page.viewportSize()!;
       // (The entries are plain buttons in the popover, not role=menuitem: a
       // locator by that role matches nothing and checks nothing.)
-      const items = await page.locator(".ui-popover__content button").all();
+      const items = await page.locator('[data-slot="popover-content"] button')
+        .all();
       expect(items.length).toBeGreaterThanOrEqual(4);
       for (const item of items) {
         const box = (await item.boundingBox())!;
@@ -633,14 +634,9 @@ for (
       const pausedTip = versionRow(page, 3).getByRole("button", {
         name: "Paused",
       });
-      const pausedPanel = versionRow(page, 3).locator(
-        '[data-ui-component="helpTip"] .ui-help-tip__panel',
-      );
-      await expect(async () => {
-        await pausedTip.blur();
-        await pausedTip.focus();
-        await expect(pausedPanel).toBeVisible({ timeout: 1000 });
-      }).toPass();
+      const pausedPanel = page.locator('[data-slot="popover-content"]');
+      await pausedTip.press("Enter");
+      await expect(pausedPanel).toBeVisible();
       await expect(pausedPanel).toContainText(
         "New tasks get this version again when the workflow is turned on. Tasks already running keep their version.",
       );
@@ -805,7 +801,7 @@ for (
       )).toBeVisible();
       // The banner's normal layout: the message at the start, the action at
       // the end of the banner, as on the machine page.
-      const banner = page.locator('[data-ui-component="alertBanner"]').filter({
+      const banner = page.locator('[data-slot="alert"]').filter({
         hasText: "No version is in use",
       });
       const bannerBox = (await banner.boundingBox())!;

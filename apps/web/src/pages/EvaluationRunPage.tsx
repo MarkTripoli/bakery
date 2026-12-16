@@ -6,7 +6,29 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import {
+  Breadcrumbs,
+  Combobox,
+  DescriptionItem,
+  DescriptionList,
+  Disclosure,
+  InlineNotice,
+  PageHeader,
+  SegmentedControl,
+  SettingsContent,
+  StackedRow,
+  StatTile,
+  UsageMeter,
+} from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Skeleton } from "@/components/ui/skeleton";
+import { HelpTip } from "@/components/help-tip";
+import { NothingHereState } from "@/components/states";
+import { ArtifactAlertDialog, ArtifactNotice } from "./ArtifactPublish.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import type { EvaluationBatch, EvaluationBatchResult } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -42,6 +64,7 @@ import {
   hasModelScorer,
   pinTitle,
   repeatSummaries,
+  type EvaluationTone,
   type ResultFilter,
   resultWords,
   runBadge,
@@ -55,6 +78,17 @@ import {
   pendingMeasurements,
 } from "./library/evaluations-start.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+
+const BADGE_VARIANT = {
+  neutral: "secondary",
+  information: "outline",
+  success: "default",
+  warning: "outline",
+  danger: "destructive",
+} as const satisfies Record<
+  EvaluationTone,
+  "default" | "secondary" | "outline" | "destructive"
+>;
 
 /** Money in the page's words: an amount under a cent reads "Less than $0.01", never "$0.00". */
 function useMoney(): (amount: string) => string {
@@ -80,17 +114,21 @@ function Attempts(
   );
   if (attempts.isError) {
     return (
-      <UI.Text variant="caption">
+      <p className="text-xs text-foreground/70">
         {translate("library.evaluation.attempts.error")}
-      </UI.Text>
+      </p>
     );
   }
   if (attempts.isPending) {
     return (
       <LoadingArea>
-        <UI.Text aria-busy="true" variant="caption" role="status">
+        <p
+          className="text-xs text-foreground/70"
+          aria-busy="true"
+          role="status"
+        >
           {translate("library.evaluation.attempts.loading")}
-        </UI.Text>
+        </p>
       </LoadingArea>
     );
   }
@@ -103,10 +141,9 @@ function Attempts(
   // Newest first, as the design asks.
   const rows = [...attempts.data].sort((a, b) => b.attemptNo - a.attemptNo);
   return (
-    <UI.Stack
+    <div
+      className="flex flex-col gap-1 pl-4"
       aria-label={translate("library.evaluation.attempts.label", { scorer })}
-      gap="tight"
-      inset="indent"
       role="list"
     >
       {rows.map((attempt) => {
@@ -122,7 +159,7 @@ function Attempts(
         const when = time(attempt.startedAt ?? attempt.createdAt);
         return (
           <div key={attempt.id} role="listitem">
-            <UI.Text variant="caption">
+            <p className="text-xs text-foreground/70">
               {kind === null
                 ? translate("library.evaluation.attempts.line", {
                   number: attempt.attemptNo,
@@ -140,11 +177,11 @@ function Attempts(
                       { amount: money(attempt.usage.costUsd) },
                     ),
                 })}
-            </UI.Text>
+            </p>
           </div>
         );
       })}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -159,9 +196,9 @@ function CostSection({ batch }: { readonly batch: EvaluationBatch }) {
   const money = useMoney();
   if (!hasModelScorer(batch)) {
     return (
-      <UI.Text data-testid="evaluation-cost" variant="muted">
+      <p className="text-sm text-foreground/70" data-testid="evaluation-cost">
         {translate("library.evaluation.cost.checksOnly")}
-      </UI.Text>
+      </p>
     );
   }
   const budget = batch.budget;
@@ -189,19 +226,15 @@ function CostSection({ batch }: { readonly batch: EvaluationBatch }) {
       ),
     });
   return (
-    <UI.Panel data-testid="evaluation-cost">
-      <UI.PanelHead
-        title={
-          <>
-            {translate("library.evaluation.cost.title")}
-            <UI.HelpTip label={translate("library.evaluation.cost.helpLabel")}>
-              {translate("library.evaluation.cost.help")}
-            </UI.HelpTip>
-          </>
-        }
-      />
-      <UI.Inline gap="standard" variant="thirds">
-        <UI.StatTile
+    <Card className="px-6" data-testid="evaluation-cost">
+      <h2 className="m-0 flex items-center gap-1 text-base font-medium">
+        {translate("library.evaluation.cost.title")}
+        <HelpTip label={translate("library.evaluation.cost.helpLabel")}>
+          {translate("library.evaluation.cost.help")}
+        </HelpTip>
+      </h2>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatTile
           detail={spentDetail}
           label={translate("library.evaluation.cost.spent.label")}
           value={unknown > 0
@@ -210,14 +243,14 @@ function CostSection({ batch }: { readonly batch: EvaluationBatch }) {
             })
             : spent}
         />
-        <UI.StatTile
+        <StatTile
           detail={limit === null
             ? translate("library.evaluation.cost.limit.noneDetail")
             : translate("library.evaluation.cost.limit.detail")}
           label={translate("library.evaluation.cost.limit.label")}
           value={limit ?? translate("library.evaluation.cost.limit.none")}
         />
-        <UI.StatTile
+        <StatTile
           detail={unknown > 0
             ? translate("library.evaluation.cost.unknown.detail")
             : translate("library.evaluation.cost.unknown.noneDetail")}
@@ -228,11 +261,11 @@ function CostSection({ batch }: { readonly batch: EvaluationBatch }) {
             })
             : translate("library.evaluation.cost.unknown.none")}
         />
-      </UI.Inline>
+      </div>
       {limit !== null && Number(budget.limitUsd) > 0
         ? (
-          <UI.Stack gap="compact">
-            <UI.UsageMeter
+          <div className="flex flex-col gap-2">
+            <UsageMeter
               label={translate("library.evaluation.cost.meter.label")}
               limit={Number(budget.limitUsd)}
               state={budget.status === "exhausted"
@@ -243,39 +276,43 @@ function CostSection({ batch }: { readonly batch: EvaluationBatch }) {
               value={Number(budget.settledUsd)}
               valueText={meterText}
             />
-            <UI.Text variant="caption">{meterText}</UI.Text>
-          </UI.Stack>
+            <p className="text-xs text-foreground/70">{meterText}</p>
+          </div>
         )
         : null}
       {limit !== null && budget.status === "unsettled"
         ? (
-          <UI.InlineNotice data-testid="evaluation-cost-notice" tone="warning">
-            <UI.Stack gap="none">
-              <UI.Text>
-                {translate("library.evaluation.cost.unsettled.title")}
-              </UI.Text>
-              <UI.Text variant="caption">
-                {translate("library.evaluation.cost.unsettled.body")}
-              </UI.Text>
-            </UI.Stack>
-          </UI.InlineNotice>
+          <div data-testid="evaluation-cost-notice">
+            <ArtifactNotice tone="warning">
+              <div className="flex flex-col gap-0">
+                <p className="text-sm">
+                  {translate("library.evaluation.cost.unsettled.title")}
+                </p>
+                <p className="text-xs text-foreground/70">
+                  {translate("library.evaluation.cost.unsettled.body")}
+                </p>
+              </div>
+            </ArtifactNotice>
+          </div>
         )
         : null}
       {limit !== null && budget.status === "exhausted"
         ? (
-          <UI.InlineNotice data-testid="evaluation-cost-notice" tone="warning">
-            <UI.Stack gap="none">
-              <UI.Text>
-                {translate("library.evaluation.cost.exhausted.title")}
-              </UI.Text>
-              <UI.Text variant="caption">
-                {translate("library.evaluation.cost.exhausted.body")}
-              </UI.Text>
-            </UI.Stack>
-          </UI.InlineNotice>
+          <div data-testid="evaluation-cost-notice">
+            <ArtifactNotice tone="warning">
+              <div className="flex flex-col gap-0">
+                <p className="text-sm">
+                  {translate("library.evaluation.cost.exhausted.title")}
+                </p>
+                <p className="text-xs text-foreground/70">
+                  {translate("library.evaluation.cost.exhausted.body")}
+                </p>
+              </div>
+            </ArtifactNotice>
+          </div>
         )
         : null}
-    </UI.Panel>
+    </Card>
   );
 }
 
@@ -314,34 +351,30 @@ function SampledSection(
     read.data?.pages.flatMap((page) => page.items) ?? [],
   );
   return (
-    <UI.Panel data-testid="evaluation-sampled">
-      <UI.PanelHead
-        title={
-          <>
-            {translate("library.evaluation.sampled.title")}
-            <UI.HelpTip
-              label={translate("library.evaluation.sampled.helpLabel")}
-            >
-              {translate("library.evaluation.sampled.help")}
-            </UI.HelpTip>
-          </>
-        }
-      />
-      <UI.Inline gap="standard">
+    <Card className="px-6" data-testid="evaluation-sampled">
+      <h2 className="m-0 flex items-center gap-1 text-base font-medium">
+        {translate("library.evaluation.sampled.title")}
+        <HelpTip
+          label={translate("library.evaluation.sampled.helpLabel")}
+        >
+          {translate("library.evaluation.sampled.help")}
+        </HelpTip>
+      </h2>
+      <div className="flex flex-wrap items-center gap-4">
         {(["passed", "failed", "unknown", "unrun"] as const).map((id) => (
-          <UI.Text key={id}>
+          <p className="text-sm" key={id}>
             {translate(`library.evaluation.sampled.${id}` as const, {
               count: report[id],
             })}
-          </UI.Text>
+          </p>
         ))}
-      </UI.Inline>
-      <UI.Text variant="muted">
+      </div>
+      <p className="text-sm text-foreground/70">
         {translate("library.evaluation.sampled.note")}
-      </UI.Text>
+      </p>
       {report.total > 0
         ? (
-          <UI.Disclosure
+          <Disclosure
             data-testid="evaluation-sampled-results"
             onOpenChange={setOpened}
             summary={translate("library.evaluation.sampled.show", {
@@ -350,20 +383,20 @@ function SampledSection(
           >
             {read.isError
               ? (
-                <UI.InlineNotice tone="error">
+                <ArtifactNotice tone="error">
                   {translate("library.evaluation.results.error")}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )
               : read.isPending
               ? (
                 <LoadingArea>
-                  <UI.Skeleton shape="row" />
+                  <Skeleton className="h-10 w-full" />
                 </LoadingArea>
               )
               : (
-                <UI.Stack
+                <div
+                  className="flex flex-col gap-0"
                   aria-label={translate("library.evaluation.sampled.listLabel")}
-                  gap="none"
                   role="list"
                 >
                   {groups.map((group) => (
@@ -372,34 +405,45 @@ function SampledSection(
                       key={group.caseId}
                       role="listitem"
                     >
-                      <UI.StackedRow title={group.caseName}>
-                        <UI.Stack gap="compact">
+                      <StackedRow title={group.caseName}>
+                        <div className="flex flex-col gap-2">
                           {group.results.map((result) => (
-                            <UI.Text key={result.id} variant="caption">
+                            <p
+                              className="text-xs text-foreground/70"
+                              key={result.id}
+                            >
                               {scorerLine(result)}
-                            </UI.Text>
+                            </p>
                           ))}
-                        </UI.Stack>
-                      </UI.StackedRow>
+                        </div>
+                      </StackedRow>
                     </div>
                   ))}
-                </UI.Stack>
+                </div>
               )}
             {read.hasNextPage
               ? (
-                <UI.Button
-                  loading={read.isFetchingNextPage}
+                <Button
+                  disabled={read.isFetchingNextPage}
                   onClick={() => void read.fetchNextPage()}
-                  variant="secondary"
+                  variant="outline"
                 >
+                  {read.isFetchingNextPage
+                    ? (
+                      <Loader2Icon
+                        aria-hidden="true"
+                        className="animate-spin"
+                      />
+                    )
+                    : null}
                   {translate("library.evaluation.results.more")}
-                </UI.Button>
+                </Button>
               )
               : null}
-          </UI.Disclosure>
+          </Disclosure>
         )
         : null}
-    </UI.Panel>
+    </Card>
   );
 }
 
@@ -536,7 +580,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
 
   const breadcrumbs = (
     <ShellSlot name="breadcrumbs">
-      <UI.Breadcrumbs
+      <Breadcrumbs
         aria-label={translate("shell.navigation.breadcrumb")}
         items={[
           {
@@ -553,7 +597,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     </ShellSlot>
   );
   const heading = (
-    <UI.PageHeader
+    <PageHeader
       variant="list"
       flush
       title={translate("library.evaluation.back")}
@@ -566,18 +610,18 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="evaluation-page" variant="wide">
+        <SettingsContent data-testid="evaluation-page" variant="wide">
           {heading}
           <LoadingArea page>
-            <UI.Stack gap="standard" aria-busy="true">
-              <UI.Text variant="muted" role="status">
+            <div className="flex flex-col gap-4" aria-busy="true">
+              <p className="text-sm text-foreground/70" role="status">
                 {translate("library.evaluation.loading")}
-              </UI.Text>
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+              </p>
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
           </LoadingArea>
-        </UI.SettingsContent>
+        </SettingsContent>
       </>
     );
   }
@@ -588,23 +632,21 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="evaluation-page" variant="wide">
+        <SettingsContent data-testid="evaluation-page" variant="wide">
           {heading}
           {refused
             ? <NoAccess page={translate("library.title")} />
             : missing
             ? (
-              <UI.EmptyState
+              <NothingHereState
                 title={translate("library.evaluation.notFound.title")}
                 description={translate(
                   "library.evaluation.notFound.description",
                 )}
-                action={
-                  <UI.Button variant="secondary" onClick={back}>
-                    {translate("library.evaluation.back")}
-                  </UI.Button>
-                }
-                variant="filtered"
+                action={{
+                  label: translate("library.evaluation.back"),
+                  onClick: back,
+                }}
               />
             )
             : (
@@ -621,16 +663,16 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                     : "library.error.description",
                 )}
                 action={
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    variant="outline"
                     onClick={() => void run.refetch()}
                   >
                     {translate("library.evaluation.error.retry")}
-                  </UI.Button>
+                  </Button>
                 }
               />
             )}
-        </UI.SettingsContent>
+        </SettingsContent>
       </>
     );
   }
@@ -660,7 +702,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     setFilter(chips.find((chip) => chip.state === value)?.state ?? null);
   const filterControl = phone
     ? (
-      <UI.Combobox
+      <Combobox
         appearance="filter"
         label={filterLabel}
         name="evaluation-filter"
@@ -675,7 +717,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
       />
     )
     : (
-      <UI.SegmentedControl
+      <SegmentedControl
         aria-label={filterLabel}
         name="evaluation-filter"
         onChange={chooseFilter}
@@ -742,38 +784,36 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     }),
   });
   const showButton = gate.show === null ? null : (
-    <UI.Button
-      variant="secondary"
+    <Button
+      variant="outline"
       onClick={() => setFilter(gate.show?.state ?? null)}
     >
       {translate("library.evaluations.gate.show", { count: gate.show.count })}
-    </UI.Button>
+    </Button>
   );
 
   const stopDialog = stopping
     ? (
-      <UI.AlertDialog
+      <ArtifactAlertDialog
+        busy={stop.isPending}
         open
         onOpenChange={(next) => {
           if (!next && !stop.isPending) setStopping(false);
         }}
-        state={stop.isPending ? "confirming" : "open"}
         title={translate("library.evaluation.stop.title")}
-        variant="destructive"
         cancelAction={
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
             disabled={stop.isPending}
             onClick={() => setStopping(false)}
           >
             {translate("library.evaluation.stop.keep")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
-            variant="primary"
+          <Button
+            variant="default"
             disabled={stop.isPending}
-            loading={stop.isPending}
             onClick={() => {
               setStopFailure(null);
               stop.mutateAsync(batch).then(
@@ -791,70 +831,76 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
               );
             }}
           >
+            {stop.isPending
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate("library.evaluation.stop.confirm")}
-          </UI.Button>
+          </Button>
         }
       >
-        <UI.Stack gap="compact">
-          <UI.Text>{translate("library.evaluation.stop.body")}</UI.Text>
+        <div className="flex flex-col gap-2">
+          <p className="text-sm">{translate("library.evaluation.stop.body")}</p>
           {stopFailure === "failed"
             ? (
-              <UI.InlineNotice tone="error">
+              <ArtifactNotice tone="error">
                 {translate("library.evaluation.stop.error")}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : null}
-        </UI.Stack>
-      </UI.AlertDialog>
+        </div>
+      </ArtifactAlertDialog>
     )
     : null;
 
   const stopButton = live && canStop
     ? (
-      <UI.Button variant="secondary" onClick={() => setStopping(true)}>
+      <Button variant="outline" onClick={() => setStopping(true)}>
         {translate("library.evaluation.stop.button")}
-      </UI.Button>
+      </Button>
     )
     : null;
   const againButton = canStop
     ? (
-      <UI.Button
+      <Button
         data-testid={RUN_AGAIN_OPENER}
-        variant="secondary"
+        variant="outline"
         disabled={offline}
         onClick={() => setAgainFor(batch.id)}
       >
         {translate("library.evaluation.again")}
-      </UI.Button>
+      </Button>
     )
     : null;
   const compareButton = (
-    <UI.Button
+    <Button
       data-testid={COMPARE_OPENER}
-      variant="secondary"
+      variant="outline"
       onClick={() => setPicking(true)}
     >
       {translate("library.compare.button")}
-    </UI.Button>
+    </Button>
   );
   const unstarted = batch.state === "queued" && batch.measuredCount === 0;
   const waiting = pendingMeasurements(batch);
   const partial = !unstarted && batch.measuredCount > 0 && waiting > 0;
   const measureButton = (label: string) => (
-    <UI.Button
+    <Button
       data-testid="evaluation-measure"
-      loading={measure.isPending}
+      disabled={measure.isPending}
       onClick={() => measure.mutate(batch)}
       type="button"
-      variant="secondary"
+      variant="outline"
     >
+      {measure.isPending
+        ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+        : null}
       {label}
-    </UI.Button>
+    </Button>
   );
   const measuringNotice = unstarted || partial
     ? (
-      <UI.Stack gap="compact" data-testid="evaluation-measuring">
-        <UI.InlineNotice
+      <div className="flex flex-col gap-2" data-testid="evaluation-measuring">
+        <ArtifactNotice
           tone={unstarted ? "warning" : "information"}
           action={canStop
             ? measureButton(
@@ -868,36 +914,38 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
         >
           {unstarted
             ? (
-              <UI.Stack gap="none">
-                <UI.Text>{translate("library.evaluation.notStarted")}</UI.Text>
+              <div className="flex flex-col gap-0">
+                <p className="text-sm">
+                  {translate("library.evaluation.notStarted")}
+                </p>
                 {canStop ? null : (
-                  <UI.Text variant="caption">
+                  <p className="text-xs text-foreground/70">
                     {translate("library.evaluation.notStarted.who")}
-                  </UI.Text>
+                  </p>
                 )}
-              </UI.Stack>
+              </div>
             )
             : translate("library.evaluation.partial", {
               done: batch.measuredCount,
               total: batch.requiredCount,
             })}
-        </UI.InlineNotice>
+        </ArtifactNotice>
         {measureFailed
           ? (
-            <UI.Text variant="error" role="alert">
+            <p className="text-sm text-destructive" role="alert">
               {translate("library.evaluation.measureFailed")}
-            </UI.Text>
+            </p>
           )
           : null}
-      </UI.Stack>
+      </div>
     )
     : null;
   const headerActions = (
-    <UI.Inline gap="compact">
+    <div className="flex flex-wrap items-center gap-2">
       {againButton}
       {compareButton}
       {stopButton}
-    </UI.Inline>
+    </div>
   );
 
   return (
@@ -921,114 +969,122 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
         onOpenChange={setPicking}
         open={picking}
       />
-      <UI.SettingsContent data-testid="evaluation-page" variant="wide">
-        <UI.PageHeader
+      <SettingsContent data-testid="evaluation-page" variant="wide">
+        <PageHeader
           variant="list"
           flush
           title={words(pinTitle(batch.candidate, batch.candidateDefinition))}
           subtitle={
-            <UI.Stack gap="compact">
-              <UI.Text variant="muted">
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-foreground/70">
                 {translate("library.evaluation.measuredOn", { set: setName })}
-              </UI.Text>
-              <UI.Inline gap="compact">
-                <UI.Badge tone={badge.tone}>{words(badge.words)}</UI.Badge>
-              </UI.Inline>
-            </UI.Stack>
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  data-tone={badge.tone}
+                  variant={BADGE_VARIANT[badge.tone]}
+                >
+                  {words(badge.words)}
+                </Badge>
+              </div>
+            </div>
           }
           actions={headerActions}
           heroActions
         />
         {stopFailure === "changed"
           ? (
-            <UI.InlineNotice tone="information" role="status">
+            <ArtifactNotice tone="information">
               {translate("library.evaluation.changed")}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )
           : null}
         {measuringNotice}
-        <UI.Stack gap="spacious">
-          <UI.InlineNotice
+        <div className="flex flex-col gap-6">
+          <InlineNotice
             data-testid="evaluation-gate"
             icon={gate.icon}
             tone={gate.tone}
             action={phone || gate.show === null ? undefined : showButton}
           >
-            <UI.Stack gap="compact">
-              <UI.Stack gap="none">
-                <UI.Text>{words(gate.title)}</UI.Text>
-                <UI.Text variant="caption">{gateBody}</UI.Text>
-              </UI.Stack>
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-0">
+                <p className="text-sm">{words(gate.title)}</p>
+                <p className="text-xs text-foreground/70">{gateBody}</p>
+              </div>
               {phone && gate.show !== null ? showButton : null}
-            </UI.Stack>
-          </UI.InlineNotice>
+            </div>
+          </InlineNotice>
 
-          <UI.Panel data-testid="evaluation-results">
-            <UI.PanelHead
-              title={translate("library.evaluation.results.title")}
-            />
-            <UI.Inline gap="standard">
+          <Card className="px-6" data-testid="evaluation-results">
+            <h2 className="m-0 flex items-center gap-1 text-base font-medium">
+              {translate("library.evaluation.results.title")}
+            </h2>
+            <div className="flex flex-wrap items-center gap-4">
               {lines.map((line) => (
-                <UI.Text key={line.id}>
+                <p className="text-sm" key={line.id}>
                   {translate(`library.evaluation.count.${line.id}` as const, {
                     count: line.count,
                   })}
-                </UI.Text>
+                </p>
               ))}
-            </UI.Inline>
-            <UI.Text variant="muted">
+            </div>
+            <p className="text-sm text-foreground/70">
               {translate("library.evaluation.results.summary", {
                 measured: batch.measuredCount,
                 required: batch.requiredCount,
               })}
-            </UI.Text>
+            </p>
             {batch.report.passedOfAttempted === null ||
                 batch.report.attempted >= batch.requiredCount
               ? null
               : (
-                <UI.Text
+                <p
+                  className="text-sm text-foreground/70"
                   data-testid="evaluation-attempted-rate"
-                  variant="muted"
                 >
                   {translate("library.evaluation.results.attemptedRate", {
                     rate: Math.round(batch.report.passedOfAttempted * 100),
                     attempted: batch.report.attempted,
                   })}
-                </UI.Text>
+                </p>
               )}
             {batch.report.interrupted > 0
               ? (
-                <UI.Text data-testid="evaluation-interrupted" variant="muted">
+                <p
+                  className="text-sm text-foreground/70"
+                  data-testid="evaluation-interrupted"
+                >
                   {translate("library.evaluation.results.interruptedLine", {
                     interrupted: batch.report.interrupted,
                     recovered: batch.report.recovered,
                   })}
-                </UI.Text>
+                </p>
               )
               : null}
             {chips.length > 0 ? filterControl : null}
             {results.isError
               ? (
-                <UI.InlineNotice tone="error">
+                <ArtifactNotice tone="error">
                   {translate("library.evaluation.results.error")}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )
               : results.isPending
               ? (
                 <LoadingArea>
-                  <UI.Skeleton shape="row" />
+                  <Skeleton className="h-10 w-full" />
                 </LoadingArea>
               )
               : groups.length === 0
               ? (
-                <UI.Text variant="muted">
+                <p className="text-sm text-foreground/70">
                   {translate("library.evaluation.results.empty")}
-                </UI.Text>
+                </p>
               )
               : (
-                <UI.Stack
+                <div
+                  className="flex flex-col gap-0"
                   aria-label={translate("library.evaluation.results.title")}
-                  gap="none"
                   role="list"
                 >
                   {groups.map((group) => (
@@ -1037,12 +1093,15 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                       key={group.caseId}
                       role="listitem"
                     >
-                      <UI.StackedRow
+                      <StackedRow
                         title={group.caseName}
                       >
-                        <UI.Stack gap="compact">
+                        <div className="flex flex-col gap-2">
                           {group.results.map((result, index) => (
-                            <UI.Stack gap="none" key={result.id}>
+                            <div
+                              className="flex flex-col gap-0"
+                              key={result.id}
+                            >
                               {repeatsByCase.get(group.caseId)!.has(
                                   result.scorerId,
                                 ) &&
@@ -1050,7 +1109,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                                       other.scorerId === result.scorerId
                                     ) === index
                                 ? (
-                                  <UI.Text variant="caption">
+                                  <p className="text-xs text-foreground/70">
                                     {translate(
                                       "library.evaluation.repeats.summary",
                                       {
@@ -1065,17 +1124,17 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                                         )!.total,
                                       },
                                     )}
-                                  </UI.Text>
+                                  </p>
                                 )
                                 : null}
-                              <UI.Text variant="caption">
+                              <p className="text-xs text-foreground/70">
                                 {scorerLine(result)}
-                              </UI.Text>
+                              </p>
                               {result.attemptCount > 1
                                 ? (
-                                  <UI.Stack gap="compact">
-                                    <UI.Inline gap="compact">
-                                      <UI.Button
+                                  <div className="flex flex-col gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <Button
                                         aria-expanded={openAttempts.has(
                                           result.id,
                                         )}
@@ -1087,7 +1146,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                                             }
                                             return next;
                                           })}
-                                        variant="quiet"
+                                        variant="ghost"
                                       >
                                         {translate(
                                           openAttempts.has(result.id)
@@ -1095,8 +1154,8 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                                             : "library.evaluation.attempts.toggle",
                                           { count: result.attemptCount },
                                         )}
-                                      </UI.Button>
-                                    </UI.Inline>
+                                      </Button>
+                                    </div>
                                     {openAttempts.has(result.id)
                                       ? (
                                         <Attempts
@@ -1105,43 +1164,53 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                                         />
                                       )
                                       : null}
-                                  </UI.Stack>
+                                  </div>
                                 )
                                 : null}
-                            </UI.Stack>
+                            </div>
                           ))}
-                        </UI.Stack>
-                      </UI.StackedRow>
+                        </div>
+                      </StackedRow>
                     </div>
                   ))}
-                </UI.Stack>
+                </div>
               )}
             {results.hasNextPage
               ? (
-                <UI.Button
-                  loading={results.isFetchingNextPage}
+                <Button
+                  disabled={results.isFetchingNextPage}
                   onClick={() => void results.fetchNextPage()}
-                  variant="secondary"
+                  variant="outline"
                 >
+                  {results.isFetchingNextPage
+                    ? (
+                      <Loader2Icon
+                        aria-hidden="true"
+                        className="animate-spin"
+                      />
+                    )
+                    : null}
                   {translate("library.evaluation.results.more")}
-                </UI.Button>
+                </Button>
               )
               : null}
-          </UI.Panel>
+          </Card>
 
           <CostSection batch={batch} />
 
           <SampledSection batch={batch} live={live} scorerLine={scorerLine} />
 
-          <UI.Panel data-testid="evaluation-used">
-            <UI.PanelHead title={translate("library.evaluation.used.title")} />
-            <UI.DescriptionList labels="quiet">
-              <UI.DescriptionItem
+          <Card className="px-6" data-testid="evaluation-used">
+            <h2 className="m-0 flex items-center gap-1 text-base font-medium">
+              {translate("library.evaluation.used.title")}
+            </h2>
+            <DescriptionList labels="quiet">
+              <DescriptionItem
                 title={translate("library.evaluation.used.measured")}
                 description={candidateTo === null
                   ? words(pinTitle(batch.candidate, batch.candidateDefinition))
                   : (
-                    <UI.Link
+                    <InlineLink
                       href={candidateTo.href}
                       onClick={(event) => {
                         if (
@@ -1156,16 +1225,16 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                       {words(
                         pinTitle(batch.candidate, batch.candidateDefinition),
                       )}
-                    </UI.Link>
+                    </InlineLink>
                   )}
               />
               {baseline === null ? null : (
-                <UI.DescriptionItem
+                <DescriptionItem
                   title={translate("library.evaluation.used.comparedWith")}
                   description={baseline}
                 />
               )}
-              <UI.DescriptionItem
+              <DescriptionItem
                 title={translate("library.evaluation.used.testCases")}
                 description={translate(
                   "library.evaluation.used.testCasesValue",
@@ -1176,7 +1245,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                   },
                 )}
               />
-              <UI.DescriptionItem
+              <DescriptionItem
                 title={translate("library.evaluation.used.scorers")}
                 description={batch.scorers.filter((scorer) => scorer.required)
                   .map((scorer) =>
@@ -1187,7 +1256,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                   ).join("; ")}
               />
               {sampledScorers(batch).length === 0 ? null : (
-                <UI.DescriptionItem
+                <DescriptionItem
                   title={translate("library.evaluation.used.sampled")}
                   description={sampledScorers(batch).map((scorer) =>
                     translate("library.evaluation.used.sampledValue", {
@@ -1197,14 +1266,14 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                   ).join("; ")}
                 />
               )}
-              <UI.DescriptionItem
+              <DescriptionItem
                 title={translate("library.evaluation.used.rule")}
                 description={batch.gate.rule}
               />
-            </UI.DescriptionList>
-          </UI.Panel>
-        </UI.Stack>
-      </UI.SettingsContent>
+            </DescriptionList>
+          </Card>
+        </div>
+      </SettingsContent>
       {stopDialog}
     </>
   );

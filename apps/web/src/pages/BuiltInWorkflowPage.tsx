@@ -1,7 +1,18 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { PageHeader, SettingsContent } from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SkillCrumbs, SkillPanel } from "@/components/skills/skill-layout";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
@@ -23,6 +34,7 @@ import { WorkflowDiagram } from "./library/WorkflowDiagram.tsx";
 import { DiagramViewSwitch, useDiagramView } from "./library/diagram-view.tsx";
 import { presetCopy } from "./task-composer-labels.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 
 // A read-only diagram reports nothing: the problems in it belong to a draft.
 const EMPTY_PROBLEMS: ReadonlyMap<string, string> = new Map();
@@ -62,8 +74,8 @@ export function BuiltInWorkflowPage(
 
   const breadcrumbs = (
     <ShellSlot name="breadcrumbs">
-      <UI.Breadcrumbs
-        aria-label={translate("shell.navigation.breadcrumb")}
+      <SkillCrumbs
+        label={translate("shell.navigation.breadcrumb")}
         items={[
           { href: "/library", label: translate("library.title" as never) },
           { label: title },
@@ -71,24 +83,24 @@ export function BuiltInWorkflowPage(
       />
     </ShellSlot>
   );
-  const heading = <UI.PageHeader variant="list" flush title={title} />;
+  const heading = <PageHeader variant="list" flush title={title} />;
 
   if (presets.isPending && !presets.isError) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="builtin-workflow-page" variant="wide">
+        <SettingsContent data-testid="builtin-workflow-page" variant="wide">
           {heading}
           <LoadingArea page>
-            <UI.Stack gap="standard" aria-busy="true">
-              <UI.Text variant="muted" role="status">
+            <div className="flex flex-col gap-4" aria-busy="true">
+              <p className="text-sm text-foreground/70" role="status">
                 {translate("library.workflow.loading" as never)}
-              </UI.Text>
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+              </p>
+              <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+              <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+            </div>
           </LoadingArea>
-        </UI.SettingsContent>
+        </SettingsContent>
       </>
     );
   }
@@ -97,26 +109,31 @@ export function BuiltInWorkflowPage(
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="builtin-workflow-page" variant="wide">
+        <SettingsContent data-testid="builtin-workflow-page" variant="wide">
           {heading}
           {!failed
             ? (
-              <UI.EmptyState
-                title={translate("library.builtIn.page.notFoundTitle" as never)}
-                description={translate(
-                  "library.workflow.notFound.description" as never,
-                )}
-                action={
-                  <UI.Button
-                    variant="secondary"
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>
+                    {translate("library.builtIn.page.notFoundTitle" as never)}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {translate(
+                      "library.workflow.notFound.description" as never,
+                    )}
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button
+                    variant="outline"
                     onClick={() =>
                       void navigate(leaveDeadEnd({ to: "/library" }))}
                   >
                     {translate("library.workflow.back" as never)}
-                  </UI.Button>
-                }
-                variant="firstUse"
-              />
+                  </Button>
+                </EmptyContent>
+              </Empty>
             )
             : refuses(presets.error)
             ? <NoAccess page={translate("library.title" as never)} />
@@ -134,24 +151,23 @@ export function BuiltInWorkflowPage(
                     : "library.error.description") as never,
                 )}
                 action={
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    variant="outline"
                     onClick={() => void presets.refetch()}
                   >
                     {translate("library.retry" as never)}
-                  </UI.Button>
+                  </Button>
                 }
               />
             )}
-        </UI.SettingsContent>
+        </SettingsContent>
       </>
     );
   }
 
   const copyButton = canManage
     ? (
-      <UI.Button
-        variant="primary"
+      <Button
         disabled={offline}
         onClick={() => {
           opener.current = document.activeElement instanceof HTMLElement
@@ -161,61 +177,65 @@ export function BuiltInWorkflowPage(
         }}
       >
         {translate("library.workflow.makeCopy" as never)}
-      </UI.Button>
+      </Button>
     )
     : null;
 
   return (
     <>
       {breadcrumbs}
-      <UI.SettingsContent data-testid="builtin-workflow-page" variant="wide">
-        <UI.PageHeader
+      <SettingsContent data-testid="builtin-workflow-page" variant="wide">
+        <PageHeader
           variant="list"
           flush
           title={title}
           subtitle={
-            <UI.Stack gap="compact">
+            <div className="flex flex-col gap-2">
               {labels?.description
-                ? <UI.Text variant="muted">{labels.description}</UI.Text>
+                ? (
+                  <p className="text-sm text-foreground/70">
+                    {labels.description}
+                  </p>
+                )
                 : null}
-              <UI.Inline gap="compact">
-                <UI.Badge tone="neutral">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">
                   {translate("library.builtIn.page.badge" as never)}
-                </UI.Badge>
-                <UI.Text variant="caption">
+                </Badge>
+                <span className="text-xs text-foreground/70">
                   {translate("library.builtIn.version" as never, {
                     version: preset.revision,
                   })}
-                </UI.Text>
-              </UI.Inline>
-            </UI.Stack>
+                </span>
+              </div>
+            </div>
           }
           actions={copyButton}
           heroActions
         />
-        <UI.Stack gap="spacious">
-          <UI.InlineNotice tone="information">
+        <div className="flex flex-col gap-6">
+          <ArtifactNotice tone="information">
             {translate(
               (canManage
                 ? "library.builtIn.page.notice"
                 : "library.builtIn.page.memberNotice") as never,
             )}
-          </UI.InlineNotice>
-          <UI.Panel data-testid="workflow-steps">
-            <UI.PanelHead
-              action={
-                <DiagramViewSwitch
-                  onChange={setDiagramView}
-                  view={diagramView}
-                />
-              }
-              title={translate("library.workflow.steps.title" as never, {
-                version: preset.revision,
-              })}
-            />
-            <UI.Text variant="muted">
+          </ArtifactNotice>
+          <SkillPanel
+            data-testid="workflow-steps"
+            action={
+              <DiagramViewSwitch
+                onChange={setDiagramView}
+                view={diagramView}
+              />
+            }
+            title={translate("library.workflow.steps.title" as never, {
+              version: preset.revision,
+            })}
+          >
+            <p className="text-sm text-foreground/70">
               {translate("library.workflow.steps.never" as never)}
-            </UI.Text>
+            </p>
             <WorkflowDiagram
               tree={tree}
               selectedId={null}
@@ -230,9 +250,9 @@ export function BuiltInWorkflowPage(
               onPickClose={() => {}}
               view={diagramView}
             />
-          </UI.Panel>
-        </UI.Stack>
-      </UI.SettingsContent>
+          </SkillPanel>
+        </div>
+      </SettingsContent>
       {copying && labels !== undefined
         ? (
           <MakeCopyDialog

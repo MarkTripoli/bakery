@@ -1,7 +1,18 @@
 import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { DataTable, SegmentedControl, StackedRow } from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  LoadFailedAction,
+  LoadFailedState,
+} from "../components/load-failed.tsx";
+import { NothingHereState } from "../components/states.tsx";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import type { WorkerAttemptResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { workerAttemptsQueryOptions } from "../api/query.ts";
@@ -24,6 +35,13 @@ import {
 } from "./machine-work.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 import { MachinePanel } from "./MachinePanel.tsx";
+
+const BADGE_TONE = {
+  neutral: "",
+  success: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200",
+  warning: "bg-amber-500/10 text-amber-900 dark:text-amber-200",
+  information: "bg-sky-500/10 text-sky-900 dark:text-sky-200",
+} as const;
 
 export function MachineWork(
   { machineId, connectivity, lastHeartbeatAt }: {
@@ -53,7 +71,7 @@ export function MachineWork(
       message("machines.work.notStarted"),
     );
   const link = (href: string, label: string) => (
-    <UI.Link
+    <InlineLink
       href={href}
       onClick={(event) => {
         event.preventDefault();
@@ -61,13 +79,13 @@ export function MachineWork(
       }}
     >
       {label}
-    </UI.Link>
+    </InlineLink>
   );
 
   const task = (attempt: WorkerAttemptResponse) => {
     const where = placeOf(attempt);
     if (where.kind === "taskless") {
-      return <UI.Text>{message(where.nameKey)}</UI.Text>;
+      return <p className="text-sm">{message(where.nameKey)}</p>;
     }
     return link(
       `/tasks/${where.taskId}`,
@@ -77,7 +95,7 @@ export function MachineWork(
   const step = (attempt: WorkerAttemptResponse, label: string) => {
     const href = stepHref(attempt);
     return href === null
-      ? <UI.Text variant="caption">{label}</UI.Text>
+      ? <p className="text-xs text-foreground/70">{label}</p>
       : link(href, label);
   };
   const who = (attempt: WorkerAttemptResponse) => {
@@ -93,7 +111,13 @@ export function MachineWork(
   const badge = (attempt: WorkerAttemptResponse) => {
     const shown = rowState(attempt);
     return (
-      <UI.Badge tone={ROW_TONE[shown]}>{message(stateKey(shown))}</UI.Badge>
+      ROW_TONE[shown] === "danger"
+        ? <Badge variant="destructive">{message(stateKey(shown))}</Badge>
+        : (
+          <Badge className={BADGE_TONE[ROW_TONE[shown]]} variant="secondary">
+            {message(stateKey(shown))}
+          </Badge>
+        )
     );
   };
   const stateLine = (attempt: WorkerAttemptResponse) => {
@@ -103,12 +127,12 @@ export function MachineWork(
       silentSince,
     });
     return key === null ? null : (
-      <UI.Text variant="caption">
+      <p className="text-xs text-foreground/70">
         {message(
           key,
           silentSince ? { time: when(lastHeartbeatAt) } : undefined,
         )}
-      </UI.Text>
+      </p>
     );
   };
   const started = (attempt: WorkerAttemptResponse) =>
@@ -122,7 +146,7 @@ export function MachineWork(
   const moreFailed = attempts.isFetchNextPageError;
   const refreshFailed = attempts.isError && !moreFailed && rows.length > 0;
   const filter = (
-    <UI.SegmentedControl
+    <SegmentedControl
       aria-label={message("machines.work.filter")}
       name="machine-work-state"
       onChange={(value) => setState(workState(value))}
@@ -138,27 +162,27 @@ export function MachineWork(
   let body;
   if (forbidden) {
     body = (
-      <UI.EmptyState
+      <NothingHereState
         title={message("machines.work.forbidden.title")}
         description={message("machines.work.forbidden.description")}
-        variant="filtered"
+        size="panel"
       />
     );
   } else if (attempts.isPending) {
     body = (
       <LoadingArea>
-        <UI.Stack gap="standard" aria-busy="true">
-          <UI.Text variant="muted" role="status">
+        <div className="flex flex-col gap-4" aria-busy="true">
+          <p className="text-sm text-foreground/70" role="status">
             {message("machines.work.loading")}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+          </p>
+          <Skeleton className="h-9 w-full motion-reduce:animate-none" />
+          <Skeleton className="h-9 w-full motion-reduce:animate-none" />
+        </div>
       </LoadingArea>
     );
   } else if (rows.length === 0 && attempts.isError) {
     body = (
-      <UI.ErrorState
+      <LoadFailedState
         title={message(
           offline ? "library.offlineTitle" : "machines.work.error.title",
         )}
@@ -168,33 +192,31 @@ export function MachineWork(
             : "machines.work.error.description",
         )}
         action={
-          <UI.Button
-            variant="secondary"
-            onClick={() => void attempts.refetch()}
-          >
+          <LoadFailedAction onClick={() => void attempts.refetch()}>
             {message("machines.retry")}
-          </UI.Button>
+          </LoadFailedAction>
         }
+        size="panel"
       />
     );
   } else if (rows.length === 0) {
     body = (
-      <UI.EmptyState
+      <NothingHereState
         title={message(`machines.work.empty.${state}.title`)}
         description={message(`machines.work.empty.${state}.description`)}
-        variant="firstUse"
+        size="panel"
       />
     );
   } else if (phone) {
     body = (
-      <UI.Stack
+      <div
         aria-label={message("machines.work.caption")}
-        gap="none"
+        className="flex flex-col"
         role="list"
       >
         {rows.map((attempt) => (
           <div key={attempt.id} role="listitem" data-attempt={attempt.id}>
-            <UI.StackedRow
+            <StackedRow
               title={task(attempt)}
               titleLines="wrap"
               status={badge(attempt)}
@@ -203,23 +225,23 @@ export function MachineWork(
                 attempt,
                 message("machines.work.step", { step: attempt.stepKey }),
               )}
-              <UI.Text variant="caption">{who(attempt)}</UI.Text>
-              <UI.Text variant="caption">
+              <p className="text-xs text-foreground/70">{who(attempt)}</p>
+              <p className="text-xs text-foreground/70">
                 {attempt.startedAt === null
                   ? message("machines.work.notStarted")
                   : message("machines.work.startedAt", {
                     time: when(attempt.startedAt),
                   })}
-              </UI.Text>
+              </p>
               {stateLine(attempt)}
-            </UI.StackedRow>
+            </StackedRow>
           </div>
         ))}
-      </UI.Stack>
+      </div>
     );
   } else {
     body = (
-      <UI.DataTable<WorkerAttemptResponse>
+      <DataTable<WorkerAttemptResponse>
         caption={message("machines.work.caption")}
         captionHidden
         variant="ruled"
@@ -256,10 +278,12 @@ export function MachineWork(
             header: message("machines.work.column.state"),
             width: "30%",
             cell: (attempt) => (
-              <UI.Stack gap="tight">
-                <UI.Inline>{badge(attempt)}</UI.Inline>
+              <div className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  {badge(attempt)}
+                </div>
                 {stateLine(attempt)}
-              </UI.Stack>
+              </div>
             ),
           },
         ]}
@@ -269,23 +293,32 @@ export function MachineWork(
 
   return (
     <MachinePanel title={message("machines.tabs.work")} testId="machine-work">
-      <UI.Stack gap="standard" data-testid="machine-attempts">
-        <UI.Inline gap="standard">{filter}</UI.Inline>
+      <div className="flex flex-col gap-4" data-testid="machine-attempts">
+        <div className="flex flex-wrap items-center gap-4">{filter}</div>
         {refreshFailed || moreFailed
           ? (
-            <UI.InlineNotice
+            <ArtifactNotice
               tone="error"
               action={
-                <UI.Button
-                  variant="secondary"
-                  loading={attempts.isFetching}
+                <Button
+                  variant="outline"
+                  aria-busy={attempts.isFetching || undefined}
+                  disabled={attempts.isFetching}
                   onClick={() =>
                     void (moreFailed
                       ? attempts.fetchNextPage()
                       : attempts.refetch())}
                 >
+                  {attempts.isFetching
+                    ? (
+                      <LoaderCircleIcon
+                        aria-hidden="true"
+                        className="animate-spin"
+                      />
+                    )
+                    : null}
                   {message("machines.retry")}
-                </UI.Button>
+                </Button>
               }
             >
               {message(
@@ -297,22 +330,32 @@ export function MachineWork(
                   ? "machines.work.refreshOffline"
                   : "machines.work.refreshFailed",
               )}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )
           : null}
         {body}
         {attempts.hasNextPage && !forbidden
           ? (
-            <UI.Button
-              variant="secondary"
-              loading={attempts.isFetchingNextPage}
+            <Button
+              className="self-start"
+              variant="outline"
+              aria-busy={attempts.isFetchingNextPage || undefined}
+              disabled={attempts.isFetchingNextPage}
               onClick={() => void attempts.fetchNextPage()}
             >
+              {attempts.isFetchingNextPage
+                ? (
+                  <LoaderCircleIcon
+                    aria-hidden="true"
+                    className="animate-spin"
+                  />
+                )
+                : null}
               {message("machines.pagination.loadMore")}
-            </UI.Button>
+            </Button>
           )
           : null}
-      </UI.Stack>
+      </div>
     </MachinePanel>
   );
 }

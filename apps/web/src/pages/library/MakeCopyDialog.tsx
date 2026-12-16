@@ -1,5 +1,15 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Notice } from "../task-conversation/Notice.tsx";
 import type { WorkflowDefinitionResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -48,98 +58,119 @@ export function MakeCopyDialog(
   };
   const { failure, made } = draft;
 
+  const closeIfIdle = (next: boolean) => {
+    if (!next && !draft.pending) onClose();
+  };
+  const nameError = tried && empty
+    ? translate("library.copy.empty" as never)
+    : failure === "nameTaken" || failure === "nameRejected"
+    ? translate(`library.draft.${failure}` as never)
+    : undefined;
+  const nameHint = made !== null
+    ? translate("library.copy.locked" as never)
+    : undefined;
+
   return (
-    <UI.Dialog
-      open
-      onOpenChange={(next) => !next && !draft.pending && onClose()}
-      state={draft.pending ? "submitting" : "open"}
-      title={translate("library.copy.title" as never)}
-      variant="form"
-    >
-      <form
-        noValidate
-        data-testid="make-copy-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
+    <Dialog open onOpenChange={closeIfIdle}>
+      <DialogContent
+        aria-busy={draft.pending || undefined}
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+        showCloseButton={false}
       >
-        <UI.Stack gap="standard">
-          <UI.Field
-            label={translate("library.copy.name" as never)}
-            htmlFor="workflow-copy-name"
-            hint={made !== null
-              ? translate("library.copy.locked" as never)
-              : undefined}
-            required
-            error={tried && empty
-              ? translate("library.copy.empty" as never)
-              : failure === "nameTaken" || failure === "nameRejected"
-              ? translate(`library.draft.${failure}` as never)
-              : undefined}
+        <DialogHeader className="flex-row items-center justify-between gap-2">
+          <DialogTitle>{translate("library.copy.title" as never)}</DialogTitle>
+          <Button
+            aria-label={translate("core.actions.close")}
+            disabled={draft.pending}
+            onClick={() => closeIfIdle(false)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
           >
-            <UI.TextInput
-              id="workflow-copy-name"
-              name="name"
-              type="text"
-              autoComplete="off"
-              value={name}
-              disabled={made !== null}
-              invalid={(tried && empty) || failure === "nameTaken" ||
-                failure === "nameRejected" || undefined}
-              onChange={(value) => {
-                setName(clip(value, NAME_LIMIT));
-                // A refused name is edited, not repeated.
-                if (failure === "nameTaken" || failure === "nameRejected") {
-                  draft.clearFailure();
-                }
-              }}
-            />
-          </UI.Field>
-          <UI.Text variant="muted">
-            {translate("library.copy.note" as never, {
-              version: source.revision,
-            })}
-          </UI.Text>
-          {failure === null || failure === "nameTaken" ||
-              failure === "nameRejected"
-            ? null
-            : (
-              <UI.InlineNotice tone="error">
-                {translate(
-                  (failure === "stepsFailed"
-                    ? "library.copy.stepsFailed"
-                    : failure === "offline"
-                    ? "library.copy.offline"
-                    : failure === "forbidden"
-                    ? "library.copy.forbidden"
-                    : "library.copy.failed") as never,
-                  { name: made?.name ?? name.trim() },
+            <XIcon aria-hidden="true" />
+          </Button>
+        </DialogHeader>
+        <form
+          noValidate
+          data-testid="make-copy-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            <FormField
+              label={translate("library.copy.name" as never)}
+              htmlFor="workflow-copy-name"
+              hint={nameHint}
+              required
+              error={nameError}
+            >
+              <Input
+                aria-describedby={fieldDescription(
+                  "workflow-copy-name",
+                  nameError,
+                  nameHint,
                 )}
-              </UI.InlineNotice>
-            )}
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="secondary"
-              disabled={draft.pending}
-              onClick={onClose}
-            >
-              {translate("core.actions.cancel")}
-            </UI.Button>
-            <UI.Button
-              type="submit"
-              variant="primary"
-              disabled={draft.pending}
-            >
-              {translate(
-                (made !== null
-                  ? "library.copy.retry"
-                  : "library.copy.submit") as never,
+                id="workflow-copy-name"
+                name="name"
+                type="text"
+                autoComplete="off"
+                value={name}
+                disabled={made !== null}
+                aria-invalid={(tried && empty) || failure === "nameTaken" ||
+                  failure === "nameRejected" || undefined}
+                onChange={(event) => {
+                  setName(clip(event.currentTarget.value, NAME_LIMIT));
+                  if (failure === "nameTaken" || failure === "nameRejected") {
+                    draft.clearFailure();
+                  }
+                }}
+              />
+            </FormField>
+            <p className="text-sm text-foreground/70">
+              {translate("library.copy.note" as never, {
+                version: source.revision,
+              })}
+            </p>
+            {failure === null || failure === "nameTaken" ||
+                failure === "nameRejected"
+              ? null
+              : (
+                <Notice tone="error">
+                  {translate(
+                    (failure === "stepsFailed"
+                      ? "library.copy.stepsFailed"
+                      : failure === "offline"
+                      ? "library.copy.offline"
+                      : failure === "forbidden"
+                      ? "library.copy.forbidden"
+                      : "library.copy.failed") as never,
+                    { name: made?.name ?? name.trim() },
+                  )}
+                </Notice>
               )}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
-      </form>
-    </UI.Dialog>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={draft.pending}
+                onClick={onClose}
+              >
+                {translate("core.actions.cancel")}
+              </Button>
+              <Button type="submit" disabled={draft.pending}>
+                {translate(
+                  (made !== null
+                    ? "library.copy.retry"
+                    : "library.copy.submit") as never,
+                )}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
 import { useRef, useState } from "react";
 import type {
   SeatMemoryEntry,
@@ -11,7 +11,9 @@ import {
   seatMemoryQueryOptions,
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 
 const without = (
   page: SeatMemoryListResponse,
@@ -69,39 +71,43 @@ export function RetireEntry(
   });
   if (!asking) {
     return (
-      <UI.Inline>
-        <UI.Button
+      <div className="flex flex-wrap items-center gap-4">
+        <Button
           autoFocus={kept.current}
           type="button"
-          variant="quiet"
+          variant="ghost"
           onClick={() => setAsking(true)}
         >
           {translate("library.seatMemory.retire")}
-        </UI.Button>
-      </UI.Inline>
+        </Button>
+      </div>
     );
   }
   return (
-    <UI.Stack
+    <div
+      className="flex flex-col gap-2"
       data-placement="detail"
       data-retire-entry={entry.id}
-      gap="compact"
     >
-      <UI.Text>{translate("library.seatMemory.retireAsk")}</UI.Text>
-      <UI.Inline gap="compact">
-        <UI.Button
-          loading={retire.isPending}
+      <p className="text-sm">{translate("library.seatMemory.retireAsk")}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          aria-busy={retire.isPending || undefined}
+          disabled={retire.isPending}
           type="button"
           variant="destructive"
           onClick={() => retire.mutate()}
         >
+          {retire.isPending
+            ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+            : null}
           {translate("library.seatMemory.retireConfirm")}
-        </UI.Button>
-        <UI.Button
+        </Button>
+        <Button
           autoFocus
           disabled={retire.isPending}
           type="button"
-          variant="secondary"
+          variant="outline"
           onClick={() => {
             kept.current = true;
             retire.reset();
@@ -109,15 +115,15 @@ export function RetireEntry(
           }}
         >
           {translate("library.seatMemory.retireKeep")}
-        </UI.Button>
-      </UI.Inline>
+        </Button>
+      </div>
       {retire.isError
         ? (
-          <UI.InlineNotice role="alert" tone="error">
+          <ArtifactNotice tone="error">
             {translate("library.seatMemory.retireFailed")}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

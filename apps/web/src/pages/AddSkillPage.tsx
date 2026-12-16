@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Combobox } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
@@ -524,7 +524,7 @@ export function AddSkillPage() {
                 {fromSaved
                   ? (
                     <>
-                      <UI.Combobox
+                      <Combobox
                         id="skill-add-sourceId"
                         disabled={reading}
                         error={problem("sourceId")}

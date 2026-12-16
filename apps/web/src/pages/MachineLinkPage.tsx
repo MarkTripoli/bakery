@@ -1,7 +1,13 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { DetailRow, SetupKey, StepItem, StepList } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { SkillPanel } from "@/components/skills/skill-layout";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import type { ApiFailure, WorkerLinkRequestResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -206,9 +212,12 @@ export function MachineLinkPage() {
     </AddFrame>
   );
   const backButton = (variant: "primary" | "secondary") => (
-    <UI.Button variant={variant} onClick={toList}>
+    <Button
+      variant={variant === "primary" ? "default" : "outline"}
+      onClick={toList}
+    >
       {translate("machines.add.back" as never)}
-    </UI.Button>
+    </Button>
   );
   const openMachine = (
     machineId: string | null,
@@ -226,9 +235,13 @@ export function MachineLinkPage() {
     return frame(
       null,
       <LoadingArea page>
-        <UI.Text aria-busy="true" variant="muted" role="status">
+        <p
+          aria-busy="true"
+          className="text-sm text-foreground/70"
+          role="status"
+        >
           {translate("machines.loading" as never)}
-        </UI.Text>
+        </p>
       </LoadingArea>,
     );
   }
@@ -240,12 +253,12 @@ export function MachineLinkPage() {
         title={translate("machines.error.title" as never)}
         description={translate("machines.error.description" as never)}
         action={
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
             onClick={() => void access.refetch()}
           >
             {translate("machines.retry" as never)}
-          </UI.Button>
+          </Button>
         }
       />,
     );
@@ -253,13 +266,13 @@ export function MachineLinkPage() {
   if (!isAdmin) {
     return frame(
       say("lead"),
-      <UI.Panel>
-        <UI.AlertBanner tone="information" role="status">
+      <SkillPanel>
+        <ArtifactNotice tone="information">
           {say("adminOnlyTitle")} {say("adminOnly")}
-        </UI.AlertBanner>
-        <UI.Inline gap="compact">
-          <UI.Button
-            variant="secondary"
+        </ArtifactNotice>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
             onClick={() => {
               void navigator.clipboard.writeText(
                 `${globalThis.location.origin}/machines/link`,
@@ -269,10 +282,10 @@ export function MachineLinkPage() {
             {copied
               ? translate("machines.wizard.copied" as never)
               : say("copyAddress")}
-          </UI.Button>
+          </Button>
           {backButton("secondary")}
-        </UI.Inline>
-      </UI.Panel>,
+        </div>
+      </SkillPanel>,
     );
   }
 
@@ -301,9 +314,9 @@ export function MachineLinkPage() {
       phases: readonly [StepPhase, StepPhase, StepPhase];
     },
   ) => (
-    <UI.Panel padding="flush">
-      <UI.StepList label={say("title")}>
-        <UI.StepItem
+    <Card className="gap-0 py-0">
+      <StepList label={say("title")}>
+        <StepItem
           number={1}
           status="upcoming"
           statusLabel={stepStatusLabel(translate, 1, parts.phases[0])}
@@ -311,8 +324,8 @@ export function MachineLinkPage() {
           summary={codeShown ? shownCode : undefined}
         >
           {parts.codeBody}
-        </UI.StepItem>
-        <UI.StepItem
+        </StepItem>
+        <StepItem
           number={2}
           status="upcoming"
           statusLabel={stepStatusLabel(translate, 2, parts.phases[1])}
@@ -320,17 +333,17 @@ export function MachineLinkPage() {
           summary={parts.approveSummary}
         >
           {parts.approveBody}
-        </UI.StepItem>
-        <UI.StepItem
+        </StepItem>
+        <StepItem
           number={3}
           status="upcoming"
           statusLabel={stepStatusLabel(translate, 3, parts.phases[2])}
           title={translate("machines.add.step3" as never)}
         >
           {checksList}
-        </UI.StepItem>
-      </UI.StepList>
-    </UI.Panel>
+        </StepItem>
+      </StepList>
+    </Card>
   );
 
   if (approved !== null) {
@@ -348,35 +361,31 @@ export function MachineLinkPage() {
     }`;
     return frame(
       say("foundLead", { organization: organizationName }),
-      <UI.Stack gap="standard">
+      <div className="flex flex-col gap-4">
         {stopped || followFailed
           ? (
-            <UI.Panel>
-              <UI.AlertBanner
-                tone={stopped ? "warning" : "error"}
-                role={stopped ? "status" : "alert"}
-              >
+            <SkillPanel>
+              <ArtifactNotice tone={stopped ? "warning" : "error"}>
                 {say(stopped ? "ranOut" : "followFailed")}
-              </UI.AlertBanner>
-              <UI.Inline gap="compact">
+              </ArtifactNotice>
+              <div className="flex flex-wrap items-center gap-2">
                 {stopped
                   ? (
-                    <UI.Button variant="primary" onClick={reset}>
+                    <Button onClick={reset}>
                       {say("newCode")}
-                    </UI.Button>
+                    </Button>
                   )
                   : (
-                    <UI.Button
-                      variant="primary"
+                    <Button
                       disabled={arrival.status.isFetching}
                       onClick={() => void arrival.status.refetch()}
                     >
                       {translate("machines.retry" as never)}
-                    </UI.Button>
+                    </Button>
                   )}
                 {backButton("secondary")}
-              </UI.Inline>
-            </UI.Panel>
+              </div>
+            </SkillPanel>
           )
           : offline && progress === null
           ? <OfflineRead />
@@ -405,7 +414,7 @@ export function MachineLinkPage() {
               />
             </>
           )}
-      </UI.Stack>,
+      </div>,
     );
   }
 
@@ -417,51 +426,58 @@ export function MachineLinkPage() {
         : translate(`machines.os.${found.os}` as never)
     } ${found.architecture === "x64" ? "x86_64" : found.architecture}`;
 
+  const codeError = refusal === "codeRequired" || refusal === "unknownCode"
+    ? say(refusal)
+    : undefined;
   const codeBody = codeShown ? null : (
-    <UI.Stack gap="standard">
+    <div className="flex flex-col gap-4">
       {expired
         ? (
-          <UI.AlertBanner tone="warning" role="status">
+          <ArtifactNotice tone="warning">
             {say("expired", { code: shownCode })}
-          </UI.AlertBanner>
+          </ArtifactNotice>
         )
         : null}
       {refusal === "tooMany" || refusal === "findFailed"
         ? (
-          <UI.AlertBanner tone="error" role="alert">
+          <ArtifactNotice tone="error">
             {say(refusal)}
-          </UI.AlertBanner>
+          </ArtifactNotice>
         )
         : null}
-      <UI.Field
+      <FormField
         label={say("code")}
         htmlFor="machine-link-code"
         hint={say("codeHint")}
-        error={refusal === "codeRequired" || refusal === "unknownCode"
-          ? say(refusal)
-          : undefined}
+        error={codeError}
         required
       >
-        <UI.TextInput
+        <Input
           id="machine-link-code"
           name="code"
           type="text"
           autoComplete="off"
-          invalid={refusal === "codeRequired" || refusal === "unknownCode"}
+          aria-describedby={fieldDescription(
+            "machine-link-code",
+            codeError,
+            say("codeHint"),
+          )}
+          aria-invalid={codeError === undefined ? undefined : true}
+          aria-required="true"
           value={code}
-          onChange={setCode}
+          onChange={(event) => setCode(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") find();
           }}
         />
-      </UI.Field>
-      <UI.Inline gap="compact">
-        <UI.Button variant="primary" disabled={busy} onClick={find}>
+      </FormField>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button disabled={busy} onClick={find}>
           {say("find")}
-        </UI.Button>
+        </Button>
         {backButton("secondary")}
-      </UI.Inline>
-    </UI.Stack>
+      </div>
+    </div>
   );
 
   if (found === null || expired) {
@@ -481,12 +497,14 @@ export function MachineLinkPage() {
       steps({
         codeBody: null,
         approveBody: (
-          <UI.Stack gap="standard">
-            <UI.AlertBanner tone="information" role="status">
+          <div className="flex flex-col gap-4">
+            <ArtifactNotice tone="information">
               {say("declined")}
-            </UI.AlertBanner>
-            <UI.Inline gap="compact">{backButton("primary")}</UI.Inline>
-          </UI.Stack>
+            </ArtifactNotice>
+            <div className="flex flex-wrap items-center gap-2">
+              {backButton("primary")}
+            </div>
+          </div>
         ),
         phases: ["done", "done", "upcoming"],
       }),
@@ -504,26 +522,25 @@ export function MachineLinkPage() {
       steps({
         codeBody: null,
         approveBody: (
-          <UI.Stack gap="standard">
-            <UI.AlertBanner tone="information" role="status">
+          <div className="flex flex-col gap-4">
+            <ArtifactNotice tone="information">
               {approver === undefined
                 ? say("approvedBySomeone", { ago })
                 : say("approvedBy", { name: approver, ago })}
-            </UI.AlertBanner>
-            <UI.Inline gap="compact">
+            </ArtifactNotice>
+            <div className="flex flex-wrap items-center gap-2">
               {hostId === null ? null : (
-                <UI.Button
-                  variant="primary"
+                <Button
                   onClick={() => openMachine(hostId)}
                 >
                   {translate("machines.add.open" as never, {
                     name: joined.data?.name ?? found.hostname,
                   })}
-                </UI.Button>
+                </Button>
               )}
               {backButton(hostId === null ? "primary" : "secondary")}
-            </UI.Inline>
-          </UI.Stack>
+            </div>
+          </div>
         ),
         phases: ["done", "done", "upcoming"],
       }),
@@ -535,28 +552,31 @@ export function MachineLinkPage() {
     steps({
       codeBody: null,
       approveBody: (
-        <UI.Stack gap="standard">
-          <UI.Stack gap="compact">
-            <UI.Text variant="muted">{say("checkCode")}</UI.Text>
-            <UI.SetupKey variant="pairing">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-foreground/70">{say("checkCode")}</p>
+            <SetupKey variant="pairing">
               {shownCode}
-            </UI.SetupKey>
-            <UI.Stack gap="compact" data-testid="machine-link-says">
-              <UI.DetailRow label={say("computer")}>
+            </SetupKey>
+            <div
+              className="flex flex-col gap-2"
+              data-testid="machine-link-says"
+            >
+              <DetailRow label={say("computer")}>
                 {found.hostname}
-              </UI.DetailRow>
-              <UI.DetailRow label={say("system")}>{system}</UI.DetailRow>
+              </DetailRow>
+              <DetailRow label={say("system")}>{system}</DetailRow>
               {found.supported
                 ? (
-                  <UI.DetailRow label={say("timeLeft")}>
+                  <DetailRow label={say("timeLeft")}>
                     {say("minutesLeft", {
                       minutes: minutesLeft(found.expiresAt, now),
                     })}
-                  </UI.DetailRow>
+                  </DetailRow>
                 )
                 : null}
-            </UI.Stack>
-          </UI.Stack>
+            </div>
+          </div>
           {found.supported
             ? (
               <>
@@ -566,55 +586,53 @@ export function MachineLinkPage() {
                   showProblems={showProblems}
                   translate={translate}
                 />
-                <UI.Text variant="muted">
+                <p className="text-sm text-foreground/70">
                   {say("warning", { organization: organizationName })}
-                </UI.Text>
+                </p>
               </>
             )
             : (
-              <UI.AlertBanner tone="warning" role="status">
+              <ArtifactNotice tone="warning">
                 {say("unsupported", { system })}
-              </UI.AlertBanner>
+              </ArtifactNotice>
             )}
           {failed === null ? null : (
-            <UI.AlertBanner tone="error" role="alert">
+            <ArtifactNotice tone="error">
               {say(`${failed}Failed`)}
-            </UI.AlertBanner>
+            </ArtifactNotice>
           )}
-          <UI.Inline gap="compact">
+          <div className="flex flex-wrap items-center gap-2">
             {found.supported
               ? (
                 <>
-                  <UI.Button
-                    variant="primary"
+                  <Button
                     disabled={busy}
                     onClick={() => void decide("approve")}
                   >
                     {say("approve")}
-                  </UI.Button>
-                  <UI.Button
-                    variant="secondary"
+                  </Button>
+                  <Button
+                    variant="outline"
                     disabled={busy}
                     onClick={() => void decide("decline")}
                   >
                     {say("decline")}
-                  </UI.Button>
+                  </Button>
                 </>
               )
               : (
                 <>
-                  <UI.Button
-                    variant="primary"
+                  <Button
                     disabled={busy}
                     onClick={() => void decide("decline")}
                   >
                     {say("decline")}
-                  </UI.Button>
+                  </Button>
                   {backButton("secondary")}
                 </>
               )}
-          </UI.Inline>
-        </UI.Stack>
+          </div>
+        </div>
       ),
       phases: ["done", "current", "upcoming"],
     }),

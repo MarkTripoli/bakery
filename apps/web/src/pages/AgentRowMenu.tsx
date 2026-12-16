@@ -1,5 +1,10 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { AgentSettings } from "./machine-agent-settings.ts";
@@ -19,34 +24,34 @@ export function AgentRowMenu(
   const autoUpdate = settings.autoUpdateOf(row);
   if (autoUpdate === null) return null;
   return (
-    <UI.Popover
-      label={say("menu.label", { agent: name })}
-      variant="interactive"
-      align="end"
-      open={open}
-      onOpenChange={setOpen}
-      triggerAppearance="toolbar"
-      trigger={
-        <>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          aria-label={say("menu.label", { agent: name })}
+          size="sm"
+          variant="ghost"
+        >
           {say("menu.more")}
-          <UI.VisuallyHidden>{name}</UI.VisuallyHidden>
-        </>
-      }
-    >
-      <UI.Menu
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
         aria-label={say("menu.label", { agent: name })}
-        variant="selection"
-        items={[{
-          id: "autoUpdate",
-          label: say("menu.autoUpdate"),
-          selected: autoUpdate,
-          disabled: settings.busy,
-        }]}
-        onSelect={() => {
-          setOpen(false);
-          settings.choose(row);
-        }}
-      />
-    </UI.Popover>
+        className="w-auto p-1"
+      >
+        <Button
+          aria-pressed={autoUpdate}
+          disabled={settings.busy}
+          variant="ghost"
+          className="w-full justify-start"
+          onClick={() => {
+            setOpen(false);
+            settings.choose(row);
+          }}
+        >
+          {say("menu.autoUpdate")}
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -1,6 +1,15 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { PresetOption, SearchField } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   skillsQueryOptions,
@@ -39,7 +48,7 @@ export function SkillChangeNotes(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.Text variant="muted">
+    <p className="text-sm text-foreground/70">
       {noneInUse
         ? translate("library.agent.skills.dialog.noneInUse", {
           agent: agentName,
@@ -48,7 +57,7 @@ export function SkillChangeNotes(
         : translate("library.agent.skills.dialog.runs", {
           current: currentRevision,
         })}
-    </UI.Text>
+    </p>
   );
 }
 
@@ -80,121 +89,132 @@ export function ChooseVersionDialog(
   const chosen = picked === null || picked === row.versionId ? null : picked;
   const chosenVersion = published.find((version) => version.id === chosen);
   return (
-    <UI.Dialog
+    <Dialog
       open
       onOpenChange={(next) => !next && !frame.pending && frame.onClose()}
-      state={frame.pending ? "submitting" : "open"}
-      title={translate("library.agent.skills.dialog.choose.title", {
-        skill: skillName,
-        agent: frame.agentName,
-      })}
-      variant="form"
     >
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (chosen === null) {
-            setTried(true);
-            return;
-          }
-          onSave(withBinding(bindings, row.bindingName, chosen));
-        }}
+      <DialogContent
+        aria-busy={frame.pending || undefined}
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        showCloseButton={false}
       >
-        <UI.Stack gap="standard">
-          {versions.isPending
-            ? (
-              <LoadingArea>
-                <UI.Skeleton shape="row" />
-              </LoadingArea>
-            )
-            : versions.isError
-            ? (
-              <UI.InlineNotice tone="error">
-                {translate("library.agent.skills.dialog.choose.failed", {
+        <DialogHeader>
+          <DialogTitle>
+            {translate("library.agent.skills.dialog.choose.title", {
+              skill: skillName,
+              agent: frame.agentName,
+            })}
+          </DialogTitle>
+        </DialogHeader>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (chosen === null) {
+              setTried(true);
+              return;
+            }
+            onSave(withBinding(bindings, row.bindingName, chosen));
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            {versions.isPending
+              ? (
+                <LoadingArea>
+                  <Skeleton className="h-10 w-full" />
+                </LoadingArea>
+              )
+              : versions.isError
+              ? (
+                <ArtifactNotice tone="error">
+                  {translate("library.agent.skills.dialog.choose.failed", {
+                    skill: skillName,
+                  })}
+                </ArtifactNotice>
+              )
+              : published.length === 0
+              ? (
+                <p className="text-sm text-foreground/70">
+                  {translate("library.agent.skills.dialog.choose.empty", {
+                    skill: skillName,
+                  })}
+                </p>
+              )
+              : (
+                <div
+                  className="flex flex-col gap-2"
+                  role="radiogroup"
+                  aria-label={translate(
+                    "library.agent.skills.dialog.choose.legend",
+                    { skill: skillName },
+                  )}
+                >
+                  {published.map((version) => (
+                    <PresetOption
+                      key={version.id}
+                      checked={(picked ?? row.versionId) === version.id}
+                      description={version.id === row.versionId
+                        ? translate(
+                          "library.agent.skills.dialog.choose.usedNow",
+                        )
+                        : undefined}
+                      disabled={frame.pending}
+                      name="agent-skill-version"
+                      onChange={() => setPicked(version.id)}
+                      title={translate(
+                        "library.agent.skills.dialog.choose.option",
+                        {
+                          version: version.revision,
+                          date: date(version.publishedAt ?? version.createdAt),
+                        },
+                      )}
+                      value={version.id}
+                    />
+                  ))}
+                </div>
+              )}
+            {tried && chosen === null
+              ? (
+                <p className="text-xs text-foreground/70" role="alert">
+                  {translate("library.agent.skills.dialog.choose.nothing")}
+                </p>
+              )
+              : null}
+            <p className="text-sm">
+              {chosenVersion === undefined
+                ? translate("library.agent.skills.dialog.use.bodyChosen", {
+                  agent: frame.agentName,
+                  next: frame.nextRevision,
+                  current: frame.currentRevision,
                   skill: skillName,
-                })}
-              </UI.InlineNotice>
-            )
-            : published.length === 0
-            ? (
-              <UI.Text variant="muted">
-                {translate("library.agent.skills.dialog.choose.empty", {
+                })
+                : translate("library.agent.skills.dialog.use.body", {
+                  agent: frame.agentName,
+                  next: frame.nextRevision,
+                  current: frame.currentRevision,
                   skill: skillName,
+                  version: chosenVersion.revision,
                 })}
-              </UI.Text>
-            )
-            : (
-              <UI.Stack
-                gap="compact"
-                role="radiogroup"
-                aria-label={translate(
-                  "library.agent.skills.dialog.choose.legend",
-                  { skill: skillName },
-                )}
+            </p>
+            <SkillChangeNotes {...frame} />
+            {frame.notice}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                disabled={frame.pending}
+                onClick={frame.onClose}
               >
-                {published.map((version) => (
-                  <UI.PresetOption
-                    key={version.id}
-                    checked={(picked ?? row.versionId) === version.id}
-                    description={version.id === row.versionId
-                      ? translate("library.agent.skills.dialog.choose.usedNow")
-                      : undefined}
-                    disabled={frame.pending}
-                    name="agent-skill-version"
-                    onChange={() => setPicked(version.id)}
-                    title={translate(
-                      "library.agent.skills.dialog.choose.option",
-                      {
-                        version: version.revision,
-                        date: date(version.publishedAt ?? version.createdAt),
-                      },
-                    )}
-                    value={version.id}
-                  />
-                ))}
-              </UI.Stack>
-            )}
-          {tried && chosen === null
-            ? (
-              <UI.Text variant="caption" role="alert">
-                {translate("library.agent.skills.dialog.choose.nothing")}
-              </UI.Text>
-            )
-            : null}
-          <UI.Text>
-            {chosenVersion === undefined
-              ? translate("library.agent.skills.dialog.use.bodyChosen", {
-                agent: frame.agentName,
-                next: frame.nextRevision,
-                current: frame.currentRevision,
-                skill: skillName,
-              })
-              : translate("library.agent.skills.dialog.use.body", {
-                agent: frame.agentName,
-                next: frame.nextRevision,
-                current: frame.currentRevision,
-                skill: skillName,
-                version: chosenVersion.revision,
-              })}
-          </UI.Text>
-          <SkillChangeNotes {...frame} />
-          {frame.notice}
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="secondary"
-              disabled={frame.pending}
-              onClick={frame.onClose}
-            >
-              {translate("core.actions.cancel")}
-            </UI.Button>
-            <UI.Button type="submit" variant="primary" disabled={frame.pending}>
-              {translate("library.agent.skills.dialog.save")}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
-      </form>
-    </UI.Dialog>
+                {translate("core.actions.cancel")}
+              </Button>
+              <Button type="submit" disabled={frame.pending}>
+                {translate("library.agent.skills.dialog.save")}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -230,124 +250,135 @@ export function AddSkillDialog(
   );
   const chosen = offered.find((skill) => skill.id === picked) ?? null;
   return (
-    <UI.Dialog
+    <Dialog
       open
       onOpenChange={(next) => !next && !frame.pending && frame.onClose()}
-      state={frame.pending ? "submitting" : "open"}
-      title={translate("library.agent.skills.dialog.add.title", {
-        agent: frame.agentName,
-      })}
-      variant="form"
     >
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (chosen === null || chosen.activeVersionId === null) {
-            setTried(true);
-            return;
-          }
-          onSave(
-            withBinding(
-              bindings,
-              freeBindingName(bindings, chosen.slug),
-              chosen.activeVersionId,
-            ),
-          );
-        }}
+      <DialogContent
+        aria-busy={frame.pending || undefined}
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        showCloseButton={false}
       >
-        <UI.Stack gap="standard">
-          <UI.SearchField
-            clearLabel={translate("core.actions.clearSearch")}
-            aria-label={translate("library.agent.skills.dialog.add.find")}
-            id="agent-skill-find"
-            maxLength={200}
-            onChange={(event) => setTyped(event.currentTarget.value)}
-            placeholder={translate("library.agent.skills.dialog.add.find")}
-            value={typed}
-          />
-          {skills.isPending
-            ? (
-              <LoadingArea>
-                <UI.Skeleton shape="row" />
-              </LoadingArea>
-            )
-            : skills.isError
-            ? (
-              <UI.InlineNotice tone="error">
-                {translate("library.agent.skills.dialog.add.failed")}
-              </UI.InlineNotice>
-            )
-            : offered.length === 0
-            ? (
-              <UI.Text variant="muted">
-                {translate("library.agent.skills.dialog.add.none")}
-              </UI.Text>
-            )
-            : (
-              <UI.Stack
-                gap="compact"
-                role="radiogroup"
-                aria-label={translate("library.agent.skills.dialog.add.legend")}
+        <DialogHeader>
+          <DialogTitle>
+            {translate("library.agent.skills.dialog.add.title", {
+              agent: frame.agentName,
+            })}
+          </DialogTitle>
+        </DialogHeader>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (chosen === null || chosen.activeVersionId === null) {
+              setTried(true);
+              return;
+            }
+            onSave(
+              withBinding(
+                bindings,
+                freeBindingName(bindings, chosen.slug),
+                chosen.activeVersionId,
+              ),
+            );
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            <SearchField
+              clearLabel={translate("core.actions.clearSearch")}
+              aria-label={translate("library.agent.skills.dialog.add.find")}
+              id="agent-skill-find"
+              maxLength={200}
+              onChange={(event) => setTyped(event.currentTarget.value)}
+              placeholder={translate("library.agent.skills.dialog.add.find")}
+              value={typed}
+            />
+            {skills.isPending
+              ? (
+                <LoadingArea>
+                  <Skeleton className="h-10 w-full" />
+                </LoadingArea>
+              )
+              : skills.isError
+              ? (
+                <ArtifactNotice tone="error">
+                  {translate("library.agent.skills.dialog.add.failed")}
+                </ArtifactNotice>
+              )
+              : offered.length === 0
+              ? (
+                <p className="text-sm text-foreground/70">
+                  {translate("library.agent.skills.dialog.add.none")}
+                </p>
+              )
+              : (
+                <div
+                  className="flex flex-col gap-2"
+                  role="radiogroup"
+                  aria-label={translate(
+                    "library.agent.skills.dialog.add.legend",
+                  )}
+                >
+                  {offered.map((skill) => {
+                    const belongs = belongsToWords(skill.scope);
+                    return (
+                      <PresetOption
+                        key={skill.id}
+                        checked={picked === skill.id}
+                        description={translate(
+                          "library.agent.skills.dialog.add.option",
+                          {
+                            belongsTo: translate(belongs.key),
+                            version: skill.activeRevision ?? 0,
+                          },
+                        )}
+                        disabled={frame.pending}
+                        name="agent-skill-add"
+                        onChange={() => setPicked(skill.id)}
+                        title={skill.name}
+                        value={skill.id}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            {tried && chosen === null
+              ? (
+                <p className="text-xs text-foreground/70" role="alert">
+                  {translate("library.agent.skills.dialog.add.nothing")}
+                </p>
+              )
+              : null}
+            <p className="text-xs text-foreground/70">
+              {translate("library.agent.skills.dialog.add.note", {
+                agent: frame.agentName,
+              })}
+            </p>
+            <p className="text-sm">
+              {translate("library.agent.skills.dialog.add.body", {
+                agent: frame.agentName,
+                next: frame.nextRevision,
+                current: frame.currentRevision,
+              })}
+            </p>
+            {frame.noneInUse ? <SkillChangeNotes {...frame} /> : null}
+            {frame.notice}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                disabled={frame.pending}
+                onClick={frame.onClose}
               >
-                {offered.map((skill) => {
-                  const belongs = belongsToWords(skill.scope);
-                  return (
-                    <UI.PresetOption
-                      key={skill.id}
-                      checked={picked === skill.id}
-                      description={translate(
-                        "library.agent.skills.dialog.add.option",
-                        {
-                          belongsTo: translate(belongs.key),
-                          version: skill.activeRevision ?? 0,
-                        },
-                      )}
-                      disabled={frame.pending}
-                      name="agent-skill-add"
-                      onChange={() => setPicked(skill.id)}
-                      title={skill.name}
-                      value={skill.id}
-                    />
-                  );
-                })}
-              </UI.Stack>
-            )}
-          {tried && chosen === null
-            ? (
-              <UI.Text variant="caption" role="alert">
-                {translate("library.agent.skills.dialog.add.nothing")}
-              </UI.Text>
-            )
-            : null}
-          <UI.Text variant="caption">
-            {translate("library.agent.skills.dialog.add.note", {
-              agent: frame.agentName,
-            })}
-          </UI.Text>
-          <UI.Text>
-            {translate("library.agent.skills.dialog.add.body", {
-              agent: frame.agentName,
-              next: frame.nextRevision,
-              current: frame.currentRevision,
-            })}
-          </UI.Text>
-          {frame.noneInUse ? <SkillChangeNotes {...frame} /> : null}
-          {frame.notice}
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="secondary"
-              disabled={frame.pending}
-              onClick={frame.onClose}
-            >
-              {translate("core.actions.cancel")}
-            </UI.Button>
-            <UI.Button type="submit" variant="primary" disabled={frame.pending}>
-              {translate("library.agent.skills.dialog.add.confirm")}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
-      </form>
-    </UI.Dialog>
+                {translate("core.actions.cancel")}
+              </Button>
+              <Button type="submit" disabled={frame.pending}>
+                {translate("library.agent.skills.dialog.add.confirm")}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,5 +1,11 @@
 import { useEffect } from "react";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { DataTable, StackedRow } from "@bakery/ui";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
+import { HelpTip } from "@/components/help-tip";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useShellViewport } from "../app/responsive.ts";
@@ -91,7 +97,7 @@ export function MachineChecks(
   }, [focusChecks, isRetired]);
   const rows = softwareRows(componentItems);
   return (
-    <UI.Stack gap="spacious">
+    <div className="flex flex-col gap-6">
       {!isRetired
         ? (
           <MachinePanel
@@ -109,7 +115,8 @@ export function MachineChecks(
               )
               : blockers.isError
               ? (
-                <UI.ErrorState
+                <LoadFailedState
+                  size="panel"
                   title={message(
                     translate,
                     "machines.error.title",
@@ -119,12 +126,9 @@ export function MachineChecks(
                     "machines.error.description",
                   )}
                   action={
-                    <UI.Button
-                      variant="secondary"
-                      onClick={() => void blockers.refetch()}
-                    >
+                    <LoadFailedAction onClick={() => void blockers.refetch()}>
                       {message(translate, "machines.retry")}
-                    </UI.Button>
+                    </LoadFailedAction>
                   }
                 />
               )
@@ -152,7 +156,7 @@ export function MachineChecks(
         isRetired={isRetired}
         formatDate={formatDate}
       />
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -205,8 +209,8 @@ function SoftwareSection(
       update.kind !== "available"
     ) return null;
     return (
-      <UI.Button
-        variant="secondary"
+      <Button
+        variant="outline"
         aria-label={message(translate, "machines.software.updateLabel", {
           name: softwareName(translate, row.name),
           version: update.version,
@@ -216,28 +220,27 @@ function SoftwareSection(
         {message(translate, "machines.software.updateButton", {
           version: update.version,
         })}
-      </UI.Button>
+      </Button>
     );
   };
   const updateCell = (row: SoftwareRow) => {
     const action = updateAction(row);
     return (
-      <UI.Stack gap="compact">
-        <UI.Text data-hung-tip>
+      <div className="flex flex-col gap-2">
+        <p className="flex items-start gap-1 text-sm" data-hung-tip>
           {updateText(row)}
           {row.installedBy === "external"
             ? (
-              <UI.HelpTip
-                closeLabel={translate("core.actions.close")}
-                label={updateText(row)}
-              >
+              <HelpTip label={updateText(row)}>
                 {message(translate, "machines.software.update.externalHelp")}
-              </UI.HelpTip>
+              </HelpTip>
             )
             : null}
-        </UI.Text>
-        {action === null ? null : <UI.Inline>{action}</UI.Inline>}
-      </UI.Stack>
+        </p>
+        {action === null
+          ? null
+          : <div className="flex flex-wrap items-center gap-2">{action}</div>}
+      </div>
     );
   };
   return (
@@ -247,21 +250,30 @@ function SoftwareSection(
     >
       {change.readFailed
         ? (
-          <UI.InlineNotice
+          <ArtifactNotice
             tone="error"
             action={
-              <UI.Button
-                loading={change.readRetrying}
+              <Button
+                aria-busy={change.readRetrying || undefined}
+                disabled={change.readRetrying}
                 onClick={change.retryRead}
                 type="button"
-                variant="quiet"
+                variant="ghost"
               >
+                {change.readRetrying
+                  ? (
+                    <LoaderCircleIcon
+                      aria-hidden="true"
+                      className="animate-spin"
+                    />
+                  )
+                  : null}
                 {message(translate, "machines.retry")}
-              </UI.Button>
+              </Button>
             }
           >
             {message(translate, "machines.software.readFailed")}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
       <SoftwareOperationCard
@@ -272,58 +284,62 @@ function SoftwareSection(
         isAdmin={isAdmin}
         formatDate={formatDate}
       />
-      <UI.Text variant="muted">
+      <p className="text-sm text-foreground/70">
         {message(translate, "machines.software.intro")}
-      </UI.Text>
+      </p>
       {nextComponentCursor
         ? (
-          <UI.AlertBanner tone="information">
+          <ArtifactNotice tone="information">
             {message(translate, "machines.pagination.truncated.components", {
               count: rows.length,
             })}
-          </UI.AlertBanner>
+          </ArtifactNotice>
         )
         : null}
       {components.isError
         ? (
-          <UI.ErrorState
+          <LoadFailedState
+            size="panel"
             title={message(translate, "machines.error.title")}
             description={message(translate, "machines.error.description")}
             action={
-              <UI.Button
-                variant="secondary"
-                onClick={() => void components.refetch()}
-              >
+              <LoadFailedAction onClick={() => void components.refetch()}>
                 {message(translate, "machines.retry")}
-              </UI.Button>
+              </LoadFailedAction>
             }
           />
         )
         : rows.length > 0 && phone
         ? (
-          <UI.Stack
-            gap="none"
+          <div
+            className="flex flex-col"
             role="list"
             aria-label={message(translate, "machines.software.title")}
           >
             {rows.map((row) => (
               <div key={row.key} role="listitem">
-                <UI.StackedRow
+                <StackedRow
                   title={row.agent
                     ? message(translate, `machines.agent.${row.agent}`)
                     : row.name}
                   status={
-                    <UI.Badge
-                      tone={row.update.kind === "available"
+                    <Badge
+                      data-tone={row.update.kind === "available"
                         ? "warning"
                         : "neutral"}
+                      variant={row.update.kind === "available"
+                        ? "outline"
+                        : "secondary"}
+                      className={row.update.kind === "available"
+                        ? "border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-100"
+                        : undefined}
                     >
                       {updateText(row)}
-                    </UI.Badge>
+                    </Badge>
                   }
                 >
                   {updateAction(row)}
-                  <UI.Text variant="caption">
+                  <p className="text-xs text-foreground/70">
                     {message(translate, "machines.software.line", {
                       kind: message(
                         translate,
@@ -335,15 +351,15 @@ function SoftwareSection(
                         `machines.software.owner.${row.installedBy}`,
                       ),
                     })}
-                  </UI.Text>
-                </UI.StackedRow>
+                  </p>
+                </StackedRow>
               </div>
             ))}
-          </UI.Stack>
+          </div>
         )
         : rows.length > 0
         ? (
-          <UI.DataTable
+          <DataTable
             caption={message(translate, "machines.software.title")}
             captionHidden
             columns={[
@@ -387,32 +403,38 @@ function SoftwareSection(
           />
         )
         : components.isSuccess
-        ? <UI.Text>{message(translate, "machines.software.empty")}</UI.Text>
+        ? (
+          <p className="text-sm">
+            {message(translate, "machines.software.empty")}
+          </p>
+        )
         : <MachineLoading label={message(translate, "machines.loading")} />}
-      {change.notice === null ? null : (
-        <UI.Text variant="error" role="alert">
-          {message(
-            translate,
-            change.notice === "inProgress"
-              ? "machines.software.notice.inProgress"
-              : change.notice === "readFailed"
-              ? "machines.software.notice.readFailed"
-              : "machines.software.notice.failed",
-          )}
-        </UI.Text>
-      )}
+      {change.notice === null
+        ? null
+        : (
+          <p className="text-sm text-destructive" role="alert">
+            {message(
+              translate,
+              change.notice === "inProgress"
+                ? "machines.software.notice.inProgress"
+                : change.notice === "readFailed"
+                ? "machines.software.notice.readFailed"
+                : "machines.software.notice.failed",
+            )}
+          </p>
+        )}
       <SoftwareConfirm change={change} machine={machine} offline={offline} />
       {componentContinuation.isError
         ? (
-          <UI.AlertBanner tone="error">
+          <ArtifactNotice tone="error">
             {message(translate, "machines.pagination.error.components")}
-          </UI.AlertBanner>
+          </ArtifactNotice>
         )
         : null}
       {nextComponentCursor
         ? (
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
             disabled={componentContinuation.isFetching}
             onClick={() =>
               componentContinuation.isError
@@ -422,7 +444,7 @@ function SoftwareSection(
             {componentContinuation.isFetching
               ? message(translate, "machines.pagination.loadingMore")
               : message(translate, "machines.pagination.loadMore")}
-          </UI.Button>
+          </Button>
         )
         : null}
     </MachinePanel>

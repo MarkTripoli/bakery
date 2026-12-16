@@ -1,5 +1,7 @@
 import type { Translator } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { CodeBlock } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { clockText } from "./machine-add.ts";
 import { supportedRows } from "./machine-systems.ts";
 import { useCopiedFlash } from "../app/use-copied-flash.ts";
@@ -15,8 +17,8 @@ function CommandBox(
 ) {
   const [copied, setCopied] = useCopiedFlash();
   return (
-    <UI.Stack gap="compact">
-      <UI.CodeBlock
+    <div className="flex flex-col gap-2">
+      <CodeBlock
         code={command}
         language="bash"
         variant="command"
@@ -24,9 +26,8 @@ function CommandBox(
         role="region"
         aria-label={translate("machines.add.commandLabel" as never)}
       />
-      <UI.Inline gap="compact">
-        <UI.Button
-          variant="primary"
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
           onClick={() => {
             void (async () => {
               try {
@@ -43,9 +44,9 @@ function CommandBox(
               ? "machines.wizard.copied"
               : "machines.wizard.copy") as never,
           )}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Stack>
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -67,28 +68,28 @@ export function MachineCommand(
     <>
       {release.workerReleaseState === "none"
         ? (
-          <UI.AlertBanner tone="warning" role="status">
+          <ArtifactNotice tone="warning">
             {translate("machines.add.release.none" as never)}
-          </UI.AlertBanner>
+          </ArtifactNotice>
         )
         : null}
       <CommandBox command={command} translate={translate} />
-      <UI.Text variant="muted">
+      <p className="text-sm text-foreground/70">
         {translate("machines.add.terminal" as never)}
-      </UI.Text>
-      <UI.Text variant="muted">
+      </p>
+      <p className="text-sm text-foreground/70">
         {translate("machines.add.once" as never, {
           clock: clockText(expiresAt, now),
           systems: systemsText(translate),
         })}
-      </UI.Text>
+      </p>
       {release.workerRelease
         ? (
-          <UI.Text variant="muted">
+          <p className="text-sm text-foreground/70">
             {translate("machines.add.release.published" as never, {
               version: release.workerRelease,
             })}
-          </UI.Text>
+          </p>
         )
         : null}
     </>

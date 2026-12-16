@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { Combobox } from "@bakery/ui";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
@@ -23,19 +24,31 @@ export function MachineTabs(
   const phone = useShellViewport() === "phone";
   if (!phone) {
     return (
-      <UI.Tabs
-        aria-label={ariaLabel}
-        onSelect={onSelect}
-        selectedId={selectedId}
-        tabs={tabs}
-        variant="route"
-      />
+      <Tabs onValueChange={onSelect} value={selectedId}>
+        <TabsList aria-label={ariaLabel} variant="line">
+          {tabs.map((tab) => (
+            <TabsTrigger key={tab.id} value={tab.id}>
+              {tab.label}
+              {tab.badge}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {tabs.map((tab) => (
+          <TabsContent
+            className="flex min-w-0 flex-col gap-4"
+            key={tab.id}
+            value={tab.id}
+          >
+            {tab.content}
+          </TabsContent>
+        ))}
+      </Tabs>
     );
   }
   const selected = tabs.find((tab) => tab.id === selectedId) ?? tabs[0];
   return (
-    <UI.Stack gap="standard">
-      <UI.Combobox
+    <div className="flex flex-col gap-4">
+      <Combobox
         appearance="filter"
         label={ariaLabel}
         name="machine-section"
@@ -50,9 +63,13 @@ export function MachineTabs(
         }))}
         value={selected?.id ?? ""}
       />
-      <UI.Stack gap="standard" role="region" aria-label={selected?.label}>
+      <div
+        className="flex flex-col gap-4"
+        role="region"
+        aria-label={selected?.label}
+      >
         {selected?.content}
-      </UI.Stack>
-    </UI.Stack>
+      </div>
+    </div>
   );
 }
