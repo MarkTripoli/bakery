@@ -1569,19 +1569,25 @@ test.describe("artifact retrieval states", () => {
     expect(lightAccessibility.violations).toEqual([]);
   });
 
-  test("stops animating the loading skeleton when reduced motion is requested", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await stubArtifactReads(page);
-    await page.route("**/v1/artifact-versions/*/content**", () => {});
+  test(
+    "stops animating the content and comments skeletons when reduced motion is requested",
+    async ({ page }, testInfo) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await stubArtifactReads(page);
+      await page.route("**/v1/artifact-versions/*/content**", () => {});
+      await page.route("**/v1/artifact-versions/*/comments**", () => {});
+      await page.route("**/v1/artifacts/*/comments**", () => {});
 
-    const skeleton = page.locator(
-      '[data-slot="skeleton"]',
-    ).last();
-    await firstRender(() => page.goto(ARTIFACT_PATH), async (timeout) => {
-      await expect(skeleton).toBeVisible({ timeout });
-    });
-    await expect.poll(() =>
-      skeleton.evaluate((element) => getComputedStyle(element).animationName)
-    ).toBe("none");
-  });
+      const skeletons = page.locator('[data-slot="skeleton"]:visible');
+      const shown = testInfo.project.name === "mobile" ? 1 : 2;
+      await firstRender(() => page.goto(ARTIFACT_PATH), async (timeout) => {
+        await expect(skeletons).toHaveCount(shown, { timeout });
+      });
+      await expect.poll(() =>
+        skeletons.evaluateAll((elements) =>
+          elements.map((element) => getComputedStyle(element).animationName)
+        )
+      ).toEqual(Array.from({ length: shown }, () => "none"));
+    },
+  );
 });

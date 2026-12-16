@@ -1,3 +1,4 @@
+import process from "node:process";
 import { test } from "node:test";
 import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
@@ -334,18 +335,36 @@ test("a stuck send that finally settles lets the exporter send again", async () 
 });
 
 test("the caller's own timers keep running while the sink hangs", async () => {
-  const exporter = make<number>(() => new Promise(() => {}), {
-    sendTimeoutMs: 60_000,
-  });
+  let sinkCalls = 0;
+  const exporter = make<number>(() => {
+    sinkCalls += 1;
+    return new Promise(() => {});
+  }, { sendTimeoutMs: 60_000 });
   for (let item = 0; item < 100; item += 1) exporter.offer(item);
-  let ticks = 0;
+  const cpuMs = () => {
+    const usage = process.cpuUsage();
+    return (usage.user + usage.system) / 1_000;
+  };
+  let last = cpuMs();
+  let longestCpuGapMs = 0;
   const heartbeat = setInterval(() => {
-    ticks += 1;
+    const now = cpuMs();
+    longestCpuGapMs = Math.max(longestCpuGapMs, now - last);
+    last = now;
   }, 2);
-  await pause(120);
+  await until(
+    () => sinkCalls > 0,
+    "the exporter to hand a batch to the sink",
+    10_000,
+  );
+  await pause(10);
   clearInterval(heartbeat);
-  // Lease renewal, completion and settlement are timers and promises like this.
-  assert(ticks >= 15, `only ${ticks} ticks in 120 ms`);
+  assert(
+    longestCpuGapMs < 50,
+    `the exporter held the caller's timers for ${
+      longestCpuGapMs.toFixed(0)
+    } ms of CPU`,
+  );
   await exporter.close(20);
 });
 
