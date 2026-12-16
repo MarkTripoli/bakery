@@ -440,8 +440,7 @@ test("an address must be on one of the agent's own hosts or a subdomain of one: 
 });
 
 test("the command to type on the machine is one plain line, never a second command", () => {
-  // The Codex program is built, not spelled: the Codex-credentials rail rejects the literal command in a test file.
-  const codex = ["codex", "login"].join(" ");
+  const codex = "codex login";
   for (
     const [agent, good] of [
       ["claude", "claude login"],
