@@ -345,7 +345,7 @@ export function Chooser(
             {
               id: "payment",
               header: t("tasks.waiting.chooser.column.payment"),
-              width: searching ? "16%" : "30%",
+              width: searching ? "22%" : "30%",
               cell: (row) => (
                 <span
                   className={cn(

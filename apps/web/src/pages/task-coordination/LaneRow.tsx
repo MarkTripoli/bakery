@@ -273,7 +273,7 @@ export function LaneCards(
             data-lane-key={lane.key}
             data-lane-status={lane.status}
           >
-            <div className="flex flex-col gap-1 border-b border-border py-3">
+            <div className="flex flex-col gap-1 border-b border-border px-4 py-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-foreground">
                   {lane.repository ??
