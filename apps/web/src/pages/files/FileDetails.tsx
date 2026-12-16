@@ -1,7 +1,20 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { formatDate } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { ChevronLeftIcon, ChevronRightIcon, EllipsisIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { InlineLink } from "@/components/ui/inline-link";
+import {
+  DetailItem,
+  DetailList,
+  Notice,
+  PageTitle,
+} from "../../components/page-layout.tsx";
+import { NothingHereState } from "../../components/states.tsx";
+import { HelpTip } from "../../components/help-tip.tsx";
+import { ActionMenu } from "./action-menu.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
 import type {
   StorageFileUse,
@@ -34,7 +47,6 @@ import { DESTRUCTIVE_ACTIONS, type EntryAction } from "./file-changes.tsx";
 
 export type FileTab = "details" | "versions" | "uses";
 
-/** One file's details: what it is, its versions, and the runs that used it. */
 export function FileDetails(
   {
     file,
@@ -61,7 +73,6 @@ export function FileDetails(
     readonly tab: FileTab;
     readonly onTab: (tab: FileTab) => void;
     readonly onClose: () => void;
-    /** The version number being shown; undefined for the current version. */
     readonly revision: number | undefined;
     readonly onRevision: (revision: number | undefined) => void;
     readonly pager?: {
@@ -126,13 +137,7 @@ export function FileDetails(
   const versionRows = versions.data?.pages.flatMap((page) => page.items) ?? [];
   const useRows = uses.data?.pages.flatMap((page) => page.items) ?? [];
   const current = versionRows.find((version) => version.isCurrent) ?? null;
-  // An older version being looked at; the current one is the plain file.
-  // The preview says when the bytes and the record disagree; this panel must not
-  // offer to save them, since the design promises exactly that (#437).
   const [bytesMismatch, setBytesMismatch] = useState(false);
-  // A refusal belongs to the file and version that was refused. Selecting
-  // another one starts clean, or one refusal would blame every file opened in
-  // this panel until it closes (#437 review).
   const subject = mismatchSubject(file.id, revision);
   const [mismatchFor, setMismatchFor] = useState(subject);
   if (mismatchFor !== subject) {
@@ -145,8 +150,6 @@ export function FileDetails(
   const shown = revision === undefined || revision === current?.revision
     ? null
     : versionRows.find((version) => version.revision === revision) ?? null;
-  // With Download gone, "More" would open a menu with one item in it: on a phone
-  // the path itself becomes the button (#437, UX review).
   const downloadWithheld = !offersDownload({
     mismatch: bytesMismatch,
     contentRemoved: shown?.contentRemoved ?? file.contentRemoved,
@@ -170,9 +173,8 @@ export function FileDetails(
     });
   const size = (bytes: number) => formatFileSize(bytes, locale, translate);
   const taskLink = (taskId: string, title: string): ReactNode => (
-    <UI.Link
+    <InlineLink
       href={`/tasks/${taskId}`}
-      variant="quiet"
       aria-label={translate("files.madeBy.openItem", { item: title })}
       onClick={(event) => {
         event.preventDefault();
@@ -180,7 +182,7 @@ export function FileDetails(
       }}
     >
       {title}
-    </UI.Link>
+    </InlineLink>
   );
   const fromTask = (version: StorageFileVersion): ReactNode => {
     if (version.sourceTaskId === null || version.sourceTaskTitle === null) {
@@ -189,11 +191,11 @@ export function FileDetails(
     const parts = translate("files.madeBy.fromTask", { task: "\u0000" })
       .split("\u0000");
     return (
-      <UI.Text variant="muted">
+      <span className="text-sm text-muted-foreground">
         {parts[0]}
         {taskLink(version.sourceTaskId, version.sourceTaskTitle)}
         {parts[1] ?? ""}
-      </UI.Text>
+      </span>
     );
   };
   const madeBy = (version: StorageFileVersion | null): ReactNode => {
@@ -201,10 +203,10 @@ export function FileDetails(
     const origin = fromTask(version);
     if (origin !== null) {
       return (
-        <UI.Stack gap="none">
+        <span className="flex flex-col">
           {madeByNamed(version)}
           {origin}
-        </UI.Stack>
+        </span>
       );
     }
     return madeByNamed(version);
@@ -221,9 +223,8 @@ export function FileDetails(
         <>
           {parts[0]}
           {taskId === null ? item : (
-            <UI.Link
+            <InlineLink
               href={`/tasks/${taskId}`}
-              variant="quiet"
               aria-label={translate("files.madeBy.openItem", { item })}
               onClick={(event) => {
                 event.preventDefault();
@@ -231,7 +232,7 @@ export function FileDetails(
               }}
             >
               {item}
-            </UI.Link>
+            </InlineLink>
           )}
           {parts[1] ?? ""}
         </>
@@ -239,24 +240,22 @@ export function FileDetails(
     }
     if (version.makerKind === "agent") {
       return (
-        <UI.Stack gap="none">
+        <span className="flex flex-col">
           {madeByText(version)}
-          <UI.Text variant="muted">
+          <span className="text-sm text-muted-foreground">
             {version.makerName === null
               ? translate("files.madeBy.agentAccessUnknown")
               : translate("files.madeBy.agentAccess", {
                 person: version.makerName,
               })}
-          </UI.Text>
-        </UI.Stack>
+          </span>
+        </span>
       );
     }
     return version.makerName ?? translate("files.madeBy.unknown");
   };
-  // A run step or an agent's session wrote it: the Agent badge and row name.
   const byAgent = (version: StorageFileVersion): boolean =>
     version.makerKind === "agent" || version.makerKind === "step";
-  // The "who or what" line as text, for a row whose description is a string.
   const madeByText = (version: StorageFileVersion | null): string => {
     if (version === null) return translate("files.madeBy.unknown");
     if (version.makerKind === "step" && version.stepName !== null) {
@@ -266,8 +265,6 @@ export function FileDetails(
       });
     }
     if (version.makerKind === "agent") {
-      // An agent's version never reads as the person's own (#448).
-      // With no person recorded, the sentence never names "Not recorded".
       const person = version.makerName;
       if (person === null) {
         return version.agentName === null
@@ -283,7 +280,6 @@ export function FileDetails(
     }
     return version.makerName ?? translate("files.madeBy.unknown");
   };
-  // A work item's document opens on its artifact page, where comments live.
   const artifactTarget = file.artifactId !== null && current?.workItemId
     ? { taskId: current.workItemId, artifactId: file.artifactId }
     : null;
@@ -296,68 +292,81 @@ export function FileDetails(
   ) =>
     query.hasNextPage
       ? (
-        <UI.Button
-          variant="secondary"
+        <Button
+          variant="outline"
+          className="self-start pointer-coarse:h-11"
           disabled={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
         >
           {query.isFetchingNextPage
             ? translate("files.loadingMore")
             : translate("files.loadMore")}
-        </UI.Button>
+        </Button>
       )
       : null;
 
   const detailsTab = (
-    <UI.Stack gap="standard">
+    <div className="flex flex-col gap-4">
       {current?.contentRemoved === true && current.removedAt !== null
         ? (
-          <UI.InlineNotice tone="neutral">
+          <Notice tone="information">
             {translate("files.removed", { date: day(current.removedAt) })}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
-      <UI.DescriptionList>
-        <UI.DescriptionItem
+      <DetailList>
+        <DetailItem
+          data-slot="detail-item"
           title={translate("files.detail.location")}
-          description={location}
-        />
-        <UI.DescriptionItem
+        >
+          {location}
+        </DetailItem>
+        <DetailItem
+          data-slot="detail-item"
           title={translate("files.detail.kind")}
-          description={itemKindText(file, translate)}
-        />
-        <UI.DescriptionItem
+        >
+          {itemKindText(file, translate)}
+        </DetailItem>
+        <DetailItem
+          data-slot="detail-item"
           title={translate("files.detail.type")}
-          description={shown?.mediaType ?? file.mediaType ?? "—"}
-        />
-        <UI.DescriptionItem
+        >
+          {shown?.mediaType ?? file.mediaType ?? "—"}
+        </DetailItem>
+        <DetailItem
+          data-slot="detail-item"
           title={translate("files.detail.size")}
-          description={shown
+        >
+          {shown
             ? size(shown.sizeBytes)
             : file.sizeBytes === null
             ? "—"
             : size(file.sizeBytes)}
-        />
+        </DetailItem>
         {file.durationMs === null || file.durationMs === undefined
           ? null
           : (
-            <UI.DescriptionItem
+            <DetailItem
+              data-slot="detail-item"
               title={translate("files.detail.duration")}
-              description={durationText(file.durationMs)}
-            />
+            >
+              {durationText(file.durationMs)}
+            </DetailItem>
           )}
-        <UI.DescriptionItem
+        <DetailItem
+          data-slot="detail-item"
           title={translate("files.detail.changed")}
-          description={when(shown?.createdAt ?? file.updatedAt)}
-        />
-        <UI.DescriptionItem
+        >
+          {when(shown?.createdAt ?? file.updatedAt)}
+        </DetailItem>
+        <DetailItem
+          data-slot="detail-item"
           title={translate("files.detail.madeBy")}
-          description={versions.isPending
-            ? <LoadingArea>…</LoadingArea>
-            : madeBy(current)}
-        />
-      </UI.DescriptionList>
-    </UI.Stack>
+        >
+          {versions.isPending ? <LoadingArea>…</LoadingArea> : madeBy(current)}
+        </DetailItem>
+      </DetailList>
+    </div>
   );
 
   const note = file.policy === "record"
@@ -368,84 +377,98 @@ export function FileDetails(
 
   const versionsTab = versions.isError
     ? (
-      <UI.AlertBanner tone="error">
+      <Notice tone="error">
         {translate("files.panel.error")}
-      </UI.AlertBanner>
+      </Notice>
     )
     : offline && versions.isPending
     ? <OfflineRead />
     : versionRows.length === 0 && !versions.isPending
-    ? <UI.Text variant="muted">{translate("files.versions.empty")}</UI.Text>
+    ? (
+      <p className="text-sm text-muted-foreground">
+        {translate("files.versions.empty")}
+      </p>
+    )
     : (
-      <UI.Stack gap="standard">
-        <UI.DescriptionList>
+      <div className="flex flex-col gap-4">
+        <ul className="m-0 flex list-none flex-col divide-y p-0">
           {versionRows.map((version) => (
-            <UI.DescriptionItem
-              key={version.id}
-              onSelect={() =>
-                onRevision(version.isCurrent ? undefined : version.revision)}
-              aria-label={translate(
-                byAgent(version)
-                  ? "files.version.chooseAgent"
-                  : "files.version.choose",
-                { number: version.revision },
-              )}
-              title={
-                <UI.Inline gap="compact">
-                  {translate("files.version.title", {
-                    number: version.revision,
-                  })}
+            <li key={version.id} className="py-1 first:pt-0 last:pb-0">
+              <div
+                data-slot="version-row"
+                className="flex min-w-0 flex-col gap-1 rounded-md px-2 py-2 hover:bg-muted/50"
+              >
+                <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      onRevision(
+                        version.isCurrent ? undefined : version.revision,
+                      )}
+                    aria-label={translate(
+                      byAgent(version)
+                        ? "files.version.chooseAgent"
+                        : "files.version.choose",
+                      { number: version.revision },
+                    )}
+                    className="h-auto px-0 text-left font-medium hover:bg-transparent pointer-coarse:min-h-11"
+                  >
+                    {translate("files.version.title", {
+                      number: version.revision,
+                    })}
+                  </Button>
                   {version.isCurrent
-                    ? (
-                      <UI.Badge tone="information">
-                        {translate("files.version.current")}
-                      </UI.Badge>
-                    )
+                    ? <Badge>{translate("files.version.current")}</Badge>
                     : null}
-                  {!byAgent(version) ? null : (
-                    <UI.Inline gap="compact">
-                      <UI.Badge tone="neutral">
-                        {translate("files.version.agentBadge")}
-                      </UI.Badge>
-                      <UI.HelpTip
-                        label={translate("files.version.agentHelpLabel")}
-                        placement="above"
-                      >
-                        {translate("files.version.agentHelp")}
-                      </UI.HelpTip>
-                    </UI.Inline>
-                  )}
+                  {!byAgent(version)
+                    ? null
+                    : (
+                      <span className="flex items-center gap-1">
+                        <Badge variant="secondary">
+                          {translate("files.version.agentBadge")}
+                        </Badge>
+                        <HelpTip
+                          label={translate("files.version.agentHelpLabel")}
+                        >
+                          {translate("files.version.agentHelp")}
+                        </HelpTip>
+                      </span>
+                    )}
                   {shown?.revision === version.revision
                     ? (
-                      <UI.Badge tone="neutral">
+                      <Badge variant="secondary">
                         {translate("files.version.viewing")}
-                      </UI.Badge>
+                      </Badge>
                     )
                     : null}
-                </UI.Inline>
-              }
-              description={version.contentRemoved && version.removedAt !== null
-                ? translate("files.version.removed", {
-                  date: day(version.removedAt),
-                })
-                : version.sourceTaskTitle === null
-                ? translate("files.version.line", {
-                  when: when(version.createdAt),
-                  who: madeByText(version),
-                  size: size(version.sizeBytes),
-                })
-                : translate("files.version.lineFromTask", {
-                  when: when(version.createdAt),
-                  who: madeByText(version),
-                  size: size(version.sizeBytes),
-                  task: version.sourceTaskTitle,
-                })}
-            />
+                </div>
+                <p className="m-0 text-sm text-muted-foreground">
+                  {version.contentRemoved && version.removedAt !== null
+                    ? translate("files.version.removed", {
+                      date: day(version.removedAt),
+                    })
+                    : version.sourceTaskTitle === null
+                    ? translate("files.version.line", {
+                      when: when(version.createdAt),
+                      who: madeByText(version),
+                      size: size(version.sizeBytes),
+                    })
+                    : translate("files.version.lineFromTask", {
+                      when: when(version.createdAt),
+                      who: madeByText(version),
+                      size: size(version.sizeBytes),
+                      task: version.sourceTaskTitle,
+                    })}
+                </p>
+              </div>
+            </li>
           ))}
-        </UI.DescriptionList>
+        </ul>
         {more(versions)}
-        <UI.Text variant="muted">{note}</UI.Text>
-      </UI.Stack>
+        <p className="text-sm text-muted-foreground">{note}</p>
+      </div>
     );
 
   const useLine = (use: StorageFileUse) =>
@@ -462,9 +485,8 @@ export function FileDetails(
   const UseTitle = ({ use }: { readonly use: StorageFileUse }) => {
     const navigate = useNavigate();
     return (
-      <UI.Link
+      <InlineLink
         href={`/tasks/${use.workItemId}`}
-        variant="quiet"
         onClick={(event) => {
           event.preventDefault();
           void navigate({
@@ -474,60 +496,65 @@ export function FileDetails(
         }}
       >
         {use.workItemTitle}
-      </UI.Link>
+      </InlineLink>
     );
   };
   const usesTab = uses.isError
     ? (
-      <UI.AlertBanner tone="error">
+      <Notice tone="error">
         {translate("files.panel.error")}
-      </UI.AlertBanner>
+      </Notice>
     )
     : offline && uses.isPending
     ? <OfflineRead />
     : useRows.length === 0 && !uses.isPending
     ? (
-      <UI.EmptyState
+      <NothingHereState
+        size="panel"
         title={translate("files.uses.empty.title")}
         description={translate("files.uses.empty.description")}
       />
     )
     : (
-      <UI.Stack gap="standard">
-        <UI.DescriptionList>
+      <div className="flex flex-col gap-4">
+        <DetailList>
           {useRows.map((use) => (
-            <UI.DescriptionItem
+            <DetailItem
               key={use.id}
+              data-slot="detail-item"
               title={<UseTitle use={use} />}
-              description={use.folderPath === null
+            >
+              {use.folderPath === null
                 ? useLine(use)
                 : (
-                  <UI.Stack gap="none">
+                  <span className="flex flex-col">
                     {useLine(use)}
-                    <UI.Text variant="muted">
+                    <span className="text-muted-foreground">
                       {translate("files.use.throughFolder", {
                         path: use.folderPath,
                       })}
-                    </UI.Text>
-                  </UI.Stack>
+                    </span>
+                  </span>
                 )}
-            />
+            </DetailItem>
           ))}
-        </UI.DescriptionList>
+        </DetailList>
         {more(uses)}
-        <UI.Text variant="muted">{translate("files.uses.note")}</UI.Text>
-      </UI.Stack>
+        <p className="text-sm text-muted-foreground">
+          {translate("files.uses.note")}
+        </p>
+      </div>
     );
 
   const downloadButton = (shown?.contentRemoved ?? file.contentRemoved) ||
       downloadWithheld
     ? null
     : (
-      <UI.Button variant="primary" onClick={() => void download()}>
+      <Button className="pointer-coarse:h-11" onClick={() => void download()}>
         {shown === null
           ? translate("files.action.download")
           : translate("files.action.downloadVersion")}
-      </UI.Button>
+      </Button>
     );
   const openArtifact = () => {
     if (artifactTarget === null) return;
@@ -565,130 +592,138 @@ export function FileDetails(
   const pagerNode = pager === undefined
     ? undefined
     : (
-      <UI.Inline gap="compact" data-pager="true">
-        <UI.IconButton
-          label={translate("files.viewer.previous")}
+      <span className="flex flex-wrap items-center gap-2" data-pager="true">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="pointer-coarse:size-11"
+          aria-label={translate("files.viewer.previous")}
           aria-disabled={pager.onPrevious === undefined}
           onClick={pager.onPrevious}
         >
-          <UI.IconGlyph name="chevron-left" size="small" />
-        </UI.IconButton>
-        <UI.Text variant="muted">
+          <ChevronLeftIcon aria-hidden="true" />
+        </Button>
+        <span className="text-sm text-muted-foreground">
           {translate("files.viewer.position", {
             index: pager.index,
             count: pager.count,
           })}
-        </UI.Text>
-        <UI.IconButton
-          label={translate("files.viewer.next")}
+        </span>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="pointer-coarse:size-11"
+          aria-label={translate("files.viewer.next")}
           aria-disabled={pager.onNext === undefined}
           onClick={pager.onNext}
         >
-          <UI.IconGlyph name="chevron-right" size="small" />
-        </UI.IconButton>
-      </UI.Inline>
+          <ChevronRightIcon aria-hidden="true" />
+        </Button>
+      </span>
     );
+  const selectMore = (id: string) => {
+    setMoreOpen(false);
+    if (id === "open") {
+      openArtifact();
+    } else if (id === "link") {
+      void copyLink();
+    } else if (id === "path") {
+      void copyPath();
+    } else if (id === "version") {
+      onNewVersion?.();
+    } else if (id === "change") {
+      changeThis();
+    } else {
+      const action = changes.find((one) => one === id);
+      if (action !== undefined) {
+        onChange?.(action);
+      }
+    }
+  };
   const toolbar = (
-    <UI.Inline gap="compact" data-toolbar="file" data-trailing-popover="true">
+    <div
+      className="flex flex-wrap items-center gap-2"
+      data-toolbar="file"
+      data-trailing-popover="true"
+    >
       {downloadButton}
-      {onNewVersion === undefined || onPhone
-        ? null
-        : (
-          <UI.Button variant="secondary" onClick={onNewVersion}>
-            {translate("files.upload.newVersion")}
-          </UI.Button>
-        )}
-      <UI.Popover
+      {onNewVersion === undefined || onPhone ? null : (
+        <Button
+          variant="outline"
+          className="pointer-coarse:h-11"
+          onClick={onNewVersion}
+        >
+          {translate("files.upload.newVersion")}
+        </Button>
+      )}
+      <ActionMenu
         label={translate("files.action.moreLabel")}
-        variant="interactive"
-        floating
+        align="end"
         open={moreOpen}
         onOpenChange={setMoreOpen}
-        trigger={<UI.IconGlyph name="ellipsis" size="small" />}
+        trigger={<EllipsisIcon aria-hidden="true" />}
         triggerLabel={translate("files.action.moreLabel")}
-      >
-        <UI.Menu
-          aria-label={translate("files.action.moreLabel")}
-          items={moreActions}
-          onSelect={(id) => {
-            setMoreOpen(false);
-            if (id === "open") {
-              openArtifact();
-            } else if (id === "link") {
-              void copyLink();
-            } else if (id === "path") {
-              void copyPath();
-            } else if (id === "version") {
-              onNewVersion?.();
-            } else if (id === "change") {
-              changeThis();
-            } else {
-              const action = changes.find((one) =>
-                one === id
-              );
-              if (action !== undefined) {
-                onChange?.(action);
-              }
-            }
-          }}
-        />
-      </UI.Popover>
-    </UI.Inline>
+        items={moreActions}
+        onSelect={selectMore}
+      />
+    </div>
+  );
+  const status = (message: string) => (
+    <p className="text-sm text-muted-foreground" role="status">
+      {message}
+    </p>
   );
 
   return (
-    <UI.Stack
-      gap="standard"
-      data-testid="file-details"
-    >
+    <div className="flex flex-col gap-4" data-testid="file-details">
       {onPhone
         ? (
-          <UI.Link
+          <InlineLink
             href="#back"
-            variant="back"
+            className="inline-flex items-center gap-1 self-start no-underline pointer-coarse:min-h-11"
             onClick={(event) => {
               event.preventDefault();
               onClose();
             }}
           >
-            <UI.IconGlyph name="chevron-left" size="small" />
+            <ChevronLeftIcon aria-hidden="true" className="size-4" />
             {backLabel}
-          </UI.Link>
+          </InlineLink>
         )
         : null}
-      <UI.PageHeader
-        variant="list"
-        flush
-        heroActions
-        actionsLayout="inline"
+      <PageTitle
         title={file.displayName ?? file.name}
         subtitle={
-          <UI.Inline gap="compact" data-header="named">
-            <UI.Text variant="muted">{kindLabel}</UI.Text>
+          <span
+            className="flex flex-wrap items-center gap-2"
+            data-header="named"
+          >
+            <span>{kindLabel}</span>
             {pagerNode}
-          </UI.Inline>
+          </span>
         }
         actions={toolbar}
       />
       {shown !== null
         ? (
-          <UI.Stack gap="compact">
-            <UI.InlineNotice tone="information">
+          <div className="flex flex-col gap-2">
+            <Notice tone="information">
               {translate("files.version.notice", {
                 number: shown.revision,
                 total: current?.revision ?? versionRows.length,
                 when: when(shown.createdAt),
               })}
-            </UI.InlineNotice>
-            <UI.Inline>
-              <UI.Button
-                variant="secondary"
+            </Notice>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
                 onClick={() => onRevision(undefined)}
               >
                 {translate("files.version.backToCurrent")}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
+              </Button>
+            </div>
+          </div>
         )
         : null}
       <FilePreview
@@ -700,60 +735,37 @@ export function FileDetails(
       />
       {uploadRows}
       {linkCopy === "copied" || copy === "copied"
-        ? (
-          <UI.Text variant="muted" role="status">
-            {translate(
-              linkCopy === "copied"
-                ? "files.viewer.linkCopied"
-                : "files.action.copied",
-            )}
-          </UI.Text>
-        )
+        ? status(translate(
+          linkCopy === "copied"
+            ? "files.viewer.linkCopied"
+            : "files.action.copied",
+        ))
         : null}
       {linkCopy === "failed"
-        ? (
-          <UI.Text variant="muted" role="status">
-            {translate("files.viewer.linkFailed")}
-          </UI.Text>
-        )
+        ? status(translate("files.viewer.linkFailed"))
         : null}
-      {copy === "failed"
-        ? (
-          <UI.Text variant="muted" role="status">
-            {translate("files.action.copyFailed")}
-          </UI.Text>
-        )
-        : null}
+      {copy === "failed" ? status(translate("files.action.copyFailed")) : null}
       {downloadFailed
         ? (
-          <UI.InlineNotice tone="error">
+          <Notice tone="error">
             {translate("files.action.downloadFailed")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
-      <UI.Tabs
-        variant="route"
-        aria-label={translate("files.tab.label")}
-        selectedId={tab}
-        onSelect={(id) => onTab(id as FileTab)}
-        tabs={[
-          {
-            id: "details",
-            label: translate("files.tab.details"),
-            content: detailsTab,
-          },
-          {
-            id: "versions",
-            label: translate("files.tab.versions"),
-            content: versionsTab,
-          },
-          {
-            id: "uses",
-            label: translate("files.tab.uses"),
-            content: usesTab,
-          },
-        ]}
-      />
-    </UI.Stack>
+      <Tabs value={tab} onValueChange={(id) => onTab(id as FileTab)}>
+        <TabsList variant="line" aria-label={translate("files.tab.label")}>
+          <TabsTrigger value="details">
+            {translate("files.tab.details")}
+          </TabsTrigger>
+          <TabsTrigger value="versions">
+            {translate("files.tab.versions")}
+          </TabsTrigger>
+          <TabsTrigger value="uses">{translate("files.tab.uses")}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="details">{detailsTab}</TabsContent>
+        <TabsContent value="versions">{versionsTab}</TabsContent>
+        <TabsContent value="uses">{usesTab}</TabsContent>
+      </Tabs>
+    </div>
   );
 }

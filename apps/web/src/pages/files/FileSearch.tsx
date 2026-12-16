@@ -1,7 +1,23 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { formatNumber } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { SearchIcon, XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { InlineLink } from "@/components/ui/inline-link";
+import { HelpTip } from "../../components/help-tip.tsx";
+import { Notice } from "../../components/page-layout.tsx";
+import { NothingHereState } from "../../components/states.tsx";
 import type { FileSearchHit } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -68,6 +84,103 @@ export function splitFact(
 }
 
 /** The search field and its filters, one row; typing is settled for 250 ms. */
+function FilterSelect(
+  { label, help, value, onChange, options }: {
+    readonly label: string;
+    readonly help?: ReactNode;
+    readonly value: string;
+    readonly onChange: (value: string) => void;
+    readonly options: readonly { value: string; label: string }[];
+  },
+) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1">
+        <label htmlFor={id} className="text-sm font-medium">{label}</label>
+        {help}
+      </div>
+      <NativeSelect
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+      >
+        {options.map((option) => (
+          <NativeSelectOption key={option.value} value={option.value}>
+            {option.label}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </div>
+  );
+}
+
+function SearchInput(
+  { label, clearLabel, placeholder, message, value, onText, onEscape }: {
+    readonly label: string;
+    readonly clearLabel: string;
+    readonly placeholder: string;
+    readonly message: string | undefined;
+    readonly value: string;
+    readonly onText: (text: string) => void;
+    readonly onEscape: () => void;
+  },
+) {
+  const messageId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const error = message !== undefined;
+  return (
+    <div className="flex flex-col gap-1" data-slot="search-field">
+      <div className="relative">
+        <SearchIcon
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          ref={input}
+          type="search"
+          aria-label={label}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={messageId}
+          placeholder={placeholder}
+          value={value}
+          className="pr-9 pl-8 pointer-coarse:h-11"
+          onChange={(event) => onText(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") onEscape();
+          }}
+        />
+        {value.length > 0
+          ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={clearLabel}
+              className="absolute top-1/2 right-1.5 -translate-y-1/2 pointer-coarse:size-11"
+              onClick={() => {
+                onText("");
+                input.current?.focus();
+              }}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          )
+          : null}
+      </div>
+      <div
+        id={messageId}
+        role={error ? "alert" : "status"}
+        aria-live={error ? "assertive" : "polite"}
+        aria-atomic="true"
+        className="text-xs text-destructive empty:hidden"
+      >
+        {message}
+      </div>
+    </div>
+  );
+}
+
 export function FileSearchControls(
   { state, atTop, onChange, trailing }: {
     readonly state: SearchState;
@@ -205,8 +318,9 @@ export function FileSearchControls(
     : translate("files.filters.clear");
   const clearSearch = anySet
     ? (
-      <UI.Button
-        variant="secondary"
+      <Button
+        variant="outline"
+        className="pointer-coarse:h-11"
         onClick={() => {
           setText("");
           change({
@@ -219,7 +333,7 @@ export function FileSearchControls(
         }}
       >
         {clearLabel}
-      </UI.Button>
+      </Button>
     )
     : null;
   const filtersSet = state.type !== undefined || state.kind !== undefined ||
@@ -228,11 +342,10 @@ export function FileSearchControls(
   const filterItems = (
     <>
       {atTop ? null : (
-        <UI.Combobox
+        <FilterSelect
           label={translate("files.search.where")}
           value={state.everywhere ? "all" : "folder"}
-          onChange={(event) =>
-            change({ everywhere: event.currentTarget.value === "all" })}
+          onChange={(value) => change({ everywhere: value === "all" })}
           options={[
             {
               value: "folder",
@@ -242,11 +355,10 @@ export function FileSearchControls(
           ]}
         />
       )}
-      <UI.Combobox
+      <FilterSelect
         label={translate("files.search.type")}
         value={state.type ?? ""}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
+        onChange={(value) => {
           change({
             type: (MEDIA_GROUPS as readonly string[]).includes(value)
               ? value as MediaGroup
@@ -261,37 +373,33 @@ export function FileSearchControls(
           })),
         ]}
       />
-      <UI.Combobox
+      <FilterSelect
         label={translate("files.search.kind")}
         value={state.kind ?? ""}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
-          // A fact belongs to a kind, so changing the kind drops it.
+        onChange={(value) => {
           change({ kind: value === "" ? undefined : value, fact: undefined });
         }}
         options={kindOptions}
       />
       {state.kind === undefined ? null : (
-        <UI.Combobox
+        <FilterSelect
           label={translate("files.search.fact")}
           help={
-            <UI.HelpTip label={translate("files.search.fact.helpLabel")}>
+            <HelpTip label={translate("files.search.fact.helpLabel")}>
               {translate("files.search.fact.help")}
-            </UI.HelpTip>
+            </HelpTip>
           }
           value={state.fact ?? ""}
-          onChange={(event) => {
-            const value = event.currentTarget.value;
+          onChange={(value) => {
             change({ fact: value === "" ? undefined : value });
           }}
           options={factOptions}
         />
       )}
-      <UI.Combobox
+      <FilterSelect
         label={translate("files.search.by")}
         value={state.by ?? ""}
-        onChange={(event) => {
-          const value = event.currentTarget.value;
+        onChange={(value) => {
           change({ by: value === "" ? undefined : value });
         }}
         options={byOptions}
@@ -299,79 +407,97 @@ export function FileSearchControls(
     </>
   );
   return (
-    <UI.Stack gap="compact" data-testid="files-search">
-      <UI.SearchField
+    <div className="flex flex-col gap-2" data-testid="files-search">
+      <SearchInput
+        label={translate("files.search.label")}
         clearLabel={translate("core.actions.clearSearch")}
-        aria-label={translate("files.search.label")}
         placeholder={translate("files.search.placeholder")}
-        state={overLimit ? "error" : undefined}
         message={overLimit
           ? translate("files.search.tooLong", { count: text.trim().length })
           : undefined}
         value={text}
-        onChange={(event) => setText(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            setText("");
-            change({ q: "" });
-          }
+        onText={setText}
+        onEscape={() => {
+          setText("");
+          change({ q: "" });
         }}
       />
       {phone
         ? (
           <>
-            <UI.Inline gap="compact">
-              <UI.Button
-                variant="secondary"
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
                 aria-haspopup="dialog"
                 onClick={() => setSheetOpen(true)}
               >
                 {active > 0
                   ? translate("files.filters.buttonCount", { count: active })
                   : translate("files.filters.button")}
-              </UI.Button>
+              </Button>
               {trailing}
               {clearSearch}
-            </UI.Inline>
-            <UI.Sheet
-              open={sheetOpen}
-              onOpenChange={setSheetOpen}
-              title={translate("files.filters.title")}
-              dismissLabel={translate("files.filters.close")}
-            >
-              <UI.Stack gap="standard" data-controls="filters">
-                {filterItems}
-                <UI.Button
-                  variant="secondary"
-                  disabled={!filtersSet}
-                  onClick={() =>
-                    change({
-                      type: undefined,
-                      kind: undefined,
-                      by: undefined,
-                      fact: undefined,
-                      everywhere: false,
-                    })}
+            </div>
+            <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+              <SheetContent
+                side="bottom"
+                aria-describedby={undefined}
+                showCloseButton={false}
+              >
+                <SheetHeader className="flex-row items-center justify-between">
+                  <SheetTitle>{translate("files.filters.title")}</SheetTitle>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="pointer-coarse:size-11"
+                    aria-label={translate("files.filters.close")}
+                    onClick={() => setSheetOpen(false)}
+                  >
+                    <XIcon aria-hidden="true" />
+                  </Button>
+                </SheetHeader>
+                <div
+                  className="flex flex-col gap-4 px-4 pb-4"
+                  data-controls="filters"
                 >
-                  {translate("files.filters.clear")}
-                </UI.Button>
-                <UI.Button
-                  variant="primary"
-                  onClick={() => setSheetOpen(false)}
-                >
-                  {translate("files.filters.show")}
-                </UI.Button>
-              </UI.Stack>
-            </UI.Sheet>
+                  {filterItems}
+                  <Button
+                    variant="outline"
+                    className="pointer-coarse:h-11"
+                    disabled={!filtersSet}
+                    onClick={() =>
+                      change({
+                        type: undefined,
+                        kind: undefined,
+                        by: undefined,
+                        fact: undefined,
+                        everywhere: false,
+                      })}
+                  >
+                    {translate("files.filters.clear")}
+                  </Button>
+                  <Button
+                    className="pointer-coarse:h-11"
+                    onClick={() => setSheetOpen(false)}
+                  >
+                    {translate("files.filters.show")}
+                  </Button>
+                </div>
+              </SheetContent>
+            </Sheet>
           </>
         )
         : (
-          <UI.Inline gap="compact" data-controls="filters">
+          <div
+            className="flex flex-wrap items-end gap-2"
+            data-controls="filters"
+          >
             {filterItems}
             {clearSearch}
-          </UI.Inline>
+          </div>
         )}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -444,34 +570,39 @@ export function FileSearchResults(
   const hits = search.data?.pages.flatMap((page) => page.items) ?? [];
   if (search.isError) {
     return (
-      <UI.AlertBanner tone="error">
-        {translate("files.search.error")}{" "}
-        <UI.Button variant="secondary" onClick={() => void search.refetch()}>
-          {translate("files.retry")}
-        </UI.Button>
-      </UI.AlertBanner>
+      <Notice
+        tone="error"
+        action={
+          <Button
+            variant="outline"
+            className="pointer-coarse:h-11"
+            onClick={() => void search.refetch()}
+          >
+            {translate("files.retry")}
+          </Button>
+        }
+      >
+        {translate("files.search.error")}
+      </Notice>
     );
   }
   if (search.isPending) {
     return (
       <LoadingArea page>
-        <UI.Text aria-busy="true" role="status">
+        <p className="text-sm" aria-busy="true" role="status">
           {translate("files.loading")}
-        </UI.Text>
+        </p>
       </LoadingArea>
     );
   }
   if (hits.length === 0) {
-    // The hint names what is set: letters, filters, or both, and offers
-    // All files only while the search is still limited to a folder.
     const textSet = state.q.trim() !== "";
     const filterSet = state.type !== undefined || state.kind !== undefined ||
       state.by !== undefined || state.fact !== undefined;
     const set = textSet && filterSet ? "both" : filterSet ? "filters" : "text";
     const where = !state.everywhere && folderPath !== "" ? "folder" : "all";
     return (
-      <UI.EmptyState
-        layout="centered"
+      <NothingHereState
         scene="empty-search"
         title={translate("files.search.none.title")}
         description={translate(`files.search.none.${set}.${where}` as never)}
@@ -496,9 +627,9 @@ export function FileSearchResults(
       ? translate("files.search.library")
       : searchPlace(hit, translate);
   const link = (hit: FileSearchHit) => (
-    <UI.Link
+    <InlineLink
       href={libraryItemHref(hit) ?? hit.path}
-      variant="quiet"
+      className="font-normal text-foreground no-underline hover:underline"
       data-name="true"
       onClick={(event) => {
         event.preventDefault();
@@ -506,126 +637,111 @@ export function FileSearchResults(
       }}
     >
       {hit.name}
-    </UI.Link>
+    </InlineLink>
   );
+  const more = search.hasNextPage
+    ? (
+      <Button
+        variant="outline"
+        className="self-start pointer-coarse:h-11"
+        disabled={search.isFetchingNextPage}
+        onClick={() => void search.fetchNextPage()}
+      >
+        {search.isFetchingNextPage
+          ? translate("files.loadingMore")
+          : translate("files.loadMore")}
+      </Button>
+    )
+    : null;
   if (phone) {
     return (
-      <UI.Stack gap="standard" data-testid="files-results">
-        <UI.Stack
-          gap="none"
-          role="list"
+      <div className="flex flex-col gap-4" data-testid="files-results">
+        <ul
+          className="flex flex-col divide-y"
           aria-label={translate("files.search.results")}
         >
           {hits.map((hit) => (
-            <div
+            <li
               key={`${hit.source}:${hit.path}`}
-              role="listitem"
               data-hit-path={hit.path}
             >
-              <UI.StackedRow title={link(hit)}>
-                <UI.Text variant="caption">
+              <article className="flex flex-col gap-1 py-3">
+                <span className="text-sm font-medium">{link(hit)}</span>
+                <p className="text-xs text-muted-foreground">
                   {translate("files.search.column.where")}: {where(hit)}
-                </UI.Text>
-                <UI.Text variant="caption">
+                </p>
+                <p className="text-xs text-muted-foreground">
                   {translate("files.table.kind")}: {kindName(hit)}
-                </UI.Text>
-                {hit.producerName === null ? null : (
-                  <UI.Text variant="caption">
-                    {translate("files.search.column.madeBy")}:{" "}
-                    {hit.producerName}
-                  </UI.Text>
-                )}
-                {hit.sizeBytes === null ? null : (
-                  <UI.Text variant="caption">
-                    {translate("files.table.size")}: {size(hit)}
-                  </UI.Text>
-                )}
-              </UI.StackedRow>
-            </div>
+                </p>
+                {hit.producerName === null
+                  ? null
+                  : (
+                    <p className="text-xs text-muted-foreground">
+                      {translate("files.search.column.madeBy")}:{" "}
+                      {hit.producerName}
+                    </p>
+                  )}
+                {hit.sizeBytes === null
+                  ? null
+                  : (
+                    <p className="text-xs text-muted-foreground">
+                      {translate("files.table.size")}: {size(hit)}
+                    </p>
+                  )}
+              </article>
+            </li>
           ))}
-        </UI.Stack>
-        {search.hasNextPage
-          ? (
-            <UI.Button
-              variant="secondary"
-              disabled={search.isFetchingNextPage}
-              onClick={() => void search.fetchNextPage()}
-            >
-              {search.isFetchingNextPage
-                ? translate("files.loadingMore")
-                : translate("files.loadMore")}
-            </UI.Button>
-          )
-          : null}
-      </UI.Stack>
+        </ul>
+        {more}
+      </div>
     );
   }
+  const head = "px-3 py-2 text-left text-xs font-medium text-muted-foreground";
+  const cell = "px-3 py-2 align-middle";
   return (
-    <UI.Stack gap="standard" data-testid="files-results">
-      <UI.DataTable<FileSearchHit>
-        caption={translate("files.search.results")}
-        captionHidden
-        variant="ruled"
-        inset="edge"
-        rows={[...hits]}
-        state="ready"
-        getRowKey={(hit) => `${hit.source}:${hit.path}`}
-        getRowAttributes={(hit) => ({ "data-hit-path": hit.path })}
-        columns={[
-          {
-            id: "name",
-            width: "30%",
-            header: translate("files.search.column.name"),
-            cell: (hit) => (
-              <UI.Link
-                href={libraryItemHref(hit) ?? hit.path}
-                variant="quiet"
-                data-name="true"
-                onClick={(event) => {
-                  event.preventDefault();
-                  onOpen(hit);
-                }}
-              >
-                {hit.name}
-              </UI.Link>
-            ),
-          },
-          {
-            id: "where",
-            header: translate("files.search.column.where"),
-            cell: (hit) => <UI.Text variant="muted">{where(hit)}</UI.Text>,
-          },
-          {
-            id: "kind",
-            header: translate("files.table.kind"),
-            cell: kindName,
-          },
-          {
-            id: "madeBy",
-            header: translate("files.search.column.madeBy"),
-            cell: (hit) => hit.producerName ?? translate("files.kind.none"),
-          },
-          {
-            id: "size",
-            align: "end",
-            header: translate("files.table.size"),
-            cell: size,
-          },
-        ]}
-      />
-      {search.hasNextPage
-        ? (
-          <UI.Button
-            variant="secondary"
-            disabled={search.isFetchingNextPage}
-            onClick={() => void search.fetchNextPage()}
-          >
-            {search.isFetchingNextPage
-              ? translate("files.loadingMore")
-              : translate("files.loadMore")}
-          </UI.Button>
-        )
-        : null}
-    </UI.Stack>
+    <div className="flex flex-col gap-4" data-testid="files-results">
+      <table className="w-full border-collapse text-sm">
+        <caption className="sr-only">
+          {translate("files.search.results")}
+        </caption>
+        <thead>
+          <tr className="border-b">
+            <th scope="col" className={`${head} w-[30%]`}>
+              {translate("files.search.column.name")}
+            </th>
+            <th scope="col" className={head}>
+              {translate("files.search.column.where")}
+            </th>
+            <th scope="col" className={head}>
+              {translate("files.table.kind")}
+            </th>
+            <th scope="col" className={head}>
+              {translate("files.search.column.madeBy")}
+            </th>
+            <th scope="col" className={`${head} text-right`}>
+              {translate("files.table.size")}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {hits.map((hit) => (
+            <tr
+              key={`${hit.source}:${hit.path}`}
+              data-hit-path={hit.path}
+              className="border-b hover:bg-muted/50"
+            >
+              <td className={cell}>{link(hit)}</td>
+              <td className={`${cell} text-muted-foreground`}>{where(hit)}</td>
+              <td className={cell}>{kindName(hit)}</td>
+              <td className={cell}>
+                {hit.producerName ?? translate("files.kind.none")}
+              </td>
+              <td className={`${cell} text-right tabular-nums`}>{size(hit)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {more}
+    </div>
   );
 }

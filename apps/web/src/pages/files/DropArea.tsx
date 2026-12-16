@@ -1,5 +1,5 @@
-import * as UI from "@bakery/ui";
 import { type DragEvent, type ReactNode, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 function carriesFiles(event: DragEvent): boolean {
   return event.dataTransfer.types.includes("Files");
@@ -14,8 +14,8 @@ export function DropArea(
 ) {
   const [over, setOver] = useState(false);
   return (
-    <UI.Stack
-      gap="standard"
+    <div
+      className="flex min-w-0 flex-col gap-4"
       data-testid="file-drop-area"
       data-drop-active={over ? "true" : undefined}
       onDragOver={(event) => {
@@ -38,12 +38,12 @@ export function DropArea(
     >
       {over && hint !== undefined
         ? (
-          <UI.Text variant="muted" role="status" data-drop-hint="true">
-            {hint}
-          </UI.Text>
+          <Alert role="status" data-drop-hint="true">
+            <AlertDescription>{hint}</AlertDescription>
+          </Alert>
         )
         : null}
       {children}
-    </UI.Stack>
+    </div>
   );
 }

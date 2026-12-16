@@ -1,6 +1,7 @@
-import * as UI from "@bakery/ui";
+import { FolderIcon } from "lucide-react";
 import { formatNumber } from "@bakery/i18n";
 import { useNavigate } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import type { StorageFolderItem } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { filesHref, isOtherRoot, rootNoteKey } from "./files-state.ts";
@@ -29,41 +30,63 @@ export function FolderCards(
       });
   };
   return (
-    <UI.PresetTiles
+    <ul
       aria-label={label}
-      columns="four"
-      tiles={items.map((item) => {
-        const href = filesHref(item.path);
+      className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4"
+    >
+      {items.map((item) => {
         const note = rootNoteKey(item);
         const counted = summary(item);
         const updated = translate("files.card.updated", {
           when: relativeTime(item.updatedAt, locale, Date.now(), timeZone),
         });
-        return {
-          id: item.id,
-          current: current !== null &&
-            (current === item.path || current.startsWith(item.path + "/")),
-          description: note === null ? undefined : translate(note),
-          href,
-          icon: <UI.IconGlyph name="folder" />,
-          meta: counted === null
-            ? updated
-            : translate("files.card.meta", { summary: counted, updated }),
-          onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
-            if (
-              event.metaKey || event.ctrlKey || event.shiftKey ||
-              event.button !== 0
-            ) return;
-            event.preventDefault();
-            void navigate({
-              to: "/files/$",
-              params: { _splat: item.path.slice(1) },
-            });
-          },
-          title: nameOf(item),
-        };
+        const isCurrent = current !== null &&
+          (current === item.path || current.startsWith(item.path + "/"));
+        return (
+          <li key={item.id} className="min-w-0">
+            <Button asChild variant="outline">
+              <a
+                href={filesHref(item.path)}
+                aria-current={isCurrent ? "true" : undefined}
+                className="flex h-full min-w-0 flex-col items-start justify-start gap-1 rounded-lg bg-card p-4 text-left font-normal whitespace-normal text-card-foreground no-underline aria-[current=true]:border-primary"
+                onClick={(event) => {
+                  if (
+                    event.metaKey || event.ctrlKey || event.shiftKey ||
+                    event.button !== 0
+                  ) return;
+                  event.preventDefault();
+                  void navigate({
+                    to: "/files/$",
+                    params: { _splat: item.path.slice(1) },
+                  });
+                }}
+              >
+                <FolderIcon
+                  aria-hidden="true"
+                  className="mb-1 size-5 text-muted-foreground"
+                />
+                <span className="w-full truncate text-sm font-medium">
+                  {nameOf(item)}
+                </span>
+                {note === null
+                  ? null
+                  : (
+                    <span className="text-xs text-muted-foreground">
+                      {translate(note)}
+                    </span>
+                  )}
+                <span className="text-xs text-muted-foreground">
+                  {counted === null ? updated : translate("files.card.meta", {
+                    summary: counted,
+                    updated,
+                  })}
+                </span>
+              </a>
+            </Button>
+          </li>
+        );
       })}
-    />
+    </ul>
   );
 }
 
