@@ -4,7 +4,7 @@ import { InlineLink } from "@/components/ui/inline-link";
 import { Panel } from "@/components/page-layout";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { BatchNotice } from "./batch-notice-model.ts";
-import { StatusDot } from "./d-status-dot.tsx";
+import { StatusDot } from "./status-dot.tsx";
 
 function BatchRow(
   { notice, repository }: {

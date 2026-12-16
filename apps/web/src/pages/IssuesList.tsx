@@ -18,7 +18,7 @@ import {
 } from "./issue-state.ts";
 import { deliveryLine } from "./issues/delivery-line.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
-import { StatusDot } from "./issues/d-status-dot.tsx";
+import { StatusDot } from "./issues/status-dot.tsx";
 
 export function reasonSentence(
   row: IssueRow,

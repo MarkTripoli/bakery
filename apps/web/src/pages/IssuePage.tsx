@@ -15,7 +15,7 @@ import { InlineLink } from "@/components/ui/inline-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HelpTip } from "../components/help-tip.tsx";
 import { DetailItem, DetailList, Notice } from "../components/page-layout.tsx";
-import { ToneBadge } from "./issues/d-status-dot.tsx";
+import { ToneBadge } from "@/components/tone-badge";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import type { TicketRequestIntent } from "../api/client.ts";

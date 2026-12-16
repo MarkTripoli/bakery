@@ -12,7 +12,7 @@ import {
 import { InlineLink } from "@/components/ui/inline-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DetailItem, DetailList, Notice } from "../components/page-layout.tsx";
-import { ToneBadge } from "./issues/d-status-dot.tsx";
+import { ToneBadge } from "@/components/tone-badge";
 import { useBakeryApi } from "../api/context.tsx";
 import type {
   TicketRequestViewResponse,

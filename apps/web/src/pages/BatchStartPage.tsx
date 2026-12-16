@@ -49,7 +49,7 @@ import {
 } from "./batches/batch-refusal.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
-import { ChoiceRadio, TouchButton } from "./batches/c-batch-parts.tsx";
+import { ChoiceRadio, TouchButton } from "./batches/batch-parts.tsx";
 import { SOURCE_PRESETS } from "./issue-sources.ts";
 import {
   composerLabels,

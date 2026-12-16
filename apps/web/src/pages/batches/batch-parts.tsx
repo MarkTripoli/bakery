@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,35 +11,6 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
-
-export type BatchTone =
-  | "neutral"
-  | "success"
-  | "warning"
-  | "danger"
-  | "information";
-
-const TONE_CLASS: Readonly<Record<BatchTone, string>> = {
-  neutral: "text-foreground/70",
-  success: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200",
-  warning: "bg-amber-500/10 text-amber-900 dark:text-amber-200",
-  information: "bg-sky-500/10 text-sky-900 dark:text-sky-200",
-  danger: "",
-};
-
-export function ToneBadge(
-  { tone, children }: Readonly<{ tone: BatchTone; children: ReactNode }>,
-) {
-  return (
-    <Badge
-      data-variant={tone}
-      variant={tone === "danger" ? "destructive" : "secondary"}
-      className={TONE_CLASS[tone]}
-    >
-      {children}
-    </Badge>
-  );
-}
 
 export function UsageMeter(
   { label, value, limit, valueText, state }: Readonly<{
@@ -120,7 +90,7 @@ export function ConfirmDialog(
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <div className={cn("flex flex-col gap-3 text-sm")}>{children}</div>
+        <div className="flex flex-col gap-3 text-sm">{children}</div>
         <DialogFooter>
           {cancelAction}
           {confirmAction}

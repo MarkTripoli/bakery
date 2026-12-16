@@ -14,6 +14,7 @@ import {
   EmptyHeader,
 } from "@/components/ui/empty";
 import { InlineLink } from "@/components/ui/inline-link";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Notice, PageTitle } from "../components/page-layout.tsx";
 import type { BatchIssueResponse, BatchResponse } from "../api/client.ts";
@@ -60,11 +61,10 @@ import { useBatchLookups } from "./batches/use-batch-lookups.ts";
 import {
   ChoiceRadio,
   ConfirmDialog,
-  ToneBadge,
   TouchButton,
   UsageMeter,
-} from "./batches/c-batch-parts.tsx";
-import { RadioGroup } from "@/components/ui/radio-group";
+} from "./batches/batch-parts.tsx";
+import { ToneBadge } from "@/components/tone-badge";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const BATCHES_PATH = "/tasks/issues/batches";

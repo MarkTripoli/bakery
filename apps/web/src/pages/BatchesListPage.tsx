@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageFrame, PageTitle } from "@/components/page-layout";
 import { NothingHereState } from "@/components/states";
 import { cn } from "@/lib/utils";
-import { ToneBadge } from "./issues/d-status-dot.tsx";
+import { ToneBadge } from "@/components/tone-badge";
 import type { BatchResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -124,6 +124,8 @@ export function BatchesListPage() {
       ? when
       : translate("batches.cell.started" as never, { name, time: when });
   };
+  const mergedShare = (batch: BatchResponse) =>
+    Math.min(100, (batch.issuesDone / Math.max(batch.maxIssues, 1)) * 100);
   const mergedText = (batch: BatchResponse) =>
     translate("batches.cell.of" as never, {
       done: batch.issuesDone,
@@ -357,11 +359,7 @@ export function BatchesListPage() {
                   <Progress
                     aria-label={translate("batches.col.merged" as never)}
                     aria-valuetext={mergedText(batch)}
-                    max={Math.max(batch.maxIssues, 1)}
-                    value={Math.min(
-                      batch.issuesDone,
-                      Math.max(batch.maxIssues, 1),
-                    )}
+                    value={mergedShare(batch)}
                   />
                 </div>
               </td>
