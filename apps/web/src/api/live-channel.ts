@@ -176,7 +176,7 @@ function teardown(channel: Channel) {
   }
 }
 
-export function reconcile(channel: Channel) {
+function reconcile(channel: Channel) {
   if (channel.queued) return;
   channel.queued = true;
   queueMicrotask(() => {
@@ -227,7 +227,7 @@ function applyScopes(channel: Channel) {
   channel.subscribed = subscribed;
 }
 
-export function channelFor(socketUrl: string): Channel {
+function channelFor(socketUrl: string): Channel {
   const existing = channels.get(socketUrl);
   if (existing !== undefined) return existing;
   const channel: Channel = {
