@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
-import { LoaderCircleIcon } from "lucide-react";
+import { ChevronDownIcon, LoaderCircleIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Notice as NoticeBox } from "../task-conversation/Notice.tsx";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
 import { effectiveAccessQueryOptions } from "../../api/query.ts";
@@ -129,53 +135,62 @@ export function AgentWaiting(
   };
 
   const machineLink = (machine: AgentWaitMachine) => (
-    <UI.Link
+    <InlineLink
       key={machine.workerHostId}
-      variant="sentence"
       href={`/machines/${machine.workerHostId}`}
       {...IN_NEW_TAB}
     >
       {machine.name}
       <OpensInNewTab />
-    </UI.Link>
+    </InlineLink>
   );
   const openMachines = (label: string) => (
-    <UI.Link variant="sentence" href="/machines" {...IN_NEW_TAB}>
+    <InlineLink href="/machines" {...IN_NEW_TAB}>
       {label}
       <OpensInNewTab />
-    </UI.Link>
+    </InlineLink>
   );
 
   if (wait === null) {
     if (notice === null) return null;
     return (
-      <UI.InlineNotice
+      <NoticeBox
         data-testid="agent-wait-notice"
-        onDismiss={() => setNotice(null)}
-        tone={notice.tone === "success" ? "success" : "warning"}
+        tone={notice.tone === "success" ? "information" : "warning"}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {notice.tone === "success"
+              ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="pointer-coarse:h-11"
+                  disabled={working}
+                  onClick={() => void change(notice.machine, false)}
+                >
+                  {t("tasks.agentWait.undo")}
+                </Button>
+              )
+              : null}
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="pointer-coarse:size-11"
+              aria-label={t("core.actions.dismiss")}
+              onClick={() => setNotice(null)}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          </div>
+        }
       >
         {notice.tone === "success"
-          ? (
-            <UI.Inline gap="compact">
-              <UI.Text>
-                {t("tasks.agentWait.turnedOn", {
-                  agent,
-                  machine: notice.machine.name,
-                })}
-              </UI.Text>
-              <Button
-                size="sm"
-                variant="outline"
-                className="pointer-coarse:h-11"
-                disabled={working}
-                onClick={() => void change(notice.machine, false)}
-              >
-                {t("tasks.agentWait.undo")}
-              </Button>
-            </UI.Inline>
-          )
+          ? t("tasks.agentWait.turnedOn", {
+            agent,
+            machine: notice.machine.name,
+          })
           : notice.text}
-      </UI.InlineNotice>
+      </NoticeBox>
     );
   }
 
@@ -227,31 +242,39 @@ export function AgentWaiting(
       </Button>
     )
     : (
-      <UI.Popover
-        label={t("tasks.agentWait.turnOnMenu", { agent })}
-        variant="interactive"
-        open={menuOpen}
-        onOpenChange={setMenuOpen}
-        align="end"
-        triggerAppearance="toolbar"
-        trigger={t("tasks.agentWait.turnOnMenu", { agent })}
-      >
-        <UI.Menu
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            size="sm"
+            variant="outline"
+            className="pointer-coarse:h-11"
+          >
+            {t("tasks.agentWait.turnOnMenu", { agent })}
+            <ChevronDownIcon aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
           aria-label={t("tasks.agentWait.turnOnMenu", { agent })}
-          items={wait.machines.map((machine) => ({
-            id: machine.workerHostId,
-            label: machine.name,
-            disabled: working,
-          }))}
-          onSelect={(id: string) => {
-            setMenuOpen(false);
-            const machine = wait.machines.find((item) =>
-              item.workerHostId === id
-            );
-            if (machine !== undefined) void change(machine, true);
-          }}
-        />
-      </UI.Popover>
+          className="flex w-auto min-w-48 flex-col gap-1 p-1"
+        >
+          {wait.machines.map((machine) => (
+            <Button
+              key={machine.workerHostId}
+              variant="ghost"
+              size="sm"
+              className="justify-start pointer-coarse:h-11"
+              disabled={working}
+              onClick={() => {
+                setMenuOpen(false);
+                void change(machine, true);
+              }}
+            >
+              {machine.name}
+            </Button>
+          ))}
+        </PopoverContent>
+      </Popover>
     );
   return (
     <div data-slot="agent-wait" data-testid="agent-wait">

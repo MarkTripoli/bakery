@@ -1,4 +1,5 @@
-import * as UI from "@bakery/ui";
+import type { DataTableColumn } from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -9,17 +10,28 @@ import {
   type PlanLane,
 } from "./model.ts";
 
-const TONES: Record<LaneStatus, UI.StatusDotTone> = {
-  planned: "neutral",
-  ready: "information",
-  waiting: "warning",
-  running: "information",
-  completed: "success",
-  stale: "warning",
+type LaneBadgeVariant = "default" | "secondary" | "destructive" | "outline";
+
+const TONES: Record<LaneStatus, LaneBadgeVariant> = {
+  planned: "outline",
+  ready: "secondary",
+  waiting: "outline",
+  running: "default",
+  completed: "secondary",
+  stale: "outline",
   failed: "destructive",
-  stopped: "neutral",
-  canceled: "neutral",
+  stopped: "outline",
+  canceled: "outline",
 };
+
+function LaneStatusBadge({ status }: Readonly<{ status: LaneStatus }>) {
+  const { translate: t } = useI18n();
+  return (
+    <Badge variant={TONES[status]} data-lane-status-badge={status}>
+      {t(`tasks.coordination.lane.status.${status}`)}
+    </Badge>
+  );
+}
 
 /**
  * The link to a lane's child task: the task's title, "Open {title}" to
@@ -71,8 +83,8 @@ function Handoffs(
   const { translate: t } = useI18n();
   if (lane.inputs.length === 0) return null;
   return (
-    <UI.Stack
-      gap="tight"
+    <div
+      className="flex flex-col gap-1"
       role="list"
       aria-label={t("tasks.coordination.lane.inputs")}
       data-ui-region="lane-handoffs"
@@ -80,27 +92,31 @@ function Handoffs(
       {lane.inputs.map((input) => {
         const state = handoff(input);
         return (
-          <UI.Inline
-            gap="compact"
+          <div
+            className="flex flex-wrap items-center gap-2"
             key={`${input.fromLane}/${input.outputKey}`}
             role="listitem"
             data-handoff-state={state}
           >
-            <UI.Text variant="caption">
+            <span className="text-xs text-muted-foreground">
               {t("tasks.coordination.lane.handoff", {
                 lane: name(input.fromLane),
                 outputKey: input.outputKey,
               })}
-            </UI.Text>
-            <UI.Text variant={state === "committed" ? "positive" : "caption"}>
+            </span>
+            <span
+              className={state === "committed"
+                ? "text-xs text-emerald-700 dark:text-emerald-400"
+                : "text-xs text-muted-foreground"}
+            >
               {state === "committed"
                 ? t("tasks.coordination.lane.handoffCommitted")
                 : t("tasks.coordination.lane.handoffWaiting")}
-            </UI.Text>
-          </UI.Inline>
+            </span>
+          </div>
         );
       })}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -111,7 +127,7 @@ function Handoffs(
  */
 export function useLaneColumns(
   { titles, artifacts, childTitle, handoff }: LaneColumnsOptions,
-): UI.DataTableColumn<PlanLane>[] {
+): DataTableColumn<PlanLane>[] {
   const { translate: t } = useI18n();
   const name = (key: string) => titles.get(key) ?? key;
   return [
@@ -120,62 +136,60 @@ export function useLaneColumns(
       header: t("tasks.coordination.lanes"),
       width: "260px",
       cell: (lane) => (
-        <UI.Stack gap="tight">
-          <UI.Text variant="strong">
+        <div className="flex flex-col gap-1">
+          <span className="text-sm font-medium text-foreground">
             {lane.repository ?? t("tasks.coordination.lane.repositoryUnknown")}
-          </UI.Text>
+          </span>
           {lane.alias && (
-            <UI.DataText variant="timestamp">
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
               {t("tasks.coordination.lane.alias", { alias: lane.alias })}
-            </UI.DataText>
+            </span>
           )}
           {lane.title !== lane.key && lane.title !== lane.alias && (
-            <UI.Text variant="caption">{lane.title}</UI.Text>
+            <span className="text-xs text-muted-foreground">{lane.title}</span>
           )}
-        </UI.Stack>
+        </div>
       ),
     },
     {
       id: "status",
       header: t("tasks.coordination.status.column"),
       width: "128px",
-      cell: (lane) => (
-        <UI.StatusDot size="small" tone={TONES[lane.status]}>
-          {t(`tasks.coordination.lane.status.${lane.status}`)}
-        </UI.StatusDot>
-      ),
+      cell: (lane) => <LaneStatusBadge status={lane.status} />,
     },
     {
       id: "prerequisites",
       header: t("tasks.coordination.prerequisites.column"),
       cell: (lane) => (
-        <UI.Stack gap="tight">
-          <UI.Text
-            variant={lane.prerequisites.length === 0 ? "hint" : "hintInk"}
+        <div className="flex flex-col gap-1">
+          <p
+            className={lane.prerequisites.length === 0
+              ? "text-xs text-muted-foreground"
+              : "text-xs text-foreground/70"}
           >
             {lane.prerequisites.length === 0
               ? t("tasks.coordination.lane.noPrerequisites")
               : t("tasks.coordination.lane.prerequisites", {
                 lanes: lane.prerequisites.map(name).join(", "),
               })}
-          </UI.Text>
+          </p>
           {lane.status === "waiting" && (
-            <UI.Text variant="caption">
+            <span className="text-xs text-muted-foreground">
               {t("tasks.coordination.lane.waitingHint")}
-            </UI.Text>
+            </span>
           )}
           {lane.status === "stopped" && (
-            <UI.Text variant="caption">
+            <span className="text-xs text-muted-foreground">
               {t("tasks.coordination.lane.stoppedHint")}
-            </UI.Text>
+            </span>
           )}
           {lane.status === "stale" && (
-            <UI.Text variant="caption">
+            <span className="text-xs text-muted-foreground">
               {t("tasks.coordination.lane.staleHint")}
-            </UI.Text>
+            </span>
           )}
           <Handoffs lane={lane} name={name} handoff={handoff} />
-        </UI.Stack>
+        </div>
       ),
     },
     {
@@ -183,25 +197,33 @@ export function useLaneColumns(
       header: t("tasks.coordination.lane.outputs"),
       width: "252px",
       cell: (lane) => (
-        <UI.Stack
-          gap="tight"
+        <div
+          className="flex flex-col gap-1"
           role="list"
           aria-label={t("tasks.coordination.lane.outputs")}
         >
           {lane.outputs.map((output) => {
             const done = committed(output, artifacts(lane));
             return (
-              <UI.Inline gap="compact" key={output.key} role="listitem">
-                <UI.DataText variant="code">{output.key}</UI.DataText>
-                <UI.Text variant={done ? "positive" : "caption"}>
+              <div
+                className="flex flex-wrap items-center gap-2"
+                key={output.key}
+                role="listitem"
+              >
+                <code className="font-mono text-xs">{output.key}</code>
+                <span
+                  className={done
+                    ? "text-xs text-emerald-700 dark:text-emerald-400"
+                    : "text-xs text-muted-foreground"}
+                >
                   {done
                     ? t("tasks.coordination.lane.committed")
                     : t("tasks.coordination.lane.declared")}
-                </UI.Text>
-              </UI.Inline>
+                </span>
+              </div>
             );
           })}
-        </UI.Stack>
+        </div>
       ),
     },
     {
@@ -218,9 +240,9 @@ export function useLaneColumns(
             />
           )
           : (
-            <UI.Text variant="hint">
+            <p className="text-xs text-muted-foreground">
               {t("tasks.coordination.lane.noTask")}
-            </UI.Text>
+            </p>
           ),
     },
   ];
@@ -235,8 +257,8 @@ export function LaneCards(
   const { translate: t } = useI18n();
   const name = (key: string) => titles.get(key) ?? key;
   return (
-    <UI.Stack
-      gap="none"
+    <div
+      className="flex flex-col"
       role="list"
       aria-label={t("tasks.coordination.lanes")}
     >
@@ -251,17 +273,16 @@ export function LaneCards(
             data-lane-key={lane.key}
             data-lane-status={lane.status}
           >
-            <UI.StackedRow
-              title={lane.repository ??
-                t("tasks.coordination.lane.repositoryUnknown")}
-              status={
-                <UI.StatusDot size="small" tone={TONES[lane.status]}>
-                  {t(`tasks.coordination.lane.status.${lane.status}`)}
-                </UI.StatusDot>
-              }
-            >
+            <div className="flex flex-col gap-1 border-b border-border py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-foreground">
+                  {lane.repository ??
+                    t("tasks.coordination.lane.repositoryUnknown")}
+                </span>
+                <LaneStatusBadge status={lane.status} />
+              </div>
               {done.length > 0 && (
-                <UI.DataText variant="timestamp">
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
                   {[
                     lane.alias
                       ? t("tasks.coordination.lane.alias", {
@@ -274,36 +295,40 @@ export function LaneCards(
                       }`
                     ),
                   ].filter((part) => part !== null).join(" · ")}
-                </UI.DataText>
+                </span>
               )}
               {lane.title !== lane.key && lane.title !== lane.alias && (
-                <UI.Text variant="caption">{lane.title}</UI.Text>
+                <span className="text-xs text-muted-foreground">
+                  {lane.title}
+                </span>
               )}
               {(lane.prerequisites.length > 0 || done.length === 0) && (
-                <UI.Text
-                  variant={lane.prerequisites.length === 0 ? "hint" : "hintInk"}
+                <p
+                  className={lane.prerequisites.length === 0
+                    ? "text-xs text-muted-foreground"
+                    : "text-xs text-foreground/70"}
                 >
                   {lane.prerequisites.length === 0
                     ? t("tasks.coordination.lane.noPrerequisites")
                     : t("tasks.coordination.lane.prerequisites", {
                       lanes: lane.prerequisites.map(name).join(", "),
                     })}
-                </UI.Text>
+                </p>
               )}
               {lane.status === "waiting" && (
-                <UI.Text variant="caption">
+                <span className="text-xs text-muted-foreground">
                   {t("tasks.coordination.lane.waitingHint")}
-                </UI.Text>
+                </span>
               )}
               {lane.status === "stopped" && (
-                <UI.Text variant="caption">
+                <span className="text-xs text-muted-foreground">
                   {t("tasks.coordination.lane.stoppedHint")}
-                </UI.Text>
+                </span>
               )}
               {lane.status === "stale" && (
-                <UI.Text variant="caption">
+                <span className="text-xs text-muted-foreground">
                   {t("tasks.coordination.lane.staleHint")}
-                </UI.Text>
+                </span>
               )}
               <Handoffs lane={lane} name={name} handoff={handoff} />
               {lane.childTaskId && (
@@ -312,10 +337,10 @@ export function LaneCards(
                   title={childTitle(lane.childTaskId)}
                 />
               )}
-            </UI.StackedRow>
+            </div>
           </div>
         );
       })}
-    </UI.Stack>
+    </div>
   );
 }

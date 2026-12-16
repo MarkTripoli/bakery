@@ -1,8 +1,9 @@
-import * as UI from "@bakery/ui";
+import { Progress } from "@/components/ui/progress";
 import type { RunMediaResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { moneyText, spendShare } from "../media-format.ts";
 import { useSpendLimited } from "../use-spend-limits.ts";
+import { Notice } from "../task-conversation/Notice.tsx";
 
 export function VideoSpend(
   { read }: {
@@ -17,11 +18,11 @@ export function VideoSpend(
   const spendLimited = useSpendLimited();
   if (!spendLimited && !read.stoppedAtCap) {
     return (
-      <UI.Stack gap="compact" data-video-spend="true">
-        <UI.Text variant="caption">
+      <div className="flex flex-col gap-2" data-video-spend="true">
+        <p className="text-xs text-muted-foreground">
           {t("tasks.video.spentWithoutCap", { spent: money(read.spentUsd) })}
-        </UI.Text>
-      </UI.Stack>
+        </p>
+      </div>
     );
   }
   const share = spendShare(read);
@@ -31,28 +32,23 @@ export function VideoSpend(
     cap,
   });
   return (
-    <UI.Stack gap="compact" data-video-spend="true">
-      <UI.Text variant="caption">{spendText}</UI.Text>
-      <UI.UsageMeter
-        label={t("tasks.video.spendLabel")}
-        limit={Number(read.capUsd)}
-        value={Number(read.spentUsd)}
-        valueText={spendText}
-        state={read.stoppedAtCap ? "paused" : share >= 0.8 ? "warning" : "ok"}
+    <div className="flex flex-col gap-2" data-video-spend="true">
+      <p className="text-xs text-muted-foreground">{spendText}</p>
+      <Progress
+        aria-label={t("tasks.video.spendLabel")}
+        aria-valuetext={spendText}
+        value={Math.min(100, Math.round(share * 100))}
+        className={read.stoppedAtCap
+          ? "[&>div]:bg-destructive"
+          : share >= 0.8
+          ? "[&>div]:bg-amber-500"
+          : undefined}
       />
       {read.stoppedAtCap
-        ? (
-          <UI.InlineNotice tone="error">
-            {t("tasks.video.capReached")}
-          </UI.InlineNotice>
-        )
+        ? <Notice tone="error">{t("tasks.video.capReached")}</Notice>
         : share >= 0.8
-        ? (
-          <UI.InlineNotice tone="warning">
-            {t("tasks.video.capClose", { cap })}
-          </UI.InlineNotice>
-        )
+        ? <Notice tone="warning">{t("tasks.video.capClose", { cap })}</Notice>
         : null}
-    </UI.Stack>
+    </div>
   );
 }

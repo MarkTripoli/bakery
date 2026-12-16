@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { LoaderCircleIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Notice as NoticeBox } from "../task-conversation/Notice.tsx";
 import { formatDate, formatNumber } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
@@ -164,35 +166,37 @@ export function RouteWaiting(
   if (offers.length === 0 && !failed && notice === null) return null;
 
   return (
-    <UI.Stack gap="standard" data-testid="route-waiting">
+    <div className="flex flex-col gap-3" data-testid="route-waiting">
       {failed && offers.length === 0
         ? (
-          // The run says a step waits but the choices did not load: the card
-          // stays, and where the chooser would be the page says so.
-          <UI.AlertBanner
+          <WaitingCard
             action={
-              <UI.Button
+              <Button
                 data-testid="route-waiting-retry"
-                variant="secondary"
-                loading={retrying}
+                variant="outline"
+                className="pointer-coarse:h-11"
+                aria-busy={retrying || undefined}
+                disabled={retrying}
                 onClick={onRetry}
               >
+                {retrying && (
+                  <LoaderCircleIcon
+                    aria-hidden="true"
+                    className="animate-spin"
+                  />
+                )}
                 {t("tasks.waiting.chooser.retry")}
-              </UI.Button>
+              </Button>
             }
-            data-testid="route-waiting-card"
-            tone="warning"
+            title={t("tasks.waiting.unknownTitle")}
           >
-            <UI.Stack gap="tight">
-              <UI.Heading level="subsection">
-                {t("tasks.waiting.unknownTitle")}
-              </UI.Heading>
-              <UI.Text variant="muted">{t("tasks.waiting.second")}</UI.Text>
-              <UI.Text data-testid="route-waiting-load-failed">
-                {t("tasks.waiting.loadFailed")}
-              </UI.Text>
-            </UI.Stack>
-          </UI.AlertBanner>
+            <p className="text-sm text-foreground/70">
+              {t("tasks.waiting.second")}
+            </p>
+            <p data-testid="route-waiting-load-failed" className="text-sm">
+              {t("tasks.waiting.loadFailed")}
+            </p>
+          </WaitingCard>
         )
         : null}
       {offers.map((offer) => {
@@ -204,14 +208,15 @@ export function RouteWaiting(
         );
         const isOpen = openStep === offer.runStepId;
         return (
-          <UI.Stack gap="standard" key={offer.runStepId}>
-            <UI.AlertBanner
+          <div className="flex flex-col gap-3" key={offer.runStepId}>
+            <WaitingCard
               action={copy.button === null ? undefined : (
-                <UI.Button
+                <Button
                   aria-expanded={isOpen}
                   data-testid="route-waiting-choose"
                   disabled={working}
-                  variant="secondary"
+                  variant="outline"
+                  className="pointer-coarse:h-11"
                   onClick={(event) => {
                     if (isOpen) {
                       closeChooser();
@@ -224,18 +229,14 @@ export function RouteWaiting(
                   }}
                 >
                   {isOpen ? t("tasks.waiting.chooseClose") : copy.button}
-                </UI.Button>
+                </Button>
               )}
-              data-testid="route-waiting-card"
-              data-step-key={offer.stepKey}
-              tone="warning"
+              stepKey={offer.stepKey}
+              title={copy.title}
             >
-              <UI.Stack gap="tight">
-                <UI.Heading level="subsection">{copy.title}</UI.Heading>
-                <UI.Text>{copy.text}</UI.Text>
-                <UI.Text variant="muted">{copy.second}</UI.Text>
-              </UI.Stack>
-            </UI.AlertBanner>
+              <p className="text-sm">{copy.text}</p>
+              <p className="text-sm text-foreground/70">{copy.second}</p>
+            </WaitingCard>
             {isOpen && open !== null
               ? (
                 <Chooser
@@ -252,18 +253,59 @@ export function RouteWaiting(
                 />
               )
               : null}
-          </UI.Stack>
+          </div>
         );
       })}
       {notice === null ? null : (
-        <UI.InlineNotice
+        <NoticeBox
           data-testid="route-waiting-notice"
-          onDismiss={() => setNotice(null)}
-          tone={notice.tone}
+          tone={notice.tone === "warning" ? "warning" : "information"}
+          action={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="pointer-coarse:size-11"
+              aria-label={t("core.actions.dismiss")}
+              onClick={() => setNotice(null)}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          }
         >
           {notice.text}
-        </UI.InlineNotice>
+        </NoticeBox>
       )}
-    </UI.Stack>
+    </div>
+  );
+}
+
+function WaitingCard(
+  { title, action, stepKey, children }: Readonly<{
+    title: ReactNode;
+    action?: ReactNode;
+    stepKey?: string;
+    children: ReactNode;
+  }>,
+) {
+  return (
+    <div
+      data-testid="route-waiting-card"
+      data-step-key={stepKey}
+      data-tone="warning"
+      role="status"
+      className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-foreground sm:flex-row sm:items-start sm:justify-between"
+    >
+      <div className="flex min-w-0 flex-1 gap-2">
+        <TriangleAlertIcon
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+        />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3 className="text-sm font-medium">{title}</h3>
+          {children}
+        </div>
+      </div>
+      {action === undefined ? null : <div className="shrink-0">{action}</div>}
+    </div>
   );
 }

@@ -1,5 +1,17 @@
 import { useEffect, useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon, XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { FormField } from "@/components/form-field";
+import { Notice } from "../task-conversation/Notice.tsx";
 import { formatDate, stepName } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { useQuery } from "@tanstack/react-query";
@@ -257,134 +269,141 @@ export function StepApprovalPane(
     }
     : null;
   const body = (
-    <UI.PaneSection
+    <section
       data-ui-region="step-approval"
       data-approval-id={approval?.id}
       aria-label={title}
       role="region"
+      className="flex min-w-0 flex-col gap-3"
     >
-      <UI.Stack gap="standard">
-        {approval && (
-          <UI.Text variant="hint">
-            {t("tasks.stepApproval.asked", {
-              time: timeOf(approval.createdAt),
-              date: approval.expiresAt === null
-                ? ""
-                : dateOf(approval.expiresAt),
-            })}
-          </UI.Text>
-        )}
-        {approval && route !== null && mine
-          ? (
-            <SeatHandover
-              id={id}
-              route={route}
-              targetDeleted={targetDeleted}
-              firstVisitText={description?.trim() ?? ""}
-              instructions={approval.prompt}
-              documentHref={(document) =>
-                `/tasks/${taskId}/artifacts/${document.artifactId}?version=${document.versionId}`}
-              previousHref={(() => {
-                const stepId = visitStepId(read.steps, route.fromStepKey);
-                return stepId === null
-                  ? null
-                  : `/tasks/${taskId}?at=step:${stepId}`;
-              })()}
-              target={target}
-              summary={summary}
-              problems={problems}
-              disabled={unavailable}
-              t={t}
-              onTarget={(name) => {
-                setTarget(name);
-                setProblems((current) =>
-                  current.filter((item) => item !== "target")
-                );
-              }}
-              onSummary={(text) => {
-                setSummary(text);
-                setProblems((current) =>
-                  current.filter((item) => item !== "summary")
-                );
-              }}
-            />
-          )
-          : null}
-        {approval && (route === null || !mine) && recutting === null && (
-          <UI.Text>{approval.prompt}</UI.Text>
-        )}
-        {recutting === null
-          ? null
-          : staleCut && pollGaveUp
-          ? (
-            <UI.Stack gap="compact">
-              <UI.InlineNotice tone="warning" data-recut-slow={recutting}>
+      {approval && (
+        <p className="text-xs text-muted-foreground">
+          {t("tasks.stepApproval.asked", {
+            time: timeOf(approval.createdAt),
+            date: approval.expiresAt === null ? "" : dateOf(approval.expiresAt),
+          })}
+        </p>
+      )}
+      {approval && route !== null && mine
+        ? (
+          <SeatHandover
+            id={id}
+            route={route}
+            targetDeleted={targetDeleted}
+            firstVisitText={description?.trim() ?? ""}
+            instructions={approval.prompt}
+            documentHref={(document) =>
+              `/tasks/${taskId}/artifacts/${document.artifactId}?version=${document.versionId}`}
+            previousHref={(() => {
+              const stepId = visitStepId(read.steps, route.fromStepKey);
+              return stepId === null
+                ? null
+                : `/tasks/${taskId}?at=step:${stepId}`;
+            })()}
+            target={target}
+            summary={summary}
+            problems={problems}
+            disabled={unavailable}
+            t={t}
+            onTarget={(name) => {
+              setTarget(name);
+              setProblems((current) =>
+                current.filter((item) => item !== "target")
+              );
+            }}
+            onSummary={(text) => {
+              setSummary(text);
+              setProblems((current) =>
+                current.filter((item) => item !== "summary")
+              );
+            }}
+          />
+        )
+        : null}
+      {approval && (route === null || !mine) && recutting === null && (
+        <p className="text-sm whitespace-pre-line text-foreground">
+          {approval.prompt}
+        </p>
+      )}
+      {recutting === null
+        ? null
+        : staleCut && pollGaveUp
+        ? (
+          <div className="flex flex-col gap-2">
+            <div data-recut-slow={recutting}>
+              <Notice tone="warning">
                 {t("tasks.video.recutSlow", { number: recutting })}
-              </UI.InlineNotice>
-              <UI.Inline variant="actions">
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => setPollRound((round) => round + 1)}
-                >
-                  {t("tasks.video.checkAgain")}
-                </UI.Button>
-              </UI.Inline>
-            </UI.Stack>
-          )
-          : (
-            <UI.InlineNotice tone="information" data-recutting={recutting}>
+              </Notice>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
+                onClick={() => setPollRound((round) => round + 1)}
+              >
+                {t("tasks.video.checkAgain")}
+              </Button>
+            </div>
+          </div>
+        )
+        : (
+          <div data-recutting={recutting}>
+            <Notice tone="information">
               {t("tasks.video.recutting", { next: recutting })}
-            </UI.InlineNotice>
-          )}
-        {content
-          ? (
-            <MediaCutPlayer
-              runId={runId}
-              nameOf={read.nameOf}
-              onPlayFailed={setUnplayable}
-            />
-          )
-          : null}
-        {content && videoRead !== undefined && videoRead.scenes.length > 0
-          ? shownCut === undefined
-            ? <VideoScenes video={videoRead} />
-            : (
-              <UI.Disclosure summary={t("tasks.video.scenesCaption")}>
-                <VideoScenes video={videoRead} />
-              </UI.Disclosure>
-            )
-          : null}
-        <RunArtifactsLink
-          label={t("tasks.stepApproval.seeWrote")}
-        />
-        {open && targeted.kind === "movedBeforeApproval" && (
-          <UI.InlineNotice tone="warning">
-            <UI.Stack gap="compact">
-              <UI.Text>
-                {targeted.base === null
-                  ? t("tasks.target.movedUnlisted", {
-                    name: targeted.name,
-                    current: targeted.current,
-                  })
-                  : t("tasks.target.moved", {
-                    name: targeted.name,
-                    base: targeted.base,
-                    current: targeted.current,
-                  })}
-              </UI.Text>
-              <UI.Text>{t("tasks.target.chooseAfter")}</UI.Text>
-            </UI.Stack>
-          </UI.InlineNotice>
+            </Notice>
+          </div>
         )}
-        <div aria-atomic="true" aria-live="polite" role="status">
-          {notice && (
-            <UI.InlineNotice role="none" tone={notice.tone}>
-              {notice.text}
-            </UI.InlineNotice>
-          )}
-        </div>
-      </UI.Stack>
-    </UI.PaneSection>
+      {content
+        ? (
+          <MediaCutPlayer
+            runId={runId}
+            nameOf={read.nameOf}
+            onPlayFailed={setUnplayable}
+          />
+        )
+        : null}
+      {content && videoRead !== undefined && videoRead.scenes.length > 0
+        ? shownCut === undefined
+          ? <VideoScenes video={videoRead} />
+          : (
+            <details className="group flex flex-col gap-2">
+              <summary className="cursor-pointer rounded-sm text-sm font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:py-3">
+                {t("tasks.video.scenesCaption")}
+              </summary>
+              <VideoScenes video={videoRead} />
+            </details>
+          )
+        : null}
+      <RunArtifactsLink
+        label={t("tasks.stepApproval.seeWrote")}
+      />
+      {open && targeted.kind === "movedBeforeApproval" && (
+        <Notice tone="warning">
+          <span className="flex flex-col gap-2">
+            <span>
+              {targeted.base === null
+                ? t("tasks.target.movedUnlisted", {
+                  name: targeted.name,
+                  current: targeted.current,
+                })
+                : t("tasks.target.moved", {
+                  name: targeted.name,
+                  base: targeted.base,
+                  current: targeted.current,
+                })}
+            </span>
+            <span>{t("tasks.target.chooseAfter")}</span>
+          </span>
+        </Notice>
+      )}
+      <div aria-atomic="true" aria-live="polite" role="status">
+        {notice && (
+          <Notice role="none" tone={notice.tone}>
+            {notice.text}
+          </Notice>
+        )}
+      </div>
+    </section>
   );
   const approve = () => {
     if (cutUnplayable || (content && cutNotLoaded)) {
@@ -397,141 +416,167 @@ export function StepApprovalPane(
     ? null
     : phase === "unknown"
     ? (
-      <UI.Button
+      <Button
+        className="pointer-coarse:h-11"
         disabled={!online || refusedForTarget}
         onClick={() => route === null ? approve() : void handOver()}
       >
         {t("tasks.stepApproval.retry")}
-      </UI.Button>
+      </Button>
     )
     : (
       <>
-        <UI.Button
-          variant="primary"
+        <Button
+          className="pointer-coarse:h-11"
           disabled={unavailable}
-          loading={phase === "deciding"}
+          aria-busy={phase === "deciding" || undefined}
           onClick={route === null ? approve : () => void handOver()}
         >
+          {phase === "deciding"
+            ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+            : null}
           {route === null
             ? t("tasks.stepApproval.approve")
             : endsRun
             ? t("tasks.seatHandover.endRunButton")
             : t("tasks.seatHandover.handOver")}
-        </UI.Button>
-        <UI.Button
-          variant="secondary"
+        </Button>
+        <Button
+          variant="outline"
+          className="pointer-coarse:h-11"
           disabled={unavailable}
           onClick={() => setAsking("request_changes")}
         >
           {t("tasks.stepApproval.requestChanges")}
-        </UI.Button>
-        <UI.Button
-          variant="destructive-outline"
+        </Button>
+        <Button
+          variant="destructive"
+          className="pointer-coarse:h-11"
           disabled={unavailable}
           onClick={() => setAsking("reject")}
         >
           {t("tasks.stepApproval.reject")}
-        </UI.Button>
+        </Button>
       </>
     );
-  const footer = footerButtons === null ? null : (
-    <UI.Stack gap="compact">
-      <UI.Inline variant="actions">{footerButtons}</UI.Inline>
-      {approveBlocked && cutUnplayable
-        ? (
-          <UI.Text variant="error" role="alert">
-            {t("tasks.video.approveNeedsPlayableCut")}
-          </UI.Text>
-        )
-        : approveBlocked && content && cutNotLoaded
-        ? (
-          <UI.Text variant="error" role="alert">
-            {cut.load === "failed"
-              ? t("tasks.video.approveNeedsLoadedCut")
-              : t("tasks.video.loading")}
-          </UI.Text>
-        )
-        : null}
-    </UI.Stack>
-  );
+  const footer = footerButtons === null
+    ? null
+    : (
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          {footerButtons}
+        </div>
+        {approveBlocked && cutUnplayable
+          ? (
+            <p className="text-sm text-destructive" role="alert">
+              {t("tasks.video.approveNeedsPlayableCut")}
+            </p>
+          )
+          : approveBlocked && content && cutNotLoaded
+          ? (
+            <p className="text-sm text-destructive" role="alert">
+              {cut.load === "failed"
+                ? t("tasks.video.approveNeedsLoadedCut")
+                : t("tasks.video.loading")}
+            </p>
+          )
+          : null}
+      </div>
+    );
   const asksChanges = asking === "request_changes";
   const dialog = (
-    <UI.AlertDialog
-      cancelAction={
-        <UI.Button variant="secondary" onClick={cancelAsk}>
-          {t("tasks.stepApproval.cancel")}
-        </UI.Button>
-      }
-      confirmAction={
-        <UI.Button
-          variant={asksChanges ? "primary" : "destructive"}
-          onClick={() => void confirmAsk()}
-        >
-          {asksChanges
-            ? t("tasks.stepApproval.changesConfirm")
-            : t("tasks.stepApproval.rejectConfirm")}
-        </UI.Button>
-      }
-      onOpenChange={(next) => !next && cancelAsk()}
+    <Dialog
       open={asking !== null}
-      title={asksChanges ? copy.changesTitle : copy.rejectTitle}
+      onOpenChange={(next) => !next && cancelAsk()}
     >
-      <UI.Stack gap="standard">
-        <UI.Text>
-          {asksChanges ? copy.changesBody : copy.rejectBody}
-        </UI.Text>
-        <UI.Field
+      <DialogContent role="alertdialog" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>
+            {asksChanges ? copy.changesTitle : copy.rejectTitle}
+          </DialogTitle>
+          <DialogDescription>
+            {asksChanges ? copy.changesBody : copy.rejectBody}
+          </DialogDescription>
+        </DialogHeader>
+        <FormField
           htmlFor={`${id}-note`}
           label={asksChanges
             ? copy.changesField
             : t("tasks.stepApproval.rejectField")}
           error={asksChanges && empty ? copy.changesRequired : undefined}
-          variant="textarea"
         >
-          <textarea
+          <Textarea
             id={`${id}-note`}
             name="note"
             rows={3}
             value={note}
+            aria-invalid={asksChanges && empty ? true : undefined}
+            aria-describedby={asksChanges && empty
+              ? `${id}-note-error`
+              : undefined}
             onChange={(event) => {
               setNote(event.currentTarget.value);
               setEmpty(false);
             }}
           />
-        </UI.Field>
-      </UI.Stack>
-    </UI.AlertDialog>
+        </FormField>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            className="pointer-coarse:h-11"
+            onClick={cancelAsk}
+          >
+            {t("tasks.stepApproval.cancel")}
+          </Button>
+          <Button
+            variant={asksChanges ? "default" : "destructive"}
+            className="pointer-coarse:h-11"
+            onClick={() => void confirmAsk()}
+          >
+            {asksChanges
+              ? t("tasks.stepApproval.changesConfirm")
+              : t("tasks.stepApproval.rejectConfirm")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
   const closeButton = (
-    <UI.IconButton
-      label={t("tasks.stepApproval.close")}
-      variant="compact"
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="pointer-coarse:size-11"
+      aria-label={t("tasks.stepApproval.close")}
       onClick={onClose}
     >
-      <UI.IconGlyph name="close" />
-    </UI.IconButton>
+      <XIcon aria-hidden="true" />
+    </Button>
   );
   return (
     <>
-      <UI.Panel data-ui-region="step-approval-inline">
-        <UI.Stack gap="standard">
-          <UI.Inline variant="between" data-header="dismiss">
-            <UI.Heading
-              id="step-approval-heading"
-              level="section"
-              tabIndex={-1}
-            >
-              {title}
-            </UI.Heading>
-            {content ? null : closeButton}
-          </UI.Inline>
-          {body}
-          {footer}
-          {content && videoRead !== undefined
-            ? <VideoSpend read={videoRead} />
-            : null}
-        </UI.Stack>
-      </UI.Panel>
+      <div
+        data-ui-region="step-approval-inline"
+        className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground"
+      >
+        <div
+          data-header="dismiss"
+          className="flex items-center justify-between gap-2"
+        >
+          <h2
+            id="step-approval-heading"
+            tabIndex={-1}
+            className="text-base font-semibold text-foreground outline-none"
+          >
+            {title}
+          </h2>
+          {content ? null : closeButton}
+        </div>
+        {body}
+        {footer}
+        {content && videoRead !== undefined
+          ? <VideoSpend read={videoRead} />
+          : null}
+      </div>
       {dialog}
     </>
   );

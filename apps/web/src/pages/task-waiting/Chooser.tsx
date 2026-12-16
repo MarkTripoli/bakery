@@ -6,7 +6,22 @@ import {
   useRef,
   useState,
 } from "react";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react";
+import { DataTable, Disclosure, ProviderMark } from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { FormField } from "@/components/form-field";
+import { cn } from "@/lib/utils";
+import { Notice } from "../task-conversation/Notice.tsx";
 import type { Translator } from "@bakery/i18n";
 import {
   agentName,
@@ -32,6 +47,14 @@ import {
 
 /** How many models a provider shows before "Show all". */
 const FIRST_ROWS = 8;
+
+const BADGE_TONE = {
+  success:
+    "border-emerald-600/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
+  warning:
+    "border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200",
+  neutral: "border-border bg-muted text-foreground",
+} as const;
 
 /**
  * The chooser under a waiting card (#70, slice 2, UX revision 3): providers on
@@ -134,63 +157,98 @@ export function Chooser(
     next?.focus();
   };
 
+  const searchMessage = searching && found.matches.length > 0
+    ? t("tasks.waiting.chooser.searchResults", {
+      count: found.matches.length,
+      text: search.trim(),
+      providers: found.providers,
+    })
+    : null;
   const searchField = (
-    <UI.Field htmlFor={searchId} label={t("tasks.waiting.chooser.search")}>
-      <UI.SearchField
-        clearLabel={t("core.actions.clearSearch")}
-        id={searchId}
-        data-testid="route-waiting-search"
-        disabled={working}
-        message={searching
-          ? found.matches.length === 0 ? null : t(
-            "tasks.waiting.chooser.searchResults",
-            {
-              count: found.matches.length,
-              text: search.trim(),
-              providers: found.providers,
-            },
-          )
-          : null}
-        onChange={(event) => {
-          setSearch(event.currentTarget.value);
-          setShowAll(false);
-        }}
-        state={searching ? "results" : "empty"}
-        value={search}
-      />
-    </UI.Field>
+    <FormField htmlFor={searchId} label={t("tasks.waiting.chooser.search")}>
+      <div className="flex flex-col gap-1">
+        <div className="relative">
+          <SearchIcon
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            id={searchId}
+            type="search"
+            data-testid="route-waiting-search"
+            aria-describedby={searchMessage === null
+              ? undefined
+              : `${searchId}-message`}
+            className="pr-9 pl-8 pointer-coarse:h-11"
+            disabled={working}
+            onChange={(event) => {
+              setSearch(event.currentTarget.value);
+              setShowAll(false);
+            }}
+            value={search}
+          />
+          {search === "" || working ? null : (
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              aria-label={t("core.actions.clearSearch")}
+              className="absolute top-1/2 right-1.5 -translate-y-1/2 pointer-coarse:size-9"
+              onClick={() => {
+                setSearch("");
+                setShowAll(false);
+                focusSearch();
+              }}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+        <p
+          id={`${searchId}-message`}
+          aria-atomic="true"
+          aria-live="polite"
+          role="status"
+          className="text-xs text-muted-foreground empty:hidden"
+        >
+          {searchMessage}
+        </p>
+      </div>
+    </FormField>
   );
 
   const providerList = (
-    <div ref={providersRef} data-testid="route-waiting-providers">
-      <UI.DataTable<ProviderEntry>
+    <div
+      ref={providersRef}
+      data-testid="route-waiting-providers"
+      className="min-w-0 md:w-60 md:shrink-0"
+    >
+      <DataTable<ProviderEntry>
         caption={t("tasks.waiting.chooser.providers")}
         captionHidden
         columns={[{
           id: "name",
           header: t("tasks.waiting.chooser.providers"),
           cell: (row) => (
-            <UI.Inline gap="compact">
+            <span className="flex items-center gap-2">
               {row.key === SUGGESTED
                 ? null
-                : <UI.ProviderMark name={row.name} provider={row.key} />}
-              <UI.Stack gap="none">
-                <UI.Text>{row.name}</UI.Text>
-                <UI.Text variant="hint">
+                : <ProviderMark name={row.name} provider={row.key} />}
+              <span className="flex min-w-0 flex-col">
+                <span className="text-sm text-foreground">{row.name}</span>
+                <span className="text-xs text-muted-foreground">
                   {t("tasks.waiting.chooser.providerCount", {
                     count: row.count,
                   })}
-                </UI.Text>
-              </UI.Stack>
-            </UI.Inline>
+                </span>
+              </span>
+            </span>
           ),
         }]}
         getRowAttributes={(row) => ({ "data-provider": row.key })}
-        getRowKey={(row) =>
-          row.key}
+        getRowKey={(row) => row.key}
         headingsHidden
-        onSelectRow={(row) =>
-          pickProvider(row.key)}
+        onSelectRow={(row) => pickProvider(row.key)}
         rows={entries}
         selectedRowKey={phone ? null : provider}
         variant="ruled"
@@ -200,26 +258,41 @@ export function Chooser(
 
   const models: ReactNode = searching && found.matches.length === 0
     ? (
-      <UI.Stack gap="tight" data-testid="route-waiting-search-none">
-        <UI.Text>
+      <div
+        className="flex min-w-0 flex-1 flex-col gap-2"
+        data-testid="route-waiting-search-none"
+      >
+        <p className="text-sm text-foreground">
           {t("tasks.waiting.chooser.searchNone", { text: search.trim() })}
-        </UI.Text>
-        <UI.Inline gap="compact">
-          <UI.Button
-            variant="secondary"
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            className="pointer-coarse:h-11"
             onClick={() => {
               setSearch("");
               focusSearch();
             }}
           >
             {t("tasks.waiting.chooser.clearSearch")}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
+          </Button>
+        </div>
+      </div>
     )
     : (
-      <UI.Stack gap="tight" data-testid="route-waiting-models">
-        <UI.DataTable<Target>
+      <RadioGroup
+        aria-label={searching
+          ? t("tasks.waiting.chooser.search")
+          : t("tasks.waiting.chooser.models", {
+            provider: entry?.name ?? "",
+          })}
+        className="flex min-w-0 flex-1 flex-col gap-2"
+        data-testid="route-waiting-models"
+        name={group}
+        onValueChange={setChosen}
+        value={chosen ?? ""}
+      >
+        <DataTable<Target>
           caption={searching
             ? t("tasks.waiting.chooser.search")
             : t("tasks.waiting.chooser.models", {
@@ -231,23 +304,26 @@ export function Chooser(
               id: "model",
               header: t("tasks.waiting.chooser.column.model"),
               cell: (row) => (
-                <UI.Radio
-                  checked={chosen === row.routeId}
-                  disabled={working || !choosable(row)}
-                  name={group}
-                  onChange={() => setChosen(row.routeId)}
-                  onKeyDown={(event) => {
-                    // Enter on a model chooses it, as Space does.
-                    if (event.key !== "Enter") return;
-                    event.preventDefault();
-                    if (!working && choosable(row)) setChosen(row.routeId);
-                  }}
-                  value={row.routeId}
-                >
-                  <UI.Text truncate title={row.modelName}>
+                <span className="flex min-w-0 items-center gap-2">
+                  <RadioGroupItem
+                    id={`${group}-${row.routeId}`}
+                    className="pointer-coarse:size-5"
+                    disabled={working || !choosable(row)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter") return;
+                      event.preventDefault();
+                      if (!working && choosable(row)) setChosen(row.routeId);
+                    }}
+                    value={row.routeId}
+                  />
+                  <Label
+                    htmlFor={`${group}-${row.routeId}`}
+                    className="min-w-0 truncate font-normal"
+                    title={row.modelName}
+                  >
                     {row.modelName}
-                  </UI.Text>
-                </UI.Radio>
+                  </Label>
+                </span>
               ),
             },
             ...(searching
@@ -256,13 +332,13 @@ export function Chooser(
                 header: t("tasks.waiting.chooser.column.provider"),
                 width: "26%",
                 cell: (row: Target) => (
-                  <UI.Inline gap="compact">
-                    <UI.ProviderMark
+                  <span className="flex items-center gap-2">
+                    <ProviderMark
                       name={row.providerName}
                       provider={row.provider}
                     />
-                    <UI.Text>{row.providerName}</UI.Text>
-                  </UI.Inline>
+                    <span className="text-sm">{row.providerName}</span>
+                  </span>
                 ),
               }]
               : []),
@@ -271,11 +347,18 @@ export function Chooser(
               header: t("tasks.waiting.chooser.column.payment"),
               width: searching ? "16%" : "30%",
               cell: (row) => (
-                <UI.Text variant={choosable(row) ? undefined : "muted"}>
+                <span
+                  className={cn(
+                    "text-sm",
+                    choosable(row)
+                      ? "text-foreground"
+                      : "text-muted-foreground",
+                  )}
+                >
                   {searching
                     ? paymentShort(t, row.billingRoute)
                     : paymentLabel(t, row.billingRoute)}
-                </UI.Text>
+                </span>
               ),
             },
             {
@@ -284,7 +367,15 @@ export function Chooser(
               width: "28%",
               cell: (row) => {
                 const state = stateLabel(t, row);
-                return <UI.Badge tone={state.tone}>{state.text}</UI.Badge>;
+                return (
+                  <Badge
+                    variant="outline"
+                    data-tone={state.tone}
+                    className={BADGE_TONE[state.tone]}
+                  >
+                    {state.text}
+                  </Badge>
+                );
               },
             },
           ]}
@@ -298,152 +389,197 @@ export function Chooser(
         />
         {listed.length > rows.length
           ? (
-            <UI.Inline gap="compact">
-              <UI.Button variant="secondary" onClick={() => setShowAll(true)}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
+                onClick={() => setShowAll(true)}
+              >
                 {t("tasks.waiting.chooser.showAll", { count: listed.length })}
-              </UI.Button>
-            </UI.Inline>
+              </Button>
+            </div>
           )
           : null}
-      </UI.Stack>
+      </RadioGroup>
     );
 
   const summary = unavailableSummary(t, offer);
   const cannot = summary === null
     ? null
     : (
-      <UI.Disclosure summary={summary} data-testid="route-waiting-unavailable">
-        <UI.Stack gap="tight" role="list">
+      <Disclosure summary={summary} data-testid="route-waiting-unavailable">
+        <div className="flex flex-col gap-2" role="list">
           {unavailableLines(t, offer).map((line) => (
-            <UI.Stack gap="none" key={line.reason} role="listitem">
-              <UI.Text variant="muted">{line.text}</UI.Text>
+            <div className="flex flex-col" key={line.reason} role="listitem">
+              <p className="text-sm text-foreground/70">{line.text}</p>
               {line.more === undefined ? null : (
-                <UI.Disclosure
+                <Disclosure
                   data-testid="route-waiting-turned-off"
                   summary={line.more.label}
                 >
-                  <UI.Text variant="muted">{line.more.names}</UI.Text>
-                </UI.Disclosure>
+                  <p className="text-sm text-foreground/70">
+                    {line.more.names}
+                  </p>
+                </Disclosure>
               )}
-            </UI.Stack>
+            </div>
           ))}
-        </UI.Stack>
-      </UI.Disclosure>
+        </div>
+      </Disclosure>
     );
 
   const notice = picked === null
     ? null
     : paymentNotice(t, offer.source, picked);
   const keep = (
-    <UI.Button
+    <Button
       key="keep"
-      variant="secondary"
+      variant="outline"
+      className="pointer-coarse:h-11"
       disabled={working}
       onClick={onKeep}
     >
       {t("tasks.waiting.chooser.keep")}
-    </UI.Button>
+    </Button>
   );
   const go = (
-    <UI.Button
+    <Button
       key="go"
       data-testid="route-waiting-continue"
-      variant="primary"
+      className="pointer-coarse:h-11"
+      aria-busy={working || undefined}
       disabled={picked === null || working}
-      loading={working}
       onClick={() => {
         if (picked !== null) onContinue(picked);
       }}
     >
+      {working && (
+        <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+      )}
       {continueLabel(t, picked)}
-    </UI.Button>
+    </Button>
   );
   const endBar = (
-    <UI.Stack gap="tight" data-testid="route-waiting-end">
-      <UI.Text data-testid="route-waiting-summary">
+    <div className="flex flex-col gap-2" data-testid="route-waiting-end">
+      <p
+        data-testid="route-waiting-summary"
+        className="text-sm text-foreground"
+      >
         {picked === null
           ? t("tasks.waiting.chooser.nothingChosen")
           : choiceSummary(t, picked)}
-      </UI.Text>
-      {notice === null ? null : (
-        <UI.InlineNotice
-          tone="information"
-          data-testid="route-waiting-payment"
-        >
-          {notice}
-        </UI.InlineNotice>
-      )}
-      <UI.Text variant="hint">{costLine(t, picked, money)}</UI.Text>
+      </p>
+      {notice === null
+        ? null
+        : (
+          <Notice tone="information" data-testid="route-waiting-payment">
+            {notice}
+          </Notice>
+        )}
+      <p className="text-xs text-muted-foreground">
+        {costLine(t, picked, money)}
+      </p>
       {problem === null
         ? null
         : (
-          <UI.InlineNotice tone="error" data-testid="route-waiting-problem">
+          <Notice tone="error" data-testid="route-waiting-problem">
             {problem}
-          </UI.InlineNotice>
+          </Notice>
         )}
       {phone
         ? (
-          // A phone stacks the buttons full width, Continue first, so a long
-          // model name keeps its line.
-          <UI.Stack gap="tight" data-testid="route-waiting-actions">
+          <div
+            className="flex flex-col gap-2"
+            data-testid="route-waiting-actions"
+          >
             {[go, keep]}
-          </UI.Stack>
+          </div>
         )
-        : <UI.Inline variant="end">{[keep, go]}</UI.Inline>}
-    </UI.Stack>
+        : (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {[keep, go]}
+          </div>
+        )}
+    </div>
   );
 
   const intro = (
-    <UI.Inline gap="compact" data-testid="route-waiting-intro">
-      <UI.ProviderMark
+    <div
+      className="flex flex-wrap items-center gap-2"
+      data-testid="route-waiting-intro"
+    >
+      <ProviderMark
         name={agentName(t, offer.source.harness)}
         provider={offer.source.harness}
       />
-      <UI.Text>{chooserIntro(t, offer)}</UI.Text>
-    </UI.Inline>
+      <p className="text-sm text-foreground">{chooserIntro(t, offer)}</p>
+    </div>
   );
 
   if (phone) {
     return (
-      <UI.Sheet
-        data-testid="route-waiting-chooser"
-        dismissLabel={t("tasks.waiting.chooser.close")}
-        onKeyDown={onKeyDown}
-        onOpenChange={(open) => {
-          if (!open && !working) onKeep();
+      <Sheet
+        onOpenChange={(next) => {
+          if (!next && !working) onKeep();
         }}
         open
-        state={working ? "submitting" : problem === null ? "open" : "error"}
-        title={label}
-        variant="side"
       >
-        <UI.Stack gap="standard">
-          {phoneStep === "providers"
-            ? (
-              <>
-                {intro}
-                {searchField}
-                {searching ? models : providerList}
-                {cannot}
-              </>
-            )
-            : (
-              <>
-                <UI.Inline gap="compact">
-                  <UI.Button
-                    variant="quiet"
-                    onClick={() => setPhoneStep("providers")}
-                  >
-                    {t("tasks.waiting.chooser.backToProviders")}
-                  </UI.Button>
-                </UI.Inline>
-                <UI.Heading level="subsection">{entry?.name ?? ""}</UI.Heading>
-                {models}
-              </>
-            )}
-          {endBar}
-        </UI.Stack>
-      </UI.Sheet>
+        <SheetContent
+          aria-busy={working || undefined}
+          aria-describedby={undefined}
+          className="gap-0 overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+          data-testid="route-waiting-chooser"
+          data-chooser-state={working
+            ? "submitting"
+            : problem === null
+            ? "open"
+            : "error"}
+          onKeyDown={onKeyDown}
+          showCloseButton={false}
+          side="right"
+        >
+          <SheetHeader className="flex-row items-center justify-between gap-2">
+            <SheetTitle>{label}</SheetTitle>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="shrink-0 pointer-coarse:size-11"
+              aria-label={t("tasks.waiting.chooser.close")}
+              disabled={working}
+              onClick={onKeep}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          </SheetHeader>
+          <div className="flex flex-col gap-3 px-4 pb-4">
+            {phoneStep === "providers"
+              ? (
+                <>
+                  {intro}
+                  {searchField}
+                  {searching ? models : providerList}
+                  {cannot}
+                </>
+              )
+              : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      className="pointer-coarse:h-11"
+                      onClick={() => setPhoneStep("providers")}
+                    >
+                      {t("tasks.waiting.chooser.backToProviders")}
+                    </Button>
+                  </div>
+                  <h3 className="text-sm font-medium">{entry?.name ?? ""}</h3>
+                  {models}
+                </>
+              )}
+            {endBar}
+          </div>
+        </SheetContent>
+      </Sheet>
     );
   }
 
@@ -453,16 +589,16 @@ export function Chooser(
       data-testid="route-waiting-chooser"
       onKeyDown={onKeyDown}
     >
-      <UI.Stack gap="standard">
+      <div className="flex flex-col gap-3">
         {intro}
         {searchField}
-        <UI.Inline variant="aside">
+        <div className="flex flex-col gap-4 md:flex-row md:items-start">
           {providerList}
           {models}
-        </UI.Inline>
+        </div>
         {cannot}
         {endBar}
-      </UI.Stack>
+      </div>
     </section>
   );
 }

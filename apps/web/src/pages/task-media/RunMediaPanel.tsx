@@ -1,4 +1,7 @@
-import * as UI from "@bakery/ui";
+import { MediaPoster } from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Notice } from "../task-conversation/Notice.tsx";
 import type { RunMediaResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { durationText, moneyText } from "../media-format.ts";
@@ -13,7 +16,15 @@ const SCENE_TONE = {
   rendering: "information",
   ready: "success",
   failed: "danger",
-} as const satisfies Record<Scene["state"], UI.BadgeProps["tone"]>;
+} as const satisfies Record<Scene["state"], string>;
+
+const TONE_CLASS = {
+  neutral: "bg-secondary text-secondary-foreground",
+  information: "border-border bg-muted text-foreground",
+  success:
+    "bg-emerald-500/10 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200",
+  danger: "bg-destructive/10 text-destructive dark:bg-destructive/20",
+} as const;
 
 export function RunMediaPanel(
   { taskId, runId }: {
@@ -27,48 +38,51 @@ export function RunMediaPanel(
   if (read.data === undefined) {
     return mediaUnreadable(read) && !phone
       ? (
-        <UI.PaneSection
-          ruled
-          heading="strong"
-          title={t("tasks.video.heading")}
+        <section
           data-video-run={runId}
           data-task={taskId}
           aria-label={t("tasks.video.heading")}
           role="region"
+          className="flex flex-col gap-3 border-t border-border pt-4"
         >
-          <UI.Stack gap="compact">
-            <UI.InlineNotice tone="error" role="alert">
+          <h2 className="text-sm font-semibold text-foreground">
+            {t("tasks.video.heading")}
+          </h2>
+          <div className="flex flex-col gap-2">
+            <Notice tone="error" role="alert">
               {t("tasks.video.readFailed")}
-            </UI.InlineNotice>
-            <UI.Inline variant="actions">
-              <UI.Button
-                variant="secondary"
+            </Notice>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
                 onClick={() => void read.refetch()}
               >
                 {t("tasks.video.tryAgain")}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
-        </UI.PaneSection>
+              </Button>
+            </div>
+          </div>
+        </section>
       )
       : null;
   }
   const video = read.data;
   return (
-    <UI.PaneSection
-      ruled
-      heading="strong"
-      title={t("tasks.video.heading")}
+    <section
       data-video-run={runId}
       data-task={taskId}
       aria-label={t("tasks.video.heading")}
       role="region"
+      className="flex flex-col gap-3 border-t border-border pt-4"
     >
-      <UI.Stack gap="standard">
+      <h2 className="text-sm font-semibold text-foreground">
+        {t("tasks.video.heading")}
+      </h2>
+      <div className="flex flex-col gap-3">
         {video.scenes.length > 0 ? <VideoScenes video={video} /> : null}
         <VideoSpend read={video} />
-      </UI.Stack>
-    </UI.PaneSection>
+      </div>
+    </section>
   );
 }
 
@@ -85,24 +99,28 @@ export function VideoScenes({ video }: { readonly video: RunMediaResponse }) {
     stage.state === "running" || stage.state === "waiting"
   );
   const badge = (scene: Scene) => (
-    <UI.Badge tone={SCENE_TONE[scene.state]}>
+    <Badge
+      data-ui-component="badge"
+      data-variant={SCENE_TONE[scene.state]}
+      className={TONE_CLASS[SCENE_TONE[scene.state]]}
+    >
       {scene.state === "waiting" && stopped
         ? t("tasks.video.scene.notStarted")
         : t(`tasks.video.scene.${scene.state}`)}
-    </UI.Badge>
+    </Badge>
   );
   const stateLine = (scene: Scene) =>
     scene.state === "rendering" && scene.startedAt !== null
       ? (
-        <UI.Text variant="caption">
+        <p className="text-xs text-muted-foreground">
           {t("tasks.video.startedAt", { time: time(scene.startedAt) })}
-        </UI.Text>
+        </p>
       )
       : scene.state === "failed"
       ? (
-        <UI.Text variant="caption">
+        <p className="text-xs text-muted-foreground">
           {scene.reason ?? t("tasks.video.failedUnknown")}
-        </UI.Text>
+        </p>
       )
       : null;
   const shows = (scene: Scene) => scene.shows ?? t("tasks.video.showsUnknown");
@@ -119,52 +137,63 @@ export function VideoScenes({ video }: { readonly video: RunMediaResponse }) {
     "data-scene-state": scene.state,
   });
   const rows = (
-    <UI.Stack
-      gap="none"
+    <div
+      className="flex flex-col divide-y divide-border"
       role="list"
       aria-label={t("tasks.video.scenesCaption")}
     >
       {video.scenes.map((scene) => (
         <div key={scene.number} role="listitem" {...attributes(scene)}>
-          <UI.StackedRow
-            flush
-            title={
-              <UI.Inline gap="compact" data-scene-line="true">
-                <UI.Inline gap="compact">
-                  {t("tasks.video.sceneRow", { number: scene.number })}
-                  {badge(scene)}
-                </UI.Inline>
-                <UI.Text>{shows(scene)}</UI.Text>
-                {scene.state === "ready"
-                  ? (
-                    <UI.Inline gap="compact">
-                      <UI.MediaPoster />
-                      <UI.Text variant="caption">{facts(scene)}</UI.Text>
-                    </UI.Inline>
-                  )
-                  : facts(scene) === ""
-                  ? null
-                  : <UI.Text variant="caption">{facts(scene)}</UI.Text>}
-              </UI.Inline>
-            }
-            titleLines="wrap"
-          >
+          <div className="flex flex-col gap-1 py-2">
+            <div
+              className="flex flex-wrap items-center gap-2 text-sm text-foreground"
+              data-scene-line="true"
+            >
+              <span
+                className="flex items-center gap-2 font-medium"
+                data-ui-component="inline"
+              >
+                {t("tasks.video.sceneRow", { number: scene.number })}
+                {badge(scene)}
+              </span>
+              <span className="min-w-0 break-words">{shows(scene)}</span>
+              {scene.state === "ready"
+                ? (
+                  <span className="flex items-center gap-2">
+                    <MediaPoster />
+                    <span className="text-xs text-muted-foreground">
+                      {facts(scene)}
+                    </span>
+                  </span>
+                )
+                : facts(scene) === ""
+                ? null
+                : (
+                  <span className="text-xs text-muted-foreground">
+                    {facts(scene)}
+                  </span>
+                )}
+            </div>
             {stateLine(scene)}
-          </UI.StackedRow>
+          </div>
         </div>
       ))}
-    </UI.Stack>
+    </div>
   );
   return (
-    <UI.Stack gap="compact">
-      <UI.Text>
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-foreground">
         {t("tasks.video.scenesReady", { ready, total: video.scenes.length })}
-      </UI.Text>
+      </p>
       {rows}
       {rendering
-        ? <UI.Text variant="muted">{t("tasks.video.renderingNote")}</UI.Text>
+        ? (
+          <p className="text-sm text-muted-foreground">
+            {t("tasks.video.renderingNote")}
+          </p>
+        )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -173,21 +202,23 @@ export function VideoReadNotice({ runId }: { readonly runId: string }) {
   const read = useRunMedia(runId);
   if (!mediaUnreadable(read)) return null;
   return (
-    <UI.InlineNotice
-      tone="error"
-      layout="bar"
-      role="alert"
-      data-video-read-failed={runId}
-      action={
-        <UI.Button
-          variant="secondary"
-          onClick={() => void read.refetch()}
-        >
-          {t("tasks.video.tryAgain")}
-        </UI.Button>
-      }
-    >
-      {t("tasks.video.readFailedShort")}
-    </UI.InlineNotice>
+    <div data-video-read-failed={runId}>
+      <Notice
+        tone="error"
+        role="alert"
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            className="pointer-coarse:h-11"
+            onClick={() => void read.refetch()}
+          >
+            {t("tasks.video.tryAgain")}
+          </Button>
+        }
+      >
+        {t("tasks.video.readFailedShort")}
+      </Notice>
+    </div>
   );
 }

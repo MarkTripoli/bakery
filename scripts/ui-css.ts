@@ -217,6 +217,21 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/TasksPage.tsx",
   "apps/web/src/pages/NewTaskComposer.tsx",
   "apps/web/src/pages/task-session-view.tsx",
+  "apps/web/src/pages/task-coordination/LaneRow.tsx",
+  "apps/web/src/pages/task-coordination/PlanProvenance.tsx",
+  "apps/web/src/pages/task-coordination/TaskCoordinationPage.tsx",
+  "apps/web/src/pages/task-given/DocumentList.tsx",
+  "apps/web/src/pages/task-given/GivenFolderRow.tsx",
+  "apps/web/src/pages/task-given/GivenPanel.tsx",
+  "apps/web/src/pages/task-media/MediaCutPlayer.tsx",
+  "apps/web/src/pages/task-media/RunMediaPanel.tsx",
+  "apps/web/src/pages/task-media/VideoSpend.tsx",
+  "apps/web/src/pages/task-step-approval/SeatHandover.tsx",
+  "apps/web/src/pages/task-step-approval/StepApprovalPane.tsx",
+  "apps/web/src/pages/task-waiting/AgentWaiting.tsx",
+  "apps/web/src/pages/task-waiting/Chooser.tsx",
+  "apps/web/src/pages/task-waiting/RouteWaiting.tsx",
+  "apps/web/src/pages/task-waiting/WaitingFor.tsx",
 ]);
 
 const tailwindRootSelectors = new Set([
