@@ -1157,6 +1157,10 @@ test("a registered App opens on its details and Replace credentials is its own t
   await expect(page.getByTestId("github-existing-app-replace")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Permissions" }))
     .toHaveCount(0);
+  await page.evaluate(() => {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement) focused.blur();
+  });
   await still(page, "integrations-replace");
 });
 
