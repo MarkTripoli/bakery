@@ -2200,7 +2200,7 @@
   "tasks.startRun.action": "Start agent",
   "tasks.startRun.noMachine": "No machine is connected, so the agent cannot start. {machines}",
   "tasks.startRun.addMachine": "Add a machine",
-  "tasks.startRun.empty": "This task has no run yet. Choose a workflow to start one.",
+  "tasks.startRun.empty": "The agent starts with the coding workflow. Pick another one first if you want.",
   "tasks.startRun.choose": "Choose a workflow",
   "tasks.startRun.pickFirst": "Pick a workflow to start a run.",
   "tasks.startRun.workflowsFailed": "Workflows couldn't be loaded.",

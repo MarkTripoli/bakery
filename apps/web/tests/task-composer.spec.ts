@@ -1331,7 +1331,7 @@ test("Start run on a draft task uses its own scoped intent and replays it after 
   await expect(page.getByText("Start a run", { exact: true })).toBeVisible();
   await expect(
     page.getByText(
-      "This task has no run yet. Choose a workflow to start one.",
+      "The agent starts with the coding workflow. Pick another one first if you want.",
     ),
   ).toBeVisible();
   const startRun = page.getByRole("button", {
