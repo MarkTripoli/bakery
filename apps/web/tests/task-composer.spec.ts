@@ -812,9 +812,9 @@ test("the chips under the box set the title and type, and Workflow opens its pic
   await field.description(page).fill("Fix the login page\nKeep the old URL");
   const details = page.getByRole("group", { name: "Task details" });
   await expect(
-    details.getByRole("button", { name: "Edit the title: Fix the login page" }),
+    details.getByRole("button", { name: "Title: Fix the login page" }),
   ).toBeVisible();
-  await details.getByRole("button", { name: /^Edit the title/ }).click();
+  await details.getByRole("button", { name: /^Title: / }).click();
   await page.getByRole("textbox", { name: "Title", exact: true }).fill(
     "Login page fix",
   );
@@ -824,13 +824,15 @@ test("the chips under the box set the title and type, and Workflow opens its pic
   ) {
     await page.setViewportSize(size);
     await expect(
-      details.getByRole("button", { name: "Edit the title: Login page fix" }),
+      details.getByRole("button", { name: "Title: Login page fix" }),
     ).toBeVisible();
   }
   await details.getByRole("button", { name: "Type: Feature" }).click();
   await page.getByRole("menuitemradio", { name: "Bug" }).click();
   await expect(details.getByRole("button", { name: "Type: Bug" }))
     .toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await still(page, "new-task-detail-chips-phone");
   await details.getByRole("button", { name: /^Workflow: / }).click();
   await expect(field.preset(page)).toBeFocused();
   await field.start(page).click();
@@ -1539,15 +1541,18 @@ test("keyboard order follows the form", async ({ page }) => {
   expect(order.map((entry) => entry.split(":")[0])).toEqual([
     "div",
     "button",
+    "button",
+    "button",
+    "button",
     "select",
     "button",
     "summary",
-    "button",
-    "select",
-    "input",
   ]);
-  expect(order[1]).toContain("browse");
-  expect(order[3]).toContain("Start task");
+  expect(order[1]).toContain("Title: ");
+  expect(order[2]).toContain("Type: ");
+  expect(order[3]).toContain("Workflow: ");
+  expect(order[4]).toContain("browse");
+  expect(order[6]).toContain("Start task");
 });
 
 // Coarse-pointer floor: 44px. The iPhone project is the coarse pointer.
