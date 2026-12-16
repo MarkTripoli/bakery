@@ -127,6 +127,10 @@ function connect(channel: Channel) {
     }
     const refused = channel.requests.get(frame.requestId ?? "");
     if (frame.type === "problem" && refused !== undefined) {
+      if (frame.problem.retryable) {
+        socket.close();
+        return;
+      }
       channel.rejected.add(refused);
       channel.reconnectAtOnce = true;
       socket.close();
@@ -181,7 +185,19 @@ export function reconcile(channel: Channel) {
   });
 }
 
+function forgetUnheldRejections(channel: Channel) {
+  const held = new Set(
+    [...channel.listeners].flatMap((listener) =>
+      listener.scopes.map((scope) => `${scope.type}:${scope.id}`)
+    ),
+  );
+  for (const key of channel.rejected) {
+    if (!held.has(key)) channel.rejected.delete(key);
+  }
+}
+
 function applyScopes(channel: Channel) {
+  forgetUnheldRejections(channel);
   const next = sharedScopes(channel);
   if (channel.listeners.size === 0 || next.length === 0) {
     teardown(channel);

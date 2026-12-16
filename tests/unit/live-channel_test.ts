@@ -59,28 +59,66 @@ const HELLO = {
   retainedFrom: "0",
 };
 
+function problem(requestId: string, retryable: boolean) {
+  return {
+    type: "problem",
+    requestId,
+    problem: {
+      type: "about:blank",
+      title: retryable ? "Unavailable" : "Not found",
+      status: retryable ? 503 : 404,
+      code: retryable ? "UNAVAILABLE" : "RESOURCE_NOT_FOUND",
+      detail: "The scope could not be subscribed.",
+      instance: "https://bakery.test/tasks",
+      requestId,
+      traceId: "trace",
+      retryable,
+    },
+  };
+}
+
+async function withFakeSocket(run: () => Promise<void>) {
+  const original = {
+    WebSocket: globalThis.WebSocket,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+  };
+  FakeSocket.opened = [];
+  globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  try {
+    await run();
+  } finally {
+    globalThis.WebSocket = original.WebSocket;
+    globalThis.addEventListener = original.addEventListener;
+    globalThis.removeEventListener = original.removeEventListener;
+  }
+}
+
+async function liveTask(url: string, states: LiveState[]) {
+  const task = joinChannel(
+    url,
+    listenerOf([{ type: "task", id: TASK }], states),
+  );
+  await settle();
+  const socket = FakeSocket.opened.at(-1)!;
+  socket.receive(HELLO);
+  socket.receive(cursor(socket.requestFor(TASK)));
+  return { task, socket };
+}
+
 function cursor(requestId: string) {
   return { type: "cursor", requestId, cursor: "1", highwater: "1" };
 }
 
-test("a refused scope fails alone; the live task and a later inbox stay live (#1848)", async () => {
-  const original = globalThis.WebSocket;
-  globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
-  globalThis.addEventListener ??= () => {};
-  globalThis.removeEventListener ??= () => {};
-  try {
+test("a refused scope fails alone; the live task and a later inbox stay live (#1848)", () =>
+  withFakeSocket(async () => {
     const taskStates: LiveState[] = [];
     const missingStates: LiveState[] = [];
     const inboxStates: LiveState[] = [];
     const url = "ws://test/one-refused-scope";
-    const task = joinChannel(
-      url,
-      listenerOf([{ type: "task", id: TASK }], taskStates),
-    );
-    await settle();
-    const first = FakeSocket.opened.at(-1)!;
-    first.receive(HELLO);
-    first.receive(cursor(first.requestFor(TASK)));
+    const { task, socket: first } = await liveTask(url, taskStates);
     assertEquals(taskStates.at(-1), "live");
 
     const missing = joinChannel(
@@ -90,21 +128,7 @@ test("a refused scope fails alone; the live task and a later inbox stay live (#1
     await settle();
     const refused = first.requestFor(MISSING);
     assertEquals(refused === "" || refused === first.requestFor(TASK), false);
-    first.receive({
-      type: "problem",
-      requestId: refused,
-      problem: {
-        type: "about:blank",
-        title: "Not found",
-        status: 404,
-        code: "RESOURCE_NOT_FOUND",
-        detail: "The task was not found.",
-        instance: "https://bakery.test/tasks",
-        requestId: refused,
-        traceId: "trace",
-        retryable: false,
-      },
-    });
+    first.receive(problem(refused, false));
     await settle();
     const second = FakeSocket.opened.at(-1)!;
     assertEquals(second === first, false);
@@ -129,7 +153,49 @@ test("a refused scope fails alone; the live task and a later inbox stay live (#1
     missing.leave();
     inbox.leave();
     await settle();
-  } finally {
-    globalThis.WebSocket = original;
-  }
-});
+  }));
+
+test("a refused scope subscribes again once a surface leaves and rejoins it (#1848)", () =>
+  withFakeSocket(async () => {
+    const url = "ws://test/rejoin-refused-scope";
+    const { task } = await liveTask(url, []);
+    const scope: LiveScope = { type: "task", id: MISSING };
+    const missing = joinChannel(url, listenerOf([scope], []));
+    await settle();
+    const first = FakeSocket.opened.at(-1)!;
+    first.receive(problem(first.requestFor(MISSING), false));
+    await settle();
+    const second = FakeSocket.opened.at(-1)!;
+    second.receive(HELLO);
+    assertEquals(second.requestFor(MISSING), "");
+    missing.leave();
+    await settle();
+    const again = joinChannel(url, listenerOf([scope], []));
+    await settle();
+    assertEquals(second.requestFor(MISSING) === "", false);
+    again.leave();
+    task.leave();
+    await settle();
+  }));
+
+test("a retryable problem does not block its scope (#1848)", () =>
+  withFakeSocket(async () => {
+    const url = "ws://test/retryable-problem";
+    const { task, socket: first } = await liveTask(url, []);
+    const missing = joinChannel(
+      url,
+      listenerOf([{ type: "task", id: MISSING }], []),
+    );
+    await settle();
+    first.receive(problem(first.requestFor(MISSING), true));
+    await settle();
+    assertEquals(FakeSocket.opened.at(-1), first);
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    const second = FakeSocket.opened.at(-1)!;
+    assertEquals(second === first, false);
+    second.receive(HELLO);
+    assertEquals(second.requestFor(MISSING) === "", false);
+    missing.leave();
+    task.leave();
+    await settle();
+  }));

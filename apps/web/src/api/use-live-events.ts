@@ -8,10 +8,10 @@ import {
   retry,
   scopeKey,
 } from "./live-channel.ts";
-
-export type { LiveScope, LiveState };
 import { useBakeryApi } from "./context.tsx";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
+
+export type { LiveScope, LiveState };
 
 export function useLiveEvents(
   scopes: readonly LiveScope[],
