@@ -39,20 +39,18 @@ export function AgentRowMenu(
         aria-label={say("menu.label", { agent: name })}
         className="w-auto p-1"
       >
-        <nav aria-label={say("menu.label", { agent: name })}>
-          <Button
-            aria-pressed={autoUpdate}
-            disabled={settings.busy}
-            variant="ghost"
-            className="w-full justify-start"
-            onClick={() => {
-              setOpen(false);
-              settings.choose(row);
-            }}
-          >
-            {say("menu.autoUpdate")}
-          </Button>
-        </nav>
+        <Button
+          aria-pressed={autoUpdate}
+          disabled={settings.busy}
+          variant="ghost"
+          className="w-full justify-start"
+          onClick={() => {
+            setOpen(false);
+            settings.choose(row);
+          }}
+        >
+          {say("menu.autoUpdate")}
+        </Button>
       </PopoverContent>
     </Popover>
   );
