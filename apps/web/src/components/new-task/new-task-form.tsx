@@ -542,9 +542,9 @@ function TitleChip(
           variant="outline"
         >
           <DetailText label={title.label} value={shown} />
-          <span className="sr-only" id={editId}>{title.editLabel}</span>
         </Button>
       </PopoverTrigger>
+      <span className="sr-only" id={editId}>{title.editLabel}</span>
       <PopoverContent align="start" className="flex w-80 flex-col gap-2">
         <Label htmlFor={inputId}>{title.label}</Label>
         <Input

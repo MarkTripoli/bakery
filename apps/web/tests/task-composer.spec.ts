@@ -812,9 +812,15 @@ test("the chips under the box set the title and type, and Workflow opens its pic
   await field.description(page).fill("Fix the login page\nKeep the old URL");
   const details = page.getByRole("group", { name: "Task details" });
   await expect(
-    details.getByRole("button", { name: "Title: Fix the login page" }),
+    details.getByRole("button", {
+      name: "Title: Fix the login page",
+      exact: true,
+    }),
   ).toBeVisible();
-  await details.getByRole("button", { name: /^Title: / }).click();
+  await details.getByRole("button", {
+    name: "Title: Fix the login page",
+    exact: true,
+  }).click();
   await page.getByRole("textbox", { name: "Title", exact: true }).fill(
     "Login page fix",
   );
@@ -824,16 +830,23 @@ test("the chips under the box set the title and type, and Workflow opens its pic
   ) {
     await page.setViewportSize(size);
     await expect(
-      details.getByRole("button", { name: "Title: Login page fix" }),
+      details.getByRole("button", {
+        name: "Title: Login page fix",
+        exact: true,
+      }),
     ).toBeVisible();
   }
-  await details.getByRole("button", { name: "Type: Feature" }).click();
+  await details.getByRole("button", { name: "Type: Feature", exact: true })
+    .click();
   await page.getByRole("menuitemradio", { name: "Bug" }).click();
-  await expect(details.getByRole("button", { name: "Type: Bug" }))
+  await expect(details.getByRole("button", { name: "Type: Bug", exact: true }))
     .toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await still(page, "new-task-detail-chips-phone");
-  await details.getByRole("button", { name: /^Workflow: / }).click();
+  await details.getByRole("button", {
+    name: "Workflow: None: one agent does the whole task",
+    exact: true,
+  }).click();
   await expect(field.preset(page)).toBeFocused();
   await field.start(page).click();
   await expect.poll(() => seen.tasks.length).toBe(1);
