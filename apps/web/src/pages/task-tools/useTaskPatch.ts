@@ -1,6 +1,6 @@
 import { useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { type PatchFile, parsePatchHead } from "@/lib/patch";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   artifactsListQueryOptions,
@@ -22,7 +22,7 @@ export type TaskPatch =
     readonly checkpoint: boolean;
     readonly text: string;
     readonly fileName: string;
-    readonly files: readonly UI.PatchFile[] | null;
+    readonly files: readonly PatchFile[] | null;
   };
 
 const LIVE_CHANGES_PREFIX = "live-changes-";
@@ -84,7 +84,7 @@ export function useTaskPatch(
     },
   });
   const files = useMemo(
-    () => content.data === undefined ? null : UI.parsePatchHead(content.data),
+    () => content.data === undefined ? null : parsePatchHead(content.data),
     [content.data],
   );
   const lastReady = useRef<TaskPatch | null>(null);

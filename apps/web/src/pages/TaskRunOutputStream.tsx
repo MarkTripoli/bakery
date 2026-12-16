@@ -1,7 +1,7 @@
 import { useDisplayedOutputDownload } from "./use-displayed-output-download.ts";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Combobox, RunIdentity, type RunIdentityProps } from "@bakery/ui";
+import { RunSelect } from "./task-run-select.tsx";
 import { Button } from "@/components/ui/button";
 import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import type { JobAttemptRead, OutputStream } from "../api/client.ts";
@@ -15,7 +15,11 @@ import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
 import { TaskRunArchive } from "./TaskRunArchive.tsx";
-import { TaskRunStreamView } from "./task-run-stream-view.tsx";
+import {
+  RunIdentity,
+  type RunIdentityProps,
+  TaskRunStreamView,
+} from "./task-run-stream-view.tsx";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 /** The machine a try ran on, as a link to that machine's page. */
@@ -203,7 +207,7 @@ export function StreamOutput(
   const selection = (
     <>
       {records.length > 1 && (
-        <Combobox
+        <RunSelect
           label={t("tasks.run.identity.select")}
           value={attempt?.id ?? ""}
           options={[

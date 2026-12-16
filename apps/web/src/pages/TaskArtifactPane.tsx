@@ -5,7 +5,7 @@ import {
   ArtifactPane,
   type ArtifactPaneLabels,
   type ArtifactPaneState,
-} from "@bakery/ui";
+} from "./task-artifact-pane-view.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   artifactExtractionQueryOptions,
@@ -446,25 +446,6 @@ export function TaskArtifactPane(
               </div>
             </div>
           )
-          : undefined}
-        descriptor={artifact && selected
-          ? {
-            artifactId: artifact.id,
-            version: String(selected.revision),
-            digest: selected.sha256,
-            size: formatFileSize(selected.sizeBytes, locale, translateForSize),
-            mediaType: selected.mediaType,
-            provenance: selected.runStepId ?? t("tasks.artifact.unknown"),
-            labels: {
-              artifactId: t("tasks.artifact.id"),
-              version: t("tasks.artifact.version"),
-              digest: t("tasks.artifact.digest"),
-              size: t("tasks.artifact.size"),
-              mediaType: t("tasks.artifact.mediaType"),
-              provenance: t("tasks.artifact.provenance"),
-              link: t("tasks.artifact.open"),
-            },
-          }
           : undefined}
         label={t("tasks.artifactPane.label")}
         labels={labels}

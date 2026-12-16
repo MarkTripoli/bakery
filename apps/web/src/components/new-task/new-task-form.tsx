@@ -514,7 +514,7 @@ function DetailText(
 ) {
   return (
     <>
-      <span className="text-muted-foreground">{label}</span>
+      <span className="text-muted-foreground">{label}:</span>{" "}
       <span className="truncate text-foreground">{value}</span>
     </>
   );
@@ -528,13 +528,14 @@ function TitleChip(
 ) {
   const inputId = useId();
   const hintId = useId();
+  const editId = useId();
   const shown = title.value.trim() || title.derived || title.fromText;
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button
-          aria-label={`${title.editLabel}: ${shown}`}
           className={DETAIL_CHIP}
+          aria-describedby={editId}
           data-detail="title"
           disabled={disabled}
           type="button"
@@ -543,6 +544,7 @@ function TitleChip(
           <DetailText label={title.label} value={shown} />
         </Button>
       </PopoverTrigger>
+      <span className="sr-only" id={editId}>{title.editLabel}</span>
       <PopoverContent align="start" className="flex w-80 flex-col gap-2">
         <Label htmlFor={inputId}>{title.label}</Label>
         <Input
@@ -585,7 +587,6 @@ function TypeChip(
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          aria-label={`${choice.label}: ${chosen?.label ?? choice.value}`}
           className={DETAIL_CHIP}
           data-detail="type"
           disabled={disabled}
@@ -896,7 +897,6 @@ export function NewTaskForm(
                 {workflowOffered
                   ? (
                     <Button
-                      aria-label={`${details.workflowLabel}: ${workflowName}`}
                       className={DETAIL_CHIP}
                       data-detail="workflow"
                       disabled={inert}
