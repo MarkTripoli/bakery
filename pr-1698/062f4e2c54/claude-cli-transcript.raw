@@ -3,7 +3,7 @@ Script started on 2026-12-13 05:53:40-05:00 [COMMAND="/tmp/claude-1000/s/9491019
 + PATH=/usr/bin:/bin
 + /home/marktripoli/.local/share/mise/installs/claude/latest/claude --version
 2.1.341 (Claude Code)
-+ curl -s -o /dev/null -w 'batch body -> HTTP %{http_code}\n' -X POST http://127.0.0.1:47698/mcp -H 'authorization: Bearer local-proof-token' -H 'content-type: application/json' -H 'mcp-protocol-version: 2025-06-18' -d '[{"jsonrpc":"2.0","id":1,"method":"tools/list"}]'
++ curl -s -o /dev/null -w 'batch body -> HTTP %{http_code}\n' -X POST http://127.0.0.1:47698/mcp -H 'authorization: Bearer REDACTED-LOCAL-TEST-TOKEN' -H 'content-type: application/json' -H 'mcp-protocol-version: 2025-06-18' -d '[{"jsonrpc":"2.0","id":1,"method":"tools/list"}]'
 batch body -> HTTP 400
 + cd /tmp/claude-1000/s/949101931985/scratchpad/mcp1698
 + /home/marktripoli/.local/share/mise/installs/claude/latest/claude -p --mcp-config /tmp/claude-1000/s/949101931985/scratchpad/mcp1698/mcp.json --strict-mcp-config --allowedTools 'mcp__bakery__*' -- 'Using only the bakery MCP server: list the names of every bakery tool you have, then call the whoami tool and print its raw result. Be brief.'
