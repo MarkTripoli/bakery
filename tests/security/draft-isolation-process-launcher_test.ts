@@ -9,6 +9,7 @@ import {
   createDraftIsolation,
   createDraftWorkerLimiter,
   DraftIsolationError,
+  type DraftWorkerLimiter,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -359,6 +360,50 @@ test("more concurrent workers than the cap: exactly the excess is refused, at on
     await hold.cleanup();
     await real.cleanup();
   }
+});
+
+test("an oversize request is a permanent limit refusal whatever the pool, and never takes a slot (#296)", async () => {
+  let acquires = 0;
+  const full: DraftWorkerLimiter = {
+    tryAcquire() {
+      acquires += 1;
+      return "pool";
+    },
+    get active() {
+      return 0;
+    },
+    get organizationShare() {
+      return 1;
+    },
+  };
+  const isolation = createDraftIsolation({
+    launcher: "process",
+    workerLauncherPath: "/nonexistent/launch.sh",
+    workerLimiter: full,
+  });
+  const oversize = await isolation.edit(
+    new Uint8Array(0),
+    new Uint8Array(0),
+    {
+      mutationId: "m",
+      startCursor: "x".repeat(DRAFT_LIMITS.metadataBytes + 1),
+      endCursor: "e",
+      expectedText: "",
+      expectedDigest: "d",
+      replacement: "",
+    },
+  ).then(() => null, (error) => error);
+  assert(oversize instanceof DraftIsolationError, String(oversize));
+  assertEquals(oversize.message, "WORKER_METADATA_TOO_LARGE");
+  assertEquals(oversize.kind, "limit");
+  assertEquals(acquires, 0, "an oversize request touched the pool");
+  const busy = await isolation.initialize("x").then(
+    () => null,
+    (error) => error,
+  );
+  assert(busy instanceof DraftIsolationError, String(busy));
+  assertEquals(busy.message, "WORKER_CAPACITY_EXHAUSTED");
+  assertEquals(acquires, 1);
 });
 
 type Outcome = { message: string; kind?: string };
