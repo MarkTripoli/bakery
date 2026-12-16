@@ -404,7 +404,7 @@ export function IssuesList(
                   />
                 </div>
               </td>
-              <td className="px-4 py-3 text-end">
+              <td className="px-4 py-1.5 text-end">
                 {offered(row)
                   ? (
                     <StartAction

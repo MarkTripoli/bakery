@@ -176,7 +176,7 @@ export function BatchesListPage() {
   );
 
   const toolbar = (
-    <div className="flex flex-wrap items-end justify-between gap-2">
+    <div className="flex flex-col items-start gap-2 md:flex-row md:flex-wrap md:items-end md:justify-between">
       <div className="flex min-w-0 flex-col gap-1.5">
         <Label htmlFor={repositoryFieldId}>
           {translate("batches.list.repositoryLabel" as never)}
@@ -310,7 +310,7 @@ export function BatchesListPage() {
             </th>
             <th
               scope="col"
-              className="w-[96px] px-4 py-2 font-medium text-muted-foreground"
+              className="w-[128px] px-4 py-2 font-medium text-muted-foreground"
             >
               {translate("batches.col.merged" as never)}
             </th>
@@ -322,13 +322,13 @@ export function BatchesListPage() {
             </th>
             <th
               scope="col"
-              className="w-[220px] px-4 py-2 font-medium text-muted-foreground"
+              className="w-[260px] px-4 py-2 font-medium text-muted-foreground"
             >
               {translate("batches.col.started" as never)}
             </th>
             <th
               scope="col"
-              className="w-[220px] px-4 py-2 font-medium text-muted-foreground"
+              className="w-[200px] px-4 py-2 font-medium text-muted-foreground"
             >
               {translate("batches.col.why" as never)}
             </th>
@@ -359,12 +359,15 @@ export function BatchesListPage() {
                   <Progress
                     aria-label={translate("batches.col.merged" as never)}
                     aria-valuetext={mergedText(batch)}
+                    className="w-24"
                     value={mergedShare(batch)}
                   />
                 </div>
               </td>
               <td className="px-4 py-3">{spentText(batch)}</td>
-              <td className="px-4 py-3">{startedLine(batch)}</td>
+              <td className="px-4 py-3 whitespace-nowrap">
+                {startedLine(batch)}
+              </td>
               <td
                 className={cn(
                   "px-4 py-3",

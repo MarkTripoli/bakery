@@ -262,6 +262,7 @@ export function IssuesPage() {
   const refreshButton = (
     <Button
       variant="outline"
+      size="sm"
       className="pointer-coarse:h-11"
       disabled={refresh.isPending || offline}
       onClick={() => refresh.mutate()}
@@ -275,6 +276,7 @@ export function IssuesPage() {
       <Button
         data-choose-open=""
         variant="outline"
+        size="sm"
         className="pointer-coarse:h-11"
         disabled={offline}
         onClick={() => setChoosing(true)}
@@ -287,7 +289,7 @@ export function IssuesPage() {
     true;
   const headerActions = canRefresh
     ? (
-      <div className="flex flex-col gap-2 min-[744px]:flex-row min-[744px]:flex-wrap min-[744px]:items-center">
+      <div className="flex flex-wrap items-center gap-2">
         {refreshButton}
         {moreMenu}
       </div>
@@ -477,7 +479,7 @@ export function IssuesPage() {
                             <ToggleGroupItem
                               key={value}
                               value={value}
-                              className="flex-auto pointer-coarse:h-11 sm:flex-none"
+                              className="flex-auto pointer-coarse:h-11 sm:flex-none data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary/90 data-[state=on]:hover:text-primary-foreground"
                             >
                               {translate(`issues.filter.${value}`)}
                             </ToggleGroupItem>
