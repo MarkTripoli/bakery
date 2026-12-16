@@ -1027,7 +1027,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             {phone
               ? (
                 <div
-                  className="flex flex-col divide-y"
+                  className="flex flex-col divide-y divide-border"
                   role="list"
                   aria-label={translate("files.table.caption")}
                 >
@@ -1039,19 +1039,13 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                     >
                       <article
                         data-slot="stacked-row"
-                        className="flex min-w-0 items-start gap-3 py-3"
+                        className="flex min-w-0 items-center gap-3 py-3"
                       >
                         {poster(row)}
-                        <div className="flex min-w-0 flex-1 flex-col gap-1">
-                          <div className="flex min-w-0 items-start justify-between gap-2">
-                            <span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
-                              {name(row)}
-                            </span>
-                            <span className="flex shrink-0 items-center gap-2">
-                              {savedBadge(row)}
-                              {rowMenu(row)}
-                            </span>
-                          </div>
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
+                            {name(row)}
+                          </span>
                           <p
                             data-slot="row-details"
                             className="m-0 text-xs text-muted-foreground"
@@ -1059,6 +1053,10 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                             {phoneLine(row)}
                           </p>
                         </div>
+                        <span className="flex shrink-0 items-center gap-2">
+                          {savedBadge(row)}
+                          {rowMenu(row)}
+                        </span>
                       </article>
                     </div>
                   ))}
@@ -1079,7 +1077,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                       ))}
                     </colgroup>
                     <thead>
-                      <tr className="border-b">
+                      <tr className="border-b border-border">
                         {columns.map((column) => (
                           <th
                             key={column.id}
@@ -1124,7 +1122,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                         <tr
                           key={row.id}
                           data-entry-id={row.id}
-                          className="border-b hover:bg-muted/50"
+                          className="border-b border-border hover:bg-muted/50"
                         >
                           {columns.map((column) => (
                             <td

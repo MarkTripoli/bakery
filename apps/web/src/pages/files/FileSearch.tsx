@@ -657,7 +657,7 @@ export function FileSearchResults(
     return (
       <div className="flex flex-col gap-4" data-testid="files-results">
         <ul
-          className="flex flex-col divide-y"
+          className="flex flex-col divide-y divide-border"
           aria-label={translate("files.search.results")}
         >
           {hits.map((hit) => (
@@ -705,7 +705,7 @@ export function FileSearchResults(
           {translate("files.search.results")}
         </caption>
         <thead>
-          <tr className="border-b">
+          <tr className="border-b border-border">
             <th scope="col" className={`${head} w-[30%]`}>
               {translate("files.search.column.name")}
             </th>
@@ -728,7 +728,7 @@ export function FileSearchResults(
             <tr
               key={`${hit.source}:${hit.path}`}
               data-hit-path={hit.path}
-              className="border-b hover:bg-muted/50"
+              className="border-b border-border hover:bg-muted/50"
             >
               <td className={cell}>{link(hit)}</td>
               <td className={`${cell} text-muted-foreground`}>{where(hit)}</td>

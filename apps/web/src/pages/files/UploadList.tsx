@@ -87,7 +87,7 @@ function UploadRow(
   return (
     <article
       data-slot="stacked-row"
-      className="flex flex-col gap-2 border-b py-3"
+      className="flex flex-col gap-2 border-b border-border py-3"
     >
       <div className="flex items-start justify-between gap-2">
         <span className="min-w-0 break-words text-sm font-medium">

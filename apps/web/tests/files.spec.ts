@@ -15,6 +15,17 @@ registerPageHealth(test);
 
 test.use({ timezoneId: "UTC", locale: "en-US" });
 
+const counted = (tree: Entry[]): Entry[] =>
+  tree.map((entry) =>
+    entry.kind === "folder"
+      ? {
+        ...entry,
+        totalBytes: entry.totalBytes ?? 2_400_000,
+        fileCount: entry.fileCount ?? 3,
+      }
+      : entry
+  );
+
 /**
  * The panel is one long-lived component on desktop: choosing another file swaps
  * its contents without remounting it. On a phone the file is a page of its own,
@@ -167,7 +178,7 @@ for (
 
     test("a root folder card says how many files it holds and how big they are, and Trash and System sit under Other", async ({ page }) => {
       await filesFixture(page, {
-        tree: [
+        tree: counted([
           ...TREE.map((entry) =>
             entry.id === 10
               ? { ...entry, totalBytes: 8_500_000, fileCount: 12 }
@@ -189,7 +200,7 @@ for (
             kind: "folder",
             policy: "working",
           },
-        ],
+        ]),
       });
       await page.goto("/files");
       const files = page.getByTestId("files-page");
@@ -302,9 +313,11 @@ for (
     });
 
     test("a folder lists its folders first, then its files, with kind, size and date", async ({ page }) => {
-      await filesFixture(page);
+      await filesFixture(page, { tree: counted(TREE) });
       await page.goto("/files/projects/web-app");
       await expect(page.getByRole("link", { name: "docs" })).toBeVisible();
+      await expect(page.locator(`[data-entry-id="${uuid(30)}"]`))
+        .toContainText("3 files");
       const plan = page.locator(`[data-entry-id="${uuid(40)}"]`);
       await expect(plan).toContainText("Plan");
       await expect(plan).toContainText("4.1 KB");

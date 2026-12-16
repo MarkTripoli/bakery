@@ -363,7 +363,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
               {phone
                 ? (
                   <ul
-                    className="m-0 flex list-none flex-col divide-y p-0"
+                    className="m-0 flex list-none flex-col divide-y divide-border p-0"
                     aria-label={translate("files.table.caption")}
                   >
                     {rows.map((entry) => (
@@ -394,7 +394,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
                       {translate("files.table.caption")}
                     </caption>
                     <thead>
-                      <tr className="border-b text-left text-muted-foreground">
+                      <tr className="border-b border-border text-left text-muted-foreground">
                         <th
                           scope="col"
                           className="w-[46%] py-2 pr-4 font-medium"
@@ -413,7 +413,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
                       {rows.map((entry) => (
                         <tr
                           key={entry.path}
-                          className="border-b last:border-b-0"
+                          className="border-b border-border last:border-b-0"
                         >
                           <td className="py-2 pr-4">{name(entry)}</td>
                           <td className="py-2 pr-4">{kindName(entry)}</td>

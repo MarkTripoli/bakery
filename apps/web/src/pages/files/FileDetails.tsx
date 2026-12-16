@@ -391,7 +391,7 @@ export function FileDetails(
     )
     : (
       <div className="flex flex-col gap-4">
-        <ul className="m-0 flex list-none flex-col divide-y p-0">
+        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
           {versionRows.map((version) => (
             <li key={version.id} className="py-1 first:pt-0 last:pb-0">
               <div
