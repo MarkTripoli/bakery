@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import type { SecretsKeyConfig } from "@bakery/config";
 import { StandardError } from "@bakery/contracts/http";
 import { canonicalJson } from "../../platform/canonical-json.ts";
@@ -256,7 +257,7 @@ export function createInstallationTokenBroker(
       const space = namespaces.get(connectionId);
       if (space === undefined) return;
       for (const [key, entry] of space.entries) {
-        if (entry.token.token === token) space.entries.delete(key);
+        if (sameToken(entry.token.token, token)) space.entries.delete(key);
       }
     },
     get size() {
@@ -275,4 +276,10 @@ export function createInstallationTokenBroker(
       return result;
     },
   };
+}
+
+function sameToken(held: string, presented: string): boolean {
+  const a = new TextEncoder().encode(held);
+  const b = new TextEncoder().encode(presented);
+  return a.length === b.length && timingSafeEqual(a, b);
 }

@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import {
   createServer,
@@ -283,13 +283,20 @@ async function serveInput(
   });
 }
 
+function sameToken(presented: string | null, expected: string): boolean {
+  if (presented === null) return false;
+  const a = new TextEncoder().encode(presented);
+  const b = new TextEncoder().encode(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 function screenHandler(
   token: string,
   screen: ScreenControl,
   maxInputBytes: number,
 ): ScreenshotHandler {
   return async (request) => {
-    if (request.headers.get(SCREEN_TOKEN_HEADER) !== token) {
+    if (!sameToken(request.headers.get(SCREEN_TOKEN_HEADER), token)) {
       return new Response(null, { status: 404 });
     }
     const path = new URL(request.url).pathname;
