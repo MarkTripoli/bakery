@@ -1,8 +1,24 @@
 import { useEffect, useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { ChevronDownIcon } from "lucide-react";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import type { MessageKey } from "@bakery/i18n";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { Notice } from "../task-conversation/Notice.tsx";
 import {
   TASK_ACTION,
   TASK_MINUTES,
@@ -47,12 +63,12 @@ export function TaskPanelBody(props: TaskPanelProps) {
 function About({ stepId }: { readonly stepId: string }) {
   const { translate } = useI18n();
   return (
-    <UI.Text variant="caption">
+    <p className="text-xs text-foreground/70">
       {translate("library.editor.task.about", {
         id: stepId,
         action: TASK_ACTION,
       })}
-    </UI.Text>
+    </p>
   );
 }
 
@@ -64,32 +80,32 @@ function ReadOnlyTask({ fields, stepId }: TaskPanelProps) {
   );
   const notSet = translate("library.editor.task.read.notSet");
   return (
-    <UI.Stack gap="compact" data-testid="task-fields">
-      <UI.Text>
+    <div className="flex flex-col gap-2 text-sm" data-testid="task-fields">
+      <p>
         {translate("library.editor.task.read.instructions", {
           prompt: fields.prompt,
         })}
-      </UI.Text>
-      <UI.Text>
+      </p>
+      <p>
         {translate("library.editor.task.read.time", {
           time: fields.minutes === null ? notSet : timeName(fields.minutes),
         })}
-      </UI.Text>
-      <UI.Text>
+      </p>
+      <p>
         {translate("library.editor.task.read.cost", { cost: fields.cost })}
-      </UI.Text>
-      <UI.Text>
+      </p>
+      <p>
         {translate("library.editor.task.read.turns", { turns: fields.turns })}
-      </UI.Text>
-      <UI.Text>
+      </p>
+      <p>
         {fields.tools?.length === 0
           ? translate("library.editor.task.read.noTools")
           : translate("library.editor.task.read.tools", {
             tools: fields.tools === null ? notSet : tools,
           })}
-      </UI.Text>
+      </p>
       <About stepId={stepId} />
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -133,17 +149,37 @@ function EditableTask(
   const advancedProblem = Object.keys(problems).some((field) =>
     field !== "prompt"
   );
+  const minuteOptions = [
+    ...(fields.minutes === null
+      ? [{
+        value: "",
+        label: translate("library.editor.task.chooseTime"),
+      }]
+      : []),
+    ...times.map((minutes) => ({
+      value: String(minutes),
+      label: timeName(minutes),
+    })),
+  ];
+  const promptHint = translate("library.editor.task.instructionsHelp");
+  const costHint = translate("library.editor.task.costHelp");
+  const turnsHint = translate("library.editor.task.turnsHelp");
   return (
-    <UI.Stack gap="standard" data-testid="task-fields">
-      <UI.Field
+    <div className="flex flex-col gap-4" data-testid="task-fields">
+      <FormField
         error={problems.prompt}
-        hint={translate("library.editor.task.instructionsHelp")}
+        hint={promptHint}
         htmlFor={ids.prompt}
         label={translate("library.editor.task.instructions")}
         required
-        variant="textarea"
       >
-        <textarea
+        <Textarea
+          aria-describedby={fieldDescription(
+            ids.prompt,
+            problems.prompt,
+            promptHint,
+          )}
+          aria-invalid={problems.prompt === undefined ? undefined : true}
           id={ids.prompt}
           maxLength={TASK_PROMPT_MAX}
           onChange={(event) =>
@@ -152,117 +188,144 @@ function EditableTask(
           rows={6}
           value={draft.prompt}
         />
-      </UI.Field>
-      <UI.Disclosure
+      </FormField>
+      <Collapsible
         defaultOpen={advancedFocus || advancedProblem}
         key={advancedFocus ? focus.request : "closed"}
-        summary={translate("library.editor.task.advanced")}
+        className="group/advanced flex flex-col gap-3"
       >
-        <UI.Stack gap="standard">
-          <UI.Combobox
+        <CollapsibleTrigger asChild>
+          <Button className="self-start" type="button" variant="ghost">
+            <span>{translate("library.editor.task.advanced")}</span>
+            <ChevronDownIcon
+              aria-hidden="true"
+              className="transition-transform group-data-[state=open]/advanced:rotate-180"
+            />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="flex flex-col gap-4">
+          <FormField
             error={problems.minutes}
-            id={ids.minutes}
+            htmlFor={ids.minutes}
             label={translate("library.editor.task.time")}
-            onChange={(event) => {
-              if (event.currentTarget.value === "") return;
-              onChange({
-                ...fields,
-                minutes: Number(event.currentTarget.value),
-              });
-            }}
-            options={[
-              ...(fields.minutes === null
-                ? [{
-                  value: "",
-                  label: translate("library.editor.task.chooseTime"),
-                }]
-                : []),
-              ...times.map((minutes) => ({
-                value: String(minutes),
-                label: timeName(minutes),
-              })),
-            ]}
-            value={fields.minutes === null ? "" : String(fields.minutes)}
-          />
-          <UI.Field
+          >
+            <NativeSelect
+              aria-describedby={problems.minutes === undefined
+                ? undefined
+                : `${ids.minutes}-error`}
+              aria-invalid={problems.minutes === undefined ? undefined : true}
+              className="w-full"
+              id={ids.minutes}
+              onChange={(event) => {
+                if (event.currentTarget.value === "") return;
+                onChange({
+                  ...fields,
+                  minutes: Number(event.currentTarget.value),
+                });
+              }}
+              value={fields.minutes === null ? "" : String(fields.minutes)}
+            >
+              {minuteOptions.map((option) => (
+                <NativeSelectOption key={option.value} value={option.value}>
+                  {option.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </FormField>
+          <FormField
             error={problems.cost}
-            hint={translate("library.editor.task.costHelp")}
+            hint={costHint}
             htmlFor={ids.cost}
             label={translate("library.editor.task.cost")}
             required
           >
-            <UI.TextInput
+            <Input
+              aria-describedby={fieldDescription(
+                ids.cost,
+                problems.cost,
+                costHint,
+              )}
+              aria-invalid={problems.cost === undefined ? undefined : true}
               autoComplete="off"
               id={ids.cost}
               inputMode="decimal"
               name="cost"
-              onChange={(value) => {
+              onChange={(event) => {
+                const value = event.currentTarget.value;
                 if (typedCost(value)) type("cost", value);
               }}
               type="text"
               value={draft.cost}
             />
-          </UI.Field>
-          <UI.Field
+          </FormField>
+          <FormField
             error={problems.turns}
-            hint={translate("library.editor.task.turnsHelp")}
+            hint={turnsHint}
             htmlFor={ids.turns}
             label={translate("library.editor.task.turns")}
             required
           >
-            <UI.TextInput
+            <Input
+              aria-describedby={fieldDescription(
+                ids.turns,
+                problems.turns,
+                turnsHint,
+              )}
+              aria-invalid={problems.turns === undefined ? undefined : true}
               autoComplete="off"
               id={ids.turns}
               inputMode="numeric"
               name="turns"
-              onChange={(value) => {
+              onChange={(event) => {
+                const value = event.currentTarget.value;
                 if (typedTurns(value)) type("turns", value);
               }}
               type="text"
               value={draft.turns}
             />
-          </UI.Field>
-          <UI.Stack gap="tight" id={ids.tools} tabIndex={-1}>
-            <UI.Text variant="strong">
+          </FormField>
+          <div className="flex flex-col gap-2" id={ids.tools} tabIndex={-1}>
+            <p className="text-sm font-medium">
               {translate("library.editor.task.tools")}
-            </UI.Text>
+            </p>
             {problems.tools === undefined
               ? null
-              : (
-                <UI.InlineNotice tone="error">
-                  {problems.tools}
-                </UI.InlineNotice>
-              )}
+              : <Notice tone="error">{problems.tools}</Notice>}
             {TASK_TOOLS.map((tool) => (
-              <UI.Checkbox
-                checked={chosenTools.includes(tool)}
-                key={tool}
-                onChange={(event) => {
-                  const on = event.currentTarget.checked;
-                  onChange({
-                    ...fields,
-                    tools: TASK_TOOLS.filter((one) =>
-                      one === tool ? on : chosenTools.includes(one)
-                    ),
-                  });
-                }}
-              >
-                {translate(TOOL_NAMES[tool])}
-              </UI.Checkbox>
+              <div className="flex items-center gap-2" key={tool}>
+                <Checkbox
+                  checked={chosenTools.includes(tool)}
+                  id={`${ids.tools}-${tool}`}
+                  onCheckedChange={(checked) => {
+                    const on = checked === true;
+                    onChange({
+                      ...fields,
+                      tools: TASK_TOOLS.filter((one) =>
+                        one === tool ? on : chosenTools.includes(one)
+                      ),
+                    });
+                  }}
+                />
+                <Label htmlFor={`${ids.tools}-${tool}`}>
+                  {translate(TOOL_NAMES[tool])}
+                </Label>
+              </div>
             ))}
-            {fields.tools === null ? null : (
-              <UI.Text variant="caption">
-                {translate(
-                  fields.tools.length === 0
-                    ? "library.editor.task.noTools"
-                    : "library.editor.task.toolsHelp",
-                )}
-              </UI.Text>
-            )}
-          </UI.Stack>
+            {fields.tools === null
+              ? null
+              : (
+                <p className="text-xs text-foreground/70">
+                  {translate(
+                    fields.tools.length === 0
+                      ? "library.editor.task.noTools"
+                      : "library.editor.task.toolsHelp",
+                  )}
+                </p>
+              )}
+          </div>
           <About stepId={props.stepId} />
-        </UI.Stack>
-      </UI.Disclosure>
-    </UI.Stack>
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
   );
 }

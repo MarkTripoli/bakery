@@ -7,7 +7,52 @@ import {
   useState,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import {
+  AlertDialog,
+  CanvasFrame,
+  CodeEditor,
+  PageHeader,
+  type PaneSize,
+  StatTile,
+  StatusDot,
+} from "@bakery/ui";
+import {
+  BookIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  EllipsisIcon,
+  LoaderCircleIcon,
+} from "lucide-react";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LoadFailedState } from "@/components/states";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import {
   allOrganizationMembersQueryOptions,
   attachableSkillsQueryOptions,
@@ -456,7 +501,7 @@ export function WorkflowEditorPage(
     editorStateOf,
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [panelSize, setPanelSize] = useState<UI.PaneSize | undefined>(
+  const [panelSize, setPanelSize] = useState<PaneSize | undefined>(
     undefined,
   );
   const [stepSheetOpen, setStepSheetOpen] = useState(false);
@@ -2036,17 +2081,22 @@ export function WorkflowEditorPage(
 
   const breadcrumbs = (
     <ShellSlot name="breadcrumbs">
-      <UI.Breadcrumbs
-        aria-label={translate("shell.navigation.breadcrumb")}
-        items={[
-          { href: "/library", label: translate("library.title" as never) },
-          {
-            href: `/library/workflows/${workflowId}`,
-            label: workflow.data?.name ??
-              translate("library.workflow.breadcrumb" as never),
-          },
-        ]}
-      />
+      <Breadcrumb aria-label={translate("shell.navigation.breadcrumb")}>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink href="/library">
+              {translate("library.title" as never)}
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbLink href={`/library/workflows/${workflowId}`}>
+              {workflow.data?.name ??
+                translate("library.workflow.breadcrumb" as never)}
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
     </ShellSlot>
   );
 
@@ -2061,31 +2111,35 @@ export function WorkflowEditorPage(
   );
 
   const problemList = (
-    <UI.Stack gap="compact" data-testid="editor-problem-list">
+    <div className="flex flex-col gap-2" data-testid="editor-problem-list">
       {rows.map((row) => (
-        <UI.Inline key={row.key} data-problem-row={row.key} gap="compact">
-          <UI.Stack gap="compact">
+        <div
+          key={row.key}
+          data-problem-row={row.key}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <div className="flex flex-col gap-2">
             {row.name === ""
               ? null
-              : <UI.Text variant="strong">{row.name}</UI.Text>}
-            <UI.Text>{row.sentence}</UI.Text>
-          </UI.Stack>
-          <UI.Inline gap="compact">
+              : <p className="m-0 text-sm font-medium">{row.name}</p>}
+            <p className="m-0 text-sm">{row.sentence}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             {row.stepId === null
               ? (
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  variant="outline"
                   onClick={() => {
                     setProblemsOpen(false);
                     setCodeOpen(true);
                   }}
                 >
                   {translate("library.editor.viewAsCode" as never)}
-                </UI.Button>
+                </Button>
               )
               : (
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  variant="outline"
                   onClick={() => {
                     setProblemsOpen(false);
                     setPublishOpen(false);
@@ -2106,12 +2160,12 @@ export function WorkflowEditorPage(
                   }}
                 >
                   {translate("library.editor.problem.showMe" as never)}
-                </UI.Button>
+                </Button>
               )}
-          </UI.Inline>
-        </UI.Inline>
+          </div>
+        </div>
       ))}
-    </UI.Stack>
+    </div>
   );
 
   const showsSteps = !forbidden && !missing && !offline && !loadFailed &&
@@ -2189,7 +2243,11 @@ export function WorkflowEditorPage(
   const usable = (version: WorkflowVersionResponse) =>
     canManage && !unlisted && canUse(version, activeVersionId);
   const versionList = (
-    <UI.Stack gap="none" role="list" data-testid="editor-versions-rows">
+    <div
+      className="flex flex-col"
+      role="list"
+      data-testid="editor-versions-rows"
+    >
       {allVersions.map((version) => (
         <div key={version.id} role="listitem">
           <VersionRow
@@ -2211,13 +2269,13 @@ export function WorkflowEditorPage(
           />
         </div>
       ))}
-    </UI.Stack>
+    </div>
   );
   const versionsFooter = versions.data?.truncated === true
     ? (
-      <UI.InlineNotice tone="warning">
+      <ArtifactNotice tone="warning">
         {translate("library.workflow.versions.truncated")}
-      </UI.InlineNotice>
+      </ArtifactNotice>
     )
     : null;
   const panelHost = {
@@ -2242,17 +2300,21 @@ export function WorkflowEditorPage(
     ? <NoAccess page={translate("library.title" as never)} />
     : missing
     ? (
-      <UI.ErrorState
-        title={translate("library.workflow.notFound.title" as never)}
-        description={translate(
-          "library.workflow.notFound.description" as never,
-        )}
-        action={back}
-      />
+      <Empty role="alert" className="gap-4 p-8 md:p-8">
+        <EmptyHeader>
+          <EmptyTitle>
+            {translate("library.workflow.notFound.title" as never)}
+          </EmptyTitle>
+          <EmptyDescription>
+            {translate("library.workflow.notFound.description" as never)}
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>{back}</EmptyContent>
+      </Empty>
     )
     : offline
     ? (
-      <UI.ErrorState
+      <LoadFailedState
         scene="offline"
         title={translate("library.editor.offline.title" as never)}
         description={translate("library.editor.offline.description" as never)}
@@ -2265,48 +2327,61 @@ export function WorkflowEditorPage(
         title={translate("library.editor.loadFailed.title")}
         description={translate("library.editor.loadFailed.description")}
         action={
-          <UI.Button
+          <Button
             aria-busy={reloading || reloadFetching}
             disabled={reloading || reloadFetching}
             onClick={reload}
-            variant="secondary"
+            variant="outline"
           >
             {translate("library.retry")}
-          </UI.Button>
+          </Button>
         }
       />
     )
     : loading
     ? (
       <LoadingArea page>
-        <UI.VisuallyHidden>
+        <div className="sr-only">
           <span aria-busy="true" role="status">
             {translate("library.workflow.loading")}
           </span>
-        </UI.VisuallyHidden>
-        <UI.Inline gap="standard" data-ui-region="editor-work-surface">
-          <UI.Stack gap="standard">
+        </div>
+        <div
+          className="flex flex-wrap items-center gap-4"
+          data-ui-region="editor-work-surface"
+        >
+          <div className="flex flex-col gap-4">
             <div data-ui-region="workflow-diagram">
-              <UI.CanvasFrame loading variant="fill" />
+              <CanvasFrame loading variant="fill" />
             </div>
-          </UI.Stack>
-        </UI.Inline>
+          </div>
+        </div>
       </LoadingArea>
     )
     : draft === null
     ? (
-      <UI.EmptyState
-        inset="page"
-        icon={<UI.IconGlyph name="book" size="large" />}
-        title={translate("library.editor.empty.title" as never)}
-        description={translate("library.editor.empty.description" as never)}
-        action={back}
-      />
+      <Empty data-state="empty" className="gap-4 p-8 md:p-8">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <BookIcon aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle>
+            {translate("library.editor.empty.title" as never)}
+          </EmptyTitle>
+          <EmptyDescription>
+            {translate("library.editor.empty.description" as never)}
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>{back}</EmptyContent>
+      </Empty>
     )
     : (
       <EditorPanelContext.Provider value={panelHost}>
-        <UI.Inline gap="standard" data-ui-region="editor-work-surface">
-          <UI.Stack gap="standard">
+        <div
+          className="flex flex-wrap items-center gap-4"
+          data-ui-region="editor-work-surface"
+        >
+          <div className="flex flex-col gap-4">
             <WorkflowDiagram
               viewKey={draft?.id ?? ""}
               workflowOf={seatCatalog.workflowOf}
@@ -2388,23 +2463,23 @@ export function WorkflowEditorPage(
             />
             {phone && !reading && !historyOpen && panelName !== null
               ? (
-                <UI.Button
+                <Button
                   aria-haspopup="dialog"
                   data-testid="editor-step-bar"
                   data-ui-region="workflow-step-bar"
                   onClick={() => setStepSheetOpen(true)}
-                  variant="secondary"
+                  variant="outline"
                 >
                   <span>
                     {translate("library.editor.panel.bar", {
                       name: panelName,
                     })}
                   </span>
-                  <UI.IconGlyph name="chevron-up" />
-                </UI.Button>
+                  <ChevronUpIcon aria-hidden="true" />
+                </Button>
               )
               : null}
-          </UI.Stack>
+          </div>
           {reading
             ? (
               <SuggestedEditPanel
@@ -2435,21 +2510,21 @@ export function WorkflowEditorPage(
                 onViewAsCode={phone ? null : () => setCodeOpen(true)}
               />
             )}
-        </UI.Inline>
+        </div>
       </EditorPanelContext.Provider>
     );
 
   const editing = canManage && draft !== null && !loading && !loadFailed;
-  const tryAgain = (variant: "secondary" | "quiet") => (
+  const tryAgain = (variant: "outline" | "ghost") => (
     shownSave.kind === "failed"
       ? (
-        <UI.Button
+        <Button
           data-retry-save="true"
           variant={variant}
           onClick={() => save.mutate(steps)}
         >
           {translate("library.editor.save.tryAgain" as never)}
-        </UI.Button>
+        </Button>
       )
       : null
   );
@@ -2460,36 +2535,40 @@ export function WorkflowEditorPage(
     ? null
     : chip === "unchecked"
     ? (
-      <UI.Inline gap="compact" data-testid="editor-unchecked">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        data-testid="editor-unchecked"
+      >
         <span data-testid="editor-problems">
-          <UI.StatusDot size="small" tone="neutral">
+          <StatusDot size="small" tone="neutral">
             {translate("library.editor.check.notChecked")}
-          </UI.StatusDot>
+          </StatusDot>
         </span>
-        <UI.Button variant="quiet" onClick={checkAgain}>
+        <Button variant="ghost" onClick={checkAgain}>
           {translate("library.editor.check.again")}
-        </UI.Button>
-      </UI.Inline>
+        </Button>
+      </div>
     )
     : chip === "clean"
     ? (
       <span data-testid="editor-problems">
-        <UI.StatusDot size="small" tone="success">{problemWord}</UI.StatusDot>
+        <StatusDot size="small" tone="success">{problemWord}</StatusDot>
       </span>
     )
     : (
-      <UI.Button
-        variant="quiet"
+      <Button
+        className="pointer-coarse:h-11"
+        variant="ghost"
         data-testid="editor-problems"
         onClick={() => setProblemsOpen(true)}
       >
-        <UI.StatusDot size="small" tone="warning">
+        <StatusDot size="small" tone="warning">
           {translate("library.editor.check.fix" as never, {
             count: problemCount,
           })}
-        </UI.StatusDot>
-        <UI.IconGlyph name="chevron-down" size="small" />
-      </UI.Button>
+        </StatusDot>
+        <ChevronDownIcon aria-hidden="true" />
+      </Button>
     );
   const pressPublish = () => {
     if (saveState.kind === "conflict" || away) {
@@ -2509,66 +2588,89 @@ export function WorkflowEditorPage(
   };
   const offersLibrary = editing && library.savable !== undefined;
   const moreMenu = (
-    <UI.Popover
-      align="end"
-      label={translate("library.editor.moreActions" as never)}
-      onOpenChange={setMoreOpen}
-      open={moreOpen}
-      trigger={<UI.IconGlyph name="ellipsis" />}
-      triggerAppearance="toolbar"
-      triggerLabel={translate("library.editor.more" as never)}
-      triggerTitle={translate("library.editor.more" as never)}
-      variant="interactive"
-    >
-      <UI.Menu
+    <Popover onOpenChange={setMoreOpen} open={moreOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          aria-label={translate("library.editor.more" as never)}
+          className={phone ? "size-11" : "pointer-coarse:size-11"}
+          size="icon-sm"
+          title={translate("library.editor.more" as never)}
+          variant="ghost"
+        >
+          <EllipsisIcon aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
         aria-label={translate("library.editor.moreActions" as never)}
-        items={[
-          {
-            id: "code",
-            label: translate("library.editor.viewAsCode" as never),
-          },
-          ...(offersLibrary
-            ? [{
-              id: "library",
-              label: translate("library.workflow.editor.unlisted.menu"),
-            }]
-            : []),
-        ]}
-        onSelect={(id) => {
-          setMoreOpen(false);
-          if (id === "library") {
-            setSavingToLibrary(library.savable?.id ?? null);
-          } else setCodeOpen(true);
-        }}
-      />
-    </UI.Popover>
+        className="w-auto p-1"
+      >
+        <div
+          aria-label={translate("library.editor.moreActions" as never)}
+          className="flex flex-col"
+          role="group"
+        >
+          <Button
+            className="justify-start pointer-coarse:h-11"
+            onClick={() => {
+              setMoreOpen(false);
+              setCodeOpen(true);
+            }}
+            variant="ghost"
+          >
+            {translate("library.editor.viewAsCode" as never)}
+          </Button>
+          {offersLibrary
+            ? (
+              <Button
+                className="justify-start pointer-coarse:h-11"
+                onClick={() => {
+                  setMoreOpen(false);
+                  setSavingToLibrary(library.savable?.id ?? null);
+                }}
+                variant="ghost"
+              >
+                {translate("library.workflow.editor.unlisted.menu")}
+              </Button>
+            )
+            : null}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
   const publishButton = (
-    <UI.Button
-      loading={publishAfterSave}
+    <Button
+      aria-busy={publishAfterSave || undefined}
+      disabled={publishAfterSave}
       onClick={pressPublish}
-      variant="primary"
     >
+      {publishAfterSave
+        ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+        : null}
       {translate("library.editor.publish" as never)}
-    </UI.Button>
+    </Button>
   );
 
   const titleButtons = (
-    <UI.Inline gap="compact">
-      {tryAgain("quiet")}
+    <div className="flex flex-wrap items-center gap-2">
+      {tryAgain("ghost")}
       {moreMenu}
       {reading ? null : publishButton}
-    </UI.Inline>
+    </div>
   );
-  const titleActions = viewed !== null ? moreMenu : (
-    <UI.Inline gap="compact">
-      <UI.Text variant="muted" role="status">{stateWord}</UI.Text>
-      {titleButtons}
-    </UI.Inline>
-  );
+  const titleActions = viewed !== null
+    ? moreMenu
+    : (
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="m-0 text-sm text-foreground/70" role="status">
+          {stateWord}
+        </p>
+        {titleButtons}
+      </div>
+    );
   const eyebrow = (
-    <UI.Text
-      variant="caption"
+    <p
+      className="m-0 text-xs text-foreground/70"
       data-testid="editor-eyebrow"
       data-ui-region="workflow-eyebrow"
     >
@@ -2584,7 +2686,7 @@ export function WorkflowEditorPage(
         : translate("library.editor.eyebrow.live" as never, {
           version: inUse.revision,
         })}
-    </UI.Text>
+    </p>
   );
   const agentSteps =
     steps.filter((one) =>
@@ -2594,81 +2696,89 @@ export function WorkflowEditorPage(
     .length;
   const readouts = showsSteps
     ? (
-      <UI.Inline gap="spacious" data-ui-region="workflow-readouts">
-        <UI.StatTile
+      <div
+        className="flex flex-wrap items-center gap-6"
+        data-ui-region="workflow-readouts"
+      >
+        <StatTile
           label={translate("library.editor.readout.steps" as never)}
           value={steps.length}
         />
-        <UI.StatTile
+        <StatTile
           label={translate("library.editor.readout.agents" as never)}
           value={agentSteps}
         />
-        <UI.StatTile
+        <StatTile
           label={translate("library.editor.readout.approvals" as never)}
           value={approvalSteps}
         />
-      </UI.Inline>
+      </div>
     )
     : loading
     ? (
-      <UI.Inline gap="spacious" data-ui-region="workflow-readouts">
+      <div
+        className="flex flex-wrap items-center gap-6"
+        data-ui-region="workflow-readouts"
+      >
         {(["steps", "agents", "approvals"] as const).map((name) => (
-          <UI.StatTile
+          <StatTile
             key={name}
             label={translate(`library.editor.readout.${name}`)}
-            value={<UI.Skeleton shape="text" />}
+            value={
+              <Skeleton className="motion-reduce:animate-none h-4 w-full" />
+            }
           />
         ))}
-      </UI.Inline>
+      </div>
     )
     : null;
   const checkRow = showsSteps
     ? (
-      <UI.Inline
-        gap="standard"
-        variant="between"
+      <div
+        className="flex flex-wrap items-center justify-between gap-4"
         data-ui-region="workflow-check"
       >
         {problems ?? <span />}
         {phone
           ? null
           : <DiagramViewSwitch onChange={setDiagramView} view={diagramView} />}
-      </UI.Inline>
+      </div>
     )
     : loading
     ? (
-      <UI.Inline
-        gap="standard"
-        variant="between"
+      <div
+        className="flex flex-wrap items-center justify-between gap-4"
         data-ui-region="workflow-check-placeholder"
       >
-        <UI.Skeleton shape="text" />
-        {phone ? null : <UI.Skeleton shape="control" />}
-      </UI.Inline>
+        <Skeleton className="motion-reduce:animate-none h-4 w-full" />
+        {phone
+          ? null
+          : <Skeleton className="motion-reduce:animate-none h-9 w-24" />}
+      </div>
     )
     : null;
   const notices = forbidden
     ? null
     : (
-      <UI.Stack gap="compact" data-ui-region="workflow-notices">
+      <div className="flex flex-col gap-2" data-ui-region="workflow-notices">
         {shownSave.kind !== "conflict" ? null : (
-          <UI.AlertBanner
+          <ArtifactNotice
             action={
-              <UI.Button onClick={() => void reloadDraft()} variant="secondary">
+              <Button onClick={() => void reloadDraft()} variant="outline">
                 {translate("library.editor.conflictReload")}
-              </UI.Button>
+              </Button>
             }
             tone="warning"
           >
             {translate("library.editor.conflict")}
-          </UI.AlertBanner>
+          </ArtifactNotice>
         )}
         {!away || !canEdit || draft === null
           ? null
           : (
-            <UI.InlineNotice tone="warning" role="status">
+            <ArtifactNotice tone="warning">
               {translate("library.editor.offlineEditing")}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )}
         {draftKept === null ? null : (
           <DraftKeptNotice
@@ -2708,36 +2818,43 @@ export function WorkflowEditorPage(
         {access.data === undefined || canManage
           ? null
           : (
-            <UI.Text variant="muted">
+            <p className="m-0 text-sm text-foreground/70">
               {translate("library.editor.memberOnly")}
-            </UI.Text>
+            </p>
           )}
-      </UI.Stack>
+      </div>
     );
 
   return (
     <>
-      <UI.Stack gap="compact" data-ui-region="workflow-editor-head">
+      <div
+        className="flex flex-col gap-2"
+        data-ui-region="workflow-editor-head"
+      >
         {eyebrow}
-        <UI.PageHeader
+        <PageHeader
           flush
           heroActions
           variant="list"
           title={workflow.data?.name ??
             (loading
-              ? <UI.Skeleton shape="text" />
+              ? <Skeleton className="motion-reduce:animate-none h-4 w-full" />
               : translate("library.editor.title"))}
-          actions={editing
-            ? titleActions
-            : loading
-            ? <UI.Skeleton shape={phone ? "row" : "control"} />
+          actions={editing ? titleActions : loading
+            ? (
+              <Skeleton
+                className={phone
+                  ? "motion-reduce:animate-none h-10 w-full"
+                  : "motion-reduce:animate-none h-9 w-24"}
+              />
+            )
             : null}
           actionsLayout="inline"
         />
         {readouts}
         {checkRow}
         {notices}
-      </UI.Stack>
+      </div>
       {breadcrumbs}
       <LeaveGuard
         count={unsaved}
@@ -2768,23 +2885,23 @@ export function WorkflowEditorPage(
         />
       )}
       {attaching === null ? null : (
-        <UI.AlertDialog
+        <AlertDialog
           open
           title={say("confirm.title", {})}
           onOpenChange={(open) => {
             if (!open) setAttaching(null);
           }}
           cancelAction={
-            <UI.Button
-              variant="secondary"
+            <Button
+              variant="outline"
               onClick={() => setAttaching(null)}
             >
               {translate("core.actions.cancel" as never)}
-            </UI.Button>
+            </Button>
           }
           confirmAction={
-            <UI.Button
-              variant="primary"
+            <Button
+              variant="default"
               onClick={() => {
                 attachNow(
                   attaching.stepId,
@@ -2795,14 +2912,11 @@ export function WorkflowEditorPage(
               }}
             >
               {say("confirm.action", {})}
-            </UI.Button>
+            </Button>
           }
         >
-          <UI.Stack gap="compact">
-            <UI.Text>
-              {
-                /* The workflow and the skill are named in bold, wherever the sentence puts them. */
-              }
+          <div className="flex flex-col gap-2">
+            <p className="m-0 text-sm">
               {say("confirm.lead", {
                 workflow: "%%workflow%%",
                 skill: "%%skill%%",
@@ -2818,7 +2932,7 @@ export function WorkflowEditorPage(
                   )
                   : part
               )}
-            </UI.Text>
+            </p>
             {/* A real bulleted list, so a screen reader announces the count. */}
             <ul aria-label={say("confirm.listLabel", {})}>
               <li>{say("confirm.see", {})}</li>
@@ -2830,12 +2944,14 @@ export function WorkflowEditorPage(
                 })}
               </li>
             </ul>
-            <UI.Text variant="muted">{say("confirm.stop", {})}</UI.Text>
-          </UI.Stack>
-        </UI.AlertDialog>
+            <p className="m-0 text-sm text-foreground/70">
+              {say("confirm.stop", {})}
+            </p>
+          </div>
+        </AlertDialog>
       )}
       {removingOther === null ? null : (
-        <UI.AlertDialog
+        <AlertDialog
           open
           title={removingOther.owner === ""
             ? say("removeOther.titleUnnamed", {})
@@ -2844,16 +2960,16 @@ export function WorkflowEditorPage(
             if (!open) setRemovingOther(null);
           }}
           cancelAction={
-            <UI.Button
-              variant="secondary"
+            <Button
+              variant="outline"
               onClick={() => setRemovingOther(null)}
             >
               {translate("core.actions.cancel" as never)}
-            </UI.Button>
+            </Button>
           }
           confirmAction={
-            <UI.Button
-              variant="primary"
+            <Button
+              variant="default"
               onClick={() => {
                 removeNow(
                   removingOther.stepId,
@@ -2865,15 +2981,15 @@ export function WorkflowEditorPage(
               }}
             >
               {say("remove.action", {})}
-            </UI.Button>
+            </Button>
           }
         >
-          <UI.Text>
+          <p className="m-0 text-sm">
             {removingOther.owner === ""
               ? say("removeOther.bodyUnnamed", {})
               : say("removeOther.body", { owner: removingOther.owner })}
-          </UI.Text>
-        </UI.AlertDialog>
+          </p>
+        </AlertDialog>
       )}
       {savingToLibrary === null || workflow.data === undefined
         ? null
@@ -2887,20 +3003,26 @@ export function WorkflowEditorPage(
         )}
       {problemsOpen
         ? (
-          <UI.Dialog
+          <Dialog
             open
-            title={translate("library.editor.problem.list" as never)}
             onOpenChange={(open) => {
               if (!open) setProblemsOpen(false);
             }}
           >
-            {problemList}
-          </UI.Dialog>
+            <DialogContent aria-describedby={undefined}>
+              <DialogHeader>
+                <DialogTitle>
+                  {translate("library.editor.problem.list" as never)}
+                </DialogTitle>
+              </DialogHeader>
+              {problemList}
+            </DialogContent>
+          </Dialog>
         )
         : null}
       {publishOpen && draft !== null
         ? (
-          <UI.AlertDialog
+          <AlertDialog
             open
             variant="destructive"
             title={unused !== undefined
@@ -2917,36 +3039,44 @@ export function WorkflowEditorPage(
               if (!open) setPublishOpen(false);
             }}
             cancelAction={
-              <UI.Button
-                variant="secondary"
+              <Button
+                variant="outline"
                 disabled={publish.isPending}
                 onClick={() => setPublishOpen(false)}
               >
                 {draftDiffers
                   ? translate("library.editor.publish.cancel" as never)
                   : translate("library.editor.publish.close" as never)}
-              </UI.Button>
+              </Button>
             }
             confirmAction={draftDiffers && !shown.blocked
               ? (
-                <UI.Inline gap="compact">
+                <div className="flex flex-wrap items-center gap-2">
                   {unused !== undefined ? null : (
-                    <UI.Button
-                      variant={unlisted ? "primary" : "secondary"}
+                    <Button
+                      variant={unlisted ? "default" : "outline"}
                       disabled={publish.isPending}
-                      loading={publish.isPending}
+                      aria-busy={publish.isPending || undefined}
                       onClick={() => publish.mutate(false)}
                     >
+                      {publish.isPending
+                        ? (
+                          <LoaderCircleIcon
+                            aria-hidden="true"
+                            className="animate-spin"
+                          />
+                        )
+                        : null}
                       {translate(
                         unlisted
                           ? "library.editor.publish.confirm"
                           : "library.editor.publish.only",
                       )}
-                    </UI.Button>
+                    </Button>
                   )}
                   {unlisted ? null : (
-                    <UI.Button
-                      variant="primary"
+                    <Button
+                      variant="default"
                       disabled={publish.isPending}
                       onClick={() => publish.mutate(true)}
                     >
@@ -2955,16 +3085,16 @@ export function WorkflowEditorPage(
                         : unused !== undefined
                         ? translate("library.workflow.versions.use")
                         : translate("library.editor.publish.andUse")}
-                    </UI.Button>
+                    </Button>
                   )}
-                </UI.Inline>
+                </div>
               )
               : undefined}
           >
             {draftDiffers
               ? (
-                <UI.Stack gap="tight">
-                  <UI.Text>
+                <div className="flex flex-col gap-1">
+                  <p className="m-0 text-sm">
                     {shown.blocked
                       ? translate("library.editor.publish.blocked")
                       : publish.error instanceof ActivationFailed
@@ -2978,21 +3108,21 @@ export function WorkflowEditorPage(
                           ? "library.editor.publish.bodyUnlisted"
                           : "library.editor.publish.body",
                       )}
-                  </UI.Text>
-                  <UI.Text variant="muted">
+                  </p>
+                  <p className="m-0 text-sm text-foreground/70">
                     {translate("library.workflow.steps.never" as never)}
-                  </UI.Text>
+                  </p>
                   {shown.blocked || unlisted || shown.automatic === 0
                     ? null
                     : (
-                      <UI.Text>
+                      <p className="m-0 text-sm">
                         {translate(
                           unused !== undefined
                             ? "library.editor.start.useNote"
                             : "library.editor.start.publishNote",
                           { count: shown.automatic },
                         )}
-                      </UI.Text>
+                      </p>
                     )}
                   <PublishSummary
                     changes={shown.changes}
@@ -3004,60 +3134,64 @@ export function WorkflowEditorPage(
                     ) ?? false}
                     startsChanged={shown.startsChanged}
                   />
-                  {publish.error === null
-                    ? null
-                    : (
-                      <UI.InlineNotice tone="error" role="alert">
-                        {publish.error instanceof ActivationFailed
-                          ? translate(
-                            "library.editor.publish.notUsed",
-                            {
-                              version: String(publish.error.revision),
-                            },
-                          )
-                          : seatRefusals.length > 0
-                          ? seatRefusals.map((code) => problemSentence(code))
-                            .join(" ")
-                          : translate(
-                            isConflictFailure(publish.error)
-                              ? "library.editor.publish.stale"
-                              : "library.editor.publish.failed",
-                          )}
-                      </UI.InlineNotice>
-                    )}
+                  {publish.error === null ? null : (
+                    <ArtifactNotice tone="error">
+                      {publish.error instanceof ActivationFailed
+                        ? translate(
+                          "library.editor.publish.notUsed",
+                          {
+                            version: String(publish.error.revision),
+                          },
+                        )
+                        : seatRefusals.length > 0
+                        ? seatRefusals.map((code) => problemSentence(code))
+                          .join(" ")
+                        : translate(
+                          isConflictFailure(publish.error)
+                            ? "library.editor.publish.stale"
+                            : "library.editor.publish.failed",
+                        )}
+                    </ArtifactNotice>
+                  )}
                   {shown.problemCount === 0 ? null : problemList}
-                </UI.Stack>
+                </div>
               )
               : (
-                <UI.Text>
+                <p className="m-0 text-sm">
                   {translate("library.editor.publish.nothingBody")}
-                </UI.Text>
+                </p>
               )}
-          </UI.AlertDialog>
+          </AlertDialog>
         )
         : null}
       {codeOpen && draft !== null
         ? (
-          <UI.Dialog
+          <Dialog
             open
-            title={translate("library.editor.code.label" as never)}
             onOpenChange={(open) => {
               if (!open) setCodeOpen(false);
             }}
           >
-            <UI.CodeEditor
-              aria-label={translate("library.editor.code.label" as never)}
-              data-testid="workflow-code"
-              initialText={readableSource(
-                versionSource(
-                  workflow.data ?? { name: "", description: "" },
-                  draft,
-                ).sourceYaml ?? "",
-              )}
-              language="yaml"
-              readOnly
-            />
-          </UI.Dialog>
+            <DialogContent aria-describedby={undefined}>
+              <DialogHeader>
+                <DialogTitle>
+                  {translate("library.editor.code.label" as never)}
+                </DialogTitle>
+              </DialogHeader>
+              <CodeEditor
+                aria-label={translate("library.editor.code.label" as never)}
+                data-testid="workflow-code"
+                initialText={readableSource(
+                  versionSource(
+                    workflow.data ?? { name: "", description: "" },
+                    draft,
+                  ).sourceYaml ?? "",
+                )}
+                language="yaml"
+                readOnly
+              />
+            </DialogContent>
+          </Dialog>
         )
         : null}
     </>

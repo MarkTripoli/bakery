@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { AppToast } from "@/components/app-toast";
+import { Button } from "@/components/ui/button";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 export type PublishedNotice = {
@@ -49,40 +51,42 @@ export function EditorToast(
   },
 ) {
   const { translate } = useI18n();
-  const offer = (label: string, run: () => void) => (
-    <UI.Button
-      variant="secondary"
-      onClick={() => {
-        onClose();
-        run();
-      }}
-    >
-      {label}
-    </UI.Button>
-  );
+  const offer = (label: string, run: () => void) => ({
+    label,
+    onClick: () => {
+      onClose();
+      run();
+    },
+  });
   const toast = (
     tone: "success" | "warning",
     message: string,
-    action?: React.ReactNode,
+    action?: Readonly<{ label: string; onClick: () => void }>,
   ) =>
     inline
       ? (
-        <UI.InlineNotice
+        <ArtifactNotice
           tone={tone}
           onDismiss={onClose}
-          {...(action === undefined ? {} : { action })}
+          action={action === undefined
+            ? undefined
+            : (
+              <Button variant="outline" onClick={action.onClick}>
+                {action.label}
+              </Button>
+            )}
         >
           {message}
-        </UI.InlineNotice>
+        </ArtifactNotice>
       )
       : (
-        <UI.Toast
+        <AppToast
           tone={tone}
+          message={message}
+          dismissLabel={translate("core.actions.dismiss")}
           onDismiss={onClose}
           {...(action === undefined ? {} : { action })}
-        >
-          {message}
-        </UI.Toast>
+        />
       );
   switch (notice.kind) {
     case "deleted":
