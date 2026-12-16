@@ -88,7 +88,7 @@ export function MembersPanel(props: MembersPanelProps) {
   );
 
   const identity = (membership: Membership) => (
-    <span className="flex min-w-0 flex-wrap items-center gap-2">
+    <span className="flex min-w-0 items-center gap-2">
       <PersonIdentity name={nameOf(membership.principalId)} />
       {tags(membership)}
     </span>
@@ -119,14 +119,14 @@ export function MembersPanel(props: MembersPanelProps) {
     );
   };
 
-  const roleControl = (membership: Membership) => {
+  const roleControl = (membership: Membership, width = "w-40") => {
     const name = nameOf(membership.principalId);
     if (membership.role === null) {
       return <span>{roleLabel(translate, null)}</span>;
     }
     return (
       <SelectField
-        className="w-40"
+        className={width}
         data-testid={`org-access-role-${membership.id}`}
         disabled={busy}
         label={translate("settings.orgAccess.member.roleFor", { name })}
@@ -244,8 +244,8 @@ export function MembersPanel(props: MembersPanelProps) {
             title={identity(membership)}
           >
             {appliesCell(membership)}
-            <div className="flex flex-wrap items-center gap-2">
-              {roleControl(membership)}
+            <div className="flex flex-wrap items-center justify-start gap-2">
+              {roleControl(membership, "w-fit")}
               {moreMenu(membership)}
             </div>
             {selfHint(membership)}
@@ -262,12 +262,14 @@ export function MembersPanel(props: MembersPanelProps) {
       </TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead>{translate("settings.orgAccess.column.member")}</TableHead>
+          <TableHead className="w-full min-w-64">
+            {translate("settings.orgAccess.column.member")}
+          </TableHead>
           <TableHead>
             {translate("settings.orgAccess.column.appliesTo")}
           </TableHead>
           <TableHead>{translate("settings.orgAccess.column.role")}</TableHead>
-          <TableHead className="w-[36%] text-right">
+          <TableHead className="w-px text-right">
             {translate("settings.orgAccess.column.actions")}
           </TableHead>
         </TableRow>
@@ -284,9 +286,9 @@ export function MembersPanel(props: MembersPanelProps) {
             <TableCell>{appliesCell(membership)}</TableCell>
             <TableCell>{roleControl(membership)}</TableCell>
             <TableCell>
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {isMe(membership) ? selfRemoveSlot() : removeButton(membership)}
+              <div className="flex items-center justify-end gap-2">
                 {appsButton(membership)}
+                {isMe(membership) ? selfRemoveSlot() : removeButton(membership)}
               </div>
             </TableCell>
           </TableRow>
