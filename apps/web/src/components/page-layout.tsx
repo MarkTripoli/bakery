@@ -147,7 +147,13 @@ export function Notice(
       {title ? <AlertTitle>{title}</AlertTitle> : null}
       <AlertDescription className="flex min-w-0 flex-col gap-3 text-current">
         {children ? <div className="min-w-0">{children}</div> : null}
-        {action ? <div className="flex flex-wrap gap-2">{action}</div> : null}
+        {action
+          ? (
+            <div className="flex flex-col gap-2 min-[744px]:flex-row min-[744px]:flex-wrap">
+              {action}
+            </div>
+          )
+          : null}
       </AlertDescription>
     </Alert>
   );

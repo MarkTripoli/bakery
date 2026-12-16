@@ -287,7 +287,7 @@ export function IssuesPage() {
     true;
   const headerActions = canRefresh
     ? (
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2 min-[744px]:flex-row min-[744px]:flex-wrap min-[744px]:items-center">
         {refreshButton}
         {moreMenu}
       </div>

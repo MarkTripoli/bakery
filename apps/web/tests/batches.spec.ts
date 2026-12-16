@@ -224,11 +224,11 @@ for (
       const outline = await page.getByRole("radio", { name: "Ask me first" })
         .evaluate((radio) => {
           const probe = document.createElement("span");
-          probe.style.color = "var(--color-input)";
+          probe.className = "border border-input";
           radio.parentElement!.append(probe);
           const colours = {
             drawn: getComputedStyle(radio).borderTopColor,
-            token: getComputedStyle(probe).color,
+            token: getComputedStyle(probe).borderTopColor,
           };
           probe.remove();
           return colours;

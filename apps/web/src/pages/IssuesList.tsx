@@ -1,5 +1,6 @@
 import type { Translator } from "@bakery/i18n";
 import { useNavigate } from "@tanstack/react-router";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -169,17 +170,21 @@ function rowName(
 }
 
 function IssueTitle(
-  { row, inBatch, repositoryOff, translate }: {
+  { row, inBatch, repositoryOff, translate, coversRow = false }: {
     row: IssueRow;
     inBatch: boolean;
     repositoryOff: boolean;
     translate: Translator;
+    coversRow?: boolean;
   },
 ) {
   const navigate = useNavigate();
   return (
     <InlineLink
-      className="text-foreground no-underline hover:underline"
+      className={cn(
+        "text-foreground no-underline hover:underline",
+        coversRow ? "after:absolute after:inset-0" : null,
+      )}
       href={`/tasks/issues/${row.id}`}
       data-row-title="true"
       aria-label={rowName(row, inBatch, repositoryOff, translate)}
@@ -267,10 +272,11 @@ export function IssuesList(
             key={row.id}
             role="listitem"
             data-issue-id={row.id}
-            className="flex min-w-0 flex-col gap-1.5 px-4 py-3"
+            className="relative flex min-w-0 flex-col gap-1.5 px-4 py-3"
           >
             <div className="min-w-0 text-sm font-medium break-words">
               <IssueTitle
+                coversRow
                 row={row}
                 inBatch={inBatch.has(row.id)}
                 repositoryOff={repositoryOff(row)}
@@ -298,7 +304,10 @@ export function IssuesList(
             />
             {offered(row)
               ? (
-                <div className="flex items-center gap-2" data-row-action="true">
+                <div
+                  className="relative z-10 flex items-center gap-2"
+                  data-row-action="true"
+                >
                   <StartAction
                     onStart={onStart}
                     row={row}
