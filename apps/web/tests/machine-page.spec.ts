@@ -519,7 +519,7 @@ test.describe("machine page: states", () => {
     await page.reload();
     const loading = page.getByRole("status", { name: "Loading machine data…" });
     await expect(loading).toBeVisible();
-    await expect(loading.locator("[data-ui-component=skeleton]"))
+    await expect(loading.locator("[data-slot=skeleton]"))
       .toHaveCount(3);
     await expect(page.getByTestId("machine-detail-page"))
       .not.toContainText(MACHINE_ID);

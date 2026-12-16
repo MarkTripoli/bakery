@@ -126,7 +126,9 @@ export function SkillWritePreview(
         </ToggleGroup>
         {mode === "write" ? keys : null}
       </div>
-      <div className="flex flex-col" hidden={mode !== "write"}>{children}</div>
+      <div className={mode === "write" ? "flex flex-col" : "hidden"}>
+        {children}
+      </div>
       {mode === "preview"
         ? (
           <div className="flex flex-col" data-testid="skill-editor-preview">

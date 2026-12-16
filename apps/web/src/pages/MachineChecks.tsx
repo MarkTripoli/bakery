@@ -227,7 +227,7 @@ function SoftwareSection(
     const action = updateAction(row);
     return (
       <div className="flex flex-col gap-2">
-        <p className="flex items-center gap-1 text-sm" data-hung-tip>
+        <p className="flex items-start gap-1 text-sm" data-hung-tip>
           {updateText(row)}
           {row.installedBy === "external"
             ? (

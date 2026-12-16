@@ -63,11 +63,7 @@ import {
   SkillWritePreview,
 } from "./library/SkillWritePreview.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
-import {
-  clearSkillToast,
-  sayAboutSkill,
-  SkillToast,
-} from "./library/SkillActions.tsx";
+import { clearSkillToast, sayAboutSkill } from "./library/SkillActions.tsx";
 import {
   AddFileDialog,
   RenameFileDialog,
@@ -1327,7 +1323,6 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
 
   return (
     <>
-      <SkillToast />
       <LeaveGuard
         count={left ? 0 : state.unsavedFiles}
         discard={state.drop}
