@@ -18,7 +18,7 @@ export function PersonIdentity({ name }: Readonly<{ name: string }>) {
         </AvatarFallback>
       </Avatar>
       <span
-        className="line-clamp-2 min-w-0 font-medium break-words"
+        className="min-w-0 truncate font-medium"
         title={name}
       >
         {name}
