@@ -1,1 +1,3 @@
-export { artifactViewerRegion } from "@bakery/ui";
+import { createContext } from "react";
+
+export const artifactViewerRegion = createContext(false);
