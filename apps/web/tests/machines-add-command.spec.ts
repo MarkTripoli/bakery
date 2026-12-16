@@ -311,10 +311,10 @@ const checkWords = async (page: Page) => {
   return Promise.all(
     (await checks(page).all()).map(async (row) =>
       [
-        await text(row.locator(".ui-step-item__title")),
-        await text(row.locator(".ui-step-item__action")),
-        await text(row.locator(".ui-step-item__summary")),
-        await text(row.locator(".ui-step-item__detail")),
+        await text(row.locator("[data-slot=step-item-title]")),
+        await text(row.locator("[data-slot=step-item-action]")),
+        await text(row.locator("[data-slot=step-item-summary]")),
+        await text(row.locator("[data-slot=step-item-detail]")),
       ].filter((part) => part !== "").join(" · ")
     ),
   );
@@ -329,7 +329,7 @@ test.describe("add a machine with one command", () => {
     )
       .toContainText("it cannot set up a new computer");
     await expect(page.getByText("the newest published release")).toHaveCount(0);
-    const command = await page.locator("[data-ui-component=codeBlock]")
+    const command = await page.locator("[data-slot=code-block]")
       .boundingBox();
     expect(command!.x + command!.width).toBeLessThanOrEqual(
       page.viewportSize()!.width,
@@ -356,11 +356,11 @@ test.describe("add a machine with one command", () => {
     await page.getByLabel("Name").fill("build-box-01");
     await page.getByLabel("Tasks at once").fill("2");
     await getTheCommand(page);
-    await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
+    await expect(page.locator("[data-slot=code-block]")).toContainText(
       COMMAND,
     );
     expect(
-      await page.locator("[data-ui-component=codeBlock]").evaluate((block) =>
+      await page.locator("[data-slot=code-block]").evaluate((block) =>
         block.scrollWidth <= block.clientWidth
       ),
     ).toBe(true);
@@ -429,7 +429,7 @@ test.describe("add a machine with one command", () => {
     await expect(page.getByRole("radio", { name: /Claude Code|Codex|Pi/ }))
       .toHaveCount(0);
     await getTheCommand(page);
-    await expect(page.locator("[data-ui-component=codeBlock]")).toBeVisible();
+    await expect(page.locator("[data-slot=code-block]")).toBeVisible();
     expect(f.creates[0]!.postDataJSON().name).toBeUndefined();
     await expect(steps(page).first()).toContainText(
       "Named after the computer · 1 task at once",
@@ -463,7 +463,7 @@ test.describe("add a machine with one command", () => {
       "Connected. Checking the machine…",
       { timeout: 20_000 },
     );
-    await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
+    await expect(page.locator("[data-slot=code-block]")).toHaveCount(0);
     expect(await checkWords(page)).toEqual([
       "Machine connected · Passed",
       "Git and a shell work · Checking",
@@ -550,7 +550,7 @@ test.describe("add a machine with one command", () => {
       "Needs attention. Open build-box-01",
       { timeout: 20_000 },
     );
-    await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
+    await expect(page.locator("[data-slot=code-block]")).toHaveCount(0);
     expect(await checkWords(page)).toEqual([
       "Machine connected · Passed",
       "Git and a shell work · Failed · Git or a shell did not work on this machine. Open the machine to see what it said.",
@@ -581,7 +581,7 @@ test.describe("add a machine with one command", () => {
     f.state = "expired";
     await expect(page.getByText("This command expired before it was used."))
       .toBeVisible({ timeout: 20_000 });
-    await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
+    await expect(page.locator("[data-slot=code-block]")).toHaveCount(0);
     expect(await checkWords(page)).toEqual([
       "Machine connected · Waiting",
       "Git and a shell work · Waiting",
@@ -590,7 +590,7 @@ test.describe("add a machine with one command", () => {
     ]);
     await still(page, "add-expired");
     await page.getByRole("button", { name: "Get a new command" }).click();
-    await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
+    await expect(page.locator("[data-slot=code-block]")).toContainText(
       NEW_COMMAND,
     );
     expect(f.replacements).toHaveLength(1);
@@ -602,7 +602,7 @@ test.describe("add a machine with one command", () => {
     await getTheCommand(page);
     f.state = "canceled";
     await page.getByRole("button", { name: "Get a new command" }).click();
-    await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
+    await expect(page.locator("[data-slot=code-block]")).toContainText(
       NEW_COMMAND,
     );
     expect(f.replacements).toHaveLength(1);
@@ -626,7 +626,7 @@ test.describe("add a machine with one command", () => {
       await expect(page.getByRole("button", { name: "Back to Machines" }))
         .toBeFocused();
       await still(page, "add-gone");
-      await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(
+      await expect(page.locator("[data-slot=code-block]")).toHaveCount(
         0,
       );
       await page.getByRole("button", { name: "Back to Machines" }).click();
@@ -662,9 +662,9 @@ test.describe("add a machine with one command", () => {
       "build-box-01 · 2 tasks at once",
     );
     await still(page, "add-lost");
-    await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
+    await expect(page.locator("[data-slot=code-block]")).toHaveCount(0);
     await page.getByRole("button", { name: "Get a new command" }).click();
-    await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
+    await expect(page.locator("[data-slot=code-block]")).toContainText(
       NEW_COMMAND,
     );
   });
@@ -687,7 +687,7 @@ test.describe("add a machine with one command", () => {
     await expect(retry).toBeFocused();
     expect(f.creates).toHaveLength(1);
     await retry.click();
-    await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
+    await expect(page.locator("[data-slot=code-block]")).toContainText(
       COMMAND,
     );
     expect(f.creates).toHaveLength(2);
@@ -710,7 +710,7 @@ test.describe("add a machine with one command", () => {
     await expect(page.getByText("Another machine already uses this name."))
       .toHaveCount(0);
     await getTheCommand(page);
-    await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
+    await expect(page.locator("[data-slot=code-block]")).toContainText(
       COMMAND,
     );
     expect(f.creates).toHaveLength(2);
@@ -724,12 +724,12 @@ test.describe("add a machine with one command", () => {
     const retry = steps(page).nth(1).getByRole("button", { name: "Try again" });
     await expect(steps(page).nth(1).getByText(message)).toBeVisible();
     await expect(retry).toBeFocused();
-    await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
+    await expect(page.locator("[data-slot=code-block]")).toHaveCount(0);
     expect(f.creates).toHaveLength(1);
     const readsBefore = f.reads;
     f.readFailures = 0;
     await retry.click();
-    await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
+    await expect(page.locator("[data-slot=code-block]")).toContainText(
       COMMAND,
     );
     await expect(page.getByText(message)).toHaveCount(0);

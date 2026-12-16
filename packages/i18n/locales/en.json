@@ -6201,7 +6201,7 @@
   "machines.banner.finishedAll": "It has no work left. You can retire it.",
   "machines.banner.body.needsAttention": "See the checks below.",
   "machines.banner.wholeMachine": "This machine cannot take any work until this is fixed.",
-  "machines.banner.capabilityOnly": "Only work that needs {what} is affected. Other work continues.",
+  "machines.banner.capabilityOnly": "Work that needs {what} access is paused. Other work continues.",
   "machines.banner.fix.takeWork": "Take work again",
   "machines.banner.fix.seeChecks": "See the checks",
   "machines.checks.title": "Checks",

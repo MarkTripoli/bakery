@@ -1,4 +1,8 @@
-import { DataTable, ExpandableText, StackedRow } from "@bakery/ui";
+import {
+  DataTable,
+  ExpandableText,
+  StackedRow,
+} from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
