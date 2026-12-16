@@ -45,7 +45,8 @@ export function CodeBlock(
     <pre
       className={cn(
         "overflow-x-auto rounded-md border bg-muted px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre",
-        variant === "command" && "bg-zinc-950 text-zinc-50 dark:bg-zinc-900",
+        variant === "command" &&
+          "bg-zinc-950 whitespace-pre-wrap text-zinc-50 [overflow-wrap:anywhere] dark:bg-zinc-900",
         state === "long-content" && "max-h-96 overflow-y-auto",
         className,
       )}

@@ -268,6 +268,7 @@ export function MachineAccounts(
           <ToggleGroup
             aria-label={say("machines.accounts.view.label")}
             data-name="machine-accounts-view"
+            role="group"
             type="single"
             variant="outline"
             value={view}

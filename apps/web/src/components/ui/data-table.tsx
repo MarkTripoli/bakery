@@ -207,7 +207,7 @@ export function DataTable<Row>(
                 : attributes?.["data-selected"];
               return (
                 <tr
-                  className="border-b border-border last:border-b-0 data-[selected=true]:bg-muted/60 hover:bg-muted"
+                  className="border-b border-border last:border-b-0 data-[selected=true]:bg-muted/60 hover:bg-[var(--muted)]"
                   key={getRowKey(row)}
                   {...attributes}
                   data-selected={selected}
@@ -217,7 +217,7 @@ export function DataTable<Row>(
                     return (
                       <Cell
                         className={cn(
-                          "py-2.5 text-left align-middle font-normal",
+                          "py-2.5 text-left align-top font-normal",
                           cellInset,
                           column.align === "end" && "text-right",
                           column.nowrap && "whitespace-nowrap",

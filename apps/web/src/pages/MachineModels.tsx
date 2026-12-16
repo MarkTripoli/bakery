@@ -50,7 +50,7 @@ import type { CodingAgent } from "./machine-state.ts";
 import { MachineLoading } from "./MachineLoading.tsx";
 
 const MODEL_TONE_CLASS = {
-  success: "bg-success/10 text-success",
+  success: "bg-success/10 text-emerald-800 dark:text-emerald-300",
   warning:
     "border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-100",
   danger: "",

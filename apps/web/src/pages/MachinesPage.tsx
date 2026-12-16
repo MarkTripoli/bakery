@@ -327,6 +327,7 @@ export function MachinesPage() {
                     <ToggleGroup
                       aria-label={translate("machines.filter.label" as never)}
                       data-name="machine-filter"
+                      role="group"
                       type="single"
                       variant="outline"
                       value={filter}
