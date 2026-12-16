@@ -11,9 +11,11 @@ overrides:
   "@better-auth/oauth-provider": 1.7.29
   "@bufbuild/protobuf@2.15.0": 2.16.0
   "@joshwooding/vite-plugin-react-docgen-typescript>glob": 14.0.6
+  "@opentelemetry/api@1.9.1": 1.10.0
   "@opentelemetry/resources@2.11.0": 2.12.1
   "@sentry/bundler-plugins>glob": 14.0.6
   "fast-xml-parser@5.11.2": 5.12.1
+  "import-in-the-middle@1.15.0>cjs-module-lexer": 2.2.1
   "markdown-it>argparse": "-"
   "minimatch@11.0.9": 11.0.13
   "rimraf>glob": 14.0.6
