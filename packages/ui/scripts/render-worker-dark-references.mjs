@@ -220,7 +220,9 @@ export async function checkWorkerDarkSource() {
   for (const [path, bytes] of files) {
     const committed = await read(path).catch(() => null);
     if (!committed || !committed.equals(bytes)) {
-      issues.push(`${path}: differs from a fresh derivation`);
+      issues.push(
+        `${path}: differs from a fresh derivation; run render:paper:worker-dark -- --write`,
+      );
     }
   }
   if (!issues.length) {

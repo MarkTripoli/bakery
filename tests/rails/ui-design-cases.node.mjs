@@ -9,8 +9,10 @@ import {
 import {
   deriveWorkerDarkRuntimeContext,
   RUNTIME_CASES_PATH,
+  WORKER_DARK_RUNTIME_CASE_IDS,
   WORKER_DARK_RUNTIME_CONTEXT,
 } from "../../packages/ui/scripts/worker-dark-runtime-context.mjs";
+import { runtimeContractFor } from "../../packages/ui/scripts/runtime-contract.mjs";
 
 const BASELINES = new URL(
   "../../docs/technical-design/ui-baselines/enterprise-baselines.json",
@@ -356,4 +358,39 @@ test("a missing or non-object worker-dark runtime context is an error, not an em
       /missing runtime context paper-detail-light-phone/,
     );
   }
+});
+
+test("the worker-dark capture selects its runtime case by id, so a second matching case cannot break it", () => {
+  const runtime = runtimeCases();
+  const [designCase] = workerDark().cases;
+  const caseId = WORKER_DARK_RUNTIME_CASE_IDS[designCase.id];
+  assert.equal(runtimeContractFor(designCase, runtime, caseId).id, caseId);
+  const twin = {
+    ...runtime.cases.find((entry) => entry.id === caseId),
+    id: "ui.unrelated.twin.phone-dark-coarse",
+  };
+  const crowded = { ...runtime, cases: [...runtime.cases, twin] };
+  assert.equal(runtimeContractFor(designCase, crowded, caseId).id, caseId);
+  assert.throws(
+    () => runtimeContractFor(designCase, crowded),
+    /expected one registered runtime case/,
+  );
+});
+
+test("a named runtime case that is missing or does not fit the design case is a named error", () => {
+  const runtime = runtimeCases();
+  const [designCase] = workerDark().cases;
+  assert.throws(
+    () => runtimeContractFor(designCase, runtime, "ui.not.registered"),
+    /runtime case ui\.not\.registered is not registered/,
+  );
+  assert.throws(
+    () =>
+      runtimeContractFor(
+        designCase,
+        runtime,
+        "wr.detail.ready.desktop-light-fine",
+      ),
+    /runtime case wr\.detail\.ready\.desktop-light-fine does not match/,
+  );
 });
