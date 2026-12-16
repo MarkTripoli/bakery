@@ -4,7 +4,6 @@ import {
   artifactViewerRegion,
   CodeDiff,
   CodeEditor,
-  DiffReview,
   HighlightedCode,
   markedNodes,
   MarkdownPreview,
@@ -12,6 +11,7 @@ import {
   withoutTransportReturns,
 } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
+import { DiffReview } from "@/components/diff-review";
 import { cn } from "@/lib/utils";
 
 type ViewerSize = "panel" | "full" | "fill";
@@ -34,7 +34,7 @@ const PLAYABLE_SOURCE = /^(\/(?!\/)|https?:\/\/|blob:)/;
 const FILLS_BODY = "min-h-0 flex-[1_1_0]!";
 
 const BODY =
-  "flex min-h-0 min-w-0 flex-auto flex-col overflow-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&>*]:shrink-0 [&>.ui-code-editor]:box-border [&>.ui-code-editor]:flex [&>.ui-code-editor]:min-h-0 [&>.ui-code-editor]:flex-[1_1_0] [&>.ui-code-editor]:flex-col [&>.ui-code-editor_.cm-editor]:min-h-0 [&>.ui-code-editor_.cm-editor]:flex-[1_1_0] [&>.ui-diff-review]:flex-[1_1_0]";
+  "flex min-h-0 min-w-0 flex-auto flex-col overflow-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&>*]:shrink-0 [&>.ui-code-editor]:box-border [&>.ui-code-editor]:flex [&>.ui-code-editor]:min-h-0 [&>.ui-code-editor]:flex-[1_1_0] [&>.ui-code-editor]:flex-col [&>.ui-code-editor_.cm-editor]:min-h-0 [&>.ui-code-editor_.cm-editor]:flex-[1_1_0] [&>[data-slot=diff-review]]:flex-[1_1_0]";
 
 const CHECKERBOARD =
   "bg-background [background-image:repeating-conic-gradient(var(--color-muted)_0%_25%,var(--color-background)_0%_50%)] [background-size:1.5rem_1.5rem]";

@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { PlanRevisionSummary } from "@bakery/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   allRunStepsQueryOptions,
@@ -95,60 +100,67 @@ export function WorkflowPlan(
   const disabled = loading || busy || !online;
   const decisionButtons = (
     <>
-      <UI.Button
-        variant="primary"
+      <Button
+        className="pointer-coarse:h-11"
         disabled={disabled}
-        loading={phase === "deciding"}
+        aria-busy={phase === "deciding" || undefined}
         onClick={() => void decide("approve", "")}
       >
+        {phase === "deciding" && (
+          <Loader2Icon
+            aria-hidden="true"
+            className="animate-spin motion-reduce:animate-none"
+          />
+        )}
         {t("tasks.stepApproval.approve")}
-      </UI.Button>
-      <UI.Button
-        variant="secondary"
+      </Button>
+      <Button
+        className="pointer-coarse:h-11"
+        variant="outline"
         disabled={disabled}
         onClick={() => onReview("request_changes")}
       >
         {t("tasks.stepApproval.requestChanges")}
-      </UI.Button>
-      <UI.Button
-        variant="quiet"
+      </Button>
+      <Button
+        className="pointer-coarse:h-11"
+        variant="ghost"
         disabled={disabled}
         onClick={() => onReview("reject")}
       >
         {t("tasks.stepApproval.reject")}
-      </UI.Button>
+      </Button>
     </>
   );
   const reviewButton = (
-    <UI.Button
-      variant="primary"
+    <Button
+      className="pointer-coarse:h-11"
       onClick={() => onReview(null)}
     >
       {t("tasks.conversation.workflowPlan.review")}
-    </UI.Button>
+    </Button>
   );
   const buttons = failed ? reviewButton : decisionButtons;
   const source = workflowName === undefined
     ? t("tasks.conversation.workflowPlan.sourcePlain")
     : t("tasks.conversation.workflowPlan.source", { workflow: workflowName });
   return (
-    <UI.Stack
-      gap="standard"
+    <div
+      className="flex flex-col gap-4"
       id={WORKFLOW_PLAN_ID}
       tabIndex={-1}
       data-ui-region="workflow-plan"
       data-status={status ?? undefined}
     >
-      <UI.PlanRevisionSummary
+      <PlanRevisionSummary
         revision={
           <>
             {`${source} · `}
-            <UI.Link
-              variant="quiet"
+            <InlineLink
               href={`/tasks/${taskId}/artifacts/${document.artifactId}?version=${document.versionId}`}
             >
               {t("tasks.conversation.workflowPlan.open")}
-            </UI.Link>
+            </InlineLink>
           </>
         }
         {...(status === null ? {} : {
@@ -161,55 +173,62 @@ export function WorkflowPlan(
         steps={shown}
       />
       {loading && (
-        <UI.Stack
-          gap="compact"
+        <div
+          className="flex flex-col gap-2"
           aria-busy="true"
           role="status"
           aria-label={t("tasks.conversation.workflowPlan.loading")}
           data-ui-region="workflow-plan-loading"
         >
-          <UI.Skeleton shape="text" />
-          <UI.Skeleton shape="text" />
-          <UI.Skeleton shape="text" />
-        </UI.Stack>
+          <Skeleton className="h-4 w-full motion-reduce:animate-none" />
+          <Skeleton className="h-4 w-full motion-reduce:animate-none" />
+          <Skeleton className="h-4 w-full motion-reduce:animate-none" />
+        </div>
       )}
       {failed && (
-        <UI.InlineNotice tone="error">
-          <UI.Stack gap="compact">
-            <UI.Text>{t("tasks.conversation.workflowPlan.failed")}</UI.Text>
-            <UI.Inline gap="compact">
-              <UI.Button
-                variant="secondary"
+        <Alert variant="destructive">
+          <AlertDescription className="flex flex-col gap-2">
+            <p className="text-sm">
+              {t("tasks.conversation.workflowPlan.failed")}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
                 onClick={() => void text.refetch()}
               >
                 {t("tasks.conversation.workflowPlan.retry")}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
-        </UI.InlineNotice>
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
       )}
       {!allShown && phases.length > SHOWN_PHASES && (
-        <UI.Inline gap="compact">
-          <UI.Button variant="quiet" onClick={() => setAllShown(true)}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" onClick={() => setAllShown(true)}>
             {t("tasks.conversation.workflowPlan.showAll", {
               count: String(phases.length),
             })}
-          </UI.Button>
-        </UI.Inline>
+          </Button>
+        </div>
       )}
       {waiting && (
-        <UI.Stack gap="compact" data-ui-region="workflow-plan-decision">
-          <UI.Text>
+        <div
+          className="flex flex-col gap-2"
+          data-ui-region="workflow-plan-decision"
+        >
+          <p className="text-sm">
             {t("tasks.conversation.workflowPlan.needsDecision")}
-          </UI.Text>
-          {mine && <UI.Inline gap="compact">{buttons}</UI.Inline>}
-        </UI.Stack>
+          </p>
+          {mine && (
+            <div className="flex flex-wrap items-center gap-2">{buttons}</div>
+          )}
+        </div>
       )}
       {!waiting && decision !== null && (
-        <UI.Text data-ui-region="workflow-plan-outcome">
+        <p className="text-sm" data-ui-region="workflow-plan-outcome">
           {t(`tasks.stepApproval.announce.${decision}`)}
-        </UI.Text>
+        </p>
       )}
-    </UI.Stack>
+    </div>
   );
 }

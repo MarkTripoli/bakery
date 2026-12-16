@@ -4,36 +4,18 @@ import { Text } from "./atoms/Text.tsx";
 import { VisuallyHidden } from "./atoms/VisuallyHidden.tsx";
 import {
   DIFF_SIGNS,
+  diffFileOptionLabel,
+  type DiffPosition,
+  type DiffReviewFile,
+  type DiffReviewLabels,
   type DiffReviewLine,
-  isolatePath,
   markInvisible,
+  splitIndent,
 } from "./code-diff.ts";
 import { markedNodes } from "./invisible-marks.ts";
 import { VersionPicker } from "./molecules/VersionPicker.tsx";
 
-export type DiffReviewFile = {
-  readonly path: string;
-  readonly counts?: { readonly added: number; readonly removed: number };
-  readonly countsNote?: string;
-  readonly status?: string;
-  readonly notice?: string;
-  readonly announcement: string;
-  readonly lines: readonly DiffReviewLine[];
-};
-
-export type DiffReviewLabels = {
-  readonly files: string;
-  readonly oldLine: string;
-  readonly newLine: string;
-  readonly change: string;
-  readonly moreLines: string;
-  readonly moreFiles: string;
-  readonly filesShown: (shown: string, total: string) => string;
-  readonly added: string;
-  readonly removed: string;
-};
-
-export type DiffPosition = Readonly<{ file: number; scroll: number }>;
+export type { DiffPosition, DiffReviewFile, DiffReviewLabels };
 
 type CountFormat = (value: number) => string;
 
@@ -63,23 +45,6 @@ function Counts(
         </span>
       </span>
     );
-}
-
-function optionLabel(file: DiffReviewFile, format: CountFormat): string {
-  const slash = file.path.lastIndexOf("/");
-  const name = file.path.slice(slash + 1);
-  const folder = slash > 0 ? file.path.slice(0, slash) : "";
-  return [
-    name === "" ? isolatePath(file.path) : isolatePath(name),
-    name === "" ? "" : folder === "" ? "" : isolatePath(folder),
-    file.counts === undefined
-      ? ""
-      : `\u2066${DIFF_SIGNS.added}${
-        format(file.counts.added)
-      } ${DIFF_SIGNS.removed}${format(file.counts.removed)}\u2069`,
-    file.countsNote,
-    file.status,
-  ].filter(Boolean).join(" · ");
 }
 
 type LinesProps = {
@@ -129,12 +94,12 @@ const Lines = memo(function Lines(
 });
 
 function indented(text: string) {
-  const indent = /^[ \t]*/.exec(text)?.[0] ?? "";
+  const [indent, rest] = splitIndent(text);
   return (
     <>
       {indent !== "" && <span className="ui-diff-review__indent">{indent}
       </span>}
-      {markedNodes(text.slice(indent.length))}
+      {markedNodes(rest)}
     </>
   );
 }
@@ -232,7 +197,7 @@ export function DiffReview(
           value={String(index)}
           versions={listed.map((entry, position) => ({
             id: String(position),
-            label: optionLabel(entry, formatCount),
+            label: diffFileOptionLabel(entry, formatCount),
           }))}
         />
         {moreFiles("select")}

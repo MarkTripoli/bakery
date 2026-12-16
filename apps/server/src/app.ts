@@ -737,7 +737,6 @@ export function createApp(options: {
             // The same parsing as the REST route, so a malformed id is the
             // same MALFORMED_REQUEST here as there (toProblem maps it).
             const { id } = contractSchemas.IdPath.parse(params);
-            contractSchemas.ContentRangeQuery.parse({});
             const reference = await artifactActions.authority.run(
               artifactActions.registry.get("artifactVersions.content"),
               {

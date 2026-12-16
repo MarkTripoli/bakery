@@ -77,7 +77,7 @@
     "dprint-plugin-malva": "0.16.1",
     "dprint-plugin-markup": "0.28.0",
     "esbuild": "0.28.2",
-    "hono": "4.13.23",
+    "hono": "4.13.27",
     "inngest": "4.27.0",
     "loro-crdt": "1.19.1",
     "railway": "3.19.1",

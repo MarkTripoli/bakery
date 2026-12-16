@@ -90,9 +90,31 @@ const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 /** actions/checkout's cache of pull_request merge commits; never pruned. */
 const PULL_MERGE_NAMESPACE = "refs/remotes/pull/";
 
-/** Fixed text only: a path, a git message or a hash never appears in an error. */
+export class HealRefusal extends Error {
+  readonly shallowFileRewritten: boolean;
+  constructor(
+    code: "GIT_COMMAND_FAILED" | "SHALLOW_FILE_MALFORMED",
+    shallowFileRewritten = false,
+  ) {
+    super(code);
+    this.shallowFileRewritten = shallowFileRewritten;
+  }
+}
+
 function refusal(code: "GIT_COMMAND_FAILED" | "SHALLOW_FILE_MALFORMED") {
-  return new Error(code);
+  return new HealRefusal(code);
+}
+
+export function healFailureMessage(
+  runner: string,
+  version: string,
+  error: unknown,
+): string {
+  const cause = error instanceof Error ? error.message : "unknown";
+  const outcome = error instanceof HealRefusal && error.shallowFileRewritten
+    ? "the stale shallow entries were already dropped and their leftover PR-merge refs removed, but git could not confirm the result; a rerun checks it again"
+    : "the shallow file was not changed (leftover PR-merge refs removed before the failure stay removed, and a rerun finishes the repair)";
+  return `history: runner=${runner} ${version}: could not inspect or repair git history (${cause}); ${outcome}`;
 }
 
 export async function healStaleShallow(
@@ -202,10 +224,13 @@ export async function healStaleShallow(
       await rename(staged, file);
     }
   }
-  const after = await mustSucceed("rev-parse", "--is-shallow-repository");
+  const after = await ask("rev-parse", "--is-shallow-repository");
+  if (after.code !== 0) {
+    throw new HealRefusal("GIT_COMMAND_FAILED", dropped.length > 0);
+  }
   return {
     shallowBefore: true,
-    shallowAfter: after === "true",
+    shallowAfter: after.stdout.trim() === "true",
     dropped,
     kept,
   };
@@ -219,11 +244,7 @@ async function main(): Promise<number> {
   try {
     result = await healStaleShallow(repo);
   } catch (error) {
-    console.error(
-      `history: runner=${runner} ${version}: could not inspect or repair git history (${
-        error instanceof Error ? error.message : "unknown"
-      }); the shallow file was not changed (leftover PR-merge refs removed before the failure stay removed, and a rerun finishes the repair)`,
-    );
+    console.error(healFailureMessage(runner, version, error));
     return 1;
   }
   const short = (sha: string) => sha.slice(0, 12);

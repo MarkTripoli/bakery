@@ -102,6 +102,14 @@ test("a future version is read by the version-00 layout and never by guessing", 
   assertEquals(parseTraceparent(`01-${traceId}-${spanId}-01future`), undefined);
 });
 
+test("a later-version header is read up to 512 characters and refused at 513 (#303)", () => {
+  const prefix = `01-${traceId}-${spanId}-01-`;
+  const ofLength = (length: number) =>
+    prefix + "f".repeat(length - prefix.length);
+  assertEquals(parseTraceparent(ofLength(512))?.traceId, traceId);
+  assertEquals(parseTraceparent(ofLength(513)), undefined);
+});
+
 test("formatting round-trips and always writes version 00", () => {
   for (const sampled of [true, false]) {
     const context = { traceId, spanId, sampled };

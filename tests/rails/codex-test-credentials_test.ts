@@ -45,7 +45,7 @@ nodeTest(
 
 // --- nothing else in the tests may reach the operator's login
 
-const SCANNED = /\.(ts|tsx|mjs|js)$/;
+const SCANNED = /\.[cm]?[jt]sx?$/;
 
 /**
  * Drops comments, so a decoy in one cannot satisfy or hide a match. It is a
@@ -239,8 +239,24 @@ async function* testFiles(dir: string): AsyncGenerator<string> {
  * Adjacent string literals joined and `${"x"}` inlined, so ".cod" + "ex" is seen
  * as ".codex" and CODEX_${"HOME"} as CODEX_HOME.
  */
+const JOINED_LITERAL_ARRAY =
+  /\[\s*((?:(["'`])[^"'`$\\]*\2\s*,\s*)*(["'`])[^"'`$\\]*\3)\s*,?\s*\]\s*\.\s*join\(\s*(?:(["'`])([^"'`$\\]*)\4)?\s*\)/g;
+
+function joinLiteralArray(
+  _match: string,
+  items: string,
+  _a: string,
+  _b: string,
+  _quote: string | undefined,
+  separator: string | undefined,
+): string {
+  const parts = [...items.matchAll(/(["'`])([^"'`$\\]*)\1/g)].map((m) => m[2]);
+  return `"${parts.join(separator ?? ",")}"`;
+}
+
 export function withLiteralsJoined(source: string): string {
   return source
+    .replace(JOINED_LITERAL_ARRAY, joinLiteralArray)
     .replace(/\$\{\s*(["'])([^"'`$\\]*)\1\s*\}/g, "$2")
     .replace(/(["'`])\s*\+\s*\1/g, "");
 }
@@ -256,7 +272,7 @@ const NAMES_CODEX_HARNESS =
   /\b(?:createCodexHarnessExecutor|BAKERY_CODEX_HARNESS|BAKERY_CODING_HARNESS)\b/;
 
 /** Running the worker's own main(), which reads HOME for itself. */
-const RUNS_WORKER_MAIN = /\bworker\/src\/main\.ts\b/;
+const RUNS_WORKER_MAIN = /\bworker\/src\/main\.ts\b|\brun-worker\.sh\b/;
 
 const LAUNCHERS = [
   "Deno\\.Command",
@@ -278,14 +294,21 @@ const CODEX_PROGRAM =
 
 const CODEX_SHELL_LINE = /\bcodex\s+(?:exec|login|resume|mcp|app)\b/;
 
+const CODEX_PROGRAM_BINDING = new RegExp(
+  `\\b(?:const|let|var)\\s+([\\w$]+)\\s*(?::[^=]+)?=\\s*${CODEX_PROGRAM.source}`,
+  "g",
+);
+
 function runsCodexCli(text: string): boolean {
   const aliases = [...text.matchAll(PROMISIFIED_ALIAS)].map((match) =>
     match[1]!
   );
+  const programNames = [...text.matchAll(CODEX_PROGRAM_BINDING)].map((
+    match,
+  ) => `\\b${match[1]!.replace("$", "\\$")}(?![\\w$])`);
+  const program = [CODEX_PROGRAM.source, ...programNames].join("|");
   const launch = new RegExp(
-    `\\b(?:${
-      [...LAUNCHERS, ...aliases].join("|")
-    })\\(\\s*${CODEX_PROGRAM.source}`,
+    `\\b(?:${[...LAUNCHERS, ...aliases].join("|")})\\(\\s*(?:${program})`,
   );
   return launch.test(text) || CODEX_SHELL_LINE.test(text);
 }
@@ -467,8 +490,11 @@ export function operatorLoginReasons(
   return [...found];
 }
 
+const DYNAMIC_IMPORT_OF_COMPUTED_PATH =
+  /\bimport\s*\(\s*(?!(["'`])[^"'`$]*\1\s*[,)])/;
+
 /**
- * Whether a file imports (relatively, up to three levels deep, test modules
+ * Whether a file imports (relatively, at any depth, test modules
  * only) a module that reads HOME or the whole process environment. This is the helper-file split:
  * one file reads the environment, the test imports it into the harness. A
  * module that cannot be scanned counts as reading it.
@@ -478,9 +504,8 @@ export function importsReadingEnvironment(
   source: string,
   readFile: (repoRelativePath: string) => string | undefined,
   seen: Set<string> = new Set(),
-  depth = 0,
 ): boolean {
-  if (depth > 3) return false;
+  if (DYNAMIC_IMPORT_OF_COMPUTED_PATH.test(source)) return true;
   const specifiers =
     /\b(?:import|export)\b[^;]*?\bfrom\s*["'`](\.{1,2}\/[^"'`]+)["'`]|\bimport\(\s*["'`](\.{1,2}\/[^"'`]+)["'`]\s*\)/g;
   for (const match of source.matchAll(specifiers)) {
@@ -501,7 +526,7 @@ export function importsReadingEnvironment(
     }
     if (readsEnvironment(withLiteralsJoined(imported))) return true;
     if (
-      importsReadingEnvironment(target, imported, readFile, seen, depth + 1)
+      importsReadingEnvironment(target, imported, readFile, seen)
     ) {
       return true;
     }
@@ -594,6 +619,8 @@ const MAY_READ_ENVIRONMENT: Record<string, string> = {
 
 // Files that run the Codex CLI themselves, or that the pattern takes for it.
 const MAY_RUN_CLI: Record<string, string> = {
+  "tests/unit/machine-agents_test.ts":
+    "checks the login line the UI tells a person to type; it holds the text and never runs it",
   "tests/unit/lane-isolated-environment_test.ts":
     "spawns node and git, never a codex binary, in a sentinel environment; the pattern matches because the file also names the sentinel's .codex",
 };
@@ -744,6 +771,30 @@ nodeTest(
         "a variable name built by concatenation",
         'Deno.env.get("CODEX_" + "HOME")',
       ],
+      [
+        "the CLI name held in a variable",
+        'const cmd = "codex";\nnew Deno.Command(cmd, { args: ["exec"] })',
+      ],
+      [
+        "the CLI path helper held in a variable",
+        "const exe = codexExecutablePath();\nspawn(exe, [])",
+      ],
+      [
+        "the CLI through a node:child_process namespace",
+        'import * as childProcess from "node:child_process";\nchildProcess.spawn("codex", ["exec"])',
+      ],
+      [
+        "a harness variable name built with join",
+        'Deno.env.set(["BAKERY", "CODEX", "HARNESS"].join("_"), "1")',
+      ],
+      [
+        "CODEX_HOME built with join",
+        'Deno.env.get(["CODEX", "HOME"].join("_"))',
+      ],
+      [
+        "the worker's launcher script with the harness enabled",
+        'new Deno.Command("apps/worker/scripts/run-worker.sh", { env: { BAKERY_CODEX_HARNESS: "1" } })',
+      ],
     ];
     for (const [name, code] of shapes) {
       assert(
@@ -789,6 +840,10 @@ nodeTest(
       "tests/helpers/deep.ts":
         'import { home } from "./env.ts";\nexport { home };',
       "tests/helpers/clean.ts": "export const dir = '/tmp/x';",
+      "tests/helpers/l2.ts": 'export * from "./deep.ts";',
+      "tests/helpers/l3.ts": 'export * from "./l2.ts";',
+      "tests/helpers/l4.ts": 'export * from "./l3.ts";',
+      "tests/helpers/l5.ts": 'export * from "./l4.ts";',
       "tests/helpers/broken.ts": 'export const s = "never closed',
       "tests/helpers/whole.ts": "export const e = { ...process.env };",
       "tests/helpers/node-home.ts": "export const h = process.env.HOME;",
@@ -818,12 +873,21 @@ nodeTest(
       );
     assert(test('import { home } from "../helpers/env.ts";'), "direct import");
     assert(test('import { home } from "../helpers/deep.ts";'), "two levels");
+    assert(test('import { home } from "../helpers/l5.ts";'), "six levels");
     assert(test('export * from "../helpers/env.ts";'), "re-export");
     assert(
       test('const m = await import("../helpers/env.ts");'),
       "dynamic import",
     );
     assert(test('import x from "../helpers/broken.ts";'), "unscannable counts");
+    assert(
+      test("const m = await import(`../helpers/${name}.ts`);"),
+      "a dynamic import of a computed path counts",
+    );
+    assert(
+      test("const m = await import(helperPath);"),
+      "a dynamic import of a variable counts",
+    );
     assert(test('import { e } from "../helpers/whole.ts";'), "whole env");
     assert(test('import { h } from "../helpers/node-home.ts";'), "env.HOME");
     assert(test('import { h } from "../helpers/indexed-home.ts";'), "[HOME]");

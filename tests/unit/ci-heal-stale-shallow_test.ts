@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   type GitRunner,
+  healFailureMessage,
   healStaleShallow,
   runGit,
 } from "../../scripts/ci/heal-stale-shallow.ts";
@@ -632,4 +633,91 @@ test("the error text never carries a path or a git message", async () => {
     }
     throw new Error("expected a refusal");
   });
+});
+
+const UNCHANGED = "the shallow file was not changed";
+const REWRITTEN = "the stale shallow entries were already dropped";
+
+async function failureMessageWhenStepFails(
+  failingStep: (args: readonly string[], call: number) => boolean,
+): Promise<string> {
+  let message = "";
+  await withDir(async (dir) => {
+    const repo = await makeRepo(dir);
+    const old = await danglingCommit(repo, "from the archived repo");
+    await git(repo, "update-ref", "refs/remotes/pull/546/merge", old);
+    await writeFile(shallowFile(repo), `${old}\n`);
+    let call = 0;
+    const failing: GitRunner = async (cwd, args) => {
+      call += 1;
+      return failingStep(args, call)
+        ? { code: 128, stdout: "", stderr: "injected" }
+        : await runGit(cwd, args);
+    };
+    try {
+      await healStaleShallow(repo, { git: failing });
+      throw new Error("expected the heal to fail");
+    } catch (error) {
+      message = healFailureMessage("r", "git", error);
+    }
+    const shallowAfter = await readShallow(repo);
+    assertEquals(
+      message.includes(REWRITTEN),
+      shallowAfter === null,
+      message,
+    );
+  });
+  return message;
+}
+
+for (
+  const [step, matches] of [
+    [
+      "the first shallow check",
+      (_: readonly string[], call: number) => call === 1,
+    ],
+    [
+      "the git dir lookup",
+      (a: readonly string[]) => a[1] === "--absolute-git-dir",
+    ],
+    ["the object check", (a: readonly string[]) => a[0] === "cat-file"],
+    [
+      "the ref containment query",
+      (a: readonly string[]) => a[0] === "for-each-ref",
+    ],
+    [
+      "the HEAD ancestry check",
+      (a: readonly string[]) => a[0] === "merge-base",
+    ],
+    [
+      "the PR-merge ref removal",
+      (a: readonly string[]) => a[0] === "update-ref",
+    ],
+  ] as const
+) {
+  test(`a failure at ${step} says the shallow file was not changed`, async () => {
+    const message = await failureMessageWhenStepFails(matches);
+    assert(message.includes(UNCHANGED), message);
+    assert(!message.includes(REWRITTEN), message);
+    assert(message.includes("GIT_COMMAND_FAILED"), message);
+  });
+}
+
+test("a failure at the final shallow check after the rewrite says the entries were already dropped", async () => {
+  let shallowChecks = 0;
+  const message = await failureMessageWhenStepFails((args) => {
+    if (args[0] === "rev-parse" && args[1] === "--is-shallow-repository") {
+      shallowChecks += 1;
+      return shallowChecks === 2;
+    }
+    return false;
+  });
+  assert(message.includes(REWRITTEN), message);
+  assert(!message.includes(UNCHANGED), message);
+});
+
+test("a failure that is not a refusal still reports the shallow file unchanged", () => {
+  const message = healFailureMessage("r", "git", "boom");
+  assert(message.includes("(unknown)"), message);
+  assert(message.includes(UNCHANGED), message);
 });

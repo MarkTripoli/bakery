@@ -171,6 +171,8 @@ const tailwindSourceDirectories = [
   "apps/web/src/pages/task-targets/",
   "apps/web/src/pages/task-run-dock/",
   "apps/web/src/pages/task-run-steps/",
+  "apps/web/src/pages/task-run-retry/",
+  "apps/web/src/pages/task-run-wait/",
   "apps/web/src/pages/task-delivery/",
 ];
 
@@ -232,6 +234,7 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/task-waiting/Chooser.tsx",
   "apps/web/src/pages/task-waiting/RouteWaiting.tsx",
   "apps/web/src/pages/task-waiting/WaitingFor.tsx",
+  "apps/web/src/pages/TaskRunArchive.tsx",
 ]);
 
 const tailwindRootSelectors = new Set([

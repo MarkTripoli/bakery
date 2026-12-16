@@ -9,39 +9,69 @@ import {
   createDraftWorkerLimiter,
   DRAFT_WORKER_REFUSAL_MESSAGES,
   DraftIsolationError,
+  type DraftWorkerRefusal,
+  type DraftWorkerSlot,
   workerRefusalParams,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 
+const granted = (
+  outcome: DraftWorkerRefusal | DraftWorkerSlot,
+): DraftWorkerSlot => {
+  if (typeof outcome === "string") throw new Error(`refused: ${outcome}`);
+  return outcome;
+};
+
+const outcomeOf = (outcome: DraftWorkerRefusal | DraftWorkerSlot) =>
+  typeof outcome === "string" ? outcome : "granted";
+
 test("an organization may exceed its half share only while one slot stays free", () => {
   const limiter = createDraftWorkerLimiter(4);
   assertEquals(limiter.organizationShare, 2);
-  // Alone on an idle pool, "a" gets its share and one more: 3 of 4.
-  assertEquals(limiter.tryAcquire("a"), undefined);
-  assertEquals(limiter.tryAcquire("a"), undefined);
-  assertEquals(limiter.tryAcquire("a"), undefined);
-  // The last slot is kept for someone else.
+  const slots = [
+    granted(limiter.tryAcquire("a")),
+    granted(limiter.tryAcquire("a")),
+    granted(limiter.tryAcquire("a")),
+  ];
   assertEquals(limiter.tryAcquire("a"), "share");
-  assertEquals(limiter.tryAcquire("b"), undefined);
-  // Now the pool itself is full: every caller hears "pool".
+  slots.push(granted(limiter.tryAcquire("b")));
   assertEquals(limiter.tryAcquire("b"), "pool");
   assertEquals(limiter.tryAcquire("a"), "pool");
   assertEquals(limiter.tryAcquire(), "pool");
   assertEquals(limiter.active, 4);
-  // A refusal takes nothing; releases give the slots back.
-  for (const owner of ["a", "a", "a", "b"]) limiter.release(owner);
+  for (const slot of slots) slot.release();
   assertEquals(limiter.active, 0);
+});
+
+test("a release gives back the organization's own count, so no phantom hold refuses the last slot (#308)", () => {
+  const limiter = createDraftWorkerLimiter(4);
+  const first = granted(limiter.tryAcquire("a"));
+  const second = granted(limiter.tryAcquire("a"));
+  granted(limiter.tryAcquire("a"));
+  first.release();
+  second.release();
+  granted(limiter.tryAcquire("b"));
+  granted(limiter.tryAcquire("b"));
+  assertEquals(limiter.active, 3);
+  assertEquals(outcomeOf(limiter.tryAcquire("a")), "granted");
+});
+
+test("a slot releases only what it took, once, for the organization that took it (#309)", () => {
+  const limiter = createDraftWorkerLimiter(4);
+  const slot = granted(limiter.tryAcquire("a"));
+  granted(limiter.tryAcquire("b"));
+  slot.release();
+  slot.release();
+  assertEquals(limiter.active, 1);
 });
 
 test("within its share an organization is never refused while the pool has room", () => {
   const limiter = createDraftWorkerLimiter(4);
-  // "b" holds 2 (its share), then "a" takes its share: the pool is full.
-  assertEquals(limiter.tryAcquire("b"), undefined);
-  assertEquals(limiter.tryAcquire("b"), undefined);
-  assertEquals(limiter.tryAcquire("a"), undefined);
-  // "b" is beyond its share and only one slot is left: kept for others.
+  granted(limiter.tryAcquire("b"));
+  granted(limiter.tryAcquire("b"));
+  granted(limiter.tryAcquire("a"));
   assertEquals(limiter.tryAcquire("b"), "share");
-  assertEquals(limiter.tryAcquire("a"), undefined);
+  granted(limiter.tryAcquire("a"));
   assertEquals(limiter.active, 4);
 });
 
@@ -53,25 +83,20 @@ test("the share is half the pool rounded up, and never zero", () => {
       `${max}`,
     );
   }
-  // With a pool of one, the only worker is anyone's: no starvation guarantee
-  // is possible, but the pool still bounds memory.
   const one = createDraftWorkerLimiter(1);
-  assertEquals(one.tryAcquire("a"), undefined);
+  granted(one.tryAcquire("a"));
   assertEquals(one.tryAcquire("b"), "pool");
-  // A pool of 2 keeps its second slot from an organization holding the first.
   const two = createDraftWorkerLimiter(2);
-  assertEquals(two.tryAcquire("a"), undefined);
+  granted(two.tryAcquire("a"));
   assertEquals(two.tryAcquire("a"), "share");
-  assertEquals(two.tryAcquire("b"), undefined);
+  granted(two.tryAcquire("b"));
 });
 
 test("unscoped calls count toward the pool only", () => {
   const limiter = createDraftWorkerLimiter(2);
-  assertEquals(limiter.tryAcquire(), undefined);
-  assertEquals(limiter.tryAcquire(), undefined);
+  const slots = [granted(limiter.tryAcquire()), granted(limiter.tryAcquire())];
   assertEquals(limiter.tryAcquire(), "pool");
-  limiter.release();
-  limiter.release();
+  for (const slot of slots) slot.release();
   assertEquals(limiter.active, 0);
 });
 
@@ -170,6 +195,17 @@ test("the app's isolation gets a pool of the configured size, else the shared de
   const sized = draftIsolationOptionsFor({ draftWorkerPoolSize: 6 });
   assertEquals(sized.launcher, "systemd");
   assertEquals(sized.workerLimiter?.organizationShare, 3);
+  const fromEnvironment = draftIsolationOptionsFor(
+    readRuntimeConfig(
+      {
+        BAKERY_APP_DATABASE_URL: "postgres://app@127.0.0.1:5432/bakery",
+        BETTER_AUTH_SECRET: "s".repeat(32),
+        BAKERY_DRAFT_WORKER_POOL_SIZE: "8",
+      },
+      "server",
+    ),
+  );
+  assertEquals(fromEnvironment.workerLimiter?.organizationShare, 4);
   // Unset: no own limiter, so the isolation uses the shared default pool.
   assertEquals(draftIsolationOptionsFor({}), { launcher: "systemd" });
 });

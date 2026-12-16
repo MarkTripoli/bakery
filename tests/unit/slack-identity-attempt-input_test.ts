@@ -4,6 +4,7 @@ import type { PgTransactionClient } from "../../packages/persistence/src/postgre
 import {
   claimSlackIdentityAttempt,
   createSlackIdentityAttempt,
+  SLACK_IDENTITY_ATTEMPT_TTL_MINUTES,
 } from "../../apps/server/src/modules/integrations/slack-identity-attempts.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 
@@ -181,4 +182,60 @@ test("claim compares the hash of the presented session id", async () => {
     true,
     "the claim did not compare the hash",
   );
+});
+
+test("create and claim refuse lone surrogates in a session id (#302)", async () => {
+  for (const sessionId of ["\ud800", "\udc00", `${SESSION_ID}\ud800`]) {
+    const created = recordingTransaction();
+    assertEquals(
+      await createSlackIdentityAttempt(
+        created.transaction,
+        await createInput(sessionId) as never,
+      ),
+      { ok: false, reason: "malformed" },
+    );
+    assertEquals(created.queries.length, 0);
+    const claimed = recordingTransaction();
+    assertEquals(
+      await claimSlackIdentityAttempt(claimed.transaction, {
+        state: "state-token",
+        sessionId,
+        principalId: PRINCIPAL_ID,
+      } as never),
+      { ok: false, reason: "refused" },
+    );
+    assertEquals(claimed.queries.length, 0);
+  }
+});
+
+test("create takes a transaction-scoped lock keyed by organization, member, app and workspace (#302)", async () => {
+  const { transaction, params, queries } = recordingTransaction({
+    membership: true,
+  });
+  const input = await createInput(SESSION_ID);
+  const created = await createSlackIdentityAttempt(transaction, input as never);
+  assertEquals(created.ok, true);
+  const lockAt = queries.findIndex((sql) => sql.includes("advisory"));
+  assertEquals(
+    queries[lockAt],
+    "select pg_advisory_xact_lock(hashtextextended($1, 0))",
+  );
+  assertEquals(params[lockAt], [
+    `slack-identity-attempt:${ORGANIZATION_ID}:${PRINCIPAL_ID}:${input.binding.appId}:${input.binding.teamId}`,
+  ]);
+});
+
+test("an attempt lives for 15 minutes (#302)", async () => {
+  assertEquals(SLACK_IDENTITY_ATTEMPT_TTL_MINUTES, 15);
+  const { transaction, params, queries } = recordingTransaction({
+    membership: true,
+  });
+  await createSlackIdentityAttempt(
+    transaction,
+    await createInput(SESSION_ID) as never,
+  );
+  const insertAt = queries.findIndex((sql) =>
+    sql.startsWith("insert into bakery.slack_identity_attempts")
+  );
+  assertEquals(params[insertAt]!.at(-1), 15);
 });

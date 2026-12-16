@@ -1,6 +1,7 @@
 import type { SecretsKeyConfig } from "@bakery/config";
 import { StandardError } from "@bakery/contracts/http";
 import { canonicalJson } from "../../platform/canonical-json.ts";
+import { sameSecret } from "../../platform/same-secret.ts";
 import { loadSecretKey } from "../secrets/crypto.ts";
 import { type AppCredentials, openAppSecret } from "./callbacks.ts";
 import type {
@@ -256,7 +257,7 @@ export function createInstallationTokenBroker(
       const space = namespaces.get(connectionId);
       if (space === undefined) return;
       for (const [key, entry] of space.entries) {
-        if (entry.token.token === token) space.entries.delete(key);
+        if (sameSecret(token, entry.token.token)) space.entries.delete(key);
       }
     },
     get size() {

@@ -279,6 +279,39 @@ test("CandidateEvidence needs at least one check run and a bounded finding count
   assert(!accepts("CandidateEvidence", { ...CANDIDATE, policyDigest: "" }));
 });
 
+test("CandidateEvidence caps blocking findings at 25 and failed checks at 32", () => {
+  const checkIds = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, index) =>
+        `00000000-0000-4000-8000-${index.toString(16).padStart(12, "0")}`,
+    );
+  assert(accepts("CandidateEvidence", { ...CANDIDATE, blockingFindings: 25 }));
+  assert(!accepts("CandidateEvidence", { ...CANDIDATE, blockingFindings: 26 }));
+  assert(
+    accepts("CandidateEvidence", {
+      ...CANDIDATE,
+      failedCheckIds: checkIds(32),
+    }),
+  );
+  assert(
+    !accepts("CandidateEvidence", {
+      ...CANDIDATE,
+      failedCheckIds: checkIds(33),
+    }),
+  );
+});
+
+test("MergeOutput refuses an empty commit sha", () => {
+  const merged = {
+    commitSha: SHA,
+    providerEffectId: "pe-1",
+    status: "confirmed",
+  };
+  assert(accepts("MergeOutput", { ...merged, commitSha: "a" }));
+  assert(!accepts("MergeOutput", { ...merged, commitSha: "" }));
+});
+
 test("action outputs are fixed shapes: a status outside the declared set is refused", () => {
   const prepared = {
     releaseId: "r1",
