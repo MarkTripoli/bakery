@@ -1946,6 +1946,59 @@ test("the draft persists across reload and is never sent until Send", async ({ p
     .toHaveValue("");
 });
 
+test("with no machine connected the task says so above the message box and Start agent waits", async ({ page }) => {
+  const state = world();
+  await mockWorld(page, state);
+  await page.route(
+    "**/v1/workers?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: page_([presetRead({
+        id: "fixed-coding",
+        revision: 1,
+        digest: "a".repeat(64),
+        nameKey: "workflowPresets.fixedCoding.name",
+        steps: [{ id: "implement", uses: "harness.implement" }],
+        acceptsTarget: false,
+        defaultBudgetLimitUsd: "5.00",
+        availability: {
+          minimumBudgetLimitUsd: null,
+          status: "ready",
+          reasons: [],
+        },
+      })]),
+    }));
+  await firstRender(
+    () => page.goto(`/tasks/${taskId}`),
+    (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
+  );
+  await page.getByRole("radio", { name: "New run" }).click();
+  const banner = page.locator("[data-ui-region='no-machine']");
+  await expect(banner).toContainText(
+    "No machine is connected, so the agent cannot start.",
+  );
+  await expect(banner.getByRole("link", { name: "Add a machine" }))
+    .toHaveAttribute("href", "/machines/new");
+  await expect(page.getByRole("button", { name: "Start agent", exact: true }))
+    .toBeDisabled();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  const link = (await banner.getByRole("link").boundingBox())!;
+  expect(link.height, "the link sits in the line").toBeLessThan(24);
+  const start = (await page.getByRole("button", { name: "Start agent" })
+    .boundingBox())!;
+  const run = (await page.getByRole("radio", { name: "New run" })
+    .boundingBox())!;
+  expect(
+    Math.abs(start.y + start.height / 2 - (run.y + run.height / 2)),
+    "Start agent shares the switcher row",
+  ).toBeLessThan(4);
+  await page.mouse.move(5, 5);
+  await still(page, "task-start-agent-no-machine");
+  expect(state.sent).toHaveLength(0);
+});
+
 test("Agent sends an agent request", async ({ page }) => {
   const state = await open(page);
   await page.getByLabel("Agent", { exact: true }).check({ force: true });

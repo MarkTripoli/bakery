@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useBakeryApi } from "../../api/context.tsx";
 import { workersListQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
-import { RouterLink } from "../../app/router-link.tsx";
+import { InlineRouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { machineBadge } from "../machine-state.ts";
 import { Notice } from "../task-conversation/Notice.tsx";
@@ -25,9 +25,9 @@ export function NoMachineBanner() {
     <Notice tone="warning" data-ui-region="no-machine">
       {withLink(
         t("tasks.startRun.noMachine", { machines: LINK_SLOT }),
-        <RouterLink to="/machines/new" search={{ finish: undefined }}>
+        <InlineRouterLink to="/machines/new" search={{ finish: undefined }}>
           {t("tasks.startRun.addMachine")}
-        </RouterLink>,
+        </InlineRouterLink>,
       )}
     </Notice>
   );
