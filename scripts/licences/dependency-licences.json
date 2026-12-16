@@ -1,22 +1,22 @@
 {
   "format": "bakery-dependency-licences/1",
   "lockfileSha256": {
-    "pnpm-lock.yaml": "38bd9233b951123ecaa3536f995dba24e1ad728bebf74aafebfc5e7947d5a84b"
+    "pnpm-lock.yaml": "1b310bdc35f74a7363e7e9bc31584ff05c6155dcfc554370359cf726ddf548a3"
   },
   "summary": {
-    "total": 933,
+    "total": 934,
     "byEcosystem": {
-      "pnpm": 933
+      "pnpm": 934
     },
     "byStatus": {
-      "allowed": 907,
+      "allowed": 908,
       "exception": 0,
       "pendingOwnerDecision": 26,
       "unresolved": 0
     },
     "byEcosystemStatus": {
       "pnpm": {
-        "allowed": 907,
+        "allowed": 908,
         "exception": 0,
         "pendingOwnerDecision": 26,
         "unresolved": 0
@@ -443,7 +443,7 @@
     {
       "ecosystem": "pnpm",
       "name": "@bufbuild/protobuf",
-      "version": "2.15.0",
+      "version": "2.16.0",
       "licence": "(Apache-2.0 AND BSD-3-Clause)",
       "resolution": "package.json",
       "status": "allowed"
@@ -1530,6 +1530,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "@opentelemetry/core",
+      "version": "2.12.1",
+      "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "@opentelemetry/exporter-logs-otlp-grpc",
       "version": "0.222.0",
       "licence": "Apache-2.0",
@@ -2067,7 +2075,7 @@
     {
       "ecosystem": "pnpm",
       "name": "@opentelemetry/resources",
-      "version": "2.11.0",
+      "version": "2.12.1",
       "licence": "Apache-2.0",
       "resolution": "package.json",
       "status": "allowed"
@@ -5595,7 +5603,7 @@
     {
       "ecosystem": "pnpm",
       "name": "hono",
-      "version": "4.13.23",
+      "version": "4.13.27",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -6131,7 +6139,7 @@
     {
       "ecosystem": "pnpm",
       "name": "minimatch",
-      "version": "11.0.9",
+      "version": "11.0.13",
       "licence": "BlueOak-1.0.0",
       "resolution": "package.json",
       "status": "allowed"
@@ -6835,7 +6843,7 @@
     {
       "ecosystem": "pnpm",
       "name": "seroval",
-      "version": "1.8.2",
+      "version": "1.8.9",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -6859,7 +6867,7 @@
     {
       "ecosystem": "pnpm",
       "name": "set-cookie-parser",
-      "version": "3.1.2",
+      "version": "3.2.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -7059,7 +7067,7 @@
     {
       "ecosystem": "pnpm",
       "name": "tldts",
-      "version": "7.4.18",
+      "version": "7.4.24",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -7067,7 +7075,7 @@
     {
       "ecosystem": "pnpm",
       "name": "tldts-core",
-      "version": "7.4.18",
+      "version": "7.6.8",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
