@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { DataText, Notice, Panel } from "@/components/page-layout";
+import { HelpTip } from "@/components/help-tip";
+import { LoadingRows } from "@/components/states";
 import type { SavedDataItem, SavedDataPage } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -12,17 +15,10 @@ import { useCursorPages } from "../../app/cursor-pages/useCursorPages.ts";
 import { formatBytes } from "../../app/plugins.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { LoadingRows } from "../../shell/loading-rows.tsx";
 
-/**
- * "Saved data": what a plugin has kept for itself, as a read-only list. Where it
- * is kept, how big it is and when it was last saved; never what is inside, and
- * nothing here can be changed. The read carries no value, so there is none to hide.
- */
 export function SavedData(
   { installId, name, phone }: {
     readonly installId: string;
-    /** The plugin's name, for the caption. */
     readonly name: string;
     readonly phone: boolean;
   },
@@ -53,58 +49,60 @@ export function SavedData(
     }).format(new Date(value));
   const size = (item: SavedDataItem) => formatBytes(item.sizeBytes, locale);
 
-  const panel = (body: ReactNode, rows = false) => (
-    <UI.Panel padding={rows ? "flush" : "padded"}>
-      <UI.PanelHead
-        action={
-          <UI.HelpTip label={translate("settings.plugins.saved.heading")}>
-            {translate("settings.plugins.saved.help")}
-          </UI.HelpTip>
-        }
-        divided={rows}
-        title={translate("settings.plugins.saved.heading")}
-      />
+  const panel = (body: ReactNode) => (
+    <Panel
+      title={translate("settings.plugins.saved.heading")}
+      action={
+        <HelpTip label={translate("settings.plugins.saved.heading")}>
+          {translate("settings.plugins.saved.help")}
+        </HelpTip>
+      }
+    >
       {body}
-    </UI.Panel>
+    </Panel>
   );
 
   if (first.isPending) {
     return (
-      <UI.Stack gap="standard" data-testid="plugin-saved">
+      <div className="flex flex-col gap-4" data-testid="plugin-saved">
         {panel(
           <LoadingRows
             label={translate("settings.plugins.saved.loading")}
             rows={3}
           />,
         )}
-      </UI.Stack>
+      </div>
     );
   }
   if (first.isError) {
     return (
-      <UI.Stack gap="standard" data-testid="plugin-saved">
+      <div className="flex flex-col gap-4" data-testid="plugin-saved">
         {panel(
           isForbiddenFailure(first.error)
             ? (
-              <UI.Text variant="muted">
+              <p className="text-sm text-muted-foreground">
                 {translate("settings.plugins.saved.forbidden")}
-              </UI.Text>
+              </p>
             )
             : (
-              <UI.InlineNotice tone="error" role="alert">
-                <UI.Text>{translate("settings.plugins.saved.failed")}</UI.Text>
-                <UI.Inline gap="compact">
-                  <UI.Button
-                    variant="secondary"
+              <Notice
+                tone="error"
+                role="alert"
+                action={
+                  <Button
+                    variant="outline"
+                    className="pointer-coarse:h-11"
                     onClick={() => void first.refetch()}
                   >
                     {translate("settings.plugins.saved.retry")}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.InlineNotice>
+                  </Button>
+                }
+              >
+                <p>{translate("settings.plugins.saved.failed")}</p>
+              </Notice>
             ),
         )}
-      </UI.Stack>
+      </div>
     );
   }
 
@@ -112,78 +110,81 @@ export function SavedData(
   const total = items.reduce((sum, item) => sum + item.sizeBytes, 0);
   if (items.length === 0) {
     return (
-      <UI.Stack gap="standard" data-testid="plugin-saved">
+      <div className="flex flex-col gap-4" data-testid="plugin-saved">
         {panel(
-          <UI.Text variant="muted">
+          <p className="text-sm text-muted-foreground">
             {translate("settings.plugins.saved.none")}
-          </UI.Text>,
+          </p>,
         )}
-      </UI.Stack>
+      </div>
     );
   }
   const list = phone
     ? (
-      <UI.Stack
-        gap="none"
+      <div
+        className="flex flex-col divide-y"
         role="list"
         aria-label={translate("settings.plugins.saved.heading")}
       >
         {items.map((item) => (
-          <div key={item.id} role="listitem">
-            <UI.StackedRow title={<UI.DataText>{item.key}</UI.DataText>}>
-              <UI.Text variant="caption">
-                {translate("settings.plugins.saved.rowLine", {
-                  group: item.namespace,
-                  size: size(item),
-                  when: when(item.updatedAt),
-                })}
-              </UI.Text>
-            </UI.StackedRow>
+          <div
+            key={item.id}
+            role="listitem"
+            className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0"
+          >
+            <DataText>{item.key}</DataText>
+            <p className="text-xs text-muted-foreground">
+              {translate("settings.plugins.saved.rowLine", {
+                group: item.namespace,
+                size: size(item),
+                when: when(item.updatedAt),
+              })}
+            </p>
           </div>
         ))}
-      </UI.Stack>
+      </div>
     )
     : (
-      <UI.DataTable<SavedDataItem>
-        caption={translate("settings.plugins.saved.heading")}
-        captionHidden
-        variant="ruled"
-        rowSize="single"
-        rows={[...items]}
-        state="ready"
-        getRowKey={(item) => item.id}
-        columns={[
-          {
-            id: "group",
-            width: "20%",
-            header: translate("settings.plugins.saved.group"),
-            cell: (item) => <UI.Text>{item.namespace}</UI.Text>,
-          },
-          {
-            id: "name",
-            width: "40%",
-            header: translate("settings.plugins.saved.name"),
-            cell: (item) => <UI.DataText>{item.key}</UI.DataText>,
-          },
-          {
-            id: "size",
-            width: "15%",
-            header: translate("settings.plugins.saved.size"),
-            cell: (item) => <UI.Text>{size(item)}</UI.Text>,
-          },
-          {
-            id: "saved",
-            align: "end",
-            header: translate("settings.plugins.saved.lastSaved"),
-            cell: (item) => <UI.Text>{when(item.updatedAt)}</UI.Text>,
-          },
-        ]}
-      />
+      <table className="w-full border-collapse text-sm">
+        <caption className="sr-only">
+          {translate("settings.plugins.saved.heading")}
+        </caption>
+        <thead>
+          <tr className="border-b text-left text-xs text-muted-foreground">
+            <th scope="col" className="w-[20%] py-2 pr-4 font-medium">
+              {translate("settings.plugins.saved.group")}
+            </th>
+            <th scope="col" className="w-[40%] py-2 pr-4 font-medium">
+              {translate("settings.plugins.saved.name")}
+            </th>
+            <th scope="col" className="w-[15%] py-2 pr-4 font-medium">
+              {translate("settings.plugins.saved.size")}
+            </th>
+            <th scope="col" className="py-2 text-right font-medium">
+              {translate("settings.plugins.saved.lastSaved")}
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {items.map((item) => (
+            <tr key={item.id}>
+              <td className="py-2 pr-4 align-middle">{item.namespace}</td>
+              <td className="py-2 pr-4 align-middle">
+                <DataText>{item.key}</DataText>
+              </td>
+              <td className="py-2 pr-4 align-middle">{size(item)}</td>
+              <td className="py-2 text-right align-middle">
+                {when(item.updatedAt)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     );
   return (
-    <UI.Stack gap="tight" data-testid="plugin-saved">
-      {panel(list, true)}
-      <UI.Text variant="hint">
+    <div className="flex flex-col gap-2" data-testid="plugin-saved">
+      {panel(list)}
+      <p className="text-sm text-muted-foreground">
         {pages.hasNext
           ? translate("settings.plugins.saved.captionMore", {
             count: items.length,
@@ -200,27 +201,28 @@ export function SavedData(
             total: formatBytes(total, locale),
             name,
           })}
-      </UI.Text>
+      </p>
       {pages.moreError
         ? (
-          <UI.InlineNotice tone="error" role="alert">
+          <Notice tone="error" role="alert">
             {translate("settings.plugins.saved.moreFailed")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
       {pages.hasNext
         ? (
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="secondary"
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              className="pointer-coarse:h-11"
               disabled={pages.loadingMore}
               onClick={pages.moreError ? pages.retryMore : pages.loadMore}
             >
               {translate("settings.plugins.saved.showMore")}
-            </UI.Button>
-          </UI.Inline>
+            </Button>
+          </div>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

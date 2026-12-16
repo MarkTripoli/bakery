@@ -245,7 +245,7 @@ test("a plugin page opens under Bakery's strip in a sealed frame that is told ho
   await expect(
     page.getByText("Provided by the plugin Notes, version 1.0.0"),
   ).toBeVisible();
-  const frame = page.locator("iframe.ui-sealed-frame");
+  const frame = page.locator('iframe[data-slot="sealed-frame"]');
   await expect(frame).toHaveAttribute(
     "title",
     "Release checklist, provided by the plugin Notes",
@@ -262,7 +262,7 @@ test("a plugin page opens under Bakery's strip in a sealed frame that is told ho
   expect(src.searchParams.get("dir")).toBe("ltr");
   expect(src.searchParams.get("locale")).not.toBeNull();
   await expect(
-    page.frameLocator("iframe.ui-sealed-frame").getByText(
+    page.frameLocator('iframe[data-slot="sealed-frame"]').getByText(
       "Made by the plugin Notes.",
     ),
   ).toBeVisible();
@@ -296,7 +296,9 @@ test("a page that cannot be shown says why in place of the frame", async ({ page
     state.answer = answer;
     await open(page);
     await expect(page.getByText(words)).toBeVisible();
-    await expect(page.locator("iframe.ui-sealed-frame")).toHaveCount(0);
+    await expect(page.locator('iframe[data-slot="sealed-frame"]')).toHaveCount(
+      0,
+    );
     if (words === "You do not have access to this page") {
       await expectScene(
         loadFailed(page),
@@ -346,7 +348,7 @@ const box = async (locator: Locator) => {
 test("the strip's buttons keep a 44px touch target on every screen", async ({ page }) => {
   await pluginPagesFixture(page);
   await open(page);
-  await expect(page.locator("iframe.ui-sealed-frame")).toBeVisible();
+  await expect(page.locator('iframe[data-slot="sealed-frame"]')).toBeVisible();
   const reload = await box(page.getByRole("button", { name: "Reload" }));
   const manage = await box(
     page.getByRole("button", { name: "Manage plugin" })
@@ -363,7 +365,7 @@ test("on a phone the buttons sit under the title, the frame fills the window and
   );
   await pluginPagesFixture(page);
   await open(page);
-  const frame = page.locator("iframe.ui-sealed-frame");
+  const frame = page.locator('iframe[data-slot="sealed-frame"]');
   await expect(frame).toBeVisible();
   const reload = await box(page.getByRole("button", { name: "Reload" }));
   const manage = await box(
@@ -464,7 +466,7 @@ test("a page that failed to load says so and tries again", async ({ page }) => {
   await shot(page, "plugin-page-failed");
   state.answer = access(null);
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.locator("iframe.ui-sealed-frame")).toBeVisible();
+  await expect(page.locator('iframe[data-slot="sealed-frame"]')).toBeVisible();
 });
 
 test("the rail lists a plugin's pages, and its settings page lists them with Open", async ({ page }) => {

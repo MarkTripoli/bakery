@@ -1,7 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { HelpTip } from "@/components/help-tip";
+import { Notice } from "@/components/page-layout";
+import { NothingHereState } from "@/components/states";
 import { LoadFailedState } from "@/components/load-failed";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -15,6 +26,7 @@ import { installedPlugins, mayChangeInstall } from "../app/plugins.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useSession } from "../app/session-context.tsx";
+import { useTheme } from "../app/theme.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import { pluginPageDocumentUrl } from "./plugins/page-url.ts";
@@ -22,12 +34,6 @@ import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 const PLUGINS_PATH = "/settings/organization/plugins";
 
-/**
- * A plugin's own page, opened inside Bakery (design-ux, #76 revision 5). The
- * strip is Bakery's: the plugin cannot change it. Under it the page runs in a
- * sealed frame. Every way the page cannot be shown says so in place of the
- * frame, and the page is re-checked when the window gains focus.
- */
 export function PluginFramePage(
   { installId, pageId }: {
     readonly installId: string;
@@ -39,7 +45,7 @@ export function PluginFramePage(
   const navigate = useNavigate();
   const session = useSession();
   const { direction, locale, translate } = useI18n();
-  const { resolvedTheme } = UI.useTheme();
+  const { resolvedTheme } = useTheme();
   useRestoreOrganizationScope();
   const areaOffline = useOffline();
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
@@ -79,12 +85,8 @@ export function PluginFramePage(
     principalId: session.identity?.principalId ?? null,
   });
   const name = row?.name ?? "";
-  // A page that is off or gone has no title to show: the plugin's name stands in.
   const title = read.data?.title ?? (name === "" ? pageId : name);
-
-  // The version the page was opened on, to say when it was updated meanwhile.
   const opened = useRef<string | null>(null);
-  // Only once the versions are read, so the version is a real name and not a blank.
   if (
     opened.current === null && row !== undefined &&
     versions.data !== undefined && row.versionName !== ""
@@ -101,24 +103,25 @@ export function PluginFramePage(
   const reason = read.data?.status === "refused" ? read.data.reason : null;
   const manage = mayManage && install !== undefined
     ? (
-      <UI.Button
+      <Button
+        className="pointer-coarse:h-11"
         onClick={() => void navigate({ to: `${PLUGINS_PATH}/${installId}` })}
-        variant="secondary"
+        variant="outline"
       >
         {translate("settings.plugins.frame.manage")}
-      </UI.Button>
+      </Button>
     )
     : null;
 
   const body = loading
     ? (
       <LoadingArea page>
-        <UI.Stack gap="standard">
-          <UI.Text role="status" variant="muted">
+        <div className="flex min-w-0 flex-col gap-4">
+          <p className="text-sm text-muted-foreground" role="status">
             {translate("settings.plugins.frame.loading", { title })}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+          </p>
+          <Skeleton className="h-9 w-full" />
+        </div>
       </LoadingArea>
     )
     : read.isError
@@ -126,17 +129,19 @@ export function PluginFramePage(
       <LoadFailed
         error={read.error}
         action={
-          <UI.Button
+          <Button
+            className="pointer-coarse:h-11"
             onClick={() => void read.refetch()}
-            variant="primary"
           >
             {translate("settings.plugins.frame.failed.retry")}
-          </UI.Button>
+          </Button>
         }
         description={
           <>
-            <UI.Text>{translate("settings.plugins.frame.failed.body")}</UI.Text>
-            <UI.Text variant="muted">
+            <span className="block">
+              {translate("settings.plugins.frame.failed.body")}
+            </span>
+            <span className="block text-muted-foreground">
               {row === undefined || row.versionName === ""
                 ? translate("settings.plugins.frame.failed.detailUnknown", {
                   page: pageId,
@@ -145,7 +150,7 @@ export function PluginFramePage(
                   page: pageId,
                   version: row.versionName,
                 })}
-            </UI.Text>
+            </span>
           </>
         }
         title={translate("settings.plugins.frame.failed.title")}
@@ -153,15 +158,23 @@ export function PluginFramePage(
     )
     : reason === "off"
     ? (
-      <UI.EmptyState
-        action={manage ?? (
-          <UI.Text variant="muted">
-            {translate("settings.plugins.frame.off.ask")}
-          </UI.Text>
-        )}
-        description={translate("settings.plugins.frame.off.body")}
-        title={translate("settings.plugins.frame.off.title", { name })}
-      />
+      <Empty data-state="empty" className="gap-4 p-8 font-sans text-foreground">
+        <EmptyHeader>
+          <h2 className="text-lg font-medium tracking-tight text-foreground">
+            {translate("settings.plugins.frame.off.title", { name })}
+          </h2>
+          <EmptyDescription>
+            {translate("settings.plugins.frame.off.body")}
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          {manage ?? (
+            <p className="text-sm text-muted-foreground">
+              {translate("settings.plugins.frame.off.ask")}
+            </p>
+          )}
+        </EmptyContent>
+      </Empty>
     )
     : reason === "no_access" || reason === "not_granted"
     ? (
@@ -172,23 +185,23 @@ export function PluginFramePage(
     )
     : reason !== null || read.data === undefined
     ? (
-      <UI.EmptyState
-        action={
-          <UI.Button
-            onClick={() => void navigate({ to: "/" })}
-            variant="secondary"
-          >
-            {translate("settings.plugins.frame.gone.back")}
-          </UI.Button>
-        }
+      <NothingHereState
+        action={{
+          label: translate("settings.plugins.frame.gone.back"),
+          onClick: () => void navigate({ to: "/" }),
+        }}
         description={translate("settings.plugins.frame.gone.body")}
         title={translate("settings.plugins.frame.gone.title")}
       />
     )
     : scope.organizationId
     ? (
-      <UI.SealedFrame
+      <iframe
         key={reloads}
+        className="block h-full min-h-[70dvh] w-full border-0 bg-card"
+        data-slot="sealed-frame"
+        referrerPolicy="no-referrer"
+        sandbox="allow-scripts"
         src={pluginPageDocumentUrl(installId, pageId, scope.organizationId, {
           theme: resolvedTheme === "dark" ? "dark" : "light",
           locale,
@@ -199,35 +212,42 @@ export function PluginFramePage(
     )
     : null;
 
-  // A state that replaces the frame brings its own button; the strip then has none.
   const framed = !loading && !read.isError && reason === null &&
     read.data !== undefined && scope.organizationId !== null;
 
   return (
     <>
       <ShellActiveNavigation id={`plugin-${installId}-${pageId}`} />
-      <UI.Stack data-testid="plugin-frame-page" gap="standard">
-        <UI.Inline data-touch-targets="coarse" variant="between">
-          <UI.Stack gap="tight">
-            <UI.Inline gap="compact">
-              <UI.Heading level="page">{title}</UI.Heading>
+      <div
+        className="flex min-w-0 flex-col gap-4"
+        data-testid="plugin-frame-page"
+      >
+        <div
+          className="flex flex-wrap items-start justify-between gap-3"
+          data-touch-targets="coarse"
+        >
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="m-0 text-2xl font-semibold tracking-tight break-words">
+                {title}
+              </h1>
               {row?.scope === "personal"
                 ? (
-                  <UI.Badge>
+                  <Badge variant="secondary">
                     {translate("settings.plugins.frame.private")}
-                  </UI.Badge>
+                  </Badge>
                 )
                 : null}
               {reason === "off"
                 ? (
-                  <UI.Badge>
+                  <Badge variant="secondary">
                     {translate("settings.plugins.frame.off.badge")}
-                  </UI.Badge>
+                  </Badge>
                 )
                 : null}
-            </UI.Inline>
-            <UI.Inline gap="compact">
-              <UI.Text variant="muted">
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm text-muted-foreground">
                 {row === undefined || row.versionName === ""
                   ? translate("settings.plugins.frame.providedUnknown", {
                     name,
@@ -236,50 +256,52 @@ export function PluginFramePage(
                     name,
                     version: row.versionName,
                   })}
-              </UI.Text>
-              <UI.HelpTip label={translate("settings.plugins.frame.helpLabel")}>
+              </p>
+              <HelpTip label={translate("settings.plugins.frame.helpLabel")}>
                 {translate("settings.plugins.frame.help")}
-              </UI.HelpTip>
-            </UI.Inline>
-          </UI.Stack>
+              </HelpTip>
+            </div>
+          </div>
           {framed
             ? (
-              <UI.Inline gap="compact">
-                <UI.Button
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  className="pointer-coarse:h-11"
                   disabled={!online}
                   onClick={() => {
                     setReloads((count) => count + 1);
                     void read.refetch();
                   }}
-                  variant="secondary"
+                  variant="outline"
                 >
                   {translate("settings.plugins.frame.reload")}
-                </UI.Button>
+                </Button>
                 {manage}
-              </UI.Inline>
+              </div>
             )
             : null}
-        </UI.Inline>
+        </div>
         {!online && !(loading && areaOffline)
           ? (
-            <UI.Text role="status" variant="muted">
+            <p className="text-sm text-muted-foreground" role="status">
               {translate("settings.plugins.frame.offline")}
-            </UI.Text>
+            </p>
           )
           : null}
         {updatedTo !== null && row !== undefined
           ? (
-            <UI.InlineNotice
+            <Notice
               action={
-                <UI.Button
+                <Button
+                  className="pointer-coarse:h-11"
                   onClick={() => {
                     opened.current = row.versionName;
                     setReloads((count) => count + 1);
                   }}
-                  variant="secondary"
+                  variant="outline"
                 >
                   {translate("settings.plugins.frame.reload")}
-                </UI.Button>
+                </Button>
               }
               role="status"
               tone="information"
@@ -289,11 +311,11 @@ export function PluginFramePage(
                 next: updatedTo,
                 current: opened.current ?? "",
               })}
-            </UI.InlineNotice>
+            </Notice>
           )
           : null}
         {body}
-      </UI.Stack>
+      </div>
     </>
   );
 }
