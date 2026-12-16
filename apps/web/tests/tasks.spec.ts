@@ -5912,6 +5912,25 @@ test("Simulator keeps the phone the same size when a notice replaces the hint", 
   expect(await sizeOfPhone()).toEqual(live);
 });
 
+test("an empty task list's description clears AA contrast on the page background (#1846)", async ({ page }) => {
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => fulfillTasks(route, []),
+  );
+  await page.goto("/tasks");
+  const description = page.locator('[data-slot="empty-description"]').first();
+  await expect(description).toBeVisible();
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    expect(
+      (await new AxeBuilder({ page })
+        .include('[data-slot="empty-description"]')
+        .withRules(["color-contrast"])
+        .analyze()).violations,
+    ).toEqual([]);
+  }
+});
+
 test.describe("Simulator on a touch screen", () => {
   test.use({ hasTouch: true, isMobile: true });
 
