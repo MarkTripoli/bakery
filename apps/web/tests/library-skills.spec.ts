@@ -192,7 +192,7 @@ for (
         ),
       ).toBe(true);
       await expectScene(
-        page.locator('[data-ui-component="emptyState"]'),
+        page.locator('[data-slot="empty"]'),
         "empty-search",
       );
       await page.mouse.move(700, 700);

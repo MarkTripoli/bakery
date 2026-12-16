@@ -70,8 +70,9 @@ const NOTICE_ICONS = {
 } as const;
 
 export function ArtifactNotice(
-  { action, children, onDismiss, tone }: Readonly<{
+  { action, actionAtEnd = false, children, onDismiss, tone }: Readonly<{
     action?: ReactNode;
+    actionAtEnd?: boolean;
     children: ReactNode;
     onDismiss?: () => void;
     tone: ArtifactNoticeTone;
@@ -87,9 +88,18 @@ export function ArtifactNotice(
       variant={tone === "error" ? "destructive" : "default"}
     >
       <Icon aria-hidden="true" />
-      <AlertDescription className="flex flex-col gap-2">
+      <AlertDescription
+        className={cn(
+          "flex flex-col gap-2",
+          actionAtEnd
+            ? "sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+            : null,
+        )}
+      >
         <div>{children}</div>
-        {action ? <div className="flex flex-wrap gap-2">{action}</div> : null}
+        {action
+          ? <div className="flex shrink-0 flex-wrap gap-2">{action}</div>
+          : null}
       </AlertDescription>
       {onDismiss
         /** The draft as it stands now and how many suggestions wait. */

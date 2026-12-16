@@ -751,6 +751,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
             ? (
               <ArtifactNotice
                 tone="warning"
+                actionAtEnd
                 action={canManage && newestPublished !== null
                   ? (
                     <Button

@@ -367,8 +367,8 @@ for (
       await page.getByLabel("Search people and machines").fill("zzz");
       await expect(page.getByText("No sign-ins match.")).toBeVisible();
       await page
+        .locator('[data-slot="empty"]')
         .getByRole("button", { name: "Clear search" })
-        .and(page.locator('[data-ui-component="button"]'))
         .click();
       await expect(page.locator("[data-sign-in]")).toHaveCount(4);
       await page.getByLabel("Status").selectOption("attention");

@@ -22,6 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SkillCrumbs, SkillNotice } from "@/components/skills/skill-layout";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
+import { useTabStrip } from "@/hooks/use-tab-strip";
 import type {
   AgentDefinitionResponse,
   MemoryEntryResponse,
@@ -96,6 +97,7 @@ export function LibraryPage() {
     fact?: string;
   };
   const tab = libraryTab(search.tab);
+  const tabStrip = useTabStrip(tab);
   const [creating, setCreating] = useState(false);
   const ready = Boolean(scope.organizationId);
   const workflows = useQuery({
@@ -831,11 +833,17 @@ export function LibraryPage() {
                 })}
             >
               <TabsList
+                {...tabStrip}
                 aria-label={translate("library.tabs.label" as never)}
+                className="w-full max-w-full justify-start overflow-x-auto [scrollbar-width:none] data-[fade-left=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-6))] data-[fade-right=true]:[mask-image:linear-gradient(to_left,transparent,black_var(--space-6))] data-[fade-left=true]:data-[fade-right=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-6),black_calc(100%-var(--space-6)),transparent)]"
                 variant="line"
               >
                 {libraryTabs.map((item) => (
-                  <TabsTrigger key={item.id} value={item.id}>
+                  <TabsTrigger
+                    className="flex-none"
+                    key={item.id}
+                    value={item.id}
+                  >
                     {item.label}
                   </TabsTrigger>
                 ))}

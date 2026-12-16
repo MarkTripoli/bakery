@@ -383,7 +383,7 @@ for (
         .click();
       await page.mouse.move(700, 700);
       await shot(page, "workflow-menu-with-copy", [], { windowOnly: true });
-      await page.locator(".ui-popover__content").getByRole("button", {
+      await page.locator('[data-slot="popover-content"]').getByRole("button", {
         name: "Make a copy",
       }).click();
       await expect(dialog(page)).toContainText(
@@ -417,7 +417,7 @@ for (
       }, `/library/workflows/${OWN.id}`);
       await page.getByRole("button", { name: "More actions for Release train" })
         .click();
-      await page.locator(".ui-popover__content").getByRole("button", {
+      await page.locator('[data-slot="popover-content"]').getByRole("button", {
         name: "Make a copy",
       }).click();
       await dialog(page).getByRole("button", { name: "Make a copy" }).click();
@@ -433,7 +433,7 @@ for (
       );
       await page.getByRole("button", { name: "More actions for Release train" })
         .click();
-      const menu = page.locator(".ui-popover__content");
+      const menu = page.locator('[data-slot="popover-content"]');
       await expect(menu.getByRole("button", { name: "Export" })).toBeVisible();
       await expect(menu.getByRole("button", { name: "Make a copy" }))
         .toHaveCount(0);

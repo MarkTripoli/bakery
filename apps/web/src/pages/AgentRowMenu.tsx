@@ -26,9 +26,12 @@ export function AgentRowMenu(
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm">
+        <Button
+          aria-label={say("menu.label", { agent: name })}
+          size="sm"
+          variant="ghost"
+        >
           {say("menu.more")}
-          <span className="sr-only">{name}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent
