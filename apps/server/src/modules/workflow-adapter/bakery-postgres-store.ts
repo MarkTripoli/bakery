@@ -1018,9 +1018,6 @@ async function finishPlanRunIn(
   code?: string,
   details?: Readonly<Record<string, string | number>>,
 ): Promise<void> {
-  if (typeof outcome !== "string" || !Object.hasOwn(RUN_END_STATUS, outcome)) {
-    throw new Error("WORKFLOW_PLAN_OUTCOME_INVALID");
-  }
   if (!carriesPlanRuntime(context.runSnapshot)) {
     throw new Error("WORKFLOW_PLAN_RUN_REQUIRED");
   }
@@ -1099,8 +1096,7 @@ async function askPlan(
         and version.run_step_id = step.id
         and version.id::text = step.output #>> '{artifacts,0,versionId}'
       where step.organization_id = $1 and step.run_id = $2
-        and step.iteration >= 0
-      order by step.position, step.id`,
+        and step.iteration >= 0`,
     [run.organizationId, run.runId],
   );
   return nextPlanStep(runtime, {

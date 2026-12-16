@@ -332,3 +332,70 @@ test("an unknown run is not found", () =>
       () => repository.finishPlanRun(crypto.randomUUID(), "completed", owner),
     );
   }));
+
+function pausingAfterRunEndRead(
+  database: WorkerFixture["pgDatabase"],
+  whilePaused: () => Promise<void>,
+) {
+  let paused = false;
+  const connect = async () => {
+    const client = await database.connect();
+    return new Proxy(client, {
+      get(target, property, receiver) {
+        if (property !== "query") {
+          return Reflect.get(target, property, receiver);
+        }
+        return async (...args: unknown[]) => {
+          const result = await (target.query as (...a: unknown[]) => unknown)(
+            ...args,
+          );
+          const text = typeof args[0] === "string" ? args[0] : "";
+          if (!paused && text.includes('as "originalTraceId"')) {
+            paused = true;
+            await whilePaused();
+          }
+          return result;
+        };
+      },
+    });
+  };
+  return new Proxy(database, {
+    get(target, property, receiver) {
+      if (property === "connect") return connect;
+      return Reflect.get(target, property, receiver);
+    },
+  });
+}
+
+test("a task update made while the plan-run end is in flight waits for it: the end locks the task", () =>
+  withWorkerFixture(async (fixture) => {
+    const { job, owner } = await seedRun(fixture, { plan: true });
+    let concurrentUpdate: string | undefined;
+    const database = pausingAfterRunEndRead(fixture.pgDatabase, async () => {
+      const other = await fixture.pgDatabase.connect();
+      try {
+        await other.query("begin");
+        await other.query("set local lock_timeout = '300ms'");
+        await other.query(
+          `update bakery.tasks set status = 'canceled' where id = $1`,
+          [job.taskId],
+        );
+        await other.query("commit");
+        concurrentUpdate = "applied";
+      } catch (error) {
+        await other.query("rollback");
+        concurrentUpdate = (error as { code?: string }).code;
+      } finally {
+        other.release();
+      }
+    });
+    const repository = createBakeryPostgresWorkflowRepository({
+      database,
+      maxAttempts: 3,
+    });
+    await repository.finishPlanRun(job.runId, "completed", owner);
+    assertEquals(concurrentUpdate, "55P03", "the task row was not locked");
+    const after = await snapshotOf(fixture, job);
+    assertEquals(after.run.status, "completed");
+    assertEquals(after.task.status, "completed");
+  }));

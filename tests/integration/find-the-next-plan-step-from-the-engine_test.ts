@@ -797,6 +797,11 @@ test("an engine failure reported after the plan run already completed changes no
       "ATTEMPT_BUDGET_EXHAUSTED:late failure",
       seeded.owner.token,
     );
+    await seeded.repository.markEngineFailure(
+      seeded.job.runId,
+      "ATTEMPT_BUDGET_EXHAUSTED:late failure",
+      seeded.owner,
+    );
     const end = await state(fixture, seeded);
     assertEquals(end.run.status, "completed");
     assertEquals(end.task.status, "completed");
