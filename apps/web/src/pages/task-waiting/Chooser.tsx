@@ -362,7 +362,7 @@ export function Chooser(
             {
               id: "state",
               header: t("tasks.waiting.chooser.column.state"),
-              width: "28%",
+              width: searching ? "18%" : "28%",
               cell: (row) => {
                 const state = stateLabel(t, row);
                 return (
