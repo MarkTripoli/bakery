@@ -180,7 +180,11 @@ export function MachineList(
   }
   return (
     <Card className="gap-0 py-0" data-list-state={stale ? "stale" : "ready"}>
-      <div role="list" aria-label={translate("machines.table" as never)}>
+      <div
+        className="px-4"
+        role="list"
+        aria-label={translate("machines.table" as never)}
+      >
         {rows.map((row) => {
           const badge = machineBadge(row);
           const agents = found.get(row.id);

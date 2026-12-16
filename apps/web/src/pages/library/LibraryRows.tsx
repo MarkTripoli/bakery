@@ -57,7 +57,7 @@ export function LibraryRows(
   return (
     <Card className="gap-0 py-0">
       <div
-        className="flex flex-col"
+        className="flex flex-col px-4"
         role="list"
         aria-label={label}
         onKeyDown={arrowKeys === true ? moveBetweenRows : undefined}
