@@ -196,11 +196,25 @@ function forgetUnheldRejections(channel: Channel) {
   }
 }
 
+function rest(channel: Channel) {
+  if (channel.timer !== null) {
+    globalThis.clearTimeout(channel.timer);
+    channel.timer = null;
+  }
+  const socket = channel.socket;
+  channel.socket = null;
+  socket?.close();
+}
+
 function applyScopes(channel: Channel) {
   forgetUnheldRejections(channel);
   const next = sharedScopes(channel);
-  if (channel.listeners.size === 0 || next.length === 0) {
+  if (channel.listeners.size === 0) {
     teardown(channel);
+    return;
+  }
+  if (next.length === 0) {
+    rest(channel);
     return;
   }
   if (channel.socket === null) {

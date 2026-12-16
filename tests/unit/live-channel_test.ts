@@ -199,3 +199,31 @@ test("a retryable problem does not block its scope (#1848)", () =>
     task.leave();
     await settle();
   }));
+
+test("a channel left holding only refused scopes stays the one channel for its url (#1848)", () =>
+  withFakeSocket(async () => {
+    const url = "ws://test/only-refused-left";
+    const { task } = await liveTask(url, []);
+    const missing = joinChannel(
+      url,
+      listenerOf([{ type: "task", id: MISSING }], []),
+    );
+    await settle();
+    const first = FakeSocket.opened.at(-1)!;
+    first.receive(problem(first.requestFor(MISSING), false));
+    await settle();
+    FakeSocket.opened.at(-1)!.receive(HELLO);
+    task.leave();
+    await settle();
+    const before = FakeSocket.opened.length;
+    const inbox = joinChannel(
+      url,
+      listenerOf([{ type: "inbox", id: "org" }], []),
+    );
+    await settle();
+    assertEquals(FakeSocket.opened.length, before + 1);
+    assertEquals(inbox.channel, missing.channel);
+    inbox.leave();
+    missing.leave();
+    await settle();
+  }));
