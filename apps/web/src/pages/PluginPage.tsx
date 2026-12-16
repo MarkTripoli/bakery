@@ -546,7 +546,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
           ? (
             <InlineRouterLink
               to={PLUGINS_PATH}
-              className="inline-flex w-fit items-center gap-1 text-sm no-underline pointer-coarse:min-h-11"
+              className="inline-flex w-fit items-center gap-1 text-sm text-foreground no-underline pointer-coarse:min-h-11"
             >
               <ChevronLeftIcon aria-hidden="true" className="size-4" />
               {translate("shell.navigation.plugins")}

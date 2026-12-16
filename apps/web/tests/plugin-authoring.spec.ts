@@ -197,15 +197,15 @@ async function expectButtonsFullWidth(page: Page) {
   }).toBe(true);
 }
 
-async function tokenColor(page: Page, token: string) {
+async function classColor(page: Page, utility: string) {
   return await page.evaluate((name) => {
     const probe = document.createElement("span");
-    probe.style.color = `var(${name})`;
+    probe.className = name;
     document.body.append(probe);
     const color = getComputedStyle(probe).color;
     probe.remove();
     return color;
-  }, token);
+  }, utility);
 }
 
 function luminance(color: string) {
@@ -1003,10 +1003,7 @@ test.describe("Create with AI", () => {
           "Bakery stops when building this plugin costs this much.",
         ),
       ];
-      const expected = await tokenColor(
-        page,
-        "--muted-foreground",
-      );
+      const expected = await classColor(page, "text-muted-foreground");
       for (const hint of hints) {
         await expect(hint).toBeVisible();
         await expect(hint).toHaveCSS("color", expected);
@@ -1029,10 +1026,7 @@ test.describe("Create with AI", () => {
       await page.getByRole("button", { name: "Build plugin" }).click();
       await expect(page.getByRole("heading", { name: "Meetings is ready." }))
         .toBeVisible();
-      const expected = await tokenColor(
-        page,
-        "--muted-foreground",
-      );
+      const expected = await classColor(page, "text-muted-foreground");
       const removeHelp = page.getByTestId("authoring-remove").getByText(
         /^Removing stops /,
       );
@@ -1058,10 +1052,7 @@ test.describe("Create with AI", () => {
         await expect(line).toBeVisible();
         expect(await contrastOnPanel(page, line)).toBeGreaterThanOrEqual(4.5);
       }
-      const expected = await tokenColor(
-        page,
-        "--muted-foreground",
-      );
+      const expected = await classColor(page, "text-muted-foreground");
       await expect(page.getByText("Ask an admin to change your role."))
         .toHaveCSS("color", expected);
     });

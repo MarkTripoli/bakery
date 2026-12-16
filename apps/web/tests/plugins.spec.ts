@@ -849,7 +849,14 @@ for (
       await expect(off).toBeVisible();
       await expect(off).toHaveCSS(
         "color",
-        await resolved("color", "var(--foreground)"),
+        await page.evaluate(() => {
+          const probe = document.createElement("span");
+          probe.className = "text-foreground";
+          document.body.append(probe);
+          const computed = getComputedStyle(probe).color;
+          probe.remove();
+          return computed;
+        }),
       );
     });
 
@@ -1219,7 +1226,7 @@ for (
       ).toHaveAttribute("data-variant", "destructive");
       await expect(
         versions.getByRole("button", { name: "Review update to 1.1.0" }),
-      ).toHaveAttribute("data-variant", "primary");
+      ).toHaveAttribute("data-variant", "default");
       await expect(
         page.getByTestId("plugin-more").getByRole("heading", {
           name: "Remove plugin",

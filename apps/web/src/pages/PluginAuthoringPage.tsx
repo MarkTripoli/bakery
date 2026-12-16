@@ -83,16 +83,13 @@ function BuildingStatus() {
       <div className="flex min-w-0 flex-col gap-4">
         <div ref={status} role="status" tabIndex={-1}>
           <div className="flex min-w-0 flex-col gap-1">
-            <div
-              className="flex flex-wrap items-center gap-2"
-              data-line="status"
-            >
+            <div className="flex items-center gap-2" data-line="status">
               <LoaderCircleIcon
                 aria-hidden="true"
                 data-slot="spinner"
                 className="size-4 animate-spin"
               />
-              <p className="text-sm">
+              <p className="min-w-0 text-sm">
                 {translate("settings.plugins.create.building.status")}
               </p>
             </div>
