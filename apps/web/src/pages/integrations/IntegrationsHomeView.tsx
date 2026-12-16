@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon, XIcon } from "lucide-react";
 import type { MessageKey } from "@bakery/i18n";
 import { NoAccess } from "../../app/no-access.tsx";
-import { RouterLink } from "../../app/router-link.tsx";
+import { InlineRouterLink } from "../../app/router-link.tsx";
+import { Notice, PageFrame, PageTitle } from "@/components/page-layout";
+import { LoadingRows, NothingHereState } from "@/components/states";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
@@ -32,7 +35,7 @@ import {
 
 const statusTone = (
   tone: "success" | "neutral" | "warning" | "danger",
-): UI.SettingsIndexRowTone =>
+): ConnectionStatus["tone"] =>
   tone === "success" ? "ok" : tone === "neutral" ? "off" : "warn";
 
 const purposeKey = (provider: string): MessageKey | null =>
@@ -44,21 +47,17 @@ const purposeKey = (provider: string): MessageKey | null =>
 
 export type IntegrationsHomeState = "loading" | "error" | "forbidden" | "ready";
 
-/** One connected integration as the list shows it. */
 export type ConnectionRow = {
   readonly id: string;
   readonly provider: string;
-  /** The account the connection belongs to, such as an organization name. */
   readonly account: string;
   readonly health: Health;
-  /** An ISO time, or `null` when it was never checked. */
   readonly lastCheckedAt: string | null;
   readonly connection?: IntegrationConnection;
 };
 
 export type IntegrationsHomeViewProps = {
   readonly state: IntegrationsHomeState;
-  /** Administrators add and fix integrations; others only read. */
   readonly canManage: boolean;
   readonly rows: readonly ConnectionRow[];
   readonly outcome: ConnectionOutcome | null;
@@ -68,16 +67,13 @@ export type IntegrationsHomeViewProps = {
   readonly onDismissRemoved?: () => void;
   readonly providerConnectStatus: ConnectStatus;
   readonly onConnectProvider: (slug: string) => void;
-  /** The page is on its way back to the provider for the attempt's next step. */
   readonly continuing: boolean;
   readonly connectStatus: ConnectStatus;
   readonly onConnect: () => void;
   readonly onReconnect: (id: string) => void;
-  /** Opens the connection's own page. */
   readonly onOpen: (id: string) => void;
   readonly onDismissOutcome: () => void;
   readonly onReload: () => void;
-  /** Formats an ISO time for a person. */
   readonly formatTime: (iso: string) => string;
 };
 
@@ -86,7 +82,6 @@ const CONNECT_FAILURE: Readonly<Partial<Record<ConnectStatus, MessageKey>>> = {
   failed: "settings.connections.connect.failed",
 };
 
-/** The home of the organization's integrations: what is connected, what can be added. */
 export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
   const { translate } = useI18n();
   const { state, canManage, rows, outcome, connectStatus } = props;
@@ -124,43 +119,42 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
   useEffect(() => {
     if (announced) focusAfterPaint(() => returned.current);
   }, [announced]);
-  const connectButton = (
-    variant: "primary" | "secondary",
+  const connectLabel = (
     label: "connect" | "home.connect" | "home.connectAnother",
+  ) =>
+    translate(
+      busy
+        ? "settings.connections.connecting"
+        : label === "connect"
+        ? "settings.connections.connect"
+        : label === "home.connectAnother"
+        ? "settings.connections.home.connectAnother"
+        : "settings.connections.home.connect",
+    );
+  const connectButton = (
+    label: "home.connect" | "home.connectAnother",
   ) => (
-    <UI.Button
+    <Button
+      aria-busy={connectStatus === "starting" || undefined}
+      className="pointer-coarse:h-11"
       disabled={busy}
-      loading={connectStatus === "starting"}
       onClick={props.onConnect}
       type="button"
-      variant={variant}
+      variant="outline"
     >
-      {translate(
-        busy
-          ? "settings.connections.connecting"
-          : label === "connect"
-          ? "settings.connections.connect"
-          : label === "home.connectAnother"
-          ? "settings.connections.home.connectAnother"
-          : "settings.connections.home.connect",
-      )}
-    </UI.Button>
+      <BusyIcon busy={connectStatus === "starting"} />
+      {connectLabel(label)}
+    </Button>
   );
 
   return (
-    <UI.SettingsContent
-      data-testid="organization-integrations"
-      variant="wide"
-    >
-      <UI.PageHeader
+    <PageFrame data-testid="organization-integrations" wide>
+      <PageTitle
         actions={state === "ready" && canManage && rows.length > 0
-          ? connectButton("secondary", "home.connectAnother")
+          ? connectButton("home.connectAnother")
           : undefined}
-        flush
-        heroActions
         subtitle={translate("settings.connections.description")}
         title={translate("settings.connections.title")}
-        variant="list"
       />
       {unregistered === null ? null : (
         <div
@@ -168,16 +162,13 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
           ref={unregisteredBox}
           tabIndex={-1}
         >
-          <UI.InlineNotice
-            data-testid="unregistered-notice"
-            tone="warning"
-          >
+          <Notice data-testid="unregistered-notice" tone="warning">
             {translate(unregistered.message)}
             {props.canOpenInstallation === true
               ? (
                 <>
                   {" "}
-                  <RouterLink
+                  <InlineRouterLink
                     hash={unregistered.hash}
                     search={{
                       tab: unregistered.hash === undefined
@@ -187,11 +178,11 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                     to="/settings/installation/integrations"
                   >
                     {translate(unregistered.link)}
-                  </RouterLink>
+                  </InlineRouterLink>
                 </>
               )
               : null}
-          </UI.InlineNotice>
+          </Notice>
         </div>
       )}
       {announced
@@ -199,57 +190,66 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
           <div data-testid="returned-notice" ref={returned} tabIndex={-1}>
             {(props.removedName ?? null) !== null
               ? (
-                <UI.AlertBanner
-                  onDismiss={props.onDismissRemoved}
+                <Notice
+                  action={props.onDismissRemoved === undefined
+                    ? undefined
+                    : <DismissButton onDismiss={props.onDismissRemoved} />}
                   tone="success"
                 >
                   {translate("integrations.slack.disconnect.done", {
                     name: props.removedName ?? "",
                   })}
-                </UI.AlertBanner>
+                </Notice>
               )
               : null}
             {announcement === null ? null : (
-              <UI.AlertBanner
+              <Notice
+                action={
+                  <DismissButton onDismiss={() => setAnnouncement(null)} />
+                }
                 data-testid="connection-announcement"
-                onDismiss={() => setAnnouncement(null)}
                 tone="success"
               >
                 {announcement}
-              </UI.AlertBanner>
+              </Notice>
             )}
             {copy
               ? (
-                <UI.AlertBanner
-                  action={copy.retry && canManage
-                    ? (
-                      <UI.Button
-                        disabled={ownOutcome ? busy : providerBusy}
-                        onClick={ownOutcome
-                          ? props.onConnect
-                          : () =>
-                            props.onConnectProvider(props.outcomeProvider)}
-                        type="button"
-                        variant="secondary"
-                      >
-                        {translate(
-                          ownOutcome
-                            ? "settings.connections.connectAgain"
-                            : `integrations.${props.outcomeProvider}.connectAgain` as MessageKey,
-                        )}
-                      </UI.Button>
-                    )
-                    : undefined}
+                <Notice
+                  action={
+                    <>
+                      {copy.retry && canManage
+                        ? (
+                          <Button
+                            className="pointer-coarse:h-11"
+                            disabled={ownOutcome ? busy : providerBusy}
+                            onClick={ownOutcome
+                              ? props.onConnect
+                              : () =>
+                                props.onConnectProvider(props.outcomeProvider)}
+                            type="button"
+                            variant="outline"
+                          >
+                            {translate(
+                              ownOutcome
+                                ? "settings.connections.connectAgain"
+                                : `integrations.${props.outcomeProvider}.connectAgain` as MessageKey,
+                            )}
+                          </Button>
+                        )
+                        : null}
+                      <DismissButton onDismiss={props.onDismissOutcome} />
+                    </>
+                  }
                   data-outcome={outcome ?? undefined}
                   data-testid="github-connection-outcome"
-                  onDismiss={props.onDismissOutcome}
                   tone={copy.tone}
                 >
                   {translate(copy.body, {
                     account:
                       providerLook(props.outcomeProvider, translate).name,
                   })}
-                </UI.AlertBanner>
+                </Notice>
               )
               : null}
           </div>
@@ -257,48 +257,43 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
         : null}
       {props.continuing
         ? (
-          <UI.AlertBanner tone="information">
+          <Notice tone="information">
             {translate(
               outcome === "awaiting_installation"
                 ? "settings.connections.continuing.installation"
                 : "settings.connections.continuing.authorization",
             )}
-          </UI.AlertBanner>
+          </Notice>
         )
         : connectStatus === "redirecting"
         ? (
-          <UI.AlertBanner tone="information">
+          <Notice tone="information">
             {translate("settings.connections.redirecting")}
-          </UI.AlertBanner>
+          </Notice>
         )
         : null}
-      {failure
-        ? <UI.AlertBanner tone="error">{translate(failure)}</UI.AlertBanner>
-        : null}
+      {failure ? <Notice tone="error">{translate(failure)}</Notice> : null}
       {state === "loading"
         ? (
           <LoadingArea page>
-            <UI.Stack
-              aria-label={translate("settings.connections.loading")}
-              gap="compact"
-              role="status"
-            >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingRows
+              label={translate("settings.connections.loading")}
+              rows={2}
+            />
           </LoadingArea>
         )
         : state === "error"
         ? (
           <LoadFailed
             action={
-              <UI.Button
+              <Button
+                className="pointer-coarse:h-11"
                 onClick={props.onReload}
                 type="button"
-                variant="secondary"
+                variant="outline"
               >
                 {translate("settings.connections.retry")}
-              </UI.Button>
+              </Button>
             }
             description={translate("settings.connections.loadError")}
             title={translate("settings.connections.title")}
@@ -310,17 +305,17 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
           <>
             {!canManage
               ? (
-                <UI.InlineNotice tone="information">
+                <Notice tone="information">
                   {translate("settings.connections.readOnly")}
-                </UI.InlineNotice>
+                </Notice>
               )
               : null}
             {rows.length > 0
               ? (
-                <UI.Stack gap="compact">
-                  <UI.Heading level="section">
+                <section className="flex flex-col gap-3">
+                  <h2 className="m-0 text-base font-medium">
                     {translate("settings.connections.home.connected")}
-                  </UI.Heading>
+                  </h2>
                   <ConnectionList
                     label={translate("settings.connections.home.connected")}
                     testId="connected-list"
@@ -338,21 +333,26 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                       />
                     ))}
                   </ConnectionList>
-                </UI.Stack>
+                </section>
               )
               : (
-                <UI.EmptyState
+                <NothingHereState
                   action={canManage
-                    ? connectButton("primary", "connect")
+                    ? {
+                      busy,
+                      label: connectLabel("connect"),
+                      onClick: props.onConnect,
+                    }
                     : undefined}
                   description={translate("settings.connections.empty.body")}
+                  size="panel"
                   title={translate("settings.connections.empty.title")}
                 />
               )}
-            <UI.Stack gap="compact">
-              <UI.Heading level="section">
+            <section className="flex flex-col gap-3">
+              <h2 className="m-0 text-base font-medium">
                 {translate("settings.connections.home.available")}
-              </UI.Heading>
+              </h2>
               <ConnectionList
                 label={translate("settings.connections.home.available")}
                 testId="available-list"
@@ -363,7 +363,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                   : (
                     <ConnectionListRow
                       actions={canManage
-                        ? connectButton("secondary", "home.connect")
+                        ? connectButton("home.connect")
                         : undefined}
                       provider={PROVIDER_IDENTITY.slug}
                       providerName={translate(PROVIDER_IDENTITY.headingKey)}
@@ -410,15 +410,36 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
               </ConnectionList>
               {canManage && connectStatus !== "unregistered"
                 ? (
-                  <UI.InlineNotice tone="neutral">
+                  <Notice tone="information">
                     {translate("settings.connections.home.connectNotice")}
-                  </UI.InlineNotice>
+                  </Notice>
                 )
                 : null}
-            </UI.Stack>
+            </section>
           </>
         )}
-    </UI.SettingsContent>
+    </PageFrame>
+  );
+}
+
+function BusyIcon({ busy }: { readonly busy: boolean }) {
+  return busy
+    ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+    : null;
+}
+
+function DismissButton({ onDismiss }: { readonly onDismiss: () => void }) {
+  return (
+    <Button
+      aria-label="Dismiss alert"
+      className="pointer-coarse:size-11"
+      onClick={onDismiss}
+      size="icon-sm"
+      type="button"
+      variant="ghost"
+    >
+      <XIcon aria-hidden="true" />
+    </Button>
   );
 }
 
@@ -483,14 +504,15 @@ function ConnectedRow(
     )
     : canManage && leaves
     ? (
-      <UI.Button
+      <Button
+        className="pointer-coarse:h-11"
         disabled={busy}
         onClick={() => onReconnect(row.id)}
         type="button"
-        variant="secondary"
+        variant="outline"
       >
         {label}
-      </UI.Button>
+      </Button>
     )
     : null;
   if (fix !== null) {
@@ -499,12 +521,12 @@ function ConnectedRow(
         {...shared}
         actions={fix}
         title={
-          <RouterLink
+          <InlineRouterLink
             params={{ connectionId: row.id }}
             to="/settings/organization/integrations/$connectionId"
           >
             {connectionTitle(title)}
-          </RouterLink>
+          </InlineRouterLink>
         }
       />
     );
@@ -543,7 +565,6 @@ function otherRowLine(
   }
 }
 
-/** The one line under a row: what is worth knowing for its state, or nothing. */
 function rowLine(
   row: ConnectionRow,
   translate: ReturnType<typeof useI18n>["translate"],
@@ -588,26 +609,24 @@ function ProviderConnectable(
     <ConnectionListRow
       actions={canManage
         ? (
-          <UI.Button
+          <Button
+            aria-busy={status === "starting" || undefined}
             aria-label={say("connect")}
+            className="pointer-coarse:h-11"
             disabled={busy}
-            loading={status === "starting"}
             onClick={onConnect}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
+            <BusyIcon busy={status === "starting"} />
             {translate("settings.connections.home.connect")}
-          </UI.Button>
+          </Button>
         )
         : undefined}
       below={status === "redirecting"
-        ? (
-          <UI.InlineNotice tone="information">
-            {say("redirecting")}
-          </UI.InlineNotice>
-        )
+        ? <Notice tone="information">{say("redirecting")}</Notice>
         : status === "failed"
-        ? <UI.InlineNotice tone="error">{say("failed")}</UI.InlineNotice>
+        ? <Notice tone="error">{say("failed")}</Notice>
         : null}
       provider={slug}
       providerName={name}

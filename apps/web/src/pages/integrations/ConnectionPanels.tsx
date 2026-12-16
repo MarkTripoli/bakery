@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { ChevronLeftIcon } from "lucide-react";
+import { HelpTip } from "@/components/help-tip";
+import { Panel } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { INTEGRATIONS_PATH } from "./format.ts";
 
@@ -8,16 +11,17 @@ export function BackToConnections() {
   const { translate } = useI18n();
   const navigate = useNavigate();
   return (
-    <UI.Link
+    <a
+      className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
       href={INTEGRATIONS_PATH}
       onClick={(event) => {
         event.preventDefault();
         void navigate({ to: INTEGRATIONS_PATH });
       }}
-      variant="back"
     >
+      <ChevronLeftIcon aria-hidden="true" className="size-4" />
       {translate("shell.navigation.organizationIntegrations")}
-    </UI.Link>
+    </a>
   );
 }
 
@@ -25,13 +29,14 @@ export function BackToConnectionsButton() {
   const { translate } = useI18n();
   const navigate = useNavigate();
   return (
-    <UI.Button
+    <Button
+      className="pointer-coarse:h-11"
       onClick={() => void navigate({ to: INTEGRATIONS_PATH })}
       type="button"
-      variant="secondary"
+      variant="outline"
     >
       {translate("settings.connections.page.back")}
-    </UI.Button>
+    </Button>
   );
 }
 
@@ -44,15 +49,15 @@ export function ConnectionPanel(
   },
 ) {
   return (
-    <UI.Panel data-testid={testId}>
-      <UI.PanelHead
-        action={help === undefined
-          ? undefined
-          : <UI.HelpTip label={help.label}>{help.text}</UI.HelpTip>}
-        title={title}
-      />
+    <Panel
+      action={help === undefined
+        ? undefined
+        : <HelpTip label={help.label}>{help.text}</HelpTip>}
+      data-testid={testId}
+      title={title}
+    >
       {children}
-    </UI.Panel>
+    </Panel>
   );
 }
 
@@ -63,11 +68,11 @@ export function ConnectionHeaderLine(
   },
 ) {
   return (
-    <UI.Inline gap="compact">
+    <div className="flex flex-wrap items-center gap-2">
       {badge}
       {children === undefined || children === null
         ? null
-        : <UI.Text variant="muted">{children}</UI.Text>}
-    </UI.Inline>
+        : <span className="text-sm text-muted-foreground">{children}</span>}
+    </div>
   );
 }
