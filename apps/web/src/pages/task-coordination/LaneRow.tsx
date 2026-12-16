@@ -116,7 +116,7 @@ export function useLaneColumns(
     {
       id: "lane",
       header: t("tasks.coordination.lanes"),
-      className: "w-[260px]",
+      className: "w-[220px]",
       cell: (lane) => (
         <div className="flex flex-col gap-1">
           <span className="text-sm font-medium text-foreground">
@@ -136,12 +136,13 @@ export function useLaneColumns(
     {
       id: "status",
       header: t("tasks.coordination.status.column"),
-      className: "w-[128px]",
+      className: "w-[112px]",
       cell: (lane) => <LaneStatusBadge status={lane.status} />,
     },
     {
       id: "prerequisites",
       header: t("tasks.coordination.prerequisites.column"),
+      className: "w-[200px]",
       cell: (lane) => (
         <div className="flex flex-col gap-1">
           <p
@@ -177,7 +178,6 @@ export function useLaneColumns(
     {
       id: "outputs",
       header: t("tasks.coordination.lane.outputs"),
-      className: "w-[252px]",
       cell: (lane) => (
         <div
           className="flex flex-col gap-1"
@@ -211,7 +211,7 @@ export function useLaneColumns(
     {
       id: "child",
       header: t("tasks.coordination.child.column"),
-      className: "w-[140px]",
+      className: "w-[120px]",
       align: "end",
       cell: (lane) =>
         lane.childTaskId

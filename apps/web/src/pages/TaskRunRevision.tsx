@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { shortReference } from "@/lib/short-reference";
+import { shortCommit } from "@/lib/short-reference";
 import { summarizePatch } from "@/lib/patch";
 import { RunSelect } from "./task-run-select.tsx";
 import { ArtifactViewer } from "@/components/artifact-viewer";
@@ -335,8 +335,8 @@ function PatchContent(
   const labels = useMarkdownLabels();
   const [open, setOpen] = useState(false);
   const content = usePatchText(taskId, version);
-  const shortCommit = (sha: string | null) =>
-    sha === null ? t("tasks.run.unknown") : shortReference("commit", sha);
+  const commitLabel = (sha: string | null) =>
+    sha === null ? t("tasks.run.unknown") : shortCommit(sha);
   const summary = content.isError || content.data === undefined
     ? null
     : summarizePatch(content.data);
@@ -383,8 +383,8 @@ function PatchContent(
                 version.subjectHeadSha,
               ])}
               text={t("tasks.run.revision.range", {
-                from: shortCommit(version.subjectBaseSha ?? baseSha),
-                to: shortCommit(version.subjectHeadSha),
+                from: commitLabel(version.subjectBaseSha ?? baseSha),
+                to: commitLabel(version.subjectHeadSha),
               })}
             />
           </p>
