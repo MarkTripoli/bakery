@@ -11,7 +11,7 @@ import { ChevronDownIcon, Loader2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Collapsible,
   CollapsibleContent,
@@ -648,6 +648,9 @@ export function InstallationIntegrationsScreen(
                   </TabsTrigger>
                 ))}
               </TabsList>
+              {tabs.map((item) => (
+                <TabsContent forceMount key={item.id} value={item.id} />
+              ))}
             </Tabs>
           )
           : null}

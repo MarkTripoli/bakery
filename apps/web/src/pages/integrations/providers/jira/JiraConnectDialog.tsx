@@ -125,16 +125,20 @@ export function JiraConnectDialog(
           }}
         >
           {failure === null ? null : (
-            <div ref={notice} tabIndex={-1}>
-              <Notice data-testid="jira-failure" role="alert" tone="error">
-                {translate(FAILURE_KEY[failure.kind], { site: host })}
-                {replacing && failure.kind !== "siteCannotChange"
-                  ? ` ${
-                    translate("integrations.jira.failure.oldTokenStillInUse")
-                  }`
-                  : ""}
-              </Notice>
-            </div>
+            <Notice
+              data-testid="jira-failure"
+              ref={notice}
+              role="alert"
+              tabIndex={-1}
+              tone="error"
+            >
+              {translate(FAILURE_KEY[failure.kind], { site: host })}
+              {replacing && failure.kind !== "siteCannotChange"
+                ? ` ${
+                  translate("integrations.jira.failure.oldTokenStillInUse")
+                }`
+                : ""}
+            </Notice>
           )}
           <FormField
             error={siteError}

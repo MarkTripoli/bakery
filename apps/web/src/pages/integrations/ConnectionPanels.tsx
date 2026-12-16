@@ -12,7 +12,7 @@ export function BackToConnections() {
   const navigate = useNavigate();
   return (
     <a
-      className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
+      className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium text-foreground underline underline-offset-4"
       href={INTEGRATIONS_PATH}
       onClick={(event) => {
         event.preventDefault();
