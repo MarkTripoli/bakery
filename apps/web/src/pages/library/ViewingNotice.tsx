@@ -1,6 +1,4 @@
-import { InfoIcon } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 export function ViewingNotice(
@@ -13,27 +11,28 @@ export function ViewingNotice(
 ) {
   const { translate } = useI18n();
   return (
-    <Alert
+    <UI.InlineNotice
       data-testid="editor-viewing"
-      data-variant="information"
       role="status"
+      tone="information"
     >
-      <InfoIcon aria-hidden="true" />
-      <AlertDescription className="flex flex-col gap-2 text-foreground">
-        <p className="text-sm">
+      <UI.Stack gap="compact">
+        <UI.Text>
           {translate("library.editor.view.notice", { version })}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={onBack} variant="outline">
+        </UI.Text>
+        <UI.Inline gap="compact">
+          <UI.Button onClick={onBack} variant="secondary">
             {backLabel}
-          </Button>
-          {onUse === null ? null : (
-            <Button onClick={onUse} variant="outline">
-              {translate("library.workflow.versions.use")}
-            </Button>
-          )}
-        </div>
-      </AlertDescription>
-    </Alert>
+          </UI.Button>
+          {onUse === null
+            ? null
+            : (
+              <UI.Button onClick={onUse} variant="secondary">
+                {translate("library.workflow.versions.use")}
+              </UI.Button>
+            )}
+        </UI.Inline>
+      </UI.Stack>
+    </UI.InlineNotice>
   );
 }

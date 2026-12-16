@@ -1,22 +1,4 @@
-import { DataTable, SearchField } from "@bakery/ui";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { FormField } from "@/components/form-field";
-import { HelpTip } from "@/components/help-tip";
-import { SkillNotice } from "@/components/skills/skill-layout";
+import * as UI from "@bakery/ui";
 import { useEffect, useState } from "react";
 import type { Translator } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -186,21 +168,20 @@ function MoveButton(
 ) {
   const blocked = atEnd && !locked;
   return (
-    <TooltipProvider>
-      <Tooltip {...(blocked ? {} : { open: false })}>
-        <TooltipTrigger asChild>
-          <Button
-            aria-disabled={blocked || undefined}
-            disabled={locked}
-            onClick={blocked ? undefined : onMove}
-            variant="outline"
-          >
-            {label}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent align="start">{reason}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <UI.Tooltip
+      align="start"
+      content={blocked ? reason : ""}
+      variant="description"
+    >
+      <UI.Button
+        aria-disabled={blocked || undefined}
+        disabled={locked}
+        onClick={blocked ? undefined : onMove}
+        variant="secondary"
+      >
+        {label}
+      </UI.Button>
+    </UI.Tooltip>
   );
 }
 
@@ -252,9 +233,9 @@ export function StepPanel(
         title={target.name}
         {...(onViewAsCode === null ? {} : {
           footer: (
-            <Button variant="outline" onClick={onViewAsCode}>
+            <UI.Button variant="secondary" onClick={onViewAsCode}>
               {translate("library.editor.viewAsCode" as never)}
-            </Button>
+            </UI.Button>
           ),
         })}
       >
@@ -271,41 +252,39 @@ export function StepPanel(
         title={target.name}
         {...(onViewAsCode === null ? {} : {
           footer: (
-            <Button variant="outline" onClick={onViewAsCode}>
+            <UI.Button variant="secondary" onClick={onViewAsCode}>
               {translate("library.editor.viewAsCode" as never)}
-            </Button>
+            </UI.Button>
           ),
         })}
       >
-        <div className="flex flex-col gap-2">
+        <UI.Stack gap="compact">
           {target.skills === undefined || target.skills.kind === "hidden"
             ? null
             : <Skills skills={target.skills} attach={target.attach ?? null} />}
           {target.problem === undefined
             ? null
             : (
-              <SkillNotice role="status" tone="error">
+              <UI.InlineNotice role="status" tone="error">
                 {target.problem}
-              </SkillNotice>
+              </UI.InlineNotice>
             )}
-          {target.help === undefined
-            ? null
-            : <p className="text-sm">{target.help}</p>}
-          <p className="text-sm">
+          {target.help === undefined ? null : <UI.Text>{target.help}</UI.Text>}
+          <UI.Text>
             {translate(
               (target.skills === undefined || target.skills.kind === "hidden"
                 ? "library.editor.panel.codeOnly"
                 : "library.editor.panel.codeOnlyRest") as never,
             )}
-          </p>
+          </UI.Text>
           {target.agentFromSetup === true
             ? (
-              <p className="text-sm text-foreground/70">
+              <UI.Text variant="muted">
                 {translate("library.editor.panel.agentFromSetup" as never)}
-              </p>
+              </UI.Text>
             )
             : null}
-        </div>
+        </UI.Stack>
       </EditorPanel>
     );
   }
@@ -323,66 +302,65 @@ export function StepPanel(
       id="editor-step-panel"
       label={label}
       title={target.name}
-      footer={locked
-        ? undefined
-        : (
-          <div className="flex flex-wrap items-center gap-2">
-            <MoveButton
-              atEnd={!target.canMoveUp}
-              label={translate("library.editor.panel.moveUp" as never)}
-              locked={target.disabled}
-              onMove={target.onMoveUp}
-              reason={translate("library.editor.panel.firstAlready")}
-            />
-            <MoveButton
-              atEnd={!target.canMoveDown}
-              label={translate("library.editor.panel.moveDown" as never)}
-              locked={target.disabled}
-              onMove={target.onMoveDown}
-              reason={translate("library.editor.panel.lastAlready")}
-            />
-            <Button
-              variant="destructive"
-              disabled={!target.deletable}
-              onClick={target.onRemove}
-            >
-              {translate("library.editor.panel.remove" as never)}
-            </Button>
-          </div>
-        )}
+      footer={locked ? undefined : (
+        <UI.Inline gap="compact">
+          <MoveButton
+            atEnd={!target.canMoveUp}
+            label={translate("library.editor.panel.moveUp" as never)}
+            locked={target.disabled}
+            onMove={target.onMoveUp}
+            reason={translate("library.editor.panel.firstAlready")}
+          />
+          <MoveButton
+            atEnd={!target.canMoveDown}
+            label={translate("library.editor.panel.moveDown" as never)}
+            locked={target.disabled}
+            onMove={target.onMoveDown}
+            reason={translate("library.editor.panel.lastAlready")}
+          />
+          <UI.Button
+            variant="destructive"
+            // A step Bakery cannot read is exactly the one a person must be
+            // able to delete, so only a read-only page disables this button
+            // (#67 UX ruling 6932934119 fix 6).
+            disabled={!target.deletable}
+            onClick={target.onRemove}
+          >
+            {translate("library.editor.panel.remove" as never)}
+          </UI.Button>
+        </UI.Inline>
+      )}
     >
-      <div className="flex flex-col gap-2">
+      <UI.Stack gap="compact">
         {locked
           ? (
-            <p className="text-sm">
+            <UI.Text>
               {translate("library.editor.panel.codeOnly")}
-            </p>
+            </UI.Text>
           )
           : null}
-        {line === undefined ? null : <p className="text-sm">{line}</p>}
+        {line === undefined ? null : <UI.Text>{line}</UI.Text>}
         {target.agentFromSetup === true
           ? (
-            <p className="text-sm text-foreground/70">
+            <UI.Text variant="muted">
               {translate("library.editor.panel.agentFromSetup" as never)}
-            </p>
+            </UI.Text>
           )
           : null}
         {target.problem === undefined
           ? null
           : (
-            <SkillNotice role="status" tone="error">
+            <UI.InlineNotice role="status" tone="error">
               {target.problem}
-            </SkillNotice>
+            </UI.InlineNotice>
           )}
-        {target.code === undefined
-          ? null
-          : (
-            <p className="text-xs text-foreground/70">
-              {translate("library.editor.card.writtenInCode" as never, {
-                code: target.code,
-              })}
-            </p>
-          )}
+        {target.code === undefined ? null : (
+          <UI.Text variant="caption">
+            {translate("library.editor.card.writtenInCode" as never, {
+              code: target.code,
+            })}
+          </UI.Text>
+        )}
         {target.notify === undefined
           ? null
           : <NotifyPanelBody key={target.notify.stepId} {...target.notify} />}
@@ -398,7 +376,7 @@ export function StepPanel(
         {target.skills.kind === "hidden"
           ? null
           : <Skills attach={target.attach} skills={target.skills} />}
-      </div>
+      </UI.Stack>
     </EditorPanel>
   );
 }
@@ -513,25 +491,23 @@ function LoopPanel(
       title={target.name}
       {...(onViewAsCode === null ? {} : {
         footer: (
-          <Button variant="outline" onClick={onViewAsCode}>
+          <UI.Button variant="secondary" onClick={onViewAsCode}>
             {translate("library.editor.viewAsCode" as never)}
-          </Button>
+          </UI.Button>
         ),
       })}
     >
-      <div className="flex flex-col gap-2">
-        {target.help === undefined
-          ? null
-          : <p className="text-sm">{target.help}</p>}
+      <UI.Stack gap="compact">
+        {target.help === undefined ? null : <UI.Text>{target.help}</UI.Text>}
         {fields.map(({ field, label }) => (
-          <FormField
+          <UI.Field
             key={field}
             error={shown?.field === field ? shown.error : undefined}
             hint={hintFor(field)}
             htmlFor={`loop-${field}`}
             label={label}
           >
-            <Input
+            <UI.TextInput
               autoComplete="off"
               id={`loop-${field}`}
               inputMode="numeric"
@@ -539,8 +515,7 @@ function LoopPanel(
               min={1}
               name={field}
               onBlur={commit}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
+              onChange={(value) => {
                 setDraft((held) => ({ ...held, [field]: value }));
                 if (shown?.field === field) setShown(null);
               }}
@@ -553,10 +528,10 @@ function LoopPanel(
               type="number"
               value={draft[field]}
             />
-          </FormField>
+          </UI.Field>
         ))}
-        <p className="text-sm text-foreground/70">{t("codeUntil")}</p>
-      </div>
+        <UI.Text variant="muted">{t("codeUntil")}</UI.Text>
+      </UI.Stack>
     </EditorPanel>
   );
 }
@@ -581,40 +556,40 @@ function Skills(
   const nothingOnOffer = attach !== null && attach.state === "ready" &&
     attach.offered === 0;
   return (
-    <div className="flex flex-col gap-2" data-testid="step-skills">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm font-medium">{t("title")}</p>
-        <HelpTip label={t("helpLabel")}>{t("help")}</HelpTip>
-      </div>
+    <UI.Stack data-testid="step-skills" gap="compact">
+      <UI.Inline gap="compact">
+        <UI.Text variant="strong">{t("title")}</UI.Text>
+        <UI.HelpTip label={t("helpLabel")}>{t("help")}</UI.HelpTip>
+      </UI.Inline>
       {skills.kind === "loading"
         ? (
           <LoadingArea>
             <div aria-busy="true">
-              <Skeleton className="h-9 w-full" />
+              <UI.Skeleton shape="row" />
             </div>
           </LoadingArea>
         )
         : skills.kind === "failed"
         ? (
-          <SkillNotice
+          <UI.InlineNotice
             action={
-              <Button onClick={skills.onRetry} variant="outline">
+              <UI.Button onClick={skills.onRetry} variant="secondary">
                 {translate("core.actions.retry" as never)}
-              </Button>
+              </UI.Button>
             }
             role="status"
             tone="error"
           >
             {t("failed")}
-          </SkillNotice>
+          </UI.InlineNotice>
         )
         : skills.rows.length === 0
         // With nothing on offer the picker's own line says so: one empty line, not two.
         ? (nothingOnOffer
           ? null
-          : <p className="text-sm text-foreground/70">{t("empty")}</p>)
+          : <UI.Text variant="muted">{t("empty")}</UI.Text>)
         : (
-          <div className="flex flex-col gap-3" role="list">
+          <UI.Stack gap="comfortable" role="list">
             {skills.rows.map((row) => (
               <SkillRow
                 attach={attach}
@@ -623,7 +598,7 @@ function Skills(
                 t={t}
               />
             ))}
-          </div>
+          </UI.Stack>
         )}
       {attach === null || skills.kind !== "ready" ? null : (
         <AttachSkill
@@ -632,7 +607,7 @@ function Skills(
           t={t}
         />
       )}
-    </div>
+    </UI.Stack>
   );
 }
 
@@ -655,17 +630,17 @@ function AttachSkill(
   const { translate } = useI18n();
   if (attach.state === "failed") {
     return (
-      <SkillNotice
+      <UI.InlineNotice
         action={
-          <Button onClick={attach.onRetry} variant="outline">
+          <UI.Button onClick={attach.onRetry} variant="secondary">
             {translate("core.actions.retry" as never)}
-          </Button>
+          </UI.Button>
         }
         role="status"
         tone="error"
       >
         {t("picker.failed")}
-      </SkillNotice>
+      </UI.InlineNotice>
     );
   }
   if (attach.state === "ready" && attach.choices.length === 0) {
@@ -673,21 +648,17 @@ function AttachSkill(
     // what it has, and one short line says nothing more can be attached.
     const none = attach.offered === 0 && !hasRows;
     return (
-      <p
-        className={none
-          ? "text-sm text-foreground/70"
-          : "text-xs text-foreground/70"}
-      >
+      <UI.Text variant={none ? "muted" : "caption"}>
         {t(none ? "picker.empty" : "picker.allAttached")}
-      </p>
+      </UI.Text>
     );
   }
   if (attach.state === "loading") {
     return (
       <LoadingArea>
-        <Button aria-busy disabled variant="outline">
+        <UI.Button aria-busy disabled variant="secondary">
           {t("picker.placeholder")}
-        </Button>
+        </UI.Button>
       </LoadingArea>
     );
   }
@@ -725,7 +696,7 @@ function SkillPicker(
     return inGroup.filter(matches).map((choice) => {
       const same = inGroup.filter((other) => other.name === choice.name).length;
       return (
-        <Button
+        <UI.Button
           data-pick-skill={choice.value}
           key={choice.value}
           onClick={() => {
@@ -733,67 +704,64 @@ function SkillPicker(
             setQuery("");
             onPick(choice.value);
           }}
-          variant="ghost"
+          variant="quiet"
         >
           <span>
             {choice.name}
             {t("picker.versionTail", { version: choice.revision })}
             {same > 1 ? t("picker.slugTail", { slug: choice.slug }) : null}
           </span>
-        </Button>
+        </UI.Button>
       );
     });
   };
   const organization = optionsOf("organization");
   const personal = optionsOf("private");
   return (
-    <Popover
+    <UI.Popover
+      label={t("picker.label")}
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) setQuery("");
       }}
       open={open}
+      trigger={trigger}
+      triggerAppearance="toolbar"
+      variant="interactive"
     >
-      <PopoverTrigger asChild>
-        <Button variant="outline">{trigger}</Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" aria-label={t("picker.label")}>
-        <div className="flex flex-col gap-2" data-testid="skill-picker">
-          <SearchField
-            clearLabel={translate("core.actions.clearSearch")}
-            aria-label={t("picker.find")}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            placeholder={t("picker.find")}
-            value={query}
-          />
-          <div className="flex flex-col gap-2" data-picker-list="true">
-            {organization.length === 0 && personal.length === 0
-              ? (
-                <p className="text-sm text-foreground/70">
-                  {t("picker.noMatch", { text: query })}
-                </p>
-              )
-              : null}
-            {organization.length === 0 ? null : (
-              <>
-                <p className="text-sm font-medium">
-                  {t("picker.groupOrganization")}
-                </p>
-                {organization}
-              </>
-            )}
-            {personal.length === 0 ? null : (
-              <>
-                <p className="text-sm font-medium">
-                  {t("picker.groupPrivate")}
-                </p>
-                {personal}
-              </>
-            )}
-          </div>
-        </div>
-      </PopoverContent>
-    </Popover>
+      <UI.Stack data-testid="skill-picker" gap="compact">
+        <UI.SearchField
+          clearLabel={translate("core.actions.clearSearch")}
+          aria-label={t("picker.find")}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          placeholder={t("picker.find")}
+          value={query}
+        />
+        <UI.Stack data-picker-list="true" gap="compact">
+          {organization.length === 0 && personal.length === 0
+            ? (
+              <UI.Text variant="muted">
+                {t("picker.noMatch", { text: query })}
+              </UI.Text>
+            )
+            : null}
+          {organization.length === 0 ? null : (
+            <>
+              <UI.Text variant="strong">
+                {t("picker.groupOrganization")}
+              </UI.Text>
+              {organization}
+            </>
+          )}
+          {personal.length === 0 ? null : (
+            <>
+              <UI.Text variant="strong">{t("picker.groupPrivate")}</UI.Text>
+              {personal}
+            </>
+          )}
+        </UI.Stack>
+      </UI.Stack>
+    </UI.Popover>
   );
 }
 
@@ -814,25 +782,21 @@ function SkillRow(
   // A skill that cannot be used says what happened; what to do about it comes with the controls.
   if (row.status !== "available") {
     return (
-      <div
-        className="flex flex-col gap-1"
-        data-skill-status={row.status}
-        role="listitem"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm font-medium">
+      <UI.Stack data-skill-status={row.status} gap="tight" role="listitem">
+        <UI.Inline gap="compact">
+          <UI.Text variant="strong">
             {row.name === null
               ? t(`slot.${row.status}.titleUnnamed`)
               : t(`slot.${row.status}.title`, { name })}
-          </p>
-        </div>
-        <p className="text-sm text-foreground/70">
+          </UI.Text>
+        </UI.Inline>
+        <UI.Text variant="muted">
           {row.status === "missing" && row.name === null
             ? t("slot.missing.bodyUnnamed")
             : row.status === "stopped" && row.mine
             ? t("slot.stopped.bodyOwner")
             : t(`slot.${row.status}.body`, { name })}
-        </p>
+        </UI.Text>
         {
           /* Its own two actions, so no badge: Choose takes the place, Remove drops it. Nothing
             is drawn that cannot apply (no picker to offer, or a page that cannot edit). */
@@ -840,14 +804,14 @@ function SkillRow(
         {row.onRemove === undefined && attach === null
           ? null
           : (
-            <div className="flex flex-wrap items-center gap-2">
+            <UI.Inline gap="compact">
               {}
               {row.status === "stopped" && row.mine && attach !== null &&
                   attach.state === "ready" && row.stepPath !== undefined &&
                   row.versionId != null && attach.canChoose(row.versionId)
                 ? (
-                  <Button
-                    variant="outline"
+                  <UI.Button
+                    variant="secondary"
                     onClick={() =>
                       attach.onChoose(row.versionId!, {
                         stepPath: row.stepPath!,
@@ -855,7 +819,7 @@ function SkillRow(
                       })}
                   >
                     {t("slot.allowAgain")}
-                  </Button>
+                  </UI.Button>
                 )
                 : null}
               {attach === null || attach.state !== "ready" ||
@@ -874,38 +838,38 @@ function SkillRow(
                   />
                 )}
               {row.onRemove === undefined ? null : (
-                <Button
+                <UI.Button
                   aria-label={row.name === null
                     ? t("slot.removeMissing")
                     : t("remove.label", { name })}
                   onClick={row.onRemove}
-                  variant="ghost"
+                  variant="quiet"
                 >
                   {t("remove.action")}
-                </Button>
+                </UI.Button>
               )}
-            </div>
+            </UI.Inline>
           )}
-      </div>
+      </UI.Stack>
     );
   }
   const personal = row.scope === "personal";
   return (
-    <div className="flex flex-col gap-1" role="listitem">
-      <div className="flex flex-wrap items-center gap-2" data-hung-tip>
-        <p className="text-sm font-medium">{name}</p>
-        {personal ? <Badge variant="secondary">{t("private")}</Badge> : null}
+    <UI.Stack gap="tight" role="listitem">
+      <UI.Inline data-hung-tip gap="compact">
+        <UI.Text variant="strong">{name}</UI.Text>
+        {personal ? <UI.Badge tone="neutral">{t("private")}</UI.Badge> : null}
         {personal && !row.mine
           ? (
-            <HelpTip label={t("privateHelpLabel", { name })}>
+            <UI.HelpTip label={t("privateHelpLabel", { name })}>
               {owner === ""
                 ? t("privateHelpUnnamed")
                 : t("privateHelp", { owner })}
-            </HelpTip>
+            </UI.HelpTip>
           )
           : null}
-      </div>
-      <p className="text-sm text-foreground/70">
+      </UI.Inline>
+      <UI.Text variant="muted">
         {personal
           ? row.mine
             ? t("row.mine", { version })
@@ -915,21 +879,19 @@ function SkillRow(
           : t(row.scope === "global" ? "row.global" : "row.organization", {
             version,
           })}
-      </p>
-      {row.onRemove === undefined
-        ? null
-        : (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              aria-label={t("remove.label", { name })}
-              onClick={row.onRemove}
-              variant="ghost"
-            >
-              {t("remove.action")}
-            </Button>
-          </div>
-        )}
-    </div>
+      </UI.Text>
+      {row.onRemove === undefined ? null : (
+        <UI.Inline>
+          <UI.Button
+            aria-label={t("remove.label", { name })}
+            onClick={row.onRemove}
+            variant="quiet"
+          >
+            {t("remove.action")}
+          </UI.Button>
+        </UI.Inline>
+      )}
+    </UI.Stack>
   );
 }
 
@@ -952,23 +914,23 @@ export function TeamPanelBody(
   const edit = target.edit;
   const opened = target.seats.find((row) => row.id === open);
   return (
-    <div className="flex flex-col gap-4" data-team-panel="true">
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2" data-hung-tip>
-          <p className="text-sm font-medium">
+    <UI.Stack gap="standard" data-team-panel="true">
+      <UI.Stack gap="compact">
+        <UI.Inline data-hung-tip gap="compact">
+          <UI.Text variant="strong">
             {say("library.editor.team.panel.seats")}
-          </p>
+          </UI.Text>
           {target.seats.some((row) => row.capacity !== undefined)
             ? (
-              <HelpTip
+              <UI.HelpTip
                 label={say("library.editor.team.panel.capacityHelpLabel")}
               >
                 {say("library.editor.team.panel.capacityHelp")}
-              </HelpTip>
+              </UI.HelpTip>
             )
             : null}
-        </div>
-        <DataTable<TeamSeatRow>
+        </UI.Inline>
+        <UI.DataTable<TeamSeatRow>
           caption={say("library.editor.team.panel.seats")}
           captionHidden
           columns={[
@@ -976,53 +938,51 @@ export function TeamPanelBody(
               id: "seat",
               header: say("library.editor.team.panel.seat"),
               cell: (row) => (
-                <div className="flex flex-col gap-0">
-                  <div className="flex flex-wrap items-center gap-2">
+                <UI.Stack gap="none">
+                  <UI.Inline gap="compact">
                     {row.seat}
                     {row.entry
                       ? (
-                        <Badge variant="secondary">
+                        <UI.Badge tone="neutral">
                           {say("library.editor.team.startsHere")}
-                        </Badge>
+                        </UI.Badge>
                       )
                       : null}
-                  </div>
+                  </UI.Inline>
                   {row.onlyAfter === say("library.editor.team.panel.noGate")
                     ? null
                     : (
-                      <p className="text-sm text-foreground/70">
+                      <UI.Text variant="muted">
                         {translate("library.editor.team.seatGated" as never, {
                           seats: row.onlyAfter,
                         } as never)}
-                      </p>
+                      </UI.Text>
                     )}
                   {row.capacity === undefined && row.waits === undefined
                     ? null
                     : (
-                      <p className="text-sm text-foreground/70">
+                      <UI.Text variant="muted">
                         {[row.capacity, row.waits].filter(Boolean).join(" · ")}
-                      </p>
+                      </UI.Text>
                     )}
-                  {edit === undefined
-                    ? null
-                    : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          aria-label={translate(
-                            "library.editor.seat.editLabel" as never,
-                            { seat: row.seat } as never,
-                          )}
-                          onClick={() => {
-                            setSaved(null);
-                            setOpen(row.id);
-                          }}
-                          variant="ghost"
-                        >
-                          {say("library.editor.seat.edit")}
-                        </Button>
-                      </div>
-                    )}
-                </div>
+                  {edit === undefined ? null : (
+                    <UI.Inline gap="compact">
+                      <UI.Button
+                        aria-label={translate(
+                          "library.editor.seat.editLabel" as never,
+                          { seat: row.seat } as never,
+                        )}
+                        onClick={() => {
+                          setSaved(null);
+                          setOpen(row.id);
+                        }}
+                        variant="quiet"
+                      >
+                        {say("library.editor.seat.edit")}
+                      </UI.Button>
+                    </UI.Inline>
+                  )}
+                </UI.Stack>
               ),
             },
             {
@@ -1061,13 +1021,13 @@ export function TeamPanelBody(
         )}
         {saved === null
           ? null
-          : <p className="text-sm text-foreground/70" role="status">{saved}</p>}
-      </div>
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium">
+          : <UI.Text role="status" variant="muted">{saved}</UI.Text>}
+      </UI.Stack>
+      <UI.Stack gap="compact">
+        <UI.Text variant="strong">
           {say("library.editor.team.panel.exits")}
-        </p>
-        <DataTable<TeamExitRow>
+        </UI.Text>
+        <UI.DataTable<TeamExitRow>
           caption={say("library.editor.team.panel.exits")}
           captionHidden
           columns={[
@@ -1090,22 +1050,20 @@ export function TeamPanelBody(
           getRowKey={(row) => row.exit}
           rows={[...target.exits]}
         />
-      </div>
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium">
+      </UI.Stack>
+      <UI.Stack gap="compact">
+        <UI.Text variant="strong">
           {say("library.editor.team.panel.limits")}
-        </p>
-        {target.limits.map((line) => (
-          <p className="text-sm" key={line}>{line}</p>
-        ))}
-      </div>
+        </UI.Text>
+        {target.limits.map((line) => <UI.Text key={line}>{line}</UI.Text>)}
+      </UI.Stack>
       {canViewCode
         ? (
-          <p className="text-sm text-foreground/70">
+          <UI.Text variant="muted">
             {say("library.editor.team.panel.edit")}
-          </p>
+          </UI.Text>
         )
         : null}
-    </div>
+    </UI.Stack>
   );
 }

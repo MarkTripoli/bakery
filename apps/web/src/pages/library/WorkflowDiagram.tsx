@@ -10,26 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  CanvasFrame,
-  IconGlyph,
-  OutlineList,
-  OutlineRow,
-  Popover,
-  SearchField,
-  Sheet,
-  StepCard,
-  StepGroup,
-} from "@bakery/ui";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { ArtifactNotice } from "../ArtifactPublish.tsx";
+import * as UI from "@bakery/ui";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
@@ -133,11 +114,9 @@ export type DiagramProps = {
   readonly workflowOf?: WorkflowOf;
 };
 
-const MARK_TONE: Readonly<Record<SuggestionMark, string>> = {
-  new: "bg-success/10 text-success",
-  changed: "bg-primary/10 text-primary",
-  removed: "",
-};
+const MARK_TONE: Readonly<
+  Record<SuggestionMark, "success" | "information" | "neutral">
+> = { new: "success", changed: "information", removed: "neutral" };
 
 const GROUP_LABEL: Readonly<Record<GroupLabel, string>> = {
   yes: "library.editor.group.yes",
@@ -165,9 +144,7 @@ function cannotRunText(
   say: Say,
 ): ReactNode {
   const line = cannotRunLine(seat, say);
-  return line === undefined
-    ? null
-    : <p className="text-sm text-foreground/70">{line}</p>;
+  return line === undefined ? null : <UI.Text variant="muted">{line}</UI.Text>;
 }
 
 export function WorkflowDiagram(
@@ -262,39 +239,37 @@ export function WorkflowDiagram(
   }, [measureListFade]);
 
   const pickerBody = (
-    <div className="flex flex-col gap-2" data-testid="step-picker">
+    <UI.Stack gap="compact" data-testid="step-picker">
       {offer === undefined ? null : (
-        <p className="text-sm text-foreground/70">
+        <UI.Text variant="muted">
           {translate("library.editor.picker.limited")}
-        </p>
+        </UI.Text>
       )}
-      <SearchField
+      <UI.SearchField
         clearLabel={translate("core.actions.clearSearch" as never)}
         aria-label={translate("library.editor.picker.search" as never)}
         placeholder={translate("library.editor.picker.search" as never)}
         value={pickQuery}
-        onChange={(event) =>
-          setPickQuery(event.currentTarget.value)}
+        onChange={(event) => setPickQuery(event.currentTarget.value)}
       />
-      <div
-        className="flex flex-col gap-2"
+      <UI.Stack
+        gap="compact"
         data-picker-fade-bottom={listFade.bottom ? "true" : undefined}
         data-picker-fade-top={listFade.top ? "true" : undefined}
         data-picker-list="true"
-        onScroll={(event) =>
-          measureListFade(event.currentTarget)}
+        onScroll={(event) => measureListFade(event.currentTarget)}
         ref={setListEl}
       >
         {offered.length === 0
           ? (
-            <p className="text-sm text-foreground/70">
+            <UI.Text variant="muted">
               {translate("library.editor.picker.none" as never)}
-            </p>
+            </UI.Text>
           )
           : offered.map((uses) => (
-            <Button
+            <UI.Button
               key={uses}
-              variant="ghost"
+              variant="quiet"
               data-pick-step={uses}
               onClick={() => onPick(uses)}
             >
@@ -302,13 +277,13 @@ export function WorkflowDiagram(
                 <span data-pick-title="true">{title(uses)}</span>
                 <span data-pick-line="true">{line(uses)}</span>
               </span>
-            </Button>
+            </UI.Button>
           ))}
-      </div>
-      <Button variant="outline" onClick={onPickClose}>
+      </UI.Stack>
+      <UI.Button variant="secondary" onClick={onPickClose}>
         {translate("library.editor.picker.cancel" as never)}
-      </Button>
-    </div>
+      </UI.Button>
+    </UI.Stack>
   );
 
   const drawn = useMemo<Tree>(() => ({
@@ -373,9 +348,9 @@ export function WorkflowDiagram(
       : { group, route, seat };
   };
   const startsHere = (
-    <Badge variant="secondary">
+    <UI.Badge tone="neutral">
       {translate("library.editor.team.startsHere" as never)}
-    </Badge>
+    </UI.Badge>
   );
   const seatCard = (node: TreeStep): ReactNode => {
     const found = seatOf(node);
@@ -383,7 +358,7 @@ export function WorkflowDiagram(
     const { group, route, seat } = found;
     return (
       <div data-card={node.id} data-seat={seat.id}>
-        <StepCard
+        <UI.StepCard
           aria-label={seatName(seat, say)}
           title={seatName(seat, say)}
           summary={filledBy(seat, say, agentName, workflowOf)}
@@ -391,15 +366,15 @@ export function WorkflowDiagram(
             <>
               {seat.id === route.entry ? startsHere : null}
               {cannotRunText(seat, say)}
-              <p className="text-sm text-foreground/70">
+              <UI.Text variant="muted">
                 {handsToLine(route, seat, say)}
-              </p>
+              </UI.Text>
               {seatGateLine(route, seat, say, locale) === undefined
                 ? null
                 : (
-                  <p className="text-sm text-foreground/70">
+                  <UI.Text variant="muted">
                     {seatGateLine(route, seat, say, locale)}
-                  </p>
+                  </UI.Text>
                 )}
             </>
           }
@@ -431,7 +406,7 @@ export function WorkflowDiagram(
       : translate("library.editor.addBefore", { before: title(next) });
     return (
       <>
-        <Popover
+        <UI.Popover
           floating
           open={phone ? false : open}
           label={addLabel}
@@ -444,10 +419,10 @@ export function WorkflowDiagram(
           trigger={<span data-add-highlight="true">+</span>}
         >
           {pickerBody}
-        </Popover>
+        </UI.Popover>
         {phone && open
           ? (
-            <Sheet
+            <UI.Sheet
               open
               variant="bottom"
               title={translate("library.editor.picker.title" as never)}
@@ -456,7 +431,7 @@ export function WorkflowDiagram(
               }}
             >
               {pickerBody}
-            </Sheet>
+            </UI.Sheet>
           )
           : null}
       </>
@@ -510,13 +485,11 @@ export function WorkflowDiagram(
   };
   const chipOf = (node: TreeStep): ReactNode => {
     const mark = marks?.get(node.id);
-    return mark === undefined
-      ? null
-      : (
-        <Badge variant="secondary" className={MARK_TONE[mark]}>
-          {translate(`library.suggested.chip.${mark}` as never)}
-        </Badge>
-      );
+    return mark === undefined ? null : (
+      <UI.Badge tone={MARK_TONE[mark]}>
+        {translate(`library.suggested.chip.${mark}` as never)}
+      </UI.Badge>
+    );
   };
   const titleOf = (node: TreeStep): ReactNode =>
     marks?.get(node.id) === "removed"
@@ -528,13 +501,13 @@ export function WorkflowDiagram(
     const marked = facts.codeOnly && !insideBox.has(node.id);
     return (
       <div data-card={node.id}>
-        <StepCard
+        <UI.StepCard
           aria-label={markedName(node, marked)}
           codeMark={marked ? codeMark() : undefined}
           faded={marks?.get(node.id) === "removed"}
           icon={facts.glyph === undefined
             ? undefined
-            : <IconGlyph name={facts.glyph as never} size="small" />}
+            : <UI.IconGlyph name={facts.glyph as never} size="small" />}
           title={titleOf(node)}
           selected={selectedId === node.id}
           needsSetup={facts.drawing}
@@ -564,8 +537,8 @@ export function WorkflowDiagram(
 
   const startCard = (
     <div data-card="start">
-      <StepCard
-        icon={<IconGlyph name="lightning" size="small" />}
+      <UI.StepCard
+        icon={<UI.IconGlyph name="lightning" size="small" />}
         title={start?.title ??
           translate("library.editor.howItStarts")}
         summary={start?.line ??
@@ -581,16 +554,11 @@ export function WorkflowDiagram(
 
   const codeMark = (): ReactNode =>
     editedInCode === undefined ? undefined : (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span aria-label={editedInCode} role="img">
-              <IconGlyph name={"code" as never} size="small" />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{editedInCode}</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <UI.Tooltip content={editedInCode}>
+        <span aria-label={editedInCode} role="img">
+          <UI.IconGlyph name={"code" as never} size="small" />
+        </span>
+      </UI.Tooltip>
     );
 
   const loopLimit = (loop: TreeLoop): string => {
@@ -676,14 +644,14 @@ export function WorkflowDiagram(
     const name = GROUP_ICON[label];
     return name === undefined
       ? undefined
-      : <IconGlyph name={name as never} size="small" />;
+      : <UI.IconGlyph name={name as never} size="small" />;
   };
 
   const renderBlock = (block: CanvasBlock): ReactNode => {
     switch (block.kind) {
       case "lane":
         return block.empty
-          ? <p className="text-sm text-foreground/70">{noSteps}</p>
+          ? <UI.Text variant="muted">{noSteps}</UI.Text>
           : null;
       case "start":
         return startCard;
@@ -694,17 +662,17 @@ export function WorkflowDiagram(
       case "end":
         return (
           <span data-canvas-end="true">
-            <p className="text-xs text-foreground/70">
+            <UI.Text variant="caption">
               {translate("library.editor.pathEnd" as never)}
-            </p>
+            </UI.Text>
           </span>
         );
       case "if":
         return (
-          <StepGroup
+          <UI.StepGroup
             data-group="if"
             codeMark={marked.has(block.id) ? codeMark() : undefined}
-            icon={<IconGlyph name="branch" size="small" />}
+            icon={<UI.IconGlyph name="branch" size="small" />}
             label={translate("library.editor.group.if" as never)}
           />
         );
@@ -721,7 +689,7 @@ export function WorkflowDiagram(
           const subtitle = teamSubtitle(route, say);
           const exits = exitsLine(route, say, locale);
           return (
-            <StepGroup
+            <UI.StepGroup
               data-group={group.label}
               codeMark={inCode ? codeMark() : undefined}
               empty={group.children.length === 0 ? noSteps : undefined}
@@ -730,9 +698,9 @@ export function WorkflowDiagram(
               limit={subtitle}
               notice={holdsSeatRunsCannotStart(route)
                 ? (
-                  <ArtifactNotice tone="information">
+                  <UI.InlineNotice tone="neutral">
                     {translate("library.editor.team.notice" as never)}
-                  </ArtifactNotice>
+                  </UI.InlineNotice>
                 )
                 : undefined}
               onSelect={canManage ? () => onSelect(group.id) : undefined}
@@ -747,7 +715,7 @@ export function WorkflowDiagram(
           );
         }
         return (
-          <StepGroup
+          <UI.StepGroup
             data-group={group.label}
             codeMark={inCode ? codeMark() : undefined}
             empty={group.children.length === 0
@@ -798,14 +766,14 @@ export function WorkflowDiagram(
     const facts = stepFacts(node);
     const marked = facts.codeOnly && !inCode;
     return (
-      <OutlineRow
+      <UI.OutlineRow
         add={outlineAdd(node.id)}
         codeMark={marked ? codeMark() : undefined}
         data-card={node.id}
         faded={marks?.get(node.id) === "removed"}
         icon={facts.glyph === undefined
           ? undefined
-          : <IconGlyph name={facts.glyph as never} size="small" />}
+          : <UI.IconGlyph name={facts.glyph as never} size="small" />}
         key={node.id}
         needsSetup={facts.drawing}
         needsSetupLabel={translate("library.editor.card.needsSetup" as never)}
@@ -832,8 +800,8 @@ export function WorkflowDiagram(
   };
   const innerList = (held: readonly TreeNode[]): ReactNode =>
     held.length === 0
-      ? <p className="text-sm text-foreground/70">{noSteps}</p>
-      : <OutlineList>{outlineRows(held, true)}</OutlineList>;
+      ? <UI.Text variant="muted">{noSteps}</UI.Text>
+      : <UI.OutlineList>{outlineRows(held, true)}</UI.OutlineList>;
   const teamRow = (node: TreeGroup, inCode: boolean): ReactNode => {
     const route = node.route;
     if (route === undefined) return null;
@@ -841,7 +809,7 @@ export function WorkflowDiagram(
     const subtitle = teamSubtitle(route, say);
     const exits = exitsLine(route, say, locale);
     return (
-      <OutlineRow
+      <UI.OutlineRow
         add={addBefore?.has(node.id) ? outlineAdd(node.id) : undefined}
         codeMark={inCode ? undefined : codeMark()}
         data-group={node.label}
@@ -857,21 +825,21 @@ export function WorkflowDiagram(
         summary={subtitle}
         title={title}
       >
-        <OutlineList>
+        <UI.OutlineList>
           {holdsSeatRunsCannotStart(route)
             ? (
-              <OutlineRow
+              <UI.OutlineRow
                 caption
                 title={
-                  <ArtifactNotice tone="information">
+                  <UI.InlineNotice tone="neutral">
                     {translate("library.editor.team.notice" as never)}
-                  </ArtifactNotice>
+                  </UI.InlineNotice>
                 }
               />
             )
             : null}
           {route.seats.map((seat) => (
-            <OutlineRow
+            <UI.OutlineRow
               data-card={seat.step.id}
               data-seat={seat.id}
               key={seat.step.id}
@@ -896,20 +864,20 @@ export function WorkflowDiagram(
             />
           ))}
           {exits === undefined ? null : (
-            <OutlineRow
+            <UI.OutlineRow
               caption
-              title={<p className="text-sm text-foreground/70">{exits}</p>}
+              title={<UI.Text variant="muted">{exits}</UI.Text>}
             />
           )}
-        </OutlineList>
-      </OutlineRow>
+        </UI.OutlineList>
+      </UI.OutlineRow>
     );
   };
   const groupRow = (node: TreeGroup, inCode: boolean): ReactNode => {
     if (node.route !== undefined) return teamRow(node, inCode);
     const limit = limitOf(node);
     return (
-      <OutlineRow
+      <UI.OutlineRow
         add={addBefore?.has(node.id) ? outlineAdd(node.id) : undefined}
         codeMark={inCode ? undefined : codeMark()}
         data-group={node.label}
@@ -928,46 +896,42 @@ export function WorkflowDiagram(
       >
         {node.children.length === 0
           ? (
-            <OutlineList>
-              <OutlineRow
+            <UI.OutlineList>
+              <UI.OutlineRow
                 caption
                 title={
-                  <p className="text-sm text-foreground/70">
-                    {emptyWords(node.label)}
-                  </p>
+                  <UI.Text variant="muted">{emptyWords(node.label)}</UI.Text>
                 }
               />
-            </OutlineList>
+            </UI.OutlineList>
           )
           : node.lanes === undefined
           ? innerList(node.children)
           : node.lanes.map((lane, position) => (
             <Fragment key={position}>
-              <OutlineList>
-                <OutlineRow
+              <UI.OutlineList>
+                <UI.OutlineRow
                   caption
                   title={
-                    <p className="text-sm text-foreground/70">
+                    <UI.Text variant="muted">
                       {translate("library.editor.group.lane", {
                         n: position + 1,
                       })}
-                    </p>
+                    </UI.Text>
                   }
                 />
                 {lane.length === 0
                   ? (
-                    <OutlineRow
+                    <UI.OutlineRow
                       caption
-                      title={
-                        <p className="text-sm text-foreground/70">{noSteps}</p>
-                      }
+                      title={<UI.Text variant="muted">{noSteps}</UI.Text>}
                     />
                   )
                   : outlineRows(lane, true)}
-              </OutlineList>
+              </UI.OutlineList>
             </Fragment>
           ))}
-      </OutlineRow>
+      </UI.OutlineRow>
     );
   };
   const outlineRows = (
@@ -987,29 +951,29 @@ export function WorkflowDiagram(
         next.label === "otherwise"
       ) {
         rows.push(
-          <OutlineRow
+          <UI.OutlineRow
             add={addBefore?.has(`if-${node.id}`)
               ? outlineAdd(`if-${node.id}`)
               : undefined}
             codeMark={inCode ? undefined : codeMark()}
             data-group="if"
-            icon={<IconGlyph name="branch" size="small" />}
+            icon={<UI.IconGlyph name="branch" size="small" />}
             key={`if-${node.id}`}
             title={translate("library.editor.group.if" as never)}
           >
-            <OutlineList>
+            <UI.OutlineList>
               {[node, next].map((arm) => (
-                <OutlineRow
+                <UI.OutlineRow
                   caption
                   data-group={arm.label}
                   key={arm.id}
                   title={wordFor(arm.label)}
                 >
                   {innerList(arm.children)}
-                </OutlineRow>
+                </UI.OutlineRow>
               ))}
-            </OutlineList>
-          </OutlineRow>,
+            </UI.OutlineList>
+          </UI.OutlineRow>,
         );
         index += 1;
         continue;
@@ -1019,15 +983,15 @@ export function WorkflowDiagram(
     return rows;
   };
   const outline = (
-    <OutlineList
+    <UI.OutlineList
       aria-label={translate("library.editor.outline.label" as never)}
       data-ui-region="workflow-outline"
     >
-      <OutlineRow
+      <UI.OutlineRow
         add={tree.unreadable ? undefined : outlineAdd(null)}
         controls="editor-step-panel"
         data-card="start"
-        icon={<IconGlyph name="lightning" size="small" />}
+        icon={<UI.IconGlyph name="lightning" size="small" />}
         onSelect={() => onSelect("start")}
         selected={selectedId === "start"}
         needsSetup={problems.get("start") !== undefined}
@@ -1038,7 +1002,7 @@ export function WorkflowDiagram(
           translate("library.editor.howItStarts")}
       />
       {tree.unreadable ? null : outlineRows(drawn.nodes, false)}
-    </OutlineList>
+    </UI.OutlineList>
   );
 
   const [failed, setFailed] = useState(false);
@@ -1050,52 +1014,52 @@ export function WorkflowDiagram(
 
   if (tree.unreadable) {
     return (
-      <div className="flex flex-col" data-ui-region="workflow-diagram">
+      <UI.Stack gap="none" data-ui-region="workflow-diagram">
         {startCard}
-        <ArtifactNotice
+        <UI.InlineNotice
           tone="error"
           action={
-            <Button variant="outline" onClick={onViewAsCode}>
+            <UI.Button variant="secondary" onClick={onViewAsCode}>
               {translate("library.editor.viewAsCode" as never)}
-            </Button>
+            </UI.Button>
           }
         >
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium">
+          <UI.Stack gap="tight">
+            <UI.Text variant="strong">
               {translate("library.editor.unreadable.title" as never)}
-            </p>
-            <p className="text-sm">
+            </UI.Text>
+            <UI.Text>
               {translate("library.editor.unreadable.body" as never)}
-            </p>
-          </div>
-        </ArtifactNotice>
-      </div>
+            </UI.Text>
+          </UI.Stack>
+        </UI.InlineNotice>
+      </UI.Stack>
     );
   }
   if (phone || view === "outline" || failed) {
     return (
-      <div className="flex flex-col gap-4" data-ui-region="workflow-diagram">
+      <UI.Stack gap="standard" data-ui-region="workflow-diagram">
         {failed && !phone && view !== "outline"
           ? (
-            <ArtifactNotice
+            <UI.InlineNotice
               tone="information"
               action={
-                <Button
-                  variant="outline"
+                <UI.Button
+                  variant="secondary"
                   onClick={() => globalThis.location.reload()}
                 >
                   {translate("library.editor.canvas.retry" as never)}
-                </Button>
+                </UI.Button>
               }
             >
-              <p className="text-sm">
+              <UI.Text>
                 {translate("library.editor.canvas.failed" as never)}
-              </p>
-            </ArtifactNotice>
+              </UI.Text>
+            </UI.InlineNotice>
           )
           : null}
         {outline}
-      </div>
+      </UI.Stack>
     );
   }
   return (
@@ -1103,7 +1067,7 @@ export function WorkflowDiagram(
       <CanvasBoundary onFail={() => setFailed(true)}>
         <Suspense
           fallback={
-            <CanvasFrame
+            <UI.CanvasFrame
               height={graph.blocks.length * (STEP_SIZE.height + WIRE_LENGTH)}
               loading
               variant={mode === "page" ? "page" : "fill"}

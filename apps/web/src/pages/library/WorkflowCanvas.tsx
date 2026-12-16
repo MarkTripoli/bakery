@@ -25,7 +25,7 @@ import {
 } from "@xyflow/react";
 import ELK from "elkjs/lib/elk-api.js";
 import { useFocusThroughRedraws } from "./use-focus-through-redraws.ts";
-import { CanvasFrame } from "@bakery/ui";
+import * as UI from "@bakery/ui";
 import {
   type CanvasBlock,
   type CanvasGraph,
@@ -363,7 +363,7 @@ function Surface(props: WorkflowCanvasProps) {
 
   return (
     <RenderContext.Provider value={{ renderBlock, renderAdd }}>
-      <CanvasFrame
+      <UI.CanvasFrame
         data-layout={settled ? "ready" : "settling"}
         data-popover-boundary="true"
         data-ui-region="workflow-canvas"
@@ -453,7 +453,7 @@ function Surface(props: WorkflowCanvasProps) {
             )
             : null}
         </ReactFlow>
-      </CanvasFrame>
+      </UI.CanvasFrame>
     </RenderContext.Provider>
   );
 }

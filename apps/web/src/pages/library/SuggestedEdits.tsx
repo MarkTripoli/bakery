@@ -8,12 +8,7 @@ import {
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { SegmentedControl } from "@bakery/ui";
-import { Loader2Icon } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { InlineLink } from "@/components/ui/inline-link";
-import { ArtifactNotice } from "../ArtifactPublish.tsx";
+import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../../api/context.tsx";
 import type { WorkflowEditProposalResponse } from "../../api/client.ts";
 import {
@@ -262,56 +257,56 @@ export function SuggestedEditNotice(
   const { translate } = useI18n();
   if (edits.listFailed) {
     return (
-      <ArtifactNotice
+      <UI.InlineNotice
         tone="warning"
+        role="status"
         action={
-          <Button variant="outline" onClick={edits.retryList}>
+          <UI.Button variant="secondary" onClick={edits.retryList}>
             {translate("library.suggested.retry")}
-          </Button>
+          </UI.Button>
         }
       >
         {translate("library.suggested.listFailed")}
-      </ArtifactNotice>
+      </UI.InlineNotice>
     );
   }
   if (edits.outcome !== null) {
     const undoable = edits.outcome === "applied" ||
       edits.outcome === "undoFailed";
     return (
-      <ArtifactNotice
+      <UI.InlineNotice
         tone={edits.outcome === "undoFailed" ? "warning" : "information"}
+        role="status"
         action={undoable
           ? (
-            <Button
-              variant="outline"
-              disabled={edits.undoing}
-              aria-busy={edits.undoing || undefined}
+            <UI.Button
+              variant="secondary"
+              loading={edits.undoing}
               onClick={edits.undo}
             >
-              {edits.undoing
-                ? <Loader2Icon aria-hidden="true" className="animate-spin" />
-                : null}
               {translate("library.suggested.undo")}
-            </Button>
+            </UI.Button>
           )
           : undefined}
       >
         {translate(`library.suggested.outcome.${edits.outcome}` as never)}
-      </ArtifactNotice>
+      </UI.InlineNotice>
     );
   }
   if (edits.pending.length === 0) return null;
   return (
-    <ArtifactNotice
+    <UI.InlineNotice
+      actionLayout="below"
       tone="information"
+      role="status"
       action={
-        <Button
+        <UI.Button
           data-suggested-review=""
-          variant="outline"
+          variant="secondary"
           onClick={edits.review}
         >
           {translate("library.suggested.review")}
-        </Button>
+        </UI.Button>
       }
     >
       {edits.pending.length === 1
@@ -319,7 +314,7 @@ export function SuggestedEditNotice(
         : translate("library.suggested.notice.many", {
           count: edits.pending.length,
         })}
-    </ArtifactNotice>
+    </UI.InlineNotice>
   );
 }
 
@@ -340,42 +335,40 @@ export function SuggestedEditPanel(
   const body = (): ReactNode => {
     if (edits.openFailed) {
       return (
-        <ArtifactNotice
+        <UI.InlineNotice
           tone="error"
+          role="alert"
           action={
-            <Button variant="outline" onClick={edits.retryOpen}>
+            <UI.Button variant="secondary" onClick={edits.retryOpen}>
               {translate("library.suggested.retry")}
-            </Button>
+            </UI.Button>
           }
         >
           {translate("library.suggested.openFailed")}
-        </ArtifactNotice>
+        </UI.InlineNotice>
       );
     }
     if (shown === null) {
       return (
         <LoadingArea>
-          <p
-            aria-busy="true"
-            role="status"
-            className="text-sm text-foreground/70"
-          >
+          <UI.Text aria-busy="true" role="status" variant="muted">
             {translate("library.suggested.loading")}
-          </p>
+          </UI.Text>
         </LoadingArea>
       );
     }
     const errors = shown.changeSummary.diagnostics.errors;
     return (
-      <div className="flex flex-col gap-4">
-        <p className="text-sm text-foreground/70">
+      <UI.Stack gap="standard">
+        <UI.Text variant="muted">
           {translate("library.suggested.source", {
             time: timeAgo(shown.createdAt, Date.now(), locale),
           })}
           {shown.conversationId === null ? null : (
             <>
               {" "}
-              <InlineLink
+              <UI.Link
+                variant="sentence"
                 href={`/shared/conversations/${shown.conversationId}`}
                 onClick={(event) => {
                   event.preventDefault();
@@ -386,12 +379,12 @@ export function SuggestedEditPanel(
                 }}
               >
                 {translate("library.suggested.openConversation")}
-              </InlineLink>
+              </UI.Link>
             </>
           )}
-        </p>
+        </UI.Text>
         {edits.stale ? null : (
-          <SegmentedControl
+          <UI.SegmentedControl
             aria-label={translate("library.suggested.switch.label")}
             name="suggested-edit-view"
             onChange={(value) => edits.setView(value as SuggestionView)}
@@ -411,33 +404,31 @@ export function SuggestedEditPanel(
         )}
         {edits.view === "suggested"
           ? (
-            <p className="text-sm text-foreground/70">
+            <UI.Text variant="muted">
               {translate("library.suggested.previewing")}
-            </p>
+            </UI.Text>
           )
           : null}
         {edits.stale || edits.unsaved
           ? (
-            <Alert
+            <UI.InlineNotice
               ref={blockedNotice}
-              data-variant="warning"
               role="alert"
               tabIndex={-1}
+              tone="warning"
             >
-              <AlertDescription>
-                {translate(
-                  edits.stale
-                    ? "library.suggested.stale"
-                    : "library.suggested.unsaved",
-                )}
-              </AlertDescription>
-            </Alert>
+              {translate(
+                edits.stale
+                  ? "library.suggested.stale"
+                  : "library.suggested.unsaved",
+              )}
+            </UI.InlineNotice>
           )
           : null}
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium">
+        <UI.Stack gap="compact">
+          <UI.Text variant="strong">
             {translate("library.suggested.changes")}
-          </p>
+          </UI.Text>
           {changeLines(shown.changeSummary).map((line) => (
             <ChangeRow
               key={line.kind}
@@ -446,27 +437,27 @@ export function SuggestedEditPanel(
               nameOf={nameOf}
             />
           ))}
-        </div>
+        </UI.Stack>
         {errors.length === 0 ? null : (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium">
+          <UI.Stack gap="compact">
+            <UI.Text variant="strong">
               {errors.length === 1
                 ? translate("library.suggested.problems.one")
                 : translate("library.suggested.problems.many", {
                   count: errors.length,
                 })}
-            </p>
+            </UI.Text>
             {errors.map((issue, index) => (
-              <p className="text-sm" key={`${issue.path}-${index}`}>
+              <UI.Text key={`${issue.path}-${index}`}>
                 {issue.message}
-              </p>
+              </UI.Text>
             ))}
-          </div>
+          </UI.Stack>
         )}
-        <p className="text-sm text-foreground/70">
+        <UI.Text variant="muted">
           {translate("library.suggested.explainer")}
-        </p>
-      </div>
+        </UI.Text>
+      </UI.Stack>
     );
   };
   const refusalText = edits.refusal === null ? null : translate(
@@ -485,39 +476,39 @@ export function SuggestedEditPanel(
       title={translate("library.suggested.title")}
       lead={edits.pending.length > 1 && edits.position >= 0
         ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm text-foreground/70">
+          <UI.Inline gap="compact">
+            <UI.Text variant="muted">
               {translate("library.suggested.position", {
                 position: edits.position + 1,
                 total: edits.pending.length,
               })}
-            </p>
-            <Button
-              variant="ghost"
+            </UI.Text>
+            <UI.Button
+              variant="quiet"
               disabled={edits.position === 0}
               onClick={() => edits.step(-1)}
             >
               {translate("library.suggested.previous")}
-            </Button>
-            <Button
-              variant="ghost"
+            </UI.Button>
+            <UI.Button
+              variant="quiet"
               disabled={edits.position === edits.pending.length - 1}
               onClick={() => edits.step(1)}
             >
               {translate("library.suggested.next")}
-            </Button>
-          </div>
+            </UI.Button>
+          </UI.Inline>
         )
         : undefined}
       footer={
-        <div className="flex flex-col gap-2">
+        <UI.Stack gap="compact">
           {canManage
             ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="default"
-                  disabled={shown === null || edits.deciding === "approve"}
-                  aria-busy={edits.deciding === "approve" || undefined}
+              <UI.Inline gap="compact" variant="stack">
+                <UI.Button
+                  variant="primary"
+                  disabled={shown === null}
+                  loading={edits.deciding === "approve"}
                   onClick={() => {
                     if (edits.stale || edits.unsaved) {
                       blockedNotice.current?.focus();
@@ -526,71 +517,53 @@ export function SuggestedEditPanel(
                   }}
                 >
                   {edits.deciding === "approve"
-                    ? (
-                      <Loader2Icon
-                        aria-hidden="true"
-                        className="animate-spin"
-                      />
-                    )
-                    : null}
-                  {edits.deciding === "approve"
                     ? translate("library.suggested.applying")
                     : translate("library.suggested.apply")}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={shown === null || edits.deciding === "reject"}
-                  aria-busy={edits.deciding === "reject" || undefined}
+                </UI.Button>
+                <UI.Button
+                  variant="secondary"
+                  disabled={shown === null}
+                  loading={edits.deciding === "reject"}
                   onClick={() => edits.decide("reject")}
                 >
-                  {edits.deciding === "reject"
-                    ? (
-                      <Loader2Icon
-                        aria-hidden="true"
-                        className="animate-spin"
-                      />
-                    )
-                    : null}
                   {translate("library.suggested.reject")}
-                </Button>
-                <Button variant="ghost" onClick={onClose}>
+                </UI.Button>
+                <UI.Button variant="quiet" onClick={onClose}>
                   {translate("library.suggested.close")}
-                </Button>
-              </div>
+                </UI.Button>
+              </UI.Inline>
             )
             : (
               <>
-                <p className="text-sm text-foreground/70">
+                <UI.Text variant="muted">
                   {translate("library.suggested.readOnly")}
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="ghost" onClick={onClose}>
+                </UI.Text>
+                <UI.Inline gap="compact" variant="stack">
+                  <UI.Button variant="quiet" onClick={onClose}>
                     {translate("library.suggested.close")}
-                  </Button>
-                </div>
+                  </UI.Button>
+                </UI.Inline>
               </>
             )}
-          {refusalText === null
-            ? null
-            : (
-              <p role="alert" className="text-sm font-medium">
-                {refusalText}
-                {edits.refusal === "changed"
-                  ? (
-                    <>
-                      {" "}
-                      <Button
-                        variant="ghost"
-                        onClick={edits.reviewAgain}
-                      >
-                        {translate("library.suggested.reviewAgain")}
-                      </Button>
-                    </>
-                  )
-                  : null}
-              </p>
-            )}
-        </div>
+          {refusalText === null ? null : (
+            <UI.Text role="alert" variant="strong">
+              {refusalText}
+              {edits.refusal === "changed"
+                ? (
+                  <>
+                    {" "}
+                    <UI.Button
+                      variant="quiet"
+                      onClick={edits.reviewAgain}
+                    >
+                      {translate("library.suggested.reviewAgain")}
+                    </UI.Button>
+                  </>
+                )
+                : null}
+            </UI.Text>
+          )}
+        </UI.Stack>
       }
     >
       {body()}
@@ -618,23 +591,21 @@ function ChangeRow(
   const key = `library.suggested.line.${kind}` as never;
   if (!NAMED.has(kind)) {
     const text = items.join(", ");
-    return (
-      <p className="text-sm">{translate(key, { names: text, items: text })}</p>
-    );
+    return <UI.Text>{translate(key, { names: text, items: text })}</UI.Text>;
   }
   const [before, after] = translate(key, { names: SLOT }).split(SLOT);
   return (
-    <p className="text-sm">
+    <UI.Text>
       {before}
       {items.map((id, index) => (
         <span key={id}>
           {index === 0 ? null : ", "}
-          <Button variant="ghost" onClick={() => showStep(id)}>
+          <UI.Button variant="quiet" onClick={() => showStep(id)}>
             {nameOf(id)}
-          </Button>
+          </UI.Button>
         </span>
       ))}
       {after}
-    </p>
+    </UI.Text>
   );
 }

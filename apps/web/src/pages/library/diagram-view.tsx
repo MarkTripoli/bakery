@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { SegmentedControl } from "@bakery/ui";
+import * as UI from "@bakery/ui";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
@@ -31,7 +31,7 @@ export function DiagramViewSwitch(
   const { translate } = useI18n();
   if (useShellViewport() === "phone") return null;
   return (
-    <SegmentedControl
+    <UI.SegmentedControl
       aria-label={translate("library.editor.view.label" as never)}
       name="workflow-view"
       onChange={(next) => onChange(next === "outline" ? "outline" : "diagram")}

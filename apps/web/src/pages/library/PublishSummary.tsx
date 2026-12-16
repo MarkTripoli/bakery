@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { PublishChanges } from "./publish-changes.ts";
@@ -34,58 +34,52 @@ export function PublishSummary(
     ["removed", changes.removed],
   ] as const;
   return (
-    <div className="flex flex-col gap-1" data-testid="publish-changes">
-      <p className="text-sm font-medium">
+    <UI.Stack gap="tight" data-testid="publish-changes">
+      <UI.Text variant="strong">
         {inUseRevision !== null
           ? copy("changesSince", { version: inUseRevision })
           : publishedBefore
           ? translate("library.editor.version.draft")
           : copy("firstVersion")}
-      </p>
+      </UI.Text>
       {lists.map(([kind, names]) =>
         names.length === 0 ? null : (
-          <p className="text-sm" key={kind}>
+          <UI.Text key={kind}>
             {copy(kind, { names: names.join(", ") })}
-          </p>
+          </UI.Text>
         )
       )}
       {changes.limits.map((limit, index) => (
-        <p className="text-sm" key={index}>
+        <UI.Text key={index}>
           {copy(limit.unit === "tries" ? "limitTries" : "limitItems", {
             name: limit.name,
             max: limit.max,
             was: limit.was,
           })}
-        </p>
+        </UI.Text>
       ))}
-      {changes.teams.map((line) => <p className="text-sm" key={line}>{line}
-      </p>)}
-      {changes.reordered
-        ? <p className="text-sm">{copy("reordered")}</p>
-        : null}
-      {changes.grouped ? <p className="text-sm">{copy("grouped")}</p> : null}
-      {changes.other ? <p className="text-sm">{copy("other")}</p> : null}
-      {changes.settings ? <p className="text-sm">{copy("settings")}</p> : null}
+      {changes.teams.map((line) => <UI.Text key={line}>{line}</UI.Text>)}
+      {changes.reordered ? <UI.Text>{copy("reordered")}</UI.Text> : null}
+      {changes.grouped ? <UI.Text>{copy("grouped")}</UI.Text> : null}
+      {changes.other ? <UI.Text>{copy("other")}</UI.Text> : null}
+      {changes.settings ? <UI.Text>{copy("settings")}</UI.Text> : null}
       {startsChanged && inUseRevision !== null
-        ? <p className="text-sm">{copy("starts")}</p>
+        ? <UI.Text>{copy("starts")}</UI.Text>
         : null}
       {checkLine === "clean"
-        ? <p className="text-sm text-foreground/70">{copy("noProblems")}</p>
+        ? <UI.Text variant="muted">{copy("noProblems")}</UI.Text>
         : checkLine === "checking"
-        ? <p className="text-sm text-foreground/70">{copy("checking")}</p>
+        ? <UI.Text variant="muted">{copy("checking")}</UI.Text>
         : checkLine === "failed"
         ? (
-          <div
-            className="flex flex-wrap items-center gap-2"
-            data-testid="publish-check-failed"
-          >
-            <p className="text-sm">{copy("checkFailed")}</p>
-            <Button variant="outline" onClick={onCheckAgain}>
+          <UI.Inline gap="compact" data-testid="publish-check-failed">
+            <UI.Text>{copy("checkFailed")}</UI.Text>
+            <UI.Button variant="secondary" onClick={onCheckAgain}>
               {translate("library.editor.check.again")}
-            </Button>
-          </div>
+            </UI.Button>
+          </UI.Inline>
         )
         : null}
-    </div>
+    </UI.Stack>
   );
 }
