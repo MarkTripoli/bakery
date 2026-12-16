@@ -216,7 +216,7 @@ export function MachineAccounts(
   const action = (line: AccountLine) =>
     pendingStep(line) !== null
       ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="contents">
           <Button variant="outline" onClick={signIn.resume}>
             {say("machines.accounts.showSignIn")}
           </Button>
