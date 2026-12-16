@@ -1,5 +1,11 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
+import { NothingHereState } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CellStack, DataTable, StackedRow } from "@/components/ui/data-table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ArtifactAlertDialog, ArtifactNotice } from "./ArtifactPublish.tsx";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useShellViewport } from "../app/responsive.ts";
@@ -20,6 +26,12 @@ import { AccountMenu } from "./AccountMenu.tsx";
 import { MachineEveryone } from "./MachineEveryone.tsx";
 import { MachineLoading } from "./MachineLoading.tsx";
 import { MachinePanel } from "./MachinePanel.tsx";
+
+const TONE_CLASS = {
+  success: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200",
+  warning: "bg-amber-500/10 text-amber-900 dark:text-amber-200",
+  neutral: "",
+} as const;
 
 export type AccountsRead = "loading" | "failed" | "ready";
 
@@ -83,38 +95,34 @@ export function MachineAccounts(
   }
   if (read === "failed") {
     return inPanel(
-      <UI.ErrorState
+      <LoadFailedState
+        size="panel"
         title={say("machines.accounts.loadFailed")}
-        description=""
         action={
-          <UI.Button variant="secondary" onClick={retry}>
+          <LoadFailedAction onClick={retry}>
             {say("machines.accounts.retry")}
-          </UI.Button>
+          </LoadFailedAction>
         }
       />,
     );
   }
   if (lines.length === 0) {
     return inPanel(
-      <UI.EmptyState
-        span="column"
+      <NothingHereState
+        size="panel"
         title={say("machines.accounts.empty.title")}
         description={say("machines.accounts.empty.body", {
           machine: machineName,
         })}
-        action={
-          <UI.Button
-            variant="secondary"
-            onClick={() =>
-              void navigate({
-                to: "/machines/$machineId",
-                params: { machineId },
-                search: {},
-              })}
-          >
-            {say("machines.accounts.empty.action")}
-          </UI.Button>
-        }
+        action={{
+          label: say("machines.accounts.empty.action"),
+          onClick: () =>
+            void navigate({
+              to: "/machines/$machineId",
+              params: { machineId },
+              search: {},
+            }),
+        }}
       />,
     );
   }
@@ -136,17 +144,21 @@ export function MachineAccounts(
       ? "checking"
       : line.status;
   const badge = (line: AccountLine) => (
-    <UI.Badge tone={ACCOUNT_STATUS_TONE[statusOf(line)]}>
+    <Badge
+      variant="secondary"
+      className={TONE_CLASS[ACCOUNT_STATUS_TONE[statusOf(line)]]}
+      data-tone={ACCOUNT_STATUS_TONE[statusOf(line)]}
+    >
       {say(`machines.accounts.status.${statusOf(line)}`)}
-    </UI.Badge>
+    </Badge>
   );
   const checkFailure = (line: AccountLine) =>
     actions.checkFailedId !== null &&
       actions.checkFailedId === line.row.binding?.id
       ? (
-        <UI.Text variant="muted">
+        <span className="text-sm text-muted-foreground">
           {say("machines.accounts.checkFailed")}
-        </UI.Text>
+        </span>
       )
       : null;
   const menu = (line: AccountLine) => {
@@ -164,9 +176,9 @@ export function MachineAccounts(
         trigger={
           <>
             {say("machines.accounts.more")}
-            <UI.VisuallyHidden>
+            <span className="sr-only">
               {say("machines.accounts.moreAbout", { account })}
-            </UI.VisuallyHidden>
+            </span>
           </>
         }
         items={items}
@@ -204,28 +216,28 @@ export function MachineAccounts(
   const action = (line: AccountLine) =>
     pendingStep(line) !== null
       ? (
-        <UI.Inline gap="compact">
-          <UI.Button variant="secondary" onClick={signIn.resume}>
+        <div className="contents">
+          <Button variant="outline" onClick={signIn.resume}>
             {say("machines.accounts.showSignIn")}
-          </UI.Button>
-          <UI.Button
-            variant="quiet"
+          </Button>
+          <Button
+            variant="ghost"
+            className="hover:bg-[var(--accent-wash)]"
             data-agent-signin-cancel={line.agent}
             onClick={signIn.cancel}
           >
             {say("machines.signIn.cancel")}
-          </UI.Button>
-        </UI.Inline>
+          </Button>
+        </div>
       )
       : canSignIn && !offline && line.canSignIn
       ? (
-        <UI.Button
-          variant="primary"
+        <Button
           data-agent-signin={line.agent}
           onClick={() => signIn.signIn(line.row)}
         >
           {say(signInLabel(line))}
-        </UI.Button>
+        </Button>
       )
       : null;
 
@@ -234,10 +246,14 @@ export function MachineAccounts(
     const more = menu(line);
     if (button === null && more === null) return null;
     return (
-      <UI.Inline gap="compact" variant={atEnd ? "end" : undefined}>
+      <div
+        className={atEnd
+          ? "flex flex-wrap items-center justify-end gap-2"
+          : "flex flex-wrap items-center gap-2"}
+      >
         {button}
         {more}
-      </UI.Inline>
+      </div>
     );
   };
 
@@ -250,27 +266,34 @@ export function MachineAccounts(
     >
       {isAdmin
         ? (
-          <UI.SegmentedControl
+          <ToggleGroup
             aria-label={say("machines.accounts.view.label")}
-            name="machine-accounts-view"
-            variant="inline"
+            data-name="machine-accounts-view"
+            role="group"
+            type="single"
+            variant="outline"
             value={view}
-            onChange={(next) =>
-              setView(next === "everyone" ? "everyone" : "mine")}
-            options={[
-              { value: "mine", label: say("machines.accounts.view.mine") },
-              {
-                value: "everyone",
-                label: say("machines.accounts.view.everyone"),
-              },
-            ]}
-          />
+            onValueChange={(next) => {
+              if (next === "") return;
+              setView(next === "everyone" ? "everyone" : "mine");
+            }}
+            className="self-start"
+          >
+            <ToggleGroupItem value="mine" className="pointer-coarse:h-11">
+              {say("machines.accounts.view.mine")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="everyone" className="pointer-coarse:h-11">
+              {say("machines.accounts.view.everyone")}
+            </ToggleGroupItem>
+          </ToggleGroup>
         )
         : null}
-      {everyone ? null : <UI.Text>{say("machines.accounts.lead")}</UI.Text>}
+      {everyone
+        ? null
+        : <p className="text-sm">{say("machines.accounts.lead")}</p>}
       {!everyone && chosen !== null && chosenNotice !== null
         ? (
-          <UI.InlineNotice
+          <ArtifactNotice
             tone={chosenNotice === "uses" ? "success" : "warning"}
           >
             {say(
@@ -283,26 +306,30 @@ export function MachineAccounts(
                 machine: machineName,
               },
             )}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
       {!everyone && actions.chooseFailed
         ? (
-          <UI.InlineNotice tone="error">
+          <ArtifactNotice tone="error">
             {say("machines.accounts.defaultFailed")}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
       {offline && !everyone
         ? (
-          <UI.Text variant="muted">
+          <p className="text-sm text-muted-foreground">
             {say("machines.accounts.offline", { machine: machineName })}
-          </UI.Text>
+          </p>
         )
         : null}
       {canSignIn || everyone
         ? null
-        : <UI.Text variant="muted">{say("machines.accounts.viewer")}</UI.Text>}
+        : (
+          <p className="text-sm text-muted-foreground">
+            {say("machines.accounts.viewer")}
+          </p>
+        )}
       {everyone
         ? (
           <MachineEveryone
@@ -317,14 +344,18 @@ export function MachineAccounts(
                 ? null
                 : phone
                 ? actionCell(line)
-                : <UI.Inline variant="end">{actionCell(line)}</UI.Inline>;
+                : (
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {actionCell(line)}
+                  </div>
+                );
             }}
           />
         )
         : phone
         ? (
-          <UI.Stack
-            gap="none"
+          <div
+            className="flex flex-col"
             role="list"
             aria-label={say("machines.accounts.caption")}
           >
@@ -335,7 +366,7 @@ export function MachineAccounts(
                 data-testid={lineTestId(line)}
                 data-agent-account={line.agent}
               >
-                <UI.StackedRow
+                <StackedRow
                   flush
                   title={nameOf(line)}
                   status={badge(line)}
@@ -343,31 +374,42 @@ export function MachineAccounts(
                   {line.account === null && line.status !== "hostLogin" &&
                       pendingStep(line) === null
                     ? null
-                    : <UI.Text variant="caption">{accountText(line)}</UI.Text>}
+                    : (
+                      <span className="text-xs text-muted-foreground">
+                        {accountText(line)}
+                      </span>
+                    )}
                   {accountDetail(line) === ""
                     ? null
-                    : <UI.Text variant="caption">{accountDetail(line)}
-                    </UI.Text>}
+                    : (
+                      <span className="text-xs text-muted-foreground">
+                        {accountDetail(line)}
+                      </span>
+                    )}
                   {foundText(line) !== null
-                    ? <UI.Text variant="caption">{foundText(line)}</UI.Text>
+                    ? (
+                      <span className="text-xs text-muted-foreground">
+                        {foundText(line)}
+                      </span>
+                    )
                     : line.checkedAt
                     ? (
-                      <UI.Text variant="caption">
+                      <span className="text-xs text-muted-foreground">
                         {say("machines.accounts.checked", {
                           time: time(line.checkedAt),
                         })}
-                      </UI.Text>
+                      </span>
                     )
                     : null}
                   {checkFailure(line)}
                   {actionCell(line)}
-                </UI.StackedRow>
+                </StackedRow>
               </div>
             ))}
-          </UI.Stack>
+          </div>
         )
         : (
-          <UI.DataTable<AccountLine>
+          <DataTable<AccountLine>
             caption={say("machines.accounts.caption")}
             captionHidden
             variant="ruled"
@@ -386,7 +428,7 @@ export function MachineAccounts(
                 width: anySigningIn ? "14%" : "16%",
                 header: say("machines.accounts.col.agent"),
                 cell: (line) => (
-                  <UI.Text variant="strong">{nameOf(line)}</UI.Text>
+                  <span className="text-sm font-medium">{nameOf(line)}</span>
                 ),
               },
               {
@@ -394,17 +436,21 @@ export function MachineAccounts(
                 header: say("machines.accounts.col.account"),
                 cell: (line) =>
                   line.account === null
-                    ? <UI.Text variant="muted">{accountText(line)}</UI.Text>
+                    ? (
+                      <span className="text-sm text-muted-foreground">
+                        {accountText(line)}
+                      </span>
+                    )
                     : (
-                      <UI.Stack gap="none">
-                        <UI.CellStack
+                      <div className="flex flex-col">
+                        <CellStack
                           title={accountText(line)}
                           detail={accountDetail(line) === ""
                             ? null
                             : accountDetail(line)}
                         />
                         {checkFailure(line)}
-                      </UI.Stack>
+                      </div>
                     ),
               },
               {
@@ -430,54 +476,54 @@ export function MachineAccounts(
           />
         )}
       {actions.signOutLine === null ? null : (
-        <UI.AlertDialog
+        <ArtifactAlertDialog
           open
           onOpenChange={(next) => !next && actions.closeSignOut()}
-          state={actions.signingOut ? "confirming" : "open"}
+          busy={actions.signingOut}
           title={say("machines.accounts.signOut.title", {
             account: actions.signOutLine.account?.displayIdentity ?? "",
             machine: machineName,
           })}
           cancelAction={
-            <UI.Button variant="secondary" onClick={actions.closeSignOut}>
+            <Button variant="outline" onClick={actions.closeSignOut}>
               {say("core.actions.cancel")}
-            </UI.Button>
+            </Button>
           }
           confirmAction={
-            <UI.Button
-              variant="primary"
+            <Button
               disabled={actions.signingOut}
+              aria-busy={actions.signingOut || undefined}
               onClick={actions.confirmSignOut}
             >
               {say("machines.accounts.signOut.confirm")}
-            </UI.Button>
+            </Button>
           }
         >
-          <UI.Stack gap="compact">
-            <UI.Text>
+          <div className="flex flex-col gap-2">
+            <p>
               {say("machines.accounts.signOut.body", {
                 agent: nameOf(actions.signOutLine),
                 machine: machineName,
               })}
-            </UI.Text>
+            </p>
             {offline
               ? (
-                <UI.Text variant="muted">
+                <p className="text-muted-foreground">
                   {say("machines.accounts.signOut.offline", {
                     machine: machineName,
                   })}
-                </UI.Text>
+                </p>
               )
               : null}
             {actions.signOutFailed
               ? (
-                <UI.InlineNotice tone="error">
+                <ArtifactNotice tone="error">
                   {say("machines.accounts.signOut.failed")}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )
               : null}
-          </UI.Stack>
-        </UI.AlertDialog>
+          </div>
+        </ArtifactAlertDialog>
       )}
     </MachinePanel>
   );

@@ -73,7 +73,7 @@ export function AttachedFiles(
             aria-busy="true"
             aria-label={t("tasks.fileDetails.loading")}
           >
-            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-24" />
           </div>
         </LoadingArea>
       )

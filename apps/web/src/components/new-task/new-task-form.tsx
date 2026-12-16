@@ -7,25 +7,25 @@ import {
   useId,
   useState,
 } from "react";
-import {
-  ProviderMark,
-  type TaskComposerChoice,
-  type TaskComposerFile,
-  type TaskComposerFiles,
-  type TaskComposerApproval,
-  type TaskComposerField,
-  type TaskComposerIssues,
-  type TaskComposerLabels,
-  type TaskComposerLinkedIssue,
-  type TaskComposerPlanFirst,
-  type TaskComposerPrompt,
-  type TaskComposerSetupReason,
-  type TaskComposerSource,
-  type TaskComposerSubmitState,
-  type TaskComposerValues,
-  type TaskComposerView,
-  type TaskComposerWorkflow,
-} from "@bakery/ui";
+import { ProviderMark } from "@/components/provider-mark";
+import type {
+  TaskComposerChoice,
+  TaskComposerFile,
+  TaskComposerFiles,
+  TaskComposerApproval,
+  TaskComposerField,
+  TaskComposerIssues,
+  TaskComposerLabels,
+  TaskComposerLinkedIssue,
+  TaskComposerPlanFirst,
+  TaskComposerPrompt,
+  TaskComposerSetupReason,
+  TaskComposerSource,
+  TaskComposerSubmitState,
+  TaskComposerValues,
+  TaskComposerView,
+  TaskComposerWorkflow,
+} from "@/components/new-task/composer-types";
 import { PromptEditor } from "@/components/prompt-editor";
 import {
   ArrowUpIcon,
@@ -43,6 +43,19 @@ import {
   XIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
@@ -53,6 +66,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { Notice } from "../../pages/task-conversation/Notice.tsx";
+import { focusAfterPaint } from "../../app/focus.ts";
 
 export type NewTaskFormProps = Readonly<{
   prompt: TaskComposerPrompt;
@@ -81,6 +95,7 @@ export type NewTaskFormProps = Readonly<{
   descriptionError?: ReactNode;
   descriptionHint?: ReactNode;
   descriptionRefusals?: number;
+  details?: NewTaskDetails;
   mediaConnection?: ReactNode;
   note?: ReactNode;
   firstStep?: NewTaskFirstStep;
@@ -475,6 +490,135 @@ function FirstStep({ title, body, action }: NewTaskFirstStep) {
   );
 }
 
+export type NewTaskDetails = Readonly<{
+  label: string;
+  title: Readonly<{
+    label: string;
+    value: string;
+    derived: string;
+    fromText: string;
+    editLabel: string;
+    hint: string;
+    resetLabel: string;
+    onChange: (value: string) => void;
+  }>;
+  type?: TaskComposerChoice;
+  workflowLabel: string;
+}>;
+
+const DETAIL_CHIP =
+  "h-7 max-w-64 min-w-0 gap-1 rounded-full px-2.5 text-xs font-normal pointer-coarse:h-11";
+
+function DetailText(
+  { label, value }: { readonly label: string; readonly value: ReactNode },
+) {
+  return (
+    <>
+      <span className="text-muted-foreground">{label}</span>
+      <span className="truncate text-foreground">{value}</span>
+    </>
+  );
+}
+
+function TitleChip(
+  { title, disabled }: {
+    readonly title: NewTaskDetails["title"];
+    readonly disabled: boolean;
+  },
+) {
+  const inputId = useId();
+  const hintId = useId();
+  const shown = title.value.trim() || title.derived || title.fromText;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          aria-label={`${title.editLabel}: ${shown}`}
+          className={DETAIL_CHIP}
+          data-detail="title"
+          disabled={disabled}
+          type="button"
+          variant="outline"
+        >
+          <DetailText label={title.label} value={shown} />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-80 flex-col gap-2">
+        <Label htmlFor={inputId}>{title.label}</Label>
+        <Input
+          aria-describedby={hintId}
+          autoComplete="off"
+          id={inputId}
+          maxLength={200}
+          onChange={(event) => title.onChange(event.target.value)}
+          placeholder={title.derived || title.fromText}
+          value={title.value}
+          className="pointer-coarse:h-11"
+        />
+        <p className="text-xs text-muted-foreground" id={hintId}>
+          {title.hint}
+        </p>
+        {title.value === "" ? null : (
+          <Button
+            className="self-start pointer-coarse:h-11"
+            onClick={() => title.onChange("")}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            {title.resetLabel}
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function TypeChip(
+  { choice, disabled }: {
+    readonly choice: TaskComposerChoice;
+    readonly disabled: boolean;
+  },
+) {
+  const chosen = choice.options.find((option) => option.value === choice.value);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          aria-label={`${choice.label}: ${chosen?.label ?? choice.value}`}
+          className={DETAIL_CHIP}
+          data-detail="type"
+          disabled={disabled}
+          type="button"
+          variant="outline"
+        >
+          <DetailText
+            label={choice.label}
+            value={chosen?.label ?? choice.value}
+          />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuRadioGroup
+          onValueChange={choice.onChange}
+          value={choice.value}
+        >
+          {choice.options.map((option) => (
+            <DropdownMenuRadioItem
+              className="pointer-coarse:min-h-11"
+              disabled={option.disabled}
+              key={option.value}
+              value={option.value}
+            >
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 const OPTION_LABEL = "font-medium";
 const OPTION_HINT = "text-xs text-muted-foreground";
 
@@ -493,6 +637,7 @@ export function NewTaskForm(
     descriptionError,
     descriptionHint,
     descriptionRefusals = 0,
+    details,
     files,
     issues,
     labels,
@@ -577,6 +722,9 @@ export function NewTaskForm(
   const failed = submitState === "unknown" || submitState === "conflict" ||
     submitState === "error" || submitState === "forbidden";
   const moreShown = moreChoice ?? moreOpen;
+  const workflowOffered = planFirst?.checked !== true && workflows.length > 0;
+  const workflowName = workflows.find((item) => item.value === workflow)
+    ?.label ?? workflow;
   return (
     <form
       aria-busy={(view === "loading" && !waitingLine) ||
@@ -733,6 +881,44 @@ export function NewTaskForm(
               </p>
             )
             : null}
+          {details
+            ? (
+              <div
+                aria-label={details.label}
+                data-ui-region="task-details"
+                role="group"
+                className="flex min-w-0 flex-wrap items-center gap-1.5 px-3 pb-2.5"
+              >
+                <TitleChip disabled={inert} title={details.title} />
+                {details.type === undefined
+                  ? null
+                  : <TypeChip choice={details.type} disabled={inert} />}
+                {workflowOffered
+                  ? (
+                    <Button
+                      aria-label={`${details.workflowLabel}: ${workflowName}`}
+                      className={DETAIL_CHIP}
+                      data-detail="workflow"
+                      disabled={inert}
+                      onClick={() => {
+                        setMoreChoice(true);
+                        focusAfterPaint(() =>
+                          document.getElementById(`${id}-workflow`)
+                        );
+                      }}
+                      type="button"
+                      variant="outline"
+                    >
+                      <DetailText
+                        label={details.workflowLabel}
+                        value={workflowName}
+                      />
+                    </Button>
+                  )
+                  : null}
+              </div>
+            )
+            : null}
           {files ? <Files files={files} labels={labels} /> : null}
           <div className="flex min-w-0 flex-wrap items-center gap-2 border-t px-3 py-2.5 max-md:grid max-md:grid-cols-2">
             {repositoryFree ? null : (
@@ -854,7 +1040,7 @@ export function NewTaskForm(
                         : note
                         ? noteId
                         : undefined)}
-                    aria-keyshortcuts="Control+Enter Meta+Enter"
+                    aria-keyshortcuts="Enter"
                     disabled={!canSubmit}
                     type="submit"
                     className="pointer-coarse:h-11"
@@ -984,32 +1170,30 @@ export function NewTaskForm(
                 </Option>
               )
               : null}
-            {planFirst?.checked === true || workflows.length === 0
-              ? null
-              : (
-                <Option
-                  control={
-                    <Choice
-                      choice={{
-                        label: labels.workflow,
-                        onChange: (value) => onChange("presetId", value),
-                        options: workflows,
-                        value: workflow,
-                      }}
-                      disabled={inert}
-                      icon={<WorkflowIcon aria-hidden="true" />}
-                      id={`${id}-workflow`}
-                    />
-                  }
-                >
-                  <span aria-hidden="true" className={OPTION_LABEL}>
-                    {labels.workflow}
-                  </span>
-                  <span className={OPTION_HINT} data-ui-region="preset-hint">
-                    {workflowHint ?? labels.workflowHelp}
-                  </span>
-                </Option>
-              )}
+            {!workflowOffered ? null : (
+              <Option
+                control={
+                  <Choice
+                    choice={{
+                      label: labels.workflow,
+                      onChange: (value) => onChange("presetId", value),
+                      options: workflows,
+                      value: workflow,
+                    }}
+                    disabled={inert}
+                    icon={<WorkflowIcon aria-hidden="true" />}
+                    id={`${id}-workflow`}
+                  />
+                }
+              >
+                <span aria-hidden="true" className={OPTION_LABEL}>
+                  {labels.workflow}
+                </span>
+                <span className={OPTION_HINT} data-ui-region="preset-hint">
+                  {workflowHint ?? labels.workflowHelp}
+                </span>
+              </Option>
+            )}
             {approval && planFirst?.checked !== true
               ? (
                 <Option

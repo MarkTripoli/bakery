@@ -696,7 +696,7 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
 
   // The one-time reveal: the code is on screen once; it goes to a 0600 file the
   // worker reads, never into the evidence.
-  const setupKey = page.locator('[data-ui-component="setupKey"]');
+  const setupKey = page.locator('[data-slot="setup-key"]');
   await expect(setupKey).toBeVisible();
   const token = ((await setupKey.textContent()) ?? "").trim();
   expect(token.length, "a setup code was revealed").toBeGreaterThan(16);

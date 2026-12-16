@@ -33,17 +33,22 @@ function IssueLine(
     : `${snapshot.repository}#${number}`;
   return (
     <div
-      className="flex flex-row flex-wrap items-center gap-x-2 gap-y-1"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
       data-ui-region="issue-line"
     >
-      <span className="text-sm text-muted-foreground">
+      <span className="text-muted-foreground">
         {translate(`tasks.fromIssue.${label}` as never)}
       </span>
-      <InlineLink href={`/tasks/issues/${row.id}`} {...IN_NEW_TAB}>
+      <InlineLink
+        className="font-normal text-foreground no-underline hover:underline"
+        href={`/tasks/issues/${row.id}`}
+        {...IN_NEW_TAB}
+      >
         {reference} {snapshot.title}
         <OpensInNewTab />
       </InlineLink>
       <InlineLink
+        className="font-normal text-muted-foreground no-underline hover:underline"
         href={row.safeUrl}
         target="_blank"
         rel="noreferrer"
@@ -70,7 +75,7 @@ export function TaskFromIssue({ taskId }: { readonly taskId: string }) {
   const primary = items.filter((link) => link.role === "primary");
   const mentions = items.filter((link) => link.role !== "primary");
   return (
-    <div className="flex flex-col gap-1" data-testid="task-from-issue">
+    <div className="flex flex-col gap-1.5" data-testid="task-from-issue">
       {primary.map((link) => (
         <IssueLine key={link.id} link={link} label="fromIssue" />
       ))}

@@ -1,14 +1,9 @@
 import type { ReactNode } from "react";
 import { formatList, type Translator } from "@bakery/i18n";
 import { Loader2Icon } from "lucide-react";
-import {
-  CodeBlock,
-  PageHeader,
-  SettingsContent,
-  SetupKey,
-  StepItem,
-  StepList,
-} from "@bakery/ui";
+import { CodeBlock, SetupKey } from "@/components/ui/code-block";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
+import { StepItem, StepList } from "@/components/ui/step-list";
 import { Button } from "@/components/ui/button";
 import { InlineLink } from "@/components/ui/inline-link";
 import { SkillCrumbs } from "@/components/skills/skill-layout";

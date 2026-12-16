@@ -220,7 +220,7 @@ test("no tasks at all offers one primary New task button", async ({ page }) => {
   const empty = page.locator('[data-slot="tasks-empty"]');
   await expect(empty).toContainText("No tasks yet");
   await expect(empty).toContainText(
-    "Describe a change in plain words and an agent makes it on one of your machines.",
+    "Describe what you want done and an agent starts on it.",
   );
   await expectScene(empty, "empty-tasks");
   const art = (await empty.locator('[data-ui-component="scene"]')

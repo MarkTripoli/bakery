@@ -786,6 +786,61 @@ test("a long first line is cut to a short title and the whole request is sent", 
   });
 });
 
+test("Enter starts the task and Shift+Enter adds a new line (#1423)", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.description(page).fill("");
+  await field.description(page).click();
+  await page.keyboard.type("Fix the login page");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Keep the old URL working");
+  expect(seen.tasks).toHaveLength(0);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+  expect(seen.tasks[0].body).toMatchObject({
+    title: "Fix the login page",
+    description: "Fix the login page\nKeep the old URL working",
+  });
+});
+
+test("the chips under the box set the title and type, and Workflow opens its picker (#1423)", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.description(page).fill("Fix the login page\nKeep the old URL");
+  const details = page.getByRole("group", { name: "Task details" });
+  await expect(
+    details.getByRole("button", { name: "Edit the title: Fix the login page" }),
+  ).toBeVisible();
+  await details.getByRole("button", { name: /^Edit the title/ }).click();
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill(
+    "Login page fix",
+  );
+  await page.keyboard.press("Escape");
+  for (
+    const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]
+  ) {
+    await page.setViewportSize(size);
+    await expect(
+      details.getByRole("button", { name: "Edit the title: Login page fix" }),
+    ).toBeVisible();
+  }
+  await details.getByRole("button", { name: "Type: Feature" }).click();
+  await page.getByRole("menuitemradio", { name: "Bug" }).click();
+  await expect(details.getByRole("button", { name: "Type: Bug" }))
+    .toBeVisible();
+  await details.getByRole("button", { name: /^Workflow: / }).click();
+  await expect(field.preset(page)).toBeFocused();
+  await field.start(page).click();
+  await expect.poll(() => seen.tasks.length).toBe(1);
+  expect(seen.tasks[0].body).toMatchObject({
+    title: "Login page fix",
+    taskType: "bug",
+  });
+});
+
 test("a description over 20000 characters shows a field error with the count and sends nothing", async ({ page }) => {
   const seen = await mockComposer(page);
   await page.goto("/tasks/new");

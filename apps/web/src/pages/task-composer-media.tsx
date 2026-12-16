@@ -1,12 +1,14 @@
 import { type ReactNode, useId } from "react";
-import { Label } from "@/components/ui/label";
+import { CircleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { FormField } from "@/components/form-field";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { Notice } from "./task-conversation/Notice.tsx";
+import { cn } from "@/lib/utils";
 import type { ApiFailure } from "../api/client.ts";
-import { RouterLink } from "../app/router-link.tsx";
+import { InlineRouterLink } from "../app/router-link.tsx";
 import type { Translator } from "@bakery/i18n";
 
 export type MediaChoice = Readonly<{
@@ -57,7 +59,7 @@ export function MediaConnectionField(
     t: Translator;
   },
 ) {
-  const hintId = useId();
+  const fieldId = useId();
   const { connections, missingToolCount } = choice;
   const missing = missingToolCount > 0
     ? (
@@ -72,15 +74,27 @@ export function MediaConnectionField(
     });
     return (
       <div className="flex flex-col gap-1">
-        <Notice tone={error ? "error" : "warning"}>
-          {line} {admin
-            ? (
-              <RouterLink to="/settings/organization/integrations">
-                {t("tasks.composer.media.add")}
-              </RouterLink>
-            )
-            : null}
-        </Notice>
+        <Alert
+          className={cn(
+            error
+              ? "border-destructive/40 text-destructive"
+              : "border-warning/40 text-warning",
+          )}
+          data-tone={error ? "error" : "warning"}
+        >
+          <CircleAlertIcon aria-hidden="true" />
+          <AlertDescription className="text-current">
+            <span>
+              {line} {admin
+                ? (
+                  <InlineRouterLink to="/settings/organization/integrations">
+                    {t("tasks.composer.media.add")}
+                  </InlineRouterLink>
+                )
+                : null}
+            </span>
+          </AlertDescription>
+        </Alert>
         {missing}
       </div>
     );
@@ -95,7 +109,7 @@ export function MediaConnectionField(
         </p>
         {error
           ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p className="text-xs text-destructive" role="alert">
               {error}
             </p>
           )
@@ -103,23 +117,28 @@ export function MediaConnectionField(
       </div>
     );
   }
-  const selectId = `${hintId}-select`;
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={selectId}>{t("tasks.composer.media.label")}</Label>
+      <FormField
+        error={error || undefined}
+        hint={t("tasks.composer.media.help")}
+        htmlFor={fieldId}
+        label={t("tasks.composer.media.label")}
+        required
+      >
         <NativeSelect
-          id={selectId}
-          aria-describedby={hintId}
+          aria-describedby={error ? `${fieldId}-error` : `${fieldId}-hint`}
           aria-invalid={error ? true : undefined}
+          className="w-full"
           disabled={disabled}
+          id={fieldId}
           onChange={(event) => onChoose(event.target.value)}
           required
           value={chosenId}
         >
           {chosenId === ""
             ? (
-              <NativeSelectOption value="" disabled>
+              <NativeSelectOption disabled value="">
                 {t("tasks.composer.media.placeholder")}
               </NativeSelectOption>
             )
@@ -130,13 +149,7 @@ export function MediaConnectionField(
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        {error
-          ? <p role="alert" className="text-sm text-destructive">{error}</p>
-          : null}
-      </div>
-      <p id={hintId} className="text-xs text-muted-foreground">
-        {t("tasks.composer.media.help")}
-      </p>
+      </FormField>
       {missing}
     </div>
   );

@@ -196,7 +196,7 @@ async function open(
 }
 
 const settingsOf = (page: Page) =>
-  page.locator("[data-ui-component=codeBlock]").filter({
+  page.locator("[data-slot=code-block]").filter({
     hasText: "BAKERY_SERVER_URL=",
   });
 
@@ -302,12 +302,12 @@ test.describe("add a machine by hand", () => {
       "Works for 10 more minutes",
     );
     await expect(
-      page.locator("[data-ui-component=codeBlock]").filter({
+      page.locator("[data-slot=code-block]").filter({
         hasText: "sudo systemctl enable --now bakery-worker",
       }),
     ).toBeVisible();
     await expect(
-      page.locator("[data-ui-component=codeBlock]").filter({
+      page.locator("[data-slot=code-block]").filter({
         hasText: "cat > /var/lib/bakery/worker/enrollment-token",
       }),
     ).toBeVisible();
