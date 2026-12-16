@@ -1,7 +1,7 @@
 {
   "format": "bakery-dependency-licences/1",
   "lockfileSha256": {
-    "pnpm-lock.yaml": "1b310bdc35f74a7363e7e9bc31584ff05c6155dcfc554370359cf726ddf548a3"
+    "pnpm-lock.yaml": "29cdd4f20eaf5a26c5f669b68640f3af4082ca23c6a33658dfd01ca70bd18f8f"
   },
   "summary": {
     "total": 934,
@@ -7339,7 +7339,7 @@
     {
       "ecosystem": "pnpm",
       "name": "ws",
-      "version": "8.21.3",
+      "version": "8.23.2",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
