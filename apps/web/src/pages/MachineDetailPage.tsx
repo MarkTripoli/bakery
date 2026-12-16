@@ -60,10 +60,7 @@ import { MachineLoading } from "./MachineLoading.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { useNow } from "../app/use-now.ts";
 import { timeAgo } from "./batches/batch-display.ts";
-import {
-  bannerBodyKey,
-  bannerTitle,
-} from "./machine-wording.tsx";
+import { bannerBodyKey, bannerTitle } from "./machine-wording.tsx";
 import { MachineRepair, type RepairIssued } from "./MachineRepair.tsx";
 import { issueRepair } from "./machine-repair.ts";
 import { CodingAgentBanner, useAgentSignIn } from "./CodingAgents.tsx";

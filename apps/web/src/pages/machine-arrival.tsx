@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import type { Translator } from "@bakery/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -9,7 +8,7 @@ import {
   workerQueryOptions,
 } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
-import { type AddProgress, addProgress } from "./machine-add.ts";
+import { addProgress } from "./machine-add.ts";
 import { arrivalAgents } from "./machine-agent-status.ts";
 import { agentRows, failedModelCheckAgents } from "./machine-agents.ts";
 import { codingAgents, hasReportedInventory } from "./machine-state.ts";
