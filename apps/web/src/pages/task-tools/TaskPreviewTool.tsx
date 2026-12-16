@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { IN_NEW_TAB, OpensInNewTab } from "./elsewhere.tsx";
 import type {
   RepositoryPreviewCommandResponse,
@@ -40,14 +42,14 @@ function CommandFormView(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.Stack gap="standard" data-ui-region="tool-preview-command">
-      <UI.Heading level="section">
+    <div className="flex flex-col gap-4" data-ui-region="tool-preview-command">
+      <h2 className="text-base font-semibold">
         {translate(
           (mode.set
             ? "tasks.preview.command.set"
             : "tasks.preview.command.change") as never,
         )}
-      </UI.Heading>
+      </h2>
       <PreviewCommandForm
         repository={repository}
         repositoryLabel={`${repository.owner}/${repository.name}`}
@@ -68,25 +70,36 @@ function CommandFormView(
         {translate("tasks.preview.command.form.settings" as never)}
         <OpensInNewTab />
       </RouterLink>
-    </UI.Stack>
+    </div>
   );
 }
 
 export function TaskPreviewTool(props: TaskPreviewToolProps) {
+  const { translate } = useI18n();
   const [notice, setNotice] = useState<string | null>(null);
   return (
-    <UI.Stack gap="none" data-ui-region="tool-preview">
+    <div className="flex flex-col" data-ui-region="tool-preview">
       {notice === null ? null : (
-        <UI.InlineNotice
+        <Alert
           data-testid="preview-command-reset-notice"
-          tone="success"
-          onDismiss={() => setNotice(null)}
+          role="status"
+          className="pr-12"
         >
-          {notice}
-        </UI.InlineNotice>
+          <AlertDescription>{notice}</AlertDescription>
+          <Button
+            aria-label={translate("core.actions.dismiss")}
+            className="absolute top-2 right-2"
+            onClick={() => setNotice(null)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        </Alert>
       )}
       <TaskPreviewPanel {...props} onReset={setNotice} />
-    </UI.Stack>
+    </div>
   );
 }
 
