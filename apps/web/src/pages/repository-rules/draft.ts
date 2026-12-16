@@ -104,6 +104,22 @@ export function rebaseDraft(
   };
 }
 
+export function resolveConflict(
+  current: RulesDraft | null,
+  key: RuleKey,
+  keep: "theirs" | "mine",
+): RulesDraft | null {
+  if (!current) return current;
+  const edited = { ...current.edited };
+  if (keep === "theirs") delete edited[key];
+  if (Object.keys(edited).length === 0) return null;
+  return {
+    ...current,
+    edited,
+    conflicts: current.conflicts.filter((other) => other !== key),
+  };
+}
+
 /** The draft of the organization the scope names, and the ways to change it. */
 export function useRulesDraft(
   scope: ProtectedScope,
@@ -152,19 +168,8 @@ export function useRulesDraft(
         ? rebaseDraft(current, newRevision, entries)
         : current
     );
-  /** Decides one conflict: the other revision's rule, or the one edited here. */
   const resolve = (key: RuleKey, keep: "theirs" | "mine") =>
-    update((current) => {
-      if (!current) return current;
-      const edited = { ...current.edited };
-      if (keep === "theirs") delete edited[key];
-      if (Object.keys(edited).length === 0) return null;
-      return {
-        ...current,
-        edited,
-        conflicts: current.conflicts.filter((other) => other !== key),
-      };
-    });
+    update((current) => resolveConflict(current, key, keep));
   /** Dismisses the notice that a newer revision was published. */
   const acknowledge = () =>
     update((current) => current && { ...current, staleRevision: null });

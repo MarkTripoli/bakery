@@ -4,6 +4,7 @@ import {
   changedKeys,
   effectiveEntries,
   rebaseDraft,
+  resolveConflict,
   type RulesDraft,
   sameEntry,
 } from "../../apps/web/src/pages/repository-rules/draft.ts";
@@ -127,4 +128,44 @@ test("only the rules the draft actually changes count as changed, and the effect
   ]);
   assertEquals(sameEntry(semantic("warn"), semantic("warn")), true);
   assertEquals(sameEntry(semantic("warn"), semantic("guide")), false);
+});
+
+function conflictedOnRevision4(): RulesDraft {
+  const rebased = rebaseDraft(draftOnRevision3(), 4, revision("guide"));
+  if (!rebased) throw new Error("the rebase dropped the draft");
+  return {
+    ...rebased,
+    edited: { ...rebased.edited, "code.magicStrings": strings(true) },
+  };
+}
+
+test("Keep mine keeps the local edit and settles the conflict", () => {
+  const kept = resolveConflict(
+    conflictedOnRevision4(),
+    "commits.semantic",
+    "mine",
+  );
+  assertEquals(kept?.conflicts, []);
+  assertEquals(kept?.edited["commits.semantic"], semantic("warn"));
+  assertEquals(kept?.edited["code.magicStrings"], strings(true));
+});
+
+test("Use revision N drops the local edit and settles the conflict", () => {
+  const used = resolveConflict(
+    conflictedOnRevision4(),
+    "commits.semantic",
+    "theirs",
+  );
+  assertEquals(used?.conflicts, []);
+  assertEquals("commits.semantic" in (used?.edited ?? {}), false);
+  assertEquals(used?.edited["code.magicStrings"], strings(true));
+});
+
+test("Use revision N on the only edit leaves no draft", () => {
+  const rebased = rebaseDraft(draftOnRevision3(), 4, revision("guide"));
+  assertEquals(resolveConflict(rebased, "commits.semantic", "theirs"), null);
+});
+
+test("resolving with no draft leaves no draft", () => {
+  assertEquals(resolveConflict(null, "commits.semantic", "mine"), null);
 });
