@@ -212,7 +212,7 @@
   --shadcn-secondary: oklch(0.97 0 0);
   --shadcn-secondary-foreground: oklch(0.205 0 0);
   --shadcn-muted: oklch(0.97 0 0);
-  --shadcn-muted-foreground: oklch(0.556 0 0);
+  --shadcn-muted-foreground: oklch(0.5 0 0);
   --shadcn-success: oklch(0.527 0.154 150.069);
   --shadcn-warning: oklch(0.555 0.163 48.998);
   --shadcn-accent: oklch(0.97 0 0);
