@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
@@ -15,6 +15,20 @@ const eventRow = (page: Page, text: string) =>
 const eventText = (page: Page, text: string) =>
   page.locator('[data-paged-list="audit"]').getByText(text, { exact: true })
     .first();
+
+function heldRequests() {
+  const held: Route[] = [];
+  return {
+    hold: (route: Route) => {
+      held.push(route);
+    },
+    release: async () => {
+      await Promise.all(
+        held.splice(0).map((route) => route.abort().catch(() => undefined)),
+      );
+    },
+  };
+}
 
 type Row = {
   id: string;
@@ -187,9 +201,9 @@ for (
     });
 
     test("the installation log shows its loading, empty and failed states", async ({ page }) => {
-      const hang = () => new Promise<void>(() => undefined);
+      const held = heldRequests();
       await installationAuditFixture(page);
-      await page.route("**/v1/installation/audit-events**", hang);
+      await page.route("**/v1/installation/audit-events**", held.hold);
       await page.goto("/installation/audit");
       await expect(
         page.getByRole("status", { name: "Loading the activity log." }),
@@ -199,6 +213,8 @@ for (
       )
         .toBeVisible();
       await shot(page, "installation-loading");
+      await page.unroute("**/v1/installation/audit-events**", held.hold);
+      await held.release();
 
       await installationAuditFixture(page, { empty: true });
       await page.goto("/installation/audit");
@@ -392,8 +408,8 @@ test.describe("organization audit log", () => {
 
   test("losing the connection during the first read shows the offline line until it is back", async ({ page, context }) => {
     await organizationAuditFixture(page, { items: [orgRow(3)] });
-    const unanswered = () => {};
-    await page.route("**/v1/audit-events?**", unanswered);
+    const unanswered = heldRequests();
+    await page.route("**/v1/audit-events?**", unanswered.hold);
     await page.goto("/settings/audit");
     await expect(
       page.getByRole("status", { name: "Loading the activity log." }),
@@ -408,7 +424,8 @@ test.describe("organization audit log", () => {
     await expect(line).toBeVisible();
     await expect(page.getByLabel("Period")).toHaveValue("7");
     await expect(page.getByTestId("status-offline")).toHaveCount(0);
-    await page.unroute("**/v1/audit-events?**", unanswered);
+    await page.unroute("**/v1/audit-events?**", unanswered.hold);
+    await unanswered.release();
     await context.setOffline(false);
     await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
   });
@@ -533,8 +550,8 @@ test.describe("organization audit log", () => {
         }),
       ],
     });
-    const hang = () => new Promise<void>(() => undefined);
-    await page.route("**/v1/audit-events?**", hang);
+    const hang = heldRequests();
+    await page.route("**/v1/audit-events?**", hang.hold);
     await page.goto("/settings/audit");
     const loading = page.getByTestId("audit-loading");
     await expect(
@@ -552,7 +569,8 @@ test.describe("organization audit log", () => {
     await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
     await expect(page.getByLabel("Action")).toBeVisible();
     await shot(page, "audit-loading");
-    await page.unroute("**/v1/audit-events?**", hang);
+    await page.unroute("**/v1/audit-events?**", hang.hold);
+    await hang.release();
     await page.reload();
     const log = page.getByTestId("audit-log");
     await expect(log.locator('[data-paged-list="audit"]')).toBeVisible();
@@ -603,15 +621,16 @@ test.describe("organization audit log", () => {
 
   test("retention shows no value while it loads or when it could not be read", async ({ page }) => {
     await organizationAuditFixture(page, { items: [orgRow(3)] });
-    const hang = () => new Promise<void>(() => undefined);
-    await page.route("**/v1/audit-retention", hang);
+    const hang = heldRequests();
+    await page.route("**/v1/audit-retention", hang.hold);
     await page.goto("/settings/audit");
     const retention = page.getByTestId("audit-retention");
     await expect(retention.getByRole("status", { name: "Loading retention." }))
       .toBeVisible();
     await expect(retention.getByLabel("Keep events for")).toHaveCount(0);
     await shot(page, "audit-retention-loading");
-    await page.unroute("**/v1/audit-retention", hang);
+    await page.unroute("**/v1/audit-retention", hang.hold);
+    await hang.release();
     await page.route(
       "**/v1/audit-retention",
       (route) => route.fulfill(problem(500, "INTERNAL_ERROR")),
