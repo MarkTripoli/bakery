@@ -904,7 +904,7 @@ test("a clean run says nothing is waiting, offers no buttons and lists nothing t
     // Close puts the sheet away, and the message box takes a tap again.
     await refCard.getByRole("button", { name: "Close" }).click();
     await expect(refCard).toHaveCount(0);
-    const composer = page.getByPlaceholder("Message this task…");
+    const composer = page.getByPlaceholder("Ask the agent to do something…");
     await composer.click();
     await expect(composer).toBeFocused();
     // A tap outside the reference also closes the sheet. Focus stays on the id
@@ -3687,7 +3687,7 @@ const RUN_ENDINGS = [
   [
     "needs_human",
     { status: "needs_human" },
-    "The run stopped because it needs a person to decide. Read what it found, then send a message with Ask agent to go on.",
+    "The run stopped because it needs a person to decide. Read what it found, then send the agent a message to go on.",
   ],
 ] as const;
 
@@ -3944,7 +3944,7 @@ test("a run stopped by a seat limit keeps its line and the card gives no second 
   await expect(now).toContainText(
     "The run failed, so nothing is working on this now.",
   );
-  await expect(now).not.toContainText("Ask agent");
+  await expect(now).not.toContainText("Agent");
   await expect(page.locator('[data-placement="line"]')).toHaveText(
     "Raise the seat's limit, then start a new run.",
   );

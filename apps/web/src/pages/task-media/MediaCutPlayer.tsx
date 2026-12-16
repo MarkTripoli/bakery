@@ -1,4 +1,4 @@
-import { MediaPoster } from "@bakery/ui";
+import { FilmIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -19,7 +19,13 @@ export function MediaCutPlayer(
   const failedCut = (
     <div className="flex flex-col gap-2" data-cut-failed="true">
       <div className="flex flex-wrap items-center gap-2">
-        <MediaPoster />
+        <span
+          aria-hidden="true"
+          data-ui-component="mediaPoster"
+          className="inline-flex size-12 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
+        >
+          <FilmIcon className="size-6" />
+        </span>
         <p className="text-sm text-foreground/70">
           {t("tasks.video.cutFailed")}
         </p>
@@ -93,7 +99,13 @@ export function MediaCutPlayer(
         )
         : (
           <div className="flex flex-wrap items-center gap-2">
-            <MediaPoster />
+            <span
+              aria-hidden="true"
+              data-ui-component="mediaPoster"
+              className="inline-flex size-12 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
+            >
+              <FilmIcon className="size-6" />
+            </span>
             <p className="text-sm text-foreground/70">
               {t("tasks.video.loading")}
             </p>

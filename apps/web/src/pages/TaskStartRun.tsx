@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
 import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import type { RunCreate, TaskResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -55,12 +54,15 @@ import {
 import { MAX_ATTACHMENTS } from "./task-attachments/attachments.ts";
 import { startRunIntro } from "./start-run-intro.ts";
 import { useSpendLimits } from "./use-spend-limits.ts";
+import { useNoMachine } from "./task-run-dock/no-machine.tsx";
 import {
   admissionRefusal,
   readAdmissionRefusal,
   type RunAdmissionRefusal,
   writeAdmissionRefusal,
 } from "./run-admission-refusal.ts";
+
+const DEFAULT_PRESET_ID = "fixed-coding";
 
 type Phase =
   | "idle"
@@ -195,10 +197,11 @@ export function TaskStartRun(
     const picked = offered?.find((item) => item.id === id);
     if (!budgetTyped) setBudget(picked?.defaultBudgetLimitUsd ?? "");
   };
-  const preselectOffered = preselectPresetId !== undefined &&
-      offered?.some((item) => item.id === preselectPresetId) === true
-    ? preselectPresetId
-    : undefined;
+  const preselectWanted = preselectPresetId ?? DEFAULT_PRESET_ID;
+  const preselectOffered =
+    offered?.some((item) => item.id === preselectWanted) === true
+      ? preselectWanted
+      : offered?.[0]?.id;
   useEffect(() => {
     if (preselectOffered === undefined) return;
     setPresetId((current) => current === "" ? preselectOffered : current);
@@ -234,7 +237,9 @@ export function TaskStartRun(
     : [];
   const profileId = task.repositoryProfileId;
   const profileMissing = !repositoryFree && profileId === null;
-  const startable = !spendPending && preset !== undefined && !profileMissing;
+  const noMachine = useNoMachine();
+  const startable = !spendPending && preset !== undefined && !profileMissing &&
+    !noMachine;
   const revealed = useRef(false);
   useEffect(() => {
     if (!startable || revealed.current || onCancel === undefined) return;
@@ -243,7 +248,7 @@ export function TaskStartRun(
   }, [startable, onCancel]);
   const budgetMissing = spendLimited && !validBudget(budget);
   const blocked = reasons.length > 0 || profileMissing || !preset ||
-    budgetMissing || spendPending;
+    budgetMissing || spendPending || noMachine;
 
   const send = async (current: IntentRecord<RunSubmission> & RunSubmission) => {
     if (organizationId === null) return;
@@ -528,7 +533,7 @@ export function TaskStartRun(
           data-start-run="submit"
           aria-busy={phase === "submitting" || undefined}
           disabled={phase === "submitting" || spendPending ||
-            preset === undefined || profileMissing}
+            preset === undefined || profileMissing || noMachine}
           onClick={start}
         >
           {phase === "submitting"
@@ -723,15 +728,34 @@ export function TaskStartRun(
         </p>
       )}
       {reasons.length > 0 && (
-        <UI.TaskSetupNotice
-          heading={labels.setupHeading}
+        <div
           id={setupId}
-          reasons={reasons.map((reason) => ({
-            id: reason,
-            content: labels.setupRequired[reason] ?? labels.setupUnknown,
-          }))}
           ref={setupRef}
-        />
+          tabIndex={-1}
+          data-ui-component="taskSetupNotice"
+          className="rounded-lg outline-ring focus:outline-2 focus:outline-solid"
+        >
+          <Notice role="none" tone="warning">
+            <span className="flex flex-col gap-1">
+              <strong className="font-medium">{labels.setupHeading}</strong>
+              {reasons.length === 1
+                ? (
+                  <span data-reason={reasons[0]}>
+                    {labels.setupRequired[reasons[0]] ?? labels.setupUnknown}
+                  </span>
+                )
+                : (
+                  <ul className="list-disc pl-4">
+                    {reasons.map((reason) => (
+                      <li data-reason={reason} key={reason}>
+                        {labels.setupRequired[reason] ?? labels.setupUnknown}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+            </span>
+          </Notice>
+        </div>
       )}
       {phase !== "unknown" && preset === undefined && (
         <p id={pickHintId} className="text-xs text-muted-foreground">

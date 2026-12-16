@@ -1283,7 +1283,7 @@ test("a run refused with STATE_CONFLICT leaves a draft that shows the same setup
     label: "Fixed coding",
   });
   await expect(page.getByText(REASON_COPY.coding_agent_unbound)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+  await expect(page.getByRole("button", { name: "Start agent", exact: true }))
     .toBeEnabled();
   // Nothing was duplicated: the task exists once, as a draft.
   expect(seen.tasks).toHaveLength(1);
@@ -1334,7 +1334,10 @@ test("Start run on a draft task uses its own scoped intent and replays it after 
       "This task has no run yet. Choose a workflow to start one.",
     ),
   ).toBeVisible();
-  const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  const startRun = page.getByRole("button", {
+    name: "Start agent",
+    exact: true,
+  });
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
@@ -1600,7 +1603,10 @@ test("Start run waits for a workflow and says how to start one", async ({ page }
   const seen = await mockComposer(page, { taskAfterRun: undefined });
   await page.goto(`/tasks/${taskId}`);
   const workflow = page.getByRole("combobox", { name: /^Workflow/ });
-  const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  const startRun = page.getByRole("button", {
+    name: "Start agent",
+    exact: true,
+  });
   const hint = page.getByText("Pick a workflow to start a run.");
   await expect(workflow).toHaveValue("");
   await expect(startRun).toBeDisabled();
@@ -2345,7 +2351,7 @@ test("a draft task with no repository starts Written content from its own page (
   });
   await page.mouse.move(5, 5);
   await still(page, "task-start-written-content");
-  await start.getByRole("button", { name: "Start run", exact: true }).click();
+  await start.getByRole("button", { name: "Start agent", exact: true }).click();
   await expect.poll(() => seen.runs.length).toBe(1);
   expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
 });
@@ -2716,7 +2722,7 @@ test("Start run on a task page gives the run the files attached to the task (#44
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
-  await page.getByRole("button", { name: "Start run", exact: true }).click();
+  await page.getByRole("button", { name: "Start agent", exact: true }).click();
   await expect.poll(() => seen.runs.length).toBe(1);
   expect(seen.runs[0].body).toMatchObject({
     attachmentVersionIds: [attachmentVersionId],

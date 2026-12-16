@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { PaperclipIcon } from "lucide-react";
-import * as UI from "@bakery/ui";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
 import type { ArtifactResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -68,13 +68,13 @@ export function AttachedFiles(
     current.state === "loading"
       ? (
         <LoadingArea>
-          <UI.Stack
-            gap="tight"
+          <div
+            className="flex flex-col gap-1"
             aria-busy="true"
             aria-label={t("tasks.fileDetails.loading")}
           >
-            <UI.Skeleton shape="text" />
-          </UI.Stack>
+            <Skeleton className="h-4 w-full" />
+          </div>
         </LoadingArea>
       )
       : (

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { InlineLink } from "@/components/ui/inline-link";
 import { IN_NEW_TAB, OpensInNewTab } from "./task-tools/elsewhere.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import type { TicketTaskLinkResponse } from "../api/client.ts";
@@ -11,7 +11,6 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { issueNumber, issueSnapshot } from "./issue-state.ts";
 
-/** One linked issue: "{repository}#{number} {title}" to its Bakery page, and its page on GitHub. */
 function IssueLine(
   { link, label }: {
     readonly link: TicketTaskLinkResponse;
@@ -26,7 +25,6 @@ function IssueLine(
     enabled: scope.organizationId !== null,
   });
   const row = issue.data;
-  // An issue that cannot be read (removed, or not yours to see) is not shown.
   if (row === undefined) return null;
   const snapshot = issueSnapshot(row);
   const number = issueNumber(row);
@@ -34,21 +32,19 @@ function IssueLine(
     ? snapshot.repository
     : `${snapshot.repository}#${number}`;
   return (
-    <UI.Inline gap="compact" data-ui-region="issue-line">
-      <UI.Text variant="muted">
+    <div
+      className="flex flex-row flex-wrap items-center gap-x-2 gap-y-1"
+      data-ui-region="issue-line"
+    >
+      <span className="text-sm text-muted-foreground">
         {translate(`tasks.fromIssue.${label}` as never)}
-      </UI.Text>
-      <UI.Link
-        href={`/tasks/issues/${row.id}`}
-        variant="quiet"
-        {...IN_NEW_TAB}
-      >
+      </span>
+      <InlineLink href={`/tasks/issues/${row.id}`} {...IN_NEW_TAB}>
         {reference} {snapshot.title}
         <OpensInNewTab />
-      </UI.Link>
-      <UI.Link
+      </InlineLink>
+      <InlineLink
         href={row.safeUrl}
-        variant="quiet"
         target="_blank"
         rel="noreferrer"
         aria-label={translate("tasks.fromIssue.viewNamed" as never, {
@@ -57,15 +53,11 @@ function IssueLine(
       >
         {translate("tasks.fromIssue.view" as never)}
         <span aria-hidden="true">↗</span>
-      </UI.Link>
-    </UI.Inline>
+      </InlineLink>
+    </div>
   );
 }
 
-/**
- * On a task: the issue it came from, and the issues it only mentions. Shown
- * only from the server's links; a task with none shows nothing.
- */
 export function TaskFromIssue({ taskId }: { readonly taskId: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -78,13 +70,13 @@ export function TaskFromIssue({ taskId }: { readonly taskId: string }) {
   const primary = items.filter((link) => link.role === "primary");
   const mentions = items.filter((link) => link.role !== "primary");
   return (
-    <UI.Stack gap="compact" data-testid="task-from-issue">
+    <div className="flex flex-col gap-1" data-testid="task-from-issue">
       {primary.map((link) => (
         <IssueLine key={link.id} link={link} label="fromIssue" />
       ))}
       {mentions.map((link) => (
         <IssueLine key={link.id} link={link} label="mentions" />
       ))}
-    </UI.Stack>
+    </div>
   );
 }

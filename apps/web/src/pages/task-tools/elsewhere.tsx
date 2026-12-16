@@ -1,4 +1,4 @@
-import * as UI from "@bakery/ui";
+import { VisuallyHidden } from "radix-ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 export const IN_NEW_TAB = {
@@ -10,8 +10,8 @@ export const IN_NEW_TAB = {
 export function OpensInNewTab() {
   const { translate: t } = useI18n();
   return (
-    <UI.VisuallyHidden>
+    <VisuallyHidden.Root>
       {` ${t("core.reference.opensNewTab")}`}
-    </UI.VisuallyHidden>
+    </VisuallyHidden.Root>
   );
 }

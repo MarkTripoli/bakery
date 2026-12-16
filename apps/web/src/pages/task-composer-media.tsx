@@ -1,5 +1,10 @@
 import { type ReactNode, useId } from "react";
-import * as UI from "@bakery/ui";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { Notice } from "./task-conversation/Notice.tsx";
 import type { ApiFailure } from "../api/client.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import type { Translator } from "@bakery/i18n";
@@ -56,9 +61,9 @@ export function MediaConnectionField(
   const { connections, missingToolCount } = choice;
   const missing = missingToolCount > 0
     ? (
-      <UI.Text variant="muted">
+      <p className="text-sm text-muted-foreground">
         {t("tasks.composer.media.missingTool", { count: missingToolCount })}
-      </UI.Text>
+      </p>
     )
     : null;
   if (connections.length === 0) {
@@ -66,8 +71,8 @@ export function MediaConnectionField(
       tools: mediaToolList(locale, choice.tools),
     });
     return (
-      <UI.Stack gap="tight">
-        <UI.InlineNotice tone={error ? "error" : "warning"}>
+      <div className="flex flex-col gap-1">
+        <Notice tone={error ? "error" : "warning"}>
           {line} {admin
             ? (
               <RouterLink to="/settings/organization/integrations">
@@ -75,58 +80,64 @@ export function MediaConnectionField(
               </RouterLink>
             )
             : null}
-        </UI.InlineNotice>
+        </Notice>
         {missing}
-      </UI.Stack>
+      </div>
     );
   }
   if (connections.length === 1) {
     return (
-      <UI.Stack gap="tight">
-        <UI.Text variant="muted">
+      <div className="flex flex-col gap-1">
+        <p className="text-sm text-muted-foreground">
           {t("tasks.composer.media.only", {
             connection: connections[0]!.name,
           })}
-        </UI.Text>
+        </p>
         {error
           ? (
-            <UI.Text role="alert" variant="error">
+            <p role="alert" className="text-sm text-destructive">
               {error}
-            </UI.Text>
+            </p>
           )
           : null}
-      </UI.Stack>
+      </div>
     );
   }
+  const selectId = `${hintId}-select`;
   return (
-    <UI.Stack gap="tight">
-      <UI.Combobox
-        appearance="field"
-        aria-describedby={hintId}
-        disabled={disabled}
-        error={error || undefined}
-        label={t("tasks.composer.media.label")}
-        onChange={(event) => onChoose(event.target.value)}
-        options={[
-          ...(chosenId === ""
-            ? [{
-              disabled: true,
-              label: t("tasks.composer.media.placeholder"),
-              value: "",
-            }]
-            : []),
-          ...connections.map((connection) => ({
-            label: connection.name,
-            value: connection.id,
-          })),
-        ]}
-        required
-        value={chosenId}
-      />
-      <UI.Text id={hintId} variant="hint">
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={selectId}>{t("tasks.composer.media.label")}</Label>
+        <NativeSelect
+          id={selectId}
+          aria-describedby={hintId}
+          aria-invalid={error ? true : undefined}
+          disabled={disabled}
+          onChange={(event) => onChoose(event.target.value)}
+          required
+          value={chosenId}
+        >
+          {chosenId === ""
+            ? (
+              <NativeSelectOption value="" disabled>
+                {t("tasks.composer.media.placeholder")}
+              </NativeSelectOption>
+            )
+            : null}
+          {connections.map((connection) => (
+            <NativeSelectOption key={connection.id} value={connection.id}>
+              {connection.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        {error
+          ? <p role="alert" className="text-sm text-destructive">{error}</p>
+          : null}
+      </div>
+      <p id={hintId} className="text-xs text-muted-foreground">
         {t("tasks.composer.media.help")}
-      </UI.Text>
+      </p>
       {missing}
-    </UI.Stack>
+    </div>
   );
 }

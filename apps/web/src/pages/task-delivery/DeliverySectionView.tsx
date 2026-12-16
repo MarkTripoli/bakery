@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { OutputsNoAccess } from "../../app/no-access.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useShellViewport } from "../../app/responsive.ts";
-import * as UI from "@bakery/ui";
+import { shortReference } from "@/lib/short-reference";
 import { LoadFailedState } from "@/components/load-failed";
 import {
   Collapsible,
@@ -292,7 +292,7 @@ function nowCopy(
         action: null,
       };
     case "release":
-      return releaseCopy(t, now, (sha) => UI.shortReference("commit", sha));
+      return releaseCopy(t, now, (sha) => shortReference("commit", sha));
     case "changesRequested":
       return {
         title: t("tasks.delivery.now.changesRequested.title"),
@@ -781,7 +781,7 @@ function ReadyView(
   const copyAction = copy?.action ?? null;
   const head = model.headSha === null
     ? ""
-    : UI.shortReference("commit", model.headSha);
+    : shortReference("commit", model.headSha);
   const known = knownCommits(model.commits);
   const note = comment.trim();
   const tooLong = note.length > MAX_NOTE;
@@ -1275,7 +1275,7 @@ function ReadyView(
   const noticeArgs = {
     branch: mergeTarget?.branch ?? merge?.targetBranch ?? "",
     head: mergeTarget?.head ??
-      (merge === null ? "" : UI.shortReference("commit", merge.headSha)),
+      (merge === null ? "" : shortReference("commit", merge.headSha)),
   };
   // A lost answer that left no record at all: the card is back to Ready, so the
   // notice goes above it, where it is read first, and says there is no attempt
@@ -1447,7 +1447,7 @@ function ReadyView(
               text={t("tasks.delivery.merge.confirm.body", {
                 head: merge === null
                   ? ""
-                  : UI.shortReference("commit", merge.headSha),
+                  : shortReference("commit", merge.headSha),
                 method: t(
                   `tasks.delivery.merge.method.${
                     merge?.method ?? "squash"
@@ -1587,7 +1587,7 @@ function ReadyView(
                 environment: environmentWord(t, release.environment),
                 commit: release.previousCommitSha === null
                   ? t("tasks.delivery.release.previousFallback")
-                  : UI.shortReference("commit", release.previousCommitSha),
+                  : shortReference("commit", release.previousCommitSha),
               })}
             />
           }
@@ -1605,7 +1605,7 @@ function ReadyView(
                   ),
                   commit: release.previousCommitSha === null
                     ? ""
-                    : UI.shortReference("commit", release.previousCommitSha),
+                    : shortReference("commit", release.previousCommitSha),
                 },
               )}
             />
