@@ -174,6 +174,8 @@ const tailwindSourceDirectories = [
   "apps/web/src/pages/task-run-retry/",
   "apps/web/src/pages/task-run-wait/",
   "apps/web/src/pages/task-delivery/",
+  "apps/web/src/pages/people/",
+  "apps/web/src/pages/service-accounts/",
 ];
 
 const tailwindSourceFiles = new Set([
@@ -190,6 +192,7 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/TaskRunArtifactCard.tsx",
   "apps/web/src/pages/task-attachments/AttachedFiles.tsx",
   "apps/web/src/pages/task-handover/HandOver.tsx",
+  "apps/web/src/pages/AccountMenu.tsx",
   "apps/web/src/pages/AddSkillPage.tsx",
   "apps/web/src/pages/SkillPage.tsx",
   "apps/web/src/pages/SkillEditorPage.tsx",

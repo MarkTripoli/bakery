@@ -519,7 +519,9 @@ for (
       await accessFixture(page, world);
       await page.goto("/settings/organization/access");
       const avatar = (id: string) =>
-        page.getByTestId(`org-access-member-${id}`).locator(".ui-avatar")
+        page.getByTestId(`org-access-member-${id}`).locator(
+          '[data-slot="avatar"]',
+        )
           .first();
       await expect(avatar(M_DEV)).toBeVisible();
       const longBox = await avatar(M_DEV).boundingBox();

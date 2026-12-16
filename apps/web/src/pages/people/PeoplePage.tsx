@@ -1,11 +1,18 @@
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { LoadingButton } from "@/components/loading-button";
+import { ConfirmDialog, Notice, Panel } from "@/components/page-layout";
+import { SettingsPage } from "@/components/settings/settings-page";
+import {
+  LoadFailedState,
+  LoadingRows,
+  NoAccessState,
+  NothingHereState,
+} from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { SETTINGS_HOME } from "../../shell/breadcrumb-paths.ts";
-import { ShellActiveNavigation, ShellSlot } from "../../shell/shell-slots.tsx";
-import { LoadingRows } from "../../shell/loading-rows.tsx";
 import {
   LoadingArea,
   OfflineRead,
@@ -70,44 +77,45 @@ export function PeoplePage(
 
   const skeleton = (testId: string) => (
     <LoadingArea page>
-      <UI.Panel>
-        <LoadingRows
-          data-testid={testId}
-          label={translate("settings.orgAccess.loading")}
-          rows={3}
-        />
-      </UI.Panel>
+      <Panel>
+        <div data-testid={testId}>
+          <LoadingRows label={translate("settings.orgAccess.loading")} />
+        </div>
+      </Panel>
     </LoadingArea>
   );
 
   const regionSkeleton = (testId: string) => (
     <LoadingArea>
-      <LoadingRows
-        data-testid={testId}
-        label={translate("settings.orgAccess.regionLoading")}
-      />
+      <div data-testid={testId}>
+        <LoadingRows label={translate("settings.orgAccess.regionLoading")} />
+      </div>
     </LoadingArea>
   );
 
   const inviteAction = (
-    <UI.Button
+    <Button
+      className="pointer-coarse:h-11"
       data-testid="org-access-invite"
       onClick={actions.openInvite}
       type="button"
     >
       {translate("settings.orgAccess.invite.action")}
-    </UI.Button>
+    </Button>
   );
 
   const notice = actions.notice && actions.scopedFor === null
     ? (
-      <UI.InlineNotice
+      <Notice
         data-testid="org-access-notice"
-        onDismiss={() => actions.setNotice(null)}
+        dismiss={{
+          label: translate("core.actions.dismiss"),
+          onDismiss: () => actions.setNotice(null),
+        }}
         tone={actions.notice.tone}
       >
         {actions.notice.text}
-      </UI.InlineNotice>
+      </Notice>
     )
     : null;
 
@@ -115,8 +123,8 @@ export function PeoplePage(
     ? regionSkeleton("org-access-members-loading")
     : data.humans.length === 0
     ? (
-      <UI.EmptyState
-        layout="centered"
+      <NothingHereState
+        size="panel"
         title={translate("settings.orgAccess.members.none")}
       />
     )
@@ -144,10 +152,10 @@ export function PeoplePage(
     ? regionSkeleton("org-access-invitations-loading")
     : data.pendingInvitations.length === 0
     ? (
-      <UI.EmptyState
+      <NothingHereState
         data-testid="org-access-invite-empty"
         description={translate("settings.orgAccess.invitations.emptyHelp")}
-        layout="centered"
+        size="panel"
         title={translate("settings.orgAccess.invitations.none")}
       />
     )
@@ -162,32 +170,14 @@ export function PeoplePage(
       />
     );
 
-  const listPadding = (pending: boolean, count: number) =>
-    pending || count === 0 ? "padded" : "flush";
-
   const content = tab === "invitations"
-    ? (
-      <UI.Panel
-        data-testid="org-access-invitations"
-        padding={listPadding(
-          invitationsPending,
-          data.pendingInvitations.length,
-        )}
-      >
-        {invitationsBody}
-      </UI.Panel>
-    )
+    ? <Panel data-testid="org-access-invitations">{invitationsBody}</Panel>
     : (
       <>
-        <UI.Panel
-          data-testid="org-access-members"
-          padding={listPadding(membersPending, data.humans.length)}
-        >
-          {membersBody}
-        </UI.Panel>
-        <UI.Text variant="muted">
+        <Panel data-testid="org-access-members">{membersBody}</Panel>
+        <p className="text-sm text-muted-foreground">
           {translate("settings.orgAccess.help.role")}
-        </UI.Text>
+        </p>
         <ConnectedAppsPanel
           busy={actions.busy}
           onRevoke={(client) =>
@@ -204,33 +194,31 @@ export function PeoplePage(
     );
 
   const tabs = (
-    <UI.Tabs
-      aria-label={translate("settings.orgAccess.title")}
-      onSelect={(id) =>
+    <Tabs
+      onValueChange={(id) =>
         void navigate({
           to: id === "invitations"
             ? "/settings/organization/access/invitations"
             : "/settings/organization/access",
         })}
-      selectedId={tab}
-      tabs={[
-        {
-          id: "members",
-          label: translate("settings.orgAccess.tab.members"),
-          content: null,
-        },
-        {
-          id: "invitations",
-          label: data.pendingInvitations.length > 0
+      value={tab}
+    >
+      <TabsList
+        aria-label={translate("settings.orgAccess.title")}
+        variant="line"
+      >
+        <TabsTrigger value="members">
+          {translate("settings.orgAccess.tab.members")}
+        </TabsTrigger>
+        <TabsTrigger value="invitations">
+          {data.pendingInvitations.length > 0
             ? translate("settings.orgAccess.tab.invitationsCount", {
               count: data.pendingInvitations.length,
             })
-            : translate("settings.orgAccess.tab.invitations"),
-          content: null,
-        },
-      ]}
-      variant="route"
-    />
+            : translate("settings.orgAccess.tab.invitations")}
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 
   const body = waitingOffline
@@ -239,31 +227,29 @@ export function PeoplePage(
     ? skeleton("org-access-loading")
     : refused
     ? (
-      <UI.Panel>
+      <Panel>
         <NoAccess page={translate("settings.orgAccess.title")} />
-      </UI.Panel>
+      </Panel>
     )
     : forbidden
     ? (
-      <UI.Panel data-testid="org-access-forbidden">
-        <UI.EmptyState
+      <Panel data-testid="org-access-forbidden">
+        <NoAccessState
           description={translate("settings.orgAccess.forbidden")}
-          layout="centered"
+          size="panel"
           title={translate("settings.orgAccess.forbiddenTitle")}
-          variant="filtered"
         />
-      </UI.Panel>
+      </Panel>
     )
     : failed
     ? (
-      <UI.Panel data-testid="org-access-error">
-        <UI.ErrorState
-          layout="centered"
-          action={
-            <UI.Button onClick={reloadAll} type="button" variant="secondary">
-              {translate("settings.orgAccess.error.retry")}
-            </UI.Button>
-          }
+      <Panel data-testid="org-access-error">
+        <LoadFailedState
+          size="panel"
+          action={{
+            label: translate("settings.orgAccess.error.retry"),
+            onClick: reloadAll,
+          }}
           description={members.isError
             ? translate("settings.orgAccess.error.membersDescription")
             : translate("settings.orgAccess.error.description")}
@@ -271,14 +257,14 @@ export function PeoplePage(
             ? translate("settings.orgAccess.error.membersTitle")
             : translate("settings.orgAccess.error.title")}
         />
-      </UI.Panel>
+      </Panel>
     )
     : (
-      <UI.Stack gap="standard">
+      <div className="flex min-w-0 flex-col gap-4">
         {tabs}
         {notice}
         {content}
-      </UI.Stack>
+      </div>
     );
 
   const confirm = actions.confirm;
@@ -343,34 +329,18 @@ export function PeoplePage(
 
   return (
     <>
-      <ShellActiveNavigation id="settings" />
-      <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
-          items={[
-            {
-              href: SETTINGS_HOME,
-              label: translate("shell.states.settingsTitle"),
-            },
-            { label: translate("settings.orgAccess.title") },
-          ]}
-        />
-      </ShellSlot>
-      <UI.SettingsContent data-testid="org-access" variant="wide">
-        <UI.PageHeader
-          actions={ready ? inviteAction : undefined}
-          description={organizationName
-            ? translate("settings.orgAccess.description", {
-              organization: organizationName,
-            })
-            : undefined}
-          flush
-          heroActions
-          title={translate("settings.orgAccess.title")}
-          variant="list"
-        />
+      <SettingsPage
+        actions={ready ? inviteAction : undefined}
+        data-testid="org-access"
+        description={organizationName
+          ? translate("settings.orgAccess.description", {
+            organization: organizationName,
+          })
+          : undefined}
+        title={translate("settings.orgAccess.title")}
+      >
         {body}
-      </UI.SettingsContent>
+      </SettingsPage>
       <InviteDialog
         busy={actions.busy}
         draft={actions.invite}
@@ -403,20 +373,22 @@ export function PeoplePage(
         resourceName={data.resourceName}
         resourceOptions={resourceOptions}
       />
-      <UI.AlertDialog
+      <ConfirmDialog
+        busy={actions.busy}
         cancelAction={
-          <UI.Button
+          <Button
+            className="pointer-coarse:h-11"
             onClick={() => actions.setConfirm(null)}
             type="button"
-            variant="quiet"
+            variant="ghost"
           >
             {confirmCopy && "dismiss" in confirmCopy
               ? confirmCopy.dismiss
               : translate("settings.orgAccess.cancel")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <LoadingButton
             data-testid="org-access-confirm-action"
             loading={actions.busy}
             onClick={() => void actions.runConfirmed()}
@@ -424,18 +396,17 @@ export function PeoplePage(
             variant="destructive"
           >
             {confirmCopy?.action ?? ""}
-          </UI.Button>
+          </LoadingButton>
         }
         data-testid="org-access-confirm"
         onOpenChange={(open) => {
           if (!open) actions.setConfirm(null);
         }}
         open={confirm !== null}
-        state={actions.busy ? "confirming" : "open"}
         title={confirmCopy?.title ?? ""}
       >
         {confirmCopy?.body}
-      </UI.AlertDialog>
+      </ConfirmDialog>
     </>
   );
 }

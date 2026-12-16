@@ -1,5 +1,11 @@
 import { useEffect } from "react";
-import * as UI from "@bakery/ui";
+import { AppDialog } from "@/components/app-dialog";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { LoadingButton } from "@/components/loading-button";
+import { Notice } from "@/components/page-layout";
+import { SelectField } from "@/components/select-field";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { Notice } from "../people/people-shared.ts";
 import {
@@ -45,42 +51,46 @@ export function NewTokenDialog(
       account: draft.account.name,
     })
     : translate("settings.orgAccess.personal.new");
+  const nameError = invalid
+    ? translate("settings.orgAccess.token.nameRequired")
+    : undefined;
   return (
-    <UI.Dialog
+    <AppDialog
+      busy={busy}
       data-testid="org-access-token-dialog"
       dismissDisabled={busy}
       footer={
-        <UI.Inline gap="compact" variant="end">
-          <UI.Button
+        <>
+          <Button
+            className="pointer-coarse:h-11"
+            data-testid="org-access-token-cancel"
+            disabled={busy}
+            onClick={onClose}
+            type="button"
+            variant="ghost"
+          >
+            {translate("settings.orgAccess.cancel")}
+          </Button>
+          <LoadingButton
             data-testid="org-access-token-create"
             form={FORM_ID}
             loading={busy}
             type="submit"
           >
             {translate("settings.orgAccess.token.create")}
-          </UI.Button>
-          <UI.Button
-            data-testid="org-access-token-cancel"
-            disabled={busy}
-            onClick={onClose}
-            type="button"
-            variant="quiet"
-          >
-            {translate("settings.orgAccess.cancel")}
-          </UI.Button>
-        </UI.Inline>
+          </LoadingButton>
+        </>
       }
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
       open={open}
-      state={busy ? "submitting" : notice || invalid ? "error" : "open"}
       title={title}
-      variant="form"
     >
       {draft === null ? null : (
         <form
           aria-label={title}
+          className="flex flex-col gap-4"
           data-testid={FORM_ID}
           id={FORM_ID}
           noValidate
@@ -89,64 +99,51 @@ export function NewTokenDialog(
             onCreate();
           }}
         >
-          <UI.Stack gap="standard">
-            <UI.Field
-              error={invalid
-                ? translate("settings.orgAccess.token.nameRequired")
-                : undefined}
-              htmlFor={NAME_ID}
-              label={translate("settings.orgAccess.token.name")}
-              state={invalid ? "invalid" : "default"}
-            >
-              <UI.TextInput
-                autoComplete="off"
-                id={NAME_ID}
-                invalid={invalid}
-                name="tokenName"
-                onChange={(name) => onChange({ ...draft, name })}
-                type="text"
-                value={draft.name}
-              />
-            </UI.Field>
-            <UI.Stack gap="compact">
-              <UI.Combobox
-                label={translate("settings.orgAccess.token.scope")}
-                onChange={(event) => {
-                  const scope = event.target.value;
-                  if (isTokenScope(scope)) onChange({ ...draft, scope });
-                }}
-                options={TOKEN_SCOPES.map((value) => ({
-                  value,
-                  label: translate(TOKEN_SCOPE_KEYS[value]),
-                }))}
-                value={draft.scope}
-              />
-              <UI.Text variant="hint">
-                {`${translate(TOKEN_SCOPE_HINT_KEYS[draft.scope])} ${
-                  translate("settings.orgAccess.tokenScope.neverAdds")
-                }`}
-              </UI.Text>
-            </UI.Stack>
-            <UI.Combobox
-              label={translate("settings.orgAccess.token.expires")}
+          <FormField
+            error={nameError}
+            htmlFor={NAME_ID}
+            label={translate("settings.orgAccess.token.name")}
+          >
+            <Input
+              aria-describedby={fieldDescription(NAME_ID, nameError, undefined)}
+              aria-invalid={invalid || undefined}
+              autoComplete="off"
+              id={NAME_ID}
+              name="tokenName"
               onChange={(event) =>
-                onChange({ ...draft, days: Number(event.target.value) })}
-              options={TOKEN_DAYS.map((days) => ({
-                value: String(days),
-                label: translate("settings.orgAccess.token.days", { days }),
-              }))}
-              value={String(draft.days)}
+                onChange({ ...draft, name: event.target.value })}
+              type="text"
+              value={draft.name}
             />
-            {notice
-              ? (
-                <UI.InlineNotice tone={notice.tone}>
-                  {notice.text}
-                </UI.InlineNotice>
-              )
-              : null}
-          </UI.Stack>
+          </FormField>
+          <SelectField
+            hint={`${translate(TOKEN_SCOPE_HINT_KEYS[draft.scope])} ${
+              translate("settings.orgAccess.tokenScope.neverAdds")
+            }`}
+            label={translate("settings.orgAccess.token.scope")}
+            onChange={(event) => {
+              const scope = event.target.value;
+              if (isTokenScope(scope)) onChange({ ...draft, scope });
+            }}
+            options={TOKEN_SCOPES.map((value) => ({
+              value,
+              label: translate(TOKEN_SCOPE_KEYS[value]),
+            }))}
+            value={draft.scope}
+          />
+          <SelectField
+            label={translate("settings.orgAccess.token.expires")}
+            onChange={(event) =>
+              onChange({ ...draft, days: Number(event.target.value) })}
+            options={TOKEN_DAYS.map((days) => ({
+              value: String(days),
+              label: translate("settings.orgAccess.token.days", { days }),
+            }))}
+            value={String(draft.days)}
+          />
+          {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
         </form>
       )}
-    </UI.Dialog>
+    </AppDialog>
   );
 }

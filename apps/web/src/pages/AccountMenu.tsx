@@ -1,5 +1,14 @@
-import * as UI from "@bakery/ui";
 import { type ReactNode, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+
+const ITEM =
+  "flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 pointer-coarse:min-h-11";
 
 export function AccountMenu(
   { compact = false, label, trigger, items, onSelect }: {
@@ -18,25 +27,59 @@ export function AccountMenu(
 ) {
   const [open, setOpen] = useState(false);
   return (
-    <UI.Popover
-      floatingAlign={compact ? "end" : "start"}
-      label={label}
-      variant="interactive"
-      width={compact ? "content" : "default"}
-      floating
-      open={open}
-      onOpenChange={setOpen}
-      triggerAppearance="toolbar"
-      trigger={trigger}
-    >
-      <UI.Menu
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          className="pointer-coarse:h-11"
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          {trigger}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align={compact ? "end" : "start"}
         aria-label={label}
-        items={items}
-        onSelect={(id) => {
-          setOpen(false);
-          onSelect(id);
-        }}
-      />
-    </UI.Popover>
+        className={cn("gap-0 p-1", compact ? "w-auto" : "w-56")}
+        role="dialog"
+      >
+        <nav aria-label={label}>
+          <ul className="flex flex-col">
+            {items.map((item) => (
+              <li key={item.id}>
+                {item.href
+                  ? (
+                    <a
+                      aria-disabled={item.disabled || undefined}
+                      className={ITEM}
+                      href={item.disabled ? undefined : item.href}
+                    >
+                      {item.label}
+                    </a>
+                  )
+                  : (
+                    <button
+                      className={cn(
+                        ITEM,
+                        item.tone === "danger" ? "text-destructive" : null,
+                      )}
+                      data-tone={item.tone}
+                      disabled={item.disabled}
+                      onClick={() => {
+                        setOpen(false);
+                        onSelect(item.id);
+                      }}
+                      type="button"
+                    >
+                      {item.label}
+                    </button>
+                  )}
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </PopoverContent>
+    </Popover>
   );
 }
