@@ -883,7 +883,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                   <p className="text-sm text-muted-foreground">
                     <a
                       href="#where-it-came-from"
-                      className="rounded-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      className="rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                       onClick={(event) => {
                         event.preventDefault();
                         setOrigin(current);

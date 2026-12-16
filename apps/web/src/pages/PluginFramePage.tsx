@@ -104,7 +104,7 @@ export function PluginFramePage(
   const manage = mayManage && install !== undefined
     ? (
       <Button
-        className="pointer-coarse:h-11"
+        className="h-11"
         onClick={() => void navigate({ to: `${PLUGINS_PATH}/${installId}` })}
         variant="outline"
       >
@@ -266,7 +266,7 @@ export function PluginFramePage(
             ? (
               <div className="flex flex-wrap items-center gap-2">
                 <Button
-                  className="pointer-coarse:h-11"
+                  className="h-11"
                   disabled={!online}
                   onClick={() => {
                     setReloads((count) => count + 1);

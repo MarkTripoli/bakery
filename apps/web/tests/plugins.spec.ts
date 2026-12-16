@@ -572,7 +572,7 @@ for (
       // The check mark is Bakery's alone: an icon on each proven line, none
       // anywhere in what the publisher says.
       await expect(checked.getByTestId("origin-checked-line")).toHaveCount(2);
-      const checkMark = 'path[d="m5 12 4 4L19 6"]';
+      const checkMark = "svg.lucide-check";
       await expect(checked.locator(checkMark)).toHaveCount(2);
       await expect(stated.locator(checkMark)).toHaveCount(0);
       expect(await stated.innerText()).not.toContain("✓");
@@ -849,7 +849,7 @@ for (
       await expect(off).toBeVisible();
       await expect(off).toHaveCSS(
         "color",
-        await resolved("color", "var(--ink-primary)"),
+        await resolved("color", "var(--foreground)"),
       );
     });
 
@@ -1204,7 +1204,7 @@ for (
         .toBeVisible();
       await expect(about.getByText("Nov 3, 2026")).toBeVisible();
       await expect(
-        about.locator(".ui-detail-row__label").filter({
+        about.locator("dt").filter({
           hasText: "Fingerprint",
         }),
       ).toBeVisible();

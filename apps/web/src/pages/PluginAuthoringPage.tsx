@@ -89,6 +89,7 @@ function BuildingStatus() {
             >
               <LoaderCircleIcon
                 aria-hidden="true"
+                data-slot="spinner"
                 className="size-4 animate-spin"
               />
               <p className="text-sm">
@@ -291,7 +292,7 @@ export function PluginAuthoringPage(
         {phone
           ? (
             <a
-              className="text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:py-3"
+              className="text-sm font-medium text-foreground underline underline-offset-4 hover:no-underline pointer-coarse:py-3"
               href={backPath}
               onClick={(event) => {
                 event.preventDefault();
@@ -599,7 +600,7 @@ export function PluginAuthoringPage(
                 </Panel>
                 <p className="text-xs text-muted-foreground">{hint}</p>
                 <div
-                  className="flex flex-wrap items-center justify-end gap-2"
+                  className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-end"
                   data-form-actions=""
                 >
                   <Button

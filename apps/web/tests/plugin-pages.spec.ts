@@ -320,7 +320,7 @@ test("a page that cannot be shown says why in place of the frame", async ({ page
 });
 
 const expectBlockTitle = async (page: Page, words: string) => {
-  const section = page.locator('section[data-ui-component="emptyState"]');
+  const section = page.locator('[data-slot="empty"]');
   await expect(section.getByRole("heading", { name: words })).toBeVisible();
   await expect(section).not.toHaveClass(/ui-empty-state--centered/);
   const looks = await section.evaluate((element) => {
@@ -330,8 +330,8 @@ const expectBlockTitle = async (page: Page, words: string) => {
       return getComputedStyle(found);
     };
     return {
-      title: style(".ui-feedback-title").color,
-      description: style(".ui-feedback-description").color,
+      title: style("h2").color,
+      description: style('[data-slot="empty-description"]').color,
       align: getComputedStyle(element).textAlign,
     };
   });
