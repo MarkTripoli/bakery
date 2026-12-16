@@ -58,8 +58,7 @@ export function PublishSummary(
           })}
         </p>
       ))}
-      {changes.teams.map((line) => <p className="text-sm" key={line}>{line}
-      </p>)}
+      {changes.teams.map(summaryLine)}
       {changes.reordered
         ? <p className="text-sm">{copy("reordered")}</p>
         : null}
@@ -88,4 +87,8 @@ export function PublishSummary(
         : null}
     </div>
   );
+}
+
+function summaryLine(text: string) {
+  return <p className="text-sm" key={text}>{text}</p>;
 }
