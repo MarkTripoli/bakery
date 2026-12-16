@@ -5,12 +5,7 @@ import { isUuid } from "@bakery/contracts/contracts";
 import { ChevronLeftIcon, LoaderCircleIcon, WaypointsIcon } from "lucide-react";
 import { DataTable } from "@/components/task-data-table";
 import { StatusDot } from "../task-tools/tool-parts.tsx";
-import {
-  Breadcrumbs,
-  PageHeader,
-  StackedRow,
-  TopBar,
-} from "./coordination-parts.tsx";
+import { Breadcrumbs, PageHeader, TopBar } from "./coordination-parts.tsx";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -356,22 +351,6 @@ export function TaskCoordinationPage(
                 childTitle={childTitle}
                 handoff={handoff}
               />
-              {provenance && hasProvenance(plan) &&
-                origin?.kind !== "saved_workflow" && (
-                <StackedRow
-                  data-ui-region="plan-provenance-phone"
-                  title={
-                    <PlanProvenance
-                      plan={plan}
-                      workflowName={workflow.data?.name}
-                      workflowVersion={workflowVersion}
-                      olderVersion={olderVersion}
-                    />
-                  }
-                >
-                  <PlanTicketClaim plan={plan} />
-                </StackedRow>
-              )}
             </>
           )
           : (
@@ -565,10 +544,10 @@ export function TaskCoordinationPage(
                       t("tasks.coordination.revision", {
                         revision: String(plan.revision),
                       }),
-                    ].filter((part) => part !== undefined).join(" · ")}
-                    {origin?.kind === "saved_workflow" && provenance &&
-                      hasProvenance(plan) && (
+                    ].filter((part) => part !== undefined).join(" · ")}{" "}
+                    {provenance && hasProvenance(plan) && (
                       <PlanProvenance
+                        leadingSeparator
                         plan={plan}
                         workflowName={workflow.data?.name}
                         workflowVersion={workflowVersion}
@@ -596,7 +575,7 @@ export function TaskCoordinationPage(
                     )
                     : (
                       <>
-                        {task.data && <span>{task.data.title}</span>}
+                        {task.data && <span>{task.data.title}{" "}</span>}
                         {provenance && hasProvenance(plan)
                           ? (
                             <span>
@@ -628,68 +607,36 @@ export function TaskCoordinationPage(
                       </>
                     )
                 )}
-              summary={phone
-                ? (
-                  <>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusDot
-                        size="small"
-                        tone={planTone}
-                        data-plan-status={plan.status}
-                      >
-                        {t(`tasks.coordination.status.${plan.status}`)}
-                      </StatusDot>
-                      <span className="text-xs text-foreground/70">
-                        {t("tasks.coordination.progress", {
-                          completed: String(counts.completed),
-                          total: String(counts.total),
-                        })}
-                      </span>
-                    </div>
-                    {spendLimited && plan.budgetLimitUsd !== null && (
-                      <span className="text-xs text-foreground/70">
-                        {t("tasks.coordination.budget", {
+              summary={
+                <>
+                  <StatusDot
+                    size={phone ? "small" : "strong"}
+                    tone={planTone}
+                    data-plan-status={plan.status}
+                  >
+                    {t(`tasks.coordination.status.${plan.status}`)}
+                  </StatusDot>
+                  <span className="text-xs text-foreground/70">
+                    {[
+                      t("tasks.coordination.progress", {
+                        completed: String(counts.completed),
+                        total: String(counts.total),
+                      }),
+                      spendLimited && plan.budgetLimitUsd !== null
+                        ? t("tasks.coordination.budget", {
                           amount: Number.isFinite(Number(plan.budgetLimitUsd))
                             ? new Intl.NumberFormat(locale, {
                               style: "currency",
                               currency: "USD",
                             }).format(Number(plan.budgetLimitUsd))
                             : plan.budgetLimitUsd,
-                        })}
-                      </span>
-                    )}
-                  </>
-                )
-                : (
-                  <>
-                    <StatusDot
-                      size="strong"
-                      tone={planTone}
-                      data-plan-status={plan.status}
-                    >
-                      {t(`tasks.coordination.status.${plan.status}`)}
-                    </StatusDot>
-                    <span className="text-xs text-foreground/70">
-                      {[
-                        t("tasks.coordination.progress", {
-                          completed: String(counts.completed),
-                          total: String(counts.total),
-                        }),
-                        spendLimited && plan.budgetLimitUsd !== null
-                          ? t("tasks.coordination.budget", {
-                            amount: Number.isFinite(Number(plan.budgetLimitUsd))
-                              ? new Intl.NumberFormat(locale, {
-                                style: "currency",
-                                currency: "USD",
-                              }).format(Number(plan.budgetLimitUsd))
-                              : plan.budgetLimitUsd,
-                          })
-                          : null,
-                      ].filter((part) => part !== null).join(" · ")}
-                    </span>
-                    <PlanTicketClaim plan={plan} />
-                  </>
-                )}
+                        })
+                        : null,
+                    ].filter((part) => part !== null).join(" · ")}
+                  </span>
+                  <PlanTicketClaim plan={plan} />
+                </>
+              }
             />
           )
           : emptyHeader}

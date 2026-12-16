@@ -1,10 +1,9 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbList,
 } from "@/components/ui/breadcrumb";
-import { cn } from "@/lib/utils";
 
 export function Breadcrumbs(
   { items }: Readonly<{ items: readonly { label: ReactNode }[] }>,
@@ -41,7 +40,7 @@ export function PageHeader(
 ) {
   return (
     <div
-      className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b border-border pb-4"
+      className="flex flex-col gap-2 border-b border-border pb-4"
       data-state="default"
       data-ui-component="pageHeader"
       data-variant="split"
@@ -57,7 +56,7 @@ export function PageHeader(
       </div>
       {summary
         ? (
-          <div className="flex flex-col items-end gap-1 text-end">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {summary}
           </div>
         )
@@ -85,31 +84,5 @@ export function TopBar(
         ? <div className="flex items-center gap-2">{actions}</div>
         : null}
     </div>
-  );
-}
-
-export function StackedRow(
-  { children, title, className, ...props }:
-    & Omit<HTMLAttributes<HTMLElement>, "title">
-    & { children?: ReactNode; title: ReactNode },
-) {
-  return (
-    <article
-      className={cn(
-        "flex gap-3 border-b border-border px-4 py-3",
-        className,
-      )}
-      {...props}
-      data-state="default"
-      data-ui-component="stackedRow"
-      data-variant="default"
-    >
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium text-foreground">{title}</span>
-        </div>
-        {children}
-      </div>
-    </article>
   );
 }

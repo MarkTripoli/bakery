@@ -147,8 +147,8 @@ export function useLaneColumns(
         <div className="flex flex-col gap-1">
           <p
             className={lane.prerequisites.length === 0
-              ? "text-xs text-foreground/70"
-              : "text-xs text-foreground"}
+              ? "m-0 text-xs text-foreground/70"
+              : "m-0 text-xs text-foreground"}
           >
             {lane.prerequisites.length === 0
               ? t("tasks.coordination.lane.noPrerequisites")
