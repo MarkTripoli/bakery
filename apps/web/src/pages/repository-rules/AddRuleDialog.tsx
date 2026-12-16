@@ -34,7 +34,9 @@ export function AddRuleDialog(
         data-testid="org-rules-add-dialog"
       >
         <DialogHeader>
-          <DialogTitle>{translate("settings.repositoryRules.add.title")}</DialogTitle>
+          <DialogTitle>
+            {translate("settings.repositoryRules.add.title")}
+          </DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">
@@ -44,16 +46,17 @@ export function AddRuleDialog(
             <ul className="flex flex-col gap-1">
               {missing.map((key) => (
                 <li key={key}>
-                  <button
-                    className="flex w-full flex-col items-start rounded-md px-3 py-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                  <Button
+                    className="h-auto w-full flex-col items-start gap-0 px-3 py-2 text-left font-normal whitespace-normal"
                     onClick={() => onSelect(key)}
                     type="button"
+                    variant="ghost"
                   >
                     <span className="text-sm">{translate(RULE_NAME[key])}</span>
                     <span className="text-xs text-muted-foreground">
                       {summarize(blankEntry(key), translate)}
                     </span>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

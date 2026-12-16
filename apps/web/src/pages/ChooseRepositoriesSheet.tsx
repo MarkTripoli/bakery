@@ -175,7 +175,9 @@ export function ChooseRepositoriesSheet({ onClose }: { onClose: () => void }) {
         side="right"
       >
         <SheetHeader>
-          <SheetTitle className="text-lg">{translate("issues.choose.title" as never)}</SheetTitle>
+          <SheetTitle className="text-lg">
+            {translate("issues.choose.title" as never)}
+          </SheetTitle>
         </SheetHeader>
         <div className="flex flex-col gap-4 px-4 pb-4">
           <p className="text-sm text-muted-foreground">
@@ -376,14 +378,16 @@ export function ChooseRepositoriesSheet({ onClose }: { onClose: () => void }) {
             )
             : null}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button"
+            <Button
+              type="button"
               disabled={save.isPending}
               onClick={onClose}
               variant="outline"
             >
               {translate("core.actions.cancel" as never)}
             </Button>
-            <Button type="button"
+            <Button
+              type="button"
               disabled={offline || save.isPending || changes.length === 0 ||
                 blocked}
               aria-busy={save.isPending || undefined}

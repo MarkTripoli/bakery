@@ -74,7 +74,8 @@ export function SupportDetails(
 
   return (
     <div className="flex flex-col gap-2" data-testid="support-details">
-      <Button type="button"
+      <Button
+        type="button"
         variant="ghost"
         className="self-start"
         aria-expanded={open}

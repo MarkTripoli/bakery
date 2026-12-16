@@ -9,8 +9,15 @@ import { InlineLink } from "@/components/ui/inline-link";
 import { NothingHereState } from "@/components/states";
 import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { Loader2Icon } from "lucide-react";
-import { DataTable, ExpandableText, StackedRow } from "@/components/ui/data-table";
-import { DescriptionItem, DescriptionList } from "@/components/ui/description-list";
+import {
+  DataTable,
+  ExpandableText,
+  StackedRow,
+} from "@/components/ui/data-table";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import type { RepositoryEffectiveRulesResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -202,7 +209,9 @@ export function RepositoryRulesPage(
   const sourceBadge = (row: Row) => (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="secondary">{translate(SOURCE_LABEL[row.provenance])}</Badge>
+        <Badge variant="secondary">
+          {translate(SOURCE_LABEL[row.provenance])}
+        </Badge>
       </div>
       {row.overrideInactive
         ? (
@@ -343,7 +352,12 @@ export function RepositoryRulesPage(
                   variant="outline"
                 >
                   {rules.isFetching
-                    ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                    ? (
+                      <Loader2Icon
+                        aria-hidden="true"
+                        className="animate-spin"
+                      />
+                    )
                     : null}
                   {translate("core.actions.retry")}
                 </Button>
@@ -530,7 +544,10 @@ export function RepositoryRulesPage(
                   <DescriptionItem
                     action={checks?.state === "unavailable"
                       ? (
-                        <Badge className="bg-amber-500/10 text-(color:--status-amber)" variant="secondary">
+                        <Badge
+                          className="h-auto max-w-32 text-right whitespace-normal bg-amber-500/10 text-(color:--status-amber)"
+                          variant="secondary"
+                        >
                           {translate("repository.rules.checks.unavailable", {
                             count: checks.unavailableRuleKeys.length,
                           })}
@@ -538,20 +555,30 @@ export function RepositoryRulesPage(
                       )
                       : checks?.state === "configured"
                       ? (
-                        <Badge className="bg-emerald-500/10 text-emerald-800 dark:text-emerald-200" variant="secondary">
+                        <Badge
+                          className="h-auto max-w-32 text-right whitespace-normal bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                          variant="secondary"
+                        >
                           {translate("repository.rules.checks.configured")}
                         </Badge>
                       )
                       : (
-                        <Badge variant="secondary">
+                        <Badge
+                          className="h-auto max-w-32 text-right whitespace-normal"
+                          variant="secondary"
+                        >
                           {translate("repository.rules.checks.notRequired")}
                         </Badge>
                       )}
                     title={translate("repository.rules.checks.bakery")}
-                   />
+                  />
                   <DescriptionItem
                     action={
-                      <Badge data-testid="repository-rules-protection" variant="secondary">
+                      <Badge
+                        className="h-auto max-w-32 text-right whitespace-normal"
+                        data-testid="repository-rules-protection"
+                        variant="secondary"
+                      >
                         {translate("repository.rules.protection.unknown")}
                       </Badge>
                     }
@@ -559,11 +586,12 @@ export function RepositoryRulesPage(
                       ? translate(protectionReason)
                       : undefined}
                     title={translate("repository.rules.protection.label")}
-                   />
+                  />
                 </DescriptionList>
                 {counts.locked > 0
                   ? (
-                    <p className="text-sm"
+                    <p
+                      className="text-sm"
                       data-testid="repository-rules-locked-note"
                     >
                       {translate("repository.rules.locked.note")} {link(
@@ -585,14 +613,18 @@ export function RepositoryRulesPage(
                 <DescriptionList labels="quiet">
                   <DescriptionItem
                     action={
-                      <p className="text-sm">{version(data.organizationRevision)}</p>
+                      <p className="text-sm">
+                        {version(data.organizationRevision)}
+                      </p>
                     }
                     title={translate("repository.rules.details.organization")}
-                   />
+                  />
                   <DescriptionItem
-                    action={<p className="text-sm">{version(data.profileRevision)}</p>}
+                    action={
+                      <p className="text-sm">{version(data.profileRevision)}</p>
+                    }
                     title={translate("repository.rules.details.repository")}
-                   />
+                  />
                   <DescriptionItem
                     action={
                       <div className="flex flex-wrap items-center gap-2">
@@ -602,7 +634,8 @@ export function RepositoryRulesPage(
                         <Button
                           onClick={() => void copyFingerprint()}
                           type="button"
-                         variant="outline">
+                          variant="outline"
+                        >
                           {translate(
                             copied
                               ? "repository.rules.details.copied"
@@ -614,7 +647,10 @@ export function RepositoryRulesPage(
                     description={copyResult === "failed"
                       ? (
                         <div className="flex flex-col gap-1">
-                          <p className="text-sm text-(color:--status-red)" role="alert">
+                          <p
+                            className="text-sm text-(color:--status-red)"
+                            role="alert"
+                          >
                             {translate("repository.rules.details.copyFailed")}
                           </p>
                           <code
@@ -648,7 +684,7 @@ export function RepositoryRulesPage(
                         </RuleHelpTip>
                       </>
                     }
-                   />
+                  />
                 </DescriptionList>
               </section>
             </div>

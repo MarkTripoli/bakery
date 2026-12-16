@@ -204,7 +204,8 @@ export function RepositoryPage(
                     : "projects.repository.error.description") as never,
                 )}
                 action={
-                  <Button type="button"
+                  <Button
+                    type="button"
                     onClick={() => {
                       void repository.refetch();
                       void profilesQuery.refetch();
@@ -252,7 +253,8 @@ export function RepositoryPage(
   // The next action of the setup: at the end of the step's line, label-wide;
   // full width in the step's detail only on a phone.
   const choose = (
-    <Button type="button"
+    <Button
+      type="button"
       disabled={profiles.state !== "ready" || archived}
       onClick={openSheet}
     >
@@ -347,7 +349,8 @@ export function RepositoryPage(
                       (connection.data !== undefined &&
                         !connectionWorks)
                     ? (
-                      <Button type="button"
+                      <Button
+                        type="button"
                         onClick={() =>
                           void navigate({
                             to: "/settings/organization/integrations",
@@ -396,7 +399,8 @@ export function RepositoryPage(
                     : active === null
                     ? phone ? undefined : choose
                     : (
-                      <Button type="button"
+                      <Button
+                        type="button"
                         disabled={profiles.state !== "ready" || archived}
                         onClick={openSheet}
                         variant="ghost"

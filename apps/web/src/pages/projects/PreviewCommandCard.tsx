@@ -111,7 +111,8 @@ export function PreviewCommandCard(
       saved.defaultCommand !== null
     ? (
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button"
+        <Button
+          type="button"
           variant="ghost"
           disabled={writes.pending}
           onClick={useDefault}
@@ -168,7 +169,11 @@ export function PreviewCommandCard(
               <ArtifactNotice
                 tone="error"
                 action={
-                  <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => void query.refetch()}
+                  >
                     {translate("projects.repository.preview.retry")}
                   </Button>
                 }
@@ -232,24 +237,24 @@ export function PreviewCommandCard(
                     </StackedRow>
                   )}
                 {useDefaultAction}
-                {defaultRead !== "unreadable" ? null : (
-                  <div data-testid="preview-command-unreadable">
-                    <ArtifactNotice tone="information">
-                      {translate(
-                        "projects.repository.preview.unreadable" as never,
-                      )}
-                    </ArtifactNotice>
-                  </div>
-                )}
-                {writes.failure === null
+                {defaultRead !== "unreadable"
                   ? null
                   : (
-                    <ArtifactNotice tone="error">
-                      {translate(
-                        `projects.repository.preview.failure.${writes.failure}` as never,
-                      )}
-                    </ArtifactNotice>
+                    <div data-testid="preview-command-unreadable">
+                      <ArtifactNotice tone="information">
+                        {translate(
+                          "projects.repository.preview.unreadable" as never,
+                        )}
+                      </ArtifactNotice>
+                    </div>
                   )}
+                {writes.failure === null ? null : (
+                  <ArtifactNotice tone="error">
+                    {translate(
+                      `projects.repository.preview.failure.${writes.failure}` as never,
+                    )}
+                  </ArtifactNotice>
+                )}
                 {editable
                   ? (noCommand
                     ? (

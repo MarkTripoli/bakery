@@ -244,7 +244,9 @@ export function WorkingSettingsSheet(
                   : "error"}
               >
                 <span
-                  role={settings.failure.kind === "conflict" ? "alert" : undefined}
+                  role={settings.failure.kind === "conflict"
+                    ? "alert"
+                    : undefined}
                 >
                   {failureText(
                     settings.failure.kind,
@@ -338,7 +340,8 @@ export function WorkingSettingsSheet(
               )
               : (
                 <>
-                  <Button type="button"
+                  <Button
+                    type="button"
                     variant="ghost"
                     className="self-start"
                     aria-expanded={advanced}
@@ -379,23 +382,25 @@ export function WorkingSettingsSheet(
                   </div>
                 </>
               )}
-            {branchesFixed ? null : (
-              <p className="text-sm text-muted-foreground">
-                {active === null
-                  ? translate(
-                    "projects.repository.settings.savesFirst" as never,
-                    {
-                      next,
-                    },
-                  )
-                  : translate(
-                    (isCheckMade(active.config)
-                      ? "projects.repository.settings.savesAfterCheck"
-                      : "projects.repository.settings.saves") as never,
-                    { next, current: active.revision },
-                  )}
-              </p>
-            )}
+            {branchesFixed
+              ? null
+              : (
+                <p className="text-sm text-muted-foreground">
+                  {active === null
+                    ? translate(
+                      "projects.repository.settings.savesFirst" as never,
+                      {
+                        next,
+                      },
+                    )
+                    : translate(
+                      (isCheckMade(active.config)
+                        ? "projects.repository.settings.savesAfterCheck"
+                        : "projects.repository.settings.saves") as never,
+                      { next, current: active.revision },
+                    )}
+                </p>
+              )}
             {earlier.length === 0 ? null : (
               <>
                 <h3 className="text-sm font-medium">
@@ -439,7 +444,8 @@ export function WorkingSettingsSheet(
                           </p>
                         )
                         : (
-                          <Button type="button"
+                          <Button
+                            type="button"
                             variant="outline"
                             disabled={disabled}
                             onClick={() => setConfirming(profile)}
@@ -473,14 +479,16 @@ export function WorkingSettingsSheet(
           </div>
           {branchesFixed ? null : (
             <DialogFooter>
-              <Button type="button"
+              <Button
+                type="button"
                 variant="outline"
                 disabled={settings.pending}
                 onClick={onClose}
               >
                 {translate("projects.repository.settings.cancel")}
               </Button>
-              <Button type="button"
+              <Button
+                type="button"
                 disabled={disabled}
                 aria-busy={settings.pending || undefined}
                 onClick={() => void submit()}
@@ -506,7 +514,8 @@ export function WorkingSettingsSheet(
             version: confirming.revision,
           })}
           cancelAction={
-            <Button type="button"
+            <Button
+              type="button"
               variant="outline"
               disabled={settings.pending}
               onClick={() => setConfirming(null)}
@@ -515,7 +524,8 @@ export function WorkingSettingsSheet(
             </Button>
           }
           confirmAction={
-            <Button type="button"
+            <Button
+              type="button"
               variant={stopKey === null ? "default" : "destructive"}
               disabled={disabled}
               aria-busy={settings.pending || undefined}
@@ -560,7 +570,9 @@ export function WorkingSettingsSheet(
               tone={settings.failure.kind === "conflict" ? "warning" : "error"}
             >
               <span
-                role={settings.failure.kind === "conflict" ? "alert" : undefined}
+                role={settings.failure.kind === "conflict"
+                  ? "alert"
+                  : undefined}
               >
                 {failureText(
                   settings.failure.kind,

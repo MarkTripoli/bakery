@@ -172,7 +172,11 @@ export function CheckHostsSheet(
               tone={writes.failure === "conflict" ? "warning" : "error"}
               action={writes.failure === "conflict"
                 ? (
-                  <Button type="button" variant="ghost" onClick={() => void reload()}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => void reload()}
+                  >
                     {translate("projects.repository.hosts.reload" as never)}
                   </Button>
                 )
@@ -187,16 +191,14 @@ export function CheckHostsSheet(
               </span>
             </ArtifactNotice>
           )}
-          {writes.refusal === null
-            ? null
-            : (
-              <ArtifactNotice tone="error">
-                {translate(
-                  `projects.repository.hosts.problem.${writes.refusal.problem}` as never,
-                  { host: refusedHost },
-                )}
-              </ArtifactNotice>
-            )}
+          {writes.refusal === null ? null : (
+            <ArtifactNotice tone="error">
+              {translate(
+                `projects.repository.hosts.problem.${writes.refusal.problem}` as never,
+                { host: refusedHost },
+              )}
+            </ArtifactNotice>
+          )}
           {draft.rows.length === 0
             ? (
               <p className="text-sm text-muted-foreground">
@@ -219,7 +221,8 @@ export function CheckHostsSheet(
                       trailing={
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <Button type="button"
+                            <Button
+                              type="button"
                               variant="ghost"
                               size="icon-sm"
                               className="max-sm:size-11"
@@ -245,46 +248,45 @@ export function CheckHostsSheet(
                 </div>
               </TooltipProvider>
             )}
-          {draft.removedDefaults.length === 0
-            ? null
-            : (
-              <div
-                className="flex flex-col gap-2"
-                data-testid="check-hosts-removed-defaults"
-              >
-                <p className="text-sm font-medium">
-                  {translate(
-                    "projects.repository.hosts.removedDefaults" as never,
-                  )}
-                </p>
-                {draft.removedDefaults.map((host) => (
-                  <StackedRow
-                    key={host}
-                    flush
-                    data-testid={`check-host-removed-${host}`}
-                    title={
-                      <span className="font-mono text-sm break-all">{host}</span>
-                    }
-                    titleLines="wrap"
-                    status={
-                      <Button type="button"
-                        variant="ghost"
-                        disabled={disabled}
-                        aria-label={translate(
-                          "projects.repository.hosts.row.addBackNamed" as never,
-                          { host },
-                        )}
-                        onClick={() => edit(addHost(draft, host))}
-                      >
-                        {translate(
-                          "projects.repository.hosts.row.addBack" as never,
-                        )}
-                      </Button>
-                    }
-                  />
-                ))}
-              </div>
-            )}
+          {draft.removedDefaults.length === 0 ? null : (
+            <div
+              className="flex flex-col gap-2"
+              data-testid="check-hosts-removed-defaults"
+            >
+              <p className="text-sm font-medium">
+                {translate(
+                  "projects.repository.hosts.removedDefaults" as never,
+                )}
+              </p>
+              {draft.removedDefaults.map((host) => (
+                <StackedRow
+                  key={host}
+                  flush
+                  data-testid={`check-host-removed-${host}`}
+                  title={
+                    <span className="font-mono text-sm break-all">{host}</span>
+                  }
+                  titleLines="wrap"
+                  status={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={disabled}
+                      aria-label={translate(
+                        "projects.repository.hosts.row.addBackNamed" as never,
+                        { host },
+                      )}
+                      onClick={() => edit(addHost(draft, host))}
+                    >
+                      {translate(
+                        "projects.repository.hosts.row.addBack" as never,
+                      )}
+                    </Button>
+                  }
+                />
+              ))}
+            </div>
+          )}
           <FormField
             label={translate("projects.repository.hosts.add.label" as never)}
             htmlFor={inputId}
@@ -317,7 +319,12 @@ export function CheckHostsSheet(
                   add();
                 }}
               />
-              <Button type="button" variant="outline" disabled={disabled} onClick={add}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled}
+                onClick={add}
+              >
                 {translate("projects.repository.hosts.add.action" as never)}
               </Button>
             </div>
@@ -327,10 +334,16 @@ export function CheckHostsSheet(
           </p>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={disabled} onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            onClick={onClose}
+          >
             {translate("projects.repository.hosts.cancel")}
           </Button>
-          <Button type="button"
+          <Button
+            type="button"
             id={saveId}
             disabled={disabled || !changed}
             aria-busy={writes.pending || undefined}

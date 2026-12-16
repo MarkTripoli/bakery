@@ -202,6 +202,9 @@ for (
         .click();
       const sheet = page.getByRole("dialog", { name: "Choose repositories" });
       await expect(sheet).toBeVisible();
+      await sheet.evaluate((element) =>
+        Promise.all(element.getAnimations().map((motion) => motion.finished))
+      );
       return sheet;
     };
     test("lists the repositories Bakery works in, with a switch each, and says what the connection does not offer", async ({ page }) => {

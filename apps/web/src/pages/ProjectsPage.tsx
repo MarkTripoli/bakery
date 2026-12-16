@@ -242,7 +242,8 @@ export function ProjectsPage() {
 
   const addButton = canManage
     ? (
-      <Button type="button"
+      <Button
+        type="button"
         disabled={offline}
         onClick={() => open({ kind: "add" })}
       >
@@ -252,7 +253,8 @@ export function ProjectsPage() {
     : null;
   const newApplicationButton = canManage
     ? (
-      <Button type="button"
+      <Button
+        type="button"
         disabled={offline}
         onClick={() => open({ kind: "application", application: null })}
         variant="outline"
@@ -487,7 +489,8 @@ export function ProjectsPage() {
                               setMenuFor(next ? application.id : null)}
                           >
                             <DropdownMenuTrigger asChild>
-                              <Button type="button"
+                              <Button
+                                type="button"
                                 data-application-more={application.id}
                                 variant="outline"
                               >
@@ -589,7 +592,8 @@ export function ProjectsPage() {
                 : null}
               {applications.hasNextPage
                 ? (
-                  <Button type="button"
+                  <Button
+                    type="button"
                     data-paged-more="projects"
                     data-paged-retry={applications.isFetchNextPageError
                       ? "projects"
@@ -615,7 +619,8 @@ export function ProjectsPage() {
                 {phone ? newApplicationButton : null}
                 {hasArchived(applicationItems, repositoryItems)
                   ? (
-                    <Button type="button"
+                    <Button
+                      type="button"
                       aria-pressed={showArchived}
                       onClick={() => setShowArchived(!showArchived)}
                       variant="ghost"
@@ -676,7 +681,8 @@ export function ProjectsPage() {
               </Button>
             }
             confirmAction={
-              <Button type="button"
+              <Button
+                type="button"
                 aria-busy={mutations.updateApplication.isPending || undefined}
                 disabled={mutations.updateApplication.isPending}
                 onClick={() => void archive(dialog.application, false)}

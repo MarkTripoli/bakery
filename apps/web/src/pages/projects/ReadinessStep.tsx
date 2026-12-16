@@ -118,7 +118,8 @@ export function ReadinessStep(
   const startFailureAction = (kind: StartFailureKind) => {
     const target = START_FAILURE_ACTIONS[kind];
     return target === undefined ? undefined : (
-      <Button type="button"
+      <Button
+        type="button"
         variant="outline"
         onClick={() => void navigate({ to: target.to })}
       >
@@ -155,7 +156,8 @@ export function ReadinessStep(
   // The check's action is a button at the end of the step's line, label-wide;
   // full width in the step's detail only on a phone.
   const run = (label: string, primary: boolean) => (
-    <Button type="button"
+    <Button
+      type="button"
       variant={primary ? "default" : "ghost"}
       disabled={!canStart || starter.pending}
       aria-busy={starter.pending || undefined}
@@ -388,18 +390,16 @@ export function ReadinessStep(
                 : "projects.repository.check.optional") as never,
             )}
           </Badge>
-          {result.id === GROUPED_CHECK.skippedScripts
-            ? null
-            : (
-              <Badge
-                variant={isBlocking(result) ? "destructive" : "secondary"}
-                className={isBlocking(result) ? undefined : WARNING_BADGE}
-              >
-                {translate(
-                  `projects.repository.check.outcome.${result.status}` as never,
-                )}
-              </Badge>
-            )}
+          {result.id === GROUPED_CHECK.skippedScripts ? null : (
+            <Badge
+              variant={isBlocking(result) ? "destructive" : "secondary"}
+              className={isBlocking(result) ? undefined : WARNING_BADGE}
+            >
+              {translate(
+                `projects.repository.check.outcome.${result.status}` as never,
+              )}
+            </Badge>
+          )}
         </>
       );
   const failedList = (outcome: CheckOutcome): ReactNode => {
@@ -519,11 +519,13 @@ export function ReadinessStep(
     next = canManage
       ? run(translate("projects.repository.check.run" as never), true)
       : undefined;
-    detail = canManage ? undefined : (
-      <p className="text-sm text-muted-foreground">
-        {translate("projects.repository.check.adminOnly" as never)}
-      </p>
-    );
+    detail = canManage
+      ? undefined
+      : (
+        <p className="text-sm text-muted-foreground">
+          {translate("projects.repository.check.adminOnly" as never)}
+        </p>
+      );
   } else if (view.kind === "waiting" || view.kind === "running") {
     stepStatus = "running";
     summary = view.kind === "waiting"
@@ -588,7 +590,10 @@ export function ReadinessStep(
       quiet = run(again, false);
       note = savedByCheck && info.observedRevision === active.revision
         ? (
-          <p className="text-sm text-muted-foreground" data-testid="check-saved">
+          <p
+            className="text-sm text-muted-foreground"
+            data-testid="check-saved"
+          >
             {translate("projects.repository.check.savedInUse" as never, {
               version: active.revision,
             })}

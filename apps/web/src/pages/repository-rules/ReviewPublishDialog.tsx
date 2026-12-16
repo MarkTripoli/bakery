@@ -226,7 +226,9 @@ export function ReviewPublishDialog(
               role="status"
             >
               <div className="flex flex-col gap-2">
-                {[0, 1, 2].map((row) => <Skeleton className="h-9 w-full" key={row} />)}
+                {[0, 1, 2].map((row) => (
+                  <Skeleton className="h-9 w-full" key={row} />
+                ))}
               </div>
             </div>
           </LoadingArea>
@@ -311,7 +313,9 @@ export function ReviewPublishDialog(
                       cell: (item) => (
                         <div className="flex flex-wrap items-center gap-2">
                           {effects(item).map((label) => (
-                            <Badge key={label} variant="secondary">{label}</Badge>
+                            <Badge key={label} variant="secondary">
+                              {label}
+                            </Badge>
                           ))}
                         </div>
                       ),
@@ -368,7 +372,12 @@ export function ReviewPublishDialog(
                   variant="outline"
                 >
                   {preview.isFetchingNextPage
-                    ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                    ? (
+                      <Loader2Icon
+                        aria-hidden="true"
+                        className="animate-spin"
+                      />
+                    )
                     : null}
                   {translate("settings.repositoryRules.publish.loadMore")}
                 </Button>

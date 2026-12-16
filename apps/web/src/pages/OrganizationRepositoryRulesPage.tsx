@@ -226,7 +226,9 @@ export function OrganizationRepositoryRulesPage() {
               type="button"
               variant="outline"
             >
-              {rules.isFetching ? <Loader2Icon aria-hidden="true" className="animate-spin" /> : null}
+              {rules.isFetching
+                ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                : null}
               {translate("core.actions.retry")}
             </Button>
           }
@@ -348,23 +350,26 @@ export function OrganizationRepositoryRulesPage() {
                   : undefined}
                 tone="warning"
               >
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-medium">
-                  {translate("settings.repositoryRules.stale.title", {
-                    revision: drafts.draft.staleRevision,
-                  })}
-                </p>
-                <p className="text-sm">
-                  {translate("settings.repositoryRules.stale.body")}
-                </p>
-              </div>
+                <div className="flex flex-col gap-1">
+                  <p className="text-sm font-medium">
+                    {translate("settings.repositoryRules.stale.title", {
+                      revision: drafts.draft.staleRevision,
+                    })}
+                  </p>
+                  <p className="text-sm">
+                    {translate("settings.repositoryRules.stale.body")}
+                  </p>
+                </div>
               </ArtifactNotice>
             </div>
           )
           : null}
         {drafts.draft && drafts.conflicts.length > 0
           ? (
-            <div className="flex flex-col gap-4" data-testid="org-rules-conflicts">
+            <div
+              className="flex flex-col gap-4"
+              data-testid="org-rules-conflicts"
+            >
               {drafts.conflicts.map((key) => {
                 const mine = drafts.draft?.edited[key];
                 const theirs = publishedBy.get(key);

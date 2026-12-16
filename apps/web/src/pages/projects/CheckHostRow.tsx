@@ -50,9 +50,7 @@ export function CheckHostRow(
       <StackedRow
         flush
         data-testid={`check-host-${row.host}`}
-        title={
-          <span className="font-mono text-sm break-all">{row.host}</span>
-        }
+        title={<span className="font-mono text-sm break-all">{row.host}</span>}
         titleLines="wrap"
         status={badge === null && trailing === undefined
           ? undefined

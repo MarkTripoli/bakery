@@ -219,10 +219,13 @@ const draftBar = (page: Page) =>
 async function makeDraft(page: Page) {
   await page.goto(LIST_PATH);
   await openRuleEditor(page, "Semantic commits");
-  await page.getByRole("radiogroup", { name: "Enforcement" }).getByRole("radio", {
-    name: "Warn",
-    exact: true,
-  }).check({ force: true });
+  await page.getByRole("radiogroup", { name: "Enforcement" }).getByRole(
+    "radio",
+    {
+      name: "Warn",
+      exact: true,
+    },
+  ).check({ force: true });
   await page.getByRole("button", { name: "Apply to draft" }).click();
   await expect(draftBar(page)).toContainText("1 unpublished change");
 }

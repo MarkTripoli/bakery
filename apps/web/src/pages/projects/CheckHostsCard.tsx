@@ -119,7 +119,11 @@ export function CheckHostsCard(
             <ArtifactNotice
               tone="error"
               action={
-                <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => void query.refetch()}
+                >
                   {translate("projects.repository.hosts.retry")}
                 </Button>
               }
@@ -148,27 +152,27 @@ export function CheckHostsCard(
                     ))}
                   </div>
                 )}
-              {saved.defaultsReadable ? null : (
-                <div data-testid="check-hosts-unreadable">
-                  <ArtifactNotice tone="information">
-                    {translate("projects.repository.hosts.unreadable")}
-                  </ArtifactNotice>
-                </div>
-              )}
+              {saved.defaultsReadable
+                ? null
+                : (
+                  <div data-testid="check-hosts-unreadable">
+                    <ArtifactNotice tone="information">
+                      {translate("projects.repository.hosts.unreadable")}
+                    </ArtifactNotice>
+                  </div>
+                )}
               <div className="flex flex-col gap-2">
-                {saved.removedDefaults.length === 0
-                  ? null
-                  : (
-                    <p
-                      className="text-sm text-muted-foreground"
-                      data-testid="check-hosts-removed"
-                    >
-                      {translate("projects.repository.hosts.removed", {
-                        hosts: saved.removedDefaults.join(", "),
-                        count: saved.removedDefaults.length,
-                      })}
-                    </p>
-                  )}
+                {saved.removedDefaults.length === 0 ? null : (
+                  <p
+                    className="text-sm text-muted-foreground"
+                    data-testid="check-hosts-removed"
+                  >
+                    {translate("projects.repository.hosts.removed", {
+                      hosts: saved.removedDefaults.join(", "),
+                      count: saved.removedDefaults.length,
+                    })}
+                  </p>
+                )}
                 <p className="text-sm text-muted-foreground">
                   {translate("projects.repository.hosts.cache")}
                 </p>

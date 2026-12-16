@@ -81,7 +81,8 @@ export function ApplicationDialog(
       <DialogContent
         aria-busy={pending || undefined}
         aria-describedby={undefined}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"      >
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>
             {translate(
@@ -198,7 +199,12 @@ export function ApplicationDialog(
               )
               : null}
             <DialogFooter>
-              <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={onClose}
+              >
                 {translate("core.actions.cancel" as never)}
               </Button>
               <Button

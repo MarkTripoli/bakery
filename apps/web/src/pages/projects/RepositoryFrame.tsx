@@ -157,60 +157,59 @@ export function RepositoryFrame(
     }
   };
 
-  const actions = current === undefined
-    ? null
-    : (
-      <div
-        className="flex flex-wrap items-center gap-2"
-        data-trailing-popover={phone ? "start" : ""}
-      >
-        <Button asChild variant="outline">
-          <a
-            href={`https://github.com/${current.owner}/${current.name}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {translate("projects.repository.openExternal" as never)}
+  const actions = current === undefined ? null : (
+    <div
+      className="flex flex-wrap items-center gap-2"
+      data-trailing-popover={phone ? "start" : ""}
+    >
+      <Button asChild variant="outline">
+        <a
+          href={`https://github.com/${current.owner}/${current.name}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {translate("projects.repository.openExternal" as never)}
+          <span className="sr-only">
+            {translate("projects.repository.openExternal.newTab" as never)}
+          </span>
+        </a>
+      </Button>
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+        <PopoverTrigger asChild>
+          <Button type="button" ref={menuTrigger} variant="outline">
+            {translate("projects.repository.more" as never)}
             <span className="sr-only">
-              {translate("projects.repository.openExternal.newTab" as never)}
+              {translate("projects.repository.moreAbout" as never, {
+                name: title,
+              })}
             </span>
-          </a>
-        </Button>
-        <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-          <PopoverTrigger asChild>
-            <Button type="button" ref={menuTrigger} variant="outline">
-              {translate("projects.repository.more" as never)}
-              <span className="sr-only">
-                {translate("projects.repository.moreAbout" as never, {
-                  name: title,
-                })}
-              </span>
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align={phone ? "start" : "end"}
-            aria-label={translate("projects.repository.moreNamed" as never, {
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align={phone ? "start" : "end"}
+          aria-label={translate("projects.repository.moreNamed" as never, {
             name: title,
           })}
-            className="w-auto min-w-48 p-1"
-          >
-            <ul className="flex flex-col">
-              {menuItems.map((item) => (
-                <li key={item.id}>
-                  <Button type="button"
-                    variant="ghost"
-                    className="w-full justify-start"
-                    onClick={() => choose(item.id)}
-                  >
-                    {item.label}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </PopoverContent>
-        </Popover>
-      </div>
-    );
+          className="w-auto min-w-48 p-1"
+        >
+          <ul className="flex flex-col">
+            {menuItems.map((item) => (
+              <li key={item.id}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full justify-start"
+                  onClick={() => choose(item.id)}
+                >
+                  {item.label}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
 
   const subtitle = (
     <div className="flex flex-col gap-2">
@@ -225,17 +224,19 @@ export function RepositoryFrame(
           },
         )}
       </p>
-      {setup === null && status === undefined ? null : (
-        <div className="flex flex-wrap items-center gap-2">
-          {setup !== null
-            ? (
-              <Badge variant="secondary">
-                {translate(`projects.list.badge.${setup}` as never)}
-              </Badge>
-            )
-            : status}
-        </div>
-      )}
+      {setup === null && status === undefined
+        ? null
+        : (
+          <div className="flex flex-wrap items-center gap-2">
+            {setup !== null
+              ? (
+                <Badge variant="secondary">
+                  {translate(`projects.list.badge.${setup}` as never)}
+                </Badge>
+              )
+              : status}
+          </div>
+        )}
     </div>
   );
 
@@ -322,7 +323,8 @@ export function RepositoryFrame(
                 { name: title },
               )}
               cancelAction={
-                <Button type="button"
+                <Button
+                  type="button"
                   variant="outline"
                   onClick={() => closeDialog(setArchiving)}
                 >
@@ -330,7 +332,8 @@ export function RepositoryFrame(
                 </Button>
               }
               confirmAction={
-                <Button type="button"
+                <Button
+                  type="button"
                   disabled={archiveChange.pending}
                   aria-busy={archiveChange.pending || undefined}
                   onClick={() =>

@@ -167,7 +167,12 @@ export function PreviewCommandForm(
     </Button>
   );
   const cancelButton = (
-    <Button type="button" variant="outline" disabled={disabled} onClick={onCancel}>
+    <Button
+      type="button"
+      variant="outline"
+      disabled={disabled}
+      onClick={onCancel}
+    >
       {translate("projects.repository.preview.cancel")}
     </Button>
   );
@@ -187,7 +192,11 @@ export function PreviewCommandForm(
             tone="error"
             action={writes.failure === "conflict"
               ? (
-                <Button type="button" variant="ghost" onClick={() => void reload()}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => void reload()}
+                >
                   {translate("projects.repository.preview.reload" as never)}
                 </Button>
               )

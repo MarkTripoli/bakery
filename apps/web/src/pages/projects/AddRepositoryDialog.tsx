@@ -178,327 +178,355 @@ export function AddRepositoryDialog(
           </DialogTitle>
         </DialogHeader>
         <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-      {githubMissing
-        ? (
-          <NothingHereState
-            size="panel"
-            title={translate("projects.list.empty.noGithub.title" as never)}
-            description={translate(
-              "projects.list.empty.noGithub.description" as never,
-            )}
-            action={{
-              label: translate("projects.list.openIntegrations" as never),
-              onClick: openIntegrations,
-            }}
-          />
-        )
-        : picked === null
-        ? (
-          <div className="flex flex-col gap-4">
-            <p className="text-sm text-muted-foreground">
-              {translate("projects.list.add.pickIntro" as never)}
-            </p>
-            {candidates.length > 0
-              ? (
-                <div className="relative">
-                  <SearchIcon
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          {githubMissing
+            ? (
+              <NothingHereState
+                size="panel"
+                title={translate("projects.list.empty.noGithub.title" as never)}
+                description={translate(
+                  "projects.list.empty.noGithub.description" as never,
+                )}
+                action={{
+                  label: translate("projects.list.openIntegrations" as never),
+                  onClick: openIntegrations,
+                }}
+              />
+            )
+            : picked === null
+            ? (
+              <div className="flex flex-col gap-4">
+                <p className="text-sm text-muted-foreground">
+                  {translate("projects.list.add.pickIntro" as never)}
+                </p>
+                {candidates.length > 0
+                  ? (
+                    <div className="relative">
+                      <SearchIcon
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                      />
+                      <Input
+                        type="search"
+                        className="pr-9 pl-8"
+                        aria-label={translate(
+                          "projects.list.add.search" as never,
+                        )}
+                        placeholder={translate(
+                          "projects.list.add.search" as never,
+                        )}
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                      />
+                      {query === "" ? null : (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="absolute top-1/2 right-1.5 -translate-y-1/2"
+                          aria-label={translate(
+                            "core.actions.clearSearch" as never,
+                          )}
+                          onClick={() => setQuery("")}
+                        >
+                          <XIcon aria-hidden="true" />
+                        </Button>
+                      )}
+                    </div>
+                  )
+                  : null}
+                {loading
+                  ? (
+                    <LoadingArea>
+                      <p
+                        className="text-sm text-muted-foreground"
+                        role="status"
+                      >
+                        {translate("projects.list.add.loading" as never)}
+                      </p>
+                    </LoadingArea>
+                  )
+                  : loadFailed
+                  ? (
+                    <ArtifactNotice tone="error">
+                      {translate("projects.list.add.loadFailed" as never)}
+                    </ArtifactNotice>
+                  )
+                  : candidates.length === 0
+                  ? (
+                    <div className="flex flex-col items-start gap-2">
+                      <p className="text-sm">
+                        {translate("projects.list.add.noneOffered" as never)}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={openIntegrations}
+                      >
+                        {translate("projects.list.openIntegrations" as never)}
+                      </Button>
+                    </div>
+                  )
+                  : candidates.every((item) => item.alreadyAdded)
+                  ? (
+                    <div className="flex flex-col items-start gap-2">
+                      <p className="text-sm">
+                        {translate("projects.list.add.allAdded" as never)}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={openIntegrations}
+                      >
+                        {translate("projects.list.openIntegrations" as never)}
+                      </Button>
+                    </div>
+                  )
+                  : shown.length === 0
+                  ? (
+                    <p className="text-sm text-muted-foreground">
+                      {translate("projects.list.add.noMatch" as never)}
+                    </p>
+                  )
+                  : (
+                    <DescriptionList>
+                      {shown.map((item) => (
+                        <DescriptionItem
+                          key={item.resource.id}
+                          title={`${item.owner}/${item.name}`}
+                          description={item.alreadyAdded
+                            ? translate(
+                              "projects.list.add.alreadyAdded" as never,
+                            )
+                            : undefined}
+                          onSelect={item.alreadyAdded ? undefined : () => {
+                            setPicked(item);
+                            setTried(false);
+                          }}
+                          action={item.alreadyAdded
+                            ? undefined
+                            : (
+                              <ArrowRightIcon
+                                aria-hidden="true"
+                                className="size-5 text-muted-foreground"
+                              />
+                            )}
+                        />
+                      ))}
+                    </DescriptionList>
+                  )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" onClick={onClose}>
+                    {translate("core.actions.cancel" as never)}
+                  </Button>
+                </div>
+              </div>
+            )
+            : (
+              <form
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setTried(true);
+                  if (errors.branch === "tooLong") {
+                    globalThis.document.getElementById(`${id}-branch`)?.focus();
+                  }
+                  if (Object.keys(errors).length > 0) return;
+                  setSubmittedNewSlug(
+                    creatingApplication ? shownNewSlug : null,
+                  );
+                  onSubmit({
+                    candidate: picked,
+                    slug: shownSlug,
+                    branch: branch.trim(),
+                    application: creatingApplication
+                      ? { create: { name: newName.trim(), slug: shownNewSlug } }
+                      : { id: applicationId },
+                  });
+                }}
+              >
+                <div className="flex flex-col gap-4">
+                  <p className="text-sm">
+                    {translate("projects.list.add.chosen" as never, {
+                      repository: `${picked.owner}/${picked.name}`,
+                    })}
+                  </p>
+                  <Combobox
+                    label={translate("projects.list.add.application" as never)}
+                    value={applicationId}
+                    required
+                    onChange={(event) => setApplicationId(event.target.value)}
+                    options={[
+                      {
+                        value: "",
+                        label: translate(
+                          "projects.list.add.chooseApplication" as never,
+                        ),
+                        disabled: true,
+                      },
+                      ...active.map((application) => ({
+                        value: application.id,
+                        label: application.name,
+                      })),
+                      {
+                        value: NEW_APPLICATION,
+                        label: translate(
+                          "projects.list.add.newApplication" as never,
+                        ),
+                      },
+                    ]}
                   />
-                  <Input
-                    type="search"
-                    className="pr-9 pl-8"
-                    aria-label={translate("projects.list.add.search" as never)}
-                    placeholder={translate("projects.list.add.search" as never)}
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                  {query === "" ? null : (
+                  {tried && errors.application !== undefined &&
+                      !creatingApplication
+                    ? (
+                      <ArtifactNotice tone="error">
+                        {translate(
+                          "projects.list.add.applicationEmpty" as never,
+                        )}
+                      </ArtifactNotice>
+                    )
+                    : null}
+                  {creatingApplication
+                    ? (
+                      <>
+                        <FormField
+                          label={translate(
+                            "projects.list.add.applicationName" as never,
+                          )}
+                          htmlFor={`${id}-app-name`}
+                          required
+                          error={appNameError}
+                        >
+                          <Input
+                            id={`${id}-app-name`}
+                            name="applicationName"
+                            type="text"
+                            autoComplete="off"
+                            aria-describedby={fieldDescription(
+                              `${id}-app-name`,
+                              appNameError,
+                              undefined,
+                            )}
+                            aria-required="true"
+                            value={newName}
+                            onChange={(event) =>
+                              setNewName(
+                                event.currentTarget.value.slice(0, 200),
+                              )}
+                          />
+                        </FormField>
+                        <FormField
+                          label={translate(
+                            "projects.list.add.applicationShortName" as never,
+                          )}
+                          htmlFor={`${id}-app-slug`}
+                          required
+                          hint={shortNameHint}
+                          error={appSlugError}
+                        >
+                          <Input
+                            id={`${id}-app-slug`}
+                            name="applicationSlug"
+                            type="text"
+                            autoComplete="off"
+                            value={shownNewSlug}
+                            aria-describedby={fieldDescription(
+                              `${id}-app-slug`,
+                              appSlugError,
+                              shortNameHint,
+                            )}
+                            aria-invalid={newSlugTaken || undefined}
+                            aria-required="true"
+                            onChange={(event) => {
+                              setNewSlugEdited(true);
+                              setNewSlug(
+                                event.currentTarget.value.slice(0, 100),
+                              );
+                            }}
+                          />
+                        </FormField>
+                      </>
+                    )
+                    : null}
+                  <FormField
+                    label={translate("projects.list.add.branch" as never)}
+                    htmlFor={`${id}-branch`}
+                    required
+                    hint={branchHint}
+                    error={branchError}
+                  >
+                    <Input
+                      id={`${id}-branch`}
+                      name="defaultBranch"
+                      type="text"
+                      autoComplete="off"
+                      value={branch}
+                      aria-describedby={fieldDescription(
+                        `${id}-branch`,
+                        branchError,
+                        branchHint,
+                      )}
+                      aria-invalid={tried && errors.branch !== undefined ||
+                        undefined}
+                      aria-required="true"
+                      onChange={(event) => setBranch(event.currentTarget.value)}
+                    />
+                  </FormField>
+                  <FormField
+                    label={translate(
+                      "projects.list.add.repositoryShortName" as never,
+                    )}
+                    htmlFor={`${id}-slug`}
+                    required
+                    hint={shortNameHint}
+                    error={slugError}
+                  >
+                    <Input
+                      id={`${id}-slug`}
+                      name="slug"
+                      type="text"
+                      autoComplete="off"
+                      value={shownSlug}
+                      aria-describedby={fieldDescription(
+                        `${id}-slug`,
+                        slugError,
+                        shortNameHint,
+                      )}
+                      aria-invalid={tried && errors.slug !== undefined ||
+                        undefined}
+                      aria-required="true"
+                      onChange={(event) => {
+                        setSlugEdited(true);
+                        setSlug(event.currentTarget.value.slice(0, 200));
+                      }}
+                    />
+                  </FormField>
+                  {failureKey !== null
+                    ? (
+                      <ArtifactNotice tone="error">
+                        {translate(failureKey as never)}
+                      </ArtifactNotice>
+                    )
+                    : null}
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className="absolute top-1/2 right-1.5 -translate-y-1/2"
-                      aria-label={translate(
-                        "core.actions.clearSearch" as never,
-                      )}
-                      onClick={() => setQuery("")}
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => setPicked(null)}
                     >
-                      <XIcon aria-hidden="true" />
+                      {translate("projects.list.add.back" as never)}
                     </Button>
-                  )}
-                </div>
-              )
-              : null}
-            {loading
-              ? (
-                <LoadingArea>
-                  <p className="text-sm text-muted-foreground" role="status">
-                    {translate("projects.list.add.loading" as never)}
-                  </p>
-                </LoadingArea>
-              )
-              : loadFailed
-              ? (
-                <ArtifactNotice tone="error">
-                  {translate("projects.list.add.loadFailed" as never)}
-                </ArtifactNotice>
-              )
-              : candidates.length === 0
-              ? (
-                <div className="flex flex-col items-start gap-2">
-                  <p className="text-sm">
-                    {translate("projects.list.add.noneOffered" as never)}
-                  </p>
-                  <Button type="button" variant="outline" onClick={openIntegrations}>
-                    {translate("projects.list.openIntegrations" as never)}
-                  </Button>
-                </div>
-              )
-              : candidates.every((item) => item.alreadyAdded)
-              ? (
-                <div className="flex flex-col items-start gap-2">
-                  <p className="text-sm">
-                    {translate("projects.list.add.allAdded" as never)}
-                  </p>
-                  <Button type="button" variant="outline" onClick={openIntegrations}>
-                    {translate("projects.list.openIntegrations" as never)}
-                  </Button>
-                </div>
-              )
-              : shown.length === 0
-              ? (
-                <p className="text-sm text-muted-foreground">
-                  {translate("projects.list.add.noMatch" as never)}
-                </p>
-              )
-              : (
-                <DescriptionList>
-                  {shown.map((item) => (
-                    <DescriptionItem
-                      key={item.resource.id}
-                      title={`${item.owner}/${item.name}`}
-                      description={item.alreadyAdded
-                        ? translate("projects.list.add.alreadyAdded" as never)
-                        : undefined}
-                      onSelect={item.alreadyAdded ? undefined : () => {
-                        setPicked(item);
-                        setTried(false);
-                      }}
-                      action={item.alreadyAdded
-                        ? undefined
-                        : (
-                          <ArrowRightIcon
-                            aria-hidden="true"
-                            className="size-5 text-muted-foreground"
-                          />
-                        )}
-                    />
-                  ))}
-                </DescriptionList>
-              )}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" onClick={onClose}>
-                {translate("core.actions.cancel" as never)}
-              </Button>
-            </div>
-          </div>
-        )
-        : (
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              setTried(true);
-              if (errors.branch === "tooLong") {
-                globalThis.document.getElementById(`${id}-branch`)?.focus();
-              }
-              if (Object.keys(errors).length > 0) return;
-              setSubmittedNewSlug(creatingApplication ? shownNewSlug : null);
-              onSubmit({
-                candidate: picked,
-                slug: shownSlug,
-                branch: branch.trim(),
-                application: creatingApplication
-                  ? { create: { name: newName.trim(), slug: shownNewSlug } }
-                  : { id: applicationId },
-              });
-            }}
-          >
-            <div className="flex flex-col gap-4">
-              <p className="text-sm">
-                {translate("projects.list.add.chosen" as never, {
-                  repository: `${picked.owner}/${picked.name}`,
-                })}
-              </p>
-              <Combobox
-                label={translate("projects.list.add.application" as never)}
-                value={applicationId}
-                required
-                onChange={(event) => setApplicationId(event.target.value)}
-                options={[
-                  {
-                    value: "",
-                    label: translate(
-                      "projects.list.add.chooseApplication" as never,
-                    ),
-                    disabled: true,
-                  },
-                  ...active.map((application) => ({
-                    value: application.id,
-                    label: application.name,
-                  })),
-                  {
-                    value: NEW_APPLICATION,
-                    label: translate(
-                      "projects.list.add.newApplication" as never,
-                    ),
-                  },
-                ]}
-              />
-              {tried && errors.application !== undefined && !creatingApplication
-                ? (
-                  <ArtifactNotice tone="error">
-                    {translate("projects.list.add.applicationEmpty" as never)}
-                  </ArtifactNotice>
-                )
-                : null}
-              {creatingApplication
-                ? (
-                  <>
-                    <FormField
-                      label={translate(
-                        "projects.list.add.applicationName" as never,
-                      )}
-                      htmlFor={`${id}-app-name`}
-                      required
-                      error={appNameError}
+                    <Button
+                      type="submit"
+                      disabled={pending}
+                      aria-busy={pending || undefined}
                     >
-                      <Input
-                        id={`${id}-app-name`}
-                        name="applicationName"
-                        type="text"
-                        autoComplete="off"
-                        aria-describedby={fieldDescription(
-                          `${id}-app-name`,
-                          appNameError,
-                          undefined,
-                        )}
-                        aria-required="true"
-                        value={newName}
-                        onChange={(event) =>
-                          setNewName(event.currentTarget.value.slice(0, 200))}
-                      />
-                    </FormField>
-                    <FormField
-                      label={translate(
-                        "projects.list.add.applicationShortName" as never,
-                      )}
-                      htmlFor={`${id}-app-slug`}
-                      required
-                      hint={shortNameHint}
-                      error={appSlugError}
-                    >
-                      <Input
-                        id={`${id}-app-slug`}
-                        name="applicationSlug"
-                        type="text"
-                        autoComplete="off"
-                        value={shownNewSlug}
-                        aria-describedby={fieldDescription(
-                          `${id}-app-slug`,
-                          appSlugError,
-                          shortNameHint,
-                        )}
-                        aria-invalid={newSlugTaken || undefined}
-                        aria-required="true"
-                        onChange={(event) => {
-                          setNewSlugEdited(true);
-                          setNewSlug(event.currentTarget.value.slice(0, 100));
-                        }}
-                      />
-                    </FormField>
-                  </>
-                )
-                : null}
-              <FormField
-                label={translate("projects.list.add.branch" as never)}
-                htmlFor={`${id}-branch`}
-                required
-                hint={branchHint}
-                error={branchError}
-              >
-                <Input
-                  id={`${id}-branch`}
-                  name="defaultBranch"
-                  type="text"
-                  autoComplete="off"
-                  value={branch}
-                  aria-describedby={fieldDescription(
-                    `${id}-branch`,
-                    branchError,
-                    branchHint,
-                  )}
-                  aria-invalid={tried && errors.branch !== undefined ||
-                    undefined}
-                  aria-required="true"
-                  onChange={(event) => setBranch(event.currentTarget.value)}
-                />
-              </FormField>
-              <FormField
-                label={translate(
-                  "projects.list.add.repositoryShortName" as never,
-                )}
-                htmlFor={`${id}-slug`}
-                required
-                hint={shortNameHint}
-                error={slugError}
-              >
-                <Input
-                  id={`${id}-slug`}
-                  name="slug"
-                  type="text"
-                  autoComplete="off"
-                  value={shownSlug}
-                  aria-describedby={fieldDescription(
-                    `${id}-slug`,
-                    slugError,
-                    shortNameHint,
-                  )}
-                  aria-invalid={tried && errors.slug !== undefined || undefined}
-                  aria-required="true"
-                  onChange={(event) => {
-                    setSlugEdited(true);
-                    setSlug(event.currentTarget.value.slice(0, 200));
-                  }}
-                />
-              </FormField>
-              {failureKey !== null
-                ? (
-                  <ArtifactNotice tone="error">
-                    {translate(failureKey as never)}
-                  </ArtifactNotice>
-                )
-                : null}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="button"
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() => setPicked(null)}
-                >
-                  {translate("projects.list.add.back" as never)}
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={pending}
-                  aria-busy={pending || undefined}
-                >
-                  {translate("projects.list.add.submit" as never)}
-                </Button>
-              </div>
-            </div>
-          </form>
-        )}
+                      {translate("projects.list.add.submit" as never)}
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            )}
         </div>
       </DialogContent>
     </Dialog>

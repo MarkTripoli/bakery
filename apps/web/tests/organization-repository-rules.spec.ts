@@ -582,9 +582,10 @@ test.describe("organization repository rules", () => {
     await expect(hide).toHaveText("Show less");
     await expect(hide).toBeFocused();
     await expect(row).toContainText("Required section number 16");
-    const open = await row.locator('[data-slot="expandable-text"] > p').evaluate((
-      node,
-    ) => node.getBoundingClientRect().height);
+    const open = await row.locator('[data-slot="expandable-text"] > p')
+      .evaluate((
+        node,
+      ) => node.getBoundingClientRect().height);
     expect(open).toBeGreaterThan(lineHeight * 2 + 1);
     await page.keyboard.press("Space");
     await expect(show).toHaveAttribute("aria-expanded", "false");

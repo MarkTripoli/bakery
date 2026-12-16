@@ -128,7 +128,8 @@ export function HistoryPanel(props: HistoryPanelProps) {
     : props.firstReadFailed
     ? (
       <LoadFailedState
-        action={<Button
+        action={
+          <Button
             onClick={props.onRetry}
             aria-busy={props.fetching || undefined}
             disabled={props.fetching}
@@ -139,7 +140,8 @@ export function HistoryPanel(props: HistoryPanelProps) {
               ? <Loader2Icon aria-hidden="true" className="animate-spin" />
               : null}
             {translate("core.actions.retry")}
-          </Button>}
+          </Button>
+        }
         title={translate("settings.repositoryRules.history.loadError")}
       />
     )
@@ -151,7 +153,8 @@ export function HistoryPanel(props: HistoryPanelProps) {
   const more = props.moreFailed
     ? (
       <ArtifactNotice
-        action={<Button
+        action={
+          <Button
             data-testid="org-rules-history-retry"
             onClick={props.onMore}
             aria-busy={props.fetchingNext || undefined}
@@ -163,7 +166,8 @@ export function HistoryPanel(props: HistoryPanelProps) {
               ? <Loader2Icon aria-hidden="true" className="animate-spin" />
               : null}
             {translate("core.actions.retry")}
-          </Button>}
+          </Button>
+        }
         tone="error"
       >
         {translate("settings.repositoryRules.history.loadMoreError")}
@@ -173,18 +177,18 @@ export function HistoryPanel(props: HistoryPanelProps) {
     ? (
       <div className="flex flex-wrap items-center gap-2">
         <Button
-            data-testid="org-rules-history-more"
-            onClick={props.onMore}
-            aria-busy={props.fetchingNext || undefined}
-            disabled={props.fetchingNext}
-            type="button"
-            variant="outline"
-          >
-            {props.fetchingNext
-              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
-              : null}
-            {translate("settings.repositoryRules.history.loadMore")}
-          </Button>
+          data-testid="org-rules-history-more"
+          onClick={props.onMore}
+          aria-busy={props.fetchingNext || undefined}
+          disabled={props.fetchingNext}
+          type="button"
+          variant="outline"
+        >
+          {props.fetchingNext
+            ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+            : null}
+          {translate("settings.repositoryRules.history.loadMore")}
+        </Button>
       </div>
     )
     : null;

@@ -10,10 +10,14 @@ import {
   useState,
 } from "react";
 import { cn } from "cn";
+import { createPortal } from "react-dom";
 import { CircleHelpIcon, XIcon } from "lucide-react";
-import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
-import { DataTable, ExpandableText, StackedRow } from "@/components/ui/data-table";
+import {
+  DataTable,
+  ExpandableText,
+  StackedRow,
+} from "@/components/ui/data-table";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { AccountMenu } from "../AccountMenu.tsx";
 import {
@@ -27,6 +31,7 @@ import {
 const HELP_OPENED = "bakery:rule-help-opened";
 const HELP_GAP = 8;
 const HELP_EDGE = 16;
+const PHONE_HELP_MIN = 72;
 const PHONE_QUERY = "(max-width: 743px)";
 
 type HelpPlace = {
@@ -101,14 +106,12 @@ export function RuleHelpTip(
   const textId = `${id}-text`;
   const rootRef = useRef<HTMLSpanElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLSpanElement>(null);
   const restoringFocus = useRef(false);
-  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [tapped, setTapped] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  const [place, setPlace] = useState<CSSProperties | undefined>(undefined);
-  const [phone, setPhone] = useState(false);
   const open = !dismissed && (hovered || focused || tapped);
 
   const dismiss = () => {
@@ -118,25 +121,35 @@ export function RuleHelpTip(
   };
 
   useLayoutEffect(() => {
-    if (!open || !panel) return;
+    if (!open) return;
     const update = () => {
       const button = buttonRef.current;
-      const narrow = isPhoneWidth();
-      setPhone(narrow);
-      setPlace(button && !narrow ? placeHelp(button, panel) : undefined);
+      const panel = panelRef.current;
+      if (!panel) return;
+      for (const side of ["left", "top", "bottom", "max-height"]) {
+        panel.style.removeProperty(side);
+      }
+      if (button && isPhoneWidth()) {
+        const below = globalThis.innerHeight - HELP_EDGE - HELP_GAP -
+          button.getBoundingClientRect().bottom;
+        if (below >= PHONE_HELP_MIN && below < globalThis.innerHeight / 2) {
+          panel.style.setProperty("max-height", `${below}px`);
+        }
+      }
+      if (button && !isPhoneWidth()) {
+        for (const [side, at] of Object.entries(placeHelp(button, panel))) {
+          panel.style.setProperty(side, `${at}px`);
+        }
+      }
     };
     update();
-    const layout = new ResizeObserver(update);
-    layout.observe(document.body);
-    layout.observe(panel);
     globalThis.addEventListener("resize", update);
     globalThis.addEventListener("scroll", update, true);
     return () => {
-      layout.disconnect();
       globalThis.removeEventListener("resize", update);
       globalThis.removeEventListener("scroll", update, true);
     };
-  }, [open, panel]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -154,14 +167,31 @@ export function RuleHelpTip(
 
   useEffect(() => {
     if (!open) return;
+    const inside = (target: EventTarget | null) => insideHelp(target);
+    const outside = (event: PointerEvent) => {
+      if (!inside(event.target)) dismiss();
+    };
     const scrolled = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Node && panel?.contains(target)) return;
+      if (inside(event.target)) return;
       if (isPhoneWidth()) setDismissed(true);
     };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismiss();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
     globalThis.addEventListener("scroll", scrolled, true);
-    return () => globalThis.removeEventListener("scroll", scrolled, true);
-  }, [open, panel]);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+      globalThis.removeEventListener("scroll", scrolled, true);
+    };
+  }, [open]);
+
+  const insideHelp = (target: EventTarget | null) =>
+    target instanceof Node &&
+    ((rootRef.current?.contains(target) ?? false) ||
+      (panelRef.current?.contains(target) ?? false));
 
   const close = () => {
     setDismissed(true);
@@ -171,111 +201,91 @@ export function RuleHelpTip(
     restoringFocus.current = false;
   };
 
-  const insideRoot = (target: EventTarget | null) =>
-    target instanceof Node && (rootRef.current?.contains(target) ?? false);
-
   return (
-    <DialogPrimitive.Root
-      modal={false}
-      onOpenChange={(next) => {
-        if (!next) dismiss();
+    <span
+      className="relative inline-flex align-middle"
+      data-slot="rule-help"
+      data-state={open ? (focused ? "focus" : "open") : "closed"}
+      onBlur={(event) => {
+        if (!insideHelp(event.relatedTarget)) {
+          setFocused(false);
+          setTapped(false);
+        }
       }}
-      open={open}
+      onFocus={() => {
+        setFocused(true);
+        if (!restoringFocus.current) setDismissed(false);
+      }}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "touch") return;
+        setDismissed(false);
+        setHovered(true);
+      }}
+      onPointerLeave={() => setHovered(false)}
+      ref={rootRef}
     >
-      <span
-        className="inline-flex"
-        data-slot="rule-help"
-        data-state={open ? (focused ? "focus" : "open") : "closed"}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) {
-            setFocused(false);
-            setTapped(false);
-          }
-        }}
-        onFocus={() => {
-          setFocused(true);
-          if (!restoringFocus.current) setDismissed(false);
-        }}
-        onPointerEnter={(event) => {
-          if (event.pointerType === "touch") return;
+      <Button
+        aria-describedby={textId}
+        aria-label={label}
+        className="border-0 text-muted-foreground pointer-coarse:size-11"
+        data-slot="rule-help-trigger"
+        onClick={() => {
           setDismissed(false);
-          setHovered(true);
+          setTapped((current) => !current);
         }}
-        onPointerLeave={() => setHovered(false)}
-        ref={rootRef}
+        ref={buttonRef}
+        size="icon-xs"
+        type="button"
+        variant="ghost"
       >
-        <Button
-          aria-describedby={open ? textId : undefined}
-          aria-label={label}
-          className="border-0 text-muted-foreground pointer-coarse:size-11"
-          data-slot="rule-help-trigger"
-          onClick={(event) => {
-            event.currentTarget.focus();
-            setDismissed(false);
-            setTapped((current) => !current);
-          }}
-          ref={buttonRef}
-          size="icon-xs"
-          type="button"
-          variant="ghost"
-        >
-          <CircleHelpIcon aria-hidden="true" />
-        </Button>
-      </span>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Content
-          aria-describedby={undefined}
-          className={cn(
-            "fixed z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden",
-            "max-[743px]:inset-x-4 max-[743px]:bottom-4 max-[743px]:w-auto max-[743px]:max-w-none max-[743px]:max-h-[50vh] max-[743px]:overflow-y-auto",
-            !phone && place === undefined ? "invisible" : undefined,
-          )}
-          data-open-by={focused ? "focus" : "pointer"}
-          data-slot="rule-help-content"
-          onCloseAutoFocus={(event) => event.preventDefault()}
-          onInteractOutside={(event) => {
-            if (insideRoot(event.target)) event.preventDefault();
-          }}
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          onPointerDown={() => {
-            if (!isPhoneWidth()) dismiss();
-          }}
-          ref={setPanel}
-          style={place}
-        >
-          <div
-            className="hidden items-center justify-between gap-2 max-[743px]:flex"
-            data-slot="rule-help-head"
+        <CircleHelpIcon aria-hidden="true" />
+      </Button>
+      {open
+        ? createPortal(
+          <span
+            className={cn(
+              "fixed z-50 flex w-max max-w-[min(20rem,calc(100vw-2rem))] flex-col gap-1 rounded-lg bg-popover px-3 py-2 text-start text-xs whitespace-normal text-popover-foreground shadow-md ring-1 ring-foreground/10",
+              "max-[743px]:inset-x-4 max-[743px]:top-auto max-[743px]:bottom-4 max-[743px]:w-auto max-[743px]:max-w-none max-[743px]:max-h-[50dvh] max-[743px]:overflow-y-auto max-[743px]:text-sm",
+            )}
+            data-open-by={focused ? "focus" : "pointer"}
+            data-slot="rule-help-content"
+            onPointerDown={() => {
+              if (!isPhoneWidth()) dismiss();
+            }}
+            ref={panelRef}
           >
-            <DialogPrimitive.Title
-              className="font-medium"
-              data-slot="rule-help-title"
+            <span
+              className="hidden items-center justify-between gap-2 max-[743px]:flex"
+              data-slot="rule-help-head"
             >
-              {label}
-            </DialogPrimitive.Title>
-            <Button
-              aria-label={translate("repository.rules.help.close")}
-              className="border-0"
-              data-slot="rule-help-close"
-              onClick={close}
-              size="icon-xs"
-              type="button"
-              variant="ghost"
+              <span className="font-medium" data-slot="rule-help-title">
+                {label}
+              </span>
+              <Button
+                aria-label={translate("repository.rules.help.close")}
+                className="border-0"
+                data-slot="rule-help-close"
+                onClick={close}
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            </span>
+            <span
+              className="block max-w-80 text-muted-foreground"
+              data-slot="rule-help-text"
+              id={textId}
+              role="tooltip"
             >
-              <XIcon aria-hidden="true" />
-            </Button>
-          </div>
-          <div
-            className="max-w-80 text-muted-foreground"
-            data-slot="rule-help-text"
-            id={textId}
-            role="tooltip"
-          >
-            {children}
-          </div>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+              {children}
+            </span>
+          </span>,
+          document.body,
+        )
+        : null}
+    </span>
   );
 }
 
@@ -305,11 +315,17 @@ export function RulesPanel(
   };
   const was = (row: RuleEntry, read: (entry: RuleEntry) => MessageKey) => {
     const text = wasText(row, read);
-    return text === null ? null : <p className="text-sm text-muted-foreground">{text}</p>;
+    return text === null
+      ? null
+      : <p className="text-sm text-muted-foreground">{text}</p>;
   };
   const editedBadge = (row: RuleEntry) =>
     changed.has(row.ruleKey)
-      ? <Badge variant="secondary">{translate("settings.repositoryRules.edited")}</Badge>
+      ? (
+        <Badge variant="secondary">
+          {translate("settings.repositoryRules.edited")}
+        </Badge>
+      )
       : null;
   const moreMenu = (row: RuleEntry) => {
     const name = nameOf(row);
@@ -339,7 +355,8 @@ export function RulesPanel(
 
   if (phone) {
     return (
-      <div className="flex flex-col"
+      <div
+        className="flex flex-col"
         aria-label={translate("settings.repositoryRules.table.caption")}
         role="list"
       >
@@ -347,7 +364,7 @@ export function RulesPanel(
           <div key={row.ruleKey} role="listitem">
             <StackedRow
               title={
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1">
                   <span>{nameOf(row)}</span>
                   {editedBadge(row)}
                 </div>
@@ -370,7 +387,9 @@ export function RulesPanel(
               <p className="text-xs text-muted-foreground">
                 {summarize(row, translate)}
               </p>
-              <div className="flex flex-wrap items-center gap-2">{moreMenu(row)}</div>
+              <div className="flex flex-wrap items-center gap-2">
+                {moreMenu(row)}
+              </div>
             </StackedRow>
           </div>
         ))}
@@ -413,7 +432,7 @@ export function RulesPanel(
           id: "enforcement",
           width: "18%",
           header: (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1">
               <span>
                 {translate("settings.repositoryRules.column.enforcement")}
               </span>
@@ -435,7 +454,7 @@ export function RulesPanel(
           id: "access",
           width: "24%",
           header: (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1">
               <span>{translate("settings.repositoryRules.column.access")}</span>
               <RuleHelpTip
                 label={translate("settings.repositoryRules.help.accessLabel")}

@@ -218,7 +218,8 @@ export function TestNameDialog(
         </Button>
       }
       confirmAction={
-        <Button type="button"
+        <Button
+          type="button"
           disabled={pending}
           aria-busy={pending || undefined}
           onClick={() => void resolve()}

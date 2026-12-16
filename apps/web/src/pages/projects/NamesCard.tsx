@@ -122,7 +122,11 @@ export function NamesCard(
             <ArtifactNotice
               tone="error"
               action={
-                <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => void query.refetch()}
+                >
                   {translate("projects.repository.names.retry")}
                 </Button>
               }

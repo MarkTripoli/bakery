@@ -60,12 +60,18 @@ export function EditRepositoryDialog(
       busy={pending}
       title={translate("projects.repository.edit.title" as never)}
       cancelAction={
-        <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          onClick={onClose}
+        >
           {translate("core.actions.cancel" as never)}
         </Button>
       }
       confirmAction={
-        <Button type="button"
+        <Button
+          type="button"
           disabled={!changed || pending}
           aria-busy={pending || undefined}
           onClick={save}

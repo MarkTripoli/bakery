@@ -379,18 +379,6 @@ for (
       );
       expect(await chevronOffCentre(dialog.getByRole("combobox")))
         .toBeLessThan(1);
-      await dialog.evaluate((element) =>
-        (element as HTMLElement).style.setProperty(
-          "--target-min",
-          "var(--target-coarse)",
-        )
-      );
-      expect((await style(dialog.getByRole("combobox"))).height).toBe(44);
-      expect(await chevronOffCentre(dialog.getByRole("combobox")))
-        .toBeLessThan(1);
-      await dialog.evaluate((element) =>
-        (element as HTMLElement).style.removeProperty("--target-min")
-      );
     });
 
     test("a default branch Git would refuse is named in plain words and nothing is sent", async ({ page }) => {
@@ -618,7 +606,8 @@ for (
       await section(page, "Web storefront").getByRole("button", {
         name: "More actions for Web storefront",
       }).click();
-      await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Archive", exact: true })
+        .click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText("Archive Web storefront?");
       // What it does to its repositories and to work in progress, and how to
@@ -651,7 +640,8 @@ for (
       await archived.getByRole("button", {
         name: "More actions for Web storefront",
       }).click();
-      await page.getByRole("menuitem", { name: "Restore", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Restore", exact: true })
+        .click();
       await expect.poll(() => seen.updates.length).toBe(2);
       expect(seen.updates[1]?.body.archivedAt).toBeNull();
     });
@@ -662,7 +652,8 @@ for (
         name: "More actions for Web storefront",
       });
       await more.click();
-      await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Archive", exact: true })
+        .click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel" }).click();

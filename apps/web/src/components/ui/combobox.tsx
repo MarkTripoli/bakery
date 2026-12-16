@@ -74,6 +74,7 @@ export function Combobox(
         )
         : null}
       <select
+        data-slot="combobox-select"
         aria-busy={state === "loading" || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}

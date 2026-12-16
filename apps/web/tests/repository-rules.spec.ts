@@ -1081,7 +1081,8 @@ test.describe("repository rules: the effective rules of one repository", () => {
     const panel = page.locator('[data-slot="rule-help-content"]:visible');
     await expect(panel).toHaveCount(1);
     await panel.click();
-    await expect(page.locator('[data-slot="rule-help-content"]:visible')).toHaveCount(0);
+    await expect(page.locator('[data-slot="rule-help-content"]:visible'))
+      .toHaveCount(0);
   });
 
   test("on a wide screen pressing a second help icon opens its own and closes the first", async ({ page }) => {

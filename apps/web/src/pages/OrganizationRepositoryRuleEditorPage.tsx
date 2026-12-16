@@ -4,7 +4,11 @@ import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import type { MessageKey, Translator } from "@bakery/i18n";
 import { Loader2Icon } from "lucide-react";
 import { FormField, fieldDescription } from "@/components/form-field";
-import { Breadcrumbs, PageHeader, SettingsContent } from "@/components/ui/page-header";
+import {
+  Breadcrumbs,
+  PageHeader,
+  SettingsContent,
+} from "@/components/ui/page-header";
 import { NoAccessState, NothingHereState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -106,7 +110,9 @@ function OptionInput(
     return (
       <FormField error={message} hint={hint} htmlFor={id} label={label}>
         <Textarea
-          aria-describedby={message ? messageId : fieldDescription(id, undefined, hint)}
+          aria-describedby={message
+            ? messageId
+            : fieldDescription(id, undefined, hint)}
           aria-invalid={message ? true : undefined}
           id={id}
           name={field.id}
@@ -119,7 +125,9 @@ function OptionInput(
   return (
     <FormField error={message} hint={hint} htmlFor={id} label={label}>
       <Input
-        aria-describedby={message ? messageId : fieldDescription(id, undefined, hint)}
+        aria-describedby={message
+          ? messageId
+          : fieldDescription(id, undefined, hint)}
         aria-invalid={message ? true : undefined}
         autoComplete="off"
         id={id}
@@ -175,7 +183,12 @@ function SettingSwitch(
   const id = useId();
   return (
     <div className="flex items-center gap-2">
-      <Switch checked={checked} id={id} name={name} onCheckedChange={onChange} />
+      <Switch
+        checked={checked}
+        id={id}
+        name={name}
+        onCheckedChange={onChange}
+      />
       <Label htmlFor={id}>{label}</Label>
     </div>
   );
@@ -377,7 +390,9 @@ export function OrganizationRepositoryRuleEditorPage() {
               type="button"
               variant="outline"
             >
-              {rules.isFetching ? <Loader2Icon aria-hidden="true" className="animate-spin" /> : null}
+              {rules.isFetching
+                ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                : null}
               {translate("core.actions.retry")}
             </Button>
           }

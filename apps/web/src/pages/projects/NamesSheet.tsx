@@ -189,22 +189,30 @@ export function NamesSheet(
                         </Badge>
                       )}
                   >
-                    {binding.alias === null ? null : (
-                      <p className="text-sm text-muted-foreground">
-                        {translate("projects.repository.names.also" as never, {
-                          others: binding.alias,
-                        })}
-                      </p>
-                    )}
-                    {binding.provenance === null ? null : (
-                      <p className="text-sm text-muted-foreground">
-                        {binding.provenance}
-                      </p>
-                    )}
+                    {binding.alias === null
+                      ? null
+                      : (
+                        <p className="text-sm text-muted-foreground">
+                          {translate(
+                            "projects.repository.names.also" as never,
+                            {
+                              others: binding.alias,
+                            },
+                          )}
+                        </p>
+                      )}
+                    {binding.provenance === null
+                      ? null
+                      : (
+                        <p className="text-sm text-muted-foreground">
+                          {binding.provenance}
+                        </p>
+                      )}
                     <div className="flex flex-wrap items-center gap-2">
                       {isActive(binding)
                         ? (
-                          <Button type="button"
+                          <Button
+                            type="button"
                             variant="ghost"
                             disabled={disabled}
                             aria-label={translate(
@@ -219,7 +227,8 @@ export function NamesSheet(
                           </Button>
                         )
                         : null}
-                      <Button type="button"
+                      <Button
+                        type="button"
                         variant="ghost"
                         disabled={disabled}
                         aria-label={translate(
@@ -245,7 +254,8 @@ export function NamesSheet(
           {canManage && !adding && editing === null
             ? (
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button"
+                <Button
+                  type="button"
                   variant="outline"
                   disabled={writes.pending}
                   onClick={() => {
@@ -339,14 +349,20 @@ export function NamesSheet(
                   />
                 </FormField>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button type="button"
+                  <Button
+                    type="button"
                     disabled={disabled ||
                       (editing !== null && !changed(editing, values))}
                     aria-busy={writes.pending || undefined}
                     onClick={() => void submit()}
                   >
                     {writes.pending
-                      ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                      ? (
+                        <Loader2Icon
+                          aria-hidden="true"
+                          className="animate-spin"
+                        />
+                      )
                       : null}
                     {writes.pending
                       ? translate(
@@ -358,7 +374,8 @@ export function NamesSheet(
                           : "projects.repository.names.form.save") as never,
                       )}
                   </Button>
-                  <Button type="button"
+                  <Button
+                    type="button"
                     variant="outline"
                     disabled={writes.pending}
                     onClick={reset}
@@ -373,7 +390,8 @@ export function NamesSheet(
             : null}
         </div>
         <DialogFooter>
-          <Button type="button"
+          <Button
+            type="button"
             variant="outline"
             onClick={onClose}
             disabled={writes.pending}
