@@ -1614,6 +1614,26 @@ test("Start agent opens with the coding workflow already chosen", async ({ page 
   expect(seen.runs).toHaveLength(0);
 });
 
+test("with no machine connected the task says so above the message box and Start agent waits", async ({ page }) => {
+  const seen = await mockComposer(page, { taskAfterRun: undefined });
+  await page.route(
+    "**/v1/workers?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await page.goto(`/tasks/${taskId}`);
+  const banner = page.locator("[data-ui-region='no-machine']");
+  await expect(banner).toContainText(
+    "No machine is connected, so the agent cannot start.",
+  );
+  await expect(banner.getByRole("link", { name: "Add a machine" }))
+    .toHaveAttribute("href", "/machines/new");
+  await expect(page.getByRole("button", { name: "Start agent", exact: true }))
+    .toBeDisabled();
+  await page.mouse.move(5, 5);
+  await still(page, "task-start-agent-no-machine");
+  expect(seen.runs).toHaveLength(0);
+});
+
 const GATES_INPUTS = {
   repositoryId: { type: "uuid", required: true },
   brief: { type: "TaskBrief", required: true },

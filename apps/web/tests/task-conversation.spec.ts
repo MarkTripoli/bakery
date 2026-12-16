@@ -1924,6 +1924,7 @@ test("the draft persists across reload and is never sent until Send", async ({ p
   const state = await open(page);
   const box = page.getByRole("textbox", { name: "Message this task" });
   await box.fill("A private thought");
+  await still(page, "task-message-agent-default");
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Message this task" }))
     .toHaveValue("A private thought");
