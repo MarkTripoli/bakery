@@ -1617,3 +1617,62 @@ test("a newer attempt supersedes only the same member's pending attempt for the 
     assertEquals(await statusOf(newest), "pending"); // C12: the other organization's create must not touch it
   });
 });
+
+test("two overlapping sweeps split the work: the second takes the rows the first has not locked instead of waiting", async () => {
+  await withFixture(async (f) => {
+    await f.pgDatabase.query(
+      `delete from bakery.external_identity_links where organization_id = $1`,
+      [f.organizationId],
+    );
+    const ids = Array.from({ length: 40 }, () => slackIdentity());
+    for (const identity of ids) {
+      assert((await link(f, f.organizationId, f.developerId!, identity)).ok);
+    }
+    await setMembership(f, f.developerId!, "inactive");
+    let releaseFirst = () => {};
+    const firstMayCommit = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let firstLocked = () => {};
+    const firstHoldsItsRows = new Promise<void>((resolve) => {
+      firstLocked = resolve;
+    });
+    const first = inTransaction(f, async (tx) => {
+      const result = await reconcileSlackIdentityLinks(tx, {
+        organizationId: f.organizationId,
+        at: now(),
+        limit: 20,
+      });
+      firstLocked();
+      await firstMayCommit;
+      return result;
+    });
+    await firstHoldsItsRows;
+    const waited = Symbol("waited for the first sweep");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const second = await Promise.race([
+      inTransaction(f, (tx) =>
+        reconcileSlackIdentityLinks(tx, {
+          organizationId: f.organizationId,
+          at: now(),
+          limit: 20,
+        })),
+      new Promise<typeof waited>((resolve) => {
+        timer = setTimeout(() => resolve(waited), 10_000);
+      }),
+    ]);
+    clearTimeout(timer);
+    releaseFirst();
+    const firstResult = await first;
+    const states = await Promise.all(
+      ids.map(async (identity) =>
+        (await lookup(f, f.organizationId, identity))?.state
+      ),
+    );
+    await setMembership(f, f.developerId!, "active");
+    assert(second !== waited, "the second sweep waited on the first's locks");
+    assertEquals(firstResult, { revoked: 20 });
+    assertEquals(second, { revoked: 20 });
+    assertEquals(states.filter((state) => state === "revoked").length, 40);
+  });
+});
