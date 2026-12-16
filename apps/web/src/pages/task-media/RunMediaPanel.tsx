@@ -112,13 +112,13 @@ export function VideoScenes({ video }: { readonly video: RunMediaResponse }) {
   const stateLine = (scene: Scene) =>
     scene.state === "rendering" && scene.startedAt !== null
       ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-foreground/70">
           {t("tasks.video.startedAt", { time: time(scene.startedAt) })}
         </p>
       )
       : scene.state === "failed"
       ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-foreground/70">
           {scene.reason ?? t("tasks.video.failedUnknown")}
         </p>
       )
@@ -161,7 +161,7 @@ export function VideoScenes({ video }: { readonly video: RunMediaResponse }) {
                 ? (
                   <span className="flex items-center gap-2">
                     <MediaPoster />
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-foreground/70">
                       {facts(scene)}
                     </span>
                   </span>
@@ -169,7 +169,7 @@ export function VideoScenes({ video }: { readonly video: RunMediaResponse }) {
                 : facts(scene) === ""
                 ? null
                 : (
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-foreground/70">
                     {facts(scene)}
                   </span>
                 )}
@@ -188,7 +188,7 @@ export function VideoScenes({ video }: { readonly video: RunMediaResponse }) {
       {rows}
       {rendering
         ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-foreground/70">
             {t("tasks.video.renderingNote")}
           </p>
         )

@@ -103,7 +103,7 @@ export function WaitingFor(
         >
           {lines.length > 1
             ? (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-foreground/70">
                 {stepTitleAmong(translate, steps, line.stepKey)}
               </p>
             )
@@ -134,7 +134,7 @@ export function WaitingFor(
       {fallbacks.map((line) => (
         <p
           key={line.name + line.owner}
-          className="text-xs text-muted-foreground"
+          className="text-xs text-foreground/70"
         >
           {translate("tasks.waitingFor.fallback", line)}
         </p>

@@ -277,7 +277,7 @@ export function StepApprovalPane(
       className="flex min-w-0 flex-col gap-3"
     >
       {approval && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-foreground/70">
           {t("tasks.stepApproval.asked", {
             time: timeOf(approval.createdAt),
             date: approval.expiresAt === null ? "" : dateOf(approval.expiresAt),

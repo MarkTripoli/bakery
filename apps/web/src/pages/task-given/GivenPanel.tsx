@@ -147,7 +147,7 @@ function Section(
 ) {
   return (
     <div className="flex flex-col gap-2">
-      <dt className="text-xs font-medium text-muted-foreground">{title}</dt>
+      <dt className="text-xs font-medium text-foreground/70">{title}</dt>
       <dd className="min-w-0">{children}</dd>
     </div>
   );
@@ -187,7 +187,7 @@ function Given({ given }: { readonly given: StepGivenResponse }) {
       {given.startedAt === null
         ? null
         : (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-foreground/70">
             {t("tasks.run.given.asOf", {
               when: formatDate(new Date(given.startedAt), locale, {
                 timeZone,
@@ -199,7 +199,7 @@ function Given({ given }: { readonly given: StepGivenResponse }) {
         )}
       {nothing
         ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-foreground/70">
             {t("tasks.run.given.nothing")}
           </p>
         )
@@ -245,7 +245,7 @@ function Facts(
         {shown.map((fact) => (
           <div className="flex min-w-0 flex-col" key={fact.memoryId}>
             <p className="text-sm text-foreground">{fact.wording}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-foreground/70">
               {t("tasks.run.given.wordingOf", {
                 date: formatDate(new Date(fact.recordedAt), locale, {
                   timeZone,
@@ -279,7 +279,7 @@ function Facts(
           : null}
         {omitted === 0 ? null : (
           <p
-            className="text-sm text-muted-foreground"
+            className="text-sm text-foreground/70"
             data-testid="given-omitted"
           >
             {t("tasks.run.given.omitted", { count: omitted })}

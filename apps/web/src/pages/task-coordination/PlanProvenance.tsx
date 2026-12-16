@@ -127,11 +127,16 @@ export function PlanTicketClaim(
       className="flex flex-wrap items-center gap-2"
       data-ui-region="plan-ticket-claim"
     >
-      <span className="text-xs text-muted-foreground">
+      <span className="text-xs text-foreground/70">
         {t("tasks.coordination.origin.ticketClaim")}
       </span>
       {origin.url !== null && (
-        <InlineLink href={origin.url} {...IN_NEW_TAB}>
+        <InlineLink
+          href={origin.url}
+          {...IN_NEW_TAB}
+          rel="noopener noreferrer"
+          className="text-foreground"
+        >
           {t("tasks.coordination.origin.ticketLink")}
           <OpensInNewTab />
         </InlineLink>

@@ -20,7 +20,7 @@ export function MediaCutPlayer(
     <div className="flex flex-col gap-2" data-cut-failed="true">
       <div className="flex flex-wrap items-center gap-2">
         <MediaPoster />
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-foreground/70">
           {t("tasks.video.cutFailed")}
         </p>
       </div>
@@ -50,7 +50,7 @@ export function MediaCutPlayer(
       ? null
       : (
         <div className="flex flex-col" data-cut-decision={cut.decision}>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-foreground/70">
             {t(
               cut.decision === "approve"
                 ? "tasks.video.cutApproved"
@@ -72,7 +72,7 @@ export function MediaCutPlayer(
           {cut.decisionNote === null
             ? null
             : (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-foreground/70">
                 {t("tasks.video.cutNote", { note: cut.decisionNote })}
               </p>
             )}
@@ -94,7 +94,7 @@ export function MediaCutPlayer(
         : (
           <div className="flex flex-wrap items-center gap-2">
             <MediaPoster />
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-foreground/70">
               {t("tasks.video.loading")}
             </p>
           </div>
@@ -103,12 +103,12 @@ export function MediaCutPlayer(
       {earlier.length > 0
         ? (
           <div className="flex flex-col" data-earlier-cuts="true">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-foreground/70">
               {t("tasks.video.earlierCuts")}
             </p>
             {earlier.map((cut) => (
               <div key={cut.artifactVersionId} className="flex flex-col">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-foreground/70">
                   {t("tasks.video.earlierCut", {
                     number: cut.number,
                     facts: facts(cut),

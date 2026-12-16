@@ -19,7 +19,7 @@ export function VideoSpend(
   if (!spendLimited && !read.stoppedAtCap) {
     return (
       <div className="flex flex-col gap-2" data-video-spend="true">
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-foreground/70">
           {t("tasks.video.spentWithoutCap", { spent: money(read.spentUsd) })}
         </p>
       </div>
@@ -33,7 +33,7 @@ export function VideoSpend(
   });
   return (
     <div className="flex flex-col gap-2" data-video-spend="true">
-      <p className="text-xs text-muted-foreground">{spendText}</p>
+      <p className="text-xs text-foreground/70">{spendText}</p>
       <Progress
         aria-label={t("tasks.video.spendLabel")}
         aria-valuetext={spendText}

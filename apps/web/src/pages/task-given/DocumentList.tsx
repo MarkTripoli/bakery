@@ -39,7 +39,7 @@ function Note(
   },
 ) {
   return (
-    <p className="text-sm text-muted-foreground" data-testid={testId}>
+    <p className="text-sm text-foreground/70" data-testid={testId}>
       {children}
     </p>
   );
@@ -74,8 +74,7 @@ export function DocumentList(
           </InlineLink>
           {document.detail === undefined
             ? null
-            : <p className="text-xs text-muted-foreground">{document.detail}
-            </p>}
+            : <p className="text-xs text-foreground/70">{document.detail}</p>}
           {document.facts === undefined
             ? null
             : (
@@ -85,7 +84,7 @@ export function DocumentList(
                     className="flex flex-col gap-0.5 sm:flex-row sm:gap-2"
                     key={fact.key}
                   >
-                    <dt className="text-muted-foreground sm:w-32 sm:shrink-0">
+                    <dt className="text-foreground/70 sm:w-32 sm:shrink-0">
                       {fact.label}
                     </dt>
                     <dd className="min-w-0 wrap-break-word text-foreground">

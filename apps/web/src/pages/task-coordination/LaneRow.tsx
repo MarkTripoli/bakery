@@ -98,7 +98,7 @@ function Handoffs(
             role="listitem"
             data-handoff-state={state}
           >
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-foreground/70">
               {t("tasks.coordination.lane.handoff", {
                 lane: name(input.fromLane),
                 outputKey: input.outputKey,
@@ -107,7 +107,7 @@ function Handoffs(
             <span
               className={state === "committed"
                 ? "text-xs text-emerald-700 dark:text-emerald-400"
-                : "text-xs text-muted-foreground"}
+                : "text-xs text-foreground/70"}
             >
               {state === "committed"
                 ? t("tasks.coordination.lane.handoffCommitted")
@@ -141,12 +141,12 @@ export function useLaneColumns(
             {lane.repository ?? t("tasks.coordination.lane.repositoryUnknown")}
           </span>
           {lane.alias && (
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+            <span className="font-mono text-xs text-foreground/70 tabular-nums">
               {t("tasks.coordination.lane.alias", { alias: lane.alias })}
             </span>
           )}
           {lane.title !== lane.key && lane.title !== lane.alias && (
-            <span className="text-xs text-muted-foreground">{lane.title}</span>
+            <span className="text-xs text-foreground/70">{lane.title}</span>
           )}
         </div>
       ),
@@ -164,7 +164,7 @@ export function useLaneColumns(
         <div className="flex flex-col gap-1">
           <p
             className={lane.prerequisites.length === 0
-              ? "text-xs text-muted-foreground"
+              ? "text-xs text-foreground/70"
               : "text-xs text-foreground/70"}
           >
             {lane.prerequisites.length === 0
@@ -174,17 +174,17 @@ export function useLaneColumns(
               })}
           </p>
           {lane.status === "waiting" && (
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-foreground/70">
               {t("tasks.coordination.lane.waitingHint")}
             </span>
           )}
           {lane.status === "stopped" && (
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-foreground/70">
               {t("tasks.coordination.lane.stoppedHint")}
             </span>
           )}
           {lane.status === "stale" && (
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-foreground/70">
               {t("tasks.coordination.lane.staleHint")}
             </span>
           )}
@@ -214,7 +214,7 @@ export function useLaneColumns(
                 <span
                   className={done
                     ? "text-xs text-emerald-700 dark:text-emerald-400"
-                    : "text-xs text-muted-foreground"}
+                    : "text-xs text-foreground/70"}
                 >
                   {done
                     ? t("tasks.coordination.lane.committed")
@@ -240,7 +240,7 @@ export function useLaneColumns(
             />
           )
           : (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-foreground/70">
               {t("tasks.coordination.lane.noTask")}
             </p>
           ),
@@ -282,7 +282,7 @@ export function LaneCards(
                 <LaneStatusBadge status={lane.status} />
               </div>
               {done.length > 0 && (
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                <span className="font-mono text-xs text-foreground/70 tabular-nums">
                   {[
                     lane.alias
                       ? t("tasks.coordination.lane.alias", {
@@ -298,14 +298,14 @@ export function LaneCards(
                 </span>
               )}
               {lane.title !== lane.key && lane.title !== lane.alias && (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-foreground/70">
                   {lane.title}
                 </span>
               )}
               {(lane.prerequisites.length > 0 || done.length === 0) && (
                 <p
                   className={lane.prerequisites.length === 0
-                    ? "text-xs text-muted-foreground"
+                    ? "text-xs text-foreground/70"
                     : "text-xs text-foreground/70"}
                 >
                   {lane.prerequisites.length === 0
@@ -316,17 +316,17 @@ export function LaneCards(
                 </p>
               )}
               {lane.status === "waiting" && (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-foreground/70">
                   {t("tasks.coordination.lane.waitingHint")}
                 </span>
               )}
               {lane.status === "stopped" && (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-foreground/70">
                   {t("tasks.coordination.lane.stoppedHint")}
                 </span>
               )}
               {lane.status === "stale" && (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-foreground/70">
                   {t("tasks.coordination.lane.staleHint")}
                 </span>
               )}

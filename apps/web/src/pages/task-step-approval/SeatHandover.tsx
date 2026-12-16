@@ -128,7 +128,7 @@ export function SeatHandover(
           ? targetDeleted === undefined
             ? null
             : (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-foreground/70">
                 {t(
                   targetDeleted
                     ? "tasks.seatHandover.deleted"
@@ -264,7 +264,7 @@ export function SeatHandover(
           onChange={(event) => onSummary(event.currentTarget.value)}
         />
       </FormField>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-foreground/70">
         {t("tasks.seatHandover.endsRun")}
       </p>
     </div>

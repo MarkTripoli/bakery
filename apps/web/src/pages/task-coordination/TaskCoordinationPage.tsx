@@ -677,7 +677,7 @@ export function TaskCoordinationPage(
                       >
                         {t(`tasks.coordination.status.${plan.status}`)}
                       </StatusDot>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-foreground/70">
                         {t("tasks.coordination.progress", {
                           completed: String(counts.completed),
                           total: String(counts.total),
@@ -685,7 +685,7 @@ export function TaskCoordinationPage(
                       </span>
                     </div>
                     {spendLimited && plan.budgetLimitUsd !== null && (
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-foreground/70">
                         {t("tasks.coordination.budget", {
                           amount: Number.isFinite(Number(plan.budgetLimitUsd))
                             ? new Intl.NumberFormat(locale, {
@@ -707,7 +707,7 @@ export function TaskCoordinationPage(
                     >
                       {t(`tasks.coordination.status.${plan.status}`)}
                     </StatusDot>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-foreground/70">
                       {[
                         t("tasks.coordination.progress", {
                           completed: String(counts.completed),

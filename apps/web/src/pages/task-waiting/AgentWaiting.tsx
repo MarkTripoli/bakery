@@ -311,13 +311,13 @@ export function AgentWaiting(
                 </>
               )}
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-foreground/70">
             {t("tasks.agentWait.second", { agent })}
           </p>
           {isAdmin ? null : (
             <p
               data-testid="agent-wait-admin-only"
-              className="text-xs text-muted-foreground"
+              className="text-xs text-foreground/70"
             >
               {t("tasks.agentWait.adminOnly", { agent })}
             </p>

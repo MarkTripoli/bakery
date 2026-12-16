@@ -170,7 +170,7 @@ export function Chooser(
         <div className="relative">
           <SearchIcon
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-foreground/70"
           />
           <Input
             id={searchId}
@@ -179,7 +179,7 @@ export function Chooser(
             aria-describedby={searchMessage === null
               ? undefined
               : `${searchId}-message`}
-            className="pr-9 pl-8 pointer-coarse:h-11"
+            className="pr-9 pl-8 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
             disabled={working}
             onChange={(event) => {
               setSearch(event.currentTarget.value);
@@ -209,7 +209,7 @@ export function Chooser(
           aria-atomic="true"
           aria-live="polite"
           role="status"
-          className="text-xs text-muted-foreground empty:hidden"
+          className="text-xs text-foreground/70 empty:hidden"
         >
           {searchMessage}
         </p>
@@ -236,7 +236,7 @@ export function Chooser(
                 : <ProviderMark name={row.name} provider={row.key} />}
               <span className="flex min-w-0 flex-col">
                 <span className="text-sm text-foreground">{row.name}</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-foreground/70">
                   {t("tasks.waiting.chooser.providerCount", {
                     count: row.count,
                   })}
@@ -307,7 +307,7 @@ export function Chooser(
                 <span className="flex min-w-0 items-center gap-2">
                   <RadioGroupItem
                     id={`${group}-${row.routeId}`}
-                    className="pointer-coarse:size-5"
+                    className="size-4! min-h-0! min-w-0! border! border-input! bg-transparent! p-0! rounded-full! data-[state=checked]:border-primary! pointer-coarse:size-5!"
                     disabled={working || !choosable(row)}
                     onKeyDown={(event) => {
                       if (event.key !== "Enter") return;
@@ -350,9 +350,7 @@ export function Chooser(
                 <span
                   className={cn(
                     "text-sm",
-                    choosable(row)
-                      ? "text-foreground"
-                      : "text-muted-foreground",
+                    choosable(row) ? "text-foreground" : "text-foreground/70",
                   )}
                 >
                   {searching
@@ -476,7 +474,7 @@ export function Chooser(
             {notice}
           </Notice>
         )}
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs text-foreground/70">
         {costLine(t, picked, money)}
       </p>
       {problem === null

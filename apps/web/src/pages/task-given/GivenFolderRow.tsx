@@ -43,13 +43,13 @@ export function GivenFolderRow({ folder }: { readonly folder: GivenFolder }) {
       <CollapsibleTrigger className="flex w-full min-w-0 items-start gap-2 rounded-md px-3 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11">
         <ChevronRightIcon
           aria-hidden="true"
-          className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/folder:rotate-90"
+          className="mt-0.5 size-4 shrink-0 text-foreground/70 transition-transform group-data-[state=open]/folder:rotate-90"
         />
         <span className="flex min-w-0 flex-col">
           <span className="wrap-break-word text-sm font-medium text-foreground">
             {folder.path}
           </span>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-foreground/70">
             {t("tasks.run.given.folderFiles", {
               count: folder.files.length,
               when: formatDate(new Date(folder.pinnedAt), locale, {
@@ -72,7 +72,7 @@ export function GivenFolderRow({ folder }: { readonly folder: GivenFolder }) {
               {file.path}
               <OpensInNewTab />
             </InlineLink>
-            <p className="text-xs text-muted-foreground">{detail(file)}</p>
+            <p className="text-xs text-foreground/70">{detail(file)}</p>
           </div>
         ))}
         {folder.files.length > FOLDER_FILES_SHOWN && !all
