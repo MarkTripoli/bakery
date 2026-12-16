@@ -1,8 +1,21 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { NothingHereState } from "@/components/states";
+import {
+  Breadcrumbs,
+  PageHeader,
+  SettingsContent,
+  SettingsSection,
+} from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
@@ -33,14 +46,58 @@ import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 type Say = (key: string, arguments_?: MessageArguments) => string;
 
-/** The value that opens the free-text provider field. */
 const ANOTHER_PROVIDER = "__another__";
 
-/**
- * Adding a model to a machine (#70 slice 4): the coding agent that will use it, the model's own
- * details, and how it is paid, which is read from the agent's sign-in and cannot be edited here.
- * A model's details cannot be changed after it is added: that is said before the person saves.
- */
+function AgentOption(
+  { name, value, checked, disabled, onChange, title, description }: {
+    readonly name: string;
+    readonly value: string;
+    readonly checked: boolean;
+    readonly disabled: boolean;
+    readonly onChange: () => void;
+    readonly title: string;
+    readonly description?: string;
+  },
+) {
+  const id = useId();
+  return (
+    <label
+      className={cn(
+        "flex items-start gap-3 rounded-lg border border-border px-4 py-3",
+        checked && !disabled && "border-primary bg-primary/5",
+        disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer",
+      )}
+      data-slot="agent-option"
+      data-state={disabled ? "disabled" : checked ? "selected" : "default"}
+    >
+      <input
+        type="radio"
+        className="mt-0.5 size-4 accent-primary"
+        name={name}
+        value={value}
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        aria-labelledby={`${id}-title`}
+        aria-describedby={description ? `${id}-description` : undefined}
+      />
+      <span className="flex flex-col gap-0.5">
+        <span id={`${id}-title`} className="text-sm font-medium">{title}</span>
+        {description
+          ? (
+            <span
+              id={`${id}-description`}
+              className="text-xs text-muted-foreground"
+            >
+              {description}
+            </span>
+          )
+          : null}
+      </span>
+    </label>
+  );
+}
+
 export function MachineModelNewPage(
   { machineId }: { readonly machineId: string },
 ) {
@@ -86,7 +143,6 @@ export function MachineModelNewPage(
     new Set(),
     hasReportedInventory(worker.data),
   );
-  // The providers the person can pick: those this machine's sign-ins and the existing models already use.
   const providers = [
     ...new Set([
       ...(bindings.data?.items ?? []).map((binding) => binding.provider),
@@ -115,7 +171,6 @@ export function MachineModelNewPage(
     });
 
   const submit = async () => {
-    // "Another provider" sends the typed name; any other choice sends the one picked.
     const result = validateDraft(
       { ...draft, provider: other ? "" : draft.provider },
       rows,
@@ -159,9 +214,6 @@ export function MachineModelNewPage(
     }
   };
 
-  // Nothing is drawn from a guess: until the role, the machine and (for an administrator) its coding-agent
-  // sign-ins are read, the page says it is loading, and when one of them cannot be read it says so, instead
-  // of showing every agent as not signed in.
   const unreadable = access.isError || worker.isError ||
     (isAdmin && (bindings.isError || components.isError));
   const reading = access.isPending || worker.isPending ||
@@ -174,8 +226,8 @@ export function MachineModelNewPage(
         title={say("machines.models.new.loadFailed")}
         description=""
         action={
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
             onClick={() => {
               void access.refetch();
               void worker.refetch();
@@ -186,29 +238,26 @@ export function MachineModelNewPage(
             }}
           >
             {say("machines.models.retry")}
-          </UI.Button>
+          </Button>
         }
       />
     )
     : reading
     ? (
       <LoadingArea page>
-        <UI.AlertBanner aria-busy="true" tone="information">
-          {say("machines.loading")}
-        </UI.AlertBanner>
+        <div aria-busy="true">
+          <ArtifactNotice tone="information">
+            {say("machines.loading")}
+          </ArtifactNotice>
+        </div>
       </LoadingArea>
     )
     : !isAdmin
     ? (
-      <UI.EmptyState
-        span="column"
+      <NothingHereState
+        size="panel"
         title={say("machines.models.new.forbidden")}
-        description=""
-        action={
-          <UI.Button variant="secondary" onClick={back}>
-            {say("machines.models.new.back")}
-          </UI.Button>
-        }
+        action={{ label: say("machines.models.new.back"), onClick: back }}
       />
     )
     : (
@@ -220,27 +269,26 @@ export function MachineModelNewPage(
           void submit();
         }}
       >
-        <UI.Stack gap="spacious">
-          <UI.SettingsSection
+        <div className="flex flex-col gap-6">
+          <SettingsSection
             title={say("machines.models.new.agentSection")}
             variant="stack"
           >
-            <UI.Text variant="muted">
+            <p className="text-sm text-muted-foreground">
               {say("machines.models.new.agentHelp")}
-            </UI.Text>
-            <UI.Stack
-              gap="compact"
+            </p>
+            <div
+              className="flex flex-col gap-2"
               role="radiogroup"
               aria-label={say("machines.models.new.agentSection")}
             >
               {rows.map((row) => (
-                <UI.Stack key={row.agent} gap="compact">
-                  <UI.PresetOption
+                <div key={row.agent} className="flex flex-col gap-2">
+                  <AgentOption
                     name="machine-model-agent"
                     value={row.agent}
                     checked={draft.agent === row.agent}
                     disabled={!agentChoosable(row)}
-                    unavailable={!agentChoosable(row)}
                     onChange={() => set({ agent: row.agent })}
                     title={say(`machines.agent.${row.agent}`)}
                     description={agentChoosable(row)
@@ -249,9 +297,10 @@ export function MachineModelNewPage(
                   />
                   {!agentChoosable(row)
                     ? (
-                      <UI.Inline variant="flow">
-                        <UI.Button
-                          variant="secondary"
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
                           disabled={offline}
                           onClick={() =>
                             void navigate({
@@ -263,26 +312,30 @@ export function MachineModelNewPage(
                           {say("machines.models.new.signInAgent", {
                             agent: say(`machines.agent.${row.agent}`),
                           })}
-                        </UI.Button>
-                      </UI.Inline>
+                        </Button>
+                      </div>
                     )
                     : null}
-                </UI.Stack>
+                </div>
               ))}
-            </UI.Stack>
+            </div>
             {errors.agent
               ? (
-                <UI.Text variant="error" role="alert">
+                <p
+                  className="text-sm text-destructive"
+                  data-slot="field-error"
+                  role="alert"
+                >
                   {fieldError("agent")}
-                </UI.Text>
+                </p>
               )
               : null}
-          </UI.SettingsSection>
-          <UI.SettingsSection
+          </SettingsSection>
+          <SettingsSection
             title={say("machines.models.new.modelSection")}
             variant="stack"
           >
-            <UI.Combobox
+            <Combobox
               id="machine-model-provider"
               width="short"
               label={say("machines.models.new.provider")}
@@ -303,138 +356,172 @@ export function MachineModelNewPage(
             />
             {other
               ? (
-                <UI.Field
-                  width="short"
-                  label={say("machines.models.new.providerName")}
-                  htmlFor="machine-model-provider-name"
-                  error={fieldError("provider")}
-                  required
-                >
-                  <UI.TextInput
-                    id="machine-model-provider-name"
-                    name="providerName"
-                    type="text"
-                    autoComplete="off"
-                    invalid={errors.provider !== undefined}
-                    value={draft.otherProvider}
-                    onChange={(otherProvider) => set({ otherProvider })}
-                  />
-                </UI.Field>
+                <div className="sm:max-w-80">
+                  <FormField
+                    label={say("machines.models.new.providerName")}
+                    htmlFor="machine-model-provider-name"
+                    error={fieldError("provider")}
+                    required
+                  >
+                    <Input
+                      id="machine-model-provider-name"
+                      name="providerName"
+                      type="text"
+                      autoComplete="off"
+                      required
+                      aria-invalid={errors.provider !== undefined || undefined}
+                      aria-describedby={fieldDescription(
+                        "machine-model-provider-name",
+                        fieldError("provider"),
+                        undefined,
+                      )}
+                      value={draft.otherProvider}
+                      onChange={(event) =>
+                        set({ otherProvider: event.currentTarget.value })}
+                    />
+                  </FormField>
+                </div>
               )
               : null}
-            <UI.Field
-              width="short"
-              label={say("machines.models.new.model")}
-              hint={say("machines.models.new.modelHelp")}
-              htmlFor="machine-model-name"
-              error={fieldError("model")}
-              required
-            >
-              <UI.TextInput
-                id="machine-model-name"
-                name="model"
-                type="text"
-                autoComplete="off"
-                invalid={errors.model !== undefined}
-                value={draft.model}
-                onChange={(model) => set({ model })}
-              />
-            </UI.Field>
-            <UI.Field
-              label={say("machines.models.new.endpoint")}
-              htmlFor="machine-model-endpoint"
-              error={fieldError("endpoint")}
-              required
-            >
-              <UI.TextInput
-                id="machine-model-endpoint"
-                name="endpoint"
-                type="text"
-                autoComplete="off"
-                inputMode="url"
-                invalid={errors.endpoint !== undefined}
-                value={draft.endpoint}
-                onChange={(endpoint) => set({ endpoint })}
-              />
-            </UI.Field>
-            <UI.Field
-              width="short"
-              label={say("machines.models.new.region")}
-              hint={say("machines.models.new.regionHelp")}
-              htmlFor="machine-model-region"
-              error={fieldError("region")}
-            >
-              <UI.TextInput
-                id="machine-model-region"
-                name="region"
-                type="text"
-                autoComplete="off"
-                invalid={errors.region !== undefined}
-                value={draft.region}
-                onChange={(region) => set({ region })}
-              />
-            </UI.Field>
-          </UI.SettingsSection>
-          <UI.SettingsSection
+            <div className="sm:max-w-80">
+              <FormField
+                label={say("machines.models.new.model")}
+                hint={say("machines.models.new.modelHelp")}
+                htmlFor="machine-model-name"
+                error={fieldError("model")}
+                required
+              >
+                <Input
+                  id="machine-model-name"
+                  name="model"
+                  type="text"
+                  autoComplete="off"
+                  required
+                  aria-invalid={errors.model !== undefined || undefined}
+                  aria-describedby={fieldDescription(
+                    "machine-model-name",
+                    fieldError("model"),
+                    say("machines.models.new.modelHelp"),
+                  )}
+                  value={draft.model}
+                  onChange={(event) =>
+                    set({ model: event.currentTarget.value })}
+                />
+              </FormField>
+            </div>
+            <div>
+              <FormField
+                label={say("machines.models.new.endpoint")}
+                htmlFor="machine-model-endpoint"
+                error={fieldError("endpoint")}
+                required
+              >
+                <Input
+                  id="machine-model-endpoint"
+                  name="endpoint"
+                  type="text"
+                  autoComplete="off"
+                  inputMode="url"
+                  required
+                  aria-invalid={errors.endpoint !== undefined || undefined}
+                  aria-describedby={fieldDescription(
+                    "machine-model-endpoint",
+                    fieldError("endpoint"),
+                    undefined,
+                  )}
+                  value={draft.endpoint}
+                  onChange={(event) =>
+                    set({ endpoint: event.currentTarget.value })}
+                />
+              </FormField>
+            </div>
+            <div className="sm:max-w-80">
+              <FormField
+                label={say("machines.models.new.region")}
+                hint={say("machines.models.new.regionHelp")}
+                htmlFor="machine-model-region"
+                error={fieldError("region")}
+              >
+                <Input
+                  id="machine-model-region"
+                  name="region"
+                  type="text"
+                  autoComplete="off"
+                  aria-invalid={errors.region !== undefined || undefined}
+                  aria-describedby={fieldDescription(
+                    "machine-model-region",
+                    fieldError("region"),
+                    say("machines.models.new.regionHelp"),
+                  )}
+                  value={draft.region}
+                  onChange={(event) =>
+                    set({ region: event.currentTarget.value })}
+                />
+              </FormField>
+            </div>
+          </SettingsSection>
+          <SettingsSection
             title={say("machines.models.new.paidSection")}
             variant="stack"
           >
             {chosen === null ? null : (
-              <UI.Text>
+              <p className="text-sm">
                 {say(
                   paidPerUse(chosen)
                     ? "machines.agents.paidPerUse"
                     : "machines.models.new.paidBySubscription",
                   { agent: say(`machines.agent.${chosen.agent}`) },
                 )}
-              </UI.Text>
+              </p>
             )}
             {chosen === null && rows.some(paidPerUse)
               ? (
-                <UI.Text variant="muted">
+                <p className="text-sm text-muted-foreground">
                   {say("machines.models.new.paidChooseAgent")}
-                </UI.Text>
+                </p>
               )
               : chosen !== null && paidPerUse(chosen)
               ? null
               : (
-                <UI.Text variant="muted">
+                <p className="text-sm text-muted-foreground">
                   {say("machines.agents.apiKeyLater")}
-                </UI.Text>
+                </p>
               )}
-          </UI.SettingsSection>
-          <UI.InlineNotice tone="information">
+          </SettingsSection>
+          <ArtifactNotice tone="information">
             {say("machines.models.new.fixedNotice")}
-          </UI.InlineNotice>
+          </ArtifactNotice>
           {failed === "failed"
             ? (
-              <UI.InlineNotice tone="error" role="alert">
+              <ArtifactNotice tone="error">
                 {say("machines.models.new.failed")}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : failed === "changed"
             ? (
-              <UI.InlineNotice tone="warning" role="status">
+              <ArtifactNotice tone="warning">
                 {say("machines.models.new.changed")}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : null}
-          <UI.Inline variant="end">
-            <UI.Button variant="secondary" onClick={back}>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button type="button" variant="outline" onClick={back}>
               {say("machines.models.new.cancel")}
-            </UI.Button>
-            <UI.Button
-              variant="primary"
+            </Button>
+            <Button
               type="submit"
-              disabled={offline}
-              loading={saving}
+              disabled={offline || saving}
+              aria-busy={saving || undefined}
             >
+              {saving
+                ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                : null}
               {saving
                 ? say("machines.models.new.submitting")
                 : say("machines.models.new.submit")}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
+            </Button>
+          </div>
+        </div>
       </form>
     );
 
@@ -442,7 +529,7 @@ export function MachineModelNewPage(
     <>
       <ShellActiveNavigation id="machines" />
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
+        <Breadcrumbs
           aria-label={say("shell.navigation.breadcrumb")}
           items={[
             { href: MACHINES_HOME, label: say("shell.navigation.machines") },
@@ -451,15 +538,15 @@ export function MachineModelNewPage(
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="machine-model-new-page" variant="form">
-        <UI.PageHeader
+      <SettingsContent data-testid="machine-model-new-page" variant="form">
+        <PageHeader
           flush
           variant="list"
           title={say("machines.models.new.title")}
         />
         {offline && worker.data && !reading
           ? (
-            <UI.AlertBanner tone="warning">
+            <ArtifactNotice tone="warning">
               {say("machines.offline.lastUpdated", {
                 time: formatMachineDate(
                   new Date(worker.dataUpdatedAt).toISOString(),
@@ -468,18 +555,18 @@ export function MachineModelNewPage(
                   say("machines.never"),
                 ),
               })}
-            </UI.AlertBanner>
+            </ArtifactNotice>
           )
           : null}
         {isAdmin
           ? (
-            <UI.Text variant="muted">
+            <p className="text-sm text-muted-foreground">
               {say("machines.models.new.intro")}
-            </UI.Text>
+            </p>
           )
           : null}
         {content}
-      </UI.SettingsContent>
+      </SettingsContent>
     </>
   );
 }

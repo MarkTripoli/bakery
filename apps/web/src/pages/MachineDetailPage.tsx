@@ -14,14 +14,15 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import {
   Breadcrumbs,
+  PageHeader,
+  SettingsContent,
+} from "@/components/page-header";
+import {
   DescriptionItem,
   DescriptionList,
-  ErrorState,
-  PageHeader,
-  SegmentedControl,
-  SettingsContent,
-  StatTile,
-} from "@bakery/ui";
+} from "@/components/ui/description-list";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { LoadFailedState } from "@/components/load-failed";
 import { LoaderCircleIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -135,6 +136,19 @@ const TONE_CLASS = {
   warning: "bg-amber-500/10 text-amber-900 dark:text-amber-200",
   danger: "",
 } as const;
+
+function StatTile(
+  { label, value }: { readonly label: string; readonly value: ReactNode },
+) {
+  return (
+    <section className="flex flex-col gap-0.5" data-slot="stat-tile">
+      <div className="text-xs text-muted-foreground">
+        <span>{label}</span>
+      </div>
+      <div className="text-sm font-medium tabular-nums">{value}</div>
+    </section>
+  );
+}
 
 function ToneBadge(
   { tone, children }: Readonly<{
@@ -613,19 +627,30 @@ export function MachineDetailPage(
             {message(translate, "machines.mode.help")}
           </HelpTip>
         </div>
-        <SegmentedControl
+        <ToggleGroup
           aria-label={message(translate, "machines.mode.label")}
-          name="machine-mode"
-          variant="inline"
-          state={modeBusy ? "disabled" : undefined}
+          data-name="machine-mode"
+          type="single"
+          variant="outline"
+          disabled={modeBusy}
           value={currentMode}
-          onChange={(value) => void changeMode(value as MachineMode)}
-          options={MACHINE_MODES.map((mode) => ({
-            value: mode,
-            label: message(translate, `machines.mode.${mode}`),
-            disabled: offline,
-          }))}
-        />
+          onValueChange={(value) => {
+            if (value === "") return;
+            void changeMode(value as MachineMode);
+          }}
+          className="flex-wrap self-start"
+        >
+          {MACHINE_MODES.map((mode) => (
+            <ToggleGroupItem
+              key={mode}
+              value={mode}
+              disabled={offline}
+              className="pointer-coarse:h-11"
+            >
+              {message(translate, `machines.mode.${mode}`)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
     )
     : null;
@@ -817,8 +842,9 @@ export function MachineDetailPage(
           ? <NoAccess page={message(translate, "machines.title")} />
           : missing
           ? (
-            <ErrorState
+            <LoadFailedState
               headingLevel={1}
+              variant="page"
               title={message(translate, "machines.missing.title")}
               description={message(translate, "machines.missing.description")}
               action={

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Translator } from "@bakery/i18n";
-import { SettingsSection } from "@bakery/ui";
+import { SettingsSection } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { STILL_WAITING_AFTER_MS } from "./machine-add.ts";
 import { MachineStatusLine } from "./machine-arrival.tsx";

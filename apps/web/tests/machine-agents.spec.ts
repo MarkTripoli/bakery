@@ -478,7 +478,7 @@ const startSignIn = async (page: Page, agent = "claude") => {
   }
   await line.getByRole("button", { name: /^Sign in/ }).click();
 };
-const header = (page: Page) => page.locator(".bakery-page-header");
+const header = (page: Page) => page.locator('[data-slot="page-header"]');
 
 /** One agent in each badge state: Claude Code ready, Codex signed out, Pi not checked. */
 const threeStates = () =>

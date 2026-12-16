@@ -690,7 +690,7 @@ test.describe("machine page: Models tab", () => {
         name: "Search by model",
       }).boundingBox())!.width;
       // The visible control is the filter's own box, not the select inside it.
-      const filter = (await models(page).locator(".ui-combobox--filter")
+      const filter = (await models(page).locator("[data-slot=combobox]")
         .boundingBox())!.width;
       expect(search).toBeGreaterThanOrEqual(column - 2);
       expect(filter).toBeGreaterThanOrEqual(column - 2);
@@ -829,14 +829,14 @@ test.describe("machine page: Add a model", () => {
     );
     expect(w.creates).toHaveLength(0);
     // Every error wears the error style, and Provider is marked required.
-    await expect(page.locator(".ui-text--error", {
+    await expect(page.locator('[data-slot="field-error"].text-destructive', {
       hasText: "Choose a coding agent that is signed in.",
     })).toBeVisible();
     await expect(page.locator("#machine-model-provider")).toHaveAttribute(
       "aria-invalid",
       "true",
     );
-    await expect(page.locator(".ui-field__error").first()).toBeVisible();
+    await expect(page.locator('[data-slot="form-field"] [role="alert"].text-destructive').first()).toBeVisible();
     await expect(page.locator("label", { hasText: /^Provider\*/ }))
       .toBeVisible();
     await still(page, "add-model-empty-form-errors");

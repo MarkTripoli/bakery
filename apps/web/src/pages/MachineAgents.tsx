@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { HelpTip } from "@/components/help-tip";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CellStack, DataTable, StackedRow } from "@/components/ui/data-table";
+import { NothingHereState } from "@/components/states";
+import { cn } from "@/lib/utils";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import type { AgentSignIn } from "./CodingAgents.tsx";
 import {
@@ -21,12 +28,15 @@ import {
 } from "./machine-agent-update.ts";
 import type { SoftwareChange } from "./machine-software-change.ts";
 
-const BADGE_TONE: Readonly<
-  Record<
-    AgentStatus,
-    "success" | "warning" | "information" | "danger" | "neutral"
-  >
-> = {
+const TONE_CLASS = {
+  success: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200",
+  warning: "bg-amber-500/10 text-amber-900 dark:text-amber-200",
+  information: "bg-sky-500/10 text-sky-900 dark:text-sky-200",
+  danger: "bg-destructive/10 text-destructive",
+  neutral: "",
+} as const;
+
+const BADGE_TONE: Readonly<Record<AgentStatus, keyof typeof TONE_CLASS>> = {
   ready: "success",
   signIn: "warning",
   updateAvailable: "information",
@@ -92,25 +102,33 @@ export function MachineAgents(
   const checked = lastDetectedAt(rows);
 
   const checkButton = (
-    <UI.Button
-      variant="quiet"
+    <Button
+      variant="ghost"
       data-agents-check
-      loading={checkNow.running}
+      disabled={checkNow.running}
+      aria-busy={checkNow.running || undefined}
       onClick={checkNow.run}
     >
+      {checkNow.running
+        ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+        : null}
       {say(
         checkNow.running
           ? "machines.agents.checking"
           : "machines.agents.checkNow",
       )}
-    </UI.Button>
+    </Button>
   );
   const badge = (row: AgentRow) => {
     const status = statusOf(row);
     return (
-      <UI.Badge tone={BADGE_TONE[status]}>
+      <Badge
+        variant="secondary"
+        className={cn(TONE_CLASS[BADGE_TONE[status]])}
+        data-tone={BADGE_TONE[status]}
+      >
         {say(`machines.agents.status.${status}`)}
-      </UI.Badge>
+      </Badge>
     );
   };
   const version = (row: AgentRow) =>
@@ -175,7 +193,7 @@ export function MachineAgents(
   };
   const detail = (row: AgentRow) =>
     lines(row).map((line) => (
-      <UI.Text key={line} variant="caption">{line}</UI.Text>
+      <span key={line} className="text-xs text-muted-foreground">{line}</span>
     ));
   const action = (row: AgentRow): ReactNode => {
     const status = statusOf(row);
@@ -186,13 +204,12 @@ export function MachineAgents(
       (row.binding !== null || row.componentKey !== null)
     ) {
       return (
-        <UI.Button
-          variant="primary"
+        <Button
           data-agent-signin={row.agent}
           onClick={() => signIn.signIn(row)}
         >
           {say("machines.agents.signIn")}
-        </UI.Button>
+        </Button>
       );
     }
     const failure = updateOf(row);
@@ -204,8 +221,8 @@ export function MachineAgents(
       return null;
     }
     return (
-      <UI.Button
-        variant={status === "updateAvailable" ? "primary" : "secondary"}
+      <Button
+        variant={status === "updateAvailable" ? "default" : "outline"}
         data-agent-update={row.agent}
         onClick={() =>
           change.ask({
@@ -223,7 +240,7 @@ export function MachineAgents(
             ? "machines.agents.tryAgain"
             : "machines.agents.update",
         )}
-      </UI.Button>
+      </Button>
     );
   };
   const menu = (row: AgentRow): ReactNode =>
@@ -233,8 +250,8 @@ export function MachineAgents(
 
   const list = phone
     ? (
-      <UI.Stack
-        gap="none"
+      <div
+        className="flex flex-col"
         role="list"
         aria-label={say("machines.detail.providers")}
       >
@@ -244,30 +261,30 @@ export function MachineAgents(
             role="listitem"
             data-testid={`coding-agent-${row.agent}`}
           >
-            <UI.StackedRow
+            <StackedRow
               flush
               title={nameOf(row)}
               status={
-                <UI.Inline gap="compact">
+                <div className="flex flex-wrap items-center gap-2">
                   {badge(row)}
                   {menu(row)}
-                </UI.Inline>
+                </div>
               }
             >
-              <UI.Text variant="caption">
+              <span className="text-xs text-muted-foreground">
                 {[version(row), latest(row)].filter(Boolean).join(" · ")}
-              </UI.Text>
-              <UI.Stack gap="standard">
-                <UI.Stack gap="none">{detail(row)}</UI.Stack>
+              </span>
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col">{detail(row)}</div>
                 {action(row)}
-              </UI.Stack>
-            </UI.StackedRow>
+              </div>
+            </StackedRow>
           </div>
         ))}
-      </UI.Stack>
+      </div>
     )
     : (
-      <UI.DataTable<AgentRow>
+      <DataTable<AgentRow>
         caption={say("machines.detail.providers")}
         captionHidden
         variant="ruled"
@@ -284,10 +301,10 @@ export function MachineAgents(
             id: "agent",
             header: say("machines.agents.col.agent"),
             cell: (row) => (
-              <UI.Stack gap="none">
-                <UI.Text variant="strong">{nameOf(row)}</UI.Text>
+              <div className="flex flex-col">
+                <span className="text-sm font-medium">{nameOf(row)}</span>
                 {detail(row)}
-              </UI.Stack>
+              </div>
             ),
           },
           {
@@ -295,7 +312,7 @@ export function MachineAgents(
             width: "18%",
             header: say("machines.agents.col.version"),
             cell: (row) => (
-              <UI.CellStack title={version(row)} detail={latest(row)} />
+              <CellStack title={version(row)} detail={latest(row)} />
             ),
           },
           {
@@ -308,9 +325,9 @@ export function MachineAgents(
             id: "action",
             width: "14%",
             header: (
-              <UI.VisuallyHidden>
+              <span className="sr-only">
                 {say("machines.agents.col.action")}
-              </UI.VisuallyHidden>
+              </span>
             ),
             cell: action,
           },
@@ -319,9 +336,9 @@ export function MachineAgents(
               id: "menu",
               width: "10%",
               header: (
-                <UI.VisuallyHidden>
+                <span className="sr-only">
                   {say("machines.agents.col.menu")}
-                </UI.VisuallyHidden>
+                </span>
               ),
               cell: menu,
             }]
@@ -340,34 +357,37 @@ export function MachineAgents(
     ? <MachineLoading label={say("machines.loading")} />
     : read === "forbidden"
     ? (
-      <UI.EmptyState
+      <NothingHereState
+        size="panel"
         title={say("machines.forbidden.title")}
         description={say("machines.agents.adminOnly")}
       />
     )
     : read === "failed"
     ? (
-      <UI.InlineNotice
+      <ArtifactNotice
         tone="error"
         action={
-          <UI.Button variant="secondary" onClick={onRetry}>
+          <Button variant="outline" onClick={onRetry}>
             {say("core.pagination.retry")}
-          </UI.Button>
+          </Button>
         }
       >
         {say("machines.agents.loadFailed")}
-      </UI.InlineNotice>
+      </ArtifactNotice>
     )
     : rows.length === 0
     ? (
-      <UI.EmptyState
-        span="column"
-        title={say("machines.agents.empty.title")}
-        description={say("machines.agents.empty.body", {
-          machine: machineName,
-        })}
-        action={canCheck ? checkButton : undefined}
-      />
+      <div className="flex flex-col items-center gap-3">
+        <NothingHereState
+          size="panel"
+          title={say("machines.agents.empty.title")}
+          description={say("machines.agents.empty.body", {
+            machine: machineName,
+          })}
+        />
+        {canCheck ? checkButton : null}
+      </div>
     )
     : list;
 
@@ -377,35 +397,37 @@ export function MachineAgents(
       title={
         <>
           {say("machines.detail.providers")}{" "}
-          <UI.HelpTip label={say("machines.agents.help.label")}>
+          <HelpTip label={say("machines.agents.help.label")}>
             {say("machines.agents.help.text")}
-          </UI.HelpTip>
+          </HelpTip>
         </>
       }
       action={phone ? headerCheck : (
-        <UI.Inline gap="compact">
-          {checkedAt ? <UI.Text variant="muted">{checkedAt}</UI.Text> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {checkedAt
+            ? <span className="text-sm text-muted-foreground">{checkedAt}</span>
+            : null}
           {headerCheck}
-        </UI.Inline>
+        </div>
       )}
     >
-      <UI.Stack gap="compact">
+      <div className="flex flex-col gap-2">
         {phone && checkedAt
-          ? <UI.Text variant="muted">{checkedAt}</UI.Text>
+          ? <p className="text-sm text-muted-foreground">{checkedAt}</p>
           : null}
         {offline && lastReportedAt
           ? (
-            <UI.Text variant="muted">
+            <p className="text-sm text-muted-foreground">
               {say("machines.agents.asOf", {
                 time: formatTime(lastReportedAt),
                 machine: machineName,
               })}
-            </UI.Text>
+            </p>
           )
           : null}
         {body}
         {settings.notice === null ? null : (
-          <UI.InlineNotice
+          <ArtifactNotice
             tone={settings.notice.kind === "off" ? "information" : "warning"}
             onDismiss={settings.dismissNotice}
           >
@@ -419,10 +441,10 @@ export function MachineAgents(
                 agent: say(`machines.agent.${settings.notice.agent}`),
               },
             )}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )}
         {change.notice === null ? null : (
-          <UI.InlineNotice tone="error">
+          <ArtifactNotice tone="error">
             {say(
               change.notice === "inProgress"
                 ? "machines.software.notice.inProgress"
@@ -430,23 +452,23 @@ export function MachineAgents(
                 ? "machines.software.notice.readFailed"
                 : "machines.software.notice.failed",
             )}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )}
         {checkNow.failed && canCheck
           ? (
-            <UI.InlineNotice tone="error">
+            <ArtifactNotice tone="error">
               {say("machines.agents.checkFailed")}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )
           : null}
         {!isAdmin && rows.length > 0
           ? (
-            <UI.Text variant="muted">
+            <p className="text-sm text-muted-foreground">
               {say("machines.agents.adminOnly")}
-            </UI.Text>
+            </p>
           )
           : null}
-      </UI.Stack>
+      </div>
     </MachinePanel>
   );
 }

@@ -146,7 +146,7 @@ test.describe("real API machines authenticated projections", () => {
     await page.getByRole("button", { name: "Show the steps" }).click();
     const request = await requestPromise;
     expect(request.headers()["idempotency-key"]).toBeTruthy();
-    await expect(page.locator('[data-ui-component="setupKey"]')).toBeVisible();
+    await expect(page.locator('[data-slot="setup-key"]')).toBeVisible();
     // Leaving the page loses the code; the setup waits in "Finishing setup".
     await page.goto("/machines");
     const row = page.locator("[data-enrollment-id]").filter({ hasText: name });

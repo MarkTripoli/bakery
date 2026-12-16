@@ -1,5 +1,4 @@
 import type { Translator } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
 import { machineLine } from "./MachineList.tsx";
 import type { MachineReason } from "./machine-state.ts";
 
@@ -39,17 +38,17 @@ export function RetireWarning(
   if (unfinished === 0) return null;
   return (
     <>
-      <UI.Text>
+      <p className="text-sm">
         {unfinished === undefined
           ? translate("machines.retire.ifRunning" as never)
           : translate("machines.retire.running" as never, {
             count: unfinished,
           })}
-      </UI.Text>
+      </p>
       {finishing ? null : (
-        <UI.Text>
+        <p className="text-sm">
           {translate("machines.retire.finishFirst" as never)}
-        </UI.Text>
+        </p>
       )}
     </>
   );

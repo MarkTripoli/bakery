@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import type { Translator } from "@bakery/i18n";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { SearchIcon, XIcon } from "lucide-react";
+import { Breadcrumbs, PageHeader, SettingsContent } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { NothingHereState } from "@/components/states";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type { WorkerResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -33,7 +39,6 @@ import {
 } from "./machine-state.ts";
 import { useOffline } from "../shell/offline-read.tsx";
 
-// Above this many machines the list offers a filter; below it, it is just a list.
 const FILTER_MIN_MACHINES = 10;
 
 type MachineRow = WorkerResponse;
@@ -46,7 +51,6 @@ function StateError({
   onRetry,
   translate,
 }: {
-  /** A retry is in flight: the button stays where it is, busy, so focus never leaves it. */
   readonly busy?: boolean;
   readonly kind: "offline" | "error";
   readonly onRetry: () => void;
@@ -113,7 +117,6 @@ export function MachinesPage() {
     machineMatchesFilter(row, filter) &&
     (needle === "" || row.name.toLowerCase().includes(needle))
   );
-  // As above: the continuation's null cursor ends the list.
   const nextWorkerCursor = workerContinuation.data
     ? workerContinuation.data.nextCursor
     : workers.data?.nextCursor;
@@ -123,15 +126,11 @@ export function MachinesPage() {
     rowCount: rows.length,
     hasMore: Boolean(nextWorkerCursor),
   });
-  // A retried first read: the failure stays on screen, with its Retry button
-  // busy, until the answer arrives. Without it the button would be replaced by
-  // the loading state and focus would fall to the page body for the wait.
   const [retryingFirst, setRetryingFirst] = useState<
     "offline" | "error" | null
   >(null);
   const refuses = useAccessRefusal();
   const forbidden = workers.isError && refuses(workers.error);
-  // The add action is for an administrator who can read the list at all.
   const canAdd = isAdmin && !forbidden;
   const emptyCardShown = !forbidden && !workers.isError &&
     retryingFirst === null && rows.length === 0 && !workers.isPending;
@@ -164,28 +163,26 @@ export function MachinesPage() {
         : { to: "/machines/$machineId", params: { machineId: row.id } },
     );
   const addMachine = (
-    <UI.Button
-      variant="primary"
+    <Button
       disabled={connectivity === "offline"}
       onClick={() =>
         void navigate({ to: "/machines/new", search: { finish: undefined } })}
     >
       {translate("machines.add" as never)}
-    </UI.Button>
+    </Button>
   );
   return (
     <>
       <ShellActiveNavigation id="machines" />
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
+        <Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
           items={[{ label: translate("shell.navigation.machines") }]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="machines-page" variant="wide">
-        {/* The wrapper is what the first-read retry looks for; the focus goes to its heading. */}
+      <SettingsContent data-testid="machines-page" variant="wide">
         <div data-paged-heading="machines">
-          <UI.PageHeader
+          <PageHeader
             flush
             heroActions
             variant="list"
@@ -196,7 +193,7 @@ export function MachinesPage() {
         </div>
         {connectivityKind && !(browserOffline && workers.isPending)
           ? (
-            <UI.AlertBanner
+            <ArtifactNotice
               tone={connectivityKind === "offline" ? "warning" : "information"}
             >
               {connectivityKind === "offline" && workers.data
@@ -211,7 +208,7 @@ export function MachinesPage() {
                 : translate(
                   `machines.${connectivityKind}.description` as never,
                 )}
-            </UI.AlertBanner>
+            </ArtifactNotice>
           )
           : null}
         {organizationId && canAdd
@@ -235,8 +232,6 @@ export function MachinesPage() {
                 ? "offline"
                 : "error")}
               onRetry={() => {
-                // A failed first read, retried: focus lands on the page heading
-                // when it works, back on Retry when it fails again.
                 workerPaging.ask("first");
                 setRetryingFirst(
                   asyncKindForError(workers.error) === "offline"
@@ -250,85 +245,116 @@ export function MachinesPage() {
           )
           : rows.length === 0 && !workers.isPending
           ? (
-            <UI.EmptyState
+            <NothingHereState
               scene="empty-workers"
               title={translate("machines.empty.title")}
-              description={translate(
-                (isAdmin
-                  ? "machines.empty.description"
-                  : "machines.empty.adminOnly") as never,
-              )}
-              action={isAdmin ? addMachine : undefined}
-              variant="firstUse"
+              description={
+                <>
+                  {translate(
+                    (isAdmin
+                      ? "machines.empty.description"
+                      : "machines.empty.adminOnly") as never,
+                  )}
+                  {isAdmin ? <span className="mt-4 flex justify-center">{addMachine}</span> : null}
+                </>
+              }
             />
           )
           : (
-            <UI.Stack gap="standard">
+            <div className="flex flex-col gap-4">
               {nextWorkerCursor
                 ? (
-                  <UI.AlertBanner tone="information">
+                  <ArtifactNotice tone="information">
                     {translate(
                       "machines.pagination.truncated.machines" as never,
                       {
                         count: rows.length,
                       },
                     )}
-                  </UI.AlertBanner>
+                  </ArtifactNotice>
                 )
                 : null}
               {rows.length > FILTER_MIN_MACHINES
                 ? (
-                  <UI.SearchField
-                    aria-label={translate("machines.search" as never)}
-                    placeholder={translate("machines.search" as never)}
-                    clearLabel={translate("core.actions.clearSearch" as never)}
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
+                  <div
+                    className="relative flex min-w-0 items-center"
+                    data-slot="search-field"
+                  >
+                    <SearchIcon
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
+                    />
+                    <Input
+                      className="pr-9 pl-8"
+                      aria-label={translate("machines.search" as never)}
+                      placeholder={translate("machines.search" as never)}
+                      type="search"
+                      value={query}
+                      onChange={(event) => setQuery(event.currentTarget.value)}
+                    />
+                    {query.length > 0
+                      ? (
+                        <Button
+                          aria-label={translate("core.actions.clearSearch" as never)}
+                          className="absolute right-0.5"
+                          onClick={() => setQuery("")}
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <XIcon aria-hidden="true" />
+                        </Button>
+                      )
+                      : null}
+                  </div>
                 )
                 : null}
               {rows.length > FILTER_MIN_MACHINES
                 ? (
-                  <UI.Inline gap="compact">
-                    <UI.SegmentedControl
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ToggleGroup
                       aria-label={translate("machines.filter.label" as never)}
-                      name="machine-filter"
-                      variant="inline"
+                      data-name="machine-filter"
+                      type="single"
+                      variant="outline"
                       value={filter}
-                      onChange={(value) => setFilter(value as MachineFilter)}
-                      options={([
+                      onValueChange={(value) => {
+                        if (value === "") return;
+                        setFilter(value as MachineFilter);
+                      }}
+                      className="flex-wrap"
+                    >
+                      {([
                         "all",
                         "needsAttention",
                         "offline",
                         "paused",
                         "retired",
-                      ] as const)
-                        .map((value) => ({
-                          value,
-                          label: translate(
-                            `machines.filter.${value}` as never,
-                          ),
-                        }))}
-                    />
-                  </UI.Inline>
+                      ] as const).map((value) => (
+                        <ToggleGroupItem
+                          key={value}
+                          value={value}
+                          className="pointer-coarse:h-11"
+                        >
+                          {translate(`machines.filter.${value}` as never)}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </div>
                 )
                 : null}
               {rows.length > 0 && visible.length === 0
                 ? (
-                  <UI.EmptyState
+                  <NothingHereState
+                    size="panel"
                     title={translate("machines.filter.empty" as never)}
-                    action={
-                      <UI.Button
-                        variant="secondary"
-                        onClick={() => {
-                          setFilter("all");
-                          setQuery("");
-                        }}
-                      >
-                        {translate("machines.filter.clear" as never)}
-                      </UI.Button>
-                    }
-                    variant="filtered"
+                    action={{
+                      label: translate("machines.filter.clear" as never),
+                      onClick: () => {
+                        setFilter("all");
+                        setQuery("");
+                      },
+                    }}
                   />
                 )
                 : null}
@@ -347,15 +373,16 @@ export function MachinesPage() {
               </div>
               {workerContinuation.isError
                 ? (
-                  <UI.AlertBanner tone="error">
+                  <ArtifactNotice tone="error">
                     {translate("machines.pagination.error.machines" as never)}
-                  </UI.AlertBanner>
+                  </ArtifactNotice>
                 )
                 : null}
               {nextWorkerCursor
                 ? (
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    variant="outline"
+                    className="self-start"
                     data-paged-more="machines"
                     data-paged-retry={workerContinuation.isError
                       ? "machines"
@@ -373,12 +400,12 @@ export function MachinesPage() {
                       : workerContinuation.isError
                       ? translate("machines.retry" as never)
                       : translate("machines.pagination.loadMore" as never)}
-                  </UI.Button>
+                  </Button>
                 )
                 : null}
-            </UI.Stack>
+            </div>
           )}
-      </UI.SettingsContent>
+      </SettingsContent>
     </>
   );
 }

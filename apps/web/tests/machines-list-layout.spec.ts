@@ -152,7 +152,7 @@ test.describe("machines list layout", () => {
         await expect(row.getByRole("button")).toHaveCount(0);
         const box = await row.boundingBox();
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-        const name = await row.locator(".ui-settings-index-row__title")
+        const name = await row.locator("[data-slot=machine-row-title]")
           .boundingBox();
         expect(name?.width ?? 0).toBeGreaterThan(80);
       }
@@ -161,11 +161,11 @@ test.describe("machines list layout", () => {
         "macOS · Claude Code, Codex · Free",
       );
       await expect(first).toContainText("Ready");
-      await expect(first.locator(".ui-settings-index-row__action"))
+      await expect(first.locator("[data-slot=machine-row-action]"))
         .toHaveCount(0);
       const second = rows.nth(1);
       await expect(second).toContainText("Needs attention");
-      await expect(second.locator(".ui-settings-index-row__action"))
+      await expect(second.locator("[data-slot=machine-row-action]"))
         .toHaveText("Fix");
       for (const word of ["Connectivity", "Last heartbeat", "Readiness"]) {
         await expect(machines).not.toContainText(word);
@@ -197,9 +197,9 @@ test.describe("machines list layout", () => {
       );
       await expect(rows.first()).toBeVisible();
       await expect(rows.first()).toContainText(LONG_NAME);
-      await expect(rows.first().locator(".ui-settings-index-row__summary"))
+      await expect(rows.first().locator("[data-slot=machine-row-summary]"))
         .toHaveText("Ready");
-      await expect(rows.nth(1).locator(".ui-settings-index-row__action"))
+      await expect(rows.nth(1).locator("[data-slot=machine-row-action]"))
         .toHaveText("Fix");
       await expect(page.getByRole("columnheader")).toHaveCount(0);
       await rows.first().click();
