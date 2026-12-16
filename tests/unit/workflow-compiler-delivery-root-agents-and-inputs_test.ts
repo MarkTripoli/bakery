@@ -415,7 +415,7 @@ test("an agent version must be a uuid, and a container cannot take one", async (
   );
 });
 
-test("an agent version is a uuid of version 1 to 8: version 9 and the nil uuid are refused", async () => {
+test("an agent version is a uuid of version 1 to 8: versions 0 and 9 and the nil uuid are refused", async () => {
   for (
     const bad of [
       "123e4567-e89b-92d3-a456-426614174000",

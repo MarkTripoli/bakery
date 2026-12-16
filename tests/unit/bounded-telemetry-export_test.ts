@@ -8,6 +8,12 @@ import {
   MAX_TIMER_MS,
   MIN_LOSS_REPORT_GAP_MS,
 } from "../../packages/config/src/telemetry-export.ts";
+import {
+  createTelemetry,
+  type TelemetryRecord,
+} from "../../packages/config/src/telemetry.ts";
+import { createTelemetryRedactor } from "../../packages/config/src/telemetry-attributes.ts";
+import type { MetricSample } from "../../packages/config/src/telemetry-metrics.ts";
 
 /** Seeded xorshift32, so a schedule is the same on every run. */
 function seeded(seed: number): () => number {
@@ -1738,4 +1744,48 @@ test("close stops at its deadline with a synchronous sink (#199)", async () => {
       `batch ${batchSize}: neither shed nor finished (${stats.exported} exported)`,
     );
   }
+});
+
+test("a sink that keeps every record it reads holds at most batchSize snapshots", async () => {
+  const batchSize = 5;
+  const perBatch: Array<Set<readonly MetricSample[]>> = [];
+  const telemetry = createTelemetry({
+    send: async (batch: readonly TelemetryRecord[]) => {
+      const kept = new Set<readonly MetricSample[]>();
+      perBatch.push(kept);
+      for (const record of batch) {
+        if (record.kind !== "metrics") continue;
+        kept.add(record.samples);
+        await pause(4);
+      }
+    },
+    exporter: {
+      capacity: 20,
+      batchSize,
+      sendTimeoutMs: 1000,
+      maxAttempts: 1,
+      retryDelayMs: 1,
+      intervalMs: 3,
+    },
+    redact: createTelemetryRedactor({ outcomes: [] }),
+    events: [],
+    metrics: {
+      jobs_total: { kind: "counter", help: "Jobs finished.", labels: {} },
+    },
+  });
+  const churn = setInterval(() => telemetry.metrics.inc("jobs_total", {}), 1);
+  try {
+    for (let flush = 0; flush < 15; flush += 1) telemetry.flushMetrics();
+    await until(() => perBatch.length >= 3, "three batches sent");
+  } finally {
+    clearInterval(churn);
+  }
+  await telemetry.close(1000);
+  assert(perBatch.length >= 3, "the records went out in batches");
+  for (const kept of perBatch) assert(kept.size <= batchSize, `${kept.size}`);
+  assertEquals(
+    perBatch[0].size,
+    batchSize,
+    "a changing registry reaches the bound",
+  );
 });
