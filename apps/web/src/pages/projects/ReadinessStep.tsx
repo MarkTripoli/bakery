@@ -47,7 +47,7 @@ function ShowAll(
 ) {
   return (
     <Collapsible>
-      <CollapsibleTrigger className="group flex items-center gap-2 rounded-md py-1 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11">
+      <CollapsibleTrigger className="group flex items-center gap-2 rounded-md py-1 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11 max-[743px]:w-full">
         {label}
         <ChevronDownIcon
           aria-hidden="true"
