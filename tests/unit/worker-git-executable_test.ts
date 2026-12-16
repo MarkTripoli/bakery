@@ -292,9 +292,8 @@ export function stringLiterals(
       }
     } else if (
       char === "/" && (previous === "" || REGEX_PRECEDES.has(previous) ||
-        /\b(?:return|typeof|case|in|of|void|delete|throw|new)$/.test(
-          source.slice(Math.max(0, index - 8), index).trimEnd(),
-        ))
+        /\b(?:return|typeof|case|in|of|void|delete|throw|new|else|do|yield|await|export\s+default)$/
+          .test(source.slice(Math.max(0, index - 24), index).trimEnd()))
     ) {
       // A regular expression: skip to its closing slash, outside a class.
       let at = index + 1;
@@ -894,5 +893,22 @@ test("the walk reads a .tsx file as JSX and leaves .ts files alone (#153)", asyn
     assertEquals(isJsxSource("plain.ts"), false);
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("a regex with a quote after else, do, yield, await or export default keeps the scanner on track (#152)", () => {
+  for (
+    const head of [
+      "if (a) x(); else /'/.test(s);",
+      'do /"/.test(s); while (0);',
+      "function* g() { yield /'/; }",
+      "async function f() { await /'/; }",
+      "export default /'/;",
+    ]
+  ) {
+    const source = `${head}\nspawn("git", []);\n`;
+    const { balanced } = stringLiterals(source, { jsx: false });
+    assert(balanced, `lost track: ${head}`);
+    assert(bareGitFindings(source, { jsx: false }).length > 0, head);
   }
 });

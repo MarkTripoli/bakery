@@ -904,6 +904,13 @@ const reporters: Array<[string, () => unknown]> = [
     });
     return link(3);
   }],
+  ["a thenable chain twelve deep that ends in a rejection", () => {
+    const link = (depth: number): unknown => ({
+      then: () =>
+        depth > 0 ? link(depth - 1) : Promise.reject(new Error("deeper")),
+    });
+    return link(12);
+  }],
   ["a thenable whose then hands back itself", () => {
     const self: { then: () => unknown } = { then: () => self };
     return self;
