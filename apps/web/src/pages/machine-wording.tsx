@@ -27,29 +27,3 @@ export function bannerBodyKey(
   }
   return `machines.banner.body.${reason.kind}`;
 }
-
-export function RetireWarning(
-  { unfinished, finishing, translate }: {
-    unfinished: number | undefined;
-    finishing: boolean;
-    translate: Translator;
-  },
-) {
-  if (unfinished === 0) return null;
-  return (
-    <>
-      <p className="text-sm">
-        {unfinished === undefined
-          ? translate("machines.retire.ifRunning" as never)
-          : translate("machines.retire.running" as never, {
-            count: unfinished,
-          })}
-      </p>
-      {finishing ? null : (
-        <p className="text-sm">
-          {translate("machines.retire.finishFirst" as never)}
-        </p>
-      )}
-    </>
-  );
-}

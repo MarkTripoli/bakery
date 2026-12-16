@@ -1,9 +1,9 @@
 import { useState } from "react";
+import { Loader2Icon } from "lucide-react";
 import type { Translator } from "@bakery/i18n";
-import { SettingsSection } from "@/components/page-header";
+import { SettingsSection } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
-import { STILL_WAITING_AFTER_MS } from "./machine-add.ts";
-import { MachineStatusLine } from "./machine-arrival.tsx";
+import { type AddProgress, STILL_WAITING_AFTER_MS } from "./machine-add.ts";
 import { type CommandRelease, MachineCommand } from "./MachineCommand.tsx";
 import type { EnrollmentInput } from "./machine-wizard.ts";
 import type { MachineSystem } from "./machine-systems.ts";
@@ -141,5 +141,36 @@ export function MachineRepair(
           </div>
         )}
     </SettingsSection>
+  );
+}
+
+function MachineStatusLine(
+  { progress, translate }: { progress: AddProgress; translate: Translator },
+) {
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-line="status">
+      {progress.kind === "waiting" || progress.kind === "checking"
+        ? (
+          <Loader2Icon
+            aria-hidden="true"
+            className="size-4 animate-spin text-muted-foreground"
+          />
+        )
+        : null}
+      <p
+        className="text-sm text-muted-foreground"
+        role="status"
+        aria-live="polite"
+        data-testid="machine-add-status"
+      >
+        {translate(
+          `machines.add.line.${
+            progress.kind === "waiting" && progress.stillWaiting
+              ? "stillWaiting"
+              : progress.kind
+          }` as never,
+        )}
+      </p>
+    </div>
   );
 }

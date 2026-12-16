@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/ui/page-header";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
 export type MachinesFixtureState =

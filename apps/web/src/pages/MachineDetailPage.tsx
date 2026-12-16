@@ -16,7 +16,7 @@ import {
   Breadcrumbs,
   PageHeader,
   SettingsContent,
-} from "@/components/page-header";
+} from "@/components/ui/page-header";
 import {
   DescriptionItem,
   DescriptionList,
@@ -63,7 +63,6 @@ import { timeAgo } from "./batches/batch-display.ts";
 import {
   bannerBodyKey,
   bannerTitle,
-  RetireWarning,
 } from "./machine-wording.tsx";
 import { MachineRepair, type RepairIssued } from "./MachineRepair.tsx";
 import { issueRepair } from "./machine-repair.ts";
@@ -1392,6 +1391,32 @@ export function MachineDetailPage(
           : null}
         {signIn.dialog}
       </SettingsContent>
+    </>
+  );
+}
+
+function RetireWarning(
+  { unfinished, finishing, translate }: {
+    unfinished: number | undefined;
+    finishing: boolean;
+    translate: Translator;
+  },
+) {
+  if (unfinished === 0) return null;
+  return (
+    <>
+      <p className="text-sm">
+        {unfinished === undefined
+          ? translate("machines.retire.ifRunning" as never)
+          : translate("machines.retire.running" as never, {
+            count: unfinished,
+          })}
+      </p>
+      {finishing ? null : (
+        <p className="text-sm">
+          {translate("machines.retire.finishFirst" as never)}
+        </p>
+      )}
     </>
   );
 }

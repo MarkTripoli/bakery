@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import type { Translator } from "@bakery/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2Icon } from "lucide-react";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   workerComponentsListQueryOptions,
@@ -107,35 +106,4 @@ export function useMachineArrival(
     agentsReading: rows === null,
     agentsUnreadable,
   };
-}
-
-export function MachineStatusLine(
-  { progress, translate }: { progress: AddProgress; translate: Translator },
-) {
-  return (
-    <div className="flex flex-wrap items-center gap-2" data-line="status">
-      {progress.kind === "waiting" || progress.kind === "checking"
-        ? (
-          <Loader2Icon
-            aria-hidden="true"
-            className="size-4 animate-spin text-muted-foreground"
-          />
-        )
-        : null}
-      <p
-        className="text-sm text-muted-foreground"
-        role="status"
-        aria-live="polite"
-        data-testid="machine-add-status"
-      >
-        {translate(
-          `machines.add.line.${
-            progress.kind === "waiting" && progress.stillWaiting
-              ? "stillWaiting"
-              : progress.kind
-          }` as never,
-        )}
-      </p>
-    </div>
-  );
 }

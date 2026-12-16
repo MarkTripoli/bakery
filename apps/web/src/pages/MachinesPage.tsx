@@ -7,7 +7,7 @@ import {
   Breadcrumbs,
   PageHeader,
   SettingsContent,
-} from "@/components/page-header";
+} from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";

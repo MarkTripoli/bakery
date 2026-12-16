@@ -7,10 +7,11 @@ import {
   PageHeader,
   SettingsContent,
   SettingsSection,
-} from "@/components/page-header";
+} from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
 import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,12 +50,10 @@ type Say = (key: string, arguments_?: MessageArguments) => string;
 const ANOTHER_PROVIDER = "__another__";
 
 function AgentOption(
-  { name, value, checked, disabled, onChange, title, description }: {
-    readonly name: string;
+  { value, checked, disabled, title, description }: {
     readonly value: string;
     readonly checked: boolean;
     readonly disabled: boolean;
-    readonly onChange: () => void;
     readonly title: string;
     readonly description?: string;
   },
@@ -70,14 +69,10 @@ function AgentOption(
       data-slot="agent-option"
       data-state={disabled ? "disabled" : checked ? "selected" : "default"}
     >
-      <input
-        type="radio"
-        className="mt-0.5 size-4 accent-primary"
-        name={name}
+      <RadioGroupItem
+        className="mt-0.5"
         value={value}
-        checked={checked}
         disabled={disabled}
-        onChange={onChange}
         aria-labelledby={`${id}-title`}
         aria-describedby={description ? `${id}-description` : undefined}
       />
@@ -277,20 +272,21 @@ export function MachineModelNewPage(
             <p className="text-sm text-muted-foreground">
               {say("machines.models.new.agentHelp")}
             </p>
-            <div
+            <RadioGroup
               className="flex flex-col gap-2"
-              role="radiogroup"
+              value={draft.agent}
+              onValueChange={(agent) => {
+                const row = rows.find((entry) => entry.agent === agent);
+                if (row !== undefined) set({ agent: row.agent });
+              }}
               aria-label={say("machines.models.new.agentSection")}
             >
               {rows.map((row) => (
                 <div key={row.agent} className="flex flex-col gap-2">
                   <AgentOption
-                    name="machine-model-agent"
                     value={row.agent}
                     checked={draft.agent === row.agent}
                     disabled={!agentChoosable(row)}
-                    onChange={() =>
-                      set({ agent: row.agent })}
                     title={say(`machines.agent.${row.agent}`)}
                     description={agentChoosable(row)
                       ? undefined
@@ -319,7 +315,7 @@ export function MachineModelNewPage(
                     : null}
                 </div>
               ))}
-            </div>
+            </RadioGroup>
             {errors.agent
               ? (
                 <p

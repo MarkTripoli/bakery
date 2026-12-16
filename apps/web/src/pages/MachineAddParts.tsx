@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { formatList, type Translator } from "@bakery/i18n";
 import { Loader2Icon } from "lucide-react";
 import { CodeBlock, SetupKey } from "@/components/ui/code-block";
-import { PageHeader, SettingsContent } from "@/components/page-header";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
 import { StepItem, StepList } from "@/components/ui/step-list";
 import { Button } from "@/components/ui/button";
 import { InlineLink } from "@/components/ui/inline-link";
