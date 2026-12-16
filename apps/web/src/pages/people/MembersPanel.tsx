@@ -234,20 +234,22 @@ export function MembersPanel(props: MembersPanelProps) {
   }
 
   return (
-    <Table>
+    <Table className="table-fixed">
       <TableCaption className="sr-only">
         {translate("settings.orgAccess.members.heading")}
       </TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead className="w-full min-w-64">
+          <TableHead>
             {translate("settings.orgAccess.column.member")}
           </TableHead>
           <TableHead className="w-56">
             {translate("settings.orgAccess.column.appliesTo")}
           </TableHead>
-          <TableHead>{translate("settings.orgAccess.column.role")}</TableHead>
-          <TableHead className="w-px text-right whitespace-nowrap">
+          <TableHead className="w-48">
+            {translate("settings.orgAccess.column.role")}
+          </TableHead>
+          <TableHead className="w-24 text-right">
             {translate("settings.orgAccess.column.actions")}
           </TableHead>
         </TableRow>
@@ -258,7 +260,7 @@ export function MembersPanel(props: MembersPanelProps) {
             data-testid={`org-access-member-${membership.id}`}
             key={membership.id}
           >
-            <TableCell className="max-w-0">
+            <TableCell>
               {identity(membership)}
               {isMe(membership)
                 ? (
@@ -268,7 +270,7 @@ export function MembersPanel(props: MembersPanelProps) {
                 )
                 : null}
             </TableCell>
-            <TableCell className="max-w-56">
+            <TableCell>
               {appliesCell(membership, true)}
             </TableCell>
             <TableCell>{roleControl(membership)}</TableCell>
