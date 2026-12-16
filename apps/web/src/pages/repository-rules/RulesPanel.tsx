@@ -227,7 +227,7 @@ export function RuleHelpTip(
       <Button
         aria-describedby={textId}
         aria-label={label}
-        className="border-0 text-muted-foreground pointer-coarse:size-11"
+        className="border-0 text-muted-foreground pointer-coarse:-m-2.5 pointer-coarse:size-11"
         data-slot="rule-help-trigger"
         onClick={() => {
           setDismissed(false);

@@ -403,7 +403,7 @@ export function RepositoryRulesPage(
                           <div key={row.entry.ruleKey} role="listitem">
                             <StackedRow
                               status={
-                                <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex shrink-0 items-center gap-2">
                                   <Badge variant="secondary">
                                     {translate(SOURCE_LABEL[row.provenance])}
                                   </Badge>
@@ -654,7 +654,7 @@ export function RepositoryRulesPage(
                             {translate("repository.rules.details.copyFailed")}
                           </p>
                           <code
-                            className="font-mono text-xs"
+                            className="font-mono text-xs break-all"
                             data-slot="data-text"
                             data-testid="repository-rules-digest"
                           >
