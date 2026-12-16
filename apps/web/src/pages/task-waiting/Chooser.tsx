@@ -157,7 +157,6 @@ function ProviderMark(
   );
 }
 
-/** How many models a provider shows before "Show all". */
 const FIRST_ROWS = 8;
 
 const BADGE_TONE = {
@@ -168,24 +167,12 @@ const BADGE_TONE = {
   neutral: "border-border bg-muted text-foreground",
 } as const;
 
-/**
- * The chooser under a waiting card (#70, slice 2, UX revision 3): providers on
- * the left (Suggested first), that provider's models in a table on the right,
- * a search across every provider, the routes that cannot be used as counts,
- * and an end bar that names the choice before it is made. On a phone it is a
- * full-height sheet in two steps: providers, then a provider's models.
- *
- * Nothing is chosen when it opens; Continue waits for a choice, and the parent
- * sends it once against this exact offer.
- */
 export function Chooser(
   { offer, stepName, phone, working, problem, onKeep, onContinue, t, money }: {
     readonly offer: Offer;
     readonly stepName: string;
-    /** True on a phone: a sheet in two steps instead of the in-page chooser. */
     readonly phone: boolean;
     readonly working: boolean;
-    /** The sentence for a refused choice, or null. */
     readonly problem: string | null;
     readonly onKeep: () => void;
     readonly onContinue: (target: Target) => void;
@@ -216,9 +203,6 @@ export function Chooser(
   });
   const group = `route-waiting-choice-${offer.runStepId}`;
 
-  // While the in-page chooser is open, Escape closes it and "/" puts the
-  // cursor in search from anywhere on the page (the sheet has its own Escape
-  // and contains focus, so its keys stay on it).
   useEffect(() => {
     if (phone) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
@@ -246,8 +230,6 @@ export function Chooser(
     if (phone) setPhoneStep("models");
   };
 
-  // In the sheet "/" puts the cursor in search; everywhere Up and Down move in
-  // the provider list.
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const inField = event.target instanceof HTMLInputElement &&
       event.target.type !== "radio";

@@ -77,21 +77,10 @@ type CancelPhase =
   | "conflict"
   | "error";
 
-/**
- * The coordination plan of a parent task: its current revision, one row per
- * lane (repository, status, prerequisites, declared and committed handoffs,
- * child task), the aggregate state including partial delivery, and the cancel
- * action. Every value is read from the server; events only trigger re-reads.
- */
 export function TaskCoordinationPage(
   { embedded = false, provenance = true, references, taskId }: {
     embedded?: boolean;
-    /**
-     * Show plan origin and digest. Always on in the app; a design fixture of
-     * Paper frames that do not draw them turns it off.
-     */
     provenance?: boolean;
-    /** Task reference text by id; a design fixture supplies Paper's keys. */
     references?: Readonly<Record<string, string>>;
     taskId: string;
   },
@@ -142,13 +131,10 @@ export function TaskCoordinationPage(
   const workflowId = origin?.kind === "saved_workflow"
     ? origin.workflowId
     : undefined;
-  // The name is a nicety: a failed or forbidden read falls back to the id.
   const workflow = useQuery({
     ...workflowQueryOptions(api, scope, workflowId ?? ""),
     enabled: enabled && workflowId !== undefined,
   });
-  // The version number and whether a newer version is in use are nicer to
-  // have: a failed or forbidden read leaves the short id and no badge.
   const versions = useQuery({
     ...workflowVersionsQueryOptions(api, scope, workflowId ?? ""),
     enabled: enabled && workflowId !== undefined,
@@ -196,8 +182,6 @@ export function TaskCoordinationPage(
       ? "committed"
       : "waiting";
   };
-  // The link to a lane's child task is that task's title. A design fixture
-  // supplies Paper's own text instead (it has no tasks to read).
   const childTasks = useQueries({
     queries: lanes.map((lane) => ({
       ...taskQueryOptions(api, scope, lane.childTaskId ?? ""),
@@ -224,12 +208,9 @@ export function TaskCoordinationPage(
     childTitle,
   });
 
-  // ---- cancel ------------------------------------------------------------
   const [phase, setPhase] = useState<CancelPhase>("idle");
   const cancelKey = useRef<{ planId: string; key: string } | null>(null);
   useEffect(() => {
-    // The safe choice takes focus when the confirmation replaces the button.
-    // A timer lets the key press that opened it finish activating first.
     if (phase !== "confirming") return;
     const timer = setTimeout(
       () =>
@@ -264,7 +245,6 @@ export function TaskCoordinationPage(
     void refresh();
   };
 
-  // ---- view --------------------------------------------------------------
   const failure = plans.error ?? task.error;
   const forbidden = failure?.kind === "problem" &&
     failure.problem.status === 403;
@@ -583,10 +563,6 @@ export function TaskCoordinationPage(
                         revision: String(plan.revision),
                       }),
                     ].filter((part) => part !== undefined).join(" · ")}
-                    {
-                      /* A saved workflow's link, badge and tip are line 2 here too,
-                      under the revision and above the status. */
-                    }
                     {origin?.kind === "saved_workflow" && provenance &&
                       hasProvenance(plan) && (
                       <PlanProvenance
@@ -602,9 +578,6 @@ export function TaskCoordinationPage(
                   origin?.kind === "saved_workflow" &&
                     provenance && hasProvenance(plan)
                     ? (
-                      // Line 1: the title and the plan's revision; line 2, under the
-                      // title: the workflow's link, badge and tip. One span, so the
-                      // break holds and the lane count stays at the end of line 1.
                       <div>
                         {task.data && <>{task.data.title}&nbsp;·&nbsp;</>}
                         {t("tasks.coordination.revision", {
@@ -623,9 +596,6 @@ export function TaskCoordinationPage(
                         {task.data && <span>{task.data.title}</span>}
                         {provenance && hasProvenance(plan)
                           ? (
-                            // One wrapping unit: the leading dot, revision, origin
-                            // and digest share the subtitle's text style and move
-                            // together, so no line ends in a lone dot.
                             <span>
                               {task.data && (
                                 <span aria-hidden="true">·&nbsp;</span>

@@ -33,10 +33,6 @@ function LaneStatusBadge({ status }: Readonly<{ status: LaneStatus }>) {
   );
 }
 
-/**
- * The link to a lane's child task: the task's title, "Open {title}" to
- * assistive technology; "Open task" while the title is not loaded. No id.
- */
 function ChildTaskLink(
   { childTaskId, title }: Readonly<{
     childTaskId: string;
@@ -58,21 +54,12 @@ function ChildTaskLink(
 }
 
 export type LaneColumnsOptions = Readonly<{
-  /** Lane titles by key, to name prerequisites. */
   titles: ReadonlyMap<string, string>;
-  /** Artifacts of a lane's child task; undefined while unread. */
   artifacts: (lane: PlanLane) => readonly CommitCandidate[] | undefined;
-  /** The child task's title, the link text; undefined while it is not loaded. */
   childTitle: (childTaskId: string) => string | undefined;
-  /** Whether the upstream output an input names is committed yet. */
   handoff: (input: PlanLane["inputs"][number]) => HandoffState;
 }>;
 
-/**
- * Typed handoffs a lane receives: which lane and output each input comes from,
- * and whether that output is committed or still awaited. The state is text,
- * never colour alone.
- */
 function Handoffs(
   { lane, name, handoff }: {
     lane: PlanLane;
