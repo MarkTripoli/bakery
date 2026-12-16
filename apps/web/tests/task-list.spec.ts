@@ -154,7 +154,11 @@ test("the list is grouped by what needs you, and each row is one link", async ({
     "href",
     `/tasks/${idOf(0)}`,
   );
-  await expect(list(page).getByRole("link")).toHaveCount(tasks.length);
+  const sources = list(page).getByRole("navigation", {
+    name: "Where tasks come from",
+  });
+  await expect(sources.getByRole("link")).toHaveCount(2);
+  await expect(list(page).getByRole("link")).toHaveCount(tasks.length + 2);
   await expect(page.locator('[data-ui-component="inspectorPanel"]'))
     .toHaveCount(
       0,
@@ -439,3 +443,13 @@ for (const locale of ["en-XA", "ar-XB"]) {
     ).toBe(true);
   });
 }
+
+test("a view with no tasks shows its bare name, and one with tasks shows its count", async ({ page }) => {
+  await mockList(page, [
+    listed(0, "Add repository onboarding", "waiting_input", 2),
+    listed(4, "Improve empty state copy", "completed", 190),
+  ]);
+  await page.goto("/tasks");
+  await expect(view(page, /^Needs you/)).toHaveAccessibleName("Needs you 1");
+  await expect(view(page, /^Working/)).toHaveAccessibleName("Working");
+});

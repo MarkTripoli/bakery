@@ -602,7 +602,7 @@ export function TaskListScreen(
   const viewLabel = (view: WorkView) => {
     const label = t(`tasks.list.view.${view}`);
     const count = toolbar?.counts[view];
-    return count === undefined ? label : `${label} ${count}`;
+    return count === undefined || count === "0" ? label : `${label} ${count}`;
   };
   return (
     <TaskList

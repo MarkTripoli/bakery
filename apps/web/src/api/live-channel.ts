@@ -283,9 +283,8 @@ export function retry(channel: Channel) {
   channel.retries = 0;
   const socket = channel.socket;
   channel.socket = null;
-  channel.reconnectAtOnce = true;
   socket?.close();
-  if (socket === null) connect(channel);
+  connect(channel);
 }
 
 export function joinChannel(socketUrl: string, listener: LiveListener) {

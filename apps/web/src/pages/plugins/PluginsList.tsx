@@ -1,32 +1,50 @@
-import * as UI from "@bakery/ui";
+import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { AvailablePlugin, InstalledPlugin } from "../../app/plugins.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
-type Tone = "success" | "neutral" | "plain" | "danger" | "information";
-const BADGE_TONE = {
-  on: "success",
-  off: "plain",
-  notWorking: "danger",
-  updateFailed: "danger",
-} as const satisfies Record<string, Tone>;
+const SUCCESS_BADGE =
+  "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200";
+const BADGE_LOOK = {
+  on: { variant: "secondary", className: SUCCESS_BADGE },
+  off: { variant: "outline", className: "" },
+  notWorking: { variant: "destructive", className: "" },
+  updateFailed: { variant: "destructive", className: "" },
+} as const;
 
-/** What one installed row shows. `failedUpdate` is set after an update did not start. */
 export type InstalledRow = InstalledPlugin & {
   readonly failedUpdate: string | null;
   readonly mayChange: boolean;
   readonly ownerLabel: string | null;
 };
 
+function StackedRow(
+  { title, status, children }: {
+    readonly title: string;
+    readonly status?: ReactNode;
+    readonly children: ReactNode;
+  },
+) {
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1.5 py-3">
+      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-medium break-words">{title}</span>
+        {status}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function badgeKey(row: InstalledRow) {
   return row.failedUpdate !== null && row.state !== "notWorking"
     ? "updateFailed" as const
     : row.state === "ready"
-    // A new install is simply on; a staged one reads as off until it is turned on.
     ? "off" as const
     : row.state;
 }
 
-/** The row's one control, in the order the design gives. */
 function InstalledAction(
   { row, onManage, onTurnOn, onReviewUpdate }: {
     readonly row: InstalledRow;
@@ -39,34 +57,37 @@ function InstalledAction(
   const name = row.name;
   if (row.failedUpdate !== null || row.state === "notWorking") {
     return (
-      <UI.Button
-        variant="secondary"
+      <Button
+        variant="outline"
+        className="pointer-coarse:h-11"
         aria-label={translate("settings.plugins.action.seeProblemNamed", {
           name,
         })}
         onClick={() => onManage(row)}
       >
         {translate("settings.plugins.action.seeProblem")}
-      </UI.Button>
+      </Button>
     );
   }
   if (row.update !== null && row.mayChange && row.state === "on") {
     return (
-      <UI.Button
-        variant="primary"
+      <Button
+        variant="default"
+        className="pointer-coarse:h-11"
         aria-label={translate("settings.plugins.action.reviewUpdateNamed", {
           name,
         })}
         onClick={() => onReviewUpdate(row)}
       >
         {translate("settings.plugins.action.reviewUpdate")}
-      </UI.Button>
+      </Button>
     );
   }
   if ((row.state === "ready" || row.state === "off") && row.mayChange) {
     return (
-      <UI.Button
-        variant={row.state === "ready" ? "primary" : "secondary"}
+      <Button
+        variant={row.state === "ready" ? "default" : "outline"}
+        className="pointer-coarse:h-11"
         aria-label={translate(
           row.state === "ready"
             ? "settings.plugins.action.turnOnNamed"
@@ -78,17 +99,18 @@ function InstalledAction(
         {row.state === "ready"
           ? translate("settings.plugins.action.turnOn")
           : translate("settings.plugins.action.manage")}
-      </UI.Button>
+      </Button>
     );
   }
   return (
-    <UI.Button
-      variant="secondary"
+    <Button
+      variant="outline"
+      className="pointer-coarse:h-11"
       aria-label={translate("settings.plugins.action.manageNamed", { name })}
       onClick={() => onManage(row)}
     >
       {translate("settings.plugins.action.manage")}
-    </UI.Button>
+    </Button>
   );
 }
 
@@ -96,7 +118,6 @@ function installedLine(
   row: InstalledRow,
   translate: ReturnType<typeof useI18n>["translate"],
 ): string {
-  // The installed version is not in the loaded list: no sentence names it.
   const unknown = row.versionName === "";
   if (row.failedUpdate !== null) {
     return unknown
@@ -125,7 +146,6 @@ function installedLine(
         next: row.update.versionName,
       });
   }
-  // Nothing to say about a version that has no name: the line is left out.
   return unknown ? "" : translate("settings.plugins.line.version", {
     version: row.versionName,
   });
@@ -142,7 +162,6 @@ function scopeLabel(
     : translate("settings.plugins.scope.personalOf", { name: row.ownerLabel });
 }
 
-/** Installed plugins: a table on a wide screen, stacked rows on a phone. */
 export function InstalledList(
   { rows, phone, onManage, onTurnOn, onReviewUpdate }: {
     readonly rows: readonly InstalledRow[];
@@ -156,9 +175,12 @@ export function InstalledList(
   const badge = (row: InstalledRow) => {
     const key = badgeKey(row);
     return (
-      <UI.Badge tone={BADGE_TONE[key]}>
+      <Badge
+        variant={BADGE_LOOK[key].variant}
+        className={BADGE_LOOK[key].className}
+      >
         {translate(`settings.plugins.state.${key}`)}
-      </UI.Badge>
+      </Badge>
     );
   };
   const action = (row: InstalledRow) => (
@@ -171,8 +193,8 @@ export function InstalledList(
   );
   if (phone) {
     return (
-      <UI.Stack
-        gap="none"
+      <div
+        className="flex flex-col divide-y"
         role="list"
         aria-label={translate("settings.plugins.installed.caption")}
       >
@@ -182,78 +204,78 @@ export function InstalledList(
             role="listitem"
             data-plugin-install={row.installId}
           >
-            <UI.StackedRow title={row.name} status={badge(row)}>
+            <StackedRow title={row.name} status={badge(row)}>
               {installedLine(row, translate) === ""
                 ? null
                 : (
-                  <UI.Text variant="caption">
+                  <p className="text-xs text-muted-foreground">
                     {installedLine(row, translate)}
-                  </UI.Text>
+                  </p>
                 )}
-              <UI.Text variant="caption">
+              <p className="text-xs text-muted-foreground">
                 {translate("settings.plugins.line.for", {
                   scope: scopeLabel(row, translate),
                 })}
-              </UI.Text>
+              </p>
               {action(row)}
-            </UI.StackedRow>
+            </StackedRow>
           </div>
         ))}
-      </UI.Stack>
+      </div>
     );
   }
   return (
-    <UI.DataTable<InstalledRow>
-      caption={translate("settings.plugins.installed.caption")}
-      captionHidden
-      variant="ruled"
-      rowSize="double"
-      rows={[...rows]}
-      state="ready"
-      getRowKey={(row) => row.installId}
-      getRowAttributes={(row) => ({ "data-plugin-install": row.installId })}
-      columns={[
-        {
-          id: "plugin",
-          width: "38%",
-          header: translate("settings.plugins.column.plugin"),
-          cell: (row) => (
-            <UI.Stack gap="none">
-              <UI.Text>{row.name}</UI.Text>
-              {installedLine(row, translate) === ""
-                ? null
-                : (
-                  <UI.Text variant="caption">
-                    {installedLine(row, translate)}
-                  </UI.Text>
-                )}
-            </UI.Stack>
-          ),
-        },
-        {
-          id: "status",
-          width: "14%",
-          header: translate("settings.plugins.column.status"),
-          cell: badge,
-        },
-        {
-          id: "for",
-          width: "16%",
-          header: translate("settings.plugins.column.for"),
-          cell: (row) => <UI.Text>{scopeLabel(row, translate)}</UI.Text>,
-        },
-        {
-          id: "action",
-          align: "end",
-          header: translate("settings.plugins.column.action"),
-          cell: action,
-        },
-      ]}
-    />
+    <table className="w-full table-fixed border-collapse text-left text-sm">
+      <caption className="sr-only">
+        {translate("settings.plugins.installed.caption")}
+      </caption>
+      <thead className="text-xs text-muted-foreground">
+        <tr>
+          <th className="w-[38%] py-2 pr-3 font-normal" scope="col">
+            {translate("settings.plugins.column.plugin")}
+          </th>
+          <th className="w-[14%] py-2 pr-3 font-normal" scope="col">
+            {translate("settings.plugins.column.status")}
+          </th>
+          <th className="w-[16%] py-2 pr-3 font-normal" scope="col">
+            {translate("settings.plugins.column.for")}
+          </th>
+          <th className="py-2 text-right font-normal" scope="col">
+            {translate("settings.plugins.column.action")}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr
+            key={row.installId}
+            className="border-t border-border/60 align-middle"
+            data-plugin-install={row.installId}
+          >
+            <td className="py-3 pr-3">
+              <div className="flex min-w-0 flex-col">
+                <p className="text-sm font-medium break-words">{row.name}</p>
+                {installedLine(row, translate) === ""
+                  ? null
+                  : (
+                    <p className="text-xs text-muted-foreground">
+                      {installedLine(row, translate)}
+                    </p>
+                  )}
+              </div>
+            </td>
+            <td className="py-3 pr-3">{badge(row)}</td>
+            <td className="py-3 pr-3">
+              <p className="text-sm">{scopeLabel(row, translate)}</p>
+            </td>
+            <td className="py-3 text-right">{action(row)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
-/** Plugins published here and not installed for the organization yet. */
 export function AvailableList(
   { rows, phone, mayInstall, onInstall }: {
     readonly rows: readonly AvailablePlugin[];
@@ -275,33 +297,34 @@ export function AvailableList(
   const action = (row: AvailablePlugin) =>
     mayInstall
       ? (
-        <UI.Button
-          variant="secondary"
+        <Button
+          variant="outline"
+          className="pointer-coarse:h-11"
           aria-label={translate("settings.plugins.action.installNamed", {
             name: row.name,
           })}
           onClick={() => onInstall(row)}
         >
           {translate("settings.plugins.action.install")}
-        </UI.Button>
+        </Button>
       )
       : null;
   const detail = (row: AvailablePlugin) => (
-    <UI.Stack gap="none">
-      <UI.Text variant="caption">{line(row)}</UI.Text>
+    <div className="flex min-w-0 flex-col">
+      <p className="text-xs text-muted-foreground">{line(row)}</p>
       {row.havePrivately
         ? (
-          <UI.Text variant="caption">
+          <p className="text-xs text-muted-foreground">
             {translate("settings.plugins.line.havePrivately")}
-          </UI.Text>
+          </p>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
   if (phone) {
     return (
-      <UI.Stack
-        gap="none"
+      <div
+        className="flex flex-col divide-y"
         role="list"
         aria-label={translate("settings.plugins.available.caption")}
       >
@@ -311,44 +334,47 @@ export function AvailableList(
             role="listitem"
             data-plugin-package={row.packageId}
           >
-            <UI.StackedRow title={row.name}>
+            <StackedRow title={row.name}>
               {detail(row)}
               {action(row)}
-            </UI.StackedRow>
+            </StackedRow>
           </div>
         ))}
-      </UI.Stack>
+      </div>
     );
   }
   return (
-    <UI.DataTable<AvailablePlugin>
-      caption={translate("settings.plugins.available.caption")}
-      captionHidden
-      variant="ruled"
-      rowSize="double"
-      rows={[...rows]}
-      state="ready"
-      getRowKey={(row) => row.packageId}
-      getRowAttributes={(row) => ({ "data-plugin-package": row.packageId })}
-      columns={[
-        {
-          id: "plugin",
-          width: "70%",
-          header: translate("settings.plugins.column.plugin"),
-          cell: (row) => (
-            <UI.Stack gap="none">
-              <UI.Text>{row.name}</UI.Text>
-              {detail(row)}
-            </UI.Stack>
-          ),
-        },
-        {
-          id: "action",
-          align: "end",
-          header: translate("settings.plugins.column.action"),
-          cell: action,
-        },
-      ]}
-    />
+    <table className="w-full table-fixed border-collapse text-left text-sm">
+      <caption className="sr-only">
+        {translate("settings.plugins.available.caption")}
+      </caption>
+      <thead className="text-xs text-muted-foreground">
+        <tr>
+          <th className="w-[70%] py-2 pr-3 font-normal" scope="col">
+            {translate("settings.plugins.column.plugin")}
+          </th>
+          <th className="py-2 text-right font-normal" scope="col">
+            {translate("settings.plugins.column.action")}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr
+            key={row.packageId}
+            className="border-t border-border/60 align-middle"
+            data-plugin-package={row.packageId}
+          >
+            <td className="py-3 pr-3">
+              <div className="flex min-w-0 flex-col">
+                <p className="text-sm font-medium break-words">{row.name}</p>
+                {detail(row)}
+              </div>
+            </td>
+            <td className="py-3 text-right">{action(row)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

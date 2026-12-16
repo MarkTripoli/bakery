@@ -15,7 +15,8 @@ import {
   ClockIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import * as UI from "@bakery/ui";
+import { shortCommit } from "@/lib/short-reference";
+import { ExpandableFindingText } from "./ExpandableFindingText.tsx";
 import { Button } from "@/components/ui/button";
 import { HelpTip } from "@/components/help-tip";
 import { cn } from "@/lib/utils";
@@ -232,13 +233,12 @@ function Attention(
       ? null
       : item.kind === "finding"
       ? (
-        <UI.ExpandableText
+        <ExpandableFindingText
           hideLabel={t("tasks.delivery.showLess")}
           showLabel={t("tasks.delivery.showAll")}
-          variant="body"
         >
           {item.text}
-        </UI.ExpandableText>
+        </ExpandableFindingText>
       )
       : <span>{t(item.why.key, item.why.values)}</span>;
   const link = (item: AttentionItem) =>
@@ -386,7 +386,7 @@ function PathPart(
           <ReferenceText
             known={known}
             text={t("tasks.delivery.path.merged", {
-              commit: UI.shortReference("commit", part.sha),
+              commit: shortCommit(part.sha),
             })}
           />
         </>
@@ -797,7 +797,7 @@ function ReleaseGroup(
   const details = releaseDetails(
     t,
     release,
-    (sha) => UI.shortReference("commit", sha),
+    shortCommit,
   );
   return (
     <div
@@ -866,11 +866,11 @@ function Details(
     ? t("tasks.delivery.changes.preparing")
     : model.baseSha === null
     ? t("tasks.delivery.changes.summaryNoBase", {
-      head: UI.shortReference("commit", model.headSha),
+      head: shortCommit(model.headSha),
     })
     : t("tasks.delivery.changes.summary", {
-      head: UI.shortReference("commit", model.headSha),
-      base: UI.shortReference("commit", model.baseSha),
+      head: shortCommit(model.headSha),
+      base: shortCommit(model.baseSha),
     });
   const known = knownCommits(model.commits);
   const current = orderChecks(

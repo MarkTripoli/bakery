@@ -1,13 +1,13 @@
 import { useEffect, useId, useState } from "react";
 import { Loader2Icon, MonitorIcon, RefreshCwIcon } from "lucide-react";
+import { LoadFailedState } from "@/components/load-failed";
 import {
   CodeBlock,
   DataText,
-  ErrorState,
   HandoffForm,
   PreviewFrame,
   StatusDot,
-} from "@bakery/ui";
+} from "./tool-parts.tsx";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,7 +76,7 @@ export function PreviewLoadFailed(
   const message = useMessage();
   const { translate } = useI18n();
   return (
-    <ErrorState
+    <LoadFailedState
       data-ui-region="tool-preview-error"
       title={message("loadFailed.title")}
       description={message("loadFailed.body")}
@@ -317,7 +317,7 @@ export function PreviewOffline(
   const message = useMessage();
   const [pressed, setPressed] = useState(false);
   return (
-    <ErrorState
+    <LoadFailedState
       data-ui-region="tool-preview-offline"
       title={message("offline", { machine })}
       description={message(
@@ -393,7 +393,7 @@ export function PreviewStopped(
         : message("failed.generic", values));
   const logLines = kind === "portNotFound" && full ? null : LOG_LINES_SHOWN;
   return (
-    <ErrorState
+    <LoadFailedState
       data-ui-region={`tool-preview-${kind}`}
       title={title}
       description={body}

@@ -1,5 +1,16 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { DataText, Notice } from "@/components/page-layout";
+import { HelpTip } from "@/components/help-tip";
 import {
   type AvailablePlugin,
   capabilitiesOf,
@@ -12,7 +23,6 @@ import {
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { ChangeFailure } from "./use-plugin-changes.ts";
 
-/** Names a list of capabilities in the page's words, as one sentence part. */
 export function useCapabilityWords() {
   const { locale, translate } = useI18n();
   const name = (capability: PluginCapability) =>
@@ -23,7 +33,6 @@ export function useCapabilityWords() {
   return { name, list };
 }
 
-/** The read-only list of what a plugin can do, one row per permission. */
 export function CapabilityList(
   { capabilities, label }: {
     readonly capabilities: readonly PluginCapability[];
@@ -32,13 +41,13 @@ export function CapabilityList(
 ) {
   const { name } = useCapabilityWords();
   return (
-    <UI.Stack gap="tight" role="list" aria-label={label}>
+    <div className="flex min-w-0 flex-col gap-2" role="list" aria-label={label}>
       {capabilities.map((capability) => (
         <div key={capability} role="listitem">
-          <UI.Text>{name(capability)}</UI.Text>
+          <p className="text-sm">{name(capability)}</p>
         </div>
       ))}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -51,17 +60,16 @@ function FailureNotice(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.InlineNotice tone="error" role="alert">
+    <Notice tone="error" role="alert">
       {failure === "offline"
         ? translate("settings.plugins.offline")
         : failure === "conflict"
         ? translate("settings.plugins.conflict")
         : failed ?? translate("settings.plugins.changeFailed", { what })}
-    </UI.InlineNotice>
+    </Notice>
   );
 }
 
-/** Install: who it is for, what it will be able to do, and one button that grants all of it. */
 export function InstallDialog(
   {
     plugin,
@@ -74,7 +82,6 @@ export function InstallDialog(
     onInstall,
   }: {
     readonly plugin: AvailablePlugin;
-    /** The version being installed, so its manifest can be read. */
     readonly version: PluginVersion | undefined;
     readonly organizationName: string;
     readonly mayOrganization: boolean;
@@ -95,127 +102,154 @@ export function InstallDialog(
   }).format(new Date(plugin.publishedAt));
   const digest = version?.bundleDigest ?? "";
   return (
-    <UI.Dialog
-      open
-      onOpenChange={(next) => !next && !pending && onCancel()}
-      state={pending ? "submitting" : "open"}
-      title={translate("settings.plugins.install.title", { name: plugin.name })}
-      variant="form"
-    >
-      <UI.Stack gap="standard">
-        <UI.Text>
-          {translate("settings.plugins.install.version", {
-            version: plugin.versionName,
-          })}
-        </UI.Text>
-        <UI.Text variant="caption">
-          {translate("settings.plugins.install.published", { when })}
-        </UI.Text>
-        {digest === "" ? null : (
-          <UI.Stack gap="none">
-            <UI.Inline gap="compact">
-              <UI.Text variant="caption">
-                {translate("settings.plugins.install.fingerprint")}
-              </UI.Text>
-              <UI.HelpTip
-                label={translate("settings.plugins.install.fingerprint")}
-              >
-                {translate("settings.plugins.install.fingerprintHelp")}
-              </UI.HelpTip>
-            </UI.Inline>
-            <UI.DataText>{digest.slice(0, 19)}</UI.DataText>
-          </UI.Stack>
-        )}
-        <UI.Stack
-          gap="tight"
-          role="radiogroup"
-          aria-label={translate("settings.plugins.install.forWho")}
-        >
-          <UI.Heading level="subsection">
-            {translate("settings.plugins.install.forWho")}
-          </UI.Heading>
-          <UI.Radio
-            name="plugin-scope"
-            value="organization"
-            checked={scope === "organization"}
-            disabled={!mayOrganization || pending}
-            onChange={() => setScope("organization")}
-          >
-            {translate("settings.plugins.install.organization")}
-          </UI.Radio>
-          <UI.Text variant="hint">
-            {mayOrganization
-              ? translate("settings.plugins.install.organizationHint", {
-                organization: organizationName,
-              })
-              : translate("settings.plugins.install.adminOnly")}
-          </UI.Text>
-          <UI.Radio
-            name="plugin-scope"
-            value="personal"
-            checked={scope === "personal"}
-            disabled={pending}
-            onChange={() => setScope("personal")}
-          >
-            {translate("settings.plugins.install.personal")}
-          </UI.Radio>
-          <UI.Text variant="hint">
-            {translate("settings.plugins.install.personalHint")}
-          </UI.Text>
-        </UI.Stack>
-        <UI.Stack gap="tight">
-          <UI.Heading level="subsection">
-            {translate("settings.plugins.install.willDo")}
-          </UI.Heading>
-          {capabilities.length === 0
-            ? (
-              <UI.Text>
-                {translate("settings.plugins.install.asksNothing")}
-              </UI.Text>
-            )
-            : (
-              <>
-                <CapabilityList
-                  capabilities={capabilities}
-                  label={translate("settings.plugins.install.willDo")}
+    <Dialog open onOpenChange={(next) => !next && !pending && onCancel()}>
+      <DialogContent
+        aria-busy={pending || undefined}
+        data-state-detail={pending ? "submitting" : "open"}
+        className="sm:max-w-lg"
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {translate("settings.plugins.install.title", { name: plugin.name })}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex min-w-0 flex-col gap-4">
+          <p className="text-sm">
+            {translate("settings.plugins.install.version", {
+              version: plugin.versionName,
+            })}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {translate("settings.plugins.install.published", { when })}
+          </p>
+          {digest === "" ? null : (
+            <div className="flex min-w-0 flex-col">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs text-muted-foreground">
+                  {translate("settings.plugins.install.fingerprint")}
+                </p>
+                <HelpTip
+                  label={translate("settings.plugins.install.fingerprint")}
+                >
+                  {translate("settings.plugins.install.fingerprintHelp")}
+                </HelpTip>
+              </div>
+              <DataText>{digest.slice(0, 19)}</DataText>
+            </div>
+          )}
+          <div className="flex min-w-0 flex-col gap-2">
+            <h3 className="text-sm font-semibold">
+              {translate("settings.plugins.install.forWho")}
+            </h3>
+            <RadioGroup
+              className="flex min-w-0 flex-col gap-3"
+              aria-label={translate("settings.plugins.install.forWho")}
+              name="plugin-scope"
+              value={scope}
+              onValueChange={(next) =>
+                setScope(next === "organization" ? "organization" : "personal")}
+            >
+              <div className="flex items-start gap-2">
+                <RadioGroupItem
+                  id="plugin-scope-organization"
+                  value="organization"
+                  disabled={!mayOrganization || pending}
+                  aria-describedby="plugin-scope-organization-hint"
+                  className="mt-0.5"
                 />
-                <UI.InlineNotice tone="neutral">
-                  {translate("settings.plugins.install.allAtOnce", {
-                    count: capabilities.length,
-                  })}
-                </UI.InlineNotice>
-              </>
-            )}
-        </UI.Stack>
-        {failure === null ? null : (
-          <FailureNotice
-            failure={failure}
-            what={translate("settings.plugins.action.install")}
-          />
-        )}
-        <UI.Inline gap="compact">
-          <UI.Button variant="secondary" disabled={pending} onClick={onCancel}>
-            {translate("core.actions.cancel")}
-          </UI.Button>
-          <UI.Button
-            variant="primary"
-            disabled={pending || version === undefined}
-            onClick={() => onInstall(scope)}
-          >
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <Label htmlFor="plugin-scope-organization">
+                    {translate("settings.plugins.install.organization")}
+                  </Label>
+                  <p
+                    id="plugin-scope-organization-hint"
+                    className="text-sm text-muted-foreground"
+                  >
+                    {mayOrganization
+                      ? translate("settings.plugins.install.organizationHint", {
+                        organization: organizationName,
+                      })
+                      : translate("settings.plugins.install.adminOnly")}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <RadioGroupItem
+                  id="plugin-scope-personal"
+                  value="personal"
+                  disabled={pending}
+                  aria-describedby="plugin-scope-personal-hint"
+                  className="mt-0.5"
+                />
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <Label htmlFor="plugin-scope-personal">
+                    {translate("settings.plugins.install.personal")}
+                  </Label>
+                  <p
+                    id="plugin-scope-personal-hint"
+                    className="text-sm text-muted-foreground"
+                  >
+                    {translate("settings.plugins.install.personalHint")}
+                  </p>
+                </div>
+              </div>
+            </RadioGroup>
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <h3 className="text-sm font-semibold">
+              {translate("settings.plugins.install.willDo")}
+            </h3>
             {capabilities.length === 0
-              ? translate("settings.plugins.install.confirmNothing")
-              : translate("settings.plugins.install.confirm")}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
-    </UI.Dialog>
+              ? (
+                <p className="text-sm">
+                  {translate("settings.plugins.install.asksNothing")}
+                </p>
+              )
+              : (
+                <>
+                  <CapabilityList
+                    capabilities={capabilities}
+                    label={translate("settings.plugins.install.willDo")}
+                  />
+                  <Notice tone="information">
+                    {translate("settings.plugins.install.allAtOnce", {
+                      count: capabilities.length,
+                    })}
+                  </Notice>
+                </>
+              )}
+          </div>
+          {failure === null ? null : (
+            <FailureNotice
+              failure={failure}
+              what={translate("settings.plugins.action.install")}
+            />
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              className="pointer-coarse:h-11"
+              disabled={pending}
+              onClick={onCancel}
+            >
+              {translate("core.actions.cancel")}
+            </Button>
+            <Button
+              className="pointer-coarse:h-11"
+              disabled={pending || version === undefined}
+              onClick={() => onInstall(scope)}
+            >
+              {capabilities.length === 0
+                ? translate("settings.plugins.install.confirmNothing")
+                : translate("settings.plugins.install.confirm")}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/**
- * What a version asks for beyond the installed one: a label and one row per
- * permission. The Update and the restore dialog say it the same way, once.
- */
 function AddedPermissions(
   { version, added }: {
     readonly version: string;
@@ -226,26 +260,20 @@ function AddedPermissions(
   const { name } = useCapabilityWords();
   return (
     <>
-      <UI.Text variant="strong">
+      <p className="text-sm font-medium">
         {translate("settings.plugins.update.added.label", { version })}
-      </UI.Text>
-      <UI.Stack gap="tight" role="list">
+      </p>
+      <div className="flex min-w-0 flex-col gap-2" role="list">
         {added.map((capability) => (
-          <UI.Text key={capability} role="listitem">
+          <p key={capability} role="listitem" className="text-sm">
             {name(capability)}
-          </UI.Text>
+          </p>
         ))}
-      </UI.Stack>
+      </div>
     </>
   );
 }
 
-/**
- * Update to a newer version, or go back to an older one. If the other version
- * asks for different permissions, the difference is shown before anything
- * changes; nothing here promises more than the server does (the new version is
- * checked first, and a failed one leaves the old one running).
- */
 export function VersionChangeDialog(
   { kind, name, from, to, pending, failure, onCancel, onConfirm, onShowOrigin }:
     {
@@ -256,11 +284,9 @@ export function VersionChangeDialog(
       readonly pending: boolean;
       readonly failure: ChangeFailure | null;
       readonly onCancel: () => void;
-      /** Gets exactly the permissions the dialog showed as new, or nothing when none were added. */
       readonly onConfirm: (
         approval: readonly PluginCapability[] | undefined,
       ) => void;
-      /** Opens "Where {version} came from" for the version being moved to. */
       readonly onShowOrigin?: () => void;
     },
 ) {
@@ -295,143 +321,158 @@ export function VersionChangeDialog(
     })
     : translate("settings.plugins.versions.goBack");
   return (
-    <UI.Dialog
-      open
-      onOpenChange={(next) => !next && !pending && onCancel()}
-      state={pending ? "submitting" : "open"}
-      title={title}
-      variant="form"
-    >
-      <UI.Stack gap="standard">
-        <UI.Text>
-          {translate("settings.plugins.update.fromTo", {
-            from: fromName,
-            to: to.versionName,
-          })}
-        </UI.Text>
-        {when === "" ? null : (
-          <UI.Text variant="caption">
-            {translate("settings.plugins.update.published", { when })}
-          </UI.Text>
-        )}
-        {onShowOrigin === undefined ? null : (
-          <UI.Inline gap="compact">
-            <UI.Button variant="secondary" onClick={onShowOrigin}>
-              {translate("settings.plugins.update.origin", {
-                version: to.versionName,
-              })}
-            </UI.Button>
-          </UI.Inline>
-        )}
-        {changes
-          ? (
-            <UI.Stack gap="standard">
-              {difference.added.length === 0 ? null : (
-                <UI.Stack gap="tight">
-                  <AddedPermissions
-                    version={to.versionName}
-                    added={difference.added}
-                  />
-                  <UI.Text variant="caption">
-                    {translate("settings.plugins.update.added.caption", {
-                      kept: capabilitiesOf(to).length - difference.added.length,
-                      version: to.versionName,
-                    })}
-                  </UI.Text>
-                </UI.Stack>
-              )}
-              {difference.removed.length === 0 ? null : (
-                <UI.Text>
-                  {translate("settings.plugins.update.noLonger", {
-                    list: words.list(difference.removed),
+    <Dialog open onOpenChange={(next) => !next && !pending && onCancel()}>
+      <DialogContent
+        aria-busy={pending || undefined}
+        data-state-detail={pending ? "submitting" : "open"}
+        className="sm:max-w-lg"
+      >
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="flex min-w-0 flex-col gap-4">
+          <p className="text-sm">
+            {translate("settings.plugins.update.fromTo", {
+              from: fromName,
+              to: to.versionName,
+            })}
+          </p>
+          {when === "" ? null : (
+            <p className="text-xs text-muted-foreground">
+              {translate("settings.plugins.update.published", { when })}
+            </p>
+          )}
+          {onShowOrigin === undefined
+            ? null
+            : (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  className="pointer-coarse:h-11"
+                  onClick={onShowOrigin}
+                >
+                  {translate("settings.plugins.update.origin", {
+                    version: to.versionName,
                   })}
-                </UI.Text>
-              )}
-            </UI.Stack>
-          )
-          : null}
-        {kind === "update" && failure === "failed"
-          ? null
-          : (
-            <UI.Text variant="hint">
-              {kind === "update"
-                ? translate("settings.plugins.update.check", { from: fromName })
-                : translate("settings.plugins.goBack.body", {
-                  name,
+                </Button>
+              </div>
+            )}
+          {changes
+            ? (
+              <div className="flex min-w-0 flex-col gap-4">
+                {difference.added.length === 0
+                  ? null
+                  : (
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <AddedPermissions
+                        version={to.versionName}
+                        added={difference.added}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {translate("settings.plugins.update.added.caption", {
+                          kept: capabilitiesOf(to).length -
+                            difference.added.length,
+                          version: to.versionName,
+                        })}
+                      </p>
+                    </div>
+                  )}
+                {difference.removed.length === 0
+                  ? null
+                  : (
+                    <p className="text-sm">
+                      {translate("settings.plugins.update.noLonger", {
+                        list: words.list(difference.removed),
+                      })}
+                    </p>
+                  )}
+              </div>
+            )
+            : null}
+          {kind === "update" && failure === "failed"
+            ? null
+            : (
+              <p className="text-sm text-muted-foreground">
+                {kind === "update"
+                  ? translate("settings.plugins.update.check", {
+                    from: fromName,
+                  })
+                  : translate("settings.plugins.goBack.body", {
+                    name,
+                    version: to.versionName,
+                    current: fromName,
+                  })}
+              </p>
+            )}
+          {failure === "changed"
+            ? (
+              <Notice tone="warning" role="alert">
+                {translate("settings.plugins.update.added.changed", {
+                  version: to.versionName,
+                })}
+              </Notice>
+            )
+            : failure === null
+            ? null
+            : kind === "update" && failure === "failed"
+            ? (
+              <Notice tone="error" role="alert">
+                <p className="text-sm">
+                  {translate("settings.plugins.update.failed.title", {
+                    next: to.versionName,
+                  })}
+                </p>
+                <p className="text-sm">
+                  {fromName === ""
+                    ? translate("settings.plugins.update.failed.bodyUnknown", {
+                      next: to.versionName,
+                    })
+                    : translate("settings.plugins.update.failed.body", {
+                      version: fromName,
+                      next: to.versionName,
+                    })}
+                </p>
+              </Notice>
+            )
+            : kind === "goBack" && failure === "failed"
+            ? (
+              <Notice tone="error" role="alert">
+                {translate("settings.plugins.goBack.refused", {
                   version: to.versionName,
                   current: fromName,
                 })}
-            </UI.Text>
-          )}
-        {failure === "changed"
-          ? (
-            <UI.InlineNotice tone="warning" role="alert">
-              {translate("settings.plugins.update.added.changed", {
-                version: to.versionName,
-              })}
-            </UI.InlineNotice>
-          )
-          : failure === null
-          ? null
-          : kind === "update" && failure === "failed"
-          ? (
-            <UI.InlineNotice tone="error" role="alert">
-              <UI.Text>
-                {translate("settings.plugins.update.failed.title", {
-                  next: to.versionName,
-                })}
-              </UI.Text>
-              <UI.Text>
-                {fromName === ""
-                  ? translate("settings.plugins.update.failed.bodyUnknown", {
-                    next: to.versionName,
-                  })
-                  : translate("settings.plugins.update.failed.body", {
-                    version: fromName,
-                    next: to.versionName,
-                  })}
-              </UI.Text>
-            </UI.InlineNotice>
-          )
-          : kind === "goBack" && failure === "failed"
-          ? (
-            <UI.InlineNotice tone="error" role="alert">
-              {translate("settings.plugins.goBack.refused", {
-                version: to.versionName,
-                current: fromName,
-              })}
-            </UI.InlineNotice>
-          )
-          : <FailureNotice failure={failure} what={title} />}
-        <UI.Inline gap="compact">
-          <UI.Button variant="secondary" disabled={pending} onClick={onCancel}>
-            {kind === "update"
-              ? translate("settings.plugins.update.notNow")
-              : translate("core.actions.cancel")}
-          </UI.Button>
-          <UI.Button
-            variant="primary"
-            disabled={pending}
-            onClick={() =>
-              onConfirm(
+              </Notice>
+            )
+            : <FailureNotice failure={failure} what={title} />}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              className="pointer-coarse:h-11"
+              disabled={pending}
+              onClick={onCancel}
+            >
+              {kind === "update"
+                ? translate("settings.plugins.update.notNow")
+                : translate("core.actions.cancel")}
+            </Button>
+            <Button
+              className="pointer-coarse:h-11"
+              disabled={pending}
+              onClick={() => onConfirm(
                 difference.added.length > 0 ? difference.added : undefined,
               )}
-          >
-            {failure === "failed" && kind === "update"
-              ? translate("settings.plugins.update.retry")
-              : confirmLabel}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
-    </UI.Dialog>
+            >
+              {failure === "failed" && kind === "update"
+                ? translate("settings.plugins.update.retry")
+                : confirmLabel}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/**
- * Going back to a version with the data it left (#76, case C). The move
- * replaces what the plugin has saved since, so it is asked once, in words that
- * say what goes and what comes back.
- */
 export function RestoreDialog(
   {
     name,
@@ -448,7 +489,6 @@ export function RestoreDialog(
     readonly to: PluginVersion;
     readonly from: PluginVersion | undefined;
     readonly copy: PluginStateCopy;
-    /** Permissions the version being restored asks for beyond the installed one. */
     readonly added: readonly PluginCapability[];
     readonly pending: boolean;
     readonly failure: ChangeFailure | null;
@@ -465,108 +505,117 @@ export function RestoreDialog(
     timeZone,
   }).format(new Date(copy.takenAt));
   const current = from?.versionName ?? "";
-  // The installed version is not in the loaded list: say it without its name,
-  // never with a blank where the name belongs.
   const known = current !== "";
   return (
-    <UI.AlertDialog
-      open
-      onOpenChange={(next) => !next && !pending && onCancel()}
-      state={pending ? "confirming" : "open"}
-      title={translate("settings.plugins.restore.title", {
-        version: to.versionName,
-      })}
-      cancelAction={
-        <UI.Button variant="secondary" disabled={pending} onClick={onCancel}>
-          {translate("core.actions.cancel")}
-        </UI.Button>
-      }
-      confirmAction={
-        <UI.Button
-          variant="destructive"
-          disabled={pending || failure === "noCopy"}
-          onClick={() => onConfirm(added.length > 0 ? added : undefined)}
-        >
-          {added.length > 0
-            ? translate("settings.plugins.restore.confirmAllow", {
+    <Dialog open onOpenChange={(next) => !next && !pending && onCancel()}>
+      <DialogContent
+        role="alertdialog"
+        aria-busy={pending || undefined}
+        data-state-detail={pending ? "confirming" : "open"}
+        showCloseButton={false}
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {translate("settings.plugins.restore.title", {
               version: to.versionName,
-              count: added.length,
-            })
-            : translate("settings.plugins.restore.confirm")}
-        </UI.Button>
-      }
-    >
-      <UI.Stack gap="standard">
-        <UI.Stack gap="tight">
-          <UI.Text>
-            {known
-              ? translate("settings.plugins.restore.body", {
-                version: to.versionName,
-                name,
-                current,
-              })
-              : translate("settings.plugins.restore.bodyUnknown", {
-                version: to.versionName,
-                name,
-              })}
-          </UI.Text>
-          <UI.Text>
-            {translate("settings.plugins.restore.data", {
-              when,
-              count: copy.itemCount,
             })}
-          </UI.Text>
-          <UI.Text>
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-2">
+            <p className="text-sm">
+              {known
+                ? translate("settings.plugins.restore.body", {
+                  version: to.versionName,
+                  name,
+                  current,
+                })
+                : translate("settings.plugins.restore.bodyUnknown", {
+                  version: to.versionName,
+                  name,
+                })}
+            </p>
+            <p className="text-sm">
+              {translate("settings.plugins.restore.data", {
+                when,
+                count: copy.itemCount,
+              })}
+            </p>
+            <p className="text-sm">
+              {known
+                ? translate("settings.plugins.restore.removed", { current })
+                : translate("settings.plugins.restore.removedUnknown")}
+            </p>
+          </div>
+          {added.length === 0
+            ? null
+            : (
+              <div className="flex min-w-0 flex-col gap-2">
+                <AddedPermissions version={to.versionName} added={added} />
+              </div>
+            )}
+          <p className="text-xs text-muted-foreground">
             {known
-              ? translate("settings.plugins.restore.removed", { current })
-              : translate("settings.plugins.restore.removedUnknown")}
-          </UI.Text>
-        </UI.Stack>
-        {added.length === 0 ? null : (
-          <UI.Stack gap="tight">
-            <AddedPermissions version={to.versionName} added={added} />
-          </UI.Stack>
-        )}
-        <UI.Text variant="caption">
-          {known
-            ? translate("settings.plugins.restore.caption", { current })
-            : translate("settings.plugins.restore.captionUnknown", { name })}
-        </UI.Text>
-        {failure === "noCopy"
-          ? (
-            <UI.InlineNotice tone="warning" role="alert">
-              {translate("settings.plugins.restore.noCopy", {
+              ? translate("settings.plugins.restore.caption", { current })
+              : translate("settings.plugins.restore.captionUnknown", { name })}
+          </p>
+          {failure === "noCopy"
+            ? (
+              <Notice tone="warning" role="alert">
+                {translate("settings.plugins.restore.noCopy", {
+                  version: to.versionName,
+                  name,
+                })}
+              </Notice>
+            )
+            : failure === "changed"
+            ? (
+              <Notice tone="warning" role="alert">
+                {translate("settings.plugins.update.added.changed", {
+                  version: to.versionName,
+                })}
+              </Notice>
+            )
+            : failure === null
+            ? null
+            : (
+              <FailureNotice
+                failure={failure}
+                what={translate("settings.plugins.restore.confirm")}
+              />
+            )}
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            className="pointer-coarse:h-11"
+            disabled={pending}
+            onClick={onCancel}
+          >
+            {translate("core.actions.cancel")}
+          </Button>
+          <Button
+            variant="destructive"
+            className="pointer-coarse:h-11"
+            disabled={pending || failure === "noCopy"}
+            onClick={() => onConfirm(added.length > 0 ? added : undefined)}
+          >
+            {added.length > 0
+              ? translate("settings.plugins.restore.confirmAllow", {
                 version: to.versionName,
-                name,
-              })}
-            </UI.InlineNotice>
-          )
-          : failure === "changed"
-          ? (
-            <UI.InlineNotice tone="warning" role="alert">
-              {translate("settings.plugins.update.added.changed", {
-                version: to.versionName,
-              })}
-            </UI.InlineNotice>
-          )
-          : failure === null
-          ? null
-          : (
-            <FailureNotice
-              failure={failure}
-              what={translate("settings.plugins.restore.confirm")}
-            />
-          )}
-      </UI.Stack>
-    </UI.AlertDialog>
+                count: added.length,
+              })
+              : translate("settings.plugins.restore.confirm")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/** Turn off: it stops for everyone and loses its permissions; saved data is kept. */
 export function TurnOffDialog(
   { name, count, pending, failure, onCancel, onConfirm }: {
     readonly name: string;
-    /** How many permissions it loses; null when the installed version cannot be read. */
     readonly count: number | null;
     readonly pending: boolean;
     readonly failure: ChangeFailure | null;
@@ -576,44 +625,56 @@ export function TurnOffDialog(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.AlertDialog
-      open
-      onOpenChange={(next) => !next && !pending && onCancel()}
-      state={pending ? "confirming" : "open"}
-      title={translate("settings.plugins.turnOff.title", { name })}
-      cancelAction={
-        <UI.Button variant="secondary" disabled={pending} onClick={onCancel}>
-          {translate("core.actions.cancel")}
-        </UI.Button>
-      }
-      confirmAction={
-        <UI.Button variant="primary" disabled={pending} onClick={onConfirm}>
-          {translate("settings.plugins.turnOff.action")}
-        </UI.Button>
-      }
-    >
-      <UI.Stack gap="tight">
-        <UI.Text>
-          {count === null
-            ? translate("settings.plugins.turnOff.bodyUnknown")
-            : translate("settings.plugins.turnOff.body", { count })}
-        </UI.Text>
-        {failure === null ? null : (
-          <FailureNotice
-            failure={failure}
-            what={translate("settings.plugins.turnOff.action")}
-          />
-        )}
-      </UI.Stack>
-    </UI.AlertDialog>
+    <Dialog open onOpenChange={(next) => !next && !pending && onCancel()}>
+      <DialogContent
+        role="alertdialog"
+        aria-busy={pending || undefined}
+        data-state-detail={pending ? "confirming" : "open"}
+        showCloseButton={false}
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {translate("settings.plugins.turnOff.title", { name })}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="text-sm">
+            {count === null
+              ? translate("settings.plugins.turnOff.bodyUnknown")
+              : translate("settings.plugins.turnOff.body", { count })}
+          </p>
+          {failure === null ? null : (
+            <FailureNotice
+              failure={failure}
+              what={translate("settings.plugins.turnOff.action")}
+            />
+          )}
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            className="pointer-coarse:h-11"
+            disabled={pending}
+            onClick={onCancel}
+          >
+            {translate("core.actions.cancel")}
+          </Button>
+          <Button
+            className="pointer-coarse:h-11"
+            disabled={pending}
+            onClick={onConfirm}
+          >
+            {translate("settings.plugins.turnOff.action")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/** Remove: it stops working at once and cannot be brought back. */
 export function RemoveDialog(
   { name, who, pending, failure, onCancel, onConfirm }: {
     readonly name: string;
-    /** Who loses it, already worded: "everyone in Acme" or "you". */
     readonly who: string;
     readonly pending: boolean;
     readonly failure: ChangeFailure | null;
@@ -623,33 +684,49 @@ export function RemoveDialog(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.AlertDialog
-      open
-      variant="destructive"
-      onOpenChange={(next) => !next && !pending && onCancel()}
-      state={pending ? "confirming" : "open"}
-      title={translate("settings.plugins.remove.title", { name })}
-      cancelAction={
-        <UI.Button variant="secondary" disabled={pending} onClick={onCancel}>
-          {translate("core.actions.cancel")}
-        </UI.Button>
-      }
-      confirmAction={
-        <UI.Button variant="destructive" disabled={pending} onClick={onConfirm}>
-          {translate("settings.plugins.remove.action")}
-        </UI.Button>
-      }
-    >
-      <UI.Stack gap="standard">
-        <UI.Text>{translate("settings.plugins.remove.body", { who })}</UI.Text>
-        {failure === null ? null : (
-          <FailureNotice
-            failure={failure}
-            what={translate("settings.plugins.remove.action")}
-            failed={translate("settings.plugins.remove.failed")}
-          />
-        )}
-      </UI.Stack>
-    </UI.AlertDialog>
+    <Dialog open onOpenChange={(next) => !next && !pending && onCancel()}>
+      <DialogContent
+        role="alertdialog"
+        aria-busy={pending || undefined}
+        data-state-detail={pending ? "confirming" : "open"}
+        showCloseButton={false}
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {translate("settings.plugins.remove.title", { name })}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex min-w-0 flex-col gap-4">
+          <p className="text-sm">
+            {translate("settings.plugins.remove.body", { who })}
+          </p>
+          {failure === null ? null : (
+            <FailureNotice
+              failure={failure}
+              what={translate("settings.plugins.remove.action")}
+              failed={translate("settings.plugins.remove.failed")}
+            />
+          )}
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            className="pointer-coarse:h-11"
+            disabled={pending}
+            onClick={onCancel}
+          >
+            {translate("core.actions.cancel")}
+          </Button>
+          <Button
+            variant="destructive"
+            className="pointer-coarse:h-11"
+            disabled={pending}
+            onClick={onConfirm}
+          >
+            {translate("settings.plugins.remove.action")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

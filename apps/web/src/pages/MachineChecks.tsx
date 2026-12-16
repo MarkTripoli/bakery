@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { LoaderCircleIcon } from "lucide-react";
-import { DataTable, StackedRow } from "@bakery/ui";
+import { DataTable, StackedRow } from "@/components/ui/data-table";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { HelpTip } from "@/components/help-tip";
 import { Badge } from "@/components/ui/badge";

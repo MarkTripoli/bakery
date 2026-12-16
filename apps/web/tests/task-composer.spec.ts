@@ -812,9 +812,15 @@ test("the chips under the box set the title and type, and Workflow opens its pic
   await field.description(page).fill("Fix the login page\nKeep the old URL");
   const details = page.getByRole("group", { name: "Task details" });
   await expect(
-    details.getByRole("button", { name: "Edit the title: Fix the login page" }),
+    details.getByRole("button", {
+      name: "Title: Fix the login page",
+      exact: true,
+    }),
   ).toBeVisible();
-  await details.getByRole("button", { name: /^Edit the title/ }).click();
+  await details.getByRole("button", {
+    name: "Title: Fix the login page",
+    exact: true,
+  }).click();
   await page.getByRole("textbox", { name: "Title", exact: true }).fill(
     "Login page fix",
   );
@@ -824,14 +830,23 @@ test("the chips under the box set the title and type, and Workflow opens its pic
   ) {
     await page.setViewportSize(size);
     await expect(
-      details.getByRole("button", { name: "Edit the title: Login page fix" }),
+      details.getByRole("button", {
+        name: "Title: Login page fix",
+        exact: true,
+      }),
     ).toBeVisible();
   }
-  await details.getByRole("button", { name: "Type: Feature" }).click();
+  await details.getByRole("button", { name: "Type: Feature", exact: true })
+    .click();
   await page.getByRole("menuitemradio", { name: "Bug" }).click();
-  await expect(details.getByRole("button", { name: "Type: Bug" }))
+  await expect(details.getByRole("button", { name: "Type: Bug", exact: true }))
     .toBeVisible();
-  await details.getByRole("button", { name: /^Workflow: / }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await still(page, "new-task-detail-chips-phone");
+  await details.getByRole("button", {
+    name: "Workflow: None: one agent does the whole task",
+    exact: true,
+  }).click();
   await expect(field.preset(page)).toBeFocused();
   await field.start(page).click();
   await expect.poll(() => seen.tasks.length).toBe(1);
@@ -1338,7 +1353,7 @@ test("a run refused with STATE_CONFLICT leaves a draft that shows the same setup
     label: "Fixed coding",
   });
   await expect(page.getByText(REASON_COPY.coding_agent_unbound)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+  await expect(page.getByRole("button", { name: "Start agent", exact: true }))
     .toBeEnabled();
   // Nothing was duplicated: the task exists once, as a draft.
   expect(seen.tasks).toHaveLength(1);
@@ -1386,10 +1401,13 @@ test("Start run on a draft task uses its own scoped intent and replays it after 
   await expect(page.getByText("Start a run", { exact: true })).toBeVisible();
   await expect(
     page.getByText(
-      "This task has no run yet. Choose a workflow to start one.",
+      "The agent starts with the coding workflow. Pick another one first if you want.",
     ),
   ).toBeVisible();
-  const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  const startRun = page.getByRole("button", {
+    name: "Start agent",
+    exact: true,
+  });
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
@@ -1536,15 +1554,18 @@ test("keyboard order follows the form", async ({ page }) => {
   expect(order.map((entry) => entry.split(":")[0])).toEqual([
     "div",
     "button",
+    "button",
+    "button",
+    "button",
     "select",
     "button",
     "summary",
-    "button",
-    "select",
-    "input",
   ]);
-  expect(order[1]).toContain("browse");
-  expect(order[3]).toContain("Start task");
+  expect(order[1]).toContain("Title: ");
+  expect(order[2]).toContain("Type: ");
+  expect(order[3]).toContain("Workflow: ");
+  expect(order[4]).toContain("browse");
+  expect(order[6]).toContain("Start task");
 });
 
 // Coarse-pointer floor: 44px. The iPhone project is the coarse pointer.
@@ -1651,22 +1672,19 @@ test("a budget the person typed stays when they switch workflow (#429)", async (
   await expect(field.budget(page)).toHaveValue("7.50");
 });
 
-test("Start run waits for a workflow and says how to start one", async ({ page }) => {
+test("Start agent opens with the coding workflow already chosen", async ({ page }) => {
   const seen = await mockComposer(page, { taskAfterRun: undefined });
   await page.goto(`/tasks/${taskId}`);
   const workflow = page.getByRole("combobox", { name: /^Workflow/ });
-  const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  const startRun = page.getByRole("button", {
+    name: "Start agent",
+    exact: true,
+  });
   const hint = page.getByText("Pick a workflow to start a run.");
-  await expect(workflow).toHaveValue("");
-  await expect(startRun).toBeDisabled();
-  await expect(hint).toBeVisible();
-  await expect(startRun).toHaveAccessibleDescription(
-    "Pick a workflow to start a run.",
-  );
-  expect(seen.runs).toHaveLength(0);
-  await workflow.selectOption({ label: "Fixed coding" });
+  await expect(workflow).toHaveValue("fixed-coding");
   await expect(startRun).toBeEnabled();
   await expect(hint).toHaveCount(0);
+  expect(seen.runs).toHaveLength(0);
 });
 
 const GATES_INPUTS = {
@@ -2400,7 +2418,7 @@ test("a draft task with no repository starts Written content from its own page (
   });
   await page.mouse.move(5, 5);
   await still(page, "task-start-written-content");
-  await start.getByRole("button", { name: "Start run", exact: true }).click();
+  await start.getByRole("button", { name: "Start agent", exact: true }).click();
   await expect.poll(() => seen.runs.length).toBe(1);
   expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
 });
@@ -2771,7 +2789,7 @@ test("Start run on a task page gives the run the files attached to the task (#44
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
-  await page.getByRole("button", { name: "Start run", exact: true }).click();
+  await page.getByRole("button", { name: "Start agent", exact: true }).click();
   await expect.poll(() => seen.runs.length).toBe(1);
   expect(seen.runs[0].body).toMatchObject({
     attachmentVersionIds: [attachmentVersionId],

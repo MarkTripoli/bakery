@@ -1,7 +1,6 @@
 import { type ReactNode, useContext, useId, useRef } from "react";
 import {
   type ArtifactViewerContent,
-  artifactViewerRegion,
   CodeDiff,
   CodeEditor,
   HighlightedCode,
@@ -10,6 +9,7 @@ import {
   useOverflowClip,
   withoutTransportReturns,
 } from "@bakery/ui";
+import { artifactViewerRegion } from "@/lib/artifact-viewer-region";
 import { Button } from "@/components/ui/button";
 import { DiffReview } from "@/components/diff-review";
 import { cn } from "@/lib/utils";

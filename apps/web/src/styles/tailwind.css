@@ -167,6 +167,11 @@
 @source "../pages/task-waiting/RouteWaiting.tsx";
 @source "../pages/task-waiting/WaitingFor.tsx";
 @source "../pages/TaskRunArchive.tsx";
+@source "../pages/plugins";
+@source "../pages/PluginAuthoringPage.tsx";
+@source "../pages/PluginFramePage.tsx";
+@source "../pages/PluginPage.tsx";
+@source "../pages/PluginsPage.tsx";
 @source "../pages/task-run-retry";
 @source "../pages/task-run-wait";
 
