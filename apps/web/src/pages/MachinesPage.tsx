@@ -3,7 +3,11 @@ import type { Translator } from "@bakery/i18n";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { SearchIcon, XIcon } from "lucide-react";
-import { Breadcrumbs, PageHeader, SettingsContent } from "@/components/page-header";
+import {
+  Breadcrumbs,
+  PageHeader,
+  SettingsContent,
+} from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -255,7 +259,13 @@ export function MachinesPage() {
                       ? "machines.empty.description"
                       : "machines.empty.adminOnly") as never,
                   )}
-                  {isAdmin ? <span className="mt-4 flex justify-center">{addMachine}</span> : null}
+                  {isAdmin
+                    ? (
+                      <span className="mt-4 flex justify-center">
+                        {addMachine}
+                      </span>
+                    )
+                    : null}
                 </>
               }
             />
@@ -295,7 +305,9 @@ export function MachinesPage() {
                     {query.length > 0
                       ? (
                         <Button
-                          aria-label={translate("core.actions.clearSearch" as never)}
+                          aria-label={translate(
+                            "core.actions.clearSearch" as never,
+                          )}
                           className="absolute right-0.5"
                           onClick={() => setQuery("")}
                           size="icon-sm"

@@ -402,14 +402,20 @@ export function MachineAgents(
           </HelpTip>
         </>
       }
-      action={phone ? headerCheck : (
-        <div className="flex flex-wrap items-center gap-2">
-          {checkedAt
-            ? <span className="text-sm text-muted-foreground">{checkedAt}</span>
-            : null}
-          {headerCheck}
-        </div>
-      )}
+      action={phone
+        ? headerCheck
+        : (
+          <div className="flex flex-wrap items-center gap-2">
+            {checkedAt
+              ? (
+                <span className="text-sm text-muted-foreground">
+                  {checkedAt}
+                </span>
+              )
+              : null}
+            {headerCheck}
+          </div>
+        )}
     >
       <div className="flex flex-col gap-2">
         {phone && checkedAt

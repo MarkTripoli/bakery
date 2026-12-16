@@ -115,7 +115,12 @@ export function MachineStatusLine(
   return (
     <div className="flex flex-wrap items-center gap-2" data-line="status">
       {progress.kind === "waiting" || progress.kind === "checking"
-        ? <Loader2Icon aria-hidden="true" className="size-4 animate-spin text-muted-foreground" />
+        ? (
+          <Loader2Icon
+            aria-hidden="true"
+            className="size-4 animate-spin text-muted-foreground"
+          />
+        )
         : null}
       <p
         className="text-sm text-muted-foreground"

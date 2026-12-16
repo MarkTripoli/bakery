@@ -8,7 +8,10 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 
-type SemanticOwnerAttribute = "data-state" | "data-ui-component" | "data-variant";
+type SemanticOwnerAttribute =
+  | "data-state"
+  | "data-ui-component"
+  | "data-variant";
 
 type SemanticNativeProps<Props> =
   & Omit<Props, "className" | "style" | SemanticOwnerAttribute>
@@ -118,7 +121,8 @@ export function PageHeader(
             <div
               className={cn(
                 "flex items-center gap-2",
-                actionsLayout === "stack" && "max-sm:w-full max-sm:flex-col max-sm:items-stretch",
+                actionsLayout === "stack" &&
+                  "max-sm:w-full max-sm:flex-col max-sm:items-stretch",
                 actionsLayout === "row" && "flex-wrap",
               )}
               data-layout={actionsLayout}
@@ -274,7 +278,11 @@ export function Breadcrumbs(
                       {item.label}
                     </span>
                   )
-                  : <BreadcrumbLink href={item.href}>{item.label}</BreadcrumbLink>}
+                  : (
+                    <BreadcrumbLink href={item.href}>
+                      {item.label}
+                    </BreadcrumbLink>
+                  )}
                 {item.menu}
               </BreadcrumbItem>
               {last ? null : <BreadcrumbSeparator />}

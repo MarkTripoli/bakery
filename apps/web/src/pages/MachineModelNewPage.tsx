@@ -289,7 +289,8 @@ export function MachineModelNewPage(
                     value={row.agent}
                     checked={draft.agent === row.agent}
                     disabled={!agentChoosable(row)}
-                    onChange={() => set({ agent: row.agent })}
+                    onChange={() =>
+                      set({ agent: row.agent })}
                     title={say(`machines.agent.${row.agent}`)}
                     description={agentChoosable(row)
                       ? undefined

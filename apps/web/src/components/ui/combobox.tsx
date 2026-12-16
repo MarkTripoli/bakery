@@ -12,7 +12,10 @@ export type ComboboxOption = {
 
 export type ComboboxProps =
   & Omit<
-    & Omit<SelectHTMLAttributes<HTMLSelectElement>, "className" | "style" | OwnerAttribute>
+    & Omit<
+      SelectHTMLAttributes<HTMLSelectElement>,
+      "className" | "style" | OwnerAttribute
+    >
     & Partial<Record<OwnerAttribute, never>>,
     "children" | "multiple"
   >
@@ -130,12 +133,14 @@ export function Combobox(
         : null}
     </label>
   );
-  const helped = help === undefined ? control : (
-    <div className="relative flex min-w-0 flex-col" data-slot="combobox-help">
-      {control}
-      <span className="absolute top-0 right-0">{help}</span>
-    </div>
-  );
+  const helped = help === undefined
+    ? control
+    : (
+      <div className="relative flex min-w-0 flex-col" data-slot="combobox-help">
+        {control}
+        <span className="absolute top-0 right-0">{help}</span>
+      </div>
+    );
   if (!error) return helped;
   return (
     <div className="flex min-w-0 flex-col gap-1" data-slot="combobox-field">

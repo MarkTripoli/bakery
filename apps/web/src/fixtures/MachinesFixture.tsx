@@ -33,7 +33,11 @@ export function MachinesFixture() {
     | undefined;
   if (state === "detail") {
     return (
-      <div className="flex flex-col gap-4 p-6" data-slot="machines-fixture" data-state="detail">
+      <div
+        className="flex flex-col gap-4 p-6"
+        data-slot="machines-fixture"
+        data-state="detail"
+      >
         <PageHeader
           variant="list"
           flush
@@ -52,7 +56,11 @@ export function MachinesFixture() {
   if (state === "accepted" || state === "complete") {
     const stage = enrollmentState[state];
     return (
-      <div className="flex flex-col gap-4 p-6" data-slot="machines-fixture" data-state={stage}>
+      <div
+        className="flex flex-col gap-4 p-6"
+        data-slot="machines-fixture"
+        data-state={stage}
+      >
         <PageHeader
           variant="list"
           flush
@@ -81,7 +89,11 @@ export function MachinesFixture() {
     ? "ready"
     : state;
   return (
-    <div className="flex flex-col gap-4 p-6" data-slot="machines-fixture" data-state={listState}>
+    <div
+      className="flex flex-col gap-4 p-6"
+      data-slot="machines-fixture"
+      data-state={listState}
+    >
       <PageHeader
         variant="list"
         flush
@@ -97,7 +109,10 @@ export function MachinesFixture() {
       </p>
       {listState === "ready"
         ? (
-          <ul className="flex flex-col divide-y divide-border" aria-label={text("workerList.title")}>
+          <ul
+            className="flex flex-col divide-y divide-border"
+            aria-label={text("workerList.title")}
+          >
             {LIST_ROWS.map((row) => (
               <li key={row} className="flex flex-col gap-0.5 py-3">
                 <h2 className="text-sm font-medium">

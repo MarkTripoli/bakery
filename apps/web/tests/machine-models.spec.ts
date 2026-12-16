@@ -836,7 +836,10 @@ test.describe("machine page: Add a model", () => {
       "aria-invalid",
       "true",
     );
-    await expect(page.locator('[data-slot="form-field"] [role="alert"].text-destructive').first()).toBeVisible();
+    await expect(
+      page.locator('[data-slot="form-field"] [role="alert"].text-destructive')
+        .first(),
+    ).toBeVisible();
     await expect(page.locator("label", { hasText: /^Provider\*/ }))
       .toBeVisible();
     await still(page, "add-model-empty-form-errors");

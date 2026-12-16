@@ -1,7 +1,10 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "cn";
 
-type SemanticOwnerAttribute = "data-state" | "data-ui-component" | "data-variant";
+type SemanticOwnerAttribute =
+  | "data-state"
+  | "data-ui-component"
+  | "data-variant";
 
 type SemanticNativeProps<Props> =
   & Omit<Props, "className" | "style" | SemanticOwnerAttribute>

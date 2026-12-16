@@ -223,7 +223,11 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
   if (access.isPending) {
     return frame(
       <LoadingArea page>
-        <p aria-busy="true" className="text-sm text-muted-foreground" role="status">
+        <p
+          aria-busy="true"
+          className="text-sm text-muted-foreground"
+          role="status"
+        >
           {translate("machines.loading" as never)}
         </p>
       </LoadingArea>,
@@ -423,19 +427,21 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                             { name: settings?.name ?? "" },
                           )}
                         </ArtifactNotice>
-                        {state === "canceled" ? null : (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                              variant="default"
-                              disabled={busy || status.data === undefined}
-                              onClick={() => void newSettings()}
-                            >
-                              {translate(
-                                "machines.wizard.install.newSettings" as never,
-                              )}
-                            </Button>
-                          </div>
-                        )}
+                        {state === "canceled"
+                          ? null
+                          : (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                variant="default"
+                                disabled={busy || status.data === undefined}
+                                onClick={() => void newSettings()}
+                              >
+                                {translate(
+                                  "machines.wizard.install.newSettings" as never,
+                                )}
+                              </Button>
+                            </div>
+                          )}
                       </div>
                     )
                     : null}

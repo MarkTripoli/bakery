@@ -4,10 +4,7 @@ import { NothingHereState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CellStack, DataTable, StackedRow } from "@/components/ui/data-table";
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@/components/ui/toggle-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ArtifactAlertDialog, ArtifactNotice } from "./ArtifactPublish.tsx";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";

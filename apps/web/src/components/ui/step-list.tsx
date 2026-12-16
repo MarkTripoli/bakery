@@ -101,13 +101,15 @@ export function StepItem(
   const muted = status === "upcoming" && !numbered;
   return (
     <>
-      {group === undefined ? null : (
-        <li className="pt-4 pb-1" data-slot="step-item-group">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {group}
-          </h3>
-        </li>
-      )}
+      {group === undefined
+        ? null
+        : (
+          <li className="pt-4 pb-1" data-slot="step-item-group">
+            <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              {group}
+            </h3>
+          </li>
+        )}
       <li
         className={cn(
           "flex items-start gap-3 border-b py-3 last:border-b-0",
@@ -122,9 +124,7 @@ export function StepItem(
         <span
           className={cn(
             "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-xs font-medium",
-            numbered
-              ? "border-border text-foreground"
-              : MARK_TONE[status],
+            numbered ? "border-border text-foreground" : MARK_TONE[status],
           )}
           data-slot="step-item-mark"
         >
@@ -158,7 +158,10 @@ export function StepItem(
             : null}
           {Children.toArray(children).length > 0
             ? (
-              <div className="mt-2 flex flex-col gap-2" data-slot="step-item-detail">
+              <div
+                className="mt-2 flex flex-col gap-2"
+                data-slot="step-item-detail"
+              >
                 {children}
               </div>
             )
