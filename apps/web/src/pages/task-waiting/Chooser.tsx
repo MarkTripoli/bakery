@@ -330,7 +330,7 @@ export function Chooser(
               ? [{
                 id: "provider",
                 header: t("tasks.waiting.chooser.column.provider"),
-                width: "26%",
+                width: "30%",
                 cell: (row: Target) => (
                   <span className="flex min-w-0 items-center gap-2 pr-4">
                     <ProviderMark
@@ -345,11 +345,11 @@ export function Chooser(
             {
               id: "payment",
               header: t("tasks.waiting.chooser.column.payment"),
-              width: searching ? "22%" : "30%",
+              width: searching ? "20%" : "30%",
               cell: (row) => (
                 <span
                   className={cn(
-                    "text-sm",
+                    "block text-sm sm:pl-2",
                     choosable(row) ? "text-foreground" : "text-foreground/70",
                   )}
                 >
