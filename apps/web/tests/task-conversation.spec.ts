@@ -1747,7 +1747,7 @@ test("a run starting while editing keeps the typed brief and can move it to the 
     .click();
   await expect(message).toHaveValue("Already here.\n\nRetry twice.");
   await expect(message).toBeFocused();
-  await expect(page.getByLabel("Ask agent", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Agent", { exact: true })).toBeChecked();
   await expect(brief(page).getByRole("textbox")).toHaveCount(0);
   await expect(editBrief(page)).toHaveCount(0);
   expect(state.sent).toHaveLength(0);
@@ -1938,16 +1938,16 @@ test("the draft persists across reload and is never sent until Send", async ({ p
   expect(state.sent).toHaveLength(1);
   expect(state.sent[0].body).toMatchObject({
     body: "A private thought",
-    intent: "discussion",
+    intent: "agent_request",
   });
   expect(state.sent[0].key).toBe(state.sent[0].body.clientMessageId);
   await expect(page.getByRole("textbox", { name: "Message this task" }))
     .toHaveValue("");
 });
 
-test("Ask agent sends an agent request", async ({ page }) => {
+test("Agent sends an agent request", async ({ page }) => {
   const state = await open(page);
-  await page.getByLabel("Ask agent", { exact: true }).check({ force: true });
+  await page.getByLabel("Agent", { exact: true }).check({ force: true });
   await page.getByRole("textbox", { name: "Message this task" }).fill(
     "Draft a plan",
   );
@@ -2196,7 +2196,7 @@ test("Start run right after approving still carries the approval id", async ({ p
   holdApprovals = true;
   await approve(page, 3).click();
   await expect(page.getByText("You approved plan, version 3")).toBeVisible();
-  const start = page.getByRole("button", { name: "Start run", exact: true });
+  const start = page.getByRole("button", { name: "Start agent", exact: true });
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
@@ -4984,7 +4984,7 @@ async function openStartRun(
   await showPlan(page);
   await approve(page, 3).click();
   await expect(page.getByText("You approved plan, version 3")).toBeVisible();
-  const start = page.getByRole("button", { name: "Start run", exact: true });
+  const start = page.getByRole("button", { name: "Start agent", exact: true });
   await expect(start).toBeVisible();
   return start;
 }
@@ -5036,7 +5036,7 @@ test("still: Start run with a workflow chosen", async ({ page }) => {
 
 const startRunNotice = (page: Page) =>
   page.locator('[data-ui-region="start-run"]').locator(
-    "[data-ui-component='inlineNotice'][tabindex='-1']",
+    "[data-ui-component='taskSetupNotice'][tabindex='-1']",
     { hasText: "This workflow cannot start here yet" },
   );
 
@@ -5171,14 +5171,14 @@ test("an expired approval hides Start a run, and Approve again brings it back", 
     (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
   );
   await expect(page.locator('[data-ui-region="start-run"]')).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+  await expect(page.getByRole("button", { name: "Start agent", exact: true }))
     .toHaveCount(0);
   await showPlan(page);
   await expect(plan(page)).toContainText("Approval expired");
   await page.getByRole("button", { name: "Approve again" }).click();
   await expect(page.locator('[data-ui-region="start-run"]')).toBeVisible();
   await still(page, "task-plan-approved-again");
-  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+  await expect(page.getByRole("button", { name: "Start agent", exact: true }))
     .toBeVisible();
 });
 
@@ -5263,7 +5263,7 @@ test("a Start run press that beats the expiry says the approval expired", async 
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
-  await page.getByRole("button", { name: "Start run", exact: true }).click();
+  await page.getByRole("button", { name: "Start agent", exact: true }).click();
   await expect(
     page.getByText(
       "This approval expired, so the run did not start. Approve the plan again, then start the run.",
@@ -5280,7 +5280,7 @@ test("a Start run press that beats the expiry says the approval expired", async 
   await expect(page.locator('[data-ui-region="start-run"]')).toContainText(
     "This approval expired",
   );
-  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+  await expect(page.getByRole("button", { name: "Start agent", exact: true }))
     .toHaveCount(0);
   await still(page, "task-start-run-approval-expired");
 });
@@ -7830,7 +7830,7 @@ test.describe("a written content task", () => {
     await region.getByRole("combobox", { name: /^Workflow/ }).selectOption({
       label: "Written content",
     });
-    await region.getByRole("button", { name: "Start run", exact: true })
+    await region.getByRole("button", { name: "Start agent", exact: true })
       .click();
     const missing = region.getByText(
       "Describe what to write. Use Edit title and brief, then start the run.",
@@ -8443,7 +8443,8 @@ test.describe("a written content task", () => {
     await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
       label: "Written content",
     });
-    await page.getByRole("button", { name: "Start run", exact: true }).click();
+    await page.getByRole("button", { name: "Start agent", exact: true })
+      .click();
     await expect.poll(() => started.length).toBe(1);
     expect(started[0]).toMatchObject({
       presetId: "content-factory",
@@ -8515,7 +8516,8 @@ test.describe("a written content task", () => {
     await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
       label: "Written content",
     });
-    await page.getByRole("button", { name: "Start run", exact: true }).click();
+    await page.getByRole("button", { name: "Start agent", exact: true })
+      .click();
     await expect.poll(() => started).toBe(true);
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toHaveCount(0);

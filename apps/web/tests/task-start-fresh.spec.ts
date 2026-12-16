@@ -490,10 +490,10 @@ test("Start fresh from main starts the run asking for a fresh start", async ({ p
     });
   });
   await offer(page).click();
-  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
-    index: 1,
-  });
-  await page.getByRole("button", { name: "Start run", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
+    "fixed-coding",
+  );
+  await page.getByRole("button", { name: "Start agent", exact: true }).click();
   await expect.poll(() => started.length).toBe(1);
   await expect(page.getByRole("button", { name: "Starting run…" }))
     .toBeVisible();
@@ -526,10 +526,10 @@ test("a plain Start a new run does not ask for a fresh start", async ({ page }) 
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(startNew).toBeFocused();
   await startNew.click();
-  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
-    index: 1,
-  });
-  await page.getByRole("button", { name: "Start run", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
+    "fixed-coding",
+  );
+  await page.getByRole("button", { name: "Start agent", exact: true }).click();
   await expect.poll(() => started.length).toBe(1);
   expect(started[0]).not.toHaveProperty("startFresh");
 });
@@ -541,7 +541,10 @@ test("Start a new run brings the whole form into view, Start run included", asyn
   await page.getByRole("button", { name: "Start a new run" }).click();
   await expect(page.getByRole("heading", { name: "Start a run" }))
     .toBeFocused();
-  const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  const startRun = page.getByRole("button", {
+    name: "Start agent",
+    exact: true,
+  });
   await expect(startRun).toBeInViewport();
   if (projectWindow !== null) await page.setViewportSize(projectWindow);
   await still(
@@ -653,7 +656,7 @@ test("a pull request list that cannot be read says so and reads it again", async
   await expect(notice).toHaveCount(0);
 });
 
-test("a plain Start a new run after a failed run picks no workflow", async ({ page }) => {
+test("a plain Start a new run after a failed run picks the coding workflow", async ({ page }) => {
   await open(page, failedRun(COMMITTED), RUN_WRITE);
   await page.route("**/v1/workflow-presets*", (route) =>
     route.fulfill({
@@ -664,10 +667,10 @@ test("a plain Start a new run after a failed run picks no workflow", async ({ pa
     }));
   await page.getByRole("button", { name: "Start a new run" }).click();
   await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
-    "",
+    "fixed-coding",
   );
-  await expect(page.getByRole("button", { name: "Start run", exact: true }))
-    .toBeDisabled();
+  await expect(page.getByRole("button", { name: "Start agent", exact: true }))
+    .toBeEnabled();
 });
 
 test("a refused clear says why and the offer comes back", async ({ page }) => {

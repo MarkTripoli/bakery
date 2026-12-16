@@ -145,7 +145,7 @@ async function started(page: Page, task: Task): Promise<string> {
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
-  await page.getByRole("button", { name: "Start run" }).click();
+  await page.getByRole("button", { name: "Start agent" }).click();
   await expect.poll(
     async () => (await api<Task>(page, `/v1/tasks/${task.id}`)).currentRunId,
     { timeout: 60_000 },
@@ -206,7 +206,7 @@ test("a requested change on the current revision keeps the gated run from starti
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
-  await page.getByRole("button", { name: "Start run" }).click();
+  await page.getByRole("button", { name: "Start agent" }).click();
   await expect(page.getByText("The server did not admit the run."))
     .toBeVisible({ timeout: 30_000 });
   await shot(page, "gate-request-changes-no-run");

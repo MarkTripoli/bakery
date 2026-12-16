@@ -3776,7 +3776,10 @@ test("a completed run with no checks or pull request says it finished without on
   await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
     "deliver-oneshot",
   );
-  const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  const startRun = page.getByRole("button", {
+    name: "Start agent",
+    exact: true,
+  });
   await expect(startRun).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("combobox", { name: /^Workflow/ }))
     .toBeInViewport({ ratio: 1 });
@@ -3980,11 +3983,13 @@ test(
     );
     await expect(finding).toBeVisible();
     // The body colour, not the muted grey of a caption.
-    const colours = await finding.evaluate((node) => {
-      const body = getComputedStyle(document.body).color;
-      return [getComputedStyle(node).color, body];
-    });
-    expect(colours[0]).toBe(colours[1]);
+    const nameColour = await cells.nth(0).evaluate((node) =>
+      getComputedStyle(node).color
+    );
+    const findingColour = await finding.evaluate((node) =>
+      getComputedStyle(node).color
+    );
+    expect(findingColour).toBe(nameColour);
   },
 );
 
