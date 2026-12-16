@@ -439,3 +439,13 @@ for (const locale of ["en-XA", "ar-XB"]) {
     ).toBe(true);
   });
 }
+
+test("a view with no tasks shows its bare name, and one with tasks shows its count", async ({ page }) => {
+  await mockList(page, [
+    listed(0, "Add repository onboarding", "waiting_input", 2),
+    listed(4, "Improve empty state copy", "completed", 190),
+  ]);
+  await page.goto("/tasks");
+  await expect(view(page, /^Needs you/)).toHaveAccessibleName("Needs you 1");
+  await expect(view(page, /^Working/)).toHaveAccessibleName("Working");
+});

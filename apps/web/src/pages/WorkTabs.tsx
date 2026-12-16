@@ -1,8 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
 export type WorkTab = "tasks" | "issues";
+
+const WORK_TABS = ["tasks", "issues"] as const;
 
 export function WorkTabs({ selected }: { selected: WorkTab }) {
   const { translate } = useI18n();
@@ -19,6 +21,7 @@ export function WorkTabs({ selected }: { selected: WorkTab }) {
         <TabsTrigger value="tasks">{translate("tasks.tabs.tasks")}</TabsTrigger>
         <TabsTrigger value="issues">{translate("issues.title")}</TabsTrigger>
       </TabsList>
+      {WORK_TABS.map((id) => <TabsContent forceMount key={id} value={id} />)}
     </Tabs>
   );
 }
