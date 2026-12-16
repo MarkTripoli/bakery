@@ -292,7 +292,7 @@ function nowCopy(
         action: null,
       };
     case "release":
-      return releaseCopy(t, now, (sha) => shortCommit(sha));
+      return releaseCopy(t, now, shortCommit);
     case "changesRequested":
       return {
         title: t("tasks.delivery.now.changesRequested.title"),

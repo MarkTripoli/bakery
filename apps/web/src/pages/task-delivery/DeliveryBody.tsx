@@ -797,7 +797,7 @@ function ReleaseGroup(
   const details = releaseDetails(
     t,
     release,
-    (sha) => shortCommit(sha),
+    shortCommit,
   );
   return (
     <div
