@@ -1,6 +1,9 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { NothingHereState } from "@/components/states";
 import type { EvaluationBatch } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { evaluationBatchesQueryOptions } from "../../api/query.ts";
@@ -56,12 +59,12 @@ export function EvaluationsTab() {
           offline ? "library.offlineDescription" : "library.error.description",
         )}
         action={
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
             onClick={() => void runs.refetch()}
           >
             {translate("library.retry")}
-          </UI.Button>
+          </Button>
         }
       />
     );
@@ -69,39 +72,41 @@ export function EvaluationsTab() {
   if (runs.isPending) {
     return (
       <LoadingArea page>
-        <UI.Stack gap="standard" aria-busy="true">
-          <UI.Text variant="muted" role="status">
+        <div className="flex flex-col gap-4" aria-busy="true">
+          <p className="text-sm text-foreground/70" role="status">
             {translate("library.loading")}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+          </p>
+          <Skeleton className="h-9 w-full motion-reduce:animate-none" />
+          <Skeleton className="h-9 w-full motion-reduce:animate-none" />
+          <Skeleton className="h-9 w-full motion-reduce:animate-none" />
+        </div>
       </LoadingArea>
     );
   }
   if (rows.length === 0) {
     return (
-      <UI.ListSection
+      <section
+        className="flex flex-col gap-4"
         data-testid="library-evaluations"
-        flush
-        title={translate("library.evaluations.title")}
-        variant={phone ? "list" : "table"}
+        data-variant={phone ? "list" : "table"}
       >
-        <UI.EmptyState
+        <h2 className="text-base font-medium text-foreground">
+          {translate("library.evaluations.title")}
+        </h2>
+        <NothingHereState
           title={translate("library.evaluations.emptyTitle")}
           description={translate("library.evaluations.emptyDescription")}
-          variant="firstUse"
+          size="panel"
         />
-      </UI.ListSection>
+      </section>
     );
   }
 
   return (
-    <UI.Stack gap="spacious" data-testid="library-evaluations">
-      <UI.Text variant="muted">
+    <div className="flex flex-col gap-6" data-testid="library-evaluations">
+      <p className="text-sm text-foreground/70">
         {translate("library.evaluations.intro")}
-      </UI.Text>
+      </p>
       <LibraryRows
         idAttribute="data-run"
         label={translate("library.evaluations.listLabel")}
@@ -126,16 +131,26 @@ export function EvaluationsTab() {
       />
       {runs.hasNextPage
         ? (
-          <UI.Button
-            loading={runs.isFetchingNextPage}
+          <Button
+            aria-busy={runs.isFetchingNextPage || undefined}
+            className="self-start"
+            disabled={runs.isFetchingNextPage}
             onClick={() => void runs.fetchNextPage()}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
+            {runs.isFetchingNextPage
+              ? (
+                <LoaderCircleIcon
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+              )
+              : null}
             {translate("library.evaluations.showMore")}
-          </UI.Button>
+          </Button>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

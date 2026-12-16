@@ -1,6 +1,16 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Loader2Icon, XIcon } from "lucide-react";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Notice } from "../task-conversation/Notice.tsx";
 import type { WorkflowDefinitionResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -112,97 +122,132 @@ export function SaveToLibraryDialog(
   const nameRefused = refusal?.kind === "nameTaken" ||
     refusal?.kind === "nameRejected";
 
+  const nameError = tried && empty
+    ? translate("library.workflow.editor.unlisted.dialog.nameEmpty")
+    : nameRefused
+    ? translate(`library.draft.${refusal.kind}` as never)
+    : undefined;
+  const closeIfIdle = (next: boolean) => {
+    if (!next && !save.isPending) onClose();
+  };
+
   return (
-    <UI.Dialog
-      open
-      onOpenChange={(next) => !next && !save.isPending && onClose()}
-      state={save.isPending ? "submitting" : "open"}
-      title={translate("library.workflow.editor.unlisted.dialog.title")}
-      variant="form"
-    >
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          setTried(true);
-          if (!empty) save.mutate(name.trim());
-        }}
+    <Dialog open onOpenChange={closeIfIdle}>
+      <DialogContent
+        aria-busy={save.isPending || undefined}
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+        showCloseButton={false}
       >
-        <UI.Stack gap="standard">
-          <UI.Field
-            label={translate("library.workflow.editor.unlisted.dialog.name")}
-            htmlFor="workflow-library-name"
-            required
-            error={tried && empty
-              ? translate("library.workflow.editor.unlisted.dialog.nameEmpty")
-              : nameRefused
-              ? translate(`library.draft.${refusal.kind}` as never)
-              : undefined}
+        <DialogHeader className="flex-row items-center justify-between gap-2">
+          <DialogTitle>
+            {translate("library.workflow.editor.unlisted.dialog.title")}
+          </DialogTitle>
+          <Button
+            aria-label={translate("core.actions.close")}
+            disabled={save.isPending}
+            onClick={() => closeIfIdle(false)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
           >
-            <UI.TextInput
-              id="workflow-library-name"
-              name="name"
-              type="text"
-              autoComplete="off"
-              value={name}
-              disabled={refusal?.kind === "exists"}
-              invalid={(tried && empty) || nameRefused || undefined}
-              onChange={(value) => {
-                setName(clip(value, NAME_LIMIT));
-                if (nameRefused) save.reset();
-              }}
-            />
-          </UI.Field>
-          <UI.Text variant="muted">
-            {translate("library.workflow.editor.unlisted.dialog.body", {
-              organization,
-            })}
-          </UI.Text>
-          {refusal === null || nameRefused
-            ? null
-            : refusal.kind === "exists"
-            ? (
-              <UI.InlineNotice tone="information" role="status">
-                <UI.Stack gap="compact">
-                  <UI.Text>
-                    {translate("library.workflow.editor.unlisted.saved")}
-                  </UI.Text>
-                  <RouterLink
-                    to="/library/workflows/$workflowId"
-                    params={{ workflowId: refusal.copyId }}
-                  >
-                    {translate("library.workflow.editor.unlisted.openSaved")}
-                  </RouterLink>
-                </UI.Stack>
-              </UI.InlineNotice>
-            )
-            : (
-              <UI.InlineNotice tone="error" role="alert">
-                {translate(
-                  `library.workflow.editor.unlisted.failure.${refusal.kind}` as never,
-                )}
-              </UI.InlineNotice>
-            )}
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="secondary"
-              disabled={save.isPending}
-              onClick={onClose}
+            <XIcon aria-hidden="true" />
+          </Button>
+        </DialogHeader>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            setTried(true);
+            if (!empty) save.mutate(name.trim());
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            <FormField
+              label={translate("library.workflow.editor.unlisted.dialog.name")}
+              htmlFor="workflow-library-name"
+              required
+              error={nameError}
             >
-              {translate("core.actions.cancel")}
-            </UI.Button>
-            {refusal?.kind === "exists" ? null : (
-              <UI.Button
-                type="submit"
-                variant="primary"
-                loading={save.isPending}
+              <Input
+                aria-describedby={fieldDescription(
+                  "workflow-library-name",
+                  nameError,
+                  undefined,
+                )}
+                id="workflow-library-name"
+                name="name"
+                type="text"
+                autoComplete="off"
+                value={name}
+                disabled={refusal?.kind === "exists"}
+                aria-invalid={(tried && empty) || nameRefused || undefined}
+                onChange={(event) => {
+                  setName(clip(event.currentTarget.value, NAME_LIMIT));
+                  if (nameRefused) save.reset();
+                }}
+              />
+            </FormField>
+            <p className="text-sm text-foreground/70">
+              {translate("library.workflow.editor.unlisted.dialog.body", {
+                organization,
+              })}
+            </p>
+            {refusal === null || nameRefused
+              ? null
+              : refusal.kind === "exists"
+              ? (
+                <Notice tone="information" role="status">
+                  <span className="flex flex-col gap-2">
+                    <span>
+                      {translate("library.workflow.editor.unlisted.saved")}
+                    </span>
+                    <RouterLink
+                      to="/library/workflows/$workflowId"
+                      params={{ workflowId: refusal.copyId }}
+                    >
+                      {translate("library.workflow.editor.unlisted.openSaved")}
+                    </RouterLink>
+                  </span>
+                </Notice>
+              )
+              : (
+                <Notice tone="error" role="alert">
+                  {translate(
+                    `library.workflow.editor.unlisted.failure.${refusal.kind}` as never,
+                  )}
+                </Notice>
+              )}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={save.isPending}
+                onClick={onClose}
               >
-                {translate("library.workflow.editor.unlisted.dialog.submit")}
-              </UI.Button>
-            )}
-          </UI.Inline>
-        </UI.Stack>
-      </form>
-    </UI.Dialog>
+                {translate("core.actions.cancel")}
+              </Button>
+              {refusal?.kind === "exists" ? null : (
+                <Button
+                  type="submit"
+                  aria-busy={save.isPending || undefined}
+                  disabled={save.isPending}
+                >
+                  {save.isPending
+                    ? (
+                      <Loader2Icon
+                        aria-hidden="true"
+                        className="animate-spin"
+                      />
+                    )
+                    : null}
+                  {translate("library.workflow.editor.unlisted.dialog.submit")}
+                </Button>
+              )}
+            </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

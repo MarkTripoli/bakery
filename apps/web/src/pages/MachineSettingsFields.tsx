@@ -1,5 +1,6 @@
 import type { Translator } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Input } from "@/components/ui/input";
 import { ADD_NAME_MAX, type AddAnswers, addProblems } from "./machine-add.ts";
 
 export function MachineSettingsFields(
@@ -13,8 +14,8 @@ export function MachineSettingsFields(
 ) {
   const problems = showProblems ? addProblems(answers) : [];
   return (
-    <UI.Stack gap="standard">
-      <UI.Field
+    <div className="flex flex-col gap-4">
+      <FormField
         label={translate("machines.wizard.name" as never)}
         htmlFor="machine-add-name"
         hint={translate("machines.add.nameHint" as never)}
@@ -24,18 +25,24 @@ export function MachineSettingsFields(
           })
           : nameRefusal}
       >
-        <UI.TextInput
+        <Input
           id="machine-add-name"
           name="name"
           type="text"
           autoComplete="off"
-          invalid={problems.includes("nameTooLong") ||
+          aria-invalid={problems.includes("nameTooLong") ||
             nameRefusal !== undefined}
+          aria-describedby={fieldDescription(
+            "machine-add-name",
+            problems.includes("nameTooLong") || nameRefusal !== undefined,
+            true,
+          )}
           value={answers.name}
-          onChange={(name) => onChange({ ...answers, name })}
+          onChange={(event) =>
+            onChange({ ...answers, name: event.target.value })}
         />
-      </UI.Field>
-      <UI.Field
+      </FormField>
+      <FormField
         label={translate("machines.add.slots" as never)}
         htmlFor="machine-add-slots"
         hint={translate("machines.add.slotsHint" as never)}
@@ -43,7 +50,7 @@ export function MachineSettingsFields(
           ? translate("machines.wizard.slotsInvalid" as never)
           : undefined}
       >
-        <UI.TextInput
+        <Input
           id="machine-add-slots"
           name="slots"
           type="number"
@@ -51,11 +58,17 @@ export function MachineSettingsFields(
           inputMode="numeric"
           min={1}
           max={100}
-          invalid={problems.includes("slotsInvalid")}
+          aria-invalid={problems.includes("slotsInvalid")}
+          aria-describedby={fieldDescription(
+            "machine-add-slots",
+            problems.includes("slotsInvalid"),
+            true,
+          )}
           value={answers.slots}
-          onChange={(slots) => onChange({ ...answers, slots })}
+          onChange={(event) =>
+            onChange({ ...answers, slots: event.target.value })}
         />
-      </UI.Field>
-    </UI.Stack>
+      </FormField>
+    </div>
   );
 }

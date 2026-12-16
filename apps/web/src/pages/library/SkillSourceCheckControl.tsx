@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type { SkillResponse, SkillSourceCheck } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -80,15 +82,19 @@ export function SkillSourceCheckControl(
     });
   };
   const checkButton = (label: string) => (
-    <UI.Inline>
-      <UI.Button
-        loading={check.isFetching}
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        aria-busy={check.isFetching || undefined}
+        disabled={check.isFetching}
         onClick={() => void checkNow()}
-        variant="secondary"
+        variant="outline"
       >
+        {check.isFetching
+          ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+          : null}
         {label}
-      </UI.Button>
-    </UI.Inline>
+      </Button>
+    </div>
   );
   const result = check.data;
   if (check.isError && !check.isFetching) {
@@ -97,18 +103,18 @@ export function SkillSourceCheckControl(
       error.problem.status === 409 &&
       error.problem.reason !== "skill_changed_during_source_check";
     return (
-      <UI.Stack gap="compact">
-        <UI.InlineNotice role="alert" tone="error">
+      <div className="flex flex-col gap-2">
+        <ArtifactNotice tone="error">
           {translate(
             noSource
               ? "library.skills.update.noSource"
               : "library.skills.update.checkFailed",
           )}
-        </UI.InlineNotice>
+        </ArtifactNotice>
         {noSource
           ? null
           : checkButton(translate("library.skills.update.checkAgain"))}
-      </UI.Stack>
+      </div>
     );
   }
   if (result === undefined) {
@@ -116,45 +122,44 @@ export function SkillSourceCheckControl(
   }
   if (result.status === "unreachable") {
     return (
-      <UI.Stack gap="compact">
-        <UI.InlineNotice role="status" tone="warning">
+      <div className="flex flex-col gap-2">
+        <ArtifactNotice tone="warning">
           {problemSentence(result, address, archive)}{" "}
           {translate("library.skills.update.stillWorks")}
-        </UI.InlineNotice>
+        </ArtifactNotice>
         {checkButton(translate("library.skills.update.checkAgain"))}
-      </UI.Stack>
+      </div>
     );
   }
   if (result.status === "update_available") {
     return (
-      <UI.Stack gap="compact">
-        <UI.Text role="status">
+      <div className="flex flex-col gap-2">
+        <p className="text-sm" role="status">
           {translate("library.skills.update.available")}
-        </UI.Text>
-        <UI.Inline>
-          <UI.Button
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
             onClick={() =>
               void navigate({
                 to: "/library/skills/$skillId/update",
                 params: { skillId: skill.id },
               })}
-            variant="primary"
           >
             {translate("library.skills.update.review")}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
+          </Button>
+        </div>
+      </div>
     );
   }
   return (
-    <UI.Stack gap="compact">
-      <UI.Text role="status">
+    <div className="flex flex-col gap-2">
+      <p className="text-sm" role="status">
         {translate("library.skills.update.current", {
           revision: shortRevision(result.requestedRevision),
           time: when(result.lastCheckedAt),
         })}
-      </UI.Text>
+      </p>
       {checkButton(translate("library.skills.update.checkAgain"))}
-    </UI.Stack>
+    </div>
   );
 }

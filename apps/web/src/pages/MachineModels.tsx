@@ -1,8 +1,26 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import {
+  CellStack,
+  Combobox,
+  DataTable,
+  SearchField,
+  StackedRow,
+} from "@bakery/ui";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
+import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@/components/ui/empty";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   machineModelsQueryOptions,
@@ -33,6 +51,14 @@ import {
 } from "./machine-models.ts";
 import type { CodingAgent } from "./machine-state.ts";
 import { MachineLoading } from "./MachineLoading.tsx";
+
+const MODEL_TONE_CLASS = {
+  success: "bg-success/10 text-success",
+  warning:
+    "border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-100",
+  danger: "",
+  neutral: "",
+} as const;
 
 type Say = (key: string, arguments_?: MessageArguments) => string;
 
@@ -177,19 +203,18 @@ export function MachineModels(
   }
   if (read.isError || isAdmin && bindings.state === "failed") {
     return inPanel(
-      <UI.ErrorState
+      <LoadFailedState
+        size="panel"
         title={say("machines.models.loadFailed")}
-        description=""
         action={
-          <UI.Button
-            variant="secondary"
+          <LoadFailedAction
             onClick={() => {
               void read.refetch();
               if (isAdmin) retryBindings();
             }}
           >
             {say("machines.models.retry")}
-          </UI.Button>
+          </LoadFailedAction>
         }
       />,
     );
@@ -197,28 +222,36 @@ export function MachineModels(
 
   const stateBadge = (row: RouteFacts) => {
     const state = modelState(row);
+    const tone = modelTone(state);
     return (
-      <UI.Badge tone={modelTone(state)}>
+      <Badge
+        data-tone={tone}
+        variant={tone === "danger"
+          ? "destructive"
+          : tone === "neutral"
+          ? "secondary"
+          : "outline"}
+        className={cn(MODEL_TONE_CLASS[tone])}
+      >
         {say(`machines.models.state.${state}`)}
-      </UI.Badge>
+      </Badge>
     );
   };
   const inUse = (row: RouteFacts) =>
     row.status === "revoked" ? null : (
-      <UI.Switch
+      <Switch
+        aria-label={say("machines.models.use", { model: row.model })}
+        aria-busy={busyId === row.id || undefined}
         checked={row.status === "active"}
         disabled={offline || busyId !== null}
-        pending={busyId === row.id}
-        onChange={() => void toggle(row)}
-      >
-        <UI.VisuallyHidden>
-          {say("machines.models.use", { model: row.model })}
-        </UI.VisuallyHidden>
-      </UI.Switch>
+        onCheckedChange={() => void toggle(row)}
+      />
     );
   // A model that is not in use is quiet.
   const quiet = (row: RouteFacts, content: ReactNode) =>
-    modelMuted(row) ? <UI.Text variant="muted">{content}</UI.Text> : content;
+    modelMuted(row)
+      ? <span className="text-sm text-foreground/70">{content}</span>
+      : content;
   const agentName = (row: RouteFacts) => {
     const agent = agentOfHarness(row.harness);
     return agent === null ? row.harness : say(`machines.agent.${agent}`);
@@ -240,55 +273,44 @@ export function MachineModels(
       testId="machine-models"
       action={canChange && empty === null
         ? (
-          <UI.Button variant="primary" disabled={offline} onClick={add}>
+          <Button disabled={offline} onClick={add}>
             {say("machines.models.add")}
-          </UI.Button>
+          </Button>
         )
         : undefined}
     >
-      <UI.Text>{say("machines.models.intro")}</UI.Text>
+      <p className="text-sm">{say("machines.models.intro")}</p>
       {isAdmin ? null : (
-        <UI.Text variant="muted">
+        <p className="text-sm text-foreground/70">
           {say("machines.models.adminChangeOnly")}
-        </UI.Text>
+        </p>
       )}
       {!isAdmin && all.length === 0
-        ? (
-          <UI.EmptyState
-            span="column"
-            title={say("machines.models.empty.title")}
-            description=""
-          />
-        )
+        ? <ModelsEmpty title={say("machines.models.empty.title")} />
         : empty === "none"
         ? (
-          <UI.EmptyState
-            span="column"
+          <ModelsEmpty
             title={say("machines.models.empty.title")}
             description={say("machines.models.empty.body")}
             action={canChange
               ? (
-                <UI.Button variant="primary" disabled={offline} onClick={add}>
+                <Button disabled={offline} onClick={add}>
                   {say("machines.models.add")}
-                </UI.Button>
+                </Button>
               )
               : undefined}
           />
         )
         : empty === "signInFirst"
         ? (
-          <UI.EmptyState
-            span="column"
+          <ModelsEmpty
             title={say("machines.models.signInFirst.title")}
             description={say("machines.models.signInFirst.body")}
             action={canChange
               ? (
-                <UI.Button
-                  variant="primary"
-                  onClick={() => void navigate({ href: signInHref })}
-                >
+                <Button onClick={() => void navigate({ href: signInHref })}>
                   {say("machines.models.signInFirst.action")}
-                </UI.Button>
+                </Button>
               )
               : undefined}
           />
@@ -298,7 +320,7 @@ export function MachineModels(
             {filtering
               ? (
                 <FilterRow phone={phone}>
-                  <UI.SearchField
+                  <SearchField
                     clearLabel={say("core.actions.clearSearch")}
                     id="machine-models-search"
                     name="machine-models-search"
@@ -307,7 +329,7 @@ export function MachineModels(
                     value={search}
                     onChange={(event) => setSearch(event.currentTarget.value)}
                   />
-                  <UI.Combobox
+                  <Combobox
                     appearance="filter"
                     label={say("machines.models.filterAgent")}
                     value={agentFilter}
@@ -329,16 +351,16 @@ export function MachineModels(
               : null}
             {phone
               ? (
-                <UI.Stack
-                  gap="none"
+                <div
+                  className="flex flex-col"
                   role="list"
                   aria-label={say("machines.models.caption")}
                 >
                   {shown.length === 0
                     ? (
-                      <UI.Text variant="muted">
+                      <p className="text-sm text-foreground/70">
                         {say("machines.models.noMatch")}
-                      </UI.Text>
+                      </p>
                     )
                     : shown.map((row) => {
                       const note = noteLine(
@@ -354,39 +376,43 @@ export function MachineModels(
                           role="listitem"
                           data-model-id={row.id}
                         >
-                          <UI.StackedRow
+                          <StackedRow
                             title={quiet(row, row.model)}
                             status={
-                              <UI.Stack gap="compact">
+                              <div className="flex flex-col gap-2">
                                 {stateBadge(row)}
                                 {canChange
                                   ? (
-                                    <UI.Inline variant="end">
+                                    <div className="flex flex-wrap items-center justify-end gap-2">
                                       {inUse(row)}
-                                    </UI.Inline>
+                                    </div>
                                   )
                                   : null}
-                              </UI.Stack>
+                              </div>
                             }
                           >
-                            <UI.Text variant="caption">
+                            <p className="text-xs text-foreground/70">
                               {say("machines.models.line", {
                                 provider: row.provider,
                                 agent: agentName(row),
                                 payment: paymentName(row),
                               })}
-                            </UI.Text>
+                            </p>
                             {note
-                              ? <UI.Text variant="caption">{note}</UI.Text>
+                              ? (
+                                <p className="text-xs text-foreground/70">
+                                  {note}
+                                </p>
+                              )
                               : null}
-                          </UI.StackedRow>
+                          </StackedRow>
                         </div>
                       );
                     })}
-                </UI.Stack>
+                </div>
               )
               : (
-                <UI.DataTable<RouteFacts>
+                <DataTable<RouteFacts>
                   caption={say("machines.models.caption")}
                   captionHidden
                   variant="ruled"
@@ -415,14 +441,20 @@ export function MachineModels(
                         // A quiet row greys its name too, which the cell's own title cannot do.
                         return modelMuted(row)
                           ? (
-                            <UI.Stack gap="none">
-                              <UI.Text variant="muted">{row.model}</UI.Text>
+                            <div className="flex flex-col">
+                              <p className="text-sm text-foreground/70">
+                                {row.model}
+                              </p>
                               {note
-                                ? <UI.Text variant="caption">{note}</UI.Text>
+                                ? (
+                                  <p className="text-xs text-foreground/70">
+                                    {note}
+                                  </p>
+                                )
                                 : null}
-                            </UI.Stack>
+                            </div>
                           )
-                          : <UI.CellStack title={row.model} detail={note} />;
+                          : <CellStack title={row.model} detail={note} />;
                       },
                     },
                     {
@@ -463,32 +495,32 @@ export function MachineModels(
               )}
             {turnedOff
               ? (
-                <UI.InlineNotice tone="neutral">
+                <ArtifactNotice tone="information">
                   {say("machines.models.turnedOffNotice", {
                     model: turnedOff.model,
                   })}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )
               : null}
             {/* "Added." sits under the list with the other notices. */}
             {justAdded
               ? (
-                <UI.InlineNotice tone="success" role="status">
+                <ArtifactNotice tone="success">
                   {say("machines.models.added")}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )
               : null}
             {problem === "changed"
               ? (
-                <UI.InlineNotice tone="warning" role="status">
+                <ArtifactNotice tone="warning">
                   {say("machines.models.changed")}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )
               : problem === "failed"
               ? (
-                <UI.InlineNotice tone="error" role="alert">
+                <ArtifactNotice tone="error">
                   {say("machines.models.switchFailed")}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )
               : null}
           </>
@@ -506,11 +538,31 @@ function FilterRow(
 ) {
   return phone
     ? (
-      <UI.Stack gap="standard" data-testid="machine-models-filters">
+      <div className="flex flex-col gap-4" data-testid="machine-models-filters">
         {children}
-      </UI.Stack>
+      </div>
     )
-    : <UI.Inline gap="standard">{children}</UI.Inline>;
+    : <div className="flex flex-wrap items-center gap-4">{children}</div>;
+}
+
+function ModelsEmpty(
+  { title, description, action }: {
+    readonly title: string;
+    readonly description?: string;
+    readonly action?: ReactNode;
+  },
+) {
+  return (
+    <Empty data-state="empty" className="gap-3 p-6 md:p-6">
+      <EmptyHeader>
+        <h2 className="text-sm font-medium text-foreground">{title}</h2>
+        {description
+          ? <EmptyDescription>{description}</EmptyDescription>
+          : null}
+      </EmptyHeader>
+      {action ? <EmptyContent>{action}</EmptyContent> : null}
+    </Empty>
+  );
 }
 
 /** The muted line under a model's name: why it is in trouble, or when it last answered. */

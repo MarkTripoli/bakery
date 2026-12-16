@@ -7,7 +7,35 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { PageHeader, SettingsContent } from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { AppToast } from "@/components/app-toast";
+import { FormField } from "@/components/form-field";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SkillCrumbs, SkillPanel } from "@/components/skills/skill-layout";
 import type {
   AgentVersionResponse,
   WorkflowDefinitionResponse,
@@ -56,6 +84,7 @@ import { startCardOf } from "./library/start-card.ts";
 import { startsOfVersion } from "./library/start-list.ts";
 import { DiagramViewSwitch, useDiagramView } from "./library/diagram-view.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { ArtifactAlertDialog, ArtifactNotice } from "./ArtifactPublish.tsx";
 
 /** How many versions the Versions card lists before "Show all". */
 const CARD_VERSIONS = 5;
@@ -141,6 +170,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   // What an export left out, said once after the file is saved (#431).
   const [exported, setExported] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const moreTrigger = useRef<HTMLButtonElement | null>(null);
 
   const date = (value: string) =>
     new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
@@ -376,12 +406,12 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
       viewHref={`/library/workflows/${workflowId}?version=${version.id}`}
       extra={sheet
         ? (
-          <UI.Button
-            variant="quiet"
+          <Button
+            variant="ghost"
             onClick={() => exportVersion(version)}
           >
             {translate("library.workflow.export")}
-          </UI.Button>
+          </Button>
         )
         : null}
     />
@@ -390,15 +420,15 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   const failureNotice = failure === null
     ? null
     : (
-      <UI.InlineNotice tone={failure === "conflict" ? "warning" : "error"}>
+      <ArtifactNotice tone={failure === "conflict" ? "warning" : "error"}>
         {translate(`library.workflow.${failure}` as never)}
-      </UI.InlineNotice>
+      </ArtifactNotice>
     );
 
   const breadcrumbs = (
     <ShellSlot name="breadcrumbs">
-      <UI.Breadcrumbs
-        aria-label={translate("shell.navigation.breadcrumb")}
+      <SkillCrumbs
+        label={translate("shell.navigation.breadcrumb")}
         items={[
           { href: "/library", label: translate("library.title" as never) },
           {
@@ -414,22 +444,22 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="workflow-page" variant="wide">
-          <UI.PageHeader
+        <SettingsContent data-testid="workflow-page" variant="wide">
+          <PageHeader
             variant="list"
             flush
             title={translate("library.workflow.breadcrumb" as never)}
           />
           <LoadingArea page>
-            <UI.Stack gap="standard" aria-busy="true">
-              <UI.Text variant="muted" role="status">
+            <div className="flex flex-col gap-4" aria-busy="true">
+              <p className="text-sm text-foreground/70" role="status">
                 {translate("library.workflow.loading" as never)}
-              </UI.Text>
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+              </p>
+              <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+              <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+            </div>
           </LoadingArea>
-        </UI.SettingsContent>
+        </SettingsContent>
       </>
     );
   }
@@ -437,30 +467,35 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="workflow-page" variant="wide">
-          <UI.PageHeader
+        <SettingsContent data-testid="workflow-page" variant="wide">
+          <PageHeader
             variant="list"
             flush
             title={translate("library.workflow.breadcrumb" as never)}
           />
           {notFound
             ? (
-              <UI.EmptyState
-                title={translate("library.workflow.notFound.title" as never)}
-                description={translate(
-                  "library.workflow.notFound.description" as never,
-                )}
-                action={
-                  <UI.Button
-                    variant="secondary"
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>
+                    {translate("library.workflow.notFound.title" as never)}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {translate(
+                      "library.workflow.notFound.description" as never,
+                    )}
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button
+                    variant="outline"
                     onClick={() =>
                       void navigate(leaveDeadEnd({ to: "/library" }))}
                   >
                     {translate("library.workflow.back" as never)}
-                  </UI.Button>
-                }
-                variant="firstUse"
-              />
+                  </Button>
+                </EmptyContent>
+              </Empty>
             )
             : forbidden
             ? <NoAccess page={translate("library.title" as never)} />
@@ -478,19 +513,19 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                     : "library.error.description") as never,
                 )}
                 action={
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    variant="outline"
                     onClick={() => {
                       void workflow.refetch();
                       void versions.refetch();
                     }}
                   >
                     {translate("library.retry" as never)}
-                  </UI.Button>
+                  </Button>
                 }
               />
             )}
-        </UI.SettingsContent>
+        </SettingsContent>
       </>
     );
   }
@@ -502,20 +537,22 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   const shownStart = startCardOf(startsOfVersion(shown?.starts), translate);
   const badge = !current.enabled
     ? (
-      <UI.Badge tone="neutral">
+      <Badge variant="secondary">
         {translate("library.badge.turnedOff" as never)}
-      </UI.Badge>
+      </Badge>
     )
     : activeId === null
-    ? unlisted ? null : (
-      <UI.Badge tone="warning">
-        {translate("library.badge.noVersionInUse" as never)}
-      </UI.Badge>
-    )
+    ? unlisted
+      ? null
+      : (
+        <Badge variant="outline" className="border-warning/40 text-warning">
+          {translate("library.badge.noVersionInUse" as never)}
+        </Badge>
+      )
     : (
-      <UI.Badge tone="success">
+      <Badge variant="outline" className="border-success/40 text-success">
         {translate("library.badge.inUse" as never)}
-      </UI.Badge>
+      </Badge>
     );
   const menuItems = [
     ...(canManage
@@ -564,86 +601,96 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
       : []),
   ];
 
+  const choose = (id: string) => {
+    const trigger = moreTrigger.current;
+    setMenuOpen(false);
+    if (id === "export" && shown !== null) {
+      exportVersion(shown);
+    } else if (id === "edit" && shown !== null) {
+      void navigate({
+        to: "/library/workflows/$workflowId/edit",
+        params: { workflowId },
+      });
+    } else if (id === "rename") {
+      setName(current.name);
+      open({ kind: "rename" });
+    } else if (id === "copy") {
+      open({ kind: "copy" });
+    } else if (id === "library" && library.savable !== undefined) {
+      open({ kind: "library", versionId: library.savable.id });
+    } else if (id === "off") {
+      open({ kind: "off" });
+    } else if (id === "on") {
+      void run(
+        () => update.mutateAsync({ current, input: { enabled: true } }),
+        () => undefined,
+      );
+    }
+    if (trigger !== null && id !== "on" && id !== "export") {
+      opener.current = trigger;
+    }
+  };
+  const moreLabel = translate("library.workflow.moreNamed" as never, {
+    name: current.name,
+  });
   const moreMenu = (
-    <UI.Popover
-      label={translate("library.workflow.moreNamed" as never, {
-        name: current.name,
-      })}
-      variant="interactive"
-      open={menuOpen}
-      onOpenChange={setMenuOpen}
-      triggerAppearance="toolbar"
-      trigger={
-        <>
+    <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+      <PopoverTrigger asChild>
+        <Button ref={moreTrigger} variant="outline">
           {translate("library.workflow.more" as never)}
-          <UI.VisuallyHidden>
+          <span className="sr-only">
             {translate("library.workflow.moreAbout" as never, {
               name: current.name,
             })}
-          </UI.VisuallyHidden>
-        </>
-      }
-    >
-      <UI.Menu
-        aria-label={translate("library.workflow.moreNamed" as never, {
-          name: current.name,
-        })}
-        items={menuItems}
-        onSelect={(id) => {
-          const trigger = document.querySelector<HTMLElement>(
-            '[data-testid="workflow-page"] .ui-popover__trigger, .bakery-top-bar__actions .ui-popover__trigger',
-          );
-          setMenuOpen(false);
-          if (id === "export" && shown !== null) {
-            exportVersion(shown);
-          } else if (id === "edit" && shown !== null) {
-            void navigate({
-              to: "/library/workflows/$workflowId/edit",
-              params: { workflowId },
-            });
-          } else if (id === "rename") {
-            setName(current.name);
-            open({ kind: "rename" });
-          } else if (id === "copy") {
-            open({ kind: "copy" });
-          } else if (id === "library" && library.savable !== undefined) {
-            open({ kind: "library", versionId: library.savable.id });
-          } else if (id === "off") {
-            open({ kind: "off" });
-          } else if (id === "on") {
-            void run(
-              () => update.mutateAsync({ current, input: { enabled: true } }),
-              () => undefined,
-            );
-          }
-          if (trigger !== null && id !== "on" && id !== "export") {
-            opener.current = trigger;
-          }
-        }}
-      />
-    </UI.Popover>
+          </span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" aria-label={moreLabel} className="w-56 p-1">
+        <div aria-label={moreLabel} className="flex flex-col" role="group">
+          {menuItems.map((item) => (
+            <Button
+              className="justify-start"
+              disabled={item.disabled}
+              key={item.id}
+              onClick={() => choose(item.id)}
+              variant="ghost"
+            >
+              {item.label}
+            </Button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 
   return (
     <>
       {breadcrumbs}
-      <UI.SettingsContent data-testid="workflow-page" variant="wide">
-        <UI.PageHeader
+      <SettingsContent data-testid="workflow-page" variant="wide">
+        <PageHeader
           variant="list"
           flush
           title={current.name}
           subtitle={
-            <UI.Stack gap="compact">
+            <div className="flex flex-col gap-2">
               {current.description !== null && current.description !== ""
-                ? <UI.Text variant="muted">{current.description}</UI.Text>
+                ? (
+                  <p className="text-sm text-foreground/70">
+                    {current.description}
+                  </p>
+                )
                 : null}
               {badge === null
                 ? null
-                : <UI.Inline gap="compact">{badge}</UI.Inline>}
-            </UI.Stack>
+                : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {badge}
+                  </div>
+                )}
+            </div>
           }
           actions={
-            <UI.Inline gap="compact">
+            <div className="flex flex-wrap items-center gap-2">
               {canManage && shown !== null
                 ? (
                   <RouterLink
@@ -656,27 +703,27 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 )
                 : null}
               {moreMenu}
-            </UI.Inline>
+            </div>
           }
           heroActions
         />
-        <UI.Stack gap="spacious">
+        <div className="flex flex-col gap-6">
           {!canManage
             ? (
-              <UI.InlineNotice tone="information">
+              <ArtifactNotice tone="information">
                 {translate("library.workflow.adminOnly" as never)}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : null}
           {viewing !== null && !all.some((version) => version.id === viewing)
             ? (
-              <UI.InlineNotice tone="information">
+              <ArtifactNotice tone="information">
                 {translate(
                   (activeId === null
                     ? "library.workflow.versions.unknownNewest"
                     : "library.workflow.versions.unknownInUse") as never,
                 )}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : null}
           {draftKept === null ? null : (
@@ -686,13 +733,14 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               version={draftKept.used.revision}
             />
           )}
-          {exported === null
-            ? null
-            : (
-              <UI.Toast tone="success" onDismiss={() => setExported(null)}>
-                {exported}
-              </UI.Toast>
-            )}
+          {exported === null ? null : (
+            <AppToast
+              dismissLabel={translate("core.actions.dismiss")}
+              message={exported}
+              onDismiss={() => setExported(null)}
+              tone="success"
+            />
+          )}
           {dialog === null ? failureNotice : null}
           <LibraryListingNotice
             canSave={access.data === undefined || canManage}
@@ -701,12 +749,12 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
           />
           {noneInUse
             ? (
-              <UI.AlertBanner
+              <ArtifactNotice
                 tone="warning"
                 action={canManage && newestPublished !== null
                   ? (
-                    <UI.Button
-                      variant="secondary"
+                    <Button
+                      variant="outline"
                       disabled={offline || pending}
                       onClick={() =>
                         open({ kind: "use", version: newestPublished })}
@@ -715,35 +763,35 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                         "library.workflow.versions.useNamed" as never,
                         { version: newestPublished.revision },
                       )}
-                    </UI.Button>
+                    </Button>
                   )
                   : undefined}
               >
                 {translate("library.workflow.noneInUse" as never)}
-              </UI.AlertBanner>
+              </ArtifactNotice>
             )
             : null}
           {draftOnly
             ? (
-              <UI.Text variant="muted">
+              <p className="text-sm text-foreground/70">
                 {translate("library.workflow.draftOnly" as never)}
-              </UI.Text>
+              </p>
             )
             : null}
-          <UI.Panel data-testid="workflow-steps">
-            <UI.PanelHead
-              action={
-                <DiagramViewSwitch
-                  onChange={setDiagramView}
-                  view={diagramView}
-                />
-              }
-              title={shown === null
-                ? translate("library.workflow.versions.none" as never)
-                : translate("library.workflow.steps.title" as never, {
-                  version: shown.revision,
-                })}
-            />
+          <SkillPanel
+            data-testid="workflow-steps"
+            action={
+              <DiagramViewSwitch
+                onChange={setDiagramView}
+                view={diagramView}
+              />
+            }
+            title={shown === null
+              ? translate("library.workflow.versions.none" as never)
+              : translate("library.workflow.steps.title" as never, {
+                version: shown.revision,
+              })}
+          >
             <WorkflowDiagram
               {...(shownStart === undefined ? {} : { start: shownStart })}
               tree={tree}
@@ -764,7 +812,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 bindings.get(agentVersionId)?.agentName}
               view={diagramView}
             />
-          </UI.Panel>
+          </SkillPanel>
           {memorySeats.length === 0 ? null : (
             <SeatMemorySection
               asked={askedSeat}
@@ -774,50 +822,50 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               workflowId={workflowId}
             />
           )}
-          <UI.Panel data-testid="workflow-versions">
-            <UI.PanelHead
-              title={translate("library.workflow.versions.title" as never)}
-            />
-            <UI.Text variant="muted">
+          <SkillPanel
+            data-testid="workflow-versions"
+            title={translate("library.workflow.versions.title" as never)}
+          >
+            <p className="text-sm text-foreground/70">
               {translate("library.workflow.steps.never" as never)}
-            </UI.Text>
+            </p>
             {versionsTruncated
               ? (
-                <UI.InlineNotice tone="warning">
+                <ArtifactNotice tone="warning">
                   {translate("library.workflow.versions.truncated" as never)}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )
               : null}
             {all.length === 0
               ? (
-                <UI.Text variant="muted">
+                <p className="text-sm text-foreground/70">
                   {translate("library.workflow.versions.none" as never)}
-                </UI.Text>
+                </p>
               )
               : (
-                <UI.Stack gap="none" role="list">
+                <div className="flex flex-col" role="list">
                   {all.slice(0, CARD_VERSIONS).map((version) => (
                     <div key={version.id} role="listitem">
                       {versionRow(version, false)}
                     </div>
                   ))}
-                </UI.Stack>
+                </div>
               )}
             {all.length > CARD_VERSIONS
               ? (
-                <UI.Button
-                  variant="quiet"
+                <Button
+                  variant="ghost"
                   onClick={() => open({ kind: "all" })}
                 >
                   {translate("library.workflow.versions.showAll" as never, {
                     count: all.length,
                   })}
-                </UI.Button>
+                </Button>
               )
               : null}
-          </UI.Panel>
-        </UI.Stack>
-      </UI.SettingsContent>
+          </SkillPanel>
+        </div>
+      </SettingsContent>
 
       {dialog?.kind === "use"
         ? (
@@ -841,21 +889,20 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
         : null}
       {dialog?.kind === "off"
         ? (
-          <UI.AlertDialog
+          <ArtifactAlertDialog
             open
             onOpenChange={(next) => !next && !pending && close()}
-            state={update.isPending ? "confirming" : "open"}
+            busy={update.isPending}
             title={translate("library.workflow.turnOff.title" as never, {
               name: current.name,
             })}
             cancelAction={
-              <UI.Button variant="secondary" onClick={close}>
+              <Button variant="outline" onClick={close}>
                 {translate("core.actions.cancel")}
-              </UI.Button>
+              </Button>
             }
             confirmAction={
-              <UI.Button
-                variant="primary"
+              <Button
                 disabled={pending}
                 onClick={() =>
                   void run(
@@ -868,84 +915,88 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                   )}
               >
                 {translate("library.workflow.turnOff" as never)}
-              </UI.Button>
+              </Button>
             }
           >
-            <UI.Stack gap="compact">
-              <UI.Text>
-                {translate("library.workflow.turnOff.body" as never)}
-              </UI.Text>
-              {failureNotice}
-            </UI.Stack>
-          </UI.AlertDialog>
+            <p>{translate("library.workflow.turnOff.body" as never)}</p>
+            {failureNotice}
+          </ArtifactAlertDialog>
         )
         : null}
       {dialog?.kind === "rename"
         ? (
-          <UI.Dialog
+          <Dialog
             open
             onOpenChange={(next) => !next && !pending && close()}
-            state={update.isPending ? "submitting" : "open"}
-            title={translate("library.workflow.renameDialog.title" as never)}
-            variant="form"
           >
-            <form
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                setTried(true);
-                if (name.trim() === "") return;
-                void run(
-                  () =>
-                    update.mutateAsync({
-                      current,
-                      input: { name: name.trim() },
-                    }),
-                  close,
-                );
-              }}
+            <DialogContent
+              aria-busy={update.isPending || undefined}
+              aria-describedby={undefined}
+              showCloseButton={false}
             >
-              <UI.Stack gap="standard">
-                <UI.Field
-                  label={translate(
-                    "library.workflow.renameDialog.name" as never,
-                  )}
-                  htmlFor="workflow-rename"
-                  required
-                  error={tried && name.trim() === ""
-                    ? translate("library.workflow.renameDialog.empty" as never)
-                    : undefined}
-                >
-                  <UI.TextInput
-                    id="workflow-rename"
-                    name="name"
-                    type="text"
-                    autoComplete="off"
-                    value={name}
-                    invalid={tried && name.trim() === "" || undefined}
-                    onChange={(value) => setName(value.slice(0, 200))}
-                  />
-                </UI.Field>
-                {failureNotice}
-                <UI.Inline gap="compact">
-                  <UI.Button
-                    variant="secondary"
-                    disabled={pending}
-                    onClick={close}
+              <DialogHeader>
+                <DialogTitle>
+                  {translate("library.workflow.renameDialog.title" as never)}
+                </DialogTitle>
+              </DialogHeader>
+              <form
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setTried(true);
+                  if (name.trim() === "") return;
+                  void run(
+                    () =>
+                      update.mutateAsync({
+                        current,
+                        input: { name: name.trim() },
+                      }),
+                    close,
+                  );
+                }}
+              >
+                <div className="flex flex-col gap-4">
+                  <FormField
+                    label={translate(
+                      "library.workflow.renameDialog.name" as never,
+                    )}
+                    htmlFor="workflow-rename"
+                    required
+                    error={tried && name.trim() === ""
+                      ? translate(
+                        "library.workflow.renameDialog.empty" as never,
+                      )
+                      : undefined}
                   >
-                    {translate("core.actions.cancel")}
-                  </UI.Button>
-                  <UI.Button
-                    type="submit"
-                    variant="primary"
-                    disabled={pending}
-                  >
-                    {translate("library.workflow.renameDialog.save" as never)}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.Stack>
-            </form>
-          </UI.Dialog>
+                    <Input
+                      id="workflow-rename"
+                      name="name"
+                      type="text"
+                      autoComplete="off"
+                      value={name}
+                      aria-invalid={tried && name.trim() === "" || undefined}
+                      onChange={(event) =>
+                        setName(event.target.value.slice(0, 200))}
+                    />
+                  </FormField>
+                  {failureNotice}
+                  <DialogFooter>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={close}
+                    >
+                      {translate("core.actions.cancel")}
+                    </Button>
+                    <Button type="submit" disabled={pending}>
+                      {translate("library.workflow.renameDialog.save" as never)}
+                    </Button>
+                  </DialogFooter>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
         )
         : null}
       {dialog?.kind === "copy" && shown !== null
@@ -975,30 +1026,45 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
         : null}
       {dialog?.kind === "all"
         ? (
-          <UI.Dialog
-            open
-            onOpenChange={(next) => !next && close()}
-            dismissLabel={translate("core.actions.close")}
-            fullOnPhone
-            title={translate("library.workflow.versions.allTitle" as never, {
-              name: current.name,
-            })}
-          >
-            {versionsTruncated
-              ? (
-                <UI.InlineNotice tone="warning">
-                  {translate("library.workflow.versions.truncated" as never)}
-                </UI.InlineNotice>
-              )
-              : null}
-            <UI.Stack gap="none" role="list">
-              {all.map((version) => (
-                <div key={version.id} role="listitem">
-                  {versionRow(version, true)}
-                </div>
-              ))}
-            </UI.Stack>
-          </UI.Dialog>
+          <Dialog open onOpenChange={(next) => !next && close()}>
+            <DialogContent
+              aria-describedby={undefined}
+              className="max-h-svh overflow-y-auto sm:max-w-2xl"
+              showCloseButton={false}
+            >
+              <DialogHeader className="pr-10">
+                <DialogTitle>
+                  {translate("library.workflow.versions.allTitle" as never, {
+                    name: current.name,
+                  })}
+                </DialogTitle>
+              </DialogHeader>
+              <DialogClose asChild>
+                <Button
+                  aria-label={translate("core.actions.close")}
+                  className="absolute top-4 right-4"
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <XIcon aria-hidden="true" />
+                </Button>
+              </DialogClose>
+              {versionsTruncated
+                ? (
+                  <ArtifactNotice tone="warning">
+                    {translate("library.workflow.versions.truncated" as never)}
+                  </ArtifactNotice>
+                )
+                : null}
+              <div className="flex flex-col" role="list">
+                {all.map((version) => (
+                  <div key={version.id} role="listitem">
+                    {versionRow(version, true)}
+                  </div>
+                ))}
+              </div>
+            </DialogContent>
+          </Dialog>
         )
         : null}
     </>

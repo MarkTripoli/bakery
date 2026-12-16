@@ -1,7 +1,10 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { NothingHereState } from "@/components/states";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import type { ProviderSignIn } from "../api/client.ts";
 import { machineSignInsQueryOptions } from "../api/query.ts";
@@ -47,29 +50,33 @@ export function MachineEveryone(
 
   if (list.isError) {
     return (
-      <UI.InlineNotice tone="error">
-        {say("settings.signIns.loadFailed")}{" "}
-        <UI.Button variant="secondary" onClick={() => void list.refetch()}>
-          {say("machines.accounts.retry")}
-        </UI.Button>
-      </UI.InlineNotice>
+      <ArtifactNotice
+        tone="error"
+        action={
+          <Button variant="outline" onClick={() => void list.refetch()}>
+            {say("machines.accounts.retry")}
+          </Button>
+        }
+      >
+        {say("settings.signIns.loadFailed")}
+      </ArtifactNotice>
     );
   }
   if (list.isPending) {
     return (
       <LoadingArea>
-        <UI.Stack gap="compact">
-          <UI.Skeleton shape="text" />
-          <UI.Skeleton shape="text" />
-          <UI.Skeleton shape="text" />
-        </UI.Stack>
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-full motion-reduce:animate-none" />
+          <Skeleton className="h-4 w-full motion-reduce:animate-none" />
+          <Skeleton className="h-4 w-full motion-reduce:animate-none" />
+        </div>
       </LoadingArea>
     );
   }
   if (rows.length === 0) {
     return (
-      <UI.EmptyState
-        span="column"
+      <NothingHereState
+        size="panel"
         title={say("settings.signIns.empty.title")}
         description={say("machines.accounts.everyone.empty", {
           machine: machineName,
@@ -78,22 +85,22 @@ export function MachineEveryone(
     );
   }
   return (
-    <UI.Stack gap="standard" data-testid="machine-everyone">
-      <UI.Text>{say("machines.accounts.everyone.lead")}</UI.Text>
+    <div className="flex flex-col gap-4" data-testid="machine-everyone">
+      <p className="text-sm">{say("machines.accounts.everyone.lead")}</p>
       {offline
         ? (
-          <UI.Text variant="muted">
+          <p className="text-sm text-foreground/70">
             {say("machines.accounts.everyone.offline", {
               machine: machineName,
             })}
-          </UI.Text>
+          </p>
         )
         : null}
       {changes.failed && changes.pending === null
         ? (
-          <UI.InlineNotice tone="error">
+          <ArtifactNotice tone="error">
             {say("settings.signIns.actionFailed")}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : null}
       <SignInRows
@@ -110,16 +117,17 @@ export function MachineEveryone(
       />
       {list.hasNextPage
         ? (
-          <UI.Button
-            variant="secondary"
+          <Button
+            className="self-start"
+            variant="outline"
             disabled={list.isFetchingNextPage}
             onClick={() => void list.fetchNextPage()}
           >
             {say("settings.signIns.more")}
-          </UI.Button>
+          </Button>
         )
         : null}
       <SignInChangeDialog changes={changes} offline={offline} />
-    </UI.Stack>
+    </div>
   );
 }

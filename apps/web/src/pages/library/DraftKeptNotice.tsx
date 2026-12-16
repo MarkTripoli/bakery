@@ -1,5 +1,7 @@
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { Notice } from "../task-conversation/Notice.tsx";
 
 export function DraftKeptNotice(
   { version, pending, onRetry }: {
@@ -10,22 +12,23 @@ export function DraftKeptNotice(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.InlineNotice role="alert" tone="error">
-      <UI.Stack gap="compact">
-        <UI.Text>
-          {translate("library.workflow.draftKept", { version })}
-        </UI.Text>
-        <UI.Inline gap="compact">
-          <UI.Button
+    <Notice role="alert" tone="error">
+      <span className="flex flex-col gap-2">
+        <span>{translate("library.workflow.draftKept", { version })}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          <Button
+            aria-busy={pending || undefined}
             disabled={pending}
-            loading={pending}
             onClick={onRetry}
-            variant="secondary"
+            variant="outline"
           >
+            {pending
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate("library.workflow.draftKeptRetry")}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
-    </UI.InlineNotice>
+          </Button>
+        </span>
+      </span>
+    </Notice>
   );
 }

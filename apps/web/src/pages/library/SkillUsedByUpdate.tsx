@@ -5,7 +5,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ArtifactAlertDialog, ArtifactNotice } from "../ArtifactPublish.tsx";
 import type { SkillResponse, SkillUsage } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -161,46 +165,47 @@ export function UpdateAgentsDialog(
     style: "long",
     type: "conjunction",
   }).format(rows.map((row) => row.definitionName));
-  const notice = problem === null
-    ? null
-    : (
-      <UI.InlineNotice role="alert" tone="error">
-        {translate(
-          problem === "offline"
-            ? "library.workflow.offline"
-            : "library.workflow.failed",
-        )}
-      </UI.InlineNotice>
-    );
+  const notice = problem === null ? null : (
+    <ArtifactNotice tone="error">
+      {translate(
+        problem === "offline"
+          ? "library.workflow.offline"
+          : "library.workflow.failed",
+      )}
+    </ArtifactNotice>
+  );
   const ready = single === undefined || versions.isSuccess;
   return (
-    <UI.AlertDialog
+    <ArtifactAlertDialog
+      busy={pending}
       cancelAction={
-        <UI.Button
+        <Button
           disabled={pending}
           onClick={onClose}
-          variant="secondary"
+          variant="outline"
         >
           {translate("core.actions.cancel")}
-        </UI.Button>
+        </Button>
       }
       confirmAction={
-        <UI.Button
+        <Button
           disabled={pending || !ready}
-          loading={pending}
+          aria-busy={pending || undefined}
           onClick={onConfirm}
-          variant="primary"
+          variant="default"
         >
+          {pending
+            ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+            : null}
           {single === undefined
             ? translate("library.skill.usedBy.updateAll.confirm", {
               count: rows.length,
             })
             : translate("library.agent.skills.dialog.save")}
-        </UI.Button>
+        </Button>
       }
       onOpenChange={(next) => !next && !pending && onClose()}
       open
-      state={pending ? "confirming" : "open"}
       title={single === undefined
         ? translate("library.skill.usedBy.updateAll.title", {
           count: rows.length,
@@ -213,28 +218,28 @@ export function UpdateAgentsDialog(
           agent: single.definitionName,
         })}
     >
-      <UI.Stack gap="compact">
+      <div className="flex flex-col gap-2">
         {single === undefined
           ? (
-            <UI.Text>
+            <p className="text-sm">
               {translate("library.skill.usedBy.updateAll.body", { names })}
-            </UI.Text>
+            </p>
           )
           : versions.isError
           ? (
-            <UI.InlineNotice role="alert" tone="error">
+            <ArtifactNotice tone="error">
               {translate("library.workflow.failed")}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )
           : versions.isPending
           ? (
             <LoadingArea>
-              <UI.Skeleton shape="row" />
+              <Skeleton className="h-9 w-full motion-reduce:animate-none" />
             </LoadingArea>
           )
           : (
             <>
-              <UI.Text>
+              <p className="text-sm">
                 {translate("library.agent.skills.dialog.use.body", {
                   agent: single.definitionName,
                   next: nextRevision(versions.data.items),
@@ -242,7 +247,7 @@ export function UpdateAgentsDialog(
                   skill: skill.name,
                   version,
                 })}
-              </UI.Text>
+              </p>
               <SkillChangeNotes
                 agentName={single.definitionName}
                 currentRevision={single.revision}
@@ -251,8 +256,8 @@ export function UpdateAgentsDialog(
             </>
           )}
         {notice}
-      </UI.Stack>
-    </UI.AlertDialog>
+      </div>
+    </ArtifactAlertDialog>
   );
 }
 
@@ -263,8 +268,7 @@ export function UsedByName({ row }: { readonly row: SkillUsage }) {
     ? `/library/agents/${row.definitionId}`
     : `/library/workflows/${row.definitionId}`;
   return (
-    <UI.Link
-      variant="sentence"
+    <InlineLink
       href={href}
       onClick={(event) => {
         event.preventDefault();
@@ -280,7 +284,7 @@ export function UsedByName({ row }: { readonly row: SkillUsage }) {
       }}
     >
       {row.definitionName}
-    </UI.Link>
+    </InlineLink>
   );
 }
 
@@ -305,29 +309,31 @@ export function UpdateOutcomeNotice(
   ];
   if (left.length === 0) {
     return (
-      <UI.InlineNotice role="status" tone="success">
+      <ArtifactNotice tone="success">
         {translate("library.skill.usedBy.updated", { count: updated.length })}
-      </UI.InlineNotice>
+      </ArtifactNotice>
     );
   }
   return (
-    <UI.InlineNotice role="status" tone="warning">
-      <UI.Stack gap="compact">
-        <UI.Text>
+    <ArtifactNotice tone="warning">
+      <div className="flex flex-col gap-2">
+        <p className="text-sm">
           {translate("library.skill.usedBy.partial.summary", {
             done: updated.length,
             count: total,
           })}
-        </UI.Text>
+        </p>
         {left.map(({ row, reason }) => (
-          <UI.Stack gap="tight" key={row.versionId}>
-            <UI.Text>
+          <div className="flex flex-col gap-1" key={row.versionId}>
+            <p className="text-sm">
               <UsedByName row={row} />
-            </UI.Text>
-            <UI.Text variant="muted">{translate(REASON[reason])}</UI.Text>
-          </UI.Stack>
+            </p>
+            <p className="text-sm text-foreground/70">
+              {translate(REASON[reason])}
+            </p>
+          </div>
         ))}
-      </UI.Stack>
-    </UI.InlineNotice>
+      </div>
+    </ArtifactNotice>
   );
 }

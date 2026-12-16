@@ -1,7 +1,19 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { DataTable, Menu, Popover, StackedRow } from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { InlineLink } from "@/components/ui/inline-link";
+import { HelpTip } from "../../components/help-tip.tsx";
+import { ArtifactAlertDialog, ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
   AgentDefinitionResponse,
   AgentVersionResponse,
@@ -184,13 +196,13 @@ export function AgentSkills(
   const failureNotice = failure === null
     ? null
     : (
-      <UI.InlineNotice tone={failure === "conflict" ? "warning" : "error"}>
+      <ArtifactNotice tone={failure === "conflict" ? "warning" : "error"}>
         {failure === "conflict"
           ? translate("library.agent.skills.notice.conflict", {
             agent: agentName,
           })
           : translate(`library.workflow.${failure}`)}
-      </UI.InlineNotice>
+      </ArtifactNotice>
     );
   const frame = {
     agentName,
@@ -207,12 +219,12 @@ export function AgentSkills(
     const skill = row.skill;
     const belongs = skill === null ? null : belongsToWords(skill.scope);
     return (
-      <UI.Stack gap="none">
-        <UI.Inline gap="compact">
+      <div className="flex flex-col">
+        <div className="flex flex-wrap items-center gap-2">
           {skill === null || row.kind === "hidden"
-            ? <UI.Text>{row.bindingName}</UI.Text>
+            ? <p className="text-sm">{row.bindingName}</p>
             : (
-              <UI.Link
+              <InlineLink
                 href={`/library/skills/${skill.id}`}
                 onClick={(event) => {
                   event.preventDefault();
@@ -223,20 +235,22 @@ export function AgentSkills(
                 }}
               >
                 {skill.name}
-              </UI.Link>
+              </InlineLink>
             )}
           {row.kind === "off"
             ? (
-              <UI.Badge tone="danger">
+              <Badge variant="destructive">
                 {translate("library.skills.badge.turnedOff")}
-              </UI.Badge>
+              </Badge>
             )
             : null}
-        </UI.Inline>
-        {belongs === null
-          ? null
-          : <UI.Text variant="caption">{translate(belongs.key)}</UI.Text>}
-      </UI.Stack>
+        </div>
+        {belongs === null ? null : (
+          <p className="text-xs text-foreground/70">
+            {translate(belongs.key)}
+          </p>
+        )}
+      </div>
     );
   };
   const versionLine = (row: SkillRow) =>
@@ -252,20 +266,22 @@ export function AgentSkills(
   const versionCell = (row: SkillRow) => {
     const line = versionLine(row);
     return (
-      <UI.Stack gap="none">
+      <div className="flex flex-col">
         {row.kind === "hidden" || (disconnected && row.version === null)
           ? null
           : (
-            <UI.Text>
+            <p className="text-sm">
               {row.version === null
                 ? translate("library.agent.skills.table.loading")
                 : translate("library.agent.skills.line.version", {
                   version: row.version.revision,
                 })}
-            </UI.Text>
+            </p>
           )}
-        {line === null ? null : <UI.Text variant="caption">{line}</UI.Text>}
-      </UI.Stack>
+        {line === null
+          ? null
+          : <p className="text-xs text-foreground/70">{line}</p>}
+      </div>
     );
   };
   const mainButton = (row: SkillRow) => {
@@ -274,24 +290,24 @@ export function AgentSkills(
     }
     return row.kind === "behind" && row.givenOutRevision !== null
       ? (
-        <UI.Button
-          variant="secondary"
+        <Button
+          variant="outline"
           disabled={!changeable}
           onClick={() => open({ kind: "use", row })}
         >
           {translate("library.workflow.versions.useNamed", {
             version: row.givenOutRevision,
           })}
-        </UI.Button>
+        </Button>
       )
       : (
-        <UI.Button
-          variant="secondary"
+        <Button
+          variant="outline"
           disabled={!changeable}
           onClick={() => open({ kind: "remove", row })}
         >
           {translate("library.agent.skills.remove")}
-        </UI.Button>
+        </Button>
       );
   };
   const moreMenu = (row: SkillRow) => {
@@ -316,7 +332,7 @@ export function AgentSkills(
       },
     ];
     return (
-      <UI.Popover
+      <Popover
         label={label}
         variant="interactive"
         open={menuFor === row.bindingName}
@@ -325,7 +341,7 @@ export function AgentSkills(
         triggerAppearance="toolbar"
         triggerLabel={label}
       >
-        <UI.Menu
+        <Menu
           aria-label={label}
           items={items}
           onSelect={(id) => {
@@ -336,26 +352,26 @@ export function AgentSkills(
             );
           }}
         />
-      </UI.Popover>
+      </Popover>
     );
   };
   const actionCell = (row: SkillRow) => (
-    <UI.Inline gap="compact">
+    <div className="flex flex-wrap items-center gap-2">
       {mainButton(row)}
       {moreMenu(row)}
-    </UI.Inline>
+    </div>
   );
 
   const body = rows.length === 0
     ? (
-      <UI.Text variant="muted">
+      <p className="text-sm text-foreground/70">
         {translate("library.agent.skills.empty", { agent: agentName })}
-      </UI.Text>
+      </p>
     )
     : phone
     ? (
-      <UI.Stack
-        gap="none"
+      <div
+        className="flex flex-col"
         role="list"
         aria-label={translate("library.agent.skills.table.caption", {
           agent: agentName,
@@ -367,22 +383,22 @@ export function AgentSkills(
             role="listitem"
             data-skill-binding={row.bindingName}
           >
-            <UI.StackedRow
+            <StackedRow
               flush
               title={nameCell(row)}
               status={moreMenu(row)}
             >
-              <UI.Stack gap="standard">
+              <div className="flex flex-col gap-4">
                 {versionCell(row)}
                 {row.kind === "behind" ? mainButton(row) : null}
-              </UI.Stack>
-            </UI.StackedRow>
+              </div>
+            </StackedRow>
           </div>
         ))}
-      </UI.Stack>
+      </div>
     )
     : (
-      <UI.DataTable
+      <DataTable
         caption={translate("library.agent.skills.table.caption", {
           agent: agentName,
         })}
@@ -401,9 +417,9 @@ export function AgentSkills(
           {
             id: "actions",
             header: (
-              <UI.VisuallyHidden>
+              <span className="sr-only">
                 {translate("library.agent.skills.table.actions")}
-              </UI.VisuallyHidden>
+              </span>
             ),
             align: "end",
             width: "240px",
@@ -423,49 +439,46 @@ export function AgentSkills(
 
   return (
     <>
-      <UI.Panel data-testid="agent-skills">
-        <UI.PanelHead
-          title={
-            <UI.Inline gap="compact">
-              {translate("library.agent.skills")}
-              <UI.HelpTip
-                closeLabel={translate("core.actions.close")}
-                label={translate("library.agent.skills")}
-              >
-                {translate("library.agent.skills.help")}
-              </UI.HelpTip>
-            </UI.Inline>
-          }
-          action={canManage
+      <Card data-testid="agent-skills">
+        <CardHeader>
+          <CardTitle className="flex flex-wrap items-center gap-2">
+            {translate("library.agent.skills")}
+            <HelpTip label={translate("library.agent.skills")}>
+              {translate("library.agent.skills.help")}
+            </HelpTip>
+          </CardTitle>
+          {canManage
             ? (
-              <UI.Button
-                variant="secondary"
-                disabled={!changeable}
-                onClick={() => open({ kind: "add" })}
-              >
-                {translate("library.agent.skills.add")}
-              </UI.Button>
+              <CardAction>
+                <Button
+                  variant="outline"
+                  disabled={!changeable}
+                  onClick={() => open({ kind: "add" })}
+                >
+                  {translate("library.agent.skills.add")}
+                </Button>
+              </CardAction>
             )
-            : undefined}
-        />
-        <UI.Stack gap="standard">
+            : null}
+        </CardHeader>
+        <CardContent className="gap-4">
           {notInUse === null ? null : (
-            <UI.InlineNotice
+            <ArtifactNotice
               tone="warning"
               action={
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  variant="outline"
                   disabled={pending || offline}
                   onClick={() => void useTheSaved(notInUse)}
                 >
                   {translate("library.agent.skills.notice.useThis")}
-                </UI.Button>
+                </Button>
               }
             >
               {translate("library.agent.skills.notice.saved", {
                 next: notInUse.revision,
               })}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )}
           {dialog === null ? failureNotice : null}
           {disconnected && rows.some((row) => row.kind === "loading")
@@ -473,33 +486,32 @@ export function AgentSkills(
             : null}
           {body}
           {canManage ? null : (
-            <UI.Text variant="muted">
+            <p className="text-sm text-foreground/70">
               {translate("library.agent.skills.adminOnly")}
-            </UI.Text>
+            </p>
           )}
-        </UI.Stack>
-      </UI.Panel>
+        </CardContent>
+      </Card>
 
       {useRow !== null && useRow.givenOutVersionId !== null &&
           useRow.givenOutRevision !== null
         ? (
-          <UI.AlertDialog
+          <ArtifactAlertDialog
             open
             onOpenChange={(next) => !next && !pending && close()}
-            state={pending ? "confirming" : "open"}
+            busy={pending}
             title={translate("library.agent.skills.dialog.use.title", {
               skill: skillNameOf(useRow),
               version: useRow.givenOutRevision,
               agent: agentName,
             })}
             cancelAction={
-              <UI.Button variant="secondary" onClick={close}>
+              <Button variant="outline" onClick={close}>
                 {translate("core.actions.cancel")}
-              </UI.Button>
+              </Button>
             }
             confirmAction={
-              <UI.Button
-                variant="primary"
+              <Button
                 disabled={pending}
                 onClick={() =>
                   void apply(
@@ -511,11 +523,11 @@ export function AgentSkills(
                   )}
               >
                 {translate("library.agent.skills.dialog.save")}
-              </UI.Button>
+              </Button>
             }
           >
-            <UI.Stack gap="compact">
-              <UI.Text>
+            <div className="flex flex-col gap-2">
+              <p>
                 {translate("library.agent.skills.dialog.use.body", {
                   agent: agentName,
                   next: frame.nextRevision,
@@ -523,50 +535,49 @@ export function AgentSkills(
                   skill: skillNameOf(useRow),
                   version: useRow.givenOutRevision,
                 })}
-              </UI.Text>
+              </p>
               <SkillChangeNotes {...frame} />
               {failureNotice}
-            </UI.Stack>
-          </UI.AlertDialog>
+            </div>
+          </ArtifactAlertDialog>
         )
         : null}
       {removeRow === null ? null : (
-        <UI.AlertDialog
+        <ArtifactAlertDialog
           open
           onOpenChange={(next) => !next && !pending && close()}
-          state={pending ? "confirming" : "open"}
+          busy={pending}
           title={translate("library.agent.skills.dialog.remove.title", {
             skill: skillNameOf(removeRow),
             agent: agentName,
           })}
           cancelAction={
-            <UI.Button variant="secondary" onClick={close}>
+            <Button variant="outline" onClick={close}>
               {translate("core.actions.cancel")}
-            </UI.Button>
+            </Button>
           }
           confirmAction={
-            <UI.Button
-              variant="primary"
+            <Button
               disabled={pending}
               onClick={() =>
                 void apply(withoutBinding(bindings, removeRow.bindingName))}
             >
               {translate("library.agent.skills.remove")}
-            </UI.Button>
+            </Button>
           }
         >
-          <UI.Stack gap="compact">
-            <UI.Text>
+          <div className="flex flex-col gap-2">
+            <p>
               {translate("library.agent.skills.dialog.remove.body", {
                 agent: agentName,
                 next: frame.nextRevision,
                 skill: skillNameOf(removeRow),
               })}
-            </UI.Text>
+            </p>
             <SkillChangeNotes {...frame} />
             {failureNotice}
-          </UI.Stack>
-        </UI.AlertDialog>
+          </div>
+        </ArtifactAlertDialog>
       )}
       {dialog?.kind === "choose"
         ? (

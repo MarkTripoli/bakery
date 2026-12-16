@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { CodeEditor, codeLanguage } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ArtifactViewer } from "@/components/artifact-viewer";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
 import { skillFileQueryOptions } from "../../api/query.ts";
 import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
@@ -30,32 +33,33 @@ export function SkillFileView(
   const options = skillFileQueryOptions(api, scope, versionId, file.path);
   const bytes = useQuery({ ...options, enabled: shown && options.enabled });
   const cannot = (
-    <UI.Text variant="muted">
+    <p className="text-sm text-foreground/70">
       {translate("library.skill.files.cannotShow")}
-    </UI.Text>
+    </p>
   );
   if (!shown) return cannot;
   if (bytes.isError) {
     return (
-      <UI.InlineNotice
+      <ArtifactNotice
         tone="error"
         action={
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
+            type="button"
             onClick={() => void bytes.refetch()}
           >
             {translate("library.retry")}
-          </UI.Button>
+          </Button>
         }
       >
         {translate("library.skill.files.fileError")}
-      </UI.InlineNotice>
+      </ArtifactNotice>
     );
   }
   if (bytes.data === undefined) {
     return (
       <LoadingArea>
-        <UI.Skeleton shape="row" />
+        <Skeleton className="h-9 w-full" />
       </LoadingArea>
     );
   }
@@ -64,20 +68,20 @@ export function SkillFileView(
   const shownWords = instructions ? withoutFrontMatter(words) : words;
   if (shownWords.trim() === "") {
     return (
-      <UI.Text variant="muted">
+      <p className="text-sm text-foreground/70">
         {translate("library.skill.files.empty")}
-      </UI.Text>
+      </p>
     );
   }
   if (!isMarkdownFile(file)) {
     return (
-      <UI.CodeEditor
+      <CodeEditor
         aria-label={translate("library.skill.files.contentsOf", {
           file: file.path,
         })}
         initialText={shownWords}
         key={`${versionId}:${file.path}`}
-        language={UI.codeLanguage(file.mediaType, file.path)}
+        language={codeLanguage(file.mediaType, file.path)}
         readOnly
       />
     );

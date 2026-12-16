@@ -1,5 +1,18 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { Combobox, PageHeader, SearchField, SettingsContent } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SkillCrumbs, SkillPanel } from "@/components/skills/skill-layout";
+import { LoadFailedState, NothingHereState } from "@/components/states";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import {
   useInfiniteQuery,
   useQuery,
@@ -87,70 +100,68 @@ export function AgentSignInsPage() {
 
   const body = list.isError
     ? (
-      <UI.Panel>
-        <UI.ErrorState
-          action={
-            <UI.Button
-              variant="secondary"
-              onClick={() => void list.refetch()}
-            >
-              {say("machines.accounts.retry")}
-            </UI.Button>
-          }
+      <SkillPanel>
+        <LoadFailedState
+          action={{
+            label: say("machines.accounts.retry"),
+            onClick: () => void list.refetch(),
+          }}
+          size="panel"
           title={say("settings.signIns.loadFailed")}
         />
-      </UI.Panel>
+      </SkillPanel>
     )
     : list.isPending
     ? (
       <LoadingArea page>
-        <UI.Panel>
-          <UI.Stack gap="standard">
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
-        </UI.Panel>
+        <SkillPanel>
+          <div className="flex flex-col gap-4">
+            <Skeleton className="h-9 w-full motion-reduce:animate-none" />
+            <Skeleton className="h-9 w-full motion-reduce:animate-none" />
+            <Skeleton className="h-9 w-full motion-reduce:animate-none" />
+          </div>
+        </SkillPanel>
       </LoadingArea>
     )
     : rows.length === 0
     ? filtering
       ? (
-        <UI.Panel>
-          <UI.EmptyState
-            action={
-              <UI.Button
-                variant="secondary"
-                onClick={() => {
-                  setSearch("");
-                  setFilter("all");
-                }}
-              >
-                {say("settings.signIns.clear")}
-              </UI.Button>
-            }
-            layout="centered"
+        <SkillPanel>
+          <NothingHereState
+            action={{
+              label: say("settings.signIns.clear"),
+              onClick: () => {
+                setSearch("");
+                setFilter("all");
+              },
+            }}
+            size="panel"
             title={say("settings.signIns.noMatch")}
-            variant="filtered"
           />
-        </UI.Panel>
+        </SkillPanel>
       )
       : (
-        <UI.Panel>
-          <UI.EmptyState
-            layout="centered"
-            title={say("settings.signIns.empty.title")}
-            description={say("settings.signIns.empty.body")}
-            action={
+        <SkillPanel>
+          <Empty
+            className="gap-3 p-6 font-sans text-foreground md:p-6"
+            data-state="empty"
+          >
+            <EmptyHeader>
+              <EmptyTitle>{say("settings.signIns.empty.title")}</EmptyTitle>
+              <EmptyDescription>
+                {say("settings.signIns.empty.body")}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
               <RouterLink to="/machines" variant="button">
                 {say("settings.signIns.empty.action")}
               </RouterLink>
-            }
-          />
-        </UI.Panel>
+            </EmptyContent>
+          </Empty>
+        </SkillPanel>
       )
     : (
-      <UI.Panel padding="flush">
+      <Card className="gap-0 py-0">
         <SignInRows
           rows={rows}
           showMachine
@@ -168,9 +179,9 @@ export function AgentSignInsPage() {
                 trigger={
                   <>
                     {say("machines.accounts.more")}
-                    <UI.VisuallyHidden>
+                    <span className="sr-only">
                       {say("settings.signIns.moreAboutMine", { agent })}
-                    </UI.VisuallyHidden>
+                    </span>
                   </>
                 }
                 items={[{
@@ -184,12 +195,12 @@ export function AgentSignInsPage() {
             );
           }}
         />
-      </UI.Panel>
+      </Card>
     );
 
   const filters = (
     <>
-      <UI.SearchField
+      <SearchField
         clearLabel={say("core.actions.clearSearch")}
         id="agent-sign-ins-search"
         name="agent-sign-ins-search"
@@ -199,7 +210,7 @@ export function AgentSignInsPage() {
         value={search}
         onChange={(event) => setSearch(event.currentTarget.value)}
       />
-      <UI.Combobox
+      <Combobox
         appearance="filter"
         label={say("settings.signIns.filter.label")}
         value={filter}
@@ -214,13 +225,14 @@ export function AgentSignInsPage() {
 
   const loadMore = list.hasNextPage
     ? (
-      <UI.Button
-        variant="secondary"
+      <Button
+        className="self-start"
+        variant="outline"
         disabled={list.isFetchingNextPage}
         onClick={() => void list.fetchNextPage()}
       >
         {say("settings.signIns.more")}
-      </UI.Button>
+      </Button>
     )
     : null;
 
@@ -228,8 +240,8 @@ export function AgentSignInsPage() {
     <>
       <ShellActiveNavigation id="settings" />
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
+        <SkillCrumbs
+          label={translate("shell.navigation.breadcrumb")}
           items={[
             {
               href: SETTINGS_HOME,
@@ -239,8 +251,8 @@ export function AgentSignInsPage() {
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="agent-sign-ins" variant="wide">
-        <UI.PageHeader
+      <SettingsContent data-testid="agent-sign-ins" variant="wide">
+        <PageHeader
           description={say("settings.signIns.lead")}
           flush
           title={say("settings.signIns.title")}
@@ -249,48 +261,51 @@ export function AgentSignInsPage() {
         {checking
           ? (
             <LoadingArea page>
-              <UI.Panel>
-                <UI.Stack
+              <SkillPanel>
+                <div
                   aria-busy="true"
                   aria-label={say("settings.signIns.loading")}
-                  gap="standard"
+                  className="flex flex-col gap-4"
                 >
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                </UI.Stack>
-              </UI.Panel>
+                  <Skeleton className="h-9 w-full motion-reduce:animate-none" />
+                  <Skeleton className="h-9 w-full motion-reduce:animate-none" />
+                  <Skeleton className="h-9 w-full motion-reduce:animate-none" />
+                </div>
+              </SkillPanel>
             </LoadingArea>
           )
           : forbidden
           ? (
-            <UI.Panel data-testid="agent-sign-ins-forbidden">
-              <UI.EmptyState
+            <SkillPanel data-testid="agent-sign-ins-forbidden">
+              <NothingHereState
                 description={say("settings.signIns.forbidden")}
-                layout="centered"
+                size="panel"
                 title={say("settings.signIns.forbiddenTitle")}
-                variant="filtered"
               />
-            </UI.Panel>
+            </SkillPanel>
           )
           : (
-            <UI.Stack gap="standard">
+            <div className="flex flex-col gap-4">
               {phone
-                ? <UI.Stack gap="standard">{filters}</UI.Stack>
-                : <UI.Inline gap="standard">{filters}</UI.Inline>}
+                ? <div className="flex flex-col gap-4">{filters}</div>
+                : (
+                  <div className="flex flex-wrap items-center gap-4">
+                    {filters}
+                  </div>
+                )}
               {changes.failed && changes.pending === null
                 ? (
-                  <UI.InlineNotice tone="error">
+                  <ArtifactNotice tone="error">
                     {say("settings.signIns.actionFailed")}
-                  </UI.InlineNotice>
+                  </ArtifactNotice>
                 )
                 : null}
               {body}
               {loadMore}
-            </UI.Stack>
+            </div>
           )}
         <SignInChangeDialog changes={changes} />
-      </UI.SettingsContent>
+      </SettingsContent>
     </>
   );
 }

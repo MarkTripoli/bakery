@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { Translator } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { SettingsSection } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { STILL_WAITING_AFTER_MS } from "./machine-add.ts";
 import { MachineStatusLine } from "./machine-arrival.tsx";
 import { type CommandRelease, MachineCommand } from "./MachineCommand.tsx";
 import type { EnrollmentInput } from "./machine-wizard.ts";
 import type { MachineSystem } from "./machine-systems.ts";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { SetupInstructions } from "./SetupInstructions.tsx";
 import {
   isUnprovenWithSteps,
@@ -60,14 +62,14 @@ export function MachineRepair(
   const unproven = isUnprovenWithSteps(machine.os, machine.architecture);
   const steps = byHand || unproven;
   const newButton = (label: string) => (
-    <UI.Inline gap="compact">
-      <UI.Button variant="primary" disabled={offline} onClick={onNewCommand}>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="default" disabled={offline} onClick={onNewCommand}>
         {translate(label as never)}
-      </UI.Button>
-    </UI.Inline>
+      </Button>
+    </div>
   );
   return (
-    <UI.SettingsSection
+    <SettingsSection
       title={translate("machines.repair.title" as never, {
         name: machine.name,
       })}
@@ -76,23 +78,23 @@ export function MachineRepair(
     >
       {expired
         ? (
-          <UI.Stack gap="standard">
-            <UI.AlertBanner tone="warning" role="status">
+          <div className="flex flex-col gap-4">
+            <ArtifactNotice tone="warning">
               {translate(
                 (steps
                   ? "machines.wizard.install.expired"
                   : "machines.add.expired") as never,
               )}
-            </UI.AlertBanner>
+            </ArtifactNotice>
             {newButton(
               steps
                 ? "machines.wizard.install.newSettings"
                 : "machines.add.new",
             )}
-          </UI.Stack>
+          </div>
         )
         : (
-          <UI.Stack gap="standard">
+          <div className="flex flex-col gap-4">
             {unproven
               ? (
                 <UnprovenSystemNotice
@@ -122,11 +124,11 @@ export function MachineRepair(
                     release={issued}
                     translate={translate}
                   />
-                  <UI.Inline gap="compact">
-                    <UI.Button variant="quiet" onClick={() => setByHand(true)}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="ghost" onClick={() => setByHand(true)}>
                       {translate("machines.repair.byHand" as never)}
-                    </UI.Button>
-                  </UI.Inline>
+                    </Button>
+                  </div>
                 </>
               )}
             <MachineStatusLine
@@ -136,8 +138,8 @@ export function MachineRepair(
               }}
               translate={translate}
             />
-          </UI.Stack>
+          </div>
         )}
-    </UI.SettingsSection>
+    </SettingsSection>
   );
 }

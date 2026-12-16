@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import type { Translator } from "@bakery/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { StepItem, StepList } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { InlineLink } from "@/components/ui/inline-link";
 import type { WorkerEnrollmentListResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -38,6 +41,7 @@ import {
 import { type CommandRelease } from "./MachineCommand.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 
 type EnrollmentRow = WorkerEnrollmentListResponse["items"][number];
 
@@ -230,9 +234,13 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
   if (access.isPending) {
     return frame(
       <LoadingArea page>
-        <UI.Text aria-busy="true" variant="muted" role="status">
+        <p
+          aria-busy="true"
+          className="m-0 text-sm text-foreground/70"
+          role="status"
+        >
           {translate("machines.loading" as never)}
-        </UI.Text>
+        </p>
       </LoadingArea>,
     );
   }
@@ -246,46 +254,46 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
         title={translate("machines.error.title" as never)}
         description={translate("machines.error.description" as never)}
         action={
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
             onClick={() => void access.refetch()}
           >
             {translate("machines.retry" as never)}
-          </UI.Button>
+          </Button>
         }
       />,
     );
   }
   if (!isAdmin) {
     return frame(
-      <UI.Panel>
-        <UI.AlertBanner tone="information" role="status">
+      <Card className="px-6">
+        <ArtifactNotice tone="information">
           {translate("machines.add.notAdmin" as never)}
-        </UI.AlertBanner>
-        <UI.Inline gap="compact">
-          <UI.Button variant="secondary" onClick={toList}>
+        </ArtifactNotice>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={toList}>
             {translate("machines.add.back" as never)}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Panel>,
+          </Button>
+        </div>
+      </Card>,
     );
   }
   if (gone) {
     return frame(
-      <UI.Panel>
-        <UI.AlertBanner tone="warning" role="status">
+      <Card className="px-6">
+        <ArtifactNotice tone="warning">
           {translate("machines.add.gone" as never)}
-        </UI.AlertBanner>
-        <UI.Inline gap="compact">
-          <UI.Button
+        </ArtifactNotice>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
             id="machine-add-gone-back"
-            variant="secondary"
+            variant="outline"
             onClick={toList}
           >
             {translate("machines.add.back" as never)}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Panel>,
+          </Button>
+        </div>
+      </Card>,
     );
   }
 
@@ -315,25 +323,25 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     : "current";
   const commandOpen = !connected || hasCommand || needsNewCommand || failed;
   const commandBody = (
-    <UI.Stack gap="standard">
+    <div className="flex flex-col gap-4">
       {status.isError && status.data === undefined && !failed
         ? (
-          <UI.Stack gap="compact">
-            <UI.AlertBanner tone="error" role="alert">
+          <div className="flex flex-col gap-2">
+            <ArtifactNotice tone="error">
               {translate("machines.add.readFailed" as never)}
-            </UI.AlertBanner>
-            <UI.Inline gap="compact">
-              <UI.Button
+            </ArtifactNotice>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
                 key={`read-${status.errorUpdateCount}`}
-                variant="primary"
+                variant="default"
                 autoFocus
                 disabled={status.isFetching}
                 onClick={() => void status.refetch()}
               >
                 {translate("machines.retry" as never)}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
+              </Button>
+            </div>
+          </div>
         )
         : null}
       {hasCommand
@@ -341,9 +349,9 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
           <>
             {issued.workerReleaseState === "none"
               ? (
-                <UI.AlertBanner tone="warning" role="status">
+                <ArtifactNotice tone="warning">
                   {translate("machines.add.release.none" as never)}
-                </UI.AlertBanner>
+                </ArtifactNotice>
               )
               : null}
             <CopyBox
@@ -352,16 +360,16 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
               copyLabel={translate("machines.add.copy.command" as never)}
               translate={translate}
             />
-            <UI.Text variant="muted">
+            <p className="m-0 text-sm text-foreground/70">
               {translate("machines.add.shownOnceNow" as never)}
-            </UI.Text>
+            </p>
             {progress.kind === "waiting" && progress.stillWaiting
               ? (
-                <UI.AlertBanner tone="information" role="status">
+                <ArtifactNotice tone="information">
                   {translate("machines.add.stillListening" as never, {
                     host: globalThis.location?.host ?? "",
                   })}
-                </UI.AlertBanner>
+                </ArtifactNotice>
               )
               : null}
           </>
@@ -369,8 +377,8 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
         : null}
       {needsNewCommand
         ? (
-          <UI.Stack gap="compact">
-            <UI.AlertBanner tone="warning" role="status">
+          <div className="flex flex-col gap-2">
+            <ArtifactNotice tone="warning">
               {translate(
                 (progress?.kind === "expired"
                   ? "machines.add.expired"
@@ -378,48 +386,48 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
                   ? "machines.add.line.canceled"
                   : "machines.add.lost") as never,
               )}
-            </UI.AlertBanner>
+            </ArtifactNotice>
             {failed
               ? (
-                <UI.AlertBanner tone="error" role="alert">
+                <ArtifactNotice tone="error">
                   {translate("machines.add.failed" as never)}
-                </UI.AlertBanner>
+                </ArtifactNotice>
               )
               : null}
-            <UI.Inline gap="compact">
-              <UI.Button
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
                 key={`new-${failTick}`}
-                variant="primary"
+                variant="default"
                 autoFocus={failed}
                 disabled={busy || !status.data}
                 onClick={() => void getNewCommand()}
               >
                 {translate("machines.add.new" as never)}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
+              </Button>
+            </div>
+          </div>
         )
         : null}
       {connected
         ? null
         : (
-          <UI.Stack gap="compact" data-testid="machine-add-other">
-            <UI.Link variant="quiet" href="/machines/link">
+          <div className="flex flex-col gap-2" data-testid="machine-add-other">
+            <InlineLink href="/machines/link">
               {translate("machines.add.linkLink" as never)}
-            </UI.Link>
-            <UI.Link variant="quiet" href="/machines/new/by-hand">
+            </InlineLink>
+            <InlineLink href="/machines/new/by-hand">
               {translate("machines.add.byHandLink" as never)}
-            </UI.Link>
-          </UI.Stack>
+            </InlineLink>
+          </div>
         )}
-    </UI.Stack>
+    </div>
   );
 
   return frame(
-    <UI.Stack gap="standard">
-      <UI.Panel padding="flush">
-        <UI.StepList label={translate("machines.add.stepsLabel" as never)}>
-          <UI.StepItem
+    <div className="flex flex-col gap-4">
+      <Card className="py-0">
+        <StepList label={translate("machines.add.stepsLabel" as never)}>
+          <StepItem
             number={1}
             status="upcoming"
             statusLabel={stepStatusLabel(translate, 1, settingsPhase)}
@@ -430,7 +438,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
           >
             {showForm
               ? (
-                <UI.Stack gap="standard">
+                <div className="flex flex-col gap-4">
                   <MachineSettingsFields
                     answers={answers}
                     nameRefusal={nameRefusal}
@@ -441,37 +449,37 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
                     showProblems={showProblems}
                     translate={translate}
                   />
-                  <UI.Inline gap="compact">
-                    <UI.Button
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
                       key={`show-${failTick}`}
-                      variant="primary"
+                      variant="default"
                       autoFocus={failed}
                       disabled={busy}
                       onClick={() => void getCommand()}
                     >
                       {translate("machines.add.show" as never)}
-                    </UI.Button>
-                  </UI.Inline>
+                    </Button>
+                  </div>
                   {failed
                     ? (
-                      <UI.AlertBanner tone="error" role="alert">
+                      <ArtifactNotice tone="error">
                         {translate("machines.add.failed" as never)}
-                      </UI.AlertBanner>
+                      </ArtifactNotice>
                     )
                     : null}
-                </UI.Stack>
+                </div>
               )
               : null}
-          </UI.StepItem>
-          <UI.StepItem
+          </StepItem>
+          <StepItem
             number={2}
             status="upcoming"
             statusLabel={stepStatusLabel(translate, 2, commandPhase)}
             title={translate("machines.add.step2" as never)}
           >
             {commandOpen ? commandBody : null}
-          </UI.StepItem>
-          <UI.StepItem
+          </StepItem>
+          <StepItem
             number={3}
             status="upcoming"
             statusLabel={stepStatusLabel(translate, 3, checksPhase(progress))}
@@ -482,9 +490,9 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
               onSignIn={(agent) => openMachine({ signIn: agent })}
               translate={translate}
             />
-          </UI.StepItem>
-        </UI.StepList>
-      </UI.Panel>
+          </StepItem>
+        </StepList>
+      </Card>
       <AddFooter
         expiresAt={issued?.expiresAt ?? status.data?.expiresAt ?? null}
         name={machineName}
@@ -498,6 +506,6 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
         onDone={() => openMachine({})}
         onCancel={connected ? null : () => void cancel()}
       />
-    </UI.Stack>,
+    </div>,
   );
 }

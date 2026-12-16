@@ -5,14 +5,22 @@ import {
   useEffect,
   useRef,
 } from "react";
-import * as UI from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { type PaneSize, SidePanel } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../../app/responsive.ts";
 
 export type EditorPanelHost = {
   readonly viewport: ShellViewport;
-  readonly size: UI.PaneSize | undefined;
-  readonly onSizeChange: (size: UI.PaneSize) => void;
+  readonly size: PaneSize | undefined;
+  readonly onSizeChange: (size: PaneSize) => void;
   readonly sheetOpen: boolean;
   readonly onDismiss: () => void;
   readonly needsYou: string | undefined;
@@ -59,28 +67,27 @@ export function EditorPanel(
   }
 
   const body = (
-    <UI.Stack data-ui-region="editor-panel-body" gap="standard">
+    <div className="flex flex-col gap-4" data-ui-region="editor-panel-body">
       {lead}
       {children}
       {footer}
-    </UI.Stack>
+    </div>
   );
 
   if (wide) {
     return (
-      <UI.SidePanel
+      <SidePanel
         id={id}
         data-hideable={hideable}
         data-testid={testId ?? id}
         heading={
-          <UI.Heading
+          <h2
+            className="text-sm font-medium text-foreground"
             data-panel-title
-            level="subsection-compact"
-            rank={2}
             tabIndex={-1}
           >
             {title}
-          </UI.Heading>
+          </h2>
         }
         labels={{
           panel: label,
@@ -96,24 +103,44 @@ export function EditorPanel(
         })}
       >
         {body}
-      </UI.SidePanel>
+      </SidePanel>
     );
   }
 
   return (
-    <UI.Sheet
-      aria-label={label}
-      data-testid={testId ?? id}
-      id={id}
+    <Sheet
       onOpenChange={(open) => {
         if (!open) host.onDismiss();
       }}
       open={host.sheetOpen}
-      title={title}
-      variant={host.viewport === "tablet" ? "side" : "bottom"}
     >
-      {body}
-      {host.sheetOpen ? host.toast : null}
-    </UI.Sheet>
+      <SheetContent
+        aria-describedby={undefined}
+        aria-label={label}
+        className="max-h-full overflow-y-auto"
+        data-testid={testId ?? id}
+        data-variant={host.viewport === "tablet" ? "side" : "bottom"}
+        id={id}
+        showCloseButton={false}
+        side={host.viewport === "tablet" ? "right" : "bottom"}
+      >
+        <SheetHeader className="flex-row items-center justify-between gap-2">
+          <SheetTitle>{title}</SheetTitle>
+          <Button
+            aria-label="Close sheet"
+            onClick={host.onDismiss}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4 pb-4">
+          {body}
+          {host.sheetOpen ? host.toast : null}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

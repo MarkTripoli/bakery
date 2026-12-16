@@ -6,7 +6,23 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Menu, Popover } from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { AppToast } from "@/components/app-toast";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { SkillNotice } from "@/components/skills/skill-layout";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ArtifactAlertDialog } from "../ArtifactPublish.tsx";
 import type { ApiFailure, SkillResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -55,16 +71,17 @@ export function clearSkillToast(): void {
 }
 
 export function SkillToast() {
+  const { translate } = useI18n();
   const message = useSyncExternalStore(toastStore.subscribe, toastStore.get);
   if (message === null) return null;
   return (
-    <UI.Toast
+    <AppToast
       data-testid="skill-toast"
       tone="success"
+      message={message}
+      dismissLabel={translate("core.actions.dismiss")}
       onDismiss={() => toastStore.set(null)}
-    >
-      {message}
-    </UI.Toast>
+    />
   );
 }
 
@@ -248,12 +265,12 @@ export function useSkillActions(
       failure === "nameRejected"
     ? null
     : (
-      <UI.InlineNotice tone="error" role="alert">
+      <SkillNotice tone="error" role="alert">
         {translate(
           `library.skill.failure.${failure}` as never,
           { name: skill.name },
         )}
-      </UI.InlineNotice>
+      </SkillNotice>
     );
   const nameError = tried && empty
     ? translate("library.skill.nameEmpty")
@@ -264,13 +281,13 @@ export function useSkillActions(
     : undefined;
 
   const copyButton = (
-    <UI.Button
-      variant={canChange ? "secondary" : "primary"}
+    <Button
+      variant={canChange ? "outline" : "default"}
       disabled={offline || pending}
       onClick={() => open("copy")}
     >
       {translate("library.skill.makeCopy")}
-    </UI.Button>
+    </Button>
   );
   const menuItems = [
     {
@@ -292,7 +309,7 @@ export function useSkillActions(
     },
   ];
   const more = (
-    <UI.Popover
+    <Popover
       label={translate("library.skill.moreNamed", { name: skill.name })}
       variant="interactive"
       open={menuOpen}
@@ -301,7 +318,7 @@ export function useSkillActions(
       align={phone ? "start" : "end"}
       trigger={translate("library.skill.actions.more")}
     >
-      <UI.Menu
+      <Menu
         aria-label={translate("library.skill.moreNamed", { name: skill.name })}
         items={menuItems}
         onSelect={(id) => {
@@ -320,7 +337,7 @@ export function useSkillActions(
           }
         }}
       />
-    </UI.Popover>
+    </Popover>
   );
   const draftOptions = skillDraftQueryOptions(api, scope, skill.id);
   const draftRead = useQuery({
@@ -347,236 +364,262 @@ export function useSkillActions(
     });
   };
   const editButton = (
-    <UI.Button
-      variant="primary"
+    <Button
+      aria-busy={opening || undefined}
       disabled={offline || pending || opening || draftRead.isPending}
-      loading={opening}
       onClick={() => void startEditing()}
     >
+      {opening
+        ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+        : null}
       {translate(
         draftRead.data === undefined
           ? "library.skills.edit"
           : "library.skills.continueEditing",
       )}
-    </UI.Button>
+    </Button>
   );
   const bar = (
-    <UI.Inline gap="compact" data-testid="skill-actions">
+    <div
+      className="flex flex-wrap items-center gap-2"
+      data-testid="skill-actions"
+    >
       {canChange ? <>{editButton}{more}</> : copyButton}
-    </UI.Inline>
+    </div>
   );
 
   const below = (
     <>
       {skill.scope === "global"
         ? (
-          <UI.InlineNotice tone="information" data-testid="skill-shared-note">
+          <SkillNotice tone="information" data-testid="skill-shared-note">
             {translate("library.skill.sharedNote")}
-          </UI.InlineNotice>
+          </SkillNotice>
         )
         : null}
       {dialog === null ? failureLine : null}
       {dialog === "copy"
         ? (
-          <UI.Dialog
+          <Dialog
             open
             onOpenChange={(next) => !next && !pending && close()}
-            state={pending ? "submitting" : "open"}
-            title={translate("library.skill.copy.title")}
-            variant="form"
           >
-            <form
-              noValidate
-              data-testid="skill-copy-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void copyAndGo();
-              }}
+            <DialogContent
+              aria-busy={pending || undefined}
+              aria-describedby={undefined}
+              className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
             >
-              <UI.Stack gap="standard">
-                <UI.Stack
-                  gap="tight"
-                  role="radiogroup"
-                  aria-label={translate("library.skill.copy.who")}
-                >
-                  <UI.Text variant="strong">
-                    {translate("library.skill.copy.who")}
-                  </UI.Text>
-                  <UI.Stack gap="none">
-                    <UI.Radio
-                      checked={copyScope === "organization"}
-                      disabled={!admin || pending}
-                      name="skill-copy-scope"
-                      onChange={() => {
-                        setCopyScope("organization");
-                        if (!nameTyped) setName(suggestedName("organization"));
-                      }}
-                      value="organization"
-                    >
-                      {translate("library.skill.scope.organization")}
-                    </UI.Radio>
-                    <UI.Text variant="hint">
-                      {admin
-                        ? translate("library.skill.copy.organizationHint", {
-                          organization: organizationInSentence,
-                        })
-                        : translate(
-                          "library.skill.copy.organizationOnlyAdmins",
-                        )}
-                    </UI.Text>
-                  </UI.Stack>
-                  <UI.Stack gap="none">
-                    <UI.Radio
-                      checked={copyScope === "personal"}
-                      disabled={pending}
-                      name="skill-copy-scope"
-                      onChange={() => {
-                        setCopyScope("personal");
-                        if (!nameTyped) setName(suggestedName("personal"));
-                      }}
-                      value="personal"
-                    >
-                      {translate("library.skill.scope.personal")}
-                    </UI.Radio>
-                    <UI.Text variant="hint">
-                      {translate("library.skill.copy.personalHint")}
-                    </UI.Text>
-                  </UI.Stack>
-                </UI.Stack>
-                <UI.Field
-                  label={translate("library.skill.name")}
-                  htmlFor="skill-copy-name"
-                  required
-                  error={nameError}
-                >
-                  <UI.TextInput
-                    id="skill-copy-name"
-                    name="name"
-                    type="text"
-                    autoComplete="off"
-                    value={name}
-                    invalid={nameError !== undefined || undefined}
-                    onChange={(value) => {
-                      setName(clip(value, NAME_LIMIT));
-                      setNameTyped(true);
-                      if (
-                        failure === "nameTaken" || failure === "nameRejected"
-                      ) {
-                        setFailure(null);
-                      }
+              <DialogHeader>
+                <DialogTitle>
+                  {translate("library.skill.copy.title")}
+                </DialogTitle>
+              </DialogHeader>
+              <form
+                noValidate
+                data-testid="skill-copy-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void copyAndGo();
+                }}
+              >
+                <div className="flex flex-col gap-4">
+                  <RadioGroup
+                    className="flex flex-col gap-1"
+                    aria-label={translate("library.skill.copy.who")}
+                    name="skill-copy-scope"
+                    value={copyScope}
+                    onValueChange={(value) => {
+                      const next = value === "organization"
+                        ? "organization"
+                        : "personal";
+                      setCopyScope(next);
+                      if (!nameTyped) setName(suggestedName(next));
                     }}
-                  />
-                </UI.Field>
-                {failureLine}
-                <UI.Inline gap="compact">
-                  <UI.Button
-                    variant="secondary"
-                    disabled={pending}
-                    onClick={close}
                   >
-                    {translate("core.actions.cancel")}
-                  </UI.Button>
-                  <UI.Button type="submit" variant="primary" disabled={pending}>
-                    {translate("library.skill.makeCopy")}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.Stack>
-            </form>
-          </UI.Dialog>
+                    <p className="text-sm font-medium">
+                      {translate("library.skill.copy.who")}
+                    </p>
+                    <div className="flex flex-col">
+                      <Label className="flex items-center gap-2 text-sm font-normal">
+                        <RadioGroupItem
+                          disabled={!admin || pending}
+                          value="organization"
+                        />
+                        {translate("library.skill.scope.organization")}
+                      </Label>
+                      <p className="text-xs text-foreground/70">
+                        {admin
+                          ? translate("library.skill.copy.organizationHint", {
+                            organization: organizationInSentence,
+                          })
+                          : translate(
+                            "library.skill.copy.organizationOnlyAdmins",
+                          )}
+                      </p>
+                    </div>
+                    <div className="flex flex-col">
+                      <Label className="flex items-center gap-2 text-sm font-normal">
+                        <RadioGroupItem disabled={pending} value="personal" />
+                        {translate("library.skill.scope.personal")}
+                      </Label>
+                      <p className="text-xs text-foreground/70">
+                        {translate("library.skill.copy.personalHint")}
+                      </p>
+                    </div>
+                  </RadioGroup>
+                  <FormField
+                    label={translate("library.skill.name")}
+                    htmlFor="skill-copy-name"
+                    required
+                    error={nameError}
+                  >
+                    <Input
+                      id="skill-copy-name"
+                      name="name"
+                      type="text"
+                      autoComplete="off"
+                      value={name}
+                      aria-invalid={nameError !== undefined || undefined}
+                      aria-describedby={fieldDescription(
+                        "skill-copy-name",
+                        nameError,
+                        undefined,
+                      )}
+                      onChange={(event) => {
+                        setName(clip(event.target.value, NAME_LIMIT));
+                        setNameTyped(true);
+                        if (
+                          failure === "nameTaken" || failure === "nameRejected"
+                        ) {
+                          setFailure(null);
+                        }
+                      }}
+                    />
+                  </FormField>
+                  {failureLine}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={close}
+                    >
+                      {translate("core.actions.cancel")}
+                    </Button>
+                    <Button type="submit" disabled={pending}>
+                      {translate("library.skill.makeCopy")}
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
         )
         : null}
       {dialog === "rename"
         ? (
-          <UI.Dialog
+          <Dialog
             open
             onOpenChange={(next) => !next && !pending && close()}
-            state={pending ? "submitting" : "open"}
-            title={translate("library.skill.rename")}
-            variant="form"
           >
-            <form
-              noValidate
-              data-testid="skill-rename-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                renameNow();
-              }}
+            <DialogContent
+              aria-busy={pending || undefined}
+              aria-describedby={undefined}
+              className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
             >
-              <UI.Stack gap="standard">
-                <UI.Field
-                  label={translate("library.skill.name")}
-                  htmlFor="skill-rename-name"
-                  hint={translate("library.skill.rename.hint")}
-                  required
-                  error={nameError}
-                >
-                  <UI.TextInput
-                    id="skill-rename-name"
-                    name="name"
-                    type="text"
-                    autoComplete="off"
-                    value={name}
-                    invalid={nameError !== undefined || undefined}
-                    onChange={(value) => {
-                      setName(clip(value, NAME_LIMIT));
-                      if (
-                        failure === "nameTaken" || failure === "nameRejected"
-                      ) {
-                        setFailure(null);
-                      }
-                    }}
-                  />
-                </UI.Field>
-                {failureLine}
-                <UI.Inline gap="compact">
-                  <UI.Button
-                    variant="secondary"
-                    disabled={pending}
-                    onClick={close}
+              <DialogHeader>
+                <DialogTitle>{translate("library.skill.rename")}</DialogTitle>
+              </DialogHeader>
+              <form
+                noValidate
+                data-testid="skill-rename-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  renameNow();
+                }}
+              >
+                <div className="flex flex-col gap-4">
+                  <FormField
+                    label={translate("library.skill.name")}
+                    htmlFor="skill-rename-name"
+                    hint={translate("library.skill.rename.hint")}
+                    required
+                    error={nameError}
                   >
-                    {translate("core.actions.cancel")}
-                  </UI.Button>
-                  <UI.Button type="submit" variant="primary" disabled={pending}>
-                    {translate("library.skill.rename")}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.Stack>
-            </form>
-          </UI.Dialog>
+                    <Input
+                      id="skill-rename-name"
+                      name="name"
+                      type="text"
+                      autoComplete="off"
+                      value={name}
+                      aria-invalid={nameError !== undefined || undefined}
+                      aria-describedby={fieldDescription(
+                        "skill-rename-name",
+                        nameError,
+                        translate("library.skill.rename.hint"),
+                      )}
+                      onChange={(event) => {
+                        setName(clip(event.target.value, NAME_LIMIT));
+                        if (
+                          failure === "nameTaken" || failure === "nameRejected"
+                        ) {
+                          setFailure(null);
+                        }
+                      }}
+                    />
+                  </FormField>
+                  {failureLine}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={close}
+                    >
+                      {translate("core.actions.cancel")}
+                    </Button>
+                    <Button type="submit" disabled={pending}>
+                      {translate("library.skill.rename")}
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
         )
         : null}
       {dialog === "off"
         ? (
-          <UI.AlertDialog
+          <ArtifactAlertDialog
             open
-            data-actions-layout="stack"
+            busy={update.isPending}
             onOpenChange={(next) => !next && !pending && close()}
-            state={update.isPending ? "confirming" : "open"}
             title={translate("library.skill.turnOff.title", {
               name: skill.name,
             })}
             cancelAction={
-              <UI.Button variant="secondary" onClick={close}>
+              <Button variant="outline" onClick={close}>
                 {translate("core.actions.cancel")}
-              </UI.Button>
+              </Button>
             }
             confirmAction={
-              <UI.Button
-                variant="primary"
+              <Button
                 disabled={pending}
                 onClick={() =>
                   void run(() => update.mutateAsync({ enabled: false }), close)}
               >
                 {translate("library.skill.turnOff")}
-              </UI.Button>
+              </Button>
             }
           >
-            <UI.Stack gap="compact">
-              <UI.Text>{translate("library.skill.turnOff.body")}</UI.Text>
+            <div className="flex flex-col gap-2">
+              <p className="text-sm">
+                {translate("library.skill.turnOff.body")}
+              </p>
               <StoppedUsers skill={skill} />
               {failureLine}
-            </UI.Stack>
-          </UI.AlertDialog>
+            </div>
+          </ArtifactAlertDialog>
         )
         : null}
     </>
@@ -602,15 +645,15 @@ function StoppedUsers({ skill }: { readonly skill: SkillResponse }) {
   const phase = stoppedUsersPhase(scope.organizationId, reads);
   if (phase === "unknown") {
     return (
-      <UI.Text variant="muted">
+      <p className="text-sm text-foreground/70">
         {translate("library.skill.turnOff.unknown")}
-      </UI.Text>
+      </p>
     );
   }
   if (phase === "loading") {
     return (
       <LoadingArea>
-        <UI.Skeleton shape="row" />
+        <Skeleton className="h-5 w-full motion-reduce:animate-none" />
       </LoadingArea>
     );
   }
@@ -628,40 +671,40 @@ function StoppedUsers({ skill }: { readonly skill: SkillResponse }) {
   const more = reads.some((read) => read.hasNextPage);
   if (agents.size === 0 && workflows.size === 0 && !more) {
     return (
-      <UI.Text variant="muted">
+      <p className="text-sm text-foreground/70">
         {translate(
           skill.scope === "personal"
             ? "library.skill.turnOff.nonePrivate"
             : "library.skill.turnOff.none",
         )}
-      </UI.Text>
+      </p>
     );
   }
   const group = (label: string, names: ReadonlyMap<string, string>) =>
     names.size === 0 ? null : (
-      <UI.Stack gap="none">
-        <UI.Text variant="muted">{label}</UI.Text>
-        <UI.Stack gap="none" role="list" aria-label={label}>
+      <div className="flex flex-col">
+        <p className="text-sm text-foreground/70">{label}</p>
+        <div className="flex flex-col" role="list" aria-label={label}>
           {[...names].map(([id, name]) => (
             <div key={id} role="listitem">
-              <UI.Text variant="strong">{name}</UI.Text>
+              <p className="text-sm font-medium">{name}</p>
             </div>
           ))}
-        </UI.Stack>
-      </UI.Stack>
+        </div>
+      </div>
     );
   return (
-    <UI.Stack gap="compact">
-      <UI.Text>{translate("library.skill.turnOff.users")}</UI.Text>
+    <div className="flex flex-col gap-2">
+      <p className="text-sm">{translate("library.skill.turnOff.users")}</p>
       {group(translate("library.skill.usedBy.agents"), agents)}
       {group(translate("library.skill.usedBy.workflows"), workflows)}
       {more
         ? (
-          <UI.Text variant="muted">
+          <p className="text-sm text-foreground/70">
             {translate("library.skill.turnOff.more")}
-          </UI.Text>
+          </p>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

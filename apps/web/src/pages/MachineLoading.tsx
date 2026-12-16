@@ -1,4 +1,4 @@
-import * as UI from "@bakery/ui";
+import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 export function MachineLoading(
@@ -6,11 +6,16 @@ export function MachineLoading(
 ) {
   return (
     <LoadingArea page={page}>
-      <UI.Stack gap="compact" role="status" aria-busy="true" aria-label={label}>
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <div
+        className="flex flex-col gap-2"
+        role="status"
+        aria-busy="true"
+        aria-label={label}
+      >
+        <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+        <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+        <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+      </div>
     </LoadingArea>
   );
 }

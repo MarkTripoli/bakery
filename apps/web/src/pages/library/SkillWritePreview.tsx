@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { DescriptionItem, DescriptionList } from "@bakery/ui";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { HelpTip } from "@/components/help-tip";
 import { ArtifactViewer } from "@/components/artifact-viewer";
 import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -22,31 +24,30 @@ export function SkillWritePreview(
   const { translate } = useI18n();
   const labels = useMarkdownLabels();
   const keys = (
-    <UI.HelpTip
-      closeLabel={translate("core.actions.close")}
+    <HelpTip
       label={translate("library.skills.editor.keys.label")}
     >
       {translate("library.skills.editor.keys.help")}
-    </UI.HelpTip>
+    </HelpTip>
   );
   const parts = skillPreviewParts(text);
   const previewCut = parts.body.length > SKILL_PREVIEW_CHARACTERS;
   const shownBody = fittingStart(parts.body, SKILL_PREVIEW_CHARACTERS);
   const preview = text.trim() === ""
     ? (
-      <UI.Text variant="muted">
+      <p className="text-sm text-foreground/70">
         {translate("library.skills.editor.preview.empty")}
-      </UI.Text>
+      </p>
     )
     : (
-      <UI.Stack gap="compact">
+      <div className="flex min-w-0 flex-col gap-2">
         {parts.fields.length === 0 ? null : (
-          <UI.DescriptionList
+          <DescriptionList
             data-testid="skill-editor-preview-front-matter"
             labels="quiet"
           >
             {parts.fields.map((field) => (
-              <UI.DescriptionItem
+              <DescriptionItem
                 description={field.value}
                 key={field.key}
                 title={field.key === "name"
@@ -56,15 +57,18 @@ export function SkillWritePreview(
                   : field.key}
               />
             ))}
-          </UI.DescriptionList>
+          </DescriptionList>
         )}
         {previewCut
           ? (
-            <UI.Text variant="muted" data-testid="skill-editor-preview-cut">
+            <p
+              className="text-sm text-foreground/70"
+              data-testid="skill-editor-preview-cut"
+            >
               {translate("library.skills.editor.preview.cut", {
                 limit: SKILL_PREVIEW_CHARACTERS,
               })}
-            </UI.Text>
+            </p>
           )
           : null}
         {shownBody.trim() === "" ? null : (
@@ -74,57 +78,62 @@ export function SkillWritePreview(
             size="full"
           />
         )}
-      </UI.Stack>
+      </div>
     );
   if (wide) {
     return (
-      <UI.Inline variant="split">
-        <UI.Stack gap="compact">
-          <UI.Inline data-hung-tip gap="compact">
-            <UI.Text variant="strong">
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <div data-hung-tip className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-medium">
               {translate("library.skills.editor.write")}
-            </UI.Text>
+            </p>
             {keys}
-          </UI.Inline>
+          </div>
           {children}
-        </UI.Stack>
-        <UI.Stack gap="compact" data-testid="skill-editor-preview">
-          <UI.Text variant="strong">
+        </div>
+        <div
+          className="flex min-w-0 flex-col gap-2"
+          data-testid="skill-editor-preview"
+        >
+          <p className="text-sm font-medium">
             {translate("library.skills.editor.preview")}
-          </UI.Text>
+          </p>
           {preview}
-        </UI.Stack>
-      </UI.Inline>
+        </div>
+      </div>
     );
   }
   return (
-    <UI.Stack gap="compact">
-      <UI.Inline gap="compact">
-        <UI.SegmentedControl
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <ToggleGroup
           aria-label={translate("library.skills.editor.mode")}
-          name="skill-file-mode"
-          onChange={(value) =>
-            onModeChange(value === "preview" ? "preview" : "write")}
-          options={[
-            { value: "write", label: translate("library.skills.editor.write") },
-            {
-              value: "preview",
-              label: translate("library.skills.editor.preview"),
-            },
-          ]}
+          type="single"
+          variant="outline"
           value={mode}
-          variant="inline"
-        />
+          onValueChange={(value) => {
+            if (value === "") return;
+            onModeChange(value === "preview" ? "preview" : "write");
+          }}
+        >
+          <ToggleGroupItem value="write">
+            {translate("library.skills.editor.write")}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="preview">
+            {translate("library.skills.editor.preview")}
+          </ToggleGroupItem>
+        </ToggleGroup>
         {mode === "write" ? keys : null}
-      </UI.Inline>
-      <UI.Stack gap="none" hidden={mode !== "write"}>{children}</UI.Stack>
+      </div>
+      <div className="flex flex-col" hidden={mode !== "write"}>{children}</div>
       {mode === "preview"
         ? (
-          <UI.Stack gap="none" data-testid="skill-editor-preview">
+          <div className="flex flex-col" data-testid="skill-editor-preview">
             {preview}
-          </UI.Stack>
+          </div>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

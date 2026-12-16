@@ -1,4 +1,5 @@
-import * as UI from "@bakery/ui";
+import { DataTable, ExpandableText, StackedRow } from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useShellViewport } from "../app/responsive.ts";
@@ -18,14 +19,14 @@ function message(
 }
 
 const RESULT_BADGE = {
-  pass: { tone: "success", key: "machines.checks.passed" },
-  fail: { tone: "danger", key: "machines.checks.failed" },
-  unknown: { tone: "warning", key: "machines.checks.unknown" },
-  not_applicable: { tone: "neutral", key: "machines.checks.notApplicable" },
+  pass: { variant: "secondary", key: "machines.checks.passed" },
+  fail: { variant: "destructive", key: "machines.checks.failed" },
+  unknown: { variant: "outline", key: "machines.checks.unknown" },
+  not_applicable: { variant: "outline", key: "machines.checks.notApplicable" },
 } as const satisfies Record<CheckResult, unknown>;
 
 const OUT_OF_DATE = {
-  tone: "neutral",
+  variant: "outline",
   key: "machines.checks.outOfDate",
 } as const;
 
@@ -52,7 +53,7 @@ export function MachineCheckTable(
   const result = (row: CheckRow) => {
     const badge = outOfDate(row) ? OUT_OF_DATE : RESULT_BADGE[row.result];
     return (
-      <UI.Badge tone={badge.tone}>{message(translate, badge.key)}</UI.Badge>
+      <Badge variant={badge.variant}>{message(translate, badge.key)}</Badge>
     );
   };
   const checked = (row: CheckRow) =>
@@ -71,60 +72,64 @@ export function MachineCheckTable(
         ? message(translate, "machines.checks.noReason")
         : null);
     return (
-      <UI.Stack gap="compact">
-        {fix ? <UI.Text>{message(translate, fix)}</UI.Text> : null}
+      <div className="flex flex-col gap-2">
+        {fix ? <p className="text-sm">{message(translate, fix)}</p> : null}
         {reason
           ? (
-            <UI.ExpandableText
+            <ExpandableText
               lines={6}
               showLabel={message(translate, "machines.checks.showMore")}
               hideLabel={message(translate, "machines.checks.showLess")}
             >
               {reason}
-            </UI.ExpandableText>
+            </ExpandableText>
           )
           : null}
-      </UI.Stack>
+      </div>
     );
   };
   return (
-    <UI.Stack gap="standard">
+    <div className="flex flex-col gap-4">
       {rows.some((row) => row.result === "fail" || outOfDate(row))
         ? null
-        : <UI.Text>{message(translate, "machines.checks.none")}</UI.Text>}
+        : (
+          <p className="text-sm">
+            {message(translate, "machines.checks.none")}
+          </p>
+        )}
       {groupCheckRows(rows).map((section) => {
         const title = message(
           translate,
           `machines.checks.group.${section.group}`,
         );
         return (
-          <UI.Stack key={section.group} gap="compact">
-            <UI.Heading level="subsection-compact" rank={3}>
+          <div key={section.group} className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold">
               {title}
-            </UI.Heading>
+            </h3>
             {phone
               ? (
-                <UI.Stack gap="none" role="list" aria-label={title}>
+                <div className="flex flex-col" role="list" aria-label={title}>
                   {section.rows.map((row) => (
                     <div key={row.key} role="listitem">
-                      <UI.StackedRow title={name(row)} status={result(row)}>
+                      <StackedRow title={name(row)} status={result(row)}>
                         {row.observedAt === null
                           ? null
                           : (
-                            <UI.Text variant="caption">
+                            <p className="text-xs text-foreground/70">
                               {message(translate, "machines.checks.checkedAt", {
                                 time: checked(row),
                               })}
-                            </UI.Text>
+                            </p>
                           )}
                         {advice(row) === "—" ? null : advice(row)}
-                      </UI.StackedRow>
+                      </StackedRow>
                     </div>
                   ))}
-                </UI.Stack>
+                </div>
               )
               : (
-                <UI.DataTable
+                <DataTable
                   caption={title}
                   captionHidden
                   columns={[
@@ -158,9 +163,9 @@ export function MachineCheckTable(
                   rows={section.rows}
                 />
               )}
-          </UI.Stack>
+          </div>
         );
       })}
-    </UI.Stack>
+    </div>
   );
 }
