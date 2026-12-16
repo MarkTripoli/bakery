@@ -80,6 +80,10 @@
 @source "../pages/TasksPage.tsx";
 @source "../pages/NewTaskComposer.tsx";
 @source "../pages/task-session-view.tsx";
+@source "../pages/TaskRunArchive.tsx";
+@source "../pages/task-coordination/PlanProvenance.tsx";
+@source "../pages/task-run-retry";
+@source "../pages/task-run-wait";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

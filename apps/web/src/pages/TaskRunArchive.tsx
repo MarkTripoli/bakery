@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import type { OutputStream } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -92,21 +92,21 @@ function TranscriptDownload({ segment, label }: {
     }
   };
   return (
-    <UI.Stack>
-      <UI.Button onClick={() => void download()} disabled={state === "loading"}>
+    <div className="flex flex-col gap-4">
+      <Button onClick={() => void download()} disabled={state === "loading"}>
         {label}
-      </UI.Button>
+      </Button>
       {state === "error" || state === "expired"
         ? (
-          <UI.Text role="status">
+          <span role="status" className="text-sm">
             {t(
               state === "expired"
                 ? "tasks.run.output.archiveExpired"
                 : "tasks.run.output.archiveError",
             )}
-          </UI.Text>
+          </span>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

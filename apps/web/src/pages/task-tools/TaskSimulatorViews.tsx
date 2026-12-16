@@ -1,5 +1,25 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  Loader2Icon,
+  MinusIcon,
+  RefreshCwIcon,
+  SmartphoneIcon,
+} from "lucide-react";
+import { CodeBlock, StatusDot } from "@bakery/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PreviewStartResponse } from "../../api/client.ts";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -29,17 +49,17 @@ export function useMachineName(machine: string | null): string {
 export function SimulatorLoading() {
   const message = useSimulatorMessage();
   return (
-    <UI.Stack
-      gap="compact"
+    <div
       aria-busy="true"
       role="status"
       aria-label={message("loading")}
       data-ui-region="tool-simulator-loading"
+      className="flex flex-col gap-2"
     >
-      <UI.Skeleton shape="row" />
-      <UI.Skeleton shape="row" />
-      <UI.Skeleton shape="row" />
-    </UI.Stack>
+      <Skeleton className="motion-reduce:animate-none h-5 w-full" />
+      <Skeleton className="motion-reduce:animate-none h-5 w-full" />
+      <Skeleton className="motion-reduce:animate-none h-5 w-full" />
+    </div>
   );
 }
 
@@ -49,20 +69,23 @@ export function SimulatorLoadFailed(
   const message = useSimulatorMessage();
   const { translate } = useI18n();
   return (
-    <UI.EmptyState
-      layout="centered"
-      titleStyle="heading"
+    <Empty
       role="alert"
       data-ui-region="tool-simulator-error"
-      icon={<UI.IconGlyph name="circle-alert" size="large" />}
-      title={message("loadFailed.title")}
-      description={message("loadFailed.body")}
-      action={
-        <UI.Button variant="primary" onClick={onRetry}>
+    >
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <CircleAlertIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>{message("loadFailed.title")}</EmptyTitle>
+        <EmptyDescription>{message("loadFailed.body")}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button variant="default" onClick={onRetry}>
           {translate("tasks.tools.retry")}
-        </UI.Button>
-      }
-    />
+        </Button>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -78,13 +101,13 @@ export function RunFailureNotice(
     ? `failure.${action}`
     : `failure.${failure.kind}`;
   return (
-    <UI.InlineNotice
+    <Alert
       role="alert"
-      tone="error"
+      variant="destructive"
       data-ui-region="tool-simulator-run-failure"
     >
-      {message(key)}
-    </UI.InlineNotice>
+      <AlertDescription>{message(key)}</AlertDescription>
+    </Alert>
   );
 }
 
@@ -96,31 +119,31 @@ function HowToToggle(
   }>,
 ) {
   return (
-    <UI.Button variant="secondary" aria-expanded={open} onClick={onToggle}>
+    <Button variant="outline" aria-expanded={open} onClick={onToggle}>
       {label}
-    </UI.Button>
+    </Button>
   );
 }
 
 function HowToList({ machine }: Readonly<{ machine: string }>) {
   const message = useSimulatorMessage();
   return (
-    <UI.Stack gap="compact" data-ui-region="tool-simulator-howto">
-      <UI.Text variant="caption">
+    <div className="flex flex-col gap-2" data-ui-region="tool-simulator-howto">
+      <p className="text-sm text-foreground/70">
         {message("howto.title", { machine })}
-      </UI.Text>
-      <UI.Stack
-        gap="compact"
+      </p>
+      <div
+        className="flex flex-col gap-2"
         role="list"
         aria-label={message("howto.title", { machine })}
       >
         {(["kvm", "sdk", "avd"] as const).map((item) => (
-          <UI.StatusDot key={item} tone="neutral" size="small" role="listitem">
+          <StatusDot key={item} tone="neutral" size="small" role="listitem">
             {message(`howto.${item}`)}
-          </UI.StatusDot>
+          </StatusDot>
         ))}
-      </UI.Stack>
-    </UI.Stack>
+      </div>
+    </div>
   );
 }
 
@@ -129,16 +152,16 @@ export function HowTo(
 ) {
   const [open, setOpen] = useState(false);
   return (
-    <UI.Stack gap="standard">
-      <UI.Inline gap="compact">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
         <HowToToggle
           label={label}
           open={open}
           onToggle={() => setOpen(!open)}
         />
-      </UI.Inline>
+      </div>
       {open ? <HowToList machine={machine} /> : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -154,38 +177,53 @@ export function SimulatorEmpty(
   const message = useSimulatorMessage();
   const name = useMachineName(machine);
   return (
-    <UI.EmptyState
-      layout="centered"
-      titleStyle="heading"
+    <Empty
       data-ui-region={started
         ? "tool-simulator-stopped"
         : "tool-simulator-empty"}
-      icon={<UI.IconGlyph name="phone" size="large" />}
-      title={message(started ? "stopped.title" : "empty.title")}
-      description={message(started ? "stopped.body" : "empty.body", {
-        machine: name,
-      })}
-      action={
-        <UI.Stack gap="standard">
+    >
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <SmartphoneIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>
+          {message(started ? "stopped.title" : "empty.title")}
+        </EmptyTitle>
+        <EmptyDescription>
+          {message(started ? "stopped.body" : "empty.body", {
+            machine: name,
+          })}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex w-full flex-col gap-4">
           <RunFailureNotice failure={failure} action="start" />
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="primary"
-              state={pending ? "loading" : "default"}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="default"
+              disabled={pending}
+              aria-busy={pending || undefined}
               onClick={onStart}
             >
-              <UI.IconGlyph name="phone" />
+              {pending
+                ? (
+                  <Loader2Icon
+                    aria-hidden="true"
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                )
+                : <SmartphoneIcon aria-hidden="true" />}
               {message("start")}
-            </UI.Button>
-          </UI.Inline>
+            </Button>
+          </div>
           {started ? null : (
-            <UI.Text variant="caption">
+            <p className="text-sm text-foreground/70">
               {message("empty.mac", { machine: name })}
-            </UI.Text>
+            </p>
           )}
-        </UI.Stack>
-      }
-    />
+        </div>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -194,14 +232,15 @@ export function SimulatorUnavailableView(
 ) {
   const message = useSimulatorMessage();
   return (
-    <UI.EmptyState
-      layout="centered"
-      titleStyle="heading"
-      data-ui-region="tool-simulator-unavailable"
-      icon={<UI.IconGlyph name="phone" size="large" />}
-      title={message("empty.title")}
-      description={message(`unavailable.${reason}`)}
-    />
+    <Empty data-ui-region="tool-simulator-unavailable">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <SmartphoneIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>{message("empty.title")}</EmptyTitle>
+        <EmptyDescription>{message(`unavailable.${reason}`)}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   );
 }
 
@@ -214,15 +253,20 @@ export function SimulatorNeedsSetup(
   const message = useSimulatorMessage();
   const name = useMachineName(machine);
   return (
-    <UI.EmptyState
-      layout="centered"
-      titleStyle="heading"
-      data-ui-region="tool-simulator-needs-setup"
-      icon={<UI.IconGlyph name="phone" size="large" />}
-      title={message("needsSetup.title", { machine: name })}
-      description={message(`needsSetup.${reason}`)}
-      action={<HowTo label={message("howto.setup")} machine={name} />}
-    />
+    <Empty data-ui-region="tool-simulator-needs-setup">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <SmartphoneIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>
+          {message("needsSetup.title", { machine: name })}
+        </EmptyTitle>
+        <EmptyDescription>{message(`needsSetup.${reason}`)}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <HowTo label={message("howto.setup")} machine={name} />
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -235,24 +279,27 @@ export function SimulatorOtherTask(
   const message = useSimulatorMessage();
   const name = useMachineName(machine);
   return (
-    <UI.EmptyState
-      layout="centered"
-      titleStyle="heading"
-      data-ui-region="tool-simulator-other-task"
-      icon={<UI.IconGlyph name="phone" size="large" />}
-      title={message("empty.title")}
-      description={message("empty.body", { machine: name })}
-      action={
-        <UI.Stack gap="standard">
-          <UI.Inline gap="compact">
-            <UI.Button variant="primary" disabled>
-              <UI.IconGlyph name="phone" />
+    <Empty data-ui-region="tool-simulator-other-task">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <SmartphoneIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>{message("empty.title")}</EmptyTitle>
+        <EmptyDescription>
+          {message("empty.body", { machine: name })}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex w-full flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="default" disabled>
+              <SmartphoneIcon aria-hidden="true" />
               {message("start")}
-            </UI.Button>
-          </UI.Inline>
-          <UI.Text variant="caption" role="status">
+            </Button>
+          </div>
+          <p className="text-sm text-foreground/70" role="status">
             {message("otherTask.body", { machine: name })}
-          </UI.Text>
+          </p>
           {busyTaskId === null ? null : (
             <RouterLink
               params={{ taskId: busyTaskId }}
@@ -262,9 +309,9 @@ export function SimulatorOtherTask(
               {message("otherTask.open")}
             </RouterLink>
           )}
-        </UI.Stack>
-      }
-    />
+        </div>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -274,44 +321,48 @@ export function SimulatorOffline(
   const message = useSimulatorMessage();
   const name = useMachineName(machine);
   return (
-    <UI.EmptyState
-      layout="centered"
-      titleStyle="heading"
-      data-ui-region="tool-simulator-offline"
-      icon={<UI.IconGlyph name="phone" size="large" />}
-      title={message("empty.title")}
-      description={message("empty.body", { machine: name })}
-      action={
-        <UI.Stack gap="standard">
-          <UI.Inline gap="compact">
-            <UI.Button variant="primary" disabled>
-              <UI.IconGlyph name="phone" />
+    <Empty data-ui-region="tool-simulator-offline">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <SmartphoneIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>{message("empty.title")}</EmptyTitle>
+        <EmptyDescription>
+          {message("empty.body", { machine: name })}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex w-full flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="default" disabled>
+              <SmartphoneIcon aria-hidden="true" />
               {message("start")}
-            </UI.Button>
-          </UI.Inline>
-          <UI.Text variant="caption" role="status">
+            </Button>
+          </div>
+          <p className="text-sm text-foreground/70" role="status">
             {message("offline.body", { machine: name })}
-          </UI.Text>
-        </UI.Stack>
-      }
-    />
+          </p>
+        </div>
+      </EmptyContent>
+    </Empty>
   );
 }
 
 function StepMark({ mark }: Readonly<{ mark: SimulatorStepMark }>) {
   switch (mark) {
     case "done":
-      return <UI.IconGlyph name="circle-check" size="small" />;
+      return <CircleCheckIcon aria-hidden="true" className="size-4" />;
     case "running":
-      return <UI.Spinner />;
-    case "pending":
-      return <UI.IconGlyph name="circle-dashed" size="small" />;
-    case "skipped":
       return (
-        <UI.Icon size="small">
-          <path d="M6 12h12" />
-        </UI.Icon>
+        <Loader2Icon
+          aria-hidden="true"
+          className="size-4 animate-spin motion-reduce:animate-none"
+        />
       );
+    case "pending":
+      return <CircleDashedIcon aria-hidden="true" className="size-4" />;
+    case "skipped":
+      return <MinusIcon aria-hidden="true" className="size-4" />;
   }
 }
 
@@ -339,34 +390,34 @@ function StartSteps(
     { name: "open", mark: marks.open, label: message("step.open") },
   ] as const;
   return (
-    <UI.Stack
-      gap="compact"
+    <div
+      className="flex flex-col gap-2"
       role="list"
       aria-label={message("starting.steps")}
       data-ui-region="tool-simulator-steps"
     >
       {rows.map((row) => (
-        <UI.Inline
+        <div
           key={row.name}
-          gap="compact"
+          className="flex flex-wrap items-center gap-2"
           role="listitem"
           data-step={row.name}
           data-step-state={row.mark}
         >
           <StepMark mark={row.mark} />
-          <UI.Text
-            variant={row.mark === "done" || row.mark === "running"
-              ? "body"
-              : "muted"}
+          <span
+            className={row.mark === "done" || row.mark === "running"
+              ? "text-sm"
+              : "text-sm text-foreground/70"}
           >
             {row.label}
-            <UI.VisuallyHidden>
+            <span className="sr-only">
               {message(`step.state.${row.mark}`)}
-            </UI.VisuallyHidden>
-          </UI.Text>
-        </UI.Inline>
+            </span>
+          </span>
+        </div>
       ))}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -379,31 +430,52 @@ export function SimulatorStarting(
 ) {
   const message = useSimulatorMessage();
   return (
-    <UI.EmptyState
-      layout="centered"
-      titleStyle="heading"
+    <Empty
       data-ui-region="tool-simulator-starting"
       role="status"
       aria-busy="true"
-      icon={<UI.Spinner />}
-      title={start.device === null
-        ? message("starting.titleDefault")
-        : message("starting.title", { device: start.device })}
-      description={message("starting.on", { machine: start.machineName })}
-      action={
-        <UI.Stack gap="standard">
+    >
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Loader2Icon
+            aria-hidden="true"
+            className="animate-spin motion-reduce:animate-none"
+          />
+        </EmptyMedia>
+        <EmptyTitle>
+          {start.device === null
+            ? message("starting.titleDefault")
+            : message("starting.title", { device: start.device })}
+        </EmptyTitle>
+        <EmptyDescription>
+          {message("starting.on", { machine: start.machineName })}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex w-full flex-col gap-4">
           <StartSteps start={start} />
-          <UI.Text variant="caption">{message("starting.hint")}</UI.Text>
-          <UI.Button
-            variant="quiet"
-            state={stopping ? "loading" : "default"}
+          <p className="text-sm text-foreground/70">
+            {message("starting.hint")}
+          </p>
+          <Button
+            variant="ghost"
+            disabled={stopping}
+            aria-busy={stopping || undefined}
             onClick={onStop}
           >
+            {stopping
+              ? (
+                <Loader2Icon
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+              )
+              : null}
             {message("stop")}
-          </UI.Button>
-        </UI.Stack>
-      }
-    />
+          </Button>
+        </div>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -427,21 +499,21 @@ export function SimulatorFailed(
   const log = lastLines(start.logTail, LOG_LINES_SHOWN);
   const [howToOpen, setHowToOpen] = useState(false);
   return (
-    <UI.EmptyState
-      layout="centered"
-      titleStyle="heading"
-      role="alert"
-      data-ui-region="tool-simulator-failed"
-      icon={<UI.IconGlyph name="circle-alert" size="large" />}
-      title={message("failed.title")}
-      description={body}
-      action={
-        <UI.Stack gap="standard">
+    <Empty role="alert" data-ui-region="tool-simulator-failed">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <CircleAlertIcon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>{message("failed.title")}</EmptyTitle>
+        <EmptyDescription>{body}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <div className="flex w-full flex-col gap-4">
           {log.trim() === ""
             ? null
-            : <UI.CodeBlock code={log} aria-label={message("failed.log")} />}
+            : <CodeBlock code={log} aria-label={message("failed.log")} />}
           <RunFailureNotice failure={failure} action="start" />
-          <UI.Inline gap="compact">
+          <div className="flex flex-wrap items-center gap-2">
             {missingPiece
               ? (
                 <HowToToggle
@@ -451,18 +523,26 @@ export function SimulatorFailed(
                 />
               )
               : null}
-            <UI.Button
-              variant="primary"
-              state={pending ? "loading" : "default"}
+            <Button
+              variant="default"
+              disabled={pending}
+              aria-busy={pending || undefined}
               onClick={onTryAgain}
             >
-              <UI.IconGlyph name="refresh" />
+              {pending
+                ? (
+                  <Loader2Icon
+                    aria-hidden="true"
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                )
+                : <RefreshCwIcon aria-hidden="true" />}
               {message("tryAgain")}
-            </UI.Button>
-          </UI.Inline>
+            </Button>
+          </div>
           {missingPiece && howToOpen ? <HowToList machine={machine} /> : null}
-        </UI.Stack>
-      }
-    />
+        </div>
+      </EmptyContent>
+    </Empty>
   );
 }

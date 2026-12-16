@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import type { RunTimelineEvent } from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import type { RunControl } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -17,6 +17,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { InRunDock } from "./task-run-dock/run-dock.tsx";
 
 type Receipt =
@@ -53,7 +60,7 @@ export function TaskRunControls(
     enabled: boolean;
     /** The run is paused: Resume run is the primary button. */
     paused: boolean;
-    onReceipt: (event: UI.RunTimelineEvent) => void;
+    onReceipt: (event: RunTimelineEvent) => void;
     onStartAgain?: () => void;
     restartAsk?: number;
   },
@@ -346,46 +353,53 @@ export function TaskRunControls(
           )}
         </p>
       )}
-      <UI.AlertDialog
-        cancelAction={
-          <UI.Button
-            onClick={() => setConfirmCancel(null)}
-            variant="secondary"
-          >
-            {t("tasks.controls.cancelDialog.keep")}
-          </UI.Button>
-        }
-        confirmAction={
-          <UI.Button
-            disabled={busy}
-            onClick={() => void confirm()}
-            variant="destructive"
-          >
-            {t(
-              confirmCancel === "restart"
-                ? "tasks.controls.restartDialog.confirm"
-                : "tasks.controls.cancelDialog.confirm",
-            )}
-          </UI.Button>
-        }
+      <Dialog
         onOpenChange={(open) => !open && setConfirmCancel(null)}
         open={confirmCancel !== null}
-        state="open"
-        title={t(
-          confirmCancel === "restart"
-            ? "tasks.controls.restartDialog.title"
-            : "tasks.controls.cancelDialog.title",
-        )}
-        variant="destructive"
       >
-        <UI.Text>
-          {t(
-            confirmCancel === "restart"
-              ? "tasks.controls.restartDialog.body"
-              : "tasks.controls.cancelDialog.body",
-          )}
-        </UI.Text>
-      </UI.AlertDialog>
+        <DialogContent
+          aria-describedby={undefined}
+          onInteractOutside={(event) => event.preventDefault()}
+          role="alertdialog"
+          showCloseButton={false}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {t(
+                confirmCancel === "restart"
+                  ? "tasks.controls.restartDialog.title"
+                  : "tasks.controls.cancelDialog.title",
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm">
+            {t(
+              confirmCancel === "restart"
+                ? "tasks.controls.restartDialog.body"
+                : "tasks.controls.cancelDialog.body",
+            )}
+          </p>
+          <DialogFooter>
+            <Button
+              onClick={() => setConfirmCancel(null)}
+              variant="secondary"
+            >
+              {t("tasks.controls.cancelDialog.keep")}
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => void confirm()}
+              variant="destructive"
+            >
+              {t(
+                confirmCancel === "restart"
+                  ? "tasks.controls.restartDialog.confirm"
+                  : "tasks.controls.cancelDialog.confirm",
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

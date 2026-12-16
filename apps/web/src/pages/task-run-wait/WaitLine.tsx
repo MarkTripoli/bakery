@@ -1,4 +1,4 @@
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { RunWait } from "./run-wait.ts";
@@ -11,47 +11,51 @@ export function WaitLine(
 ) {
   const { translate: t } = useI18n();
   const action = (label: string, onClick: () => void) => (
-    <UI.Inline>
-      <UI.Button onClick={onClick} variant="secondary">{label}</UI.Button>
-    </UI.Inline>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button onClick={onClick} variant="outline">{label}</Button>
+    </div>
   );
   const openMachines = (label: string) => (
-    <UI.Inline>
-      <UI.Link variant="button" href="/machines" {...IN_NEW_TAB}>
-        {label}
-        <OpensInNewTab />
-      </UI.Link>
-    </UI.Inline>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button asChild variant="outline">
+        <a href="/machines" {...IN_NEW_TAB}>
+          {label}
+          <OpensInNewTab />
+        </a>
+      </Button>
+    </div>
   );
   switch (wait.kind) {
     case "queued":
       return (
-        <UI.Text data-placement="line">{t("tasks.run.line.queued")}</UI.Text>
+        <p data-placement="line" className="text-sm">
+          {t("tasks.run.line.queued")}
+        </p>
       );
     case "stalled":
       return (
-        <UI.Stack data-placement="line" gap="compact">
-          <UI.Text>
+        <div data-placement="line" className="flex flex-col gap-2">
+          <p className="text-sm">
             {t("tasks.run.line.stalled", { minutes: wait.minutes })}
-          </UI.Text>
+          </p>
           {onStartAgain === null
             ? null
             : action(t("tasks.run.action.startAgain"), onStartAgain)}
-        </UI.Stack>
+        </div>
       );
     case "noMachine":
       return (
-        <UI.Stack data-placement="line" gap="compact">
-          <UI.Text>{t("tasks.run.line.noCapableMachine")}</UI.Text>
+        <div data-placement="line" className="flex flex-col gap-2">
+          <p className="text-sm">{t("tasks.run.line.noCapableMachine")}</p>
           {openMachines(t("tasks.run.action.openMachines"))}
-        </UI.Stack>
+        </div>
       );
     case "noSignIn":
       return (
-        <UI.Stack data-placement="line" gap="compact">
-          <UI.Text>{t("tasks.run.line.noSignIn")}</UI.Text>
+        <div data-placement="line" className="flex flex-col gap-2">
+          <p className="text-sm">{t("tasks.run.line.noSignIn")}</p>
           {openMachines(t("tasks.run.action.signIn"))}
-        </UI.Stack>
+        </div>
       );
   }
 }

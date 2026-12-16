@@ -1,6 +1,22 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { ClipboardEvent, KeyboardEvent } from "react";
-import * as UI from "@bakery/ui";
+import {
+  ArrowLeftIcon,
+  CircleIcon,
+  KeyboardIcon,
+  SmartphoneIcon,
+  SquareIcon,
+} from "lucide-react";
+import { DeviceScreen, HandoffForm, PreviewFrame, StatusDot } from "@bakery/ui";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { PreviewStartResponse } from "../../api/client.ts";
 import { useCoarsePointer } from "../../app/responsive.ts";
 import { useFrameGrant } from "./use-preview-grant.ts";
@@ -56,17 +72,17 @@ export function SimulatorReady(
     frames.restart();
   };
   return (
-    <UI.Stack gap="compact" data-ui-region="tool-simulator-ready">
-      <UI.Inline gap="compact" variant="trailing">
-        <UI.Inline gap="compact">
-          <UI.IconGlyph name="phone" />
-          <UI.Text variant="strong">{device}</UI.Text>
-        </UI.Inline>
-        <UI.Button variant="quiet" disabled={stopping} onClick={onStop}>
+    <div className="flex flex-col gap-2" data-ui-region="tool-simulator-ready">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <SmartphoneIcon aria-hidden="true" className="size-4" />
+          <span className="text-sm font-medium">{device}</span>
+        </div>
+        <Button variant="ghost" disabled={stopping} onClick={onStop}>
           {message(stopping ? "stopping" : "stop")}
-        </UI.Button>
-      </UI.Inline>
-      <UI.StatusDot
+        </Button>
+      </div>
+      <StatusDot
         tone={stopping || connecting
           ? "neutral"
           : unanswered
@@ -82,9 +98,9 @@ export function SimulatorReady(
           : unanswered
           ? message("ready.notAnswering")
           : message("ready.live")}
-      </UI.StatusDot>
+      </StatusDot>
       <RunFailureNotice failure={failure} action="stop" />
-      <UI.DeviceScreen
+      <DeviceScreen
         fit="container"
         alt={message("ready.frame", { device })}
         src={frames.src}
@@ -94,14 +110,16 @@ export function SimulatorReady(
         onError={frames.onError}
         onTap={inputOn ? input.tap : undefined}
         tabIndex={inputOn ? 0 : undefined}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onFocus={() =>
+          setFocused(true)}
+        onBlur={() =>
+          setFocused(false)}
         onKeyDown={inputOn ? (event) => forwardKey(event, input) : undefined}
         onPaste={inputOn ? (event) => forwardPaste(event, input) : undefined}
       />
       <DeviceControls input={input} enabled={inputOn} />
-      <UI.VisuallyHidden aria-hidden="true">
-        <UI.PreviewFrame
+      <span className="sr-only" aria-hidden="true">
+        <PreviewFrame
           name={frameName}
           title={message("ready.exchange")}
           tabIndex={-1}
@@ -109,10 +127,10 @@ export function SimulatorReady(
             if (armed.current) setExchanged(true);
           }}
         />
-      </UI.VisuallyHidden>
+      </span>
       {grant.kind === "ready"
         ? (
-          <UI.HandoffForm
+          <HandoffForm
             key={grant.grant.grantId}
             action={grant.grant.exchangeUrl}
             fields={{ grant: grant.grant.grant }}
@@ -121,30 +139,32 @@ export function SimulatorReady(
           />
         )
         : null}
-      <UI.Stack gap="compact" data-ui-region="tool-simulator-message">
+      <div
+        className="flex flex-col gap-2"
+        data-ui-region="tool-simulator-message"
+      >
         {unanswered && !stopping
           ? (
-            <UI.InlineNotice
-              role="alert"
-              tone="warning"
-              action={
-                <UI.Button variant="quiet" onClick={retry}>
+            <Alert role="alert">
+              <AlertDescription>{message("ready.stalled")}</AlertDescription>
+              <AlertAction>
+                <Button size="sm" variant="ghost" onClick={retry}>
                   {message("tryAgain")}
-                </UI.Button>
-              }
-            >
-              {message("ready.stalled")}
-            </UI.InlineNotice>
+                </Button>
+              </AlertAction>
+            </Alert>
           )
           : input.failed && !stopping
           ? (
-            <UI.InlineNotice role="alert" tone="error">
-              {message("ready.inputFailed")}
-            </UI.InlineNotice>
+            <Alert role="alert" variant="destructive">
+              <AlertDescription>
+                {message("ready.inputFailed")}
+              </AlertDescription>
+            </Alert>
           )
           : <ScreenHint enabled={inputOn} focused={focused} />}
-      </UI.Stack>
-    </UI.Stack>
+      </div>
+    </div>
   );
 }
 
@@ -187,9 +207,9 @@ function ScreenHint(
   const coarse = useCoarsePointer();
   if (!enabled || coarse) return null;
   return (
-    <UI.Text variant="hint" aria-live="polite">
+    <p className="text-sm text-foreground/70" aria-live="polite">
       {message(focused ? "ready.hintFocused" : "ready.hint")}
-    </UI.Text>
+    </p>
   );
 }
 
@@ -203,44 +223,51 @@ function DeviceControls(
   const coarse = useCoarsePointer();
   const [typing, setTyping] = useState(false);
   const buttons = [
-    { glyph: "back", label: "ready.back", key: "back" },
-    { glyph: "home", label: "ready.home", key: "home" },
-    { glyph: "recent-apps", label: "ready.recent", key: "overview" },
+    { Glyph: ArrowLeftIcon, label: "ready.back", key: "back" },
+    { Glyph: CircleIcon, label: "ready.home", key: "home" },
+    { Glyph: SquareIcon, label: "ready.recent", key: "overview" },
   ] as const;
   return (
-    <UI.Stack gap="compact">
-      <UI.Inline gap="compact" variant="center">
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         {buttons.map((button) => (
-          <UI.Tooltip key={button.key} content={message(button.label)}>
-            <UI.IconButton
-              label={message(button.label)}
-              variant="compact"
-              disabled={!enabled}
-              onClick={() =>
-                input.press(button.key)}
-            >
-              <UI.IconGlyph name={button.glyph} />
-            </UI.IconButton>
-          </UI.Tooltip>
+          <Tooltip key={button.key}>
+            <TooltipTrigger asChild>
+              <Button
+                aria-label={message(button.label)}
+                size="icon-sm"
+                variant="ghost"
+                disabled={!enabled}
+                onClick={() => input.press(button.key)}
+              >
+                <button.Glyph aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{message(button.label)}</TooltipContent>
+          </Tooltip>
         ))}
         {coarse
           ? (
-            <UI.Tooltip content={message("ready.keyboard")}>
-              <UI.IconButton
-                label={message("ready.keyboard")}
-                variant="compact"
-                disabled={!enabled}
-                aria-pressed={typing}
-                onClick={() => setTyping(!typing)}
-              >
-                <UI.IconGlyph name="keyboard" />
-              </UI.IconButton>
-            </UI.Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  aria-label={message("ready.keyboard")}
+                  size="icon-sm"
+                  variant="ghost"
+                  disabled={!enabled}
+                  aria-pressed={typing}
+                  onClick={() => setTyping(!typing)}
+                >
+                  <KeyboardIcon aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{message("ready.keyboard")}</TooltipContent>
+            </Tooltip>
           )
           : null}
-      </UI.Inline>
+      </div>
       {coarse && typing && enabled ? <TypeField input={input} /> : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -256,18 +283,19 @@ function TypeField({ input }: Readonly<{ input: SimulatorInputSender }>) {
     setDraft(next);
   };
   return (
-    <UI.Field label={message("ready.typeField")} htmlFor={id}>
-      <UI.TextInput
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{message("ready.typeField")}</Label>
+      <Input
         autoComplete="off"
         id={id}
         name="simulator-text"
-        onChange={change}
+        onChange={(event) => change(event.target.value)}
         type="text"
         onKeyDown={(event) => {
           if (event.key === "Enter") input.press("enter");
         }}
         value={draft}
       />
-    </UI.Field>
+    </div>
   );
 }

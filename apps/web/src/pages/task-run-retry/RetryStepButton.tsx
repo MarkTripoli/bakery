@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { useBakeryApi } from "../../api/context.tsx";
 import { requireOrganization } from "../../api/query.ts";
 import { useConnectivity } from "../../app/connectivity.ts";
@@ -48,9 +50,9 @@ export function RetryStepButton(
       }),
   });
   return (
-    <UI.Stack gap="tight">
-      <UI.Inline variant="stack">
-        <UI.Button
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-col items-start gap-2">
+        <Button
           aria-label={t("tasks.run.retry.forStep", {
             label: retry.isPending
               ? t("tasks.run.retry.busy")
@@ -58,23 +60,29 @@ export function RetryStepButton(
             step: stepName,
           })}
           data-retry-step={stepId}
-          disabled={!online}
-          loading={retry.isPending}
+          aria-busy={retry.isPending || undefined}
+          disabled={!online || retry.isPending}
           onClick={() => retry.mutate()}
-          variant="secondary"
+          variant="outline"
         >
+          {retry.isPending && (
+            <Loader2Icon
+              aria-hidden="true"
+              className="animate-spin motion-reduce:animate-none"
+            />
+          )}
           {retry.isPending
             ? t("tasks.run.retry.busy")
             : t("tasks.run.retry.action")}
-        </UI.Button>
-      </UI.Inline>
+        </Button>
+      </div>
       {retry.isError
         ? (
-          <UI.InlineNotice role="alert" tone="error">
-            {t("tasks.run.retry.refused")}
-          </UI.InlineNotice>
+          <Alert role="alert" variant="destructive">
+            <AlertDescription>{t("tasks.run.retry.refused")}</AlertDescription>
+          </Alert>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
