@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { AppDialog } from "@/components/app-dialog";
 import { FormField, fieldDescription } from "@/components/form-field";
 import { LoadingButton } from "@/components/loading-button";
-import { Notice } from "@/components/page-layout";
+import { Notice as NoticeBanner } from "@/components/page-layout";
 import { SelectField } from "@/components/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -141,7 +141,9 @@ export function NewTokenDialog(
             }))}
             value={String(draft.days)}
           />
-          {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
+          {notice
+            ? <NoticeBanner tone={notice.tone}>{notice.text}</NoticeBanner>
+            : null}
         </form>
       )}
     </AppDialog>

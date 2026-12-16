@@ -1,6 +1,6 @@
 import { AppDialog } from "@/components/app-dialog";
 import { LoadingButton } from "@/components/loading-button";
-import { Notice } from "@/components/page-layout";
+import { Notice as NoticeBanner } from "@/components/page-layout";
 import { SelectField } from "@/components/select-field";
 import { Button } from "@/components/ui/button";
 import type {
@@ -62,7 +62,7 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
           </p>
           {props.notice
             ? (
-              <Notice
+              <NoticeBanner
                 data-testid="org-access-notice"
                 dismiss={{
                   label: translate("core.actions.dismiss"),
@@ -71,7 +71,7 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
                 tone={props.notice.tone}
               >
                 {props.notice.text}
-              </Notice>
+              </NoticeBanner>
             )
             : null}
           <p className="text-sm text-muted-foreground">
