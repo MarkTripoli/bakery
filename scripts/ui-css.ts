@@ -174,6 +174,12 @@ const tailwindSourceDirectories = [
   "apps/web/src/pages/task-run-retry/",
   "apps/web/src/pages/task-run-wait/",
   "apps/web/src/pages/task-delivery/",
+  "apps/web/src/pages/integrations/",
+  "apps/web/src/pages/files/",
+  "apps/web/src/pages/file-viewer/",
+  "apps/web/src/pages/plugins/",
+  "apps/web/src/pages/issues/",
+  "apps/web/src/pages/batches/",
 ];
 
 const tailwindSourceFiles = new Set([
@@ -303,6 +309,24 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/task-waiting/RouteWaiting.tsx",
   "apps/web/src/pages/task-waiting/WaitingFor.tsx",
   "apps/web/src/pages/TaskRunArchive.tsx",
+  "apps/web/src/screens/InstallationIntegrationsScreen.tsx",
+  "apps/web/src/pages/FilesPage.tsx",
+  "apps/web/src/pages/FileVersionPage.tsx",
+  "apps/web/src/pages/PluginAuthoringPage.tsx",
+  "apps/web/src/pages/PluginFramePage.tsx",
+  "apps/web/src/pages/PluginPage.tsx",
+  "apps/web/src/pages/PluginsPage.tsx",
+  "apps/web/src/pages/IssuePage.tsx",
+  "apps/web/src/pages/IssueSettingsListPage.tsx",
+  "apps/web/src/pages/IssueSettingsPage.tsx",
+  "apps/web/src/pages/IssueWork.tsx",
+  "apps/web/src/pages/IssueWorkBanner.tsx",
+  "apps/web/src/pages/IssuesList.tsx",
+  "apps/web/src/pages/IssuesPage.tsx",
+  "apps/web/src/pages/IssuesTroubleBanner.tsx",
+  "apps/web/src/pages/BatchPage.tsx",
+  "apps/web/src/pages/BatchStartPage.tsx",
+  "apps/web/src/pages/BatchesListPage.tsx",
 ]);
 
 const tailwindRootSelectors = new Set([
