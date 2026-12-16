@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { sameSecret } from "./same-secret.ts";
 import { mkdir, rm } from "node:fs/promises";
 import {
   createServer,
@@ -289,7 +290,8 @@ function screenHandler(
   maxInputBytes: number,
 ): ScreenshotHandler {
   return async (request) => {
-    if (request.headers.get(SCREEN_TOKEN_HEADER) !== token) {
+    const presented = request.headers.get(SCREEN_TOKEN_HEADER);
+    if (presented === null || !sameSecret(presented, token)) {
       return new Response(null, { status: 404 });
     }
     const path = new URL(request.url).pathname;

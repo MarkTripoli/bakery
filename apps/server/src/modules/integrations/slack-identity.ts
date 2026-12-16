@@ -15,7 +15,7 @@
  * the expectation it bound when the attempt began. It never throws, and a
  * refusal is a short reason code that carries nothing from the token.
  */
-import { timingSafeEqual } from "node:crypto";
+import { sameSecret } from "../../platform/same-secret.ts";
 
 /** The `iss` Slack puts in its identity tokens. */
 export const SLACK_OIDC_ISSUER = "https://slack.com";
@@ -173,14 +173,6 @@ function decodeJsonObject(
   }
 }
 
-/** Equality that takes the same time wherever the strings differ. */
-function sameText(left: string, right: string): boolean {
-  const a = new TextEncoder().encode(left);
-  const b = new TextEncoder().encode(right);
-  // Lengths are not secret here; only the bytes of an equal-length pair are.
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 /** Imports the key for `kid` if it is a strong RSA signing key, else nothing. */
 async function importKey(
   keys: readonly SlackIdentityKey[],
@@ -304,7 +296,7 @@ export async function verifySlackIdentityToken(
 
     if (
       typeof claims.nonce !== "string" ||
-      !sameText(claims.nonce, expected.nonce)
+      !sameSecret(claims.nonce, expected.nonce)
     ) {
       return reject("wrong_nonce");
     }
