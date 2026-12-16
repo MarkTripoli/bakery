@@ -1,6 +1,19 @@
+import { useId } from "react";
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { PageFrame, PageTitle } from "@/components/page-layout";
+import { NothingHereState } from "@/components/states";
+import { cn } from "@/lib/utils";
+import { ToneBadge } from "./issues/d-status-dot.tsx";
 import type { BatchResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -26,7 +39,6 @@ import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
-/** Batches are read 25 at a time. */
 const PAGE_SIZE = 25;
 const BATCHES_PATH = "/tasks/issues/batches";
 const NEW_BATCH_PATH = "/tasks/issues/batches/new";
@@ -40,6 +52,7 @@ export function BatchesListPage() {
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const lookups = useBatchLookups();
   const readerPrincipalId = useSession().identity?.principalId ?? null;
+  const repositoryFieldId = useId();
 
   const repositoryId = typeof search.repository === "string" &&
       search.repository !== ""
@@ -52,7 +65,6 @@ export function BatchesListPage() {
   const refuses = useAccessRefusal();
   const forbidden = list.isError && refuses(list.error);
 
-  // A batch that waits for a person says which issue; its number is on the issue, so read the few that wait.
   const waitingBatches = batches.filter((batch) =>
     batch.state === "running" && waitingView(batch, readerPrincipalId) !== null
   );
@@ -93,9 +105,13 @@ export function BatchesListPage() {
 
   const startButton = lookups.canControl
     ? (
-      <UI.Button variant="secondary" onClick={startBatch}>
+      <Button
+        variant="outline"
+        className="pointer-coarse:h-11"
+        onClick={startBatch}
+      >
         {translate("batches.start" as never)}
-      </UI.Button>
+      </Button>
     )
     : null;
 
@@ -123,29 +139,30 @@ export function BatchesListPage() {
   const whyText = (batch: BatchResponse) => {
     const why = whyItEnded(batch, waitingNumber(batch));
     if (why === null) return "";
-    // A reason starts the cell, so it starts with a capital.
     const text = say(translate, why);
     return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
   };
   const stateBadge = (batch: BatchResponse) => {
     const badge = stateBadgeFor(batch, waitingView(batch, readerPrincipalId));
     return (
-      <UI.Badge tone={badge.tone}>{translate(badge.key as never)}</UI.Badge>
+      <ToneBadge tone={badge.tone}>{translate(badge.key as never)}</ToneBadge>
     );
   };
   const openButton = (batch: BatchResponse) => (
-    <UI.Button
-      variant="secondary"
+    <Button
+      variant="outline"
+      size="sm"
+      className="pointer-coarse:h-11"
       aria-label={translate("batches.openBatch" as never, {
         repository: repositoryLabel(batch),
       })}
       onClick={() => open(batch.id)}
     >
       {translate("batches.open" as never)}
-    </UI.Button>
+    </Button>
   );
   const repositoryLink = (batch: BatchResponse) => (
-    <UI.Link
+    <InlineLink
       href={`${BATCHES_PATH}/${batch.id}`}
       onClick={(event) => {
         event.preventDefault();
@@ -153,30 +170,33 @@ export function BatchesListPage() {
       }}
     >
       {repositoryLabel(batch)}
-    </UI.Link>
+    </InlineLink>
   );
 
   const toolbar = (
-    <UI.Inline gap="compact" variant="between">
-      <UI.Combobox
-        appearance="filter"
-        label={translate("batches.list.repositoryLabel" as never)}
-        value={repositoryId ?? ""}
-        onChange={(event) => chooseRepository(event.target.value)}
-        options={[
-          {
-            value: "",
-            label: translate("batches.list.allRepositories" as never),
-          },
-          ...lookups.repositories.map((repository) => ({
-            value: repository.id,
-            label: repository.name,
-          })),
-        ]}
-      />
+    <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <Label htmlFor={repositoryFieldId}>
+          {translate("batches.list.repositoryLabel" as never)}
+        </Label>
+        <NativeSelect
+          id={repositoryFieldId}
+          value={repositoryId ?? ""}
+          onChange={(event) => chooseRepository(event.target.value)}
+        >
+          <NativeSelectOption value="">
+            {translate("batches.list.allRepositories" as never)}
+          </NativeSelectOption>
+          {lookups.repositories.map((repository) => (
+            <NativeSelectOption key={repository.id} value={repository.id}>
+              {repository.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </div>
       {list.isSuccess && batches.length > 0
         ? (
-          <UI.Text variant="muted">
+          <p className="text-sm text-muted-foreground">
             {list.hasNextPage
               ? translate("batches.list.showing" as never, {
                 shown: batches.length,
@@ -184,10 +204,10 @@ export function BatchesListPage() {
               : translate("batches.list.count" as never, {
                 count: batches.length,
               })}
-          </UI.Text>
+          </p>
         )
         : null}
-    </UI.Inline>
+    </div>
   );
 
   let body;
@@ -200,145 +220,166 @@ export function BatchesListPage() {
         variant="region"
         title={translate("batches.error.title" as never)}
         action={
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
+            className="pointer-coarse:h-11"
             onClick={() => void list.refetch()}
           >
             {translate("batches.retry" as never)}
-          </UI.Button>
+          </Button>
         }
       />
     );
   } else if (list.isPending) {
     body = (
       <LoadingArea page>
-        <UI.Stack
-          gap="standard"
+        <div
+          className="flex flex-col gap-4"
           role="list"
           aria-label={translate("batches.list.caption" as never)}
           aria-busy="true"
         >
           {[0, 1, 2].map((index) => (
             <div key={index} role="listitem">
-              <UI.Skeleton shape="row" />
+              <Skeleton className="h-9 w-full" />
             </div>
           ))}
-        </UI.Stack>
+        </div>
       </LoadingArea>
     );
   } else if (batches.length === 0) {
     body = (
-      <UI.EmptyState
-        layout="centered"
-        variant="firstUse"
+      <NothingHereState
         title={translate("batches.empty.title" as never)}
         description={translate("batches.empty.description" as never)}
       />
     );
   } else if (phone) {
     body = (
-      <UI.Stack
-        gap="none"
+      <div
+        className="flex flex-col divide-y"
         role="list"
         aria-label={translate("batches.list.caption" as never)}
       >
         {batches.map((batch) => (
-          <div key={batch.id} role="listitem" data-batch-id={batch.id}>
-            <UI.StackedRow
-              titleLines="wrap"
-              title={repositoryLink(batch)}
-              status={stateBadge(batch)}
-            >
-              <UI.Text variant="caption">
-                {translate("batches.list.phoneLine" as never, {
-                  done: batch.issuesDone,
-                  max: batch.maxIssues,
-                  spent: lookups.money(dollars(batch.spentUsd)),
-                  time: lookups.time(batch.startedAt),
-                })}
-              </UI.Text>
-            </UI.StackedRow>
+          <div
+            key={batch.id}
+            role="listitem"
+            data-batch-id={batch.id}
+            className="flex min-w-0 flex-col gap-1.5 py-3"
+          >
+            <div className="flex min-w-0 items-start justify-between gap-2">
+              <div className="min-w-0 text-sm font-medium break-words">
+                {repositoryLink(batch)}
+              </div>
+              {stateBadge(batch)}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {translate("batches.list.phoneLine" as never, {
+                done: batch.issuesDone,
+                max: batch.maxIssues,
+                spent: lookups.money(dollars(batch.spentUsd)),
+                time: lookups.time(batch.startedAt),
+              })}
+            </p>
           </div>
         ))}
-      </UI.Stack>
+      </div>
     );
   } else {
     body = (
-      <UI.DataTable
-        variant="ruled"
-        inset="edge"
-        rowSize="single"
-        caption={translate("batches.list.caption" as never)}
-        captionHidden
-        rows={batches}
-        getRowKey={(batch) => batch.id}
-        getRowAttributes={(batch) => ({ "data-batch-id": batch.id })}
-        columns={[
-          {
-            id: "repository",
-            header: translate("batches.col.repository" as never),
-            cell: repositoryLink,
-          },
-          {
-            id: "state",
-            header: translate("batches.col.state" as never),
-            width: "132px",
-            cell: stateBadge,
-          },
-          {
-            id: "merged",
-            header: translate("batches.col.merged" as never),
-            width: "96px",
-            cell: (batch) => (
-              <UI.Stack gap="none">
-                <UI.Text>{mergedText(batch)}</UI.Text>
-                <UI.UsageMeter
-                  label={translate("batches.col.merged" as never)}
-                  reading="progress"
-                  state="ok"
-                  value={batch.issuesDone}
-                  limit={Math.max(batch.maxIssues, 1)}
-                  valueText={mergedText(batch)}
-                />
-              </UI.Stack>
-            ),
-          },
-          {
-            id: "spent",
-            header: translate("batches.col.spent" as never),
-            width: "132px",
-            cell: spentText,
-          },
-          {
-            id: "started",
-            header: translate("batches.col.started" as never),
-            width: "220px",
-            cell: startedLine,
-          },
-          {
-            id: "why",
-            header: translate("batches.col.why" as never),
-            width: "220px",
-            cell: (batch) => (
-              <UI.Text variant={batch.state === "finished" ? "body" : "muted"}>
-                {whyText(batch)}
-              </UI.Text>
-            ),
-          },
-          {
-            id: "open",
-            // The button says it; the heading is kept for screen readers only.
-            header: (
-              <UI.VisuallyHidden>
+      <table className="w-full table-fixed border-collapse text-left text-sm">
+        <caption className="sr-only">
+          {translate("batches.list.caption" as never)}
+        </caption>
+        <thead>
+          <tr className="border-b">
+            <th
+              scope="col"
+              className=" px-4 py-2 font-medium text-muted-foreground"
+            >
+              {translate("batches.col.repository" as never)}
+            </th>
+            <th
+              scope="col"
+              className="w-[132px] px-4 py-2 font-medium text-muted-foreground"
+            >
+              {translate("batches.col.state" as never)}
+            </th>
+            <th
+              scope="col"
+              className="w-[96px] px-4 py-2 font-medium text-muted-foreground"
+            >
+              {translate("batches.col.merged" as never)}
+            </th>
+            <th
+              scope="col"
+              className="w-[132px] px-4 py-2 font-medium text-muted-foreground"
+            >
+              {translate("batches.col.spent" as never)}
+            </th>
+            <th
+              scope="col"
+              className="w-[220px] px-4 py-2 font-medium text-muted-foreground"
+            >
+              {translate("batches.col.started" as never)}
+            </th>
+            <th
+              scope="col"
+              className="w-[220px] px-4 py-2 font-medium text-muted-foreground"
+            >
+              {translate("batches.col.why" as never)}
+            </th>
+            <th
+              scope="col"
+              className="w-[96px] px-4 py-2 font-medium text-muted-foreground text-end"
+            >
+              <span className="sr-only">
                 {translate("batches.open" as never)}
-              </UI.VisuallyHidden>
-            ),
-            width: "96px",
-            align: "end",
-            cell: openButton,
-          },
-        ]}
-      />
+              </span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {batches.map((batch) => (
+            <tr
+              key={batch.id}
+              data-batch-id={batch.id}
+              className="border-b align-middle last:border-b-0"
+            >
+              <td className="px-4 py-3 font-medium break-words">
+                {repositoryLink(batch)}
+              </td>
+              <td className="px-4 py-3">{stateBadge(batch)}</td>
+              <td className="px-4 py-3">
+                <div className="flex flex-col gap-1">
+                  <span>{mergedText(batch)}</span>
+                  <Progress
+                    aria-label={translate("batches.col.merged" as never)}
+                    aria-valuetext={mergedText(batch)}
+                    max={Math.max(batch.maxIssues, 1)}
+                    value={Math.min(
+                      batch.issuesDone,
+                      Math.max(batch.maxIssues, 1),
+                    )}
+                  />
+                </div>
+              </td>
+              <td className="px-4 py-3">{spentText(batch)}</td>
+              <td className="px-4 py-3">{startedLine(batch)}</td>
+              <td
+                className={cn(
+                  "px-4 py-3",
+                  batch.state === "finished" ? null : "text-muted-foreground",
+                )}
+              >
+                {whyText(batch)}
+              </td>
+              <td className="px-4 py-3 text-end">{openButton(batch)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     );
   }
 
@@ -346,11 +387,8 @@ export function BatchesListPage() {
     <>
       <ShellActiveNavigation id="work" />
       <BatchBreadcrumbs />
-      <UI.Stack gap="spacious" data-testid="batches-page">
-        <UI.PageHeader
-          variant="list"
-          flush
-          heroActions
+      <PageFrame wide data-testid="batches-page">
+        <PageTitle
           title={translate("batches.title" as never)}
           subtitle={translate("batches.description" as never)}
           actions={startButton}
@@ -359,17 +397,18 @@ export function BatchesListPage() {
         {body}
         {list.hasNextPage
           ? (
-            <UI.Button
-              variant="secondary"
+            <Button
+              variant="outline"
+              className="w-fit pointer-coarse:h-11"
               disabled={list.isFetchingNextPage}
               aria-busy={list.isFetchingNextPage || undefined}
               onClick={() => void list.fetchNextPage()}
             >
               {translate("batches.list.loadMore" as never)}
-            </UI.Button>
+            </Button>
           )
           : null}
-      </UI.Stack>
+      </PageFrame>
     </>
   );
 }

@@ -1,4 +1,16 @@
-import * as UI from "@bakery/ui";
+import { useId } from "react";
+import { XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { Notice } from "@/components/page-layout";
+import { cn } from "@/lib/utils";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
@@ -10,7 +22,6 @@ import {
   type RuleRow,
 } from "./routing-model.ts";
 
-/** What the page knows about the labels GitHub lists for this repository. */
 export type LabelChoices =
   | { readonly state: "loading" }
   | { readonly state: "error"; readonly retry: () => void }
@@ -19,11 +30,6 @@ export type LabelChoices =
     readonly items: readonly { readonly id: string; readonly name: string }[];
   };
 
-/**
- * "Where the work goes" (#69, design section 4): the repository the issues are
- * worked in, and the optional rules that send an issue with a label to another
- * repository. Saving is the page's one Save; this only edits the list.
- */
 export function RoutingRules(
   {
     rows,
@@ -38,10 +44,8 @@ export function RoutingRules(
     readonly rows: readonly RuleRow[];
     readonly onChange: (rows: RuleRow[]) => void;
     readonly disabled: boolean;
-    /** The repository these settings belong to, e.g. "acme/web". */
     readonly home: string;
     readonly labels: LabelChoices;
-    /** Every repository the application knows, by id. */
     readonly repositories: ReadonlyMap<string, RepositoryFacts>;
     readonly repositoryName: (id: string) => string;
     readonly problems: ReadonlyMap<string, RuleProblem>;
@@ -50,13 +54,13 @@ export function RoutingRules(
   const { translate } = useI18n();
   const phone = useShellViewport() === "phone";
   const offline = useOffline();
+  const id = useId();
   const known = labels.state === "ready" ? labels.items : [];
   const labelOptions = (row: RuleRow) => {
     const options = known.map((label) => ({
       label: label.name,
       value: label.id,
     }));
-    // A saved rule keeps showing its label even when GitHub no longer lists it.
     if (
       row.labelId !== "" && !known.some((label) => label.id === row.labelId)
     ) {
@@ -91,40 +95,43 @@ export function RoutingRules(
   const change = (key: string, patch: Partial<RuleRow>) =>
     onChange(rows.map((row) => row.key === key ? { ...row, ...patch } : row));
   const full = rows.length >= MAX_RULES;
-  const Row = phone ? UI.Stack : UI.Inline;
 
   return (
-    <UI.Stack gap="standard" data-testid="issue-settings-routing">
-      <UI.Stack gap="compact">
-        <UI.Heading level="section">
+    <section
+      className="flex flex-col gap-4"
+      data-testid="issue-settings-routing"
+    >
+      <div className="flex flex-col gap-2">
+        <h2 className="m-0 text-base font-medium">
           {translate("issues.settings.routing.title" as never)}
-        </UI.Heading>
-        <UI.Text>
+        </h2>
+        <p className="m-0 text-sm">
           {translate("issues.settings.routing.home" as never, {
             repository: home,
           })}
-        </UI.Text>
-      </UI.Stack>
-      <UI.Stack gap="compact">
-        <UI.Heading level="subsection">
+        </p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <h3 className="m-0 text-sm font-medium">
           {translate("issues.settings.routing.byLabel" as never)}
-        </UI.Heading>
+        </h3>
         {labels.state === "error"
           ? (
-            <UI.InlineNotice
+            <Notice
               tone="warning"
               action={
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  className="pointer-coarse:h-11"
+                  variant="outline"
                   onClick={labels.retry}
                   type="button"
                 >
                   {translate("issues.settings.routing.labels.retry" as never)}
-                </UI.Button>
+                </Button>
               }
             >
               {translate("issues.settings.routing.labels.error" as never)}
-            </UI.InlineNotice>
+            </Notice>
           )
           : null}
         {offline && !disabled && labels.state === "loading" && rows.length > 0
@@ -132,127 +139,150 @@ export function RoutingRules(
           : null}
         {rows.length === 0
           ? (
-            <UI.Text variant="muted">
+            <p className="m-0 text-sm text-muted-foreground">
               {translate("issues.settings.routing.none" as never)}
-            </UI.Text>
+            </p>
           )
           : (
-            <UI.Stack gap="standard" role="list">
+            <ul className="m-0 flex list-none flex-col gap-4 p-0">
               {rows.map((row, index) => {
                 const problem = problems.get(row.key) ?? null;
                 const role = repositories.get(row.repositoryId)?.role ?? null;
+                const labelId = `${id}-${row.key}-label`;
+                const repositoryId = `${id}-${row.key}-repository`;
+                const remove = () =>
+                  onChange(rows.filter((one) => one.key !== row.key));
+                const removeLabel = translate(
+                  "issues.settings.routing.remove" as never,
+                  { number: index + 1 },
+                );
                 return (
-                  <UI.Stack
-                    gap="compact"
+                  <li
+                    className="flex flex-col gap-2"
                     key={row.key}
-                    role="listitem"
                     data-testid="routing-rule"
                   >
-                    <Row
-                      gap="compact"
+                    <div
+                      className={cn(
+                        "flex gap-2",
+                        phone ? "flex-col" : "flex-row flex-wrap items-end",
+                      )}
                       {...(phone ? {} : { "data-ui-region": "routing-rule" })}
                     >
-                      <UI.Combobox
-                        aria-describedby={problem === "duplicate"
-                          ? `routing-problem-${row.key}`
-                          : undefined}
-                        aria-invalid={problem === "duplicate" || undefined}
-                        disabled={disabled || labels.state === "loading"}
-                        label={translate(
-                          "issues.settings.routing.label" as never,
-                        )}
-                        onChange={(event) => {
-                          const value = event.currentTarget.value;
-                          const picked = labelOptions(row).find((option) =>
-                            option.value === value
-                          );
-                          change(row.key, {
-                            labelId: value,
-                            labelName: value === "" ? "" : picked?.label ?? "",
-                          });
-                        }}
-                        options={labelOptions(row)}
-                        value={row.labelId}
-                      />
-                      <UI.Combobox
-                        aria-describedby={problem !== null &&
-                            problem !== "duplicate"
-                          ? `routing-problem-${row.key}`
-                          : undefined}
-                        aria-invalid={(problem !== null &&
-                          problem !== "duplicate") ||
-                          undefined}
-                        disabled={disabled}
-                        label={translate(
-                          "issues.settings.routing.repository" as never,
-                        )}
-                        onChange={(event) =>
-                          change(row.key, {
-                            repositoryId: event.currentTarget.value,
-                          })}
-                        options={repositoryOptions(row)}
-                        value={row.repositoryId}
-                      />
-                      <UI.Text variant="muted">
+                      <div className="flex min-w-0 flex-col gap-2">
+                        <Label htmlFor={labelId}>
+                          {translate("issues.settings.routing.label" as never)}
+                        </Label>
+                        <NativeSelect
+                          aria-describedby={problem === "duplicate"
+                            ? `routing-problem-${row.key}`
+                            : undefined}
+                          aria-invalid={problem === "duplicate" || undefined}
+                          disabled={disabled || labels.state === "loading"}
+                          id={labelId}
+                          onChange={(event) => {
+                            const value = event.currentTarget.value;
+                            const picked = labelOptions(row).find((option) =>
+                              option.value === value
+                            );
+                            change(row.key, {
+                              labelId: value,
+                              labelName: value === ""
+                                ? ""
+                                : picked?.label ?? "",
+                            });
+                          }}
+                          value={row.labelId}
+                        >
+                          {labelOptions(row).map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      </div>
+                      <div className="flex min-w-0 flex-col gap-2">
+                        <Label htmlFor={repositoryId}>
+                          {translate(
+                            "issues.settings.routing.repository" as never,
+                          )}
+                        </Label>
+                        <NativeSelect
+                          aria-describedby={problem !== null &&
+                              problem !== "duplicate"
+                            ? `routing-problem-${row.key}`
+                            : undefined}
+                          aria-invalid={(problem !== null &&
+                            problem !== "duplicate") ||
+                            undefined}
+                          disabled={disabled}
+                          id={repositoryId}
+                          onChange={(event) =>
+                            change(row.key, {
+                              repositoryId: event.currentTarget.value,
+                            })}
+                          value={row.repositoryId}
+                        >
+                          {repositoryOptions(row).map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      </div>
+                      <span className="text-sm text-muted-foreground md:pb-2">
                         {role === null
                           ? ""
                           : translate("issues.settings.routing.role" as never, {
                             role,
                           })}
-                      </UI.Text>
+                      </span>
                       {phone
                         ? (
-                          <UI.Button
+                          <Button
+                            className="pointer-coarse:h-11"
                             data-ui-region="routing-rule-remove"
-                            aria-label={translate(
-                              "issues.settings.routing.remove" as never,
-                              {
-                                number: index + 1,
-                              },
-                            )}
+                            aria-label={removeLabel}
                             disabled={disabled}
-                            onClick={() =>
-                              onChange(
-                                rows.filter((one) => one.key !== row.key),
-                              )}
+                            onClick={remove}
                             type="button"
-                            variant="quiet"
+                            variant="ghost"
                           >
                             {translate(
                               "issues.settings.routing.removeShort" as never,
                             )}
-                          </UI.Button>
+                          </Button>
                         )
                         : (
-                          <UI.Tooltip
-                            content={translate(
-                              "issues.settings.routing.removeShort" as never,
-                            )}
-                          >
-                            <UI.IconButton
-                              disabled={disabled}
-                              label={translate(
-                                "issues.settings.routing.remove" as never,
-                                {
-                                  number: index + 1,
-                                },
-                              )}
-                              onClick={() =>
-                                onChange(
-                                  rows.filter((one) => one.key !== row.key),
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  aria-label={removeLabel}
+                                  className="pointer-coarse:size-11"
+                                  disabled={disabled}
+                                  onClick={remove}
+                                  size="icon-sm"
+                                  type="button"
+                                  variant="ghost"
+                                >
+                                  <XIcon aria-hidden="true" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {translate(
+                                  "issues.settings.routing.removeShort" as never,
                                 )}
-                              variant="compact"
-                            >
-                              <UI.IconGlyph name="close" size="small" />
-                            </UI.IconButton>
-                          </UI.Tooltip>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
                         )}
-                    </Row>
+                    </div>
                     {problem === null ? null : (
-                      <UI.Text
+                      <p
+                        className="m-0 text-xs text-destructive"
                         id={`routing-problem-${row.key}`}
                         role="alert"
-                        variant="error"
                       >
                         {translate(
                           `issues.settings.routing.problem.${problem}` as never,
@@ -260,38 +290,39 @@ export function RoutingRules(
                             repository: repositoryName(row.repositoryId),
                           },
                         )}
-                      </UI.Text>
+                      </p>
                     )}
-                  </UI.Stack>
+                  </li>
                 );
               })}
-            </UI.Stack>
+            </ul>
           )}
-        <UI.Inline gap="compact">
-          <UI.Button
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            className="pointer-coarse:h-11"
             disabled={disabled || full}
             onClick={() => onChange([...rows, emptyRow()])}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate("issues.settings.routing.add" as never)}
-          </UI.Button>
+          </Button>
           {full
             ? (
-              <UI.Text variant="muted">
+              <span className="text-sm text-muted-foreground">
                 {translate("issues.settings.routing.full" as never, {
                   max: MAX_RULES,
                 })}
-              </UI.Text>
+              </span>
             )
             : null}
-        </UI.Inline>
-        <UI.Text variant="muted">
+        </div>
+        <p className="m-0 text-sm text-muted-foreground">
           {translate("issues.settings.routing.help" as never, {
             repository: home,
           })}
-        </UI.Text>
-      </UI.Stack>
-    </UI.Stack>
+        </p>
+      </div>
+    </section>
   );
 }

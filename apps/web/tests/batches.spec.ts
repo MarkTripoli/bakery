@@ -224,7 +224,7 @@ for (
       const outline = await page.getByRole("radio", { name: "Ask me first" })
         .evaluate((radio) => {
           const probe = document.createElement("span");
-          probe.style.color = "var(--border-input)";
+          probe.style.color = "var(--color-input)";
           radio.parentElement!.append(probe);
           const colours = {
             drawn: getComputedStyle(radio).borderTopColor,
@@ -234,10 +234,7 @@ for (
           return colours;
         });
       expect(outline.drawn).toBe(outline.token);
-      const fieldLabel = await page.locator(
-        "label[data-ui-component='combobox']",
-      )
-        .filter({ has: page.locator("#batch-repository") })
+      const fieldLabel = await page.locator("label[for='batch-repository']")
         .getByText("Repository", { exact: true }).boundingBox();
       expect(fieldLabel!.height).toBeLessThanOrEqual(1);
       const plan = page.getByTestId("batch-plan");
@@ -1035,7 +1032,7 @@ for (
       await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
       // The one thing the reader must do is the primary button.
       await expect(banner(page).getByRole("button", { name: "Open task" }))
-        .toHaveClass(/ui-button--primary/);
+        .toHaveAttribute("data-variant", "default");
       await still(page, "batch-waiting-approval");
       await banner(page).getByRole("button", { name: "Open task" }).click();
       await expect(page).toHaveURL(new RegExp(`/tasks/${taskOf(421)}$`));
@@ -1068,7 +1065,7 @@ for (
         "The batch carries on when it is answered.",
       );
       await expect(banner(page).getByRole("button", { name: "Open task" }))
-        .toHaveClass(/ui-button--primary/);
+        .toHaveAttribute("data-variant", "default");
       await still(page, "batch-waiting-question");
     });
 
@@ -1125,7 +1122,7 @@ for (
       );
       // Beside Resume, Open task stays secondary, and the row agrees with the sentence.
       await expect(banner(page).getByRole("button", { name: "Open task" }))
-        .toHaveClass(/ui-button--secondary/);
+        .toHaveAttribute("data-variant", "outline");
       await expect(
         page.getByRole("listitem").filter({ hasText: "#421" }).or(
           page.locator("[data-batch-issue][data-selected]"),
@@ -1196,7 +1193,7 @@ test.describe("tablet: batch start", () => {
   test("between 744px and 1279px the start form is one column no wider than 620px, and the buttons end at its edge", async ({ page }) => {
     await batchesFixture(page);
     await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
-    const layout = page.locator('[data-ui-component="formWithSummary"]');
+    const layout = page.getByTestId("batch-start-form");
     await expect(layout).toBeVisible();
     const box = (await layout.boundingBox())!;
     expect(box.width).toBeLessThanOrEqual(620.5);

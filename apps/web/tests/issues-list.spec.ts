@@ -751,7 +751,7 @@ for (
       await expect(page.getByRole("button", { name: "Clear filters" }))
         .toBeVisible();
       await expect(
-        page.locator('[data-ui-component="emptyState"]').getByRole("button", {
+        page.locator('[data-state="empty"]').getByRole("button", {
           name: "Clear search",
         }),
       )
@@ -768,7 +768,7 @@ for (
         .toBeVisible();
       await expectScene(page.getByTestId("issues-page"), "empty-search");
       await still(page, "issues-no-match");
-      await page.locator('[data-ui-component="emptyState"]').getByRole(
+      await page.locator('[data-state="empty"]').getByRole(
         "button",
         { name: "Clear search" },
       ).click();

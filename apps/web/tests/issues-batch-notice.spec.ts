@@ -54,7 +54,7 @@ for (
       page.locator(`[data-issue-id="${uuid(number)}"]`);
     const notice = (page: Page) => page.locator("[data-batch-notice]");
     const dot = (page: Page) =>
-      notice(page).locator('[data-ui-component="statusDot"]');
+      notice(page).locator('[data-slot="status-dot"]');
 
     test("with no batch running the Batches panel says so and links to Start a batch", async ({ page }) => {
       await issuesFixture(page, { batches: [] });

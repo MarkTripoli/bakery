@@ -1,7 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Panel } from "@/components/page-layout";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { BatchNotice } from "./batch-notice-model.ts";
+import { StatusDot } from "./d-status-dot.tsx";
 
 function BatchRow(
   { notice, repository }: {
@@ -12,49 +15,55 @@ function BatchRow(
   const { translate } = useI18n();
   const navigate = useNavigate();
   return (
-    <UI.Stack
-      gap="none"
+    <div
+      className="flex min-w-0 flex-col"
       data-batch-notice={notice.batchId}
       data-batch-state={notice.state}
     >
       {repository === null
         ? null
-        : <UI.Text variant="caption">{repository}</UI.Text>}
-      <UI.ListRow
-        title={translate("issues.rail.batch.detail", {
-          done: notice.done,
-          max: notice.max,
-          tail: notice.tail,
-          number: notice.number,
-        })}
-        detail={notice.state === "waiting"
-          ? translate("issues.rail.batch.asks")
-          : undefined}
-        badge={
-          <UI.StatusDot size="small" tone={notice.tone}>
+        : <p className="text-xs text-muted-foreground">{repository}</p>}
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-sm font-medium break-words">
+            {translate("issues.rail.batch.detail", {
+              done: notice.done,
+              max: notice.max,
+              tail: notice.tail,
+              number: notice.number,
+            })}
+          </p>
+          {notice.state === "waiting"
+            ? (
+              <p className="text-sm text-muted-foreground">
+                {translate("issues.rail.batch.asks")}
+              </p>
+            )
+            : null}
+          <StatusDot tone={notice.tone}>
             {translate("issues.rail.batch.state", {
               state: notice.state,
             })}
-          </UI.StatusDot>
-        }
-        trailing={
-          <UI.Button
-            variant="secondary"
-            aria-label={translate("issues.rail.batch.open", {
-              repository: repository ?? "",
-              named: repository === null ? "no" : "yes",
+          </StatusDot>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="pointer-coarse:h-11"
+          aria-label={translate("issues.rail.batch.open", {
+            repository: repository ?? "",
+            named: repository === null ? "no" : "yes",
+          })}
+          onClick={() =>
+            void navigate({
+              to: "/tasks/issues/batches/$batchId",
+              params: { batchId: notice.batchId },
             })}
-            onClick={() =>
-              void navigate({
-                to: "/tasks/issues/batches/$batchId",
-                params: { batchId: notice.batchId },
-              })}
-          >
-            {translate("issues.batch.open")}
-          </UI.Button>
-        }
-      />
-    </UI.Stack>
+        >
+          {translate("issues.batch.open")}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -70,34 +79,39 @@ export function IssuesRail(
   const { translate } = useI18n();
   const navigate = useNavigate();
   return (
-    <UI.Stack gap="standard" data-testid="issues-rail">
+    <div
+      className="flex w-full min-w-0 flex-col gap-4 lg:w-72 lg:shrink-0"
+      data-testid="issues-rail"
+    >
       {batches
         ? (
-          <UI.Panel data-testid="issues-rail-batches">
-            <UI.PanelHead
-              title={translate("issues.rail.batches.title")}
-              action={
-                <UI.Link
-                  href="/tasks/issues/batches"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    void navigate({
-                      to: "/tasks/issues/batches",
-                      search: { repository: undefined },
-                    });
-                  }}
-                >
-                  {translate("issues.rail.batches.viewAll")}
-                </UI.Link>
-              }
-            />
+          <Panel
+            data-testid="issues-rail-batches"
+            title={translate("issues.rail.batches.title")}
+            action={
+              <InlineLink
+                className="text-sm"
+                href="/tasks/issues/batches"
+                onClick={(event) => {
+                  event.preventDefault();
+                  void navigate({
+                    to: "/tasks/issues/batches",
+                    search: { repository: undefined },
+                  });
+                }}
+              >
+                {translate("issues.rail.batches.viewAll")}
+              </InlineLink>
+            }
+          >
             {notices.length === 0
               ? (
-                <UI.Stack gap="compact">
-                  <UI.Text variant="muted">
+                <div className="flex min-w-0 flex-col gap-2">
+                  <p className="text-sm text-muted-foreground">
                     {translate("issues.rail.batches.none")}
-                  </UI.Text>
-                  <UI.Link
+                  </p>
+                  <InlineLink
+                    className="w-fit text-sm"
                     href="/tasks/issues/batches/new"
                     onClick={(event) => {
                       event.preventDefault();
@@ -108,8 +122,8 @@ export function IssuesRail(
                     }}
                   >
                     {translate("issues.rail.batches.start")}
-                  </UI.Link>
-                </UI.Stack>
+                  </InlineLink>
+                </div>
               )
               : notices.map((notice) => (
                 <BatchRow
@@ -118,22 +132,23 @@ export function IssuesRail(
                   repository={repositories?.get(notice.repositoryId) ?? null}
                 />
               ))}
-          </UI.Panel>
+          </Panel>
         )
         : null}
       {missingHint
         ? (
-          <UI.Panel data-testid="issues-missing-hint">
-            <UI.PanelHead
-              title={translate("issues.rail.missing.title")}
-            />
-            <UI.Stack gap="tight">
-              <UI.Text variant="muted">
+          <Panel
+            data-testid="issues-missing-hint"
+            title={translate("issues.rail.missing.title")}
+          >
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="text-sm text-muted-foreground">
                 {translate("issues.hint.text")}
-              </UI.Text>
+              </p>
               {admin
                 ? (
-                  <UI.Link
+                  <InlineLink
+                    className="w-fit text-sm"
                     href="/settings/organization/integrations"
                     onClick={(event) => {
                       event.preventDefault();
@@ -143,13 +158,13 @@ export function IssuesRail(
                     }}
                   >
                     {translate("issues.hint.link")}
-                  </UI.Link>
+                  </InlineLink>
                 )
                 : null}
-            </UI.Stack>
-          </UI.Panel>
+            </div>
+          </Panel>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

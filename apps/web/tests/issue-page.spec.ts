@@ -129,7 +129,7 @@ const NO_PROFILE: Seed = {
 };
 
 const expectReasonButton = async (button: Locator, reason: Locator) => {
-  await expect(button).toHaveAttribute("data-variant", "secondary");
+  await expect(button).toHaveAttribute("data-variant", "outline");
   const [buttonBox, reasonBox] = await Promise.all([
     button.boundingBox(),
     reason.boundingBox(),
@@ -395,7 +395,7 @@ for (
         name: "Open acme/web's setup",
       });
       await expect(button).toBeVisible();
-      await expect(button).toHaveAttribute("data-variant", "secondary");
+      await expect(button).toHaveAttribute("data-variant", "outline");
       await page.mouse.move(700, 700);
       await shot(page, "issue-cannot-start-known-repository");
       await button.click();

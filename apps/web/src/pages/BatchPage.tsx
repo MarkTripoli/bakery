@@ -6,7 +6,16 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@/components/ui/empty";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Notice, PageTitle } from "../components/page-layout.tsx";
 import type { BatchIssueResponse, BatchResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -48,6 +57,14 @@ import { say } from "./batches/say.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
+import {
+  ChoiceRadio,
+  ConfirmDialog,
+  ToneBadge,
+  TouchButton,
+  UsageMeter,
+} from "./batches/c-batch-parts.tsx";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const BATCHES_PATH = "/tasks/issues/batches";
@@ -69,7 +86,6 @@ export function BatchPage({ batchId }: { batchId: string }) {
   const query = useQuery(options);
   const batch = query.data;
 
-  // The number, title and task of each issue: the batch carries only the issue's id (UX server item 4).
   const tickets = useQueries({
     queries: (batch?.issues ?? []).map((issue) =>
       externalTicketQueryOptions(api, scope, issue.externalTicketId)
@@ -105,7 +121,6 @@ export function BatchPage({ batchId }: { batchId: string }) {
   };
   const refused = (error: unknown) => {
     setNotice(controlRefusal(error));
-    // A conflict means the batch moved on: read it again so the page shows the truth.
     void query.refetch();
   };
   const control = useMutation({
@@ -149,13 +164,13 @@ export function BatchPage({ batchId }: { batchId: string }) {
   const busy = control.isPending || stop.isPending;
 
   const back = (
-    <UI.Button
-      variant="secondary"
+    <TouchButton
+      variant="outline"
       onClick={() =>
         void navigate({ to: BATCHES_PATH, search: { repository: undefined } })}
     >
       {translate("batches.page.back" as never)}
-    </UI.Button>
+    </TouchButton>
   );
 
   if (query.isPending) {
@@ -163,20 +178,22 @@ export function BatchPage({ batchId }: { batchId: string }) {
       <>
         <ShellActiveNavigation id="work" />
         <LoadingArea page>
-          <UI.Stack
-            gap="spacious"
+          <div
+            className="flex flex-col gap-6"
             aria-busy="true"
             data-testid="batch-page-loading"
           >
-            <UI.Skeleton shape="text" />
-            <UI.Skeleton shape="surface" />
-            <UI.Inline gap="standard" variant="thirds">
-              <UI.Skeleton shape="surface" />
-              <UI.Skeleton shape="surface" />
-              <UI.Skeleton shape="surface" />
-            </UI.Inline>
-            {[0, 1, 2].map((index) => <UI.Skeleton key={index} shape="row" />)}
-          </UI.Stack>
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-24 w-full" />
+            <div className="grid gap-4 md:grid-cols-3">
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+            {[0, 1, 2].map((index) => (
+              <Skeleton key={index} className="h-9 w-full" />
+            ))}
+          </div>
         </LoadingArea>
       </>
     );
@@ -195,14 +212,21 @@ export function BatchPage({ batchId }: { batchId: string }) {
           : null}
         {notFound
           ? (
-            <UI.EmptyState
-              action={back}
+            <Empty
+              data-state="empty"
               data-testid="batch-not-found"
-              description={translate("batches.page.notFound" as never)}
-              headingLevel={1}
-              title={translate("batches.page.notFoundTitle" as never)}
-              variant="filtered"
-            />
+              className="gap-4 p-8 font-sans text-foreground"
+            >
+              <EmptyHeader>
+                <h1 className="m-0 text-lg font-medium tracking-tight">
+                  {translate("batches.page.notFoundTitle" as never)}
+                </h1>
+                <EmptyDescription>
+                  {translate("batches.page.notFound" as never)}
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>{back}</EmptyContent>
+            </Empty>
           )
           : (
             <LoadFailed
@@ -210,12 +234,12 @@ export function BatchPage({ batchId }: { batchId: string }) {
               headingLevel={1}
               title={translate("batches.page.error" as never)}
               action={
-                <UI.Button
-                  variant="secondary"
+                <TouchButton
+                  variant="outline"
                   onClick={() => void query.refetch()}
                 >
                   {translate("batches.retry" as never)}
-                </UI.Button>
+                </TouchButton>
               }
             />
           )}
@@ -239,7 +263,6 @@ export function BatchPage({ batchId }: { batchId: string }) {
   const whenIso = stopped || batch.state === "finished"
     ? batch.finishedAt
     : batch.pausedAt;
-  // What the current issue waits for a person to do, worded for this reader.
   const waitingFor = waitingView(batch, readerPrincipalId);
   const waiting: WaitingFacts | null = waitingFor === null ? null : {
     view: waitingFor,
@@ -275,7 +298,6 @@ export function BatchPage({ batchId }: { batchId: string }) {
   const banner = bannerFor(batch, facts);
   const reading = meters(batch);
   const rows = tableIssues(batch);
-  // The server names the task a waiting question is on; before that, the issue's latest task.
   const currentTask = waitingFor?.taskId ??
     (current === null ? null : taskOf(current.row));
 
@@ -288,49 +310,48 @@ export function BatchPage({ batchId }: { batchId: string }) {
     switch (action) {
       case "openTask":
         return currentTask === null ? null : (
-          <UI.Button
+          <TouchButton
             key={action}
-            // The one thing a person must do is the primary button while the batch waits for them.
             variant={waitingFor !== null && batch.state === "running"
-              ? "primary"
-              : "secondary"}
+              ? "default"
+              : "outline"}
             onClick={openTask(currentTask)}
           >
             {translate("batches.action.openTask" as never)}
-          </UI.Button>
+          </TouchButton>
         );
       case "finishHere":
         return lookups.canControl
           ? (
-            <UI.Button
+            <TouchButton
               key={action}
-              variant="secondary"
+              variant="outline"
               disabled={busy}
               onClick={() => control.mutate("finish")}
             >
               {translate("batches.action.finishHere" as never)}
-            </UI.Button>
+            </TouchButton>
           )
           : null;
       case "startNext":
         return lookups.canControl
           ? (
-            <UI.Button
+            <TouchButton
               key={action}
-              variant="primary"
+              variant="default"
               disabled={busy}
               onClick={() => control.mutate("startNext")}
             >
               {translate("batches.action.startNext" as never)}
-            </UI.Button>
+            </TouchButton>
           )
           : null;
       case "resume":
         return lookups.canControl
           ? (
-            <UI.Button
+            <TouchButton
               key={action}
-              variant="primary"
+              variant="default"
               disabled={busy}
               onClick={() => {
                 const waitedForAgents =
@@ -341,25 +362,25 @@ export function BatchPage({ batchId }: { batchId: string }) {
               }}
             >
               {translate("batches.action.resume" as never)}
-            </UI.Button>
+            </TouchButton>
           )
           : null;
       case "setDefaultAgents":
         return (
-          <UI.Link
+          <InlineLink
             key={action}
-            variant="quiet"
+            className="self-center"
             href="/settings/organization/default-agents"
           >
             {translate("batches.action.setDefaultAgents" as never)}
-          </UI.Link>
+          </InlineLink>
         );
       case "startAnother":
         return lookups.canControl
           ? (
-            <UI.Button
+            <TouchButton
               key={action}
-              variant="primary"
+              variant="default"
               onClick={() =>
                 void navigate({
                   to: NEW_BATCH_PATH,
@@ -367,7 +388,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
                 })}
             >
               {translate("batches.action.startAnother" as never)}
-            </UI.Button>
+            </TouchButton>
           )
           : null;
     }
@@ -379,19 +400,19 @@ export function BatchPage({ batchId }: { batchId: string }) {
     switch (button) {
       case "pause":
         return (
-          <UI.Button
+          <TouchButton
             key={button}
-            variant="secondary"
+            variant="outline"
             disabled={busy}
             title={translate("batches.button.pauseTip" as never)}
             onClick={() => control.mutate("pause")}
           >
             {translate("batches.button.pause" as never)}
-          </UI.Button>
+          </TouchButton>
         );
       case "stop":
         return (
-          <UI.Button
+          <TouchButton
             key={button}
             variant="destructive"
             disabled={busy}
@@ -401,11 +422,11 @@ export function BatchPage({ batchId }: { batchId: string }) {
             }}
           >
             {translate("batches.button.stop" as never)}
-          </UI.Button>
+          </TouchButton>
         );
       case "cancelNow":
         return (
-          <UI.Button
+          <TouchButton
             key={button}
             variant="destructive"
             disabled={busy}
@@ -414,13 +435,15 @@ export function BatchPage({ batchId }: { batchId: string }) {
             {translate("batches.button.cancelNow" as never, {
               number: facts.currentNumber ?? "",
             })}
-          </UI.Button>
+          </TouchButton>
         );
     }
   };
   const headerNodes = headerButtons(batch).map(headerAction).filter(Boolean);
 
-  const headerRow = <UI.Inline gap="compact">{headerNodes}</UI.Inline>;
+  const headerRow = (
+    <div className="flex flex-wrap items-center gap-2">{headerNodes}</div>
+  );
   const meterBlock = (
     kind: "issues" | "time" | "spend",
     label: string,
@@ -430,18 +453,21 @@ export function BatchPage({ batchId }: { batchId: string }) {
     limit: number,
     state: "ok" | "warning",
   ) => (
-    <UI.Stack gap="compact" data-testid={`batch-meter-${kind}`}>
-      <UI.Text variant="caption">{label}</UI.Text>
-      <UI.Text variant="strong">{valueText}</UI.Text>
-      <UI.UsageMeter
+    <div
+      className="flex flex-col gap-2"
+      data-testid={`batch-meter-${kind}`}
+    >
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-sm font-medium">{valueText}</span>
+      <UsageMeter
         label={label}
         value={value}
         limit={limit}
         valueText={valueText}
         state={state}
       />
-      <UI.Text variant="caption">{help}</UI.Text>
-    </UI.Stack>
+      <span className="text-xs text-muted-foreground">{help}</span>
+    </div>
   );
   const spendText = reading.spend.over === null
     ? translate("batches.meter.of" as never, {
@@ -459,7 +485,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
     const n = numberOf(issue);
     const title = row === null ? "" : issueSnapshot(row).title;
     const link = (
-      <UI.Link
+      <InlineLink
         href={`/tasks/issues/${issue.externalTicketId}`}
         onClick={(event) => {
           event.preventDefault();
@@ -470,11 +496,10 @@ export function BatchPage({ batchId }: { batchId: string }) {
         }}
       >
         {[n === null ? null : `#${n}`, title].filter(Boolean).join(" ")}
-      </UI.Link>
+      </InlineLink>
     );
     return link;
   };
-  /** Why a passed-over issue was left out, in the Issues page's words. */
   const passedOverReason = (issue: BatchIssueResponse): string | null => {
     const row = ticketOf(issue);
     return issue.state === "passed_over" && row !== null &&
@@ -482,14 +507,13 @@ export function BatchPage({ batchId }: { batchId: string }) {
       ? reasonSentence(row, issue.reason, translate)
       : null;
   };
-  /** The table's issue cell: the link, and under it why a passed-over issue was left out. */
   const issueCell = (issue: BatchIssueResponse) => {
     const reason = passedOverReason(issue);
     return reason === null ? issueLink(issue) : (
-      <UI.Stack gap="none">
+      <div className="flex flex-col">
         {issueLink(issue)}
-        <UI.Text variant="caption">{reason}</UI.Text>
-      </UI.Stack>
+        <span className="text-xs text-muted-foreground">{reason}</span>
+      </div>
     );
   };
   const costCell = (issue: BatchIssueResponse) =>
@@ -505,16 +529,15 @@ export function BatchPage({ batchId }: { batchId: string }) {
     return taskId === null || issue.state === "passed_over"
       ? null
       : (
-        <UI.Button variant="secondary" onClick={openTask(taskId)}>
+        <TouchButton variant="outline" onClick={openTask(taskId)}>
           {translate("batches.action.openTask" as never)}
-        </UI.Button>
+        </TouchButton>
       );
   };
   const issueBadge = (issue: BatchIssueResponse) => {
-    // The row agrees with the banner in every state that says the issue waits.
     const badge = issueBadgeFor(issue.state, waitingFor !== null);
     return (
-      <UI.Badge tone={badge.tone}>{translate(badge.key as never)}</UI.Badge>
+      <ToneBadge tone={badge.tone}>{translate(badge.key as never)}</ToneBadge>
     );
   };
 
@@ -541,89 +564,96 @@ export function BatchPage({ batchId }: { batchId: string }) {
       {headerNodes.length > 0 && !phone
         ? <ShellSlot name="actions">{headerRow}</ShellSlot>
         : null}
-      <UI.Stack gap="spacious" data-testid="batch-page">
-        <UI.PageHeader
-          variant="list"
-          flush
+      <div className="flex flex-col gap-6" data-testid="batch-page">
+        <PageTitle
           title={
             <>
               {translate("batches.page.title" as never, { repository })}{" "}
-              <UI.Badge tone={stateBadge.tone}>
+              <ToneBadge tone={stateBadge.tone}>
                 {translate(stateBadge.key as never)}
-              </UI.Badge>
+              </ToneBadge>
             </>
           }
           subtitle={
-            <UI.Stack gap="compact">
-              <UI.Text variant="muted">
+            <div className="flex flex-col gap-2">
+              <p className="m-0 text-sm text-muted-foreground">
                 {translate("batches.page.subtitle" as never, {
                   name: lookups.personName(batch.startedBy) ?? someone,
                   time: lookups.time(batch.startedAt),
                   mode,
                 })}
-              </UI.Text>
-              {batch.presetId === null
-                ? null
-                : (
-                  <UI.Text variant="muted" data-testid="batch-workflow">
-                    {workflowSentence[0]}
-                    <UI.Link
-                      href={`/library/built-in/${batch.presetId}`}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        void navigate({
-                          to: "/library/built-in/$presetId",
-                          params: { presetId: batch.presetId as string },
-                        });
-                      }}
-                    >
-                      {workflowName}
-                    </UI.Link>
-                    {workflowSentence[1]}
-                  </UI.Text>
-                )}
-            </UI.Stack>
+              </p>
+              {batch.presetId === null ? null : (
+                <p
+                  className="m-0 text-sm text-muted-foreground"
+                  data-testid="batch-workflow"
+                >
+                  {workflowSentence[0]}
+                  <InlineLink
+                    href={`/library/built-in/${batch.presetId}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      void navigate({
+                        to: "/library/built-in/$presetId",
+                        params: { presetId: batch.presetId as string },
+                      });
+                    }}
+                  >
+                    {workflowName}
+                  </InlineLink>
+                  {workflowSentence[1]}
+                </p>
+              )}
+            </div>
           }
           actions={headerNodes.length === 0 || !phone ? null : headerRow}
         />
-        {notice === null
-          ? null
-          : (
-            <UI.InlineNotice tone="error" onDismiss={() => setNotice(null)}>
-              {translate(
-                (notice === "conflict"
-                  ? "batches.page.conflict"
-                  : notice === "notAllowed"
-                  ? "batches.start.error.forbidden"
-                  : "batches.page.actionFailed") as never,
-              )}
-            </UI.InlineNotice>
-          )}
-        <UI.AlertBanner
-          actionLayout="stretch"
-          tone={banner.tone === "neutral" ? "information" : banner.tone}
-          action={bannerButtons.length === 0
-            ? undefined
-            : (
-              <UI.Inline gap="compact">
-                {bannerButtons}
-              </UI.Inline>
+        {notice === null ? null : (
+          <Notice
+            tone="error"
+            action={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="pointer-coarse:h-11"
+                onClick={() => setNotice(null)}
+              >
+                {translate("core.actions.dismiss" as never)}
+              </Button>
+            }
+          >
+            {translate(
+              (notice === "conflict"
+                ? "batches.page.conflict"
+                : notice === "notAllowed"
+                ? "batches.start.error.forbidden"
+                : "batches.page.actionFailed") as never,
             )}
+          </Notice>
+        )}
+        <Notice
+          tone={banner.tone === "neutral" ? "information" : banner.tone}
+          action={bannerButtons.length === 0 ? undefined : bannerButtons}
           data-testid="batch-banner"
         >
-          <UI.Stack gap="none">
-            <UI.Text variant="strong">{say(translate, banner.title)}</UI.Text>
-            <UI.Text variant="muted">{say(translate, banner.body)}</UI.Text>
-            {banner.extra === undefined
-              ? null
-              : (
-                <UI.Text variant="muted" data-testid="batch-banner-waiting">
-                  {say(translate, banner.extra)}
-                </UI.Text>
-              )}
-          </UI.Stack>
-        </UI.AlertBanner>
-        <UI.Inline gap="standard" variant="thirds">
+          <div className="flex flex-col">
+            <span className="font-medium text-foreground">
+              {say(translate, banner.title)}
+            </span>
+            <span className="text-muted-foreground">
+              {say(translate, banner.body)}
+            </span>
+            {banner.extra === undefined ? null : (
+              <span
+                className="text-muted-foreground"
+                data-testid="batch-banner-waiting"
+              >
+                {say(translate, banner.extra)}
+              </span>
+            )}
+          </div>
+        </Notice>
+        <div className="grid gap-4 md:grid-cols-3">
           {meterBlock(
             "issues",
             translate("batches.meter.issues.label" as never),
@@ -650,17 +680,20 @@ export function BatchPage({ batchId }: { batchId: string }) {
           )}
           {batch.maxSpendUsd === null
             ? (
-              <UI.Stack gap="compact" data-testid="batch-meter-spend">
-                <UI.Text variant="caption">
+              <div
+                className="flex flex-col gap-2"
+                data-testid="batch-meter-spend"
+              >
+                <span className="text-xs text-muted-foreground">
                   {translate("batches.meter.spend.label" as never)}
-                </UI.Text>
-                <UI.Text variant="strong">
+                </span>
+                <span className="text-sm font-medium">
                   {lookups.money(reading.spend.value)}
-                </UI.Text>
-                <UI.Text variant="caption">
+                </span>
+                <span className="text-xs text-muted-foreground">
                   {translate("batches.meter.spend.noLimit" as never)}
-                </UI.Text>
-              </UI.Stack>
+                </span>
+              </div>
             )
             : meterBlock(
               "spend",
@@ -671,147 +704,155 @@ export function BatchPage({ batchId }: { batchId: string }) {
               reading.spend.limit,
               reading.spend.state,
             )}
-        </UI.Inline>
-        <UI.Stack gap="compact">
-          <UI.Inline gap="compact" variant="between">
-            <UI.Heading level="section">
+        </div>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="m-0 text-base font-medium">
               {translate("batches.issues.heading" as never)}
-            </UI.Heading>
-            <UI.Text variant="muted">
+            </h2>
+            <p className="m-0 text-sm text-muted-foreground">
               {translate("batches.issues.summary" as never, {
                 merged,
                 passed: rows.passedOver.length,
               })}
-            </UI.Text>
-          </UI.Inline>
+            </p>
+          </div>
           {tableRows.length === 0
             ? (
-              <UI.Text variant="muted">
+              <p className="m-0 text-sm text-muted-foreground">
                 {translate("batches.issues.empty" as never)}
-              </UI.Text>
+              </p>
             )
             : phone
             ? (
-              <UI.Stack
-                gap="none"
+              <div
+                className="flex flex-col divide-y border-y"
                 role="list"
                 aria-label={translate("batches.issues.caption" as never)}
               >
                 {tableRows.map(({ issue, position }) => (
-                  <div key={issue.id} role="listitem">
-                    <UI.StackedRow
-                      titleLines="wrap"
-                      title={issueLink(issue)}
-                      status={issueBadge(issue)}
-                      selected={issue.state === "started"}
-                    >
-                      <UI.Stack gap="tight">
-                        {passedOverReason(issue) === null
-                          ? null
-                          : (
-                            <UI.Text variant="caption">
-                              {passedOverReason(issue)}
-                            </UI.Text>
-                          )}
-                        <UI.Text variant="caption">
-                          {[
-                            position === null ? null : `${position}`,
-                            issue.startedAt === null
-                              ? null
-                              : lookups.time(issue.startedAt),
-                            costCell(issue),
-                          ].filter(Boolean).join(" · ")}
-                        </UI.Text>
-                        {taskButton(issue)}
-                      </UI.Stack>
-                    </UI.StackedRow>
+                  <div
+                    key={issue.id}
+                    role="listitem"
+                    data-selected={issue.state === "started"
+                      ? "true"
+                      : undefined}
+                    className="flex flex-col gap-2 px-2 py-3 data-selected:bg-muted"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="min-w-0 text-sm break-words">
+                        {issueLink(issue)}
+                      </span>
+                      {issueBadge(issue)}
+                    </div>
+                    <div className="flex flex-col items-start gap-1">
+                      {passedOverReason(issue) === null
+                        ? null
+                        : (
+                          <span className="text-xs text-muted-foreground">
+                            {passedOverReason(issue)}
+                          </span>
+                        )}
+                      <span className="text-xs text-muted-foreground">
+                        {[
+                          position === null ? null : `${position}`,
+                          issue.startedAt === null
+                            ? null
+                            : lookups.time(issue.startedAt),
+                          costCell(issue),
+                        ].filter(Boolean).join(" · ")}
+                      </span>
+                      {taskButton(issue)}
+                    </div>
                   </div>
                 ))}
-              </UI.Stack>
+              </div>
             )
             : (
-              <UI.DataTable
-                variant="ruled"
-                inset="edge"
-                rowSize="double"
-                caption={translate("batches.issues.caption" as never)}
-                captionHidden
-                rows={tableRows}
-                getRowKey={({ issue }) => issue.id}
-                getRowAttributes={({ issue }) => ({
-                  "data-batch-issue": issue.id,
-                  ...(issue.state === "started"
-                    ? { "data-selected": "true" }
-                    : {}),
-                })}
-                columns={[
-                  {
-                    id: "position",
-                    header: translate("batches.issues.col.position" as never),
-                    width: "56px",
-                    cell: ({ position }) => position === null ? "" : position,
-                  },
-                  {
-                    id: "issue",
-                    header: translate("batches.issues.col.issue" as never),
-                    cell: ({ issue }) => issueCell(issue),
-                  },
-                  {
-                    id: "state",
-                    header: translate("batches.issues.col.state" as never),
-                    width: "128px",
-                    cell: ({ issue }) => issueBadge(issue),
-                  },
-                  {
-                    id: "started",
-                    header: translate("batches.issues.col.started" as never),
-                    width: "172px",
-                    cell: ({ issue }) =>
-                      issue.startedAt === null
-                        ? ""
-                        : lookups.time(issue.startedAt),
-                  },
-                  {
-                    id: "cost",
-                    header: translate("batches.issues.col.cost" as never),
-                    width: "140px",
-                    align: "end",
-                    cell: ({ issue }) => costCell(issue),
-                  },
-                  {
-                    id: "task",
-                    // The button says it; the heading is kept for screen readers only.
-                    header: (
-                      <UI.VisuallyHidden>
+              <table className="w-full border-collapse text-sm">
+                <caption className="sr-only">
+                  {translate("batches.issues.caption" as never)}
+                </caption>
+                <thead>
+                  <tr className="border-b text-left text-xs text-muted-foreground">
+                    <th scope="col" className="w-14 px-2 py-2 font-medium">
+                      {translate("batches.issues.col.position" as never)}
+                    </th>
+                    <th scope="col" className="px-2 py-2 font-medium">
+                      {translate("batches.issues.col.issue" as never)}
+                    </th>
+                    <th scope="col" className="w-32 px-2 py-2 font-medium">
+                      {translate("batches.issues.col.state" as never)}
+                    </th>
+                    <th scope="col" className="w-44 px-2 py-2 font-medium">
+                      {translate("batches.issues.col.started" as never)}
+                    </th>
+                    <th
+                      scope="col"
+                      className="w-36 px-2 py-2 text-right font-medium"
+                    >
+                      {translate("batches.issues.col.cost" as never)}
+                    </th>
+                    <th scope="col" className="w-32 px-2 py-2 text-right">
+                      <span className="sr-only">
                         {translate("batches.action.openTask" as never)}
-                      </UI.VisuallyHidden>
-                    ),
-                    width: "128px",
-                    align: "end",
-                    cell: ({ issue }) => taskButton(issue),
-                  },
-                ]}
-              />
+                      </span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tableRows.map(({ issue, position }) => (
+                    <tr
+                      key={issue.id}
+                      data-batch-issue={issue.id}
+                      data-selected={issue.state === "started"
+                        ? "true"
+                        : undefined}
+                      className="border-b data-selected:bg-muted"
+                    >
+                      <td className="px-2 py-3 align-top">
+                        {position === null ? "" : position}
+                      </td>
+                      <td className="px-2 py-3 align-top">
+                        {issueCell(issue)}
+                      </td>
+                      <td className="px-2 py-3 align-top">
+                        {issueBadge(issue)}
+                      </td>
+                      <td className="px-2 py-3 align-top">
+                        {issue.startedAt === null
+                          ? ""
+                          : lookups.time(issue.startedAt)}
+                      </td>
+                      <td className="px-2 py-3 text-right align-top">
+                        {costCell(issue)}
+                      </td>
+                      <td className="px-2 py-3 text-right align-top">
+                        {taskButton(issue)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
-        </UI.Stack>
-      </UI.Stack>
-      <UI.AlertDialog
+        </div>
+      </div>
+      <ConfirmDialog
         open={stopOpen}
-        onOpenChange={(open) => !open && !stop.isPending && setStopOpen(false)}
-        state={stop.isPending ? "confirming" : "open"}
-        variant="destructive"
+        pending={stop.isPending}
+        onDismiss={() => setStopOpen(false)}
         title={translate("batches.stop.title" as never)}
         cancelAction={
-          <UI.Button
-            variant="secondary"
+          <TouchButton
+            variant="outline"
             disabled={stop.isPending}
             onClick={() => setStopOpen(false)}
           >
             {translate("batches.stop.keep" as never)}
-          </UI.Button>
+          </TouchButton>
         }
         confirmAction={
-          <UI.Button
+          <TouchButton
             variant="destructive"
             disabled={stop.isPending}
             aria-busy={stop.isPending || undefined}
@@ -821,23 +862,23 @@ export function BatchPage({ batchId }: { batchId: string }) {
               )}
           >
             {translate("batches.stop.confirm" as never)}
-          </UI.Button>
+          </TouchButton>
         }
       >
         {stopChoices(batch) === "choice"
           ? (
-            <UI.Stack gap="compact">
-              <UI.Text>{translate("batches.stop.body" as never)}</UI.Text>
-              <UI.Stack
-                gap="compact"
-                role="radiogroup"
+            <div className="flex flex-col gap-2">
+              <p className="m-0">{translate("batches.stop.body" as never)}</p>
+              <RadioGroup
+                className="gap-2"
+                name="batch-stop-choice"
+                value={stopChoice}
+                onValueChange={(value) =>
+                  setStopChoice(value === "cancel" ? "cancel" : "after")}
                 aria-label={translate("batches.stop.title" as never)}
               >
-                <UI.PresetOption
-                  name="batch-stop-choice"
+                <ChoiceRadio
                   value="after"
-                  checked={stopChoice === "after"}
-                  onChange={() => setStopChoice("after")}
                   title={translate("batches.stop.after" as never, {
                     number: facts.currentNumber ?? "",
                   })}
@@ -845,11 +886,8 @@ export function BatchPage({ batchId }: { batchId: string }) {
                     number: facts.currentNumber ?? "",
                   })}
                 />
-                <UI.PresetOption
-                  name="batch-stop-choice"
+                <ChoiceRadio
                   value="cancel"
-                  checked={stopChoice === "cancel"}
-                  onChange={() => setStopChoice("cancel")}
                   title={translate("batches.stop.cancel" as never, {
                     number: facts.currentNumber ?? "",
                   })}
@@ -857,31 +895,29 @@ export function BatchPage({ batchId }: { batchId: string }) {
                     number: facts.currentNumber ?? "",
                   })}
                 />
-              </UI.Stack>
-            </UI.Stack>
+              </RadioGroup>
+            </div>
           )
-          : <UI.Text>{translate("batches.stop.nothing" as never)}</UI.Text>}
-      </UI.AlertDialog>
-      <UI.AlertDialog
+          : <p className="m-0">{translate("batches.stop.nothing" as never)}</p>}
+      </ConfirmDialog>
+      <ConfirmDialog
         open={cancelNowOpen}
-        onOpenChange={(open) =>
-          !open && !stop.isPending && setCancelNowOpen(false)}
-        state={stop.isPending ? "confirming" : "open"}
-        variant="destructive"
+        pending={stop.isPending}
+        onDismiss={() => setCancelNowOpen(false)}
         title={translate("batches.cancelNow.title" as never, {
           number: facts.currentNumber ?? "",
         })}
         cancelAction={
-          <UI.Button
-            variant="secondary"
+          <TouchButton
+            variant="outline"
             disabled={stop.isPending}
             onClick={() => setCancelNowOpen(false)}
           >
             {translate("batches.cancelNow.keep" as never)}
-          </UI.Button>
+          </TouchButton>
         }
         confirmAction={
-          <UI.Button
+          <TouchButton
             variant="destructive"
             disabled={stop.isPending}
             aria-busy={stop.isPending || undefined}
@@ -890,11 +926,11 @@ export function BatchPage({ batchId }: { batchId: string }) {
             {translate("batches.cancelNow.confirm" as never, {
               number: facts.currentNumber ?? "",
             })}
-          </UI.Button>
+          </TouchButton>
         }
       >
-        <UI.Text>{translate("batches.cancelNow.body" as never)}</UI.Text>
-      </UI.AlertDialog>
+        <p className="m-0">{translate("batches.cancelNow.body" as never)}</p>
+      </ConfirmDialog>
     </>
   );
 }

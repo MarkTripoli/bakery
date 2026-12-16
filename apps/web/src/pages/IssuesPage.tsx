@@ -1,11 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { NothingHereState } from "@/components/states";
 import { IssueSourceNotConnectedState } from "@/components/issue-source-not-connected";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { useBakeryApi } from "../api/context.tsx";
@@ -59,22 +69,10 @@ function issueSearchText(row: IssueRow): string {
     .join(" ").toLocaleLowerCase();
 }
 
-/** Issues are read 25 at a time. */
 const PAGE_SIZE = 25;
 
-/**
- * Can start and In progress are decided from each issue's saved check and
- * request, which the list route cannot filter on, so those views keep reading
- * pages while nothing matches, up to this many (200 issues), and then say so.
- */
 const MAX_SEARCH_PAGES = 8;
 
-/**
- * The GitHub issues Bakery has read for the organization, newest first, with
- * what can be started now by default. The list is the server's saved copy and
- * says how old it is; Refresh (administrators) asks the server to read GitHub
- * again.
- */
 export function IssuesPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -86,7 +84,6 @@ export function IssuesPage() {
   const [filter, setFilter] = useState<IssueFilter>("canStart");
   const [sourceId, setSourceId] = useState("");
   const [query, setQuery] = useState("");
-  // The Choose repositories sheet: opened here, or by an issue that says its repository is off.
   const search = useSearch({ strict: false }) as {
     choose?: boolean;
     repository?: string;
@@ -102,11 +99,12 @@ export function IssuesPage() {
     setChoosingOpen(open);
   };
   const [startFor, setStartFor] = useState<IssueRow | null>(null);
-  // The row's Start work button that opened the confirmation.
   const opener = useRef<HTMLElement | null>(null);
   const [workStarted, setWorkStarted] = useState<number | null | false>(false);
   const [refusal, setRefusal] = useState<StartRefusal | null>(null);
   const offline = useConnectivity() === "offline";
+  const repositoryFieldId = useId();
+  const searchField = useRef<HTMLInputElement>(null);
 
   const state = filter === "closed" ? "closed" : "open";
   const issues = useInfiniteQuery(
@@ -120,13 +118,10 @@ export function IssuesPage() {
   const projectRepositories = useQuery(repositoriesAllQueryOptions(api, scope));
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
-  // Batches (#58): a live batch in the repository in view is said under the
-  // header, and the issues it has taken wear "In the batch".
   const chosenRepositoryId = sourceId === ""
     ? null
     : sources.data?.items.find((source) => source.id === sourceId)
       ?.repositoryId ?? null;
-  // A chosen repository with no Bakery repository behind it has no batches.
   const batchesInView = sourceId === "" || chosenRepositoryId !== null;
   const batches = useLiveBatches({
     repositoryId: chosenRepositoryId,
@@ -152,7 +147,6 @@ export function IssuesPage() {
       );
     }
   }
-  // Name the repository only when the list shows more than one.
   const nameBatchRepository = sourceId === "" && batchRepositories.size > 1;
 
   const rows = useMemo(
@@ -185,12 +179,9 @@ export function IssuesPage() {
     ? null
     : (`issues.partial.${searchKey}` as const);
   const pagesRead = issues.data?.pages.length ?? 0;
-  // Nothing matches yet but more pages exist: keep looking rather than say
-  // "nothing" over a Load more button.
   const searching = searchable && visible.length === 0 &&
     issues.hasNextPage && !issues.isFetchNextPageError &&
     pagesRead < MAX_SEARCH_PAGES;
-  // The search gave up at the page limit: say how far it looked.
   const searchedPartly = searchable && visible.length === 0 &&
     issues.hasNextPage && !searching && !loading;
   const fetchMore = issues.fetchNextPage;
@@ -215,7 +206,6 @@ export function IssuesPage() {
     rowCount: rows.length,
     hasMore: Boolean(issues.hasNextPage),
   });
-  // A different organization means a different list.
   useEffect(() => setSourceId(""), [scope.organizationId]);
   const chosenByHand = useRef(false);
   useEffect(() => {
@@ -270,42 +260,41 @@ export function IssuesPage() {
   ].join(" ");
 
   const refreshButton = (
-    <UI.Button
-      variant="secondary"
+    <Button
+      variant="outline"
+      className="pointer-coarse:h-11"
       disabled={refresh.isPending || offline}
       onClick={() => refresh.mutate()}
     >
       {translate("issues.refresh")}
-    </UI.Button>
+    </Button>
   );
   const canRefresh = isAdmin && sources.isSuccess && enabledSources.length > 0;
-  // Administrators also reach Choose repositories from a button beside Refresh.
   const moreMenu = isAdmin && sources.isSuccess
     ? (
-      <UI.Button
+      <Button
         data-choose-open=""
-        variant="secondary"
+        variant="outline"
+        className="pointer-coarse:h-11"
         disabled={offline}
         onClick={() => setChoosing(true)}
       >
         {translate("issues.choose.title")}
-      </UI.Button>
+      </Button>
     )
     : null;
   const canReadBatches = access.data?.capabilities.includes("batch:read") ===
     true;
   const headerActions = canRefresh
     ? (
-      <UI.Inline gap="compact">
+      <div className="flex flex-wrap items-center gap-2">
         {refreshButton}
         {moreMenu}
-      </UI.Inline>
+      </div>
     )
     : moreMenu;
   const sourceFor = (row: IssueRow) =>
     sources.data?.items.find((source) => source.id === row.ticketSourceId);
-  // Start work is offered only where the answer is current: can start, GitHub
-  // readable for that repository, and online.
   const startOffered = (row: IssueRow) => {
     const trouble = troubleOf(
       sourceFor(row) ? [sourceFor(row)!.syncHealth] : [],
@@ -322,7 +311,6 @@ export function IssuesPage() {
   const connection = useQuery(
     connectionRepositoriesQueryOptions(api, scope, isAdmin && noSources),
   );
-  // Until it is read, an administrator is shown the choice, not a wrong dead end.
   const connected = !connection.isSuccess ||
     connection.data.connections.length > 0;
   const notConnected = noSources && (!isAdmin || !connected);
@@ -331,18 +319,16 @@ export function IssuesPage() {
     return (
       <>
         <ShellActiveNavigation id="work" />
-        <UI.Stack gap="spacious" data-testid="issues-page">
-          <UI.Stack gap="none">
+        <PageFrame wide data-testid="issues-page">
+          <div className="flex min-w-0 flex-col">
             <WorkTabs selected="issues" />
-            <UI.PageHeader
-              variant="list"
-              flush
+            <PageTitle
               title={translate("issues.title")}
               subtitle={translate("issues.description")}
             />
-          </UI.Stack>
+          </div>
           <NoAccess page={translate("issues.title")} />
-        </UI.Stack>
+        </PageFrame>
       </>
     );
   }
@@ -350,18 +336,15 @@ export function IssuesPage() {
   return (
     <>
       <ShellActiveNavigation id="work" />
-      <UI.Stack gap="spacious" data-testid="issues-page">
-        <UI.Stack gap="none">
+      <PageFrame wide data-testid="issues-page">
+        <div className="flex min-w-0 flex-col">
           <WorkTabs selected="issues" />
-          <UI.PageHeader
-            variant="list"
-            flush
-            heroActions
+          <PageTitle
             title={translate("issues.title")}
             subtitle={translate("issues.description")}
             actions={actions}
           />
-        </UI.Stack>
+        </div>
         <StartWorkNotices
           number={workStarted === false ? null : workStarted}
           started={workStarted !== false}
@@ -385,15 +368,15 @@ export function IssuesPage() {
           )
           : refresh.isPending
           ? (
-            <UI.AlertBanner tone="information">
+            <Notice tone="information">
               {translate("issues.refreshing")}
-            </UI.AlertBanner>
+            </Notice>
           )
           : refresh.isError && enabledSources.length > 0
           ? (
-            <UI.InlineNotice tone="error">
+            <Notice tone="error">
               {translate("issues.refreshFailed")}
-            </UI.InlineNotice>
+            </Notice>
           )
           : null}
         {notConnected
@@ -406,12 +389,13 @@ export function IssuesPage() {
             />
           )
           : (
-            <UI.Inline variant="rail" gap="spacious">
-              <UI.Stack gap="standard">
+            <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start">
+              <div className="flex min-w-0 flex-1 flex-col gap-4">
                 {sources.isSuccess && enabledSources.length === 0
                   ? (
-                    <UI.Panel>
-                      <UI.EmptyState
+                    <Panel>
+                      <NothingHereState
+                        size="panel"
                         scene="empty-workers"
                         title={translate("issues.notTaking.title")}
                         description={translate(
@@ -419,13 +403,12 @@ export function IssuesPage() {
                             ? "issues.notTaking.description"
                             : "issues.notTaking.askAdmin",
                         )}
-                        variant="firstUse"
                       />
-                    </UI.Panel>
+                    </Panel>
                   )
                   : issues.isError && rows.length === 0
                   ? (
-                    <UI.Panel>
+                    <Panel>
                       <LoadFailedState
                         scene={loadOffline ? "offline" : "server-error"}
                         title={translate(
@@ -446,63 +429,90 @@ export function IssuesPage() {
                           </LoadFailedAction>
                         }
                       />
-                    </UI.Panel>
+                    </Panel>
                   )
                   : (
-                    <UI.Stack gap="standard">
-                      <UI.Inline gap="standard" variant="between">
-                        <UI.SearchField
-                          clearLabel={translate(
-                            "core.actions.clearSearch",
+                    <div className="flex min-w-0 flex-col gap-4">
+                      <div className="flex flex-wrap items-end justify-between gap-4">
+                        <div className="relative min-w-0 flex-[1_1_16rem]">
+                          <Input
+                            ref={searchField}
+                            type="search"
+                            aria-label={translate("issues.search.label")}
+                            placeholder={translate("issues.search.label")}
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            className="pe-9 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
+                          />
+                          {query === "" ? null : (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={translate("core.actions.clearSearch")}
+                              onClick={() => {
+                                setQuery("");
+                                searchField.current?.focus();
+                              }}
+                              className="absolute inset-y-0 end-1 my-auto"
+                            >
+                              <XIcon aria-hidden="true" />
+                            </Button>
                           )}
-                          aria-label={translate("issues.search.label")}
-                          placeholder={translate(
-                            "issues.search.label",
-                          )}
-                          value={query}
-                          onChange={(event) => setQuery(event.target.value)}
-                        />
-                        <UI.SegmentedControl
+                        </div>
+                        <ToggleGroup
                           aria-label={translate("issues.filter.label")}
-                          name="issue-filter"
-                          variant="inline"
+                          type="single"
+                          variant="outline"
                           value={filter}
-                          onChange={(value) => setFilter(value as IssueFilter)}
-                          options={ISSUE_FILTERS.map((value) => ({
-                            value,
-                            label: translate(`issues.filter.${value}`),
-                          }))}
-                        />
+                          onValueChange={(value) => {
+                            const next = ISSUE_FILTERS.find((option) =>
+                              option === value
+                            );
+                            if (next !== undefined) setFilter(next);
+                          }}
+                          className="w-full flex-wrap sm:w-auto"
+                        >
+                          {ISSUE_FILTERS.map((value) => (
+                            <ToggleGroupItem
+                              key={value}
+                              value={value}
+                              className="flex-auto pointer-coarse:h-11 sm:flex-none"
+                            >
+                              {translate(`issues.filter.${value}`)}
+                            </ToggleGroupItem>
+                          ))}
+                        </ToggleGroup>
                         {repositories.length > 1 || sourceId
                           ? (
-                            <UI.ResourcePicker
-                              label={translate(
-                                "issues.filter.repository",
-                              )}
-                              value={sourceId}
-                              onChange={(event) => {
-                                chosenByHand.current = true;
-                                setSourceId(event.target.value);
-                              }}
-                              options={[
-                                {
-                                  value: "",
-                                  label: translate(
-                                    "issues.filter.allRepositories",
-                                  ),
-                                },
-                                ...repositories.map(([id, name]) => ({
-                                  value: id,
-                                  label: name,
-                                })),
-                              ]}
-                            />
+                            <div className="flex min-w-0 flex-col gap-1.5">
+                              <Label htmlFor={repositoryFieldId}>
+                                {translate("issues.filter.repository")}
+                              </Label>
+                              <NativeSelect
+                                id={repositoryFieldId}
+                                value={sourceId}
+                                onChange={(event) => {
+                                  chosenByHand.current = true;
+                                  setSourceId(event.target.value);
+                                }}
+                              >
+                                <NativeSelectOption value="">
+                                  {translate("issues.filter.allRepositories")}
+                                </NativeSelectOption>
+                                {repositories.map(([id, name]) => (
+                                  <NativeSelectOption key={id} value={id}>
+                                    {name}
+                                  </NativeSelectOption>
+                                ))}
+                              </NativeSelect>
+                            </div>
                           )
                           : null}
-                      </UI.Inline>
+                      </div>
                       {age !== null
                         ? (
-                          <UI.Text variant="muted">
+                          <p className="text-sm text-muted-foreground">
                             {age === "now"
                               ? translate("issues.updatedNow")
                               : translate("issues.updated", {
@@ -513,32 +523,36 @@ export function IssuesPage() {
                                   },
                                 ),
                               })}
-                          </UI.Text>
+                          </p>
                         )
                         : null}
-                      <UI.Panel
-                        padding={visible.length === 0 && !loading
-                          ? "padded"
-                          : "flush"}
+                      <Panel
+                        className={visible.length === 0 && !loading
+                          ? undefined
+                          : "[&>[data-slot=card-content]]:px-0"}
                       >
                         {visible.length === 0 && !loading && searching &&
                             searchingKey !== null
                           ? (
-                            <UI.Text variant="muted" role="status">
+                            <p
+                              className="text-sm text-muted-foreground"
+                              role="status"
+                            >
                               {translate(searchingKey)}
-                            </UI.Text>
+                            </p>
                           )
                           : visible.length === 0 && !loading &&
                               searchedPartly &&
                               partialKey !== null
                           ? (
-                            <UI.InlineNotice tone="information">
+                            <Notice tone="information">
                               {translate(partialKey)}
-                            </UI.InlineNotice>
+                            </Notice>
                           )
                           : visible.length === 0 && !loading && neverRead
                           ? refresh.isPending ? null : (
-                            <UI.EmptyState
+                            <NothingHereState
+                              size="panel"
                               title={translate(
                                 "issues.neverRead.title",
                               )}
@@ -547,39 +561,35 @@ export function IssuesPage() {
                                   ? "issues.neverRead.description"
                                   : "issues.neverRead.askAdmin",
                               )}
-                              variant="firstUse"
                             />
                           )
                           : visible.length === 0 && !loading && needle !== ""
                           ? (
-                            <UI.EmptyState
+                            <NothingHereState
+                              size="panel"
                               title={translate("issues.noMatch.title")}
                               description={translate(
                                 "issues.noMatch.description",
                               )}
                               scene="empty-search"
-                              action={
-                                <UI.Button
-                                  variant="secondary"
-                                  onClick={() => {
-                                    chosenByHand.current = true;
-                                    setQuery("");
-                                    setSourceId("");
-                                  }}
-                                >
-                                  {translate(
-                                    sourceId === ""
-                                      ? "issues.noMatch.clearSearch"
-                                      : "issues.noMatch.clear",
-                                  )}
-                                </UI.Button>
-                              }
-                              variant="filtered"
+                              action={{
+                                label: translate(
+                                  sourceId === ""
+                                    ? "issues.noMatch.clearSearch"
+                                    : "issues.noMatch.clear",
+                                ),
+                                onClick: () => {
+                                  chosenByHand.current = true;
+                                  setQuery("");
+                                  setSourceId("");
+                                },
+                              }}
                             />
                           )
                           : visible.length === 0 && !loading
                           ? (
-                            <UI.EmptyState
+                            <NothingHereState
+                              size="panel"
                               scene={filter !== "canStart" || sourceId !== ""
                                 ? "empty-search"
                                 : undefined}
@@ -588,16 +598,11 @@ export function IssuesPage() {
                               )}
                               description={emptyDescription}
                               action={filter === "canStart"
-                                ? (
-                                  <UI.Button
-                                    variant="secondary"
-                                    onClick={() => setFilter("open")}
-                                  >
-                                    {translate("issues.filter.open")}
-                                  </UI.Button>
-                                )
+                                ? {
+                                  label: translate("issues.filter.open"),
+                                  onClick: () => setFilter("open"),
+                                }
                                 : undefined}
-                              variant="firstUse"
                             />
                           )
                           : (
@@ -623,18 +628,19 @@ export function IssuesPage() {
                               />
                             </div>
                           )}
-                      </UI.Panel>
+                      </Panel>
                       {issues.isFetchNextPageError
                         ? (
-                          <UI.AlertBanner tone="error">
+                          <Notice tone="error">
                             {translate("issues.pagination.error")}
-                          </UI.AlertBanner>
+                          </Notice>
                         )
                         : null}
                       {issues.hasNextPage
                         ? (
-                          <UI.Button
-                            variant="secondary"
+                          <Button
+                            variant="outline"
+                            className="w-fit pointer-coarse:h-11"
                             data-paged-more="issues"
                             data-paged-retry={issues.isFetchNextPageError
                               ? "issues"
@@ -654,12 +660,12 @@ export function IssuesPage() {
                               : translate(
                                 "issues.pagination.loadMore",
                               )}
-                          </UI.Button>
+                          </Button>
                         )
                         : null}
-                    </UI.Stack>
+                    </div>
                   )}
-              </UI.Stack>
+              </div>
               <IssuesRail
                 admin={isAdmin}
                 batches={canReadBatches}
@@ -668,9 +674,9 @@ export function IssuesPage() {
                 missingHint={enabledSources.length > 0 &&
                   !(issues.isError && rows.length === 0)}
               />
-            </UI.Inline>
+            </div>
           )}
-      </UI.Stack>
+      </PageFrame>
       {startFor !== null
         ? (
           <StartWorkDialog
@@ -681,7 +687,6 @@ export function IssuesPage() {
             sourcePreset={presetOfPolicy(sourceFor(startFor)?.policy)}
             onClose={() => {
               setStartFor(null);
-              // Cancel or Escape: back to the button that opened it.
               focusAfterPaint(() => opener.current);
             }}
             onDone={() => {
@@ -706,9 +711,6 @@ export function IssuesPage() {
           <ChooseRepositoriesSheet
             onClose={() => {
               setChoosing(false);
-              // Back to the control that opened the sheet; when it was opened
-              // from the address (the issue page's action) or its opener has
-              // gone (the first-use card), the button beside Refresh.
               focusAfterPaint(() =>
                 chooser.current?.isConnected
                   ? chooser.current
