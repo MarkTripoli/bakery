@@ -207,7 +207,7 @@ export function DataTable<Row>(
                 : attributes?.["data-selected"];
               return (
                 <tr
-                  className="border-b border-border last:border-b-0 data-[selected=true]:bg-muted/60 hover:bg-muted/30"
+                  className="border-b border-border last:border-b-0 data-[selected=true]:bg-muted/60 hover:bg-muted"
                   key={getRowKey(row)}
                   {...attributes}
                   data-selected={selected}
