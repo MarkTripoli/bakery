@@ -388,6 +388,13 @@ test.describe("organization repository rules: review and publish", () => {
     const dialog = await review(page);
     const publish = dialog.getByRole("button", { name: "Publish rules" });
     await expect(publish).toBeVisible();
+    await dialog.evaluate((element) =>
+      Promise.all(
+        element.getAnimations({ subtree: true }).map((motion) =>
+          motion.finished
+        ),
+      )
+    );
     const back = await dialog.getByRole("button", { name: "Back to editing" })
       .boundingBox();
     const last = await publish.boundingBox();
@@ -534,7 +541,7 @@ test.describe("organization repository rules: a newer revision was published", (
       "Decide 1 rule above to review.",
     );
     // The notice cannot be closed while a question is open.
-    await expect(notice.getByRole("button", { name: "Dismiss" }))
+    await expect(notice.getByRole("button", { name: "Dismiss alert" }))
       .toHaveCount(0);
     await shot(page, "rules-stale");
     await expect(conflicts).not.toContainText("Magic strings");
@@ -687,7 +694,7 @@ test.describe("organization repository rules: a newer revision was published", (
       .toBeEnabled();
     // With nothing left to decide the notice can be closed.
     await page.getByTestId("org-rules-stale").getByRole("button", {
-      name: "Dismiss",
+      name: "Dismiss alert",
     }).click();
     await expect(page.getByTestId("org-rules-stale")).toHaveCount(0);
   });

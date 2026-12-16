@@ -379,6 +379,18 @@ for (
       );
       expect(await chevronOffCentre(dialog.getByRole("combobox")))
         .toBeLessThan(1);
+      await dialog.evaluate((element) =>
+        (element as HTMLElement).style.setProperty(
+          "--target-min",
+          "var(--target-coarse)",
+        )
+      );
+      expect((await style(dialog.getByRole("combobox"))).height).toBe(44);
+      expect(await chevronOffCentre(dialog.getByRole("combobox")))
+        .toBeLessThan(1);
+      await dialog.evaluate((element) =>
+        (element as HTMLElement).style.removeProperty("--target-min")
+      );
     });
 
     test("a default branch Git would refuse is named in plain words and nothing is sent", async ({ page }) => {

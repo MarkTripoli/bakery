@@ -80,7 +80,7 @@ export function Combobox(
         aria-describedby={error ? errorId : undefined}
         className={cn(
           "w-full min-w-0 appearance-none rounded-md border border-input bg-transparent pr-9 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/30 [&>option]:bg-popover [&>option]:text-popover-foreground",
-          isMultiple ? "min-h-24 py-1 pl-3" : "h-9 py-1",
+          isMultiple ? "min-h-24 py-1 pl-3" : "h-9 min-h-(--target-min) py-1",
           filter ? "h-8 text-xs" : null,
           filter && leading ? "pl-8" : "pl-2.5",
         )}

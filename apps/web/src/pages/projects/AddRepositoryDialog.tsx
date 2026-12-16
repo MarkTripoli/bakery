@@ -397,6 +397,7 @@ export function AddRepositoryDialog(
                           error={appNameError}
                         >
                           <Input
+                            className="min-h-(--target-min)"
                             id={`${id}-app-name`}
                             name="applicationName"
                             type="text"
@@ -424,6 +425,7 @@ export function AddRepositoryDialog(
                           error={appSlugError}
                         >
                           <Input
+                            className="min-h-(--target-min)"
                             id={`${id}-app-slug`}
                             name="applicationSlug"
                             type="text"
@@ -455,6 +457,7 @@ export function AddRepositoryDialog(
                     error={branchError}
                   >
                     <Input
+                      className="min-h-(--target-min)"
                       id={`${id}-branch`}
                       name="defaultBranch"
                       type="text"
@@ -481,6 +484,7 @@ export function AddRepositoryDialog(
                     error={slugError}
                   >
                     <Input
+                      className="min-h-(--target-min)"
                       id={`${id}-slug`}
                       name="slug"
                       type="text"
