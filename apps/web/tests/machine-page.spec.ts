@@ -859,8 +859,9 @@ test.describe("machine page: the one banner", () => {
     );
     await expect(banner(page)).toContainText("1 check failed.");
     await expect(banner(page)).toContainText(
-      "Only work that needs git is affected. Other work continues.",
+      "Work that needs git access is paused. Other work continues.",
     );
+    await shot(page, "machine-page-capability-only");
     await openChecks(page);
     await expect(page.getByTestId("machine-checks")).toContainText(
       "The coding agent cannot make a working copy of a repository.",

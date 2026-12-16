@@ -948,10 +948,11 @@ export function MachineDetailPage(
                                   translate,
                                   "machines.banner.capabilityOnly",
                                   {
-                                    what: blockers.data.blockedCapabilities
-                                      .join(
-                                        ", ",
-                                      ),
+                                    what: new Intl.ListFormat(locale, {
+                                      type: "disjunction",
+                                    }).format(
+                                      blockers.data.blockedCapabilities,
+                                    ),
                                   },
                                 )}
                             </p>
