@@ -8,13 +8,23 @@ allowBuilds:
   protobufjs: false
 minimumReleaseAgeStrict: true
 overrides:
+  "set-cookie-parser@3.1.2": 3.2.0
+  "@opentelemetry/resources@2.11.0": 2.12.1
+  "@opentelemetry/instrumentation-aws-lambda@0.74.0": 0.77.1
+  "@opentelemetry/instrumentation-nestjs-core@0.68.0": 0.72.1
+  "@opentelemetry/instrumentation-undici@0.32.0": 0.35.1
+  "cjs-module-lexer@1.4.3": 2.2.1
+  "@bufbuild/protobuf@2.15.0": 2.16.0
+  "tldts@7.4.18": 7.4.24
+  "minimatch@11.0.9": 11.0.13
   "@better-auth/oauth-provider": 1.7.29
   "@joshwooding/vite-plugin-react-docgen-typescript>glob": 14.0.6
   "@sentry/bundler-plugins>glob": 14.0.6
   "fast-xml-parser@5.11.2": 5.12.1
   "markdown-it>argparse": "-"
   "rimraf>glob": 14.0.6
-  "seroval@1.6.7": 1.8.2
+  "seroval@1.6.7": 1.8.9
+  "seroval@1.8.2": 1.8.9
   "seroval-plugins@1.6.7": 1.8.0
   "systeminformation@5.33.13": 5.33.28
   "zod@4.5.4": 4.6.7
