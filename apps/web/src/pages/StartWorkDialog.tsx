@@ -1,6 +1,15 @@
 import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { InlineLink } from "@/components/ui/inline-link";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
@@ -261,11 +270,11 @@ export function StartWorkDialog(
             agent: agent.name,
           })} {isAdmin
             ? (
-              <UI.Link variant="sentence" href={`/library/agents/${agent.id}`}>
+              <InlineLink href={`/library/agents/${agent.id}`}>
                 {translate("issues.start.refused.openAgent" as never, {
                   agent: agent.name,
                 })}
-              </UI.Link>
+              </InlineLink>
             )
             : translate("issues.start.refused.agentOffAsk" as never)}
         </>
@@ -290,63 +299,28 @@ export function StartWorkDialog(
     return translate((key ?? "issues.start.refused.other") as never);
   };
   return (
-    <UI.AlertDialog
+    <Dialog
       open
       onOpenChange={(open) => !open && !start.isPending && onClose()}
-      state={start.isPending ? "confirming" : "open"}
-      title={translate("issues.start.title" as never, { number: number ?? "" })}
-      cancelAction={
-        <UI.Button
-          variant="secondary"
-          disabled={start.isPending}
-          onClick={onClose}
-        >
-          {translate("core.actions.cancel" as never)}
-        </UI.Button>
-      }
-      confirmAction={
-        <UI.Button
-          variant="primary"
-          disabled={start.isPending || presetsLoading ||
-            policyRevision === null}
-          aria-busy={start.isPending || presetsLoading || undefined}
-          onClick={async () => {
-            if (preset === null) {
-              setAttempts((count) => count + 1);
-              return;
-            }
-            const missing = preset === "content-factory" && presets.isError
-              ? agentsMissing(
-                (await presets.refetch()).data?.items.find((item) =>
-                  item.id === preset
-                )?.availability,
-              )
-              : needsDefaultAgents;
-            if (missing) {
-              setAgentsTried(true);
-              setAttempts((count) => count + 1);
-              return;
-            }
-            setPresetRefusal(null);
-            start.mutate();
-          }}
-        >
-          {translate(
-            (plan
-              ? "issues.start.confirmPlan"
-              : "issues.start.confirm") as never,
-          )}
-        </UI.Button>
-      }
     >
-      <UI.Stack gap="standard">
-        <UI.Text>
-          {translate(
-            (plan ? "issues.start.bodyPlan" : "issues.start.body") as never,
-            { repository },
-          )}
-        </UI.Text>
-        <UI.Stack gap="compact" data-testid="start-work-workflow">
+      <DialogContent
+        aria-busy={start.isPending || undefined}
+        data-state-detail={start.isPending ? "confirming" : "open"}
+        role="alertdialog"
+        showCloseButton={false}
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {translate("issues.start.title" as never, { number: number ?? "" })}
+          </DialogTitle>
+          <DialogDescription>
+            {translate(
+              (plan ? "issues.start.bodyPlan" : "issues.start.body") as never,
+              { repository },
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-2" data-testid="start-work-workflow">
           <WorkflowChoice
             disabled={start.isPending}
             error={tried && preset === null
@@ -357,12 +331,9 @@ export function StartWorkDialog(
                   translate("issues.settings.workflow.needsDefaultAgents", {
                     defaultAgents: LINK_SLOT,
                   }),
-                  <UI.Link
-                    variant="sentence"
-                    href="/settings/organization/default-agents"
-                  >
+                  <InlineLink href="/settings/organization/default-agents">
                     {translate("issues.settings.workflow.defaultAgentsPage")}
-                  </UI.Link>,
+                  </InlineLink>,
                 )
                 : translate("issues.next.askAdminDefaultAgents" as never)
               : presetRefusal !== null && preset === "content-factory"
@@ -386,7 +357,7 @@ export function StartWorkDialog(
           {presetRefusal?.kind === "readFailed" &&
               preset === "content-factory"
             ? (
-              <UI.Button
+              <Button
                 variant="secondary"
                 disabled={start.isPending}
                 onClick={() => {
@@ -395,10 +366,10 @@ export function StartWorkDialog(
                 }}
               >
                 {translate("issues.start.refused.tryAgain" as never)}
-              </UI.Button>
+              </Button>
             )
             : null}
-          <UI.Text variant="caption">
+          <p className="text-xs text-muted-foreground">
             {preset === "content-factory"
               ? translate("issues.start.workflowContentFactory" as never, {
                 number: number ?? "",
@@ -412,9 +383,49 @@ export function StartWorkDialog(
                 repository,
                 workflow: presetCopy(translate, sourcePreset).title,
               })}
-          </UI.Text>
-        </UI.Stack>
-      </UI.Stack>
-    </UI.AlertDialog>
+          </p>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="secondary"
+            disabled={start.isPending}
+            onClick={onClose}
+          >
+            {translate("core.actions.cancel" as never)}
+          </Button>
+          <Button
+            disabled={start.isPending || presetsLoading ||
+              policyRevision === null}
+            aria-busy={start.isPending || presetsLoading || undefined}
+            onClick={async () => {
+              if (preset === null) {
+                setAttempts((count) => count + 1);
+                return;
+              }
+              const missing = preset === "content-factory" && presets.isError
+                ? agentsMissing(
+                  (await presets.refetch()).data?.items.find((item) =>
+                    item.id === preset
+                  )?.availability,
+                )
+                : needsDefaultAgents;
+              if (missing) {
+                setAgentsTried(true);
+                setAttempts((count) => count + 1);
+                return;
+              }
+              setPresetRefusal(null);
+              start.mutate();
+            }}
+          >
+            {translate(
+              (plan
+                ? "issues.start.confirmPlan"
+                : "issues.start.confirm") as never,
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

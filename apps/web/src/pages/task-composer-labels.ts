@@ -1,5 +1,8 @@
 import { createElement } from "react";
-import type { TaskComposerLabels, TaskComposerSetupReason } from "@bakery/ui";
+import type {
+  TaskComposerLabels,
+  TaskComposerSetupReason,
+} from "@/components/new-task/composer-types";
 import type { Translator } from "@bakery/i18n";
 import { InlineRouterLink } from "../app/router-link.tsx";
 import { LINK_SLOT, withLink } from "./with-link.tsx";

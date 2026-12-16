@@ -35,7 +35,7 @@ import type {
   TaskComposerSubmitState,
   TaskComposerValues,
   TaskComposerView,
-} from "@bakery/ui";
+} from "@/components/new-task/composer-types";
 import {
   FormError,
   type NewTaskFirstStep,

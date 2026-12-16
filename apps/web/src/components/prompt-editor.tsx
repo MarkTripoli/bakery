@@ -10,16 +10,16 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import {
-  type PromptChip,
-  type PromptChipCardLabels,
-  type PromptMenu,
-  type PromptMenuItem,
-  type PromptSegment,
-  type PromptTrigger,
-  ProviderMark,
-  type TaskComposerPrompt,
-} from "@bakery/ui";
+import { ProviderMark } from "@/components/provider-mark";
+import type {
+  PromptChip,
+  PromptChipCardLabels,
+  PromptMenu,
+  PromptMenuItem,
+  PromptSegment,
+  PromptTrigger,
+  TaskComposerPrompt,
+} from "@/components/new-task/composer-types";
 import {
   CHIP_FRAME,
   CHIP_UNREADABLE,
@@ -669,10 +669,10 @@ export function PromptEditor(
       event.preventDefault();
       return openCard(selected);
     }
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      if (event.metaKey || event.ctrlKey) return onSubmit();
-      return insertText("\n");
+      if (event.shiftKey) return insertText("\n");
+      return onSubmit();
     }
     if (event.key === "Backspace" || event.key === "Delete") {
       const target = neighbour(

@@ -7,25 +7,25 @@ import {
   useId,
   useState,
 } from "react";
-import {
-  ProviderMark,
-  type TaskComposerChoice,
-  type TaskComposerFile,
-  type TaskComposerFiles,
-  type TaskComposerApproval,
-  type TaskComposerField,
-  type TaskComposerIssues,
-  type TaskComposerLabels,
-  type TaskComposerLinkedIssue,
-  type TaskComposerPlanFirst,
-  type TaskComposerPrompt,
-  type TaskComposerSetupReason,
-  type TaskComposerSource,
-  type TaskComposerSubmitState,
-  type TaskComposerValues,
-  type TaskComposerView,
-  type TaskComposerWorkflow,
-} from "@bakery/ui";
+import { ProviderMark } from "@/components/provider-mark";
+import type {
+  TaskComposerChoice,
+  TaskComposerFile,
+  TaskComposerFiles,
+  TaskComposerApproval,
+  TaskComposerField,
+  TaskComposerIssues,
+  TaskComposerLabels,
+  TaskComposerLinkedIssue,
+  TaskComposerPlanFirst,
+  TaskComposerPrompt,
+  TaskComposerSetupReason,
+  TaskComposerSource,
+  TaskComposerSubmitState,
+  TaskComposerValues,
+  TaskComposerView,
+  TaskComposerWorkflow,
+} from "@/components/new-task/composer-types";
 import { PromptEditor } from "@/components/prompt-editor";
 import {
   ArrowUpIcon,
@@ -854,7 +854,7 @@ export function NewTaskForm(
                         : note
                         ? noteId
                         : undefined)}
-                    aria-keyshortcuts="Control+Enter Meta+Enter"
+                    aria-keyshortcuts="Enter"
                     disabled={!canSubmit}
                     type="submit"
                     className="pointer-coarse:h-11"

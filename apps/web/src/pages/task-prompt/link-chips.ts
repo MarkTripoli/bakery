@@ -1,4 +1,7 @@
-import type { PromptChip, PromptSegment } from "@bakery/ui";
+import type {
+  PromptChip,
+  PromptSegment,
+} from "@/components/new-task/composer-types";
 import {
   matchReferenceUrl,
   MAX_TASK_REFERENCES,

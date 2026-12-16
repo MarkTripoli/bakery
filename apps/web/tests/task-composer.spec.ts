@@ -786,6 +786,25 @@ test("a long first line is cut to a short title and the whole request is sent", 
   });
 });
 
+test("Enter starts the task and Shift+Enter adds a new line (#1423)", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.description(page).fill("");
+  await field.description(page).click();
+  await page.keyboard.type("Fix the login page");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Keep the old URL working");
+  expect(seen.tasks).toHaveLength(0);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+  expect(seen.tasks[0].body).toMatchObject({
+    title: "Fix the login page",
+    description: "Fix the login page\nKeep the old URL working",
+  });
+});
+
 test("a description over 20000 characters shows a field error with the count and sends nothing", async ({ page }) => {
   const seen = await mockComposer(page);
   await page.goto("/tasks/new");
