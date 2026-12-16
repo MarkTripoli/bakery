@@ -1,13 +1,11 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import {
-  Combobox,
-  RevisionSummary,
-  shortReference,
-  summarizePatch,
-} from "@bakery/ui";
+import { shortReference } from "@/lib/short-reference";
+import { summarizePatch } from "@/lib/patch";
+import { RunSelect } from "./task-run-select.tsx";
 import { ArtifactViewer } from "@/components/artifact-viewer";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   artifactsListQueryOptions,
@@ -98,7 +96,7 @@ export function TaskRunRevision(
         ? (
           <>
             {items.length > 1 && (
-              <Combobox
+              <RunSelect
                 label={t("tasks.run.revision.artifact")}
                 options={items.map((artifact) => ({
                   label: artifact.name,
@@ -289,6 +287,43 @@ function RunFileCount(
   return null;
 }
 
+function RevisionRow(
+  { title, candidateRevision, summary, action, children }: Readonly<{
+    title: string;
+    baseRevision: string | null;
+    candidateRevision: string | null;
+    summary: string | null;
+    action: ReactNode;
+    children?: ReactNode;
+  }>,
+) {
+  return (
+    <Card
+      role="region"
+      aria-label={title}
+      className="gap-3 px-4 py-4 text-sm"
+      data-ui-component="revisionSummary"
+      data-variant="row"
+      data-state={candidateRevision ? "candidate" : "unknown"}
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        <h2 className="text-sm font-medium">{title}</h2>
+        {summary
+          ? (
+            <span className="text-xs text-muted-foreground before:content-['·_']">
+              {summary}
+            </span>
+          )
+          : null}
+        <div className="ms-auto flex flex-wrap items-center gap-3">
+          {action}
+        </div>
+      </div>
+      {children}
+    </Card>
+  );
+}
+
 function PatchContent(
   { taskId, version, baseSha }: {
     readonly taskId: string;
@@ -306,8 +341,7 @@ function PatchContent(
     ? null
     : summarizePatch(content.data);
   return (
-    <RevisionSummary
-      variant="row"
+    <RevisionRow
       title={t("tasks.run.revision.title")}
       baseRevision={(version.subjectBaseSha ?? baseSha)?.slice(0, 7) ?? null}
       candidateRevision={version.subjectHeadSha?.slice(0, 7) ?? null}
@@ -376,6 +410,6 @@ function PatchContent(
             )}
         </div>
       )}
-    </RevisionSummary>
+    </RevisionRow>
   );
 }

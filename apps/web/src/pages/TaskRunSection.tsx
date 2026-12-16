@@ -9,7 +9,8 @@ import {
   useState,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { type RunTimelineEvent, shortReference } from "@bakery/ui";
+import type { RunTimelineEvent } from "@/lib/run-timeline-event";
+import { shortReference } from "@/lib/short-reference";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Notice } from "./task-conversation/Notice.tsx";

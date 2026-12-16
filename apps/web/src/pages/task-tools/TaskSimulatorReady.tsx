@@ -7,7 +7,12 @@ import {
   SmartphoneIcon,
   SquareIcon,
 } from "lucide-react";
-import { DeviceScreen, HandoffForm, PreviewFrame, StatusDot } from "@bakery/ui";
+import {
+  DeviceScreen,
+  HandoffForm,
+  PreviewFrame,
+  StatusDot,
+} from "./tool-parts.tsx";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

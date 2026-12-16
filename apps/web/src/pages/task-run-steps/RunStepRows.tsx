@@ -9,7 +9,7 @@ import {
   MinusIcon,
   OctagonAlertIcon,
 } from "lucide-react";
-import type { RunTimelineEvent } from "@bakery/ui";
+import type { RunTimelineEvent } from "@/lib/run-timeline-event";
 import {
   Collapsible,
   CollapsibleContent,

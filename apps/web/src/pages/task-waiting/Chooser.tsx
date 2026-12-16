@@ -3,11 +3,16 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react";
-import { DataTable, Disclosure, ProviderMark } from "@bakery/ui";
+import {
+  ChevronDownIcon,
+  LoaderCircleIcon,
+  SearchIcon,
+  XIcon,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +25,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { FormField } from "@/components/form-field";
+import { DataTable } from "@/components/task-data-table";
+import { PROVIDER_MARKS } from "@/lib/provider-marks";
 import { cn } from "@/lib/utils";
 import { Notice } from "../task-conversation/Notice.tsx";
 import type { Translator } from "@bakery/i18n";
@@ -44,6 +51,111 @@ import {
   unavailableLines,
   unavailableSummary,
 } from "./model.ts";
+
+function Disclosure(
+  { summary, children, ...props }:
+    & Omit<React.HTMLAttributes<HTMLDetailsElement>, "children" | "onToggle">
+    & { summary: ReactNode; children: ReactNode },
+) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="group"
+      open={open}
+      {...props}
+      data-state={open ? "open" : "closed"}
+      data-ui-component="disclosure"
+      data-variant="default"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm text-sm text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+        <span>{summary}</span>
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="size-4 transition-transform group-open:rotate-180"
+        />
+      </summary>
+      <div className="pt-2">{children}</div>
+    </details>
+  );
+}
+
+function ProviderMark(
+  { provider, name }: Readonly<{ provider: string; name: string }>,
+) {
+  const element = useRef<HTMLSpanElement>(null);
+  const [darkTheme, setDarkTheme] = useState(false);
+  useLayoutEffect(() => {
+    const root = element.current;
+    if (!root) return;
+    const update = () =>
+      setDarkTheme(root.closest('[data-theme="dark"]') !== null);
+    const observer = new MutationObserver(update);
+    for (
+      let ancestor: Element | null = root;
+      ancestor;
+      ancestor = ancestor.parentElement
+    ) {
+      observer.observe(ancestor, {
+        attributes: true,
+        attributeFilter: ["data-theme"],
+      });
+    }
+    update();
+    return () => observer.disconnect();
+  }, []);
+  const files = Object.hasOwn(PROVIDER_MARKS, provider)
+    ? PROVIDER_MARKS[provider]
+    : undefined;
+  const clearSpace = files?.clearSpace === true;
+  const art = cn(
+    "object-contain",
+    clearSpace ? "absolute inset-1/2 size-10 -translate-1/2" : "size-5",
+  );
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "inline-flex size-6 flex-none items-center justify-center",
+        clearSpace && "pointer-events-none relative overflow-visible",
+      )}
+      data-provider={provider}
+      data-clear-space={clearSpace ? "true" : undefined}
+      data-state={files === undefined ? "tile" : "mark"}
+      data-ui-component="providerMark"
+      data-variant="row"
+      ref={element}
+    >
+      {files === undefined
+        ? (
+          <span className="inline-flex size-full items-center justify-center rounded-sm border border-border bg-muted text-xs font-medium text-foreground">
+            {name.trim().charAt(0)}
+          </span>
+        )
+        : files.crop === undefined
+        ? (
+          <img
+            alt=""
+            className={art}
+            src={darkTheme ? files.dark : files.light}
+          />
+        )
+        : (
+          <svg
+            aria-hidden="true"
+            className={art}
+            viewBox={files.crop.viewBox}
+          >
+            <image
+              height={files.crop.height}
+              href={darkTheme ? files.dark : files.light}
+              width={files.crop.width}
+            />
+          </svg>
+        )}
+    </span>
+  );
+}
 
 /** How many models a provider shows before "Show all". */
 const FIRST_ROWS = 8;
@@ -225,7 +337,6 @@ export function Chooser(
     >
       <DataTable<ProviderEntry>
         caption={t("tasks.waiting.chooser.providers")}
-        captionHidden
         columns={[{
           id: "name",
           header: t("tasks.waiting.chooser.providers"),
@@ -251,7 +362,6 @@ export function Chooser(
         onSelectRow={(row) => pickProvider(row.key)}
         rows={entries}
         selectedRowKey={phone ? null : provider}
-        variant="ruled"
       />
     </div>
   );
@@ -298,7 +408,6 @@ export function Chooser(
             : t("tasks.waiting.chooser.models", {
               provider: entry?.name ?? "",
             })}
-          captionHidden
           columns={[
             {
               id: "model",
@@ -330,7 +439,7 @@ export function Chooser(
               ? [{
                 id: "provider",
                 header: t("tasks.waiting.chooser.column.provider"),
-                width: "30%",
+                className: "w-[30%]",
                 cell: (row: Target) => (
                   <span className="flex min-w-0 items-center gap-2 pr-4">
                     <ProviderMark
@@ -345,7 +454,7 @@ export function Chooser(
             {
               id: "payment",
               header: t("tasks.waiting.chooser.column.payment"),
-              width: searching ? "18%" : "30%",
+              className: searching ? "w-[18%]" : "w-[30%]",
               cell: (row) => (
                 <span
                   className={cn(
@@ -362,7 +471,7 @@ export function Chooser(
             {
               id: "state",
               header: t("tasks.waiting.chooser.column.state"),
-              width: searching ? "18%" : "28%",
+              className: searching ? "w-[18%]" : "w-[28%]",
               cell: (row) => {
                 const state = stateLabel(t, row);
                 return (
@@ -383,7 +492,6 @@ export function Chooser(
           })}
           getRowKey={(row) => row.routeId}
           rows={rows}
-          variant="ruled"
         />
         {listed.length > rows.length
           ? (

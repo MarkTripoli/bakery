@@ -3,14 +3,14 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
 import { ChevronLeftIcon, LoaderCircleIcon, WaypointsIcon } from "lucide-react";
+import { DataTable } from "@/components/task-data-table";
+import { StatusDot } from "../task-tools/tool-parts.tsx";
 import {
   Breadcrumbs,
-  DataTable,
   PageHeader,
   StackedRow,
-  StatusDot,
   TopBar,
-} from "@bakery/ui";
+} from "./coordination-parts.tsx";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -277,7 +277,6 @@ export function TaskCoordinationPage(
   const heading = t("tasks.coordination.heading");
   const emptyHeader = (
     <PageHeader
-      variant="split"
       title={heading}
       subtitle={task.data ? <span>{task.data.title}</span> : undefined}
     />
@@ -377,10 +376,6 @@ export function TaskCoordinationPage(
                 childTitle={childTitle}
                 handoff={handoff}
               />
-              {
-                /* The phone header keeps Paper's height, so origin and digest
-                  follow the lanes (frame 2JQJ-0 has blank space there). */
-              }
               {provenance && hasProvenance(plan) &&
                 origin?.kind !== "saved_workflow" && (
                 <StackedRow
@@ -401,8 +396,6 @@ export function TaskCoordinationPage(
           )
           : (
             <DataTable
-              variant="ruled"
-              inset="page"
               caption={t("tasks.coordination.lanes")}
               columns={laneColumns}
               rows={lanes}
@@ -549,7 +542,6 @@ export function TaskCoordinationPage(
         )}
         {!embedded && phone && (
           <TopBar
-            variant="compact"
             leading={
               <a
                 href={"/tasks/" + taskId}
@@ -580,10 +572,7 @@ export function TaskCoordinationPage(
         {plan
           ? (
             <PageHeader
-              variant="split"
               title={heading}
-              /* One explanation, once, under the heading (design-ux, O12): what
-                 a split and its lanes are, in plain view, no help button. */
               description={t("tasks.coordination.description")}
               subtitle={phone
                 ? (

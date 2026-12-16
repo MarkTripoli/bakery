@@ -1,4 +1,4 @@
-import type { DataTableColumn } from "@bakery/ui";
+import type { DataTableColumn } from "@/components/task-data-table";
 import { Badge } from "@/components/ui/badge";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -120,11 +120,6 @@ function Handoffs(
   );
 }
 
-/**
- * Columns of the coordination lane table: where each lane works, how far it
- * got, what it waits for, and which declared outputs are committed handoffs.
- * Status comes from the server projection; nothing is derived here.
- */
 export function useLaneColumns(
   { titles, artifacts, childTitle, handoff }: LaneColumnsOptions,
 ): DataTableColumn<PlanLane>[] {
@@ -134,7 +129,7 @@ export function useLaneColumns(
     {
       id: "lane",
       header: t("tasks.coordination.lanes"),
-      width: "260px",
+      className: "w-[260px]",
       cell: (lane) => (
         <div className="flex flex-col gap-1">
           <span className="text-sm font-medium text-foreground">
@@ -154,7 +149,7 @@ export function useLaneColumns(
     {
       id: "status",
       header: t("tasks.coordination.status.column"),
-      width: "128px",
+      className: "w-[128px]",
       cell: (lane) => <LaneStatusBadge status={lane.status} />,
     },
     {
@@ -195,7 +190,7 @@ export function useLaneColumns(
     {
       id: "outputs",
       header: t("tasks.coordination.lane.outputs"),
-      width: "252px",
+      className: "w-[252px]",
       cell: (lane) => (
         <div
           className="flex flex-col gap-1"
@@ -229,7 +224,7 @@ export function useLaneColumns(
     {
       id: "child",
       header: t("tasks.coordination.child.column"),
-      width: "140px",
+      className: "w-[140px]",
       align: "end",
       cell: (lane) =>
         lane.childTaskId
@@ -248,7 +243,6 @@ export function useLaneColumns(
   ];
 }
 
-/** Phone form of the lane table: one stacked row per lane (frame 2JQJ-0). */
 export function LaneCards(
   { lanes, titles, artifacts, childTitle, handoff }: LaneColumnsOptions & {
     lanes: readonly PlanLane[];

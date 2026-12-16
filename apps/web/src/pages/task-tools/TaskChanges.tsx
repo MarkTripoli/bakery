@@ -1,5 +1,5 @@
 import { ChevronRightIcon, FileDiffIcon } from "lucide-react";
-import { markInvisible } from "@bakery/ui";
+import { markInvisible } from "@/lib/patch";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { TaskPatch } from "./useTaskPatch.ts";
