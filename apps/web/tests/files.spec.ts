@@ -87,7 +87,7 @@ test.describe("phone: long file names", () => {
       });
       await expect(row).toHaveCount(1);
       const link = row.getByRole("link", { name, exact: true });
-      const details = row.locator(".ui-text");
+      const details = row.locator("[data-slot=row-details]");
       await expect(details).toBeVisible();
       const linkBox = (await link.boundingBox())!;
       const detailsBox = (await details.boundingBox())!;
@@ -417,7 +417,7 @@ for (
         () => undefined,
       );
       await page.goto("/files/projects/web-app");
-      await expect(page.locator('[data-ui-component="skeleton"]'))
+      await expect(page.locator('[data-slot="skeleton"]'))
         .toHaveCount(3);
       await expect(page.getByText("This folder is empty")).toHaveCount(0);
       if (viewport.name === "phone") {
@@ -760,9 +760,10 @@ for (
       const details = page.getByTestId("file-details");
       const row = (title: string) =>
         details
-          .locator("[data-ui-component=descriptionItem]")
+          .locator("[data-slot=detail-item]")
           .filter({ has: page.getByText(title, { exact: true }) })
-          .locator(".ui-description-item__description");
+          .locator("dd")
+          .first();
       await expect(row("Type")).toHaveText("text/plain");
       await expect(row("Size")).toHaveText("14 B");
       await expect(row("Changed")).toContainText("Feb 3, 2026");
@@ -847,7 +848,7 @@ for (
       await expect(page.getByText("Try another filter, or All files."))
         .toBeVisible();
       await expectScene(
-        page.locator('[data-ui-component="emptyState"]'),
+        page.locator('[data-slot="empty"]'),
         "empty-search",
       );
       await page.mouse.move(700, 700);
@@ -924,7 +925,8 @@ for (
         .toHaveAttribute("href", `/library/agents/${uuid(7003)}`);
       await page.goto("/files/library/kinds");
       await expect(
-        page.locator("td, [role=listitem]").filter({ hasText: "Plan" }).first(),
+        page.locator("td, li, [role=listitem]").filter({ hasText: "Plan" })
+          .first(),
       ).toBeVisible();
       await expect(page.getByRole("link", { name: "Plan", exact: true }))
         .toHaveCount(0);
@@ -1249,7 +1251,7 @@ for (
         .toBeVisible();
       const zipDetails = page.getByTestId("file-details");
       await expect(zipDetails.getByRole("button", { name: "Download" }))
-        .toHaveAttribute("data-variant", "primary");
+        .toHaveAttribute("data-variant", "default");
       await page.mouse.move(700, 700);
       await still(page, "files-preview-none");
       await open(45);
@@ -1270,7 +1272,7 @@ for (
       await expect(details.getByRole("button", { name: "Open", exact: true }))
         .toHaveCount(0);
       await expect(details.getByRole("button", { name: "Download" }))
-        .toHaveAttribute("data-variant", "primary");
+        .toHaveAttribute("data-variant", "default");
       await expect(page).not.toHaveURL(/view=/);
       await expect(page.locator("[data-entry-id]")).toHaveCount(0);
       await expect(details.getByRole("button", { name: "More actions" }))
@@ -1305,7 +1307,7 @@ for (
       await page.goto("/files/projects/web-app/media");
       const poster = (id: number) =>
         page.locator(
-          `[data-entry-id="${uuid(id)}"] [data-ui-component=mediaPoster]`,
+          `[data-entry-id="${uuid(id)}"] [data-slot=media-poster]`,
         ).first();
       await expect(poster(49).locator("img")).toBeVisible();
       await expect(poster(49)).toHaveAttribute("data-thumbnail", "true");
@@ -1341,7 +1343,7 @@ for (
       await page.goto("/files/projects/web-app/media");
       const poster = (id: number) =>
         page.locator(
-          `[data-entry-id="${uuid(id)}"] [data-ui-component=mediaPoster]`,
+          `[data-entry-id="${uuid(id)}"] [data-slot=media-poster]`,
         ).first();
       await expect(poster(49).locator("img")).toBeVisible();
       await expect(poster(49)).toHaveAttribute("data-thumbnail", "true");
@@ -1388,7 +1390,7 @@ for (
       };
       await filesFixture(page, { tree: [...TREE, long] });
       await page.goto("/files/projects/web-app/media");
-      const names = page.locator("tbody a.ui-link");
+      const names = page.locator("tbody a[data-name]");
       await expect(names.first()).toBeVisible();
       const clipped = await names.evaluateAll((links) =>
         links
@@ -1433,7 +1435,7 @@ for (
       await expect(page.getByTestId("file-details")).toBeVisible();
       await expect(
         page.getByTestId("file-details").locator(
-          '[data-ui-component="skeleton"]',
+          '[data-slot="skeleton"]',
         ),
       )
         .not.toHaveCount(0);
@@ -1532,7 +1534,7 @@ for (
       await expect(details.getByRole("button", { name: "Download" }))
         .toHaveCount(1);
       await expect(details.getByRole("button", { name: "Download" }))
-        .toHaveAttribute("data-variant", "primary");
+        .toHaveAttribute("data-variant", "default");
       await expect(details.getByRole("button", { name: "Open", exact: true }))
         .toHaveCount(0);
       await expect(details.getByRole("alert")).toHaveCount(0);
@@ -1663,13 +1665,13 @@ for (
       await expect(panel).toBeVisible();
       await page.getByRole("tab", { name: "Details" }).click();
       await expect(
-        panel.locator(".ui-description-item__title").filter({
+        panel.locator("[data-slot=detail-item] dt").filter({
           hasText: /^Path$/,
         }),
       )
         .toHaveCount(0);
       // The tabs add no rule of their own under the last row.
-      await expect(page.locator(".ui-tabs")).toHaveCSS(
+      await expect(panel.locator('[data-slot="tabs"]')).toHaveCSS(
         "border-bottom-width",
         "0px",
       );
@@ -1772,9 +1774,12 @@ for (
       );
       const panel = page.getByTestId("file-details");
       await panel.getByRole("button", { name: "About agent versions" }).click();
-      await expect(page.getByRole("tooltip")).toHaveText(
-        "An agent wrote this version. The line below names the agent and whose access it used.",
-      );
+      await expect(
+        page.getByRole("dialog").getByText(
+          "An agent wrote this version. The line below names the agent and whose access it used.",
+          { exact: true },
+        ),
+      ).toBeVisible();
     });
 
     test("the version being viewed is marked in the list", async ({ page }) => {
@@ -1998,7 +2003,7 @@ test.describe("a video in Files", () => {
     const row = page.locator(`[data-entry-id="${uuid(41)}"]`);
     await expect(row).toBeVisible();
     await expect(row).toContainText("Video");
-    await expect(row.locator('[data-ui-component="mediaPoster"]'))
+    await expect(row.locator('[data-slot="media-poster"]'))
       .toHaveCount(1);
     await expect(page.getByRole("columnheader", { name: "Duration" }))
       .toBeVisible();

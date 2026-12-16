@@ -158,7 +158,7 @@ export function FilesPage({ path }: { readonly path: string }) {
 }
 
 const QUIET_LINK =
-  "min-w-0 truncate font-normal text-foreground no-underline hover:underline";
+  "min-w-0 truncate font-medium text-foreground no-underline hover:underline";
 
 const THUMBNAIL_POLL_MS = 8_000;
 const THUMBNAIL_POLL_LIMIT = 40;
@@ -871,7 +871,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     {
       id: "changed",
       sortable: true,
-      widthClass: "w-34",
+      widthClass: "w-36",
       nowrap: true,
       header: translate("files.table.changed"),
       cell: (row) =>
@@ -882,7 +882,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     },
     {
       id: "actions",
-      widthClass: "w-12",
+      widthClass: "w-16",
       align: "end",
       header: (
         <span className="sr-only">{translate("files.table.actions")}</span>

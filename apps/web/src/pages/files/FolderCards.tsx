@@ -48,7 +48,7 @@ export function FolderCards(
               <a
                 href={filesHref(item.path)}
                 aria-current={isCurrent ? "true" : undefined}
-                className="flex h-full min-w-0 flex-col items-start justify-start gap-1 rounded-lg bg-card p-4 text-left font-normal whitespace-normal text-card-foreground no-underline aria-[current=true]:border-primary"
+                className="flex h-full w-full min-w-0 flex-col items-start justify-start gap-1 rounded-lg bg-card p-4 text-left font-normal whitespace-normal text-card-foreground no-underline aria-[current=true]:border-primary"
                 onClick={(event) => {
                   if (
                     event.metaKey || event.ctrlKey || event.shiftKey ||
@@ -71,11 +71,11 @@ export function FolderCards(
                 {note === null
                   ? null
                   : (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="w-full text-xs break-words whitespace-normal text-muted-foreground">
                       {translate(note)}
                     </span>
                   )}
-                <span className="text-xs text-muted-foreground">
+                <span className="w-full text-xs break-words whitespace-normal text-muted-foreground">
                   {counted === null ? updated : translate("files.card.meta", {
                     summary: counted,
                     updated,
