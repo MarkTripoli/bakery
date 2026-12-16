@@ -168,3 +168,52 @@ export function parseDiff(code: string): readonly DiffFile[] {
   }
   return files;
 }
+
+export type DiffReviewFile = {
+  readonly path: string;
+  readonly counts?: { readonly added: number; readonly removed: number };
+  readonly countsNote?: string;
+  readonly status?: string;
+  readonly notice?: string;
+  readonly announcement: string;
+  readonly lines: readonly DiffReviewLine[];
+};
+
+export type DiffReviewLabels = {
+  readonly files: string;
+  readonly oldLine: string;
+  readonly newLine: string;
+  readonly change: string;
+  readonly moreLines: string;
+  readonly moreFiles: string;
+  readonly filesShown: (shown: string, total: string) => string;
+  readonly added: string;
+  readonly removed: string;
+};
+
+export type DiffPosition = Readonly<{ file: number; scroll: number }>;
+
+export function diffFileOptionLabel(
+  file: DiffReviewFile,
+  format: (value: number) => string,
+): string {
+  const slash = file.path.lastIndexOf("/");
+  const name = file.path.slice(slash + 1);
+  const folder = slash > 0 ? file.path.slice(0, slash) : "";
+  return [
+    name === "" ? isolatePath(file.path) : isolatePath(name),
+    name === "" ? "" : folder === "" ? "" : isolatePath(folder),
+    file.counts === undefined
+      ? ""
+      : `\u2066${DIFF_SIGNS.added}${
+        format(file.counts.added)
+      } ${DIFF_SIGNS.removed}${format(file.counts.removed)}\u2069`,
+    file.countsNote,
+    file.status,
+  ].filter(Boolean).join(" · ");
+}
+
+export function splitIndent(text: string): readonly [string, string] {
+  const indent = /^[ \t]*/.exec(text)?.[0] ?? "";
+  return [indent, text.slice(indent.length)];
+}
