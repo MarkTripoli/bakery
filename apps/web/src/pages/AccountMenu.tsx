@@ -23,6 +23,7 @@ export function AccountMenu(
       href?: string;
       tone?: "danger";
       testId?: string;
+      ariaLabel?: string;
       describedBy?: string;
       title?: string;
     }[];
@@ -70,6 +71,7 @@ export function AccountMenu(
                         item.tone === "danger" ? "text-destructive" : null,
                       )}
                       aria-describedby={item.describedBy}
+                      aria-label={item.ariaLabel}
                       data-testid={item.testId}
                       data-tone={item.tone}
                       disabled={item.disabled}

@@ -226,7 +226,7 @@ async function openAppsAndRepositories(
     .click();
   await page.getByRole("dialog", { name: /More actions/ }).getByRole(
     "button",
-    { name: "Apps and repositories…", exact: true },
+    { name: `Apps and repositories for ${name}`, exact: true },
   ).click();
 }
 
@@ -924,7 +924,7 @@ for (
         await expect(
           page.getByRole("dialog", { name: /More actions/ }).getByRole(
             "button",
-            { name: "Remove", exact: true },
+            { name: "Remove Ada Rivera", exact: true },
           ),
         )
           .toBeDisabled();

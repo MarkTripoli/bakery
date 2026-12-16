@@ -94,47 +94,37 @@ export function MembersPanel(props: MembersPanelProps) {
     </span>
   );
 
-  const appliesLine = (membership: Membership) => {
+  const appliesCell = (membership: Membership, oneLine = false) => {
     const { own, lead, guestWithoutScope } = appliesTo(membership);
-    const text = [
-      ...(lead === null ? [] : [lead]),
-      ...own.map((binding) =>
-        bindingLine(translate, binding, props.resourceName)
-      ),
-    ].join(", ");
-    return (
-      <span className="flex min-w-0 items-center gap-1">
-        <span className="truncate" title={text}>{text}</span>
-        {guestWithoutScope && lead !== null
-          ? (
-            <HelpTip label={lead}>
-              {translate("settings.orgAccess.member.guestHelp")}
-            </HelpTip>
-          )
-          : null}
-      </span>
-    );
-  };
-
-  const appliesCell = (membership: Membership) => {
-    const { own, lead, guestWithoutScope } = appliesTo(membership);
+    const lines = [
+      ...(lead === null ? [] : [{ key: "lead", text: lead }]),
+      ...own.map((binding) => ({
+        key: binding.id,
+        text: bindingLine(translate, binding, props.resourceName),
+      })),
+    ];
+    const help = guestWithoutScope && lead !== null
+      ? (
+        <HelpTip label={lead}>
+          {translate("settings.orgAccess.member.guestHelp")}
+        </HelpTip>
+      )
+      : null;
+    if (oneLine) {
+      const text = lines.map((line) => line.text).join(", ");
+      return (
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="truncate" title={text}>{text}</span>
+          {help}
+        </span>
+      );
+    }
     return (
       <div className="flex min-w-0 flex-col gap-1 whitespace-normal">
-        {lead === null ? null : (
-          <span className="flex items-center gap-1">
-            <span>{lead}</span>
-            {guestWithoutScope
-              ? (
-                <HelpTip label={lead}>
-                  {translate("settings.orgAccess.member.guestHelp")}
-                </HelpTip>
-              )
-              : null}
-          </span>
-        )}
-        {own.map((binding) => (
-          <span key={binding.id}>
-            {bindingLine(translate, binding, props.resourceName)}
+        {lines.map((line, index) => (
+          <span className="flex items-center gap-1" key={line.key}>
+            <span>{line.text}</span>
+            {index === 0 ? help : null}
           </span>
         ))}
       </div>
@@ -174,12 +164,14 @@ export function MembersPanel(props: MembersPanelProps) {
         label: translate("settings.orgAccess.member.scopedAccess"),
         disabled: busy,
         testId: `org-access-member-scoped-${membership.id}`,
+        ariaLabel: translate("settings.orgAccess.member.scopedNamed", { name }),
       },
       {
         id: "remove",
         label: translate("settings.orgAccess.member.remove"),
         disabled: busy || isMe(membership),
         tone: "danger" as const,
+        ariaLabel: translate("settings.orgAccess.member.removeNamed", { name }),
         testId: isMe(membership)
           ? "org-access-member-remove-self"
           : `org-access-member-remove-${membership.id}`,
@@ -277,7 +269,7 @@ export function MembersPanel(props: MembersPanelProps) {
                 : null}
             </TableCell>
             <TableCell className="max-w-56">
-              {appliesLine(membership)}
+              {appliesCell(membership, true)}
             </TableCell>
             <TableCell>{roleControl(membership)}</TableCell>
             <TableCell className="text-right">
