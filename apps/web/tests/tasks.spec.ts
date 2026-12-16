@@ -2962,16 +2962,16 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
     );
   await expect(file).toContainText("+2");
   await expect(file).toContainText("\u22121");
-  const firstLineOffsets = await file.locator(".ui-diff-review__line")
+  const firstLineOffsets = await file.locator('[data-slot="diff-line"]')
     .evaluateAll((rows) =>
       rows.map((row) => {
-        const sign = row.querySelector(".ui-diff-review__sign");
+        const sign = row.querySelector('[data-slot="diff-sign"]');
         const code = row.querySelector("code");
         const walker = document.createTreeWalker(code!, NodeFilter.SHOW_TEXT);
         while (walker.nextNode()) {
           const node = walker.currentNode as Text;
           if (
-            node.parentElement?.classList.contains("ui-diff-review__indent")
+            node.parentElement?.dataset.slot === "diff-indent"
           ) {
             continue;
           }
@@ -3333,7 +3333,7 @@ test("outside the tool panel the changed files are listed beside the patch", asy
   await panel.evaluate((node) => node.removeAttribute("data-ui-region"));
   const list = page.getByRole("navigation", { name: "Changed files" });
   await expect(list).toHaveCSS("display", "block");
-  await expect(page.locator(".ui-diff-review__select")).toHaveCSS(
+  await expect(page.locator('[data-slot="diff-file-select"]')).toHaveCSS(
     "display",
     "none",
   );
@@ -3468,7 +3468,7 @@ test("the viewer reviews a patch right to left in the ar-XB locale", async ({ pa
   await choose("docs/retention.md");
   const renamed = dialog.getByRole("group", { name: "docs/retention.md" });
   await expect(renamed).toContainText("\u2066docs/old-name.md\u2069");
-  await expect(renamed.locator(".ui-diff-review__path")).toHaveAttribute(
+  await expect(renamed.locator('[data-slot="diff-path"]')).toHaveAttribute(
     "dir",
     "ltr",
   );
