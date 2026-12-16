@@ -133,9 +133,16 @@ export function PlanTicketClaim(
         {t("tasks.coordination.origin.ticketClaim")}
       </span>
       {origin.url !== null && (
-        <InlineLink href={origin.url} rel="noreferrer" target="_blank">
+        <InlineLink
+          className="text-foreground"
+          href={origin.url}
+          rel="noreferrer"
+          target="_blank"
+        >
           {t("tasks.coordination.origin.ticketLink")}
-          {" (opens in a new tab)"}
+          <span className="sr-only">
+            {` ${t("core.reference.opensNewTab")}`}
+          </span>
         </InlineLink>
       )}
     </div>

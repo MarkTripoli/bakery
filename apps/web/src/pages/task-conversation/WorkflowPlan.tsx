@@ -101,6 +101,7 @@ export function WorkflowPlan(
   const decisionButtons = (
     <>
       <Button
+        className="pointer-coarse:h-11"
         disabled={disabled}
         aria-busy={phase === "deciding" || undefined}
         onClick={() => void decide("approve", "")}
@@ -114,6 +115,7 @@ export function WorkflowPlan(
         {t("tasks.stepApproval.approve")}
       </Button>
       <Button
+        className="pointer-coarse:h-11"
         variant="outline"
         disabled={disabled}
         onClick={() => onReview("request_changes")}
@@ -121,6 +123,7 @@ export function WorkflowPlan(
         {t("tasks.stepApproval.requestChanges")}
       </Button>
       <Button
+        className="pointer-coarse:h-11"
         variant="ghost"
         disabled={disabled}
         onClick={() => onReview("reject")}
@@ -131,6 +134,7 @@ export function WorkflowPlan(
   );
   const reviewButton = (
     <Button
+      className="pointer-coarse:h-11"
       onClick={() => onReview(null)}
     >
       {t("tasks.conversation.workflowPlan.review")}

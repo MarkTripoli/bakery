@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import {
   Tooltip,
   TooltipContent,
+  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type { PreviewStartResponse } from "../../api/client.ts";
@@ -145,7 +146,7 @@ export function SimulatorReady(
       >
         {unanswered && !stopping
           ? (
-            <Alert role="alert">
+            <Alert className="py-2" role="alert">
               <AlertDescription>{message("ready.stalled")}</AlertDescription>
               <AlertAction>
                 <Button size="sm" variant="ghost" onClick={retry}>
@@ -156,7 +157,7 @@ export function SimulatorReady(
           )
           : input.failed && !stopping
           ? (
-            <Alert role="alert" variant="destructive">
+            <Alert className="py-2" role="alert" variant="destructive">
               <AlertDescription>
                 {message("ready.inputFailed")}
               </AlertDescription>
@@ -229,43 +230,45 @@ function DeviceControls(
   ] as const;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {buttons.map((button) => (
-          <Tooltip key={button.key}>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label={message(button.label)}
-                size="icon-sm"
-                variant="ghost"
-                disabled={!enabled}
-                onClick={() => input.press(button.key)}
-              >
-                <button.Glyph aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{message(button.label)}</TooltipContent>
-          </Tooltip>
-        ))}
-        {coarse
-          ? (
-            <Tooltip>
+      <TooltipProvider>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {buttons.map((button) => (
+            <Tooltip key={button.key}>
               <TooltipTrigger asChild>
                 <Button
-                  aria-label={message("ready.keyboard")}
+                  aria-label={message(button.label)}
                   size="icon-sm"
                   variant="ghost"
                   disabled={!enabled}
-                  aria-pressed={typing}
-                  onClick={() => setTyping(!typing)}
+                  onClick={() => input.press(button.key)}
                 >
-                  <KeyboardIcon aria-hidden="true" />
+                  <button.Glyph aria-hidden="true" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{message("ready.keyboard")}</TooltipContent>
+              <TooltipContent>{message(button.label)}</TooltipContent>
             </Tooltip>
-          )
-          : null}
-      </div>
+          ))}
+          {coarse
+            ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    aria-label={message("ready.keyboard")}
+                    size="icon-sm"
+                    variant="ghost"
+                    disabled={!enabled}
+                    aria-pressed={typing}
+                    onClick={() => setTyping(!typing)}
+                  >
+                    <KeyboardIcon aria-hidden="true" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{message("ready.keyboard")}</TooltipContent>
+              </Tooltip>
+            )
+            : null}
+        </div>
+      </TooltipProvider>
       {coarse && typing && enabled ? <TypeField input={input} /> : null}
     </div>
   );
