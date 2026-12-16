@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
 export type WorkTab = "tasks" | "issues";
@@ -8,26 +8,17 @@ export function WorkTabs({ selected }: { selected: WorkTab }) {
   const { translate } = useI18n();
   const navigate = useNavigate();
   return (
-    <UI.Tabs
-      aria-label={translate("tasks.tabs.label")}
-      variant="route"
-      selectedId={selected}
-      onSelect={(id) => {
+    <Tabs
+      value={selected}
+      onValueChange={(id) => {
         if (id === selected) return;
         void navigate({ to: id === "issues" ? "/tasks/issues" : "/tasks" });
       }}
-      tabs={[
-        {
-          id: "tasks",
-          label: translate("tasks.tabs.tasks"),
-          content: null,
-        },
-        {
-          id: "issues",
-          label: translate("issues.title"),
-          content: null,
-        },
-      ]}
-    />
+    >
+      <TabsList aria-label={translate("tasks.tabs.label")} variant="line">
+        <TabsTrigger value="tasks">{translate("tasks.tabs.tasks")}</TabsTrigger>
+        <TabsTrigger value="issues">{translate("issues.title")}</TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 }
