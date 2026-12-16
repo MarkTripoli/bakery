@@ -112,6 +112,7 @@ async function integrationsFixture(
   const state = {
     current: initial,
     beginAnswer: "ok" as "ok" | "conflict" | "forbidden" | "error",
+    storedOnConflict: null as Record<string, unknown> | null,
     putAnswer: "ok" as "ok" | PutRefusal,
     reads: 0,
     begins: [] as unknown[],
@@ -165,6 +166,7 @@ async function integrationsFixture(
     (route: Route) => {
       state.begins.push(route.request().postDataJSON());
       if (state.beginAnswer === "conflict") {
+        if (state.storedOnConflict) state.current = state.storedOnConflict;
         return route.fulfill(problem(409, "STATE_CONFLICT"));
       }
       if (state.beginAnswer === "forbidden") {
@@ -438,9 +440,8 @@ test("begin conflict with an App already stored shows the registered App", async
   const f: Fixture = await integrationsFixture(page);
   f.beginAnswer = "conflict";
   await page.goto(PAGE_PATH);
+  f.storedOnConflict = registered;
   await expect(createButton(page)).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  f.current = registered;
   await createButton(page).click();
   await expect(page.getByText("Bakery Test 912345")).toBeVisible();
   expect(f.githubPosts).toHaveLength(0);

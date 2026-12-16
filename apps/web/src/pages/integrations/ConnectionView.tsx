@@ -36,7 +36,12 @@ import {
   ConnectionHeaderLine,
   ConnectionPanel,
 } from "./ConnectionPanels.tsx";
-import { badgeLook, BusyButton, ConfirmDialog } from "./connection-layout.tsx";
+import {
+  badgeLook,
+  BusyButton,
+  ConfirmDialog,
+  DismissButton,
+} from "./connection-layout.tsx";
 import {
   type ConnectionStatus,
   filterRepositories,
@@ -497,18 +502,7 @@ function OutcomeBanner(props: ConnectionViewProps) {
     <Notice
       data-outcome={props.outcome ?? undefined}
       data-testid="github-connection-outcome"
-      action={
-        <Button
-          aria-label="Dismiss alert"
-          className="pointer-coarse:size-11"
-          onClick={props.onDismissOutcome}
-          size="icon-sm"
-          type="button"
-          variant="ghost"
-        >
-          <XIcon aria-hidden="true" />
-        </Button>
-      }
+      action={<DismissButton onDismiss={props.onDismissOutcome} />}
       tone={copy.tone}
     >
       {translate(copy.body, values)}

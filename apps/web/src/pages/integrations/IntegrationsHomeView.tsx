@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircleIcon, XIcon } from "lucide-react";
+import { LoaderCircleIcon } from "lucide-react";
 import type { MessageKey } from "@bakery/i18n";
 import { NoAccess } from "../../app/no-access.tsx";
 import { InlineRouterLink } from "../../app/router-link.tsx";
@@ -26,6 +26,7 @@ import {
   tokenStateOf,
 } from "./providers/index.ts";
 import { WEB_PROVIDERS } from "../../integrations/registry.ts";
+import { DismissButton } from "./connection-layout.tsx";
 import {
   ConnectionList,
   ConnectionListRow,
@@ -426,21 +427,6 @@ function BusyIcon({ busy }: { readonly busy: boolean }) {
   return busy
     ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
     : null;
-}
-
-function DismissButton({ onDismiss }: { readonly onDismiss: () => void }) {
-  return (
-    <Button
-      aria-label="Dismiss alert"
-      className="pointer-coarse:size-11"
-      onClick={onDismiss}
-      size="icon-sm"
-      type="button"
-      variant="ghost"
-    >
-      <XIcon aria-hidden="true" />
-    </Button>
-  );
 }
 
 function ConnectedRow(

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LoaderCircleIcon, XIcon } from "lucide-react";
+import { LoaderCircleIcon } from "lucide-react";
 import {
   DetailItem,
   DetailList,
@@ -26,6 +26,7 @@ import {
   ConnectionPanel,
 } from "../../ConnectionPanels.tsx";
 import { JiraReplaceTokenButton } from "./JiraReplaceTokenButton.tsx";
+import { DismissButton } from "../../connection-layout.tsx";
 import { jiraDetailsOf, jiraStateOf } from "./model.ts";
 
 export type JiraConnectionViewProps = {
@@ -120,18 +121,7 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
         )}
       {props.announcement === null ? null : (
         <Notice
-          action={
-            <Button
-              aria-label="Dismiss alert"
-              className="pointer-coarse:size-11"
-              onClick={props.onDismissAnnouncement}
-              size="icon-sm"
-              type="button"
-              variant="ghost"
-            >
-              <XIcon aria-hidden="true" />
-            </Button>
-          }
+          action={<DismissButton onDismiss={props.onDismissAnnouncement} />}
           data-testid="connection-announcement"
           tone="success"
         >

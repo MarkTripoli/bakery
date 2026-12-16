@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { LoaderCircleIcon } from "lucide-react";
+import { LoaderCircleIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 export function BusyButton(
   { busy = false, children, className, ...props }:
@@ -73,4 +74,22 @@ const BADGE_TONE: Readonly<
 
 export function badgeLook(tone: string) {
   return BADGE_TONE[tone] ?? BADGE_TONE.neutral;
+}
+
+export function DismissButton(
+  { onDismiss }: Readonly<{ onDismiss: () => void }>,
+) {
+  const { translate } = useI18n();
+  return (
+    <Button
+      aria-label={translate("core.actions.dismiss")}
+      className="pointer-coarse:size-11"
+      onClick={onDismiss}
+      size="icon-sm"
+      type="button"
+      variant="ghost"
+    >
+      <XIcon aria-hidden="true" />
+    </Button>
+  );
 }

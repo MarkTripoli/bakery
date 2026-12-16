@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChevronDownIcon, Loader2Icon, XIcon } from "lucide-react";
+import { ChevronDownIcon, Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -37,6 +37,7 @@ import {
   type StoredSecretRevisions,
 } from "./ExistingGitHubAppForm.tsx";
 import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
+import { DismissButton } from "../pages/integrations/connection-layout.tsx";
 
 /** Coarse callback outcome the server carries in `?githubAppRegistration=`. */
 export type RegistrationOutcome =
@@ -256,21 +257,6 @@ function ManifestHandoffForm(
         <Input key={name} name={name} type="hidden" value={value} />
       ))}
     </form>
-  );
-}
-
-function DismissButton({ onDismiss }: Readonly<{ onDismiss: () => void }>) {
-  return (
-    <Button
-      aria-label="Dismiss alert"
-      className="pointer-coarse:h-11"
-      onClick={onDismiss}
-      size="sm"
-      type="button"
-      variant="ghost"
-    >
-      <XIcon aria-hidden="true" />
-    </Button>
   );
 }
 
