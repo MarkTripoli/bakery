@@ -461,7 +461,7 @@ test.describe("machines list states", () => {
     await open(page, { hang: true });
     await expect(page.getByTestId("machines-page")).toBeVisible();
     // Placeholder rows, and no table headings until there is data.
-    await expect(page.locator("[data-ui-component=skeleton]")).toHaveCount(3);
+    await expect(page.locator("[data-slot=skeleton]")).toHaveCount(3);
     await expect(page.getByRole("table", { name: "Machines" })).toHaveCount(0);
     await shot(page, "machines-list-loading");
   });
