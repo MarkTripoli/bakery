@@ -819,9 +819,14 @@ test("the chips under the box set the title and type, and Workflow opens its pic
     "Login page fix",
   );
   await page.keyboard.press("Escape");
-  await expect(
-    details.getByRole("button", { name: "Edit the title: Login page fix" }),
-  ).toBeVisible();
+  for (
+    const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]
+  ) {
+    await page.setViewportSize(size);
+    await expect(
+      details.getByRole("button", { name: "Edit the title: Login page fix" }),
+    ).toBeVisible();
+  }
   await details.getByRole("button", { name: "Type: Feature" }).click();
   await page.getByRole("menuitemradio", { name: "Bug" }).click();
   await expect(details.getByRole("button", { name: "Type: Bug" }))

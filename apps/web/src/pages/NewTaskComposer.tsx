@@ -153,6 +153,7 @@ export type ComposerDraft = Readonly<{
   agentChoice: string;
   machineChoice: string;
   branchChoice: string;
+  titleChoice?: string;
   briefFrom?: string;
   uploads: Uploads;
 }>;
@@ -286,7 +287,9 @@ export function NewTaskComposer(
   const [linked, setLinked] = useState<LinkedIssue | null>(
     () => kept?.linked ?? null,
   );
-  const [titleChoice, setTitleChoice] = useState("");
+  const [titleChoice, setTitleChoice] = useState(
+    () => kept?.titleChoice ?? "",
+  );
   const [promptChips, setPromptChips] = useState<readonly PromptChip[]>(
     () => initial?.submission?.chips ?? kept?.promptChips ?? [],
   );
@@ -511,6 +514,7 @@ export function NewTaskComposer(
       agentChoice,
       machineChoice,
       branchChoice,
+      titleChoice,
       uploads,
       ...(earlier.copied === undefined ? {} : { briefFrom: earlier.copied }),
     };
@@ -525,6 +529,7 @@ export function NewTaskComposer(
     agentChoice,
     machineChoice,
     branchChoice,
+    titleChoice,
     uploads,
     earlier.copied,
   ]);
