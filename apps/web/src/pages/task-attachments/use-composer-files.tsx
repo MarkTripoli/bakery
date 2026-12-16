@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { LAZY_CONTEXT_INPUT_BYTES } from "@bakery/contracts/worker-input-read";
 import { formatNumber } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { Progress } from "@/components/ui/progress";
+import type { TaskComposerFile } from "@/components/new-task/composer-types";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { sizeParts } from "../files/files-state.ts";
 import type { Upload, UploadFailure, Uploads } from "../files/uploads.ts";
@@ -33,7 +34,7 @@ export function useComposerFiles(
   items: readonly Upload[],
   uploads: Uploads,
   frozen: readonly AttachedFile[] | null,
-): readonly UI.TaskComposerFile[] {
+): readonly TaskComposerFile[] {
   const { translate: t, locale } = useI18n();
   const previews = usePreviews(items, uploads);
   const size = (bytes: number) => {
@@ -91,13 +92,12 @@ export function useComposerFiles(
         : undefined,
       progress: sending
         ? (
-          <UI.UsageMeter
-            reading="progress"
-            label={t("files.upload.progress", { name: item.name })}
-            limit={Math.max(item.size, 1)}
-            value={item.sent}
-            valueText={percent}
-            state="ok"
+          <Progress
+            aria-label={t("files.upload.progress", { name: item.name })}
+            aria-valuetext={percent}
+            value={item.size === 0
+              ? 0
+              : Math.min(100, (item.sent / item.size) * 100)}
           />
         )
         : undefined,

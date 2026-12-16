@@ -1,7 +1,14 @@
 import { type ReactNode, useId } from "react";
-import * as UI from "@bakery/ui";
+import { CircleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { FormField } from "@/components/form-field";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 import type { ApiFailure } from "../api/client.ts";
-import { RouterLink } from "../app/router-link.tsx";
+import { InlineRouterLink } from "../app/router-link.tsx";
 import type { Translator } from "@bakery/i18n";
 
 export type MediaChoice = Readonly<{
@@ -52,13 +59,13 @@ export function MediaConnectionField(
     t: Translator;
   },
 ) {
-  const hintId = useId();
+  const fieldId = useId();
   const { connections, missingToolCount } = choice;
   const missing = missingToolCount > 0
     ? (
-      <UI.Text variant="muted">
+      <p className="text-sm text-muted-foreground">
         {t("tasks.composer.media.missingTool", { count: missingToolCount })}
-      </UI.Text>
+      </p>
     )
     : null;
   if (connections.length === 0) {
@@ -66,67 +73,84 @@ export function MediaConnectionField(
       tools: mediaToolList(locale, choice.tools),
     });
     return (
-      <UI.Stack gap="tight">
-        <UI.InlineNotice tone={error ? "error" : "warning"}>
-          {line} {admin
-            ? (
-              <RouterLink to="/settings/organization/integrations">
-                {t("tasks.composer.media.add")}
-              </RouterLink>
-            )
-            : null}
-        </UI.InlineNotice>
+      <div className="flex flex-col gap-1">
+        <Alert
+          className={cn(
+            error
+              ? "border-destructive/40 text-destructive"
+              : "border-warning/40 text-warning",
+          )}
+          data-tone={error ? "error" : "warning"}
+        >
+          <CircleAlertIcon aria-hidden="true" />
+          <AlertDescription className="text-current">
+            <span>
+              {line} {admin
+                ? (
+                  <InlineRouterLink to="/settings/organization/integrations">
+                    {t("tasks.composer.media.add")}
+                  </InlineRouterLink>
+                )
+                : null}
+            </span>
+          </AlertDescription>
+        </Alert>
         {missing}
-      </UI.Stack>
+      </div>
     );
   }
   if (connections.length === 1) {
     return (
-      <UI.Stack gap="tight">
-        <UI.Text variant="muted">
+      <div className="flex flex-col gap-1">
+        <p className="text-sm text-muted-foreground">
           {t("tasks.composer.media.only", {
             connection: connections[0]!.name,
           })}
-        </UI.Text>
+        </p>
         {error
           ? (
-            <UI.Text role="alert" variant="error">
+            <p className="text-xs text-destructive" role="alert">
               {error}
-            </UI.Text>
+            </p>
           )
           : null}
-      </UI.Stack>
+      </div>
     );
   }
   return (
-    <UI.Stack gap="tight">
-      <UI.Combobox
-        appearance="field"
-        aria-describedby={hintId}
-        disabled={disabled}
+    <div className="flex flex-col gap-1">
+      <FormField
         error={error || undefined}
+        hint={t("tasks.composer.media.help")}
+        htmlFor={fieldId}
         label={t("tasks.composer.media.label")}
-        onChange={(event) => onChoose(event.target.value)}
-        options={[
-          ...(chosenId === ""
-            ? [{
-              disabled: true,
-              label: t("tasks.composer.media.placeholder"),
-              value: "",
-            }]
-            : []),
-          ...connections.map((connection) => ({
-            label: connection.name,
-            value: connection.id,
-          })),
-        ]}
         required
-        value={chosenId}
-      />
-      <UI.Text id={hintId} variant="hint">
-        {t("tasks.composer.media.help")}
-      </UI.Text>
+      >
+        <NativeSelect
+          aria-describedby={error ? `${fieldId}-error` : `${fieldId}-hint`}
+          aria-invalid={error ? true : undefined}
+          className="w-full"
+          disabled={disabled}
+          id={fieldId}
+          onChange={(event) => onChoose(event.target.value)}
+          required
+          value={chosenId}
+        >
+          {chosenId === ""
+            ? (
+              <NativeSelectOption disabled value="">
+                {t("tasks.composer.media.placeholder")}
+              </NativeSelectOption>
+            )
+            : null}
+          {connections.map((connection) => (
+            <NativeSelectOption key={connection.id} value={connection.id}>
+              {connection.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </FormField>
       {missing}
-    </UI.Stack>
+    </div>
   );
 }

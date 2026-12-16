@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { FormField } from "@/components/form-field";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 
 export type WorkflowChoiceItem = Readonly<{
   id: string;
@@ -31,27 +35,63 @@ export function WorkflowChoice(
   },
 ) {
   const chosen = items.find((item) => item.id === value);
+  const select = (
+    <NativeSelect
+      aria-describedby={error ? `${id}-error` : undefined}
+      aria-invalid={error ? true : undefined}
+      aria-label={labelHidden ? label : undefined}
+      className="w-full"
+      disabled={disabled}
+      id={id}
+      onChange={(event) => onChange(event.target.value)}
+      required={!labelHidden}
+      value={chosen === undefined ? "" : chosen.id}
+    >
+      {chosen === undefined
+        ? (
+          <NativeSelectOption disabled value="">
+            {placeholder}
+          </NativeSelectOption>
+        )
+        : null}
+      {items.map((item) => (
+        <NativeSelectOption key={item.id} value={item.id}>
+          {item.title}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  );
   return (
     <>
-      <UI.Combobox
-        appearance="field"
-        disabled={disabled}
-        error={error}
-        id={id}
-        label={label}
-        labelHidden={labelHidden}
-        onChange={(event) => onChange(event.target.value)}
-        options={[
-          ...(chosen === undefined
-            ? [{ disabled: true, label: placeholder, value: "" }]
-            : []),
-          ...items.map((item) => ({ label: item.title, value: item.id })),
-        ]}
-        required={!labelHidden}
-        value={chosen === undefined ? "" : chosen.id}
-      />
+      {labelHidden
+        ? (
+          <>
+            {select}
+            {error
+              ? (
+                <p
+                  className="text-xs text-destructive"
+                  id={`${id}-error`}
+                  role="alert"
+                >
+                  {error}
+                </p>
+              )
+              : null}
+          </>
+        )
+        : (
+          <FormField
+            error={error}
+            htmlFor={id}
+            label={label}
+            required
+          >
+            {select}
+          </FormField>
+        )}
       {chosen?.description
-        ? <UI.Text variant="hint">{chosen.description}</UI.Text>
+        ? <p className="text-xs text-muted-foreground">{chosen.description}</p>
         : null}
     </>
   );

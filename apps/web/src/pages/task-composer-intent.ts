@@ -1,5 +1,5 @@
 import type { RunCreate, TaskCreate } from "../api/client.ts";
-import type { PromptChip } from "@bakery/ui";
+import type { PromptChip } from "@/components/new-task/composer-types";
 import type { AttachedFile } from "./task-attachments/attachments.ts";
 
 /**

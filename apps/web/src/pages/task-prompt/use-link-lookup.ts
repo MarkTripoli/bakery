@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { PromptChip } from "@bakery/ui";
+import type { PromptChip } from "@/components/new-task/composer-types";
 import type { Translator } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
 import type { ResolvedReference } from "../../api/client.ts";

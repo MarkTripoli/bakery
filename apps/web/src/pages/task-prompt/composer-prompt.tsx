@@ -3,7 +3,7 @@ import type {
   PromptMenu,
   PromptNotice,
   TaskComposerPrompt,
-} from "@bakery/ui";
+} from "@/components/new-task/composer-types";
 import {
   MAX_TASK_REFERENCES,
   REFERENCE_TYPES,

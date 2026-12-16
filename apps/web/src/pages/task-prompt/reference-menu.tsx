@@ -1,4 +1,8 @@
-import type { PromptChip, PromptMenu, PromptMenuItem } from "@bakery/ui";
+import type {
+  PromptChip,
+  PromptMenu,
+  PromptMenuItem,
+} from "@/components/new-task/composer-types";
 import {
   MAX_TASK_REFERENCES,
   type ReferenceType,

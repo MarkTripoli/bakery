@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { PromptChip } from "@bakery/ui";
+import type { PromptChip } from "@/components/new-task/composer-types";
 import {
   BookIcon,
   CircleDotIcon,

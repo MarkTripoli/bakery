@@ -1,4 +1,4 @@
-import type { PromptChip } from "@bakery/ui";
+import type { PromptChip } from "@/components/new-task/composer-types";
 
 export const MARKER = /\[ref:(\d+)\]/g;
 export const LITERAL_MARKER = "[ref\u200b:";
