@@ -1,4 +1,5 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { sameSecret } from "./same-secret.ts";
 import dns from "node:dns";
 import { BlockList, connect, isIP, type Socket } from "node:net";
 import { CHECK_HOST_PORT, isCheckHost } from "./check-hosts.ts";
@@ -158,7 +159,7 @@ export const newGatewayNonce = newGatewayToken;
 
 function secretsMatch(expected: string | undefined, given: string): boolean {
   if (expected === undefined || !TOKEN.test(given)) return false;
-  return timingSafeEqual(Buffer.from(expected), Buffer.from(given));
+  return sameSecret(given, expected);
 }
 
 export type GatewayRequest =
