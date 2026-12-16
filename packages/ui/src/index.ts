@@ -179,17 +179,17 @@ export * from "./organisms/LoadingScreen.tsx";
 export * from "./code-language.ts";
 export {
   DIFF_SIGNS,
+  diffFileOptionLabel,
+  type DiffPosition,
+  type DiffReviewFile,
+  type DiffReviewLabels,
   type DiffReviewLine,
+  splitIndent,
   isolatePath,
   markInvisible,
   withoutTransportReturns,
 } from "./code-diff.ts";
-export {
-  type DiffPosition,
-  DiffReview,
-  type DiffReviewFile,
-  type DiffReviewLabels,
-} from "./code-diff-review.tsx";
+export { DiffReview } from "./code-diff-review.tsx";
 export { CodeDiff, HighlightedCode } from "./code-diff-view.tsx";
 export { markedNodes } from "./invisible-marks.ts";
 export { useOverflowClip } from "./use-overflow-clip.ts";

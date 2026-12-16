@@ -1,13 +1,14 @@
 import { memo, useEffect, useRef, useState } from "react";
 import {
   DIFF_SIGNS,
+  diffFileOptionLabel,
   type DiffPosition,
   type DiffReviewFile,
   type DiffReviewLabels,
   type DiffReviewLine,
-  isolatePath,
   markedNodes,
   markInvisible,
+  splitIndent,
 } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
 import {
@@ -66,23 +67,6 @@ function Status({ children }: { readonly children: string }) {
       {children}
     </span>
   );
-}
-
-function optionLabel(file: DiffReviewFile, format: CountFormat): string {
-  const slash = file.path.lastIndexOf("/");
-  const name = file.path.slice(slash + 1);
-  const folder = slash > 0 ? file.path.slice(0, slash) : "";
-  return [
-    name === "" ? isolatePath(file.path) : isolatePath(name),
-    name === "" ? "" : folder === "" ? "" : isolatePath(folder),
-    file.counts === undefined
-      ? ""
-      : `\u2066${DIFF_SIGNS.added}${
-        format(file.counts.added)
-      } ${DIFF_SIGNS.removed}${format(file.counts.removed)}\u2069`,
-    file.countsNote,
-    file.status,
-  ].filter(Boolean).join(" · ");
 }
 
 type LinesProps = {
@@ -178,7 +162,7 @@ const Lines = memo(function Lines(
 });
 
 function indented(text: string) {
-  const indent = /^[ \t]*/.exec(text)?.[0] ?? "";
+  const [indent, rest] = splitIndent(text);
   return (
     <>
       {indent !== "" && (
@@ -186,7 +170,7 @@ function indented(text: string) {
           {indent}
         </span>
       )}
-      {markedNodes(text.slice(indent.length))}
+      {markedNodes(rest)}
     </>
   );
 }
@@ -301,7 +285,7 @@ export function DiffReview(
         >
           {listed.map((entry, position) => (
             <NativeSelectOption key={position} value={String(position)}>
-              {optionLabel(entry, formatCount)}
+              {diffFileOptionLabel(entry, formatCount)}
             </NativeSelectOption>
           ))}
         </NativeSelect>
