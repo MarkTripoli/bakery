@@ -1,6 +1,5 @@
 import { type ReactNode, useMemo, useState } from "react";
-import { XIcon } from "lucide-react";
-import { HelpTip } from "@/components/help-tip";
+import { CircleHelpIcon, XIcon } from "lucide-react";
 import { LoadFailedAction } from "@/components/load-failed";
 import { LoadingButton } from "@/components/loading-button";
 import {
@@ -32,6 +31,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { MessageKey } from "@bakery/i18n";
@@ -227,6 +231,40 @@ const COLUMN_LAYOUT: Readonly<
   outcome: { header: "settings.audit.column.outcome", className: "w-1/8" },
 };
 const PLACEHOLDER_ROWS = [0, 1, 2, 3];
+
+function RetentionHelp(
+  { label, children }: Readonly<{ label: string; children: ReactNode }>,
+) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover onOpenChange={setOpen} open={open}>
+      <PopoverTrigger asChild>
+        <Button
+          aria-label={label}
+          className="text-muted-foreground pointer-coarse:size-11"
+          onBlur={() => setOpen(false)}
+          onClick={(event) => {
+            event.preventDefault();
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          size="icon-xs"
+          type="button"
+          variant="ghost"
+        >
+          <CircleHelpIcon aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="flex flex-col gap-1 text-sm"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        <p className="font-medium">{label}</p>
+        <p className="text-muted-foreground">{children}</p>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 /**
  * `/settings/audit` (organization administrators) and `/installation/audit`
@@ -707,11 +745,13 @@ export function AuditEventsPage({ scope: audience }: {
                   {retention.data?.retentionDays
                     ? (
                       <div className="flex h-9 items-center">
-                        <HelpTip label={translate("settings.audit.help.label")}>
+                        <RetentionHelp
+                          label={translate("settings.audit.help.label")}
+                        >
                           {translate("settings.audit.help.retention", {
                             days: retention.data.retentionDays,
                           })}
-                        </HelpTip>
+                        </RetentionHelp>
                       </div>
                     )
                     : null}
