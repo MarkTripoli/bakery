@@ -2,7 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { InlineLink } from "@/components/ui/inline-link";
+import { NothingHereState } from "@/components/states";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
+import { Loader2Icon } from "lucide-react";
+import { DataTable, ExpandableText, StackedRow } from "@/components/ui/data-table";
+import { DescriptionItem, DescriptionList } from "@/components/ui/description-list";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import type { RepositoryEffectiveRulesResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -23,6 +31,7 @@ import {
 import { useRulesScope } from "./repository-rules/use-rules-scope.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 import { RepositoryFrame } from "./projects/RepositoryFrame.tsx";
+import { RuleHelpTip } from "./repository-rules/RulesPanel.tsx";
 
 type Effective = RepositoryEffectiveRulesResponse;
 type EffectiveEntry = Effective["entries"][number];
@@ -135,23 +144,40 @@ export function RepositoryRulesPage(
       setCopyResult("failed");
     }
   };
-  /** A link that navigates inside the app and is still a real link. */
   const link = (
     path: string,
     label: string,
     variant?: "button" | "sentence",
-  ) => (
-    <UI.Link
-      href={path}
-      onClick={(event) => {
-        event.preventDefault();
-        void navigate({ to: path });
-      }}
-      variant={variant}
-    >
-      {label}
-    </UI.Link>
-  );
+  ) => {
+    const anchor = (
+      <a
+        href={path}
+        onClick={(event) => {
+          event.preventDefault();
+          void navigate({ to: path });
+        }}
+      >
+        {label}
+      </a>
+    );
+    return variant === "button"
+      ? (
+        <Button asChild variant="outline">
+          {anchor}
+        </Button>
+      )
+      : (
+        <InlineLink
+          href={path}
+          onClick={(event) => {
+            event.preventDefault();
+            void navigate({ to: path });
+          }}
+        >
+          {label}
+        </InlineLink>
+      );
+  };
   const organizationRulesLink = link(
     ORGANIZATION_RULES_PATH,
     translate("repository.rules.viewOrganization"),
@@ -159,63 +185,66 @@ export function RepositoryRulesPage(
   );
 
   const enforcementHelp = (
-    <UI.HelpTip
-      closeLabel={translate("repository.rules.help.close")}
+    <RuleHelpTip
       label={translate("repository.rules.help.enforcement")}
     >
       {translate("repository.rules.column.enforcement.help")}
-    </UI.HelpTip>
+    </RuleHelpTip>
   );
   const sourceHelp = (
-    <UI.HelpTip
-      closeLabel={translate("repository.rules.help.close")}
+    <RuleHelpTip
       label={translate("repository.rules.help.source")}
     >
       {translate("repository.rules.column.source.help")}
-    </UI.HelpTip>
+    </RuleHelpTip>
   );
 
   const sourceBadge = (row: Row) => (
-    <UI.Stack gap="tight">
-      <UI.Inline>
-        <UI.Badge>{translate(SOURCE_LABEL[row.provenance])}</UI.Badge>
-      </UI.Inline>
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="secondary">{translate(SOURCE_LABEL[row.provenance])}</Badge>
+      </div>
       {row.overrideInactive
         ? (
-          <UI.Text variant="muted">
+          <p className="text-sm text-muted-foreground">
             {translate("repository.rules.supersededNote")}
-          </UI.Text>
+          </p>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
   /** No working check: a pill that is red when it blocks delivery, and for that case the next step in words. */
   const checkWarning = (row: Row) =>
     row.checkUnavailable
       ? (
         <>
-          <UI.Inline>
-            <UI.Badge
-              tone={row.entry.mode === "require" ? "danger" : "warning"}
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              className={row.entry.mode === "require"
+                ? undefined
+                : "bg-amber-500/10 text-amber-900 dark:text-amber-200"}
+              variant={row.entry.mode === "require"
+                ? "destructive"
+                : "secondary"}
             >
               {translate("repository.rules.check.unavailable")}
-            </UI.Badge>
-          </UI.Inline>
+            </Badge>
+          </div>
           {row.entry.mode === "require"
             ? (
-              <UI.Text variant="muted">
+              <p className="text-sm text-muted-foreground">
                 {translate("repository.rules.check.blocks")}
-              </UI.Text>
+              </p>
             )
             : null}
         </>
       )
       : null;
   const enforcement = (row: Row) => (
-    <UI.Stack gap="tight">
+    <div className="flex flex-col gap-1">
       <span>{translate(enforcementOf(row.entry))}</span>
       {checkWarning(row)}
-    </UI.Stack>
+    </div>
   );
 
   const checks = data?.checkers;
@@ -236,17 +265,16 @@ export function RepositoryRulesPage(
           : null,
       ].filter(Boolean).join(" ")
     : "";
-  // The 8-character form: at the end of the row beside Copy on a wide screen,
-  // under the label on a phone, where the action is narrow.
   const shortFingerprint = data
     ? (
-      <UI.DataText
+      <code
+        className="font-mono text-xs"
+        data-slot="data-text"
         data-testid="repository-rules-digest"
         title={data.digest}
-        variant="code"
       >
         {data.digest.slice(0, FINGERPRINT_CHARS)}
-      </UI.DataText>
+      </code>
     )
     : null;
   const version = (value: number | null) =>
@@ -270,16 +298,17 @@ export function RepositoryRulesPage(
           : null}
         {waiting && refused && !noAccess
           ? (
-            <UI.AlertBanner
-              action={link(
-                PROJECTS_PATH,
-                translate("repository.rules.unavailable.back"),
-              )}
-              data-testid="repository-rules-unavailable"
-              tone="information"
-            >
-              {translate("repository.rules.unavailable")}
-            </UI.AlertBanner>
+            <div data-testid="repository-rules-unavailable">
+              <ArtifactNotice
+                action={link(
+                  PROJECTS_PATH,
+                  translate("repository.rules.unavailable.back"),
+                )}
+                tone="information"
+              >
+                {translate("repository.rules.unavailable")}
+              </ArtifactNotice>
+            </div>
           )
           : null}
         {waiting && !refused && rules.isPending
@@ -291,11 +320,11 @@ export function RepositoryRulesPage(
                 data-testid="repository-rules-loading"
                 role="status"
               >
-                <UI.Stack gap="compact">
+                <div className="flex flex-col gap-2">
                   {[0, 1, 2, 3, 4].map((row) => (
-                    <UI.Skeleton key={row} shape="row" />
+                    <Skeleton className="h-10 w-full" key={row} />
                   ))}
-                </UI.Stack>
+                </div>
               </div>
             </LoadingArea>
           )
@@ -306,14 +335,18 @@ export function RepositoryRulesPage(
               data-span="column"
               error={rules.error}
               action={
-                <UI.Button
-                  loading={rules.isFetching}
-                  variant="secondary"
+                <Button
+                  aria-busy={rules.isFetching || undefined}
+                  disabled={rules.isFetching}
                   onClick={() => void rules.refetch()}
                   type="button"
+                  variant="outline"
                 >
+                  {rules.isFetching
+                    ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                    : null}
                   {translate("core.actions.retry")}
-                </UI.Button>
+                </Button>
               }
               description={translate("repository.rules.error.body")}
               title={translate("repository.rules.loadError")}
@@ -322,24 +355,29 @@ export function RepositoryRulesPage(
           : null}
         {data && rows.length === 0
           ? (
-            <UI.EmptyState
-              action={organizationRulesLink}
-              description={translate("repository.rules.empty.description")}
+            <NothingHereState
+              description={
+                <>
+                  {translate("repository.rules.empty.description")}{" "}
+                  {organizationRulesLink}
+                </>
+              }
               title={translate("repository.rules.empty.title")}
             />
           )
           : null}
         {data && rows.length > 0
           ? (
-            <UI.Stack gap="spacious">
-              <UI.Text data-testid="repository-rules-summary">
+            <div className="flex flex-col gap-6">
+              <p className="text-sm" data-testid="repository-rules-summary">
                 {summary}
-              </UI.Text>
-              <UI.Panel padding="flush">
-                <UI.PanelHead
-                  divided
-                  title={translate("repository.rules.list.title")}
-                />
+              </p>
+              <section className="rounded-lg border bg-card">
+                <header className="border-b p-4">
+                  <h2 className="text-base font-medium">
+                    {translate("repository.rules.list.title")}
+                  </h2>
+                </header>
                 {phone
                   ? (
                     <>
@@ -349,18 +387,18 @@ export function RepositoryRulesPage(
                       >
                         {rows.map((row) => (
                           <div key={row.entry.ruleKey} role="listitem">
-                            <UI.StackedRow
+                            <StackedRow
                               status={
-                                <UI.Inline gap="compact">
-                                  <UI.Badge>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <Badge variant="secondary">
                                     {translate(SOURCE_LABEL[row.provenance])}
-                                  </UI.Badge>
+                                  </Badge>
                                   {sourceHelp}
-                                </UI.Inline>
+                                </div>
                               }
                               title={translate(RULE_NAME[row.entry.ruleKey])}
                             >
-                              <UI.ExpandableText
+                              <ExpandableText
                                 hideControlLabel={translate(
                                   "repository.rules.summary.hide.named",
                                   {
@@ -381,31 +419,31 @@ export function RepositoryRulesPage(
                                 showLabel={translate("core.actions.showAll")}
                               >
                                 {summarize(row.entry, translate)}
-                              </UI.ExpandableText>
-                              <UI.Inline gap="compact">
-                                <UI.Text>
+                              </ExpandableText>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm">
                                   {translate(enforcementOf(row.entry))}
-                                </UI.Text>
+                                </p>
                                 {enforcementHelp}
-                              </UI.Inline>
+                              </div>
                               {checkWarning(row)}
                               {row.overrideInactive
                                 ? (
-                                  <UI.Text variant="muted">
+                                  <p className="text-sm text-muted-foreground">
                                     {translate(
                                       "repository.rules.supersededNote",
                                     )}
-                                  </UI.Text>
+                                  </p>
                                 )
                                 : null}
-                            </UI.StackedRow>
+                            </StackedRow>
                           </div>
                         ))}
                       </div>
                     </>
                   )
                   : (
-                    <UI.DataTable<Row>
+                    <DataTable<Row>
                       caption={translate("repository.rules.table.caption")}
                       captionHidden
                       columns={[
@@ -414,11 +452,11 @@ export function RepositoryRulesPage(
                           width: "50%",
                           header: translate("repository.rules.column.rule"),
                           cell: (row) => (
-                            <UI.Stack gap="tight">
-                              <UI.Text>
+                            <div className="flex flex-col gap-1">
+                              <p className="text-sm">
                                 {translate(RULE_NAME[row.entry.ruleKey])}
-                              </UI.Text>
-                              <UI.ExpandableText
+                              </p>
+                              <ExpandableText
                                 hideControlLabel={translate(
                                   "repository.rules.summary.hide.named",
                                   {
@@ -439,22 +477,22 @@ export function RepositoryRulesPage(
                                 showLabel={translate("core.actions.showAll")}
                               >
                                 {summarize(row.entry, translate)}
-                              </UI.ExpandableText>
-                            </UI.Stack>
+                              </ExpandableText>
+                            </div>
                           ),
                         },
                         {
                           id: "enforcement",
                           width: "25%",
                           header: (
-                            <UI.Inline gap="compact">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span>
                                 {translate(
                                   "repository.rules.column.enforcement",
                                 )}
                               </span>
                               {enforcementHelp}
-                            </UI.Inline>
+                            </div>
                           ),
                           cell: enforcement,
                         },
@@ -462,12 +500,12 @@ export function RepositoryRulesPage(
                           id: "source",
                           width: "25%",
                           header: (
-                            <UI.Inline gap="compact">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span>
                                 {translate("repository.rules.column.source")}
                               </span>
                               {sourceHelp}
-                            </UI.Inline>
+                            </div>
                           ),
                           cell: sourceBadge,
                         },
@@ -480,129 +518,126 @@ export function RepositoryRulesPage(
                       variant="table"
                     />
                   )}
-              </UI.Panel>
-              <UI.Panel data-testid="repository-rules-checks">
-                <UI.PanelHead
-                  title={translate("repository.rules.checks.title")}
-                />
-                <UI.DescriptionList labels="quiet">
-                  <UI.DescriptionItem
+              </section>
+              <section
+                className="flex flex-col gap-4 rounded-lg border bg-card p-4"
+                data-testid="repository-rules-checks"
+              >
+                <h2 className="text-base font-medium">
+                  {translate("repository.rules.checks.title")}
+                </h2>
+                <DescriptionList labels="quiet">
+                  <DescriptionItem
                     action={checks?.state === "unavailable"
                       ? (
-                        <UI.Badge tone="warning">
+                        <Badge className="bg-amber-500/10 text-(color:--status-amber)" variant="secondary">
                           {translate("repository.rules.checks.unavailable", {
                             count: checks.unavailableRuleKeys.length,
                           })}
-                        </UI.Badge>
+                        </Badge>
                       )
                       : checks?.state === "configured"
                       ? (
-                        <UI.Badge tone="success">
+                        <Badge className="bg-emerald-500/10 text-emerald-800 dark:text-emerald-200" variant="secondary">
                           {translate("repository.rules.checks.configured")}
-                        </UI.Badge>
+                        </Badge>
                       )
                       : (
-                        <UI.Badge>
+                        <Badge variant="secondary">
                           {translate("repository.rules.checks.notRequired")}
-                        </UI.Badge>
+                        </Badge>
                       )}
                     title={translate("repository.rules.checks.bakery")}
-                  />
-                  {
-                    /*
-                    Always "Unknown": Bakery does not read the provider's
-                    branch protection, so it never says "not configured" or
-                    shows a warning for what it has not checked.
-                  */
-                  }
-                  <UI.DescriptionItem
+                   />
+                  <DescriptionItem
                     action={
-                      <UI.Badge data-testid="repository-rules-protection">
+                      <Badge data-testid="repository-rules-protection" variant="secondary">
                         {translate("repository.rules.protection.unknown")}
-                      </UI.Badge>
+                      </Badge>
                     }
                     description={protectionReason
                       ? translate(protectionReason)
                       : undefined}
                     title={translate("repository.rules.protection.label")}
-                  />
-                </UI.DescriptionList>
+                   />
+                </DescriptionList>
                 {counts.locked > 0
                   ? (
-                    <UI.Text
+                    <p className="text-sm"
                       data-testid="repository-rules-locked-note"
-                      variant="hint"
                     >
                       {translate("repository.rules.locked.note")} {link(
                         ORGANIZATION_RULES_PATH,
                         translate("repository.rules.locked.link"),
                         "sentence",
                       )}.
-                    </UI.Text>
+                    </p>
                   )
                   : null}
-              </UI.Panel>
-              <UI.Panel data-testid="repository-rules-details">
-                <UI.PanelHead
-                  title={translate("repository.rules.details.title")}
-                />
-                <UI.DescriptionList labels="quiet">
-                  <UI.DescriptionItem
+              </section>
+              <section
+                className="flex flex-col gap-4 rounded-lg border bg-card p-4"
+                data-testid="repository-rules-details"
+              >
+                <h2 className="text-base font-medium">
+                  {translate("repository.rules.details.title")}
+                </h2>
+                <DescriptionList labels="quiet">
+                  <DescriptionItem
                     action={
-                      <UI.Text>{version(data.organizationRevision)}</UI.Text>
+                      <p className="text-sm">{version(data.organizationRevision)}</p>
                     }
                     title={translate("repository.rules.details.organization")}
-                  />
-                  <UI.DescriptionItem
-                    action={<UI.Text>{version(data.profileRevision)}</UI.Text>}
+                   />
+                  <DescriptionItem
+                    action={<p className="text-sm">{version(data.profileRevision)}</p>}
                     title={translate("repository.rules.details.repository")}
-                  />
-                  <UI.DescriptionItem
+                   />
+                  <DescriptionItem
                     action={
-                      <UI.Inline gap="compact">
+                      <div className="flex flex-wrap items-center gap-2">
                         {copyResult === "failed" || phone
                           ? null
                           : shortFingerprint}
-                        <UI.Button
+                        <Button
                           onClick={() => void copyFingerprint()}
                           type="button"
-                          variant="secondary"
-                        >
+                         variant="outline">
                           {translate(
                             copied
                               ? "repository.rules.details.copied"
                               : "repository.rules.details.copy",
                           )}
-                        </UI.Button>
-                      </UI.Inline>
+                        </Button>
+                      </div>
                     }
                     description={copyResult === "failed"
                       ? (
-                        <UI.Stack gap="tight">
-                          <UI.Text role="alert" variant="error">
+                        <div className="flex flex-col gap-1">
+                          <p className="text-sm text-(color:--status-red)" role="alert">
                             {translate("repository.rules.details.copyFailed")}
-                          </UI.Text>
-                          <UI.DataText
+                          </p>
+                          <code
+                            className="font-mono text-xs"
+                            data-slot="data-text"
                             data-testid="repository-rules-digest"
-                            variant="code"
                           >
                             {data.digest}
-                          </UI.DataText>
-                        </UI.Stack>
+                          </code>
+                        </div>
                       )
                       : phone
                       ? shortFingerprint
                       : undefined}
                     title={
                       <>
-                        <UI.VisuallyHidden as="div" role="status">
+                        <div className="sr-only" role="status">
                           {copyResult === "copied"
                             ? translate("repository.rules.details.copied")
                             : ""}
-                        </UI.VisuallyHidden>
+                        </div>
                         {translate("repository.rules.details.fingerprint")}
-                        <UI.HelpTip
-                          closeLabel={translate("repository.rules.help.close")}
+                        <RuleHelpTip
                           label={translate("repository.rules.help.fingerprint")}
                         >
                           {translate(
@@ -610,13 +645,13 @@ export function RepositoryRulesPage(
                               ? "repository.rules.details.fingerprint.helpNoChecks"
                               : "repository.rules.details.fingerprint.help",
                           )}
-                        </UI.HelpTip>
+                        </RuleHelpTip>
                       </>
                     }
-                  />
-                </UI.DescriptionList>
-              </UI.Panel>
-            </UI.Stack>
+                   />
+                </DescriptionList>
+              </section>
+            </div>
           )
           : null}
       </RepositoryFrame>

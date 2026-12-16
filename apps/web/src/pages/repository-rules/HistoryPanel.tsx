@@ -1,4 +1,9 @@
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { DataTable, StackedRow } from "@/components/ui/data-table";
+import { LoadFailedState } from "@/components/load-failed";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingRows } from "../../shell/loading-rows.tsx";
 import { OfflineRead } from "../../shell/offline-read.tsx";
@@ -36,41 +41,41 @@ export function HistoryPanel(props: HistoryPanelProps) {
 
   const list = phone && rows.length === 0 && !props.pending
     ? (
-      <UI.Stack gap="none">
-        <UI.StackedRow
+      <div className="flex flex-col">
+        <StackedRow
           title={translate("settings.repositoryRules.history.empty")}
         />
-      </UI.Stack>
+      </div>
     )
     : phone
     ? (
-      <UI.Stack
+      <div
         aria-label={caption}
+        className="flex flex-col"
         data-testid="org-rules-history-rows"
-        gap="none"
         role="list"
       >
         {rows.map((row) => (
           <div key={row.id} role="listitem">
-            <UI.StackedRow
+            <StackedRow
               title={translate("settings.repositoryRules.history.revision", {
                 revision: row.revision,
               })}
             >
-              <UI.Text variant="caption">
+              <p className="text-xs text-muted-foreground">
                 {translate("settings.repositoryRules.history.detail", {
                   published: when.format(new Date(row.createdAt)),
                   count: row.entries.length,
                 })}
-              </UI.Text>
-            </UI.StackedRow>
+              </p>
+            </StackedRow>
           </div>
         ))}
-      </UI.Stack>
+      </div>
     )
     : (
       <div data-testid="org-rules-history-rows">
-        <UI.DataTable<HistoryRow>
+        <DataTable<HistoryRow>
           caption={caption}
           captionHidden
           columns={[
@@ -122,18 +127,19 @@ export function HistoryPanel(props: HistoryPanelProps) {
     )
     : props.firstReadFailed
     ? (
-      <UI.ErrorState
-        action={
-          <UI.Button
-            loading={props.fetching}
+      <LoadFailedState
+        action={<Button
             onClick={props.onRetry}
+            aria-busy={props.fetching || undefined}
+            disabled={props.fetching}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
+            {props.fetching
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate("core.actions.retry")}
-          </UI.Button>
-        }
-        layout="centered"
+          </Button>}
         title={translate("settings.repositoryRules.history.loadError")}
       />
     )
@@ -144,50 +150,59 @@ export function HistoryPanel(props: HistoryPanelProps) {
 
   const more = props.moreFailed
     ? (
-      <UI.InlineNotice
-        action={
-          <UI.Button
+      <ArtifactNotice
+        action={<Button
             data-testid="org-rules-history-retry"
-            loading={props.fetchingNext}
             onClick={props.onMore}
+            aria-busy={props.fetchingNext || undefined}
+            disabled={props.fetchingNext}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
+            {props.fetchingNext
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate("core.actions.retry")}
-          </UI.Button>
-        }
+          </Button>}
         tone="error"
       >
         {translate("settings.repositoryRules.history.loadMoreError")}
-      </UI.InlineNotice>
+      </ArtifactNotice>
     )
     : props.hasNext
     ? (
-      <UI.Inline>
-        <UI.Button
-          data-testid="org-rules-history-more"
-          loading={props.fetchingNext}
-          onClick={props.onMore}
-          type="button"
-          variant="secondary"
-        >
-          {translate("settings.repositoryRules.history.loadMore")}
-        </UI.Button>
-      </UI.Inline>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+            data-testid="org-rules-history-more"
+            onClick={props.onMore}
+            aria-busy={props.fetchingNext || undefined}
+            disabled={props.fetchingNext}
+            type="button"
+            variant="outline"
+          >
+            {props.fetchingNext
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
+            {translate("settings.repositoryRules.history.loadMore")}
+          </Button>
+      </div>
     )
     : null;
 
   return (
-    <UI.Stack gap="standard">
-      <UI.Panel padding={padded ? "padded" : "flush"}>
-        <UI.PanelHead
-          divided
+    <div className="flex flex-col gap-4">
+      <Card className={padded ? "px-4" : "gap-0 pb-0"}>
+        <CardHeader
+          className="border-b"
           data-testid="org-rules-history-title"
-          title={translate("settings.repositoryRules.history.title")}
-        />
+        >
+          <h2 className="text-base font-medium">
+            {translate("settings.repositoryRules.history.title")}
+          </h2>
+        </CardHeader>
         {body}
-      </UI.Panel>
+      </Card>
       {more}
-    </UI.Stack>
+    </div>
   );
 }

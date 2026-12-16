@@ -1,6 +1,22 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { ArrowRightIcon, SearchIcon, XIcon } from "lucide-react";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { NothingHereState } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type { ApplicationResponse } from "../../api/client.ts";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -117,108 +133,149 @@ export function AddRepositoryDialog(
     ? "projects.list.add.conflict"
     : `projects.list.failure.${failure}`;
 
+  const appNameError = tried && newName.trim() === ""
+    ? translate("projects.list.application.nameEmpty" as never)
+    : undefined;
+  const shortNameHint = translate("projects.list.shortNameHelp" as never);
+  const appSlugError = tried && shownNewSlug !== "" &&
+      !APPLICATION_SLUG.test(shownNewSlug)
+    ? translate("projects.list.shortNameInvalid" as never)
+    : newSlugTaken
+    ? translate("projects.list.application.slugTaken" as never, {
+      slug: shownNewSlug,
+    })
+    : undefined;
+  const branchHint = translate("projects.list.add.branchHelp" as never);
+  const branchError = tried && errors.branch !== undefined
+    ? translate(
+      (errors.branch === "empty"
+        ? "projects.list.add.branchEmpty"
+        : errors.branch === "tooLong"
+        ? "projects.repository.settings.branchesTooLong"
+        : "projects.list.add.branchInvalid") as never,
+    )
+    : undefined;
+  const slugError = tried && errors.slug !== undefined
+    ? translate(
+      (errors.slug === "empty"
+        ? "projects.list.shortNameEmpty"
+        : "projects.list.shortNameInvalid") as never,
+    )
+    : undefined;
+  const openIntegrations = () =>
+    void navigate({ to: "/settings/organization/integrations" });
+
   return (
-    <UI.Dialog
-      open
-      onOpenChange={(open) => !open && !pending && onClose()}
-      state={pending ? "submitting" : failure ? "error" : "open"}
-      title={translate("projects.list.add.title" as never)}
-      variant="form"
-    >
+    <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
+      <DialogContent
+        aria-busy={pending || undefined}
+        aria-describedby={undefined}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg"
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {translate("projects.list.add.title" as never)}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
       {githubMissing
         ? (
-          <UI.EmptyState
+          <NothingHereState
+            size="panel"
             title={translate("projects.list.empty.noGithub.title" as never)}
             description={translate(
               "projects.list.empty.noGithub.description" as never,
             )}
-            action={
-              <UI.Button
-                variant="secondary"
-                onClick={() =>
-                  void navigate({ to: "/settings/organization/integrations" })}
-              >
-                {translate("projects.list.openIntegrations" as never)}
-              </UI.Button>
-            }
-            variant="firstUse"
+            action={{
+              label: translate("projects.list.openIntegrations" as never),
+              onClick: openIntegrations,
+            }}
           />
         )
         : picked === null
         ? (
-          <UI.Stack gap="standard">
-            <UI.Text variant="muted">
+          <div className="flex flex-col gap-4">
+            <p className="text-sm text-muted-foreground">
               {translate("projects.list.add.pickIntro" as never)}
-            </UI.Text>
+            </p>
             {candidates.length > 0
               ? (
-                <UI.SearchField
-                  clearLabel={translate("core.actions.clearSearch" as never)}
-                  aria-label={translate("projects.list.add.search" as never)}
-                  placeholder={translate("projects.list.add.search" as never)}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
+                <div className="relative">
+                  <SearchIcon
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    type="search"
+                    className="pr-9 pl-8"
+                    aria-label={translate("projects.list.add.search" as never)}
+                    placeholder={translate("projects.list.add.search" as never)}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                  {query === "" ? null : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="absolute top-1/2 right-1.5 -translate-y-1/2"
+                      aria-label={translate(
+                        "core.actions.clearSearch" as never,
+                      )}
+                      onClick={() => setQuery("")}
+                    >
+                      <XIcon aria-hidden="true" />
+                    </Button>
+                  )}
+                </div>
               )
               : null}
             {loading
               ? (
                 <LoadingArea>
-                  <UI.Text variant="muted" role="status">
+                  <p className="text-sm text-muted-foreground" role="status">
                     {translate("projects.list.add.loading" as never)}
-                  </UI.Text>
+                  </p>
                 </LoadingArea>
               )
               : loadFailed
               ? (
-                <UI.InlineNotice tone="error">
+                <ArtifactNotice tone="error">
                   {translate("projects.list.add.loadFailed" as never)}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )
               : candidates.length === 0
               ? (
-                <UI.Stack gap="compact">
-                  <UI.Text>
+                <div className="flex flex-col items-start gap-2">
+                  <p className="text-sm">
                     {translate("projects.list.add.noneOffered" as never)}
-                  </UI.Text>
-                  <UI.Button
-                    variant="secondary"
-                    onClick={() =>
-                      void navigate({
-                        to: "/settings/organization/integrations",
-                      })}
-                  >
+                  </p>
+                  <Button type="button" variant="outline" onClick={openIntegrations}>
                     {translate("projects.list.openIntegrations" as never)}
-                  </UI.Button>
-                </UI.Stack>
+                  </Button>
+                </div>
               )
               : candidates.every((item) => item.alreadyAdded)
               ? (
-                <UI.Stack gap="compact">
-                  <UI.Text>
+                <div className="flex flex-col items-start gap-2">
+                  <p className="text-sm">
                     {translate("projects.list.add.allAdded" as never)}
-                  </UI.Text>
-                  <UI.Button
-                    variant="secondary"
-                    onClick={() =>
-                      void navigate({
-                        to: "/settings/organization/integrations",
-                      })}
-                  >
+                  </p>
+                  <Button type="button" variant="outline" onClick={openIntegrations}>
                     {translate("projects.list.openIntegrations" as never)}
-                  </UI.Button>
-                </UI.Stack>
+                  </Button>
+                </div>
               )
               : shown.length === 0
               ? (
-                <UI.Text variant="muted">
+                <p className="text-sm text-muted-foreground">
                   {translate("projects.list.add.noMatch" as never)}
-                </UI.Text>
+                </p>
               )
               : (
-                <UI.DescriptionList>
+                <DescriptionList>
                   {shown.map((item) => (
-                    <UI.DescriptionItem
+                    <DescriptionItem
                       key={item.resource.id}
                       title={`${item.owner}/${item.name}`}
                       description={item.alreadyAdded
@@ -230,17 +287,22 @@ export function AddRepositoryDialog(
                       }}
                       action={item.alreadyAdded
                         ? undefined
-                        : <UI.IconGlyph name="arrow" size="large" />}
+                        : (
+                          <ArrowRightIcon
+                            aria-hidden="true"
+                            className="size-5 text-muted-foreground"
+                          />
+                        )}
                     />
                   ))}
-                </UI.DescriptionList>
+                </DescriptionList>
               )}
-            <UI.Inline gap="compact">
-              <UI.Button variant="secondary" onClick={onClose}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" onClick={onClose}>
                 {translate("core.actions.cancel" as never)}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
+              </Button>
+            </div>
+          </div>
         )
         : (
           <form
@@ -263,13 +325,13 @@ export function AddRepositoryDialog(
               });
             }}
           >
-            <UI.Stack gap="standard">
-              <UI.Text>
+            <div className="flex flex-col gap-4">
+              <p className="text-sm">
                 {translate("projects.list.add.chosen" as never, {
                   repository: `${picked.owner}/${picked.name}`,
                 })}
-              </UI.Text>
-              <UI.Combobox
+              </p>
+              <Combobox
                 label={translate("projects.list.add.application" as never)}
                 value={applicationId}
                 required
@@ -296,151 +358,149 @@ export function AddRepositoryDialog(
               />
               {tried && errors.application !== undefined && !creatingApplication
                 ? (
-                  <UI.InlineNotice tone="error">
+                  <ArtifactNotice tone="error">
                     {translate("projects.list.add.applicationEmpty" as never)}
-                  </UI.InlineNotice>
+                  </ArtifactNotice>
                 )
                 : null}
               {creatingApplication
                 ? (
                   <>
-                    <UI.Field
+                    <FormField
                       label={translate(
                         "projects.list.add.applicationName" as never,
                       )}
                       htmlFor={`${id}-app-name`}
                       required
-                      error={tried && newName.trim() === ""
-                        ? translate(
-                          "projects.list.application.nameEmpty" as never,
-                        )
-                        : undefined}
+                      error={appNameError}
                     >
-                      <UI.TextInput
+                      <Input
                         id={`${id}-app-name`}
                         name="applicationName"
                         type="text"
                         autoComplete="off"
+                        aria-describedby={fieldDescription(
+                          `${id}-app-name`,
+                          appNameError,
+                          undefined,
+                        )}
+                        aria-required="true"
                         value={newName}
-                        onChange={(value) => setNewName(value.slice(0, 200))}
+                        onChange={(event) =>
+                          setNewName(event.currentTarget.value.slice(0, 200))}
                       />
-                    </UI.Field>
-                    <UI.Field
+                    </FormField>
+                    <FormField
                       label={translate(
                         "projects.list.add.applicationShortName" as never,
                       )}
                       htmlFor={`${id}-app-slug`}
                       required
-                      hint={translate("projects.list.shortNameHelp" as never)}
-                      error={tried && shownNewSlug !== "" &&
-                          !APPLICATION_SLUG.test(shownNewSlug)
-                        ? translate("projects.list.shortNameInvalid" as never)
-                        : newSlugTaken
-                        ? translate(
-                          "projects.list.application.slugTaken" as never,
-                          {
-                            slug: shownNewSlug,
-                          },
-                        )
-                        : undefined}
+                      hint={shortNameHint}
+                      error={appSlugError}
                     >
-                      <UI.TextInput
+                      <Input
                         id={`${id}-app-slug`}
                         name="applicationSlug"
                         type="text"
                         autoComplete="off"
                         value={shownNewSlug}
-                        invalid={newSlugTaken || undefined}
-                        onChange={(value) => {
+                        aria-describedby={fieldDescription(
+                          `${id}-app-slug`,
+                          appSlugError,
+                          shortNameHint,
+                        )}
+                        aria-invalid={newSlugTaken || undefined}
+                        aria-required="true"
+                        onChange={(event) => {
                           setNewSlugEdited(true);
-                          setNewSlug(value.slice(0, 100));
+                          setNewSlug(event.currentTarget.value.slice(0, 100));
                         }}
                       />
-                    </UI.Field>
+                    </FormField>
                   </>
                 )
                 : null}
-              <UI.Field
+              <FormField
                 label={translate("projects.list.add.branch" as never)}
                 htmlFor={`${id}-branch`}
                 required
-                hint={translate("projects.list.add.branchHelp" as never)}
-                error={tried && errors.branch !== undefined
-                  ? translate(
-                    (errors.branch === "empty"
-                      ? "projects.list.add.branchEmpty"
-                      : errors.branch === "tooLong"
-                      ? "projects.repository.settings.branchesTooLong"
-                      : "projects.list.add.branchInvalid") as never,
-                  )
-                  : undefined}
+                hint={branchHint}
+                error={branchError}
               >
-                <UI.TextInput
+                <Input
                   id={`${id}-branch`}
                   name="defaultBranch"
                   type="text"
                   autoComplete="off"
                   value={branch}
-                  invalid={tried && errors.branch !== undefined ||
+                  aria-describedby={fieldDescription(
+                    `${id}-branch`,
+                    branchError,
+                    branchHint,
+                  )}
+                  aria-invalid={tried && errors.branch !== undefined ||
                     undefined}
-                  onChange={setBranch}
+                  aria-required="true"
+                  onChange={(event) => setBranch(event.currentTarget.value)}
                 />
-              </UI.Field>
-              <UI.Field
+              </FormField>
+              <FormField
                 label={translate(
                   "projects.list.add.repositoryShortName" as never,
                 )}
                 htmlFor={`${id}-slug`}
                 required
-                hint={translate("projects.list.shortNameHelp" as never)}
-                error={tried && errors.slug !== undefined
-                  ? translate(
-                    (errors.slug === "empty"
-                      ? "projects.list.shortNameEmpty"
-                      : "projects.list.shortNameInvalid") as never,
-                  )
-                  : undefined}
+                hint={shortNameHint}
+                error={slugError}
               >
-                <UI.TextInput
+                <Input
                   id={`${id}-slug`}
                   name="slug"
                   type="text"
                   autoComplete="off"
                   value={shownSlug}
-                  invalid={tried && errors.slug !== undefined || undefined}
-                  onChange={(value) => {
+                  aria-describedby={fieldDescription(
+                    `${id}-slug`,
+                    slugError,
+                    shortNameHint,
+                  )}
+                  aria-invalid={tried && errors.slug !== undefined || undefined}
+                  aria-required="true"
+                  onChange={(event) => {
                     setSlugEdited(true);
-                    setSlug(value.slice(0, 200));
+                    setSlug(event.currentTarget.value.slice(0, 200));
                   }}
                 />
-              </UI.Field>
+              </FormField>
               {failureKey !== null
                 ? (
-                  <UI.InlineNotice tone="error">
+                  <ArtifactNotice tone="error">
                     {translate(failureKey as never)}
-                  </UI.InlineNotice>
+                  </ArtifactNotice>
                 )
                 : null}
-              <UI.Inline gap="compact">
-                <UI.Button
-                  variant="secondary"
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button"
+                  variant="outline"
                   disabled={pending}
                   onClick={() => setPicked(null)}
                 >
                   {translate("projects.list.add.back" as never)}
-                </UI.Button>
-                <UI.Button
-                  variant="primary"
+                </Button>
+                <Button
                   type="submit"
                   disabled={pending}
                   aria-busy={pending || undefined}
                 >
                   {translate("projects.list.add.submit" as never)}
-                </UI.Button>
-              </UI.Inline>
-            </UI.Stack>
+                </Button>
+              </div>
+            </div>
           </form>
         )}
-    </UI.Dialog>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

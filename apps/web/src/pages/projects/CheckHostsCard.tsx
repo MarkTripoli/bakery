@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type { RepositoryResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { repositoryCheckHostsQueryOptions } from "../../api/query.ts";
@@ -72,109 +80,116 @@ export function CheckHostsCard(
   }, [allow, saved, query.isError, editable]);
 
   return (
-    <UI.Panel data-testid={CHECK_HOSTS_CARD}>
-      <UI.PanelHead
-        title={translate("projects.repository.hosts.title")}
-        action={editable && saved !== undefined
+    <Card size="sm" data-testid={CHECK_HOSTS_CARD}>
+      <CardHeader>
+        <CardTitle>
+          <h2>{translate("projects.repository.hosts.title")}</h2>
+        </CardTitle>
+        {editable && saved !== undefined
           ? (
-            <UI.Button variant="secondary" onClick={() => show([])}>
-              {translate("projects.repository.hosts.change")}
-            </UI.Button>
+            <CardAction>
+              <Button type="button" variant="outline" onClick={() => show([])}>
+                {translate("projects.repository.hosts.change")}
+              </Button>
+            </CardAction>
           )
-          : undefined}
-      />
-      <UI.Text variant="muted">
-        {translate("projects.repository.hosts.intro")}
-      </UI.Text>
-      {state === "loading"
-        ? (
-          <LoadingArea>
-            <UI.Text aria-busy="true" variant="muted" role="status">
-              {translate("projects.repository.hosts.loading" as never)}
-            </UI.Text>
-          </LoadingArea>
-        )
-        : saved === undefined &&
-            (disconnected || isNetworkFailure(query.error))
-        ? <OfflineRead />
-        : state === "error" || saved === undefined
-        ? (
-          <UI.InlineNotice
-            tone="error"
-            role="alert"
-            actionLayout="below"
-            action={
-              <UI.Button
-                variant="quiet"
-                onClick={() => void query.refetch()}
+          : null}
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm text-muted-foreground">
+          {translate("projects.repository.hosts.intro")}
+        </p>
+        {state === "loading"
+          ? (
+            <LoadingArea>
+              <p
+                aria-busy="true"
+                className="text-sm text-muted-foreground"
+                role="status"
               >
-                {translate("projects.repository.hosts.retry")}
-              </UI.Button>
-            }
-          >
-            {translate("projects.repository.hosts.error")}
-          </UI.InlineNotice>
-        )
-        : (
-          <>
-            {state === "empty"
-              ? (
-                <UI.Text variant="muted">
-                  {translate("projects.repository.hosts.empty" as never)}
-                </UI.Text>
-              )
-              : (
-                <UI.Stack
-                  gap="compact"
-                  role="list"
-                  aria-label={translate(
-                    "projects.repository.hosts.listLabel" as never,
-                  )}
-                >
-                  {draftOf(saved).rows.map((row) => (
-                    <CheckHostRow key={row.host} row={row} />
-                  ))}
-                </UI.Stack>
-              )}
-            {saved.defaultsReadable ? null : (
-              <UI.InlineNotice
-                tone="information"
-                data-testid="check-hosts-unreadable"
-              >
-                {translate("projects.repository.hosts.unreadable")}
-              </UI.InlineNotice>
-            )}
-            <UI.Stack gap="compact">
-              {saved.removedDefaults.length === 0
-                ? null
+                {translate("projects.repository.hosts.loading" as never)}
+              </p>
+            </LoadingArea>
+          )
+          : saved === undefined &&
+              (disconnected || isNetworkFailure(query.error))
+          ? <OfflineRead />
+          : state === "error" || saved === undefined
+          ? (
+            <ArtifactNotice
+              tone="error"
+              action={
+                <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+                  {translate("projects.repository.hosts.retry")}
+                </Button>
+              }
+            >
+              {translate("projects.repository.hosts.error")}
+            </ArtifactNotice>
+          )
+          : (
+            <>
+              {state === "empty"
+                ? (
+                  <p className="text-sm text-muted-foreground">
+                    {translate("projects.repository.hosts.empty" as never)}
+                  </p>
+                )
                 : (
-                  <UI.Text variant="muted" data-testid="check-hosts-removed">
-                    {translate("projects.repository.hosts.removed", {
-                      hosts: saved.removedDefaults.join(", "),
-                      count: saved.removedDefaults.length,
-                    })}
-                  </UI.Text>
+                  <div
+                    className="flex flex-col gap-2"
+                    role="list"
+                    aria-label={translate(
+                      "projects.repository.hosts.listLabel" as never,
+                    )}
+                  >
+                    {draftOf(saved).rows.map((row) => (
+                      <CheckHostRow key={row.host} row={row} />
+                    ))}
+                  </div>
                 )}
-              <UI.Text variant="muted">
-                {translate("projects.repository.hosts.cache")}
-              </UI.Text>
-              {editable ? null : (
-                <UI.Text
-                  variant="muted"
-                  data-check-hosts-note=""
-                  data-testid="check-hosts-note"
-                  tabIndex={-1}
-                >
-                  {translate(
-                    archived
-                      ? "projects.repository.hosts.archived"
-                      : "projects.repository.hosts.adminOnly",
-                  )}
-                </UI.Text>
+              {saved.defaultsReadable ? null : (
+                <div data-testid="check-hosts-unreadable">
+                  <ArtifactNotice tone="information">
+                    {translate("projects.repository.hosts.unreadable")}
+                  </ArtifactNotice>
+                </div>
               )}
-            </UI.Stack>
-          </>
-        )}
+              <div className="flex flex-col gap-2">
+                {saved.removedDefaults.length === 0
+                  ? null
+                  : (
+                    <p
+                      className="text-sm text-muted-foreground"
+                      data-testid="check-hosts-removed"
+                    >
+                      {translate("projects.repository.hosts.removed", {
+                        hosts: saved.removedDefaults.join(", "),
+                        count: saved.removedDefaults.length,
+                      })}
+                    </p>
+                  )}
+                <p className="text-sm text-muted-foreground">
+                  {translate("projects.repository.hosts.cache")}
+                </p>
+                {editable ? null : (
+                  <p
+                    className="text-sm text-muted-foreground"
+                    data-check-hosts-note=""
+                    data-testid="check-hosts-note"
+                    tabIndex={-1}
+                  >
+                    {translate(
+                      archived
+                        ? "projects.repository.hosts.archived"
+                        : "projects.repository.hosts.adminOnly",
+                    )}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+      </CardContent>
       {open && saved !== undefined
         ? (
           <CheckHostsSheet
@@ -186,6 +201,6 @@ export function CheckHostsCard(
           />
         )
         : null}
-    </UI.Panel>
+    </Card>
   );
 }

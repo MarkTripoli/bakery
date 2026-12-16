@@ -1,6 +1,11 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
 import type {
   RepositoryProfileResponse,
   RepositoryResponse,
@@ -68,33 +73,38 @@ export function SupportDetails(
   );
 
   return (
-    <UI.Stack gap="compact" data-testid="support-details">
-      <UI.Button
-        variant="quiet"
+    <div className="flex flex-col gap-2" data-testid="support-details">
+      <Button type="button"
+        variant="ghost"
+        className="self-start"
         aria-expanded={open}
         aria-controls={`${id}-details`}
         onClick={() => setOpen(!open)}
       >
         {translate("projects.repository.support.title" as never)}
-      </UI.Button>
+      </Button>
       <div id={`${id}-details`} hidden={!open}>
-        <UI.Panel>
-          <UI.Text variant="muted">
+        <Card size="sm" className="gap-3 px-4">
+          <p className="text-sm text-muted-foreground">
             {translate(
               (known.length === 0
                 ? "projects.repository.support.nothing"
                 : "projects.repository.support.intro") as never,
             )}
-          </UI.Text>
+          </p>
           {known.length === 0 ? null : (
-            <UI.DescriptionList>
+            <DescriptionList>
               {known.map(([key, value]) => (
-                <UI.DescriptionItem
+                <DescriptionItem
                   key={key}
                   title={translate(
                     `projects.repository.support.${key}` as never,
                   )}
-                  description={<UI.DataText>{value}</UI.DataText>}
+                  description={
+                    <span className="font-mono text-sm break-all">
+                      {value}
+                    </span>
+                  }
                   action={
                     <CopyValueButton
                       label={translate(
@@ -110,10 +120,10 @@ export function SupportDetails(
                   }
                 />
               ))}
-            </UI.DescriptionList>
+            </DescriptionList>
           )}
-        </UI.Panel>
+        </Card>
       </div>
-    </UI.Stack>
+    </div>
   );
 }

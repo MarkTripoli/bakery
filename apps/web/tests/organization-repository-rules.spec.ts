@@ -558,7 +558,7 @@ test.describe("organization repository rules", () => {
     await rulesFixture(page, { entries });
     await page.goto(PAGE_PATH);
     const row = ruleRow(page, "Merge descriptions");
-    const summary = row.locator('[data-lines="2"]');
+    const summary = row.locator('[data-slot="expandable-text"] > p');
     const { height, lineHeight } = await summary.evaluate((node) => ({
       height: node.getBoundingClientRect().height,
       lineHeight: parseFloat(getComputedStyle(node).lineHeight),
@@ -582,7 +582,7 @@ test.describe("organization repository rules", () => {
     await expect(hide).toHaveText("Show less");
     await expect(hide).toBeFocused();
     await expect(row).toContainText("Required section number 16");
-    const open = await row.locator(".ui-expandable-text .ui-text").evaluate((
+    const open = await row.locator('[data-slot="expandable-text"] > p').evaluate((
       node,
     ) => node.getBoundingClientRect().height);
     expect(open).toBeGreaterThan(lineHeight * 2 + 1);

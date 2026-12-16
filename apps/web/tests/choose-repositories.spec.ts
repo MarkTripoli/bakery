@@ -413,7 +413,7 @@ for (
       // A change by someone else is a warning, not a failure of the person.
       await expect(
         sheet.locator(
-          '[data-ui-component="inlineNotice"][data-variant="warning"]',
+          '[data-slot="alert"][data-variant="warning"]',
         )
           .filter({ hasText: "Someone else changed this just now." }),
       ).toBeVisible();

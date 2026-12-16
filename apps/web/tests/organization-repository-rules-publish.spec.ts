@@ -219,7 +219,7 @@ const draftBar = (page: Page) =>
 async function makeDraft(page: Page) {
   await page.goto(LIST_PATH);
   await openRuleEditor(page, "Semantic commits");
-  await page.getByRole("group", { name: "Enforcement" }).getByRole("radio", {
+  await page.getByRole("radiogroup", { name: "Enforcement" }).getByRole("radio", {
     name: "Warn",
     exact: true,
   }).check({ force: true });
@@ -517,9 +517,13 @@ test.describe("organization repository rules: a newer revision was published", (
     await expect(conflicts).toContainText("Semantic commits");
     await expect(conflicts).toContainText("Changed in version 4");
     // Two labelled lines, one per side, each with the whole summary.
-    await expect(conflicts.locator("[class*='description-item__title']"))
+    await expect(conflicts.locator(
+      "[data-slot='description-item'] > div > :first-child",
+    ))
       .toHaveText(["Yours", "Version 4"]);
-    const sides = conflicts.locator("[class*='description-item__description']");
+    const sides = conflicts.locator(
+      "[data-slot='description-item'] > div > :nth-child(2)",
+    );
     await expect(sides.nth(0)).toContainText("Warn");
     await expect(sides.nth(1)).toContainText("Guide");
     // Why the review is off, in words, on the bar.
@@ -527,7 +531,7 @@ test.describe("organization repository rules: a newer revision was published", (
       "Decide 1 rule above to review.",
     );
     // The notice cannot be closed while a question is open.
-    await expect(notice.getByRole("button", { name: "Dismiss alert" }))
+    await expect(notice.getByRole("button", { name: "Dismiss" }))
       .toHaveCount(0);
     await shot(page, "rules-stale");
     await expect(conflicts).not.toContainText("Magic strings");
@@ -680,7 +684,7 @@ test.describe("organization repository rules: a newer revision was published", (
       .toBeEnabled();
     // With nothing left to decide the notice can be closed.
     await page.getByTestId("org-rules-stale").getByRole("button", {
-      name: "Dismiss alert",
+      name: "Dismiss",
     }).click();
     await expect(page.getByTestId("org-rules-stale")).toHaveCount(0);
   });
@@ -854,7 +858,7 @@ test.describe("organization repository rules: focus follows an action that repla
     await expect(dialog.getByRole("table", { name: "Affected repositories" }))
       .toContainText("acme/service-6");
     // The button that was pressed is gone, so focus is on the rows it loaded.
-    await expect(dialog.locator('[data-ui-component="dataTable"]'))
+    await expect(dialog.locator('[data-slot="data-table"]'))
       .toBeFocused();
   });
 });

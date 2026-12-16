@@ -170,7 +170,7 @@ const region = (page: Page) => page.getByTestId("repository-rules");
 const isSeen = (locator: Locator) =>
   locator.evaluate((node) => {
     // The text is an inline run; the panel around it is the box a person sees.
-    const seen = node.closest(".ui-help-tip__panel") ?? node;
+    const seen = node.closest('[data-slot="rule-help-content"]') ?? node;
     const box = seen.getBoundingClientRect();
     const hit = document.elementFromPoint(
       box.left + box.width / 2,
@@ -672,13 +672,13 @@ test.describe("repository rules: the effective rules of one repository", () => {
     }).first();
     await enforcement.click();
     const panel = page.locator(
-      '[data-ui-component="helpTip"] .ui-help-tip__panel',
+      '[data-slot="rule-help-content"]',
     ).filter({
       has: page.getByText("Require blocks delivery until the check passes."),
     }).first();
     await expect(panel).toBeVisible();
     // The first line says what it is about, because the text is no longer beside its button.
-    await expect(panel.locator(".ui-help-tip__title")).toHaveText(
+    await expect(panel.locator('[data-slot="rule-help-title"]')).toHaveText(
       "About enforcement",
     );
     const box = await panel.boundingBox();
@@ -742,7 +742,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     }).first();
     await button.focus();
     const panel = page.locator(
-      '[data-ui-component="helpTip"][data-state="focus"] .ui-help-tip__panel',
+      '[data-slot="rule-help-content"][data-open-by="focus"]',
     );
     await expect(panel).toBeVisible();
     expect(
@@ -751,7 +751,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     // Seen, not clipped by the table whose header holds the button.
     expect(await isSeen(panel)).toBe(true);
     // The label line and the close button belong to the phone panel.
-    await expect(panel.locator(".ui-help-tip__title")).toBeHidden();
+    await expect(panel.locator('[data-slot="rule-help-title"]')).toBeHidden();
     await expect(panel.getByRole("button", { name: "Close help" }))
       .toBeHidden();
     const tip = await panel.boundingBox();
@@ -792,7 +792,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
       1,
     );
     // No summary is clamped: what is drawn is what is there.
-    const cut = await page.locator("tbody .ui-text").evaluateAll((nodes) =>
+    const cut = await page.locator("tbody p").evaluateAll((nodes) =>
       nodes.filter((node) => node.scrollHeight > node.clientHeight + 1).length
     );
     expect(cut).toBe(0);
@@ -901,7 +901,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
         name: "About the rules fingerprint",
       }),
     ).toBeVisible();
-    const helpButtons = region(page).locator(".ui-help-tip > .ui-icon-button");
+    const helpButtons = region(page).locator('[data-slot="rule-help-trigger"]');
     const count = await helpButtons.count();
     expect(count).toBeGreaterThanOrEqual(3);
     for (let index = 0; index < count; index += 1) {
@@ -973,7 +973,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     );
     await trigger.click();
     const panel = page.locator(
-      '[data-ui-component="helpTip"] .ui-help-tip__panel',
+      '[data-slot="rule-help-content"]',
     ).filter({
       has: page.getByText("Require blocks delivery until the check passes."),
     }).first();
@@ -1022,7 +1022,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await expect(
       region(page).getByRole("button", { name: "About enforcement" }).first(),
     ).toBeVisible();
-    const buttons = region(page).locator(".ui-help-tip > .ui-icon-button");
+    const buttons = region(page).locator('[data-slot="rule-help-trigger"]');
     const count = await buttons.count();
     expect(count).toBeGreaterThan(1);
     const boxes = [];
@@ -1031,7 +1031,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     }
     for (let index = 0; index < count; index++) {
       await buttons.nth(index).click();
-      const panel = page.locator(".ui-help-tip__panel:visible");
+      const panel = page.locator('[data-slot="rule-help-content"]:visible');
       await expect(panel).toHaveCount(1);
       if (index === 0) await still(page, "help-in-a-header-row");
       const box = await panel.boundingBox();
@@ -1060,7 +1060,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
       name: "About the rules fingerprint",
     });
     await button.click();
-    const panel = page.locator(".ui-help-tip__panel:visible");
+    const panel = page.locator('[data-slot="rule-help-content"]:visible');
     await expect(panel).toHaveCount(1);
     const box = await panel.boundingBox();
     const icon = await button.boundingBox();
@@ -1078,10 +1078,10 @@ test.describe("repository rules: the effective rules of one repository", () => {
       name: "About the rules fingerprint",
     });
     await button.click();
-    const panel = page.locator(".ui-help-tip__panel:visible");
+    const panel = page.locator('[data-slot="rule-help-content"]:visible');
     await expect(panel).toHaveCount(1);
     await panel.click();
-    await expect(page.locator(".ui-help-tip__panel:visible")).toHaveCount(0);
+    await expect(page.locator('[data-slot="rule-help-content"]:visible')).toHaveCount(0);
   });
 
   test("on a wide screen pressing a second help icon opens its own and closes the first", async ({ page }) => {
@@ -1174,8 +1174,8 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await rulesFixture(page);
     await page.goto(RULES_PATH);
     const section = details(page);
-    const label = (await section.locator(".ui-description-item__title")
-      .filter({ hasText: "Rules fingerprint" }).boundingBox())!;
+    const label = (await section.getByText("Rules fingerprint", { exact: true })
+      .boundingBox())!;
     const value = (await page.getByTestId("repository-rules-digest")
       .boundingBox())!;
     const copy = (await section.getByRole("button", { name: "Copy" })

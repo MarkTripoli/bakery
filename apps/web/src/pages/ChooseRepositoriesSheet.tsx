@@ -1,7 +1,20 @@
 import { useId, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Loader2Icon } from "lucide-react";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   connectionRepositoriesQueryOptions,
@@ -151,200 +164,239 @@ export function ChooseRepositoriesSheet({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <UI.Sheet
+    <Sheet
       open
       onOpenChange={(open) => !open && !save.isPending && onClose()}
-      state={save.isPending ? "submitting" : "open"}
-      title={translate("issues.choose.title" as never)}
-      variant="side"
     >
-      <UI.Stack gap="standard">
-        <UI.Text variant="muted">
-          {translate("issues.choose.intro" as never)}
-        </UI.Text>
-        {loading
-          ? (
-            <LoadingArea>
-              <UI.Text variant="muted" role="status">
-                {translate("issues.choose.loading" as never)}
-              </UI.Text>
-            </LoadingArea>
-          )
-          : loadFailed
-          ? (
-            <UI.InlineNotice tone="error">
-              {translate("issues.choose.loadFailed" as never)}
-            </UI.InlineNotice>
-          )
-          : rows.length === 0
-          ? (
-            <UI.Stack gap="compact">
-              <UI.Text>{translate("issues.choose.none" as never)}</UI.Text>
-              <UI.Link
-                href="/projects"
-                onClick={(event) => {
-                  event.preventDefault();
-                  void navigate({ to: "/projects" });
-                }}
-              >
-                {translate("issues.choose.openProjects" as never)}
-              </UI.Link>
-            </UI.Stack>
-          )
-          : (
-            <UI.Stack gap="standard">
-              {rows.map((row) => {
-                const draft = draftFor(row);
-                const errors = draftErrors(draft);
-                const name = `${row.repository.owner}/${row.repository.name}`;
-                const outcome = outcomes.get(row.repository.id);
-                const fieldId = `${id}-${row.repository.id}`;
-                return (
-                  <UI.Stack
-                    aria-label={name}
-                    gap="compact"
-                    key={row.repository.id}
-                    role="group"
-                  >
-                    <UI.Text variant="strong">{name}</UI.Text>
-                    {row.resource === null
-                      ? (
-                        <UI.Stack gap="compact">
-                          <UI.Text variant="muted">
-                            {translate("issues.choose.notOffered" as never)}
-                          </UI.Text>
-                          <UI.Link
-                            href="/settings/organization/integrations"
-                            onClick={(event) => {
-                              event.preventDefault();
-                              void navigate({
-                                to: "/settings/organization/integrations",
-                              });
-                            }}
+      <SheetContent
+        aria-busy={save.isPending || undefined}
+        aria-describedby={undefined}
+        className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+        side="right"
+      >
+        <SheetHeader>
+          <SheetTitle className="text-lg">{translate("issues.choose.title" as never)}</SheetTitle>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4 pb-4">
+          <p className="text-sm text-muted-foreground">
+            {translate("issues.choose.intro" as never)}
+          </p>
+          {loading
+            ? (
+              <LoadingArea>
+                <p className="text-sm text-muted-foreground" role="status">
+                  {translate("issues.choose.loading" as never)}
+                </p>
+              </LoadingArea>
+            )
+            : loadFailed
+            ? (
+              <ArtifactNotice tone="error">
+                {translate("issues.choose.loadFailed" as never)}
+              </ArtifactNotice>
+            )
+            : rows.length === 0
+            ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm">
+                  {translate("issues.choose.none" as never)}
+                </p>
+                <InlineLink
+                  href="/projects"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void navigate({ to: "/projects" });
+                  }}
+                >
+                  {translate("issues.choose.openProjects" as never)}
+                </InlineLink>
+              </div>
+            )
+            : (
+              <div className="flex flex-col gap-4">
+                {rows.map((row) => {
+                  const draft = draftFor(row);
+                  const errors = draftErrors(draft);
+                  const name = `${row.repository.owner}/${row.repository.name}`;
+                  const outcome = outcomes.get(row.repository.id);
+                  const fieldId = `${id}-${row.repository.id}`;
+                  return (
+                    <div
+                      className="flex flex-col gap-2"
+                      aria-label={name}
+                      key={row.repository.id}
+                      role="group"
+                    >
+                      <p className="text-sm font-medium">{name}</p>
+                      {row.resource === null
+                        ? (
+                          <div className="flex flex-col gap-2">
+                            <p className="text-sm text-muted-foreground">
+                              {translate("issues.choose.notOffered" as never)}
+                            </p>
+                            <InlineLink
+                              href="/settings/organization/integrations"
+                              onClick={(event) => {
+                                event.preventDefault();
+                                void navigate({
+                                  to: "/settings/organization/integrations",
+                                });
+                              }}
+                            >
+                              {translate(
+                                "issues.choose.openIntegrations" as never,
+                              )}
+                            </InlineLink>
+                          </div>
+                        )
+                        : (
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              id={`${fieldId}-enabled`}
+                              checked={draft.enabled}
+                              disabled={offline || save.isPending}
+                              onCheckedChange={(checked) =>
+                                change(row, { enabled: checked })}
+                            />
+                            <Label htmlFor={`${fieldId}-enabled`}>
+                              {translate("issues.choose.switch" as never)}
+                            </Label>
+                          </div>
+                        )}
+                      {row.source?.enabled === true && !draft.enabled
+                        ? (
+                          <p className="text-sm text-muted-foreground">
+                            {translate("issues.choose.turnOff" as never)}
+                          </p>
+                        )
+                        : null}
+                      {draft.enabled && row.resource !== null
+                        ? (
+                          <div className="flex flex-col gap-2">
+                            <FormField
+                              label={translate(
+                                "issues.choose.startLabel" as never,
+                              )}
+                              htmlFor={`${fieldId}-start`}
+                              required
+                              hint={translate(
+                                "issues.choose.startHelp" as never,
+                              )}
+                              error={errors.start
+                                ? translate("issues.choose.labelEmpty" as never)
+                                : undefined}
+                            >
+                              <Input
+                                id={`${fieldId}-start`}
+                                name="startLabel"
+                                type="text"
+                                autoComplete="off"
+                                value={draft.start}
+                                aria-invalid={errors.start !== undefined ||
+                                  errors.same === true}
+                                aria-describedby={fieldDescription(
+                                  `${fieldId}-start`,
+                                  errors.start,
+                                  true,
+                                )}
+                                disabled={save.isPending}
+                                onChange={(event) =>
+                                  change(row, {
+                                    start: event.currentTarget.value.slice(
+                                      0,
+                                      50,
+                                    ),
+                                  })}
+                              />
+                            </FormField>
+                            <FormField
+                              label={translate(
+                                "issues.choose.holdLabel" as never,
+                              )}
+                              htmlFor={`${fieldId}-hold`}
+                              required
+                              hint={translate(
+                                "issues.choose.holdHelp" as never,
+                              )}
+                              error={errors.hold
+                                ? translate("issues.choose.labelEmpty" as never)
+                                : errors.same
+                                ? translate("issues.choose.labelsSame" as never)
+                                : undefined}
+                            >
+                              <Input
+                                id={`${fieldId}-hold`}
+                                name="holdLabel"
+                                type="text"
+                                autoComplete="off"
+                                value={draft.hold}
+                                aria-invalid={errors.hold !== undefined ||
+                                  errors.same === true}
+                                aria-describedby={fieldDescription(
+                                  `${fieldId}-hold`,
+                                  errors.hold || errors.same,
+                                  true,
+                                )}
+                                disabled={save.isPending}
+                                onChange={(event) =>
+                                  change(row, {
+                                    hold: event.currentTarget.value.slice(
+                                      0,
+                                      50,
+                                    ),
+                                  })}
+                              />
+                            </FormField>
+                          </div>
+                        )
+                        : null}
+                      {outcome === "changed" || outcome === "failed"
+                        ? (
+                          <ArtifactNotice
+                            tone={outcome === "changed" ? "warning" : "error"}
                           >
                             {translate(
-                              "issues.choose.openIntegrations" as never,
+                              (outcome === "changed"
+                                ? "issues.choose.changed"
+                                : "issues.choose.failed") as never,
                             )}
-                          </UI.Link>
-                        </UI.Stack>
-                      )
-                      : (
-                        <UI.Switch
-                          checked={draft.enabled}
-                          disabled={offline || save.isPending}
-                          onChange={(event) =>
-                            change(row, { enabled: event.target.checked })}
-                        >
-                          {translate("issues.choose.switch" as never)}
-                        </UI.Switch>
-                      )}
-                    {row.source?.enabled === true && !draft.enabled
-                      ? (
-                        <UI.Text variant="muted">
-                          {translate("issues.choose.turnOff" as never)}
-                        </UI.Text>
-                      )
-                      : null}
-                    {draft.enabled && row.resource !== null
-                      ? (
-                        <UI.Stack gap="compact">
-                          <UI.Field
-                            label={translate(
-                              "issues.choose.startLabel" as never,
-                            )}
-                            htmlFor={`${fieldId}-start`}
-                            required
-                            hint={translate("issues.choose.startHelp" as never)}
-                            error={errors.start
-                              ? translate("issues.choose.labelEmpty" as never)
-                              : undefined}
-                          >
-                            <UI.TextInput
-                              id={`${fieldId}-start`}
-                              name="startLabel"
-                              type="text"
-                              autoComplete="off"
-                              value={draft.start}
-                              invalid={errors.start !== undefined ||
-                                errors.same === true}
-                              disabled={save.isPending}
-                              onChange={(value) =>
-                                change(row, { start: value.slice(0, 50) })}
-                            />
-                          </UI.Field>
-                          <UI.Field
-                            label={translate(
-                              "issues.choose.holdLabel" as never,
-                            )}
-                            htmlFor={`${fieldId}-hold`}
-                            required
-                            hint={translate("issues.choose.holdHelp" as never)}
-                            error={errors.hold
-                              ? translate("issues.choose.labelEmpty" as never)
-                              : errors.same
-                              ? translate("issues.choose.labelsSame" as never)
-                              : undefined}
-                          >
-                            <UI.TextInput
-                              id={`${fieldId}-hold`}
-                              name="holdLabel"
-                              type="text"
-                              autoComplete="off"
-                              value={draft.hold}
-                              invalid={errors.hold !== undefined ||
-                                errors.same === true}
-                              disabled={save.isPending}
-                              onChange={(value) =>
-                                change(row, { hold: value.slice(0, 50) })}
-                            />
-                          </UI.Field>
-                        </UI.Stack>
-                      )
-                      : null}
-                    {outcome === "changed" || outcome === "failed"
-                      ? (
-                        <UI.InlineNotice
-                          tone={outcome === "changed" ? "warning" : "error"}
-                        >
-                          {translate(
-                            (outcome === "changed"
-                              ? "issues.choose.changed"
-                              : "issues.choose.failed") as never,
-                          )}
-                        </UI.InlineNotice>
-                      )
-                      : null}
-                  </UI.Stack>
-                );
-              })}
-            </UI.Stack>
-          )}
-        {offline && !loading
-          ? (
-            <UI.Text variant="caption">
-              {translate("issues.card.offline" as never)}
-            </UI.Text>
-          )
-          : null}
-        <UI.Inline gap="compact">
-          <UI.Button
-            variant="secondary"
-            disabled={save.isPending}
-            onClick={onClose}
-          >
-            {translate("core.actions.cancel" as never)}
-          </UI.Button>
-          <UI.Button
-            variant="primary"
-            disabled={offline || save.isPending || changes.length === 0 ||
-              blocked}
-            aria-busy={save.isPending || undefined}
-            onClick={() => save.mutate(changes)}
-          >
-            {translate("issues.choose.save" as never)}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
-    </UI.Sheet>
+                          </ArtifactNotice>
+                        )
+                        : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          {offline && !loading
+            ? (
+              <p className="text-xs text-muted-foreground">
+                {translate("issues.card.offline" as never)}
+              </p>
+            )
+            : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button"
+              disabled={save.isPending}
+              onClick={onClose}
+              variant="outline"
+            >
+              {translate("core.actions.cancel" as never)}
+            </Button>
+            <Button type="button"
+              disabled={offline || save.isPending || changes.length === 0 ||
+                blocked}
+              aria-busy={save.isPending || undefined}
+              onClick={() => save.mutate(changes)}
+            >
+              {save.isPending
+                ? <Loader2Icon className="animate-spin" aria-hidden="true" />
+                : null}
+              {translate("issues.choose.save" as never)}
+            </Button>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

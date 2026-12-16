@@ -595,7 +595,7 @@ for (
       await section(page, "Payments").getByRole("button", {
         name: "More actions for Payments",
       }).click();
-      await page.getByRole("button", { name: "Rename" }).click();
+      await page.getByRole("menuitem", { name: "Rename" }).click();
       const dialog = page.getByRole("dialog", { name: "Rename application" });
       await dialog.getByLabel(/^Name\b/).fill(
         "Payments platform",
@@ -618,7 +618,7 @@ for (
       await section(page, "Web storefront").getByRole("button", {
         name: "More actions for Web storefront",
       }).click();
-      await page.getByRole("button", { name: "Archive", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText("Archive Web storefront?");
       // What it does to its repositories and to work in progress, and how to
@@ -631,7 +631,7 @@ for (
       );
       expect(seen.updates).toEqual([]);
       // The menu has closed behind the dialog.
-      await expect(page.getByRole("button", { name: "Rename", exact: true }))
+      await expect(page.getByRole("menuitem", { name: "Rename", exact: true }))
         .toHaveCount(0);
       await page.mouse.move(700, 700);
       await shot(page, "projects-archive-dialog", [], { windowOnly: true });
@@ -651,7 +651,7 @@ for (
       await archived.getByRole("button", {
         name: "More actions for Web storefront",
       }).click();
-      await page.getByRole("button", { name: "Restore", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Restore", exact: true }).click();
       await expect.poll(() => seen.updates.length).toBe(2);
       expect(seen.updates[1]?.body.archivedAt).toBeNull();
     });
@@ -662,7 +662,7 @@ for (
         name: "More actions for Web storefront",
       });
       await more.click();
-      await page.getByRole("button", { name: "Archive", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel" }).click();

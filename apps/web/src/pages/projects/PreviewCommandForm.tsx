@@ -1,5 +1,21 @@
 import { useEffect, useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { ChevronDownIcon, Loader2Icon } from "lucide-react";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
   RepositoryPreviewCommandResponse,
   RepositoryResponse,
@@ -124,22 +140,36 @@ export function PreviewCommandForm(
       )
     }`;
 
+  const commandError = showProblem
+    ? translate(
+      `projects.repository.preview.problem.command.${problem}` as never,
+    )
+    : undefined;
+  const portHint = translate(
+    "projects.repository.preview.form.port.help" as never,
+  );
+  const portError = submitted && badPort
+    ? translate("projects.repository.preview.problem.port" as never)
+    : undefined;
+
   const formId = `${id}-form`;
   const submitButton = (
-    <UI.Button
-      variant="primary"
+    <Button
       type="submit"
       form={formId}
       disabled={disabled}
-      loading={writes.pending}
+      aria-busy={writes.pending || undefined}
     >
+      {writes.pending
+        ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+        : null}
       {submitLabel}
-    </UI.Button>
+    </Button>
   );
   const cancelButton = (
-    <UI.Button variant="secondary" disabled={disabled} onClick={onCancel}>
+    <Button type="button" variant="outline" disabled={disabled} onClick={onCancel}>
       {translate("projects.repository.preview.cancel")}
-    </UI.Button>
+    </Button>
   );
   const form = (
     <form
@@ -151,112 +181,119 @@ export function PreviewCommandForm(
       }}
       data-testid="preview-command-form"
     >
-      <UI.Stack gap="standard">
+      <div className="flex flex-col gap-4">
         {writes.failure === null ? null : (
-          <UI.InlineNotice
-            role="alert"
+          <ArtifactNotice
             tone="error"
             action={writes.failure === "conflict"
               ? (
-                <UI.Button variant="quiet" onClick={() => void reload()}>
+                <Button type="button" variant="ghost" onClick={() => void reload()}>
                   {translate("projects.repository.preview.reload" as never)}
-                </UI.Button>
+                </Button>
               )
               : undefined}
           >
             {translate(
               `projects.repository.preview.failure.${writes.failure}` as never,
             )}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )}
-        <UI.Field
+        <FormField
           label={translate(
             "projects.repository.preview.form.command.label" as never,
           )}
           htmlFor={commandId}
           hint={commandHint}
-          error={showProblem
-            ? translate(
-              `projects.repository.preview.problem.command.${problem}` as never,
-            )
-            : undefined}
+          error={commandError}
         >
-          <UI.TextInput
+          <Input
             type="text"
             id={commandId}
             name="command"
+            className="font-mono"
             autoComplete="off"
             disabled={disabled}
-            invalid={showProblem}
-            monospace
+            aria-describedby={fieldDescription(
+              commandId,
+              commandError,
+              commandHint,
+            )}
+            aria-invalid={showProblem || undefined}
             placeholder={current.defaultCommand ?? "pnpm dev"}
             value={draft.command}
-            onChange={(command) => edit({ ...draft, command })}
+            onChange={(event) =>
+              edit({ ...draft, command: event.currentTarget.value })}
           />
-        </UI.Field>
-        <UI.Disclosure
-          summary={translate(
-            "projects.repository.preview.form.port.label" as never,
-          )}
+        </FormField>
+        <Collapsible
           defaultOpen={focusPort || (draft.port !== "" && !phone)}
         >
-          <UI.Field
-            label={translate(
-              "projects.repository.preview.form.port.field" as never,
-            )}
-            htmlFor={portId}
-            hint={translate(
-              "projects.repository.preview.form.port.help" as never,
-            )}
-            error={submitted && badPort
-              ? translate("projects.repository.preview.problem.port" as never)
-              : undefined}
-          >
-            <UI.TextInput
-              type="number"
-              id={portId}
-              name="port"
-              autoComplete="off"
-              inputMode="numeric"
-              min={PREVIEW_PORT_MIN}
-              max={PREVIEW_PORT_MAX}
-              disabled={disabled}
-              invalid={submitted && badPort}
-              placeholder={translate(
-                "projects.repository.preview.form.port.placeholder" as never,
-              )}
-              value={draft.port}
-              onChange={(port) => edit({ ...draft, port })}
+          <CollapsibleTrigger className="group flex items-center gap-2 rounded-md py-1 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11">
+            {translate("projects.repository.preview.form.port.label" as never)}
+            <ChevronDownIcon
+              aria-hidden="true"
+              className="size-4 transition-transform group-data-[state=open]:rotate-180"
             />
-          </UI.Field>
-        </UI.Disclosure>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex flex-col gap-4 pt-2">
+            <FormField
+              label={translate(
+                "projects.repository.preview.form.port.field" as never,
+              )}
+              htmlFor={portId}
+              hint={portHint}
+              error={portError}
+            >
+              <Input
+                type="number"
+                id={portId}
+                name="port"
+                className="max-w-40"
+                autoComplete="off"
+                inputMode="numeric"
+                min={PREVIEW_PORT_MIN}
+                max={PREVIEW_PORT_MAX}
+                disabled={disabled}
+                aria-describedby={fieldDescription(portId, portError, portHint)}
+                aria-invalid={submitted && badPort || undefined}
+                placeholder={translate(
+                  "projects.repository.preview.form.port.placeholder" as never,
+                )}
+                value={draft.port}
+                onChange={(event) =>
+                  edit({ ...draft, port: event.currentTarget.value })}
+              />
+            </FormField>
+          </CollapsibleContent>
+        </Collapsible>
         {dialogTitle === undefined
           ? (
-            <UI.Inline gap="compact" variant="stack">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               {submitButton}
               {cancelButton}
-            </UI.Inline>
+            </div>
           )
           : null}
-      </UI.Stack>
+      </div>
     </form>
   );
   if (dialogTitle === undefined) return form;
   return (
-    <UI.Dialog
-      open
-      onOpenChange={(open) => !open && !disabled && onCancel()}
-      state={disabled ? "submitting" : "open"}
-      title={dialogTitle}
-      variant="form"
-      footer={
-        <>
+    <Dialog open onOpenChange={(open) => !open && !disabled && onCancel()}>
+      <DialogContent
+        aria-busy={disabled || undefined}
+        aria-describedby={undefined}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg"
+      >
+        <DialogHeader>
+          <DialogTitle>{dialogTitle}</DialogTitle>
+        </DialogHeader>
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">{form}</div>
+        <DialogFooter>
           {cancelButton}
           {submitButton}
-        </>
-      }
-    >
-      {form}
-    </UI.Dialog>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

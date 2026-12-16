@@ -1,5 +1,15 @@
 import { useEffect, useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type { ApplicationResponse } from "../../api/client.ts";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -45,141 +55,167 @@ export function ApplicationDialog(
     ? "invalid"
     : null;
   const slugTaken = failure === "slugTaken" && submittedSlug === shownSlug;
+  const nameMessage = tried && nameError !== null
+    ? translate("projects.list.application.nameEmpty" as never)
+    : undefined;
+  const slugHint = translate("projects.list.shortNameHelp" as never);
+  const slugMessage = tried && slugError !== null
+    ? translate(
+      (slugError === "empty"
+        ? "projects.list.shortNameEmpty"
+        : "projects.list.shortNameInvalid") as never,
+    )
+    : slugTaken
+    ? translate("projects.list.application.slugTaken" as never, {
+      slug: shownSlug,
+    })
+    : undefined;
+  const optional = translate("projects.list.optional" as never);
   useEffect(() => {
     if (failure === "slugTaken") {
       focusAfterPaint(() => globalThis.document.getElementById(`${id}-slug`));
     }
   }, [failure, id]);
   return (
-    <UI.Dialog
-      open
-      onOpenChange={(open) => !open && !pending && onClose()}
-      state={pending ? "submitting" : failure ? "error" : "open"}
-      title={translate(
-        (creating
-          ? "projects.list.application.createTitle"
-          : "projects.list.application.renameTitle") as never,
-      )}
-      variant="form"
-    >
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          setTried(true);
-          if (nameError !== null || slugError !== null) return;
-          setSubmittedSlug(shownSlug);
-          onSubmit({ name: name.trim(), slug: shownSlug, description });
-        }}
-      >
-        <UI.Stack gap="standard">
-          {creating
-            ? (
-              <UI.Text variant="muted">
-                {translate("projects.list.application.explain" as never)}
-              </UI.Text>
-            )
-            : null}
-          <UI.Field
-            label={translate("projects.list.application.name" as never)}
-            htmlFor={`${id}-name`}
-            required
-            error={tried && nameError !== null
-              ? translate("projects.list.application.nameEmpty" as never)
-              : undefined}
-          >
-            <UI.TextInput
-              id={`${id}-name`}
-              name="name"
-              type="text"
-              autoComplete="off"
-              value={name}
-              invalid={tried && nameError !== null || undefined}
-              onChange={(value) => setName(value.slice(0, 200))}
-            />
-          </UI.Field>
-          {creating
-            ? (
-              <>
-                <UI.Field
-                  label={translate("projects.list.shortName" as never)}
-                  htmlFor={`${id}-slug`}
-                  required
-                  hint={translate("projects.list.shortNameHelp" as never)}
-                  error={tried && slugError !== null
-                    ? translate(
-                      (slugError === "empty"
-                        ? "projects.list.shortNameEmpty"
-                        : "projects.list.shortNameInvalid") as never,
-                    )
-                    : slugTaken
-                    ? translate(
-                      "projects.list.application.slugTaken" as never,
-                      {
-                        slug: shownSlug,
-                      },
-                    )
-                    : undefined}
-                >
-                  <UI.TextInput
-                    id={`${id}-slug`}
-                    name="slug"
-                    type="text"
-                    autoComplete="off"
-                    value={shownSlug}
-                    invalid={tried && slugError !== null || slugTaken ||
-                      undefined}
-                    onChange={(value) => {
-                      setSlugEdited(true);
-                      setSlug(value.slice(0, 100));
-                    }}
-                  />
-                </UI.Field>
-                <UI.Field
-                  label={translate(
-                    "projects.list.application.description" as never,
-                  )}
-                  htmlFor={`${id}-description`}
-                  note={translate("projects.list.optional" as never)}
-                >
-                  <UI.TextInput
-                    id={`${id}-description`}
-                    name="description"
-                    type="text"
-                    autoComplete="off"
-                    value={description}
-                    onChange={(value) => setDescription(value.slice(0, 2000))}
-                  />
-                </UI.Field>
-              </>
-            )
-            : null}
-          {failure !== null && failure !== "slugTaken"
-            ? (
-              <UI.InlineNotice tone="error">
-                {translate(`projects.list.failure.${failure}` as never)}
-              </UI.InlineNotice>
-            )
-            : null}
-          <UI.Inline gap="compact">
-            <UI.Button variant="secondary" disabled={pending} onClick={onClose}>
-              {translate("core.actions.cancel" as never)}
-            </UI.Button>
-            <UI.Button
-              variant="primary"
-              type="submit"
-              disabled={pending}
-              aria-busy={pending || undefined}
+    <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
+      <DialogContent
+        aria-busy={pending || undefined}
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"      >
+        <DialogHeader>
+          <DialogTitle>
+            {translate(
+              (creating
+                ? "projects.list.application.createTitle"
+                : "projects.list.application.renameTitle") as never,
+            )}
+          </DialogTitle>
+        </DialogHeader>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            setTried(true);
+            if (nameError !== null || slugError !== null) return;
+            setSubmittedSlug(shownSlug);
+            onSubmit({ name: name.trim(), slug: shownSlug, description });
+          }}
+        >
+          <div className="flex flex-col gap-4">
+            {creating
+              ? (
+                <p className="text-sm text-muted-foreground">
+                  {translate("projects.list.application.explain" as never)}
+                </p>
+              )
+              : null}
+            <FormField
+              label={translate("projects.list.application.name" as never)}
+              htmlFor={`${id}-name`}
+              required
+              error={nameMessage}
             >
-              {translate(
-                (creating
-                  ? "projects.list.application.create"
-                  : "projects.list.application.rename") as never,
-              )}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
-      </form>
-    </UI.Dialog>
+              <Input
+                id={`${id}-name`}
+                name="name"
+                type="text"
+                autoComplete="off"
+                value={name}
+                aria-describedby={fieldDescription(
+                  `${id}-name`,
+                  nameMessage,
+                  undefined,
+                )}
+                aria-invalid={tried && nameError !== null || undefined}
+                aria-required="true"
+                onChange={(event) =>
+                  setName(event.currentTarget.value.slice(0, 200))}
+              />
+            </FormField>
+            {creating
+              ? (
+                <>
+                  <FormField
+                    label={translate("projects.list.shortName" as never)}
+                    htmlFor={`${id}-slug`}
+                    required
+                    hint={slugHint}
+                    error={slugMessage}
+                  >
+                    <Input
+                      id={`${id}-slug`}
+                      name="slug"
+                      type="text"
+                      autoComplete="off"
+                      value={shownSlug}
+                      aria-describedby={fieldDescription(
+                        `${id}-slug`,
+                        slugMessage,
+                        slugHint,
+                      )}
+                      aria-invalid={tried && slugError !== null || slugTaken ||
+                        undefined}
+                      aria-required="true"
+                      onChange={(event) => {
+                        setSlugEdited(true);
+                        setSlug(event.currentTarget.value.slice(0, 100));
+                      }}
+                    />
+                  </FormField>
+                  <FormField
+                    label={
+                      <>
+                        {translate(
+                          "projects.list.application.description" as never,
+                        )}
+                        <span className="font-normal text-muted-foreground">
+                          {optional}
+                        </span>
+                      </>
+                    }
+                    htmlFor={`${id}-description`}
+                  >
+                    <Input
+                      id={`${id}-description`}
+                      name="description"
+                      type="text"
+                      autoComplete="off"
+                      value={description}
+                      onChange={(event) =>
+                        setDescription(
+                          event.currentTarget.value.slice(0, 2000),
+                        )}
+                    />
+                  </FormField>
+                </>
+              )
+              : null}
+            {failure !== null && failure !== "slugTaken"
+              ? (
+                <ArtifactNotice tone="error">
+                  {translate(`projects.list.failure.${failure}` as never)}
+                </ArtifactNotice>
+              )
+              : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
+                {translate("core.actions.cancel" as never)}
+              </Button>
+              <Button
+                type="submit"
+                disabled={pending}
+                aria-busy={pending || undefined}
+              >
+                {translate(
+                  (creating
+                    ? "projects.list.application.create"
+                    : "projects.list.application.rename") as never,
+                )}
+              </Button>
+            </DialogFooter>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

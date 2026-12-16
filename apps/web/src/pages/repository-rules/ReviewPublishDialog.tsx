@@ -1,6 +1,26 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Loader2Icon, XIcon } from "lucide-react";
+import { DataTable } from "@/components/ui/data-table";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { LoadFailedState } from "@/components/load-failed";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
   OrganizationRepositoryRuleEntries,
   OrganizationRepositoryRulePreviewResponse,
@@ -111,7 +131,7 @@ export function ReviewPublishDialog(
     if (result.isError || result.hasNextPage) return;
     focusAfterPaint(() =>
       document.querySelector<HTMLElement>(
-        '[role="dialog"] [data-ui-component="dataTable"], dialog[open] [data-ui-component="dataTable"]',
+        '[role="dialog"] [data-slot="data-table"]',
       )
     );
   };
@@ -186,14 +206,14 @@ export function ReviewPublishDialog(
   ];
 
   const count = (label: string, value: number) => (
-    <UI.Stack gap="tight" key={label}>
-      <UI.Text variant="strong">{value}</UI.Text>
-      <UI.Text variant="muted">{label}</UI.Text>
-    </UI.Stack>
+    <div className="flex flex-col gap-1" key={label}>
+      <p className="text-sm font-medium">{value}</p>
+      <p className="text-sm text-muted-foreground">{label}</p>
+    </div>
   );
 
   const body = (
-    <UI.Stack>
+    <div className="flex flex-col gap-4">
       {preview.isPending
         ? (
           <LoadingArea>
@@ -205,25 +225,30 @@ export function ReviewPublishDialog(
               data-testid="org-rules-preview-loading"
               role="status"
             >
-              <UI.Stack gap="compact">
-                {[0, 1, 2].map((row) => <UI.Skeleton key={row} shape="row" />)}
-              </UI.Stack>
+              <div className="flex flex-col gap-2">
+                {[0, 1, 2].map((row) => <Skeleton className="h-9 w-full" key={row} />)}
+              </div>
             </div>
           </LoadingArea>
         )
         : null}
       {preview.isError && !preview.data && !previewStale
         ? (
-          <UI.ErrorState
+          <LoadFailedState
             action={
-              <UI.Button
-                loading={preview.isFetching}
+              <Button
+                aria-busy={preview.isFetching || undefined}
+                disabled={preview.isFetching}
                 onClick={() => void preview.refetch()}
                 type="button"
               >
+                {preview.isFetching
+                  ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                  : null}
                 {translate("core.actions.retry")}
-              </UI.Button>
+              </Button>
             }
+            size="panel"
             title={translate("settings.repositoryRules.publish.loadError")}
           />
         )
@@ -231,12 +256,12 @@ export function ReviewPublishDialog(
       {first
         ? (
           <>
-            <UI.Text>
+            <p className="text-sm">
               {translate("settings.repositoryRules.publish.body", {
                 count: first.counts.repositories,
               })}
-            </UI.Text>
-            <UI.Inline>
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
               {count(
                 translate("settings.repositoryRules.publish.inherited"),
                 first.counts.inherited,
@@ -253,19 +278,19 @@ export function ReviewPublishDialog(
                 translate("settings.repositoryRules.publish.unsupported"),
                 first.counts.unsupported,
               )}
-            </UI.Inline>
+            </div>
             {first.counts.unsupported > 0
               ? (
-                <UI.InlineNotice tone="warning">
+                <ArtifactNotice tone="warning">
                   {translate("settings.repositoryRules.publish.blocked", {
                     count: first.counts.unsupported,
                   })}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )
               : null}
             {affected.length > 0
               ? (
-                <UI.DataTable<PreviewItem>
+                <DataTable<PreviewItem>
                   caption={translate(
                     "settings.repositoryRules.publish.affected",
                   )}
@@ -284,11 +309,11 @@ export function ReviewPublishDialog(
                         "settings.repositoryRules.publish.column.effect",
                       ),
                       cell: (item) => (
-                        <UI.Inline>
+                        <div className="flex flex-wrap items-center gap-2">
                           {effects(item).map((label) => (
-                            <UI.Badge key={label}>{label}</UI.Badge>
+                            <Badge key={label} variant="secondary">{label}</Badge>
                           ))}
-                        </UI.Inline>
+                        </div>
                       ),
                     },
                   ]}
@@ -300,40 +325,53 @@ export function ReviewPublishDialog(
               )
               : !preview.hasNextPage
               ? (
-                <UI.Text variant="muted">
+                <p className="text-sm text-muted-foreground">
                   {translate("settings.repositoryRules.publish.noneAffected")}
-                </UI.Text>
+                </p>
               )
               : null}
             {preview.isFetchNextPageError
               ? (
-                <UI.InlineNotice
+                <ArtifactNotice
                   action={
-                    <UI.Button
+                    <Button
+                      aria-busy={preview.isFetchingNextPage || undefined}
                       data-testid="org-rules-loadmore-retry"
-                      loading={preview.isFetchingNextPage}
+                      disabled={preview.isFetchingNextPage}
                       onClick={() => void loadMore()}
                       type="button"
-                      variant="secondary"
+                      variant="outline"
                     >
+                      {preview.isFetchingNextPage
+                        ? (
+                          <Loader2Icon
+                            aria-hidden="true"
+                            className="animate-spin"
+                          />
+                        )
+                        : null}
                       {translate("core.actions.retry")}
-                    </UI.Button>
+                    </Button>
                   }
                   tone="error"
                 >
                   {translate("settings.repositoryRules.publish.loadMoreError")}
-                </UI.InlineNotice>
+                </ArtifactNotice>
               )
               : preview.hasNextPage
               ? (
-                <UI.Button
-                  loading={preview.isFetchingNextPage}
+                <Button
+                  aria-busy={preview.isFetchingNextPage || undefined}
+                  disabled={preview.isFetchingNextPage}
                   onClick={() => void loadMore()}
                   type="button"
-                  variant="secondary"
+                  variant="outline"
                 >
+                  {preview.isFetchingNextPage
+                    ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                    : null}
                   {translate("settings.repositoryRules.publish.loadMore")}
-                </UI.Button>
+                </Button>
               )
               : null}
           </>
@@ -341,57 +379,89 @@ export function ReviewPublishDialog(
         : null}
       {publishFailed
         ? (
-          <UI.AlertBanner tone="error">
+          <ArtifactNotice tone="error">
             {translate("settings.repositoryRules.publish.publishError")}
-          </UI.AlertBanner>
+          </ArtifactNotice>
         )
         : null}
-      <UI.Inline variant="end">
-        <UI.Button
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button
           onClick={() => onOpenChange(false)}
           type="button"
-          variant="secondary"
+          variant="outline"
         >
           {translate("settings.repositoryRules.publish.back")}
-        </UI.Button>
-        <UI.Button
+        </Button>
+        <Button
+          aria-busy={publishing || undefined}
           data-testid="org-rules-publish"
-          disabled={!preview.isSuccess}
-          loading={publishing}
+          disabled={!preview.isSuccess || publishing}
           onClick={() => void publish()}
           type="button"
         >
+          {publishing
+            ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+            : null}
           {translate("settings.repositoryRules.publish.confirm")}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Stack>
+        </Button>
+      </div>
+    </div>
   );
 
   const title = translate("settings.repositoryRules.publish.title", {
     revision,
   });
   const state = publishing ? "submitting" : publishFailed ? "error" : "open";
+  const changeOpen = (next: boolean) => {
+    if (!next && publishing) return;
+    onOpenChange(next);
+  };
+  const closeButton = (
+    <Button
+      aria-label={translate("core.actions.close")}
+      className="absolute top-4 right-4"
+      disabled={publishing}
+      size="icon-sm"
+      type="button"
+      variant="ghost"
+    >
+      <XIcon aria-hidden="true" />
+    </Button>
+  );
   return phone
     ? (
-      <UI.Sheet
-        onOpenChange={onOpenChange}
-        open={open}
-        state={state}
-        title={title}
-        variant="bottom"
-      >
-        {body}
-      </UI.Sheet>
+      <Sheet onOpenChange={changeOpen} open={open}>
+        <SheetContent
+          aria-busy={publishing || undefined}
+          aria-describedby={undefined}
+          className="max-h-[90dvh] overflow-y-auto"
+          data-state-detail={state}
+          showCloseButton={false}
+          side="bottom"
+        >
+          <SheetClose asChild>{closeButton}</SheetClose>
+          <SheetHeader>
+            <SheetTitle>{title}</SheetTitle>
+          </SheetHeader>
+          <div className="px-4 pb-4">{body}</div>
+        </SheetContent>
+      </Sheet>
     )
     : (
-      <UI.Dialog
-        onOpenChange={onOpenChange}
-        open={open}
-        state={state}
-        title={title}
-        variant="form"
-      >
-        {body}
-      </UI.Dialog>
+      <Dialog onOpenChange={changeOpen} open={open}>
+        <DialogContent
+          aria-busy={publishing || undefined}
+          aria-describedby={undefined}
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl"
+          data-state-detail={state}
+          showCloseButton={false}
+        >
+          <DialogClose asChild>{closeButton}</DialogClose>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+          {body}
+        </DialogContent>
+      </Dialog>
     );
 }

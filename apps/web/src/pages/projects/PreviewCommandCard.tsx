@@ -1,6 +1,17 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { StackedRow } from "@/components/ui/data-table";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type { RepositoryResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { repositoryPreviewCommandQueryOptions } from "../../api/query.ts";
@@ -99,159 +110,174 @@ export function PreviewCommandCard(
   const useDefaultAction = canChange && saved.commandSource === "custom" &&
       saved.defaultCommand !== null
     ? (
-      <UI.Inline gap="compact">
-        <UI.Button
-          variant="quiet"
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button"
+          variant="ghost"
           disabled={writes.pending}
           onClick={useDefault}
         >
           {translate("projects.repository.preview.useDefault", {
             command: saved.defaultCommand,
           })}
-        </UI.Button>
-      </UI.Inline>
+        </Button>
+      </div>
     )
     : null;
   return (
     <>
-      <UI.Panel data-testid={PREVIEW_COMMAND_CARD}>
-        <UI.PanelHead
-          title={translate("projects.repository.preview.title")}
-          action={canChange
+      <Card size="sm" data-testid={PREVIEW_COMMAND_CARD}>
+        <CardHeader>
+          <CardTitle>
+            <h2>{translate("projects.repository.preview.title")}</h2>
+          </CardTitle>
+          {canChange
             ? (
-              <UI.Button variant="secondary" onClick={show}>
-                {translate("projects.repository.preview.change")}
-              </UI.Button>
+              <CardAction>
+                <Button type="button" variant="outline" onClick={show}>
+                  {translate("projects.repository.preview.change")}
+                </Button>
+              </CardAction>
             )
-            : undefined}
-        />
-        <UI.Text variant="muted">
-          {translate("projects.repository.preview.intro")}
-        </UI.Text>
-        {state === "loading"
-          ? (
-            <LoadingArea>
-              <UI.Stack
-                aria-busy="true"
-                aria-label={translate(
-                  "projects.repository.preview.loading" as never,
-                )}
-                data-testid="preview-command-loading"
-                gap="compact"
-                role="status"
+            : null}
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">
+            {translate("projects.repository.preview.intro")}
+          </p>
+          {state === "loading"
+            ? (
+              <LoadingArea>
+                <div
+                  aria-busy="true"
+                  aria-label={translate(
+                    "projects.repository.preview.loading" as never,
+                  )}
+                  className="flex flex-col gap-2"
+                  data-testid="preview-command-loading"
+                  role="status"
+                >
+                  <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+                </div>
+              </LoadingArea>
+            )
+            : saved === undefined &&
+                (disconnected || isNetworkFailure(query.error))
+            ? <OfflineRead />
+            : state === "error" || saved === undefined
+            ? (
+              <ArtifactNotice
+                tone="error"
+                action={
+                  <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+                    {translate("projects.repository.preview.retry")}
+                  </Button>
+                }
               >
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
-            </LoadingArea>
-          )
-          : saved === undefined &&
-              (disconnected || isNetworkFailure(query.error))
-          ? <OfflineRead />
-          : state === "error" || saved === undefined
-          ? (
-            <UI.InlineNotice
-              tone="error"
-              role="alert"
-              actionLayout="below"
-              action={
-                <UI.Button
-                  variant="quiet"
-                  onClick={() => void query.refetch()}
-                >
-                  {translate("projects.repository.preview.retry")}
-                </UI.Button>
-              }
-            >
-              {translate("projects.repository.preview.error")}
-            </UI.InlineNotice>
-          )
-          : (
-            <UI.Stack gap="compact">
-              {noCommand
-                ? (
-                  <UI.Text variant="muted" data-testid="preview-command-none">
-                    {translate(NONE_MESSAGE[defaultRead] as never)}
-                  </UI.Text>
-                )
-                : (
-                  <UI.StackedRow
-                    flush
-                    data-testid="preview-command-row"
-                    title={
-                      <UI.DataText variant="code" state="wrapped">
-                        {effectiveCommandOf(saved)}
-                      </UI.DataText>
-                    }
-                    titleLines="wrap"
-                    status={saved.commandSource === "default"
-                      ? (
-                        <UI.Badge tone="neutral">
-                          {translate(
-                            "projects.repository.preview.default" as never,
-                          )}
-                        </UI.Badge>
-                      )
-                      : undefined}
-                  >
-                    {detail === null
-                      ? null
-                      : <UI.Text variant="muted">{detail}</UI.Text>}
-                    <UI.Text variant="muted" data-testid="preview-command-port">
-                      {saved.port === null
-                        ? translate(
-                          "projects.repository.preview.port.auto" as never,
-                        )
-                        : translate(
-                          "projects.repository.preview.port.set" as never,
-                          {
-                            port: String(saved.port),
-                          },
-                        )}
-                    </UI.Text>
-                  </UI.StackedRow>
-                )}
-              {useDefaultAction}
-              {defaultRead !== "unreadable" ? null : (
-                <UI.InlineNotice
-                  tone="information"
-                  data-testid="preview-command-unreadable"
-                >
-                  {translate("projects.repository.preview.unreadable" as never)}
-                </UI.InlineNotice>
-              )}
-              {writes.failure === null
-                ? null
-                : (
-                  <UI.InlineNotice role="alert" tone="error">
-                    {translate(
-                      `projects.repository.preview.failure.${writes.failure}` as never,
-                    )}
-                  </UI.InlineNotice>
-                )}
-              {editable
-                ? (noCommand
+                {translate("projects.repository.preview.error")}
+              </ArtifactNotice>
+            )
+            : (
+              <div className="flex flex-col gap-2">
+                {noCommand
                   ? (
-                    <UI.Inline gap="compact">
-                      <UI.Button variant="primary" onClick={show}>
-                        {translate(
-                          "projects.repository.preview.setCommand" as never,
-                        )}
-                      </UI.Button>
-                    </UI.Inline>
+                    <p
+                      className="text-sm text-muted-foreground"
+                      data-testid="preview-command-none"
+                    >
+                      {translate(NONE_MESSAGE[defaultRead] as never)}
+                    </p>
                   )
-                  : null)
-                : (
-                  <UI.Text variant="muted" data-testid="preview-command-note">
-                    {translate(
-                      (archived
-                        ? "projects.repository.preview.archived"
-                        : "projects.repository.preview.adminOnly") as never,
-                    )}
-                  </UI.Text>
+                  : (
+                    <StackedRow
+                      flush
+                      data-testid="preview-command-row"
+                      title={
+                        <span className="font-mono text-sm break-all">
+                          {effectiveCommandOf(saved)}
+                        </span>
+                      }
+                      titleLines="wrap"
+                      status={saved.commandSource === "default"
+                        ? (
+                          <Badge variant="secondary">
+                            {translate(
+                              "projects.repository.preview.default" as never,
+                            )}
+                          </Badge>
+                        )
+                        : undefined}
+                    >
+                      {detail === null
+                        ? null
+                        : (
+                          <p className="text-sm text-muted-foreground">
+                            {detail}
+                          </p>
+                        )}
+                      <p
+                        className="text-sm text-muted-foreground"
+                        data-testid="preview-command-port"
+                      >
+                        {saved.port === null
+                          ? translate(
+                            "projects.repository.preview.port.auto" as never,
+                          )
+                          : translate(
+                            "projects.repository.preview.port.set" as never,
+                            {
+                              port: String(saved.port),
+                            },
+                          )}
+                      </p>
+                    </StackedRow>
+                  )}
+                {useDefaultAction}
+                {defaultRead !== "unreadable" ? null : (
+                  <div data-testid="preview-command-unreadable">
+                    <ArtifactNotice tone="information">
+                      {translate(
+                        "projects.repository.preview.unreadable" as never,
+                      )}
+                    </ArtifactNotice>
+                  </div>
                 )}
-            </UI.Stack>
-          )}
-      </UI.Panel>
+                {writes.failure === null
+                  ? null
+                  : (
+                    <ArtifactNotice tone="error">
+                      {translate(
+                        `projects.repository.preview.failure.${writes.failure}` as never,
+                      )}
+                    </ArtifactNotice>
+                  )}
+                {editable
+                  ? (noCommand
+                    ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button type="button" onClick={show}>
+                          {translate(
+                            "projects.repository.preview.setCommand" as never,
+                          )}
+                        </Button>
+                      </div>
+                    )
+                    : null)
+                  : (
+                    <p
+                      className="text-sm text-muted-foreground"
+                      data-testid="preview-command-note"
+                    >
+                      {translate(
+                        (archived
+                          ? "projects.repository.preview.archived"
+                          : "projects.repository.preview.adminOnly") as never,
+                      )}
+                    </p>
+                  )}
+              </div>
+            )}
+        </CardContent>
+      </Card>
       {open && saved !== undefined
         ? (
           <PreviewCommandSheet

@@ -1,7 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Loader2Icon, SearchIcon, XIcon } from "lucide-react";
+import { NothingHereState } from "@/components/states";
+import { ArtifactAlertDialog, ArtifactNotice } from "./ArtifactPublish.tsx";
+import {
+  Breadcrumbs,
+  PageHeader,
+  SettingsContent,
+} from "@/components/ui/page-header";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type { ApplicationResponse, RepositoryResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -73,7 +90,6 @@ export function ProjectsPage() {
   const repositories = useQuery(projectRepositoriesQueryOptions(api, scope));
   const [dialog, setDialog] = useState<Dialog>(null);
   const [showArchived, setShowArchived] = useState(false);
-  // The application whose More menu is open, so choosing an item closes it.
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [failure, setFailure] = useState<ProjectFailure | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -107,8 +123,6 @@ export function ProjectsPage() {
     });
   const empty = applications.isSuccess && applicationItems.length === 0 &&
     repositories.isSuccess && repositoryItems.length === 0;
-  // The connection is read when the dialog opens, and on an empty list to say
-  // whether GitHub is connected at all.
   const connection = useQuery(
     connectionRepositoriesQueryOptions(
       api,
@@ -168,7 +182,6 @@ export function ProjectsPage() {
         defaultBranch: draft.branch,
       });
       setDialog(null);
-      // Its own page, at the first step left to do.
       openRepository(created);
     } catch (error) {
       setFailure(projectFailure(error));
@@ -216,8 +229,6 @@ export function ProjectsPage() {
   const refuses = useAccessRefusal();
   const forbidden = (applications.isError && refuses(applications.error)) ||
     (repositories.isError && refuses(repositories.error));
-  // A failed "Load more" keeps the applications already shown; a failed read
-  // of the repositories is never shown as "no repositories".
   const applicationsFailed = applications.isError &&
     applicationItems.length === 0;
   const repositoriesFailed = repositories.isError &&
@@ -231,31 +242,30 @@ export function ProjectsPage() {
 
   const addButton = canManage
     ? (
-      <UI.Button
-        variant="primary"
+      <Button type="button"
         disabled={offline}
         onClick={() => open({ kind: "add" })}
       >
         {translate("projects.list.add.button" as never)}
-      </UI.Button>
+      </Button>
     )
     : null;
   const newApplicationButton = canManage
     ? (
-      <UI.Button
-        variant="secondary"
+      <Button type="button"
         disabled={offline}
         onClick={() => open({ kind: "application", application: null })}
+        variant="outline"
       >
         {translate("projects.list.application.new" as never)}
-      </UI.Button>
+      </Button>
     )
     : null;
 
   return (
     <>
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
+        <Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
           items={[
             settingsCrumb(translate("shell.states.settingsTitle")),
@@ -263,8 +273,8 @@ export function ProjectsPage() {
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="projects-page" variant="wide">
-        <UI.PageHeader
+      <SettingsContent data-testid="projects-page" variant="wide">
+        <PageHeader
           variant="list"
           flush
           heroActions
@@ -272,18 +282,18 @@ export function ProjectsPage() {
           subtitle={lead}
           actions={canManage && !empty
             ? (
-              <UI.Inline gap="compact">
+              <div className="flex flex-wrap items-center gap-2">
                 {phone ? null : newApplicationButton}
                 {addButton}
-              </UI.Inline>
+              </div>
             )
             : null}
         />
         {offline && !loading
           ? (
-            <UI.InlineNotice tone="information">
+            <ArtifactNotice tone="information">
               {translate("projects.list.offline" as never)}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )
           : null}
         {forbidden
@@ -296,14 +306,14 @@ export function ProjectsPage() {
                 "shell.states.areaOfflineProjects" as never,
               )}
             >
-              <UI.Stack gap="standard" aria-busy="true">
-                <UI.Text variant="muted" role="status">
+              <div className="flex flex-col gap-4" aria-busy="true">
+                <p className="text-sm text-muted-foreground" role="status">
                   {translate("projects.list.loading" as never)}
-                </UI.Text>
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+                </p>
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </div>
             </LoadingArea>
           )
           : loadFailed
@@ -335,7 +345,7 @@ export function ProjectsPage() {
           : empty
           ? connection.isSuccess && !githubConnected
             ? (
-              <UI.EmptyState
+              <NothingHereState
                 title={translate("projects.list.empty.noGithub.title" as never)}
                 description={translate(
                   (canManage
@@ -343,71 +353,97 @@ export function ProjectsPage() {
                     : "projects.list.empty.adminOnly") as never,
                 )}
                 action={canManage
-                  ? (
-                    <UI.Button
-                      variant="secondary"
-                      onClick={() =>
-                        void navigate({
-                          to: "/settings/organization/integrations",
-                        })}
-                    >
-                      {translate("projects.list.openIntegrations" as never)}
-                    </UI.Button>
-                  )
+                  ? {
+                    label: translate("projects.list.openIntegrations" as never),
+                    onClick: () =>
+                      void navigate({
+                        to: "/settings/organization/integrations",
+                      }),
+                  }
                   : undefined}
-                variant="firstUse"
               />
             )
             : (
-              <UI.EmptyState
+              <NothingHereState
                 title={translate("projects.list.empty.title" as never)}
-                description={translate(
-                  (canManage
-                    ? "projects.list.empty.description"
-                    : "projects.list.empty.adminOnly") as never,
-                )}
-                action={addButton ?? undefined}
-                variant="firstUse"
+                description={
+                  <>
+                    {translate(
+                      (canManage
+                        ? "projects.list.empty.description"
+                        : "projects.list.empty.adminOnly") as never,
+                    )}
+                    {addButton
+                      ? (
+                        <span className="mt-4 flex justify-center">
+                          {addButton}
+                        </span>
+                      )
+                      : null}
+                  </>
+                }
               />
             )
           : (
-            <UI.Stack gap="spacious" data-paged-list="projects">
+            <div className="flex flex-col gap-6" data-paged-list="projects">
               {repositories.data?.truncated
                 ? (
-                  <UI.InlineNotice tone="warning">
+                  <ArtifactNotice tone="warning">
                     {translate("projects.list.truncated" as never)}
-                  </UI.InlineNotice>
+                  </ArtifactNotice>
                 )
                 : null}
               {repositoryItems.length > 0
                 ? (
-                  <UI.SearchField
-                    aria-label={translate("projects.list.search" as never)}
-                    placeholder={translate("projects.list.search" as never)}
-                    clearLabel={translate("core.actions.clearSearch" as never)}
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
+                  <div
+                    className="relative flex min-w-0 items-center"
+                    data-slot="search-field"
+                  >
+                    <SearchIcon
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
+                    />
+                    <Input
+                      className="pr-9 pl-8"
+                      aria-label={translate("projects.list.search" as never)}
+                      placeholder={translate("projects.list.search" as never)}
+                      type="search"
+                      value={query}
+                      onChange={(event) => setQuery(event.currentTarget.value)}
+                    />
+                    {query.length > 0
+                      ? (
+                        <Button
+                          aria-label={translate(
+                            "core.actions.clearSearch" as never,
+                          )}
+                          className="absolute right-0.5"
+                          onClick={() => setQuery("")}
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <XIcon aria-hidden="true" />
+                        </Button>
+                      )
+                      : null}
+                  </div>
                 )
                 : null}
               {needle !== "" && groups.length === 0
                 ? (
-                  <UI.EmptyState
+                  <NothingHereState
+                    size="panel"
                     title={translate("projects.list.noMatch.title" as never, {
                       text: query.trim(),
                     })}
                     description={translate(
                       "projects.list.noMatch.description" as never,
                     )}
-                    action={
-                      <UI.Button
-                        variant="secondary"
-                        onClick={() => setQuery("")}
-                      >
-                        {translate("core.actions.clearSearch" as never)}
-                      </UI.Button>
-                    }
-                    variant="filtered"
+                    action={{
+                      label: translate("core.actions.clearSearch" as never),
+                      onClick: () => setQuery(""),
+                    }}
                   />
                 )
                 : null}
@@ -415,69 +451,70 @@ export function ProjectsPage() {
                 { application, hiddenArchived, repositories: own },
               ) => (
                 <div key={application.id} data-application-id={application.id}>
-                  <UI.Stack gap="compact">
-                    <UI.Inline variant="between" data-trailing-popover="">
-                      <UI.Stack gap="tight">
-                        <UI.Heading level="section">
+                  <div className="flex flex-col gap-2">
+                    <div
+                      className="flex flex-wrap items-center gap-2 justify-between"
+                      data-trailing-popover=""
+                    >
+                      <div className="flex flex-col gap-1">
+                        <h2 className="text-base font-medium">
                           {application.name}
                           {application.archivedAt !== null
                             ? (
                               <>
                                 {" "}
-                                <UI.Badge tone="neutral">
+                                <Badge variant="secondary">
                                   {translate(
                                     "projects.list.badge.archived" as never,
                                   )}
-                                </UI.Badge>
+                                </Badge>
                               </>
                             )
                             : null}
-                        </UI.Heading>
-                        <UI.Text variant="muted">
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
                           {translate(
                             "projects.list.application.count" as never,
                             { count: own.length },
                           )}
-                        </UI.Text>
-                      </UI.Stack>
+                        </p>
+                      </div>
                       {canManage
                         ? (
-                          <UI.Popover
-                            label={translate(
-                              "projects.list.application.moreNamed" as never,
-                              { application: application.name },
-                            )}
-                            variant="interactive"
+                          <DropdownMenu
                             open={menuFor === application.id}
                             onOpenChange={(next) =>
                               setMenuFor(next ? application.id : null)}
-                            triggerAppearance="toolbar"
-                            trigger={
-                              <>
+                          >
+                            <DropdownMenuTrigger asChild>
+                              <Button type="button"
+                                data-application-more={application.id}
+                                variant="outline"
+                              >
                                 {translate(
                                   "projects.list.application.more" as never,
                                 )}
-                                <UI.VisuallyHidden>
+                                <span className="sr-only">
                                   {translate(
                                     "projects.list.application.moreAbout" as never,
                                     { application: application.name },
                                   )}
-                                </UI.VisuallyHidden>
-                              </>
-                            }
-                          >
-                            <UI.Menu
+                                </span>
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
                               aria-label={translate(
                                 "projects.list.application.moreNamed" as never,
                                 { application: application.name },
                               )}
-                              items={[
+                            >
+                              {[
                                 {
                                   id: "rename",
                                   label: translate(
                                     "projects.list.application.rename" as never,
                                   ),
-                                  disabled: offline,
                                 },
                                 {
                                   id: application.archivedAt === null
@@ -488,32 +525,41 @@ export function ProjectsPage() {
                                       ? "projects.list.application.archive"
                                       : "projects.list.application.restore") as never,
                                   ),
-                                  disabled: offline,
                                 },
-                              ]}
-                              onSelect={(id) => {
-                                // The menu closes, and focus comes back to
-                                // its More button when the dialog closes.
-                                const trigger = document.querySelector<
-                                  HTMLElement
-                                >(
-                                  `[data-application-id="${application.id}"] .ui-popover__trigger`,
-                                );
-                                setMenuFor(null);
-                                if (id === "rename") {
-                                  open({ kind: "application", application });
-                                } else if (id === "archive") {
-                                  open({ kind: "archive", application });
-                                } else void archive(application, true);
-                                if (trigger !== null && id !== "restore") {
-                                  opener.current = trigger;
-                                }
-                              }}
-                            />
-                          </UI.Popover>
+                              ].map((item) => (
+                                <DropdownMenuItem
+                                  key={item.id}
+                                  disabled={offline}
+                                  onSelect={() => {
+                                    const trigger = document.querySelector<
+                                      HTMLElement
+                                    >(
+                                      `[data-application-more="${application.id}"]`,
+                                    );
+                                    setMenuFor(null);
+                                    if (item.id === "rename") {
+                                      open({
+                                        kind: "application",
+                                        application,
+                                      });
+                                    } else if (item.id === "archive") {
+                                      open({ kind: "archive", application });
+                                    } else void archive(application, true);
+                                    if (
+                                      trigger !== null && item.id !== "restore"
+                                    ) {
+                                      opener.current = trigger;
+                                    }
+                                  }}
+                                >
+                                  {item.label}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         )
                         : null}
-                    </UI.Inline>
+                    </div>
                     {own.length > 0
                       ? (
                         <ProjectRows
@@ -523,28 +569,27 @@ export function ProjectsPage() {
                         />
                       )
                       : (
-                        <UI.Text variant="muted">
+                        <p className="text-sm text-muted-foreground">
                           {translate(
                             (hiddenArchived > 0
                               ? "projects.list.application.onlyArchived"
                               : "projects.list.application.noRepositories") as never,
                           )}
-                        </UI.Text>
+                        </p>
                       )}
-                  </UI.Stack>
+                  </div>
                 </div>
               ))}
               {applications.isFetchNextPageError
                 ? (
-                  <UI.AlertBanner tone="error">
+                  <ArtifactNotice tone="error">
                     {translate("projects.list.pagination.error" as never)}
-                  </UI.AlertBanner>
+                  </ArtifactNotice>
                 )
                 : null}
               {applications.hasNextPage
                 ? (
-                  <UI.Button
-                    variant="secondary"
+                  <Button type="button"
                     data-paged-more="projects"
                     data-paged-retry={applications.isFetchNextPageError
                       ? "projects"
@@ -554,6 +599,7 @@ export function ProjectsPage() {
                       paging.ask("more", applicationItems.length);
                       void applications.fetchNextPage();
                     }}
+                    variant="outline"
                   >
                     {applications.isFetchingNextPage
                       ? translate(
@@ -562,30 +608,30 @@ export function ProjectsPage() {
                       : applications.isFetchNextPageError
                       ? translate("projects.list.retry" as never)
                       : translate("projects.list.pagination.loadMore" as never)}
-                  </UI.Button>
+                  </Button>
                 )
                 : null}
-              <UI.Inline gap="compact">
+              <div className="flex flex-wrap items-center gap-2">
                 {phone ? newApplicationButton : null}
                 {hasArchived(applicationItems, repositoryItems)
                   ? (
-                    <UI.Button
-                      variant="quiet"
+                    <Button type="button"
                       aria-pressed={showArchived}
                       onClick={() => setShowArchived(!showArchived)}
+                      variant="ghost"
                     >
                       {translate(
                         (showArchived
                           ? "projects.list.archived.hide"
                           : "projects.list.archived.show") as never,
                       )}
-                    </UI.Button>
+                    </Button>
                   )
                   : null}
-              </UI.Inline>
-            </UI.Stack>
+              </div>
+            </div>
           )}
-      </UI.SettingsContent>
+      </SettingsContent>
       {dialog?.kind === "add"
         ? (
           <AddRepositoryDialog
@@ -617,46 +663,47 @@ export function ProjectsPage() {
         : null}
       {dialog?.kind === "archive"
         ? (
-          <UI.AlertDialog
+          <ArtifactAlertDialog
             open
+            busy={mutations.updateApplication.isPending}
             onOpenChange={(openState) => !openState && close()}
-            state={mutations.updateApplication.isPending
-              ? "confirming"
-              : "open"}
             title={translate("projects.list.archiveDialog.title" as never, {
               application: dialog.application.name,
             })}
             cancelAction={
-              <UI.Button variant="secondary" onClick={close}>
+              <Button type="button" onClick={close} variant="outline">
                 {translate("core.actions.cancel" as never)}
-              </UI.Button>
+              </Button>
             }
             confirmAction={
-              <UI.Button
-                variant="primary"
+              <Button type="button"
+                aria-busy={mutations.updateApplication.isPending || undefined}
                 disabled={mutations.updateApplication.isPending}
                 onClick={() => void archive(dialog.application, false)}
               >
+                {mutations.updateApplication.isPending
+                  ? <Loader2Icon className="animate-spin" aria-hidden="true" />
+                  : null}
                 {translate("projects.list.application.archive" as never)}
-              </UI.Button>
+              </Button>
             }
           >
-            <UI.Stack gap="compact">
-              <UI.Text>
+            <div className="flex flex-col gap-2">
+              <p className="text-sm">
                 {translate("projects.list.archiveDialog.body" as never)}
-              </UI.Text>
-              <UI.Text variant="muted">
+              </p>
+              <p className="text-sm text-muted-foreground">
                 {translate("projects.list.archiveDialog.restore" as never)}
-              </UI.Text>
+              </p>
               {failure !== null
                 ? (
-                  <UI.InlineNotice tone="error">
+                  <ArtifactNotice tone="error">
                     {translate(`projects.list.failure.${failure}` as never)}
-                  </UI.InlineNotice>
+                  </ArtifactNotice>
                 )
                 : null}
-            </UI.Stack>
-          </UI.AlertDialog>
+            </div>
+          </ArtifactAlertDialog>
         )
         : null}
     </>

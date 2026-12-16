@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { StackedRow } from "@/components/ui/data-table";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
   RepositoryResponse,
   RoleBindingResponse,
@@ -73,90 +82,91 @@ export function NamesCard(
   const archived = repository.archivedAt !== null;
 
   return (
-    <UI.Panel data-testid="repository-names">
-      <UI.PanelHead
-        title={translate("projects.repository.names.title" as never)}
-        action={roles.state === "ready" && canManage && !archived
+    <Card size="sm" data-testid="repository-names">
+      <CardHeader>
+        <CardTitle>
+          <h2>{translate("projects.repository.names.title" as never)}</h2>
+        </CardTitle>
+        {roles.state === "ready" && canManage && !archived
           ? (
-            <UI.Button variant="secondary" onClick={show}>
-              {translate(
-                (active.length === 0
-                  ? "projects.repository.names.add"
-                  : "projects.repository.names.change") as never,
-              )}
-            </UI.Button>
+            <CardAction>
+              <Button type="button" variant="outline" onClick={show}>
+                {translate(
+                  (active.length === 0
+                    ? "projects.repository.names.add"
+                    : "projects.repository.names.change") as never,
+                )}
+              </Button>
+            </CardAction>
           )
-          : undefined}
-      />
-      <UI.Text variant="muted">
-        {translate("projects.repository.names.intro" as never)}
-      </UI.Text>
-      {roles.state === "loading"
-        ? (
-          <LoadingArea>
-            <UI.Text aria-busy="true" variant="muted" role="status">
-              {translate("projects.repository.names.loading" as never)}
-            </UI.Text>
-          </LoadingArea>
-        )
-        : roles.state === "error"
-        ? (
-          <UI.InlineNotice
-            tone="error"
-            role="alert"
-            actionLayout="below"
-            action={
-              <UI.Button
-                variant="quiet"
-                onClick={() => void query.refetch()}
+          : null}
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm text-muted-foreground">
+          {translate("projects.repository.names.intro" as never)}
+        </p>
+        {roles.state === "loading"
+          ? (
+            <LoadingArea>
+              <p
+                aria-busy="true"
+                className="text-sm text-muted-foreground"
+                role="status"
               >
-                {translate("projects.repository.names.retry")}
-              </UI.Button>
-            }
-          >
-            {translate("projects.repository.names.error")}
-          </UI.InlineNotice>
-        )
-        : (
-          <UI.Stack gap="compact">
-            {active.length === 0
-              ? (
-                <UI.Text variant="muted">
-                  {translate("projects.repository.names.empty" as never)}
-                </UI.Text>
-              )
-              : (
-                <UI.Stack
-                  gap="compact"
-                  role="list"
-                  aria-label={translate(
-                    "projects.repository.names.listLabel" as never,
-                  )}
-                >
-                  {active.map((binding) => (
-                    <div key={binding.id} role="listitem">
-                      <UI.StackedRow
-                        flush
-                        data-testid={`name-${binding.role}`}
-                        title={binding.role}
-                      >
-                        {binding.alias === null
-                          ? null
-                          : (
-                            <UI.Text variant="muted">
-                              {translate(
-                                "projects.repository.names.also" as never,
-                                { others: binding.alias },
-                              )}
-                            </UI.Text>
-                          )}
-                      </UI.StackedRow>
-                    </div>
-                  ))}
-                </UI.Stack>
+                {translate("projects.repository.names.loading" as never)}
+              </p>
+            </LoadingArea>
+          )
+          : roles.state === "error"
+          ? (
+            <ArtifactNotice
+              tone="error"
+              action={
+                <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+                  {translate("projects.repository.names.retry")}
+                </Button>
+              }
+            >
+              {translate("projects.repository.names.error")}
+            </ArtifactNotice>
+          )
+          : active.length === 0
+          ? (
+            <p className="text-sm text-muted-foreground">
+              {translate("projects.repository.names.empty" as never)}
+            </p>
+          )
+          : (
+            <div
+              className="flex flex-col gap-2"
+              role="list"
+              aria-label={translate(
+                "projects.repository.names.listLabel" as never,
               )}
-          </UI.Stack>
-        )}
+            >
+              {active.map((binding) => (
+                <div key={binding.id} role="listitem">
+                  <StackedRow
+                    flush
+                    data-testid={`name-${binding.role}`}
+                    title={binding.role}
+                  >
+                    {binding.alias === null
+                      ? null
+                      : (
+                        <p className="text-sm text-muted-foreground">
+                          {translate(
+                            "projects.repository.names.also" as never,
+                            { others: binding.alias },
+                          )}
+                        </p>
+                      )}
+                  </StackedRow>
+                </div>
+              ))}
+            </div>
+          )}
+      </CardContent>
       {open
         ? (
           <NamesSheet
@@ -167,6 +177,6 @@ export function NamesCard(
           />
         )
         : null}
-    </UI.Panel>
+    </Card>
   );
 }
