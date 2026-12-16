@@ -136,6 +136,8 @@ import { useEarlierBrief } from "./task-targets/use-earlier-brief.ts";
 
 type Values = TaskComposerValues;
 
+const TASK_TYPES = ["feature", "bug", "epic", "maintenance"] as const;
+
 type LinkedIssue = Readonly<{ key: string; reference: string; title: string }>;
 
 const ISSUE_PICKER_LIMIT = 50;
@@ -284,6 +286,7 @@ export function NewTaskComposer(
   const [linked, setLinked] = useState<LinkedIssue | null>(
     () => kept?.linked ?? null,
   );
+  const [titleChoice, setTitleChoice] = useState("");
   const [promptChips, setPromptChips] = useState<readonly PromptChip[]>(
     () => initial?.submission?.chips ?? kept?.promptChips ?? [],
   );
@@ -822,7 +825,8 @@ export function NewTaskComposer(
       repositoryId: repository.id,
       ...(profileId === null ? {} : { repositoryProfileId: profileId }),
       taskType: values.taskType,
-      title: derivedTitle(plainPrompt(sent.description, sent.chips)),
+      title: titleChoice.trim() ||
+        derivedTitle(plainPrompt(sent.description, sent.chips)),
       description: sent.description,
       ...targetInput,
       ...(linked === null && sent.chips.length === 0 ? {} : {
@@ -867,7 +871,8 @@ export function NewTaskComposer(
       ? {
         task: {
           taskType: CONTENT_TASK_TYPE,
-          title: derivedTitle(plainPrompt(sent.description, sent.chips)),
+          title: titleChoice.trim() ||
+            derivedTitle(plainPrompt(sent.description, sent.chips)),
           description: sent.description,
           ...targetInput,
           ...(sent.chips.length === 0
@@ -1481,6 +1486,29 @@ export function NewTaskComposer(
             onChange: setAgentChoice,
           }
           : undefined}
+        details={{
+          label: t("tasks.composer.details"),
+          title: {
+            label: t("tasks.composer.details.title"),
+            value: titleChoice,
+            derived: derivedTitle(plainPrompt(values.description, promptChips)),
+            fromText: t("tasks.composer.details.titleFromText"),
+            editLabel: t("tasks.composer.details.titleEdit"),
+            hint: t("tasks.composer.details.titleHint"),
+            resetLabel: t("tasks.composer.details.titleReset"),
+            onChange: setTitleChoice,
+          },
+          type: repositoryFree && !planning ? undefined : {
+            label: t("tasks.composer.details.type"),
+            options: TASK_TYPES.map((value) => ({
+              value,
+              label: t(`tasks.composer.type.${value}`),
+            })),
+            value: values.taskType,
+            onChange: (value) => change("taskType", value),
+          },
+          workflowLabel: t("tasks.composer.details.workflow"),
+        }}
         machine={picking && startableMachines.length > 0
           ? {
             label: t("tasks.composer.machine"),
