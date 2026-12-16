@@ -859,8 +859,9 @@ test.describe("machine page: the one banner", () => {
     );
     await expect(banner(page)).toContainText("1 check failed.");
     await expect(banner(page)).toContainText(
-      "Only work that needs git is affected. Other work continues.",
+      "Work that needs git access is paused. Other work continues.",
     );
+    await shot(page, "machine-page-capability-only");
     await openChecks(page);
     await expect(page.getByTestId("machine-checks")).toContainText(
       "The coding agent cannot make a working copy of a repository.",
@@ -1134,7 +1135,9 @@ test.describe("machine page: mode and Retire", () => {
       setup.getByRole("heading", { name: "Set up fixture-host again" }),
     )
       .toBeVisible();
-    await expect(setup.locator("[data-ui-component=codeBlock]")).toContainText(
+    await expect(
+      setup.locator("[data-slot=code-block], [data-ui-component=codeBlock]"),
+    ).toContainText(
       "link --server http://127.0.0.1 --code REPA-IR01",
     );
     await expect(setup).toContainText("Paste it in a terminal on the machine.");
@@ -1160,7 +1163,10 @@ test.describe("machine page: mode and Retire", () => {
     );
     await setup.getByRole("button", { name: "Set up by hand instead" }).click();
     await expect(setup.getByText(REPAIR_CODE)).toBeVisible();
-    await expect(setup.locator("[data-ui-component=codeBlock]").first())
+    await expect(
+      setup.locator("[data-slot=code-block], [data-ui-component=codeBlock]")
+        .first(),
+    )
       .not.toContainText("link --server");
     await expect(setup).toContainText("BAKERY_WORKER_NAME=fixture-host");
     await expect(setup).toContainText(
@@ -1190,7 +1196,7 @@ test.describe("machine page: mode and Retire", () => {
     await setUpAgain(page).click();
     await expect(
       page.getByTestId("machine-repair").locator(
-        "[data-ui-component=codeBlock]",
+        "[data-slot=code-block], [data-ui-component=codeBlock]",
       ),
     ).toBeVisible();
     expect(f.cancels).toBe(1);
@@ -1205,7 +1211,9 @@ test.describe("machine page: mode and Retire", () => {
     await open(page, f);
     await setUpAgain(page).click();
     const setup = page.getByTestId("machine-repair");
-    await expect(setup.locator("[data-ui-component=codeBlock]")).toBeVisible();
+    await expect(
+      setup.locator("[data-slot=code-block], [data-ui-component=codeBlock]"),
+    ).toBeVisible();
     f.repairState = "expired";
     await expect(async () => {
       await page.clock.fastForward(30_000);
@@ -1214,7 +1222,9 @@ test.describe("machine page: mode and Retire", () => {
         { timeout: 2_000 },
       );
     }).toPass();
-    await expect(setup.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
+    await expect(
+      setup.locator("[data-slot=code-block], [data-ui-component=codeBlock]"),
+    ).toHaveCount(0);
     await shot(page, "machine-page-set-up-expired");
     f.repairState = "pending";
     await context.setOffline(true);
@@ -1351,7 +1361,9 @@ test.describe("machine page: mode and Retire", () => {
     await open(page, f);
     await setUpAgain(page).click();
     const setup = page.getByTestId("machine-repair");
-    await expect(setup.locator("[data-ui-component=codeBlock]")).toContainText(
+    await expect(
+      setup.locator("[data-slot=code-block], [data-ui-component=codeBlock]"),
+    ).toContainText(
       "link --server",
     );
     await expect(setup.getByText("is not a supported system yet"))

@@ -182,13 +182,13 @@ async function expectButtonsFullWidth(page: Page) {
   if (viewportWidth >= 744) return;
   await expect.poll(async () => {
     const gaps = await page.locator(
-      ".ui-alert-banner__action button, .bakery-page-header__actions button, [data-form-actions] button",
+      '[data-slot="notice-action"] button, [data-slot="page-title-actions"] button, [data-form-actions] button',
     ).evaluateAll((buttons) =>
       buttons.map((button) =>
         Math.abs(
           button.getBoundingClientRect().width -
             (button.closest(
-              ".ui-alert-banner__action, .bakery-page-header__actions, [data-form-actions]",
+              '[data-slot="notice-action"], [data-slot="page-title-actions"], [data-form-actions]',
             )?.getBoundingClientRect().width ?? -1),
         )
       )
@@ -197,15 +197,15 @@ async function expectButtonsFullWidth(page: Page) {
   }).toBe(true);
 }
 
-async function tokenColor(page: Page, token: string) {
+async function classColor(page: Page, utility: string) {
   return await page.evaluate((name) => {
     const probe = document.createElement("span");
-    probe.style.color = `var(${name})`;
+    probe.className = name;
     document.body.append(probe);
     const color = getComputedStyle(probe).color;
     probe.remove();
     return color;
-  }, token);
+  }, utility);
 }
 
 function luminance(color: string) {
@@ -226,9 +226,17 @@ async function contrastOnPanel(page: Page, text: Locator) {
 }
 
 async function measureContrast(page: Page, text: Locator) {
-  const color = await text.evaluate((element) =>
-    getComputedStyle(element).color
-  );
+  const color = await text.evaluate((element) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d");
+    if (context === null) return getComputedStyle(element).color;
+    context.fillStyle = getComputedStyle(element).color;
+    context.fillRect(0, 0, 1, 1);
+    const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+    return `rgb(${red}, ${green}, ${blue})`;
+  });
   const shot = (await text.screenshot()).toString("base64");
   const rowSurfaces = await page.evaluate(async ({ data, ink }) => {
     const blob = await (await fetch(`data:image/png;base64,${data}`)).blob();
@@ -795,8 +803,8 @@ test.describe("Create with AI", () => {
     );
     if ((page.viewportSize()?.width ?? 1440) >= 744) {
       const [text, action] = await Promise.all([
-        page.locator(".ui-alert-banner__content").boundingBox(),
-        page.locator(".ui-alert-banner__action").boundingBox(),
+        page.locator('[data-slot="notice-content"]').boundingBox(),
+        page.locator('[data-slot="notice-action"]').boundingBox(),
       ]);
       expect(
         Math.abs(
@@ -984,7 +992,7 @@ test.describe("Create with AI", () => {
   });
 
   for (const scheme of ["light", "dark"] as const) {
-    test(`hints use the muted ink in light and the primary ink in dark, at 4.5:1 behind every line, ${scheme}`, async ({ page }) => {
+    test(`hints use the muted ink, at 4.5:1 behind every line, ${scheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await authoringFixture(page);
       await page.goto(CREATE);
@@ -995,10 +1003,7 @@ test.describe("Create with AI", () => {
           "Bakery stops when building this plugin costs this much.",
         ),
       ];
-      const expected = await tokenColor(
-        page,
-        scheme === "dark" ? "--ink-primary" : "--ink-secondary",
-      );
+      const expected = await classColor(page, "text-muted-foreground");
       for (const hint of hints) {
         await expect(hint).toBeVisible();
         await expect(hint).toHaveCSS("color", expected);
@@ -1021,10 +1026,7 @@ test.describe("Create with AI", () => {
       await page.getByRole("button", { name: "Build plugin" }).click();
       await expect(page.getByRole("heading", { name: "Meetings is ready." }))
         .toBeVisible();
-      const expected = await tokenColor(
-        page,
-        scheme === "dark" ? "--ink-primary" : "--ink-secondary",
-      );
+      const expected = await classColor(page, "text-muted-foreground");
       const removeHelp = page.getByTestId("authoring-remove").getByText(
         /^Removing stops /,
       );
@@ -1050,10 +1052,7 @@ test.describe("Create with AI", () => {
         await expect(line).toBeVisible();
         expect(await contrastOnPanel(page, line)).toBeGreaterThanOrEqual(4.5);
       }
-      const expected = await tokenColor(
-        page,
-        scheme === "dark" ? "--ink-primary" : "--ink-secondary",
-      );
+      const expected = await classColor(page, "text-muted-foreground");
       await expect(page.getByText("Ask an admin to change your role."))
         .toHaveCSS("color", expected);
     });
@@ -1093,7 +1092,7 @@ test.describe("Create with AI", () => {
     const building = page.getByTestId("authoring-building");
     await expect(building).toBeVisible();
     const [spinner, message] = await Promise.all([
-      building.locator(".ui-spinner").boundingBox(),
+      building.locator('[data-slot="spinner"]').boundingBox(),
       building.getByText("Bakery is writing and checking your plugin")
         .boundingBox(),
     ]);

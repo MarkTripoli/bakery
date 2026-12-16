@@ -175,6 +175,7 @@ const tailwindSourceDirectories = [
   "apps/web/src/pages/task-run-wait/",
   "apps/web/src/pages/task-delivery/",
   "apps/web/src/pages/integrations/",
+  "apps/web/src/pages/plugins/",
 ];
 
 const tailwindSourceFiles = new Set([
@@ -305,6 +306,10 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/task-waiting/WaitingFor.tsx",
   "apps/web/src/pages/TaskRunArchive.tsx",
   "apps/web/src/screens/InstallationIntegrationsScreen.tsx",
+  "apps/web/src/pages/PluginAuthoringPage.tsx",
+  "apps/web/src/pages/PluginFramePage.tsx",
+  "apps/web/src/pages/PluginPage.tsx",
+  "apps/web/src/pages/PluginsPage.tsx",
 ]);
 
 const tailwindRootSelectors = new Set([

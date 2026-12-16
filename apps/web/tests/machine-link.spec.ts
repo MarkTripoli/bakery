@@ -267,7 +267,7 @@ test.describe("approve a machine", () => {
     await expect(panel(page)).toContainText(
       "A computer is asking to join Fixture Org.",
     );
-    await expect(page.locator("[data-ui-component=setupKey]")).toHaveText(CODE);
+    await expect(page.locator("[data-slot=setup-key]")).toHaveText(CODE);
     await expect(page.getByTestId("machine-link-says")).toContainText(
       "Computerbuild-box-01",
     );
@@ -280,7 +280,7 @@ test.describe("approve a machine", () => {
     expect(f.lookups[0]!.postDataJSON()).toEqual({ userCode: "k7qm2xpd" });
     await expect(page.getByLabel("Name")).toHaveValue("build-box-01");
     await expect(page.getByRole("radio")).toHaveCount(0);
-    await expect(page.locator("[data-ui-component=stepItem]").nth(1))
+    await expect(page.locator("[data-slot=step-item]").nth(1))
       .not.toContainText("Coding agent");
     await accessible(page);
     await page.getByLabel("Tasks at once").fill("0");
@@ -376,7 +376,7 @@ test.describe("approve a machine", () => {
       "Declined. The machine was told no.",
     );
     expect(f.declines).toHaveLength(1);
-    await expect(page.locator("[data-ui-component=stepItem]").first())
+    await expect(page.locator("[data-slot=step-item]").first())
       .toContainText("K7QM-2XPD");
     await expect(page.getByText("Enter the code a terminal shows")).toHaveCount(
       0,

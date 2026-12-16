@@ -1,5 +1,4 @@
 import type { Translator } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
 import { machineLine } from "./MachineList.tsx";
 import type { MachineReason } from "./machine-state.ts";
 
@@ -27,30 +26,4 @@ export function bannerBodyKey(
     return "machines.banner.body.pausedWithWork";
   }
   return `machines.banner.body.${reason.kind}`;
-}
-
-export function RetireWarning(
-  { unfinished, finishing, translate }: {
-    unfinished: number | undefined;
-    finishing: boolean;
-    translate: Translator;
-  },
-) {
-  if (unfinished === 0) return null;
-  return (
-    <>
-      <UI.Text>
-        {unfinished === undefined
-          ? translate("machines.retire.ifRunning" as never)
-          : translate("machines.retire.running" as never, {
-            count: unfinished,
-          })}
-      </UI.Text>
-      {finishing ? null : (
-        <UI.Text>
-          {translate("machines.retire.finishFirst" as never)}
-        </UI.Text>
-      )}
-    </>
-  );
 }
