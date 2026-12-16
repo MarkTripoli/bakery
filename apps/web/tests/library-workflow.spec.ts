@@ -1818,21 +1818,29 @@ test.describe("the editor header on a phone", () => {
     await still(page, "editor-header-problems");
   });
 
-  test("the menu button sits in the middle of the title bar, not at its top", async ({ page }) => {
+  test("the phone menu is the bottom bar's Menu tab, not a title-bar button", async ({ page }) => {
     await libraryFixture(page, WORLD);
     await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
     await expect(saveStatus(page)).toContainText("Saved");
-    const band = await page.locator("header.bakery-app-shell__header")
-      .boundingBox();
-    const menu = await page.locator('[data-ui-component="topBar"] button')
-      .first()
-      .boundingBox();
-    const above = menu!.y - band!.y;
-    const below = band!.y + band!.height - 1 - (menu!.y + menu!.height);
-    expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
-    expect(above).toBeGreaterThanOrEqual(4);
+    await expect(
+      page.locator('[data-ui-component="topBar"]').getByRole("button"),
+    ).toHaveCount(0);
+    await expect(header(page)).toBeVisible();
+    const menu = page.locator('[data-ui-component="bottomNav"]').getByRole(
+      "button",
+      { name: "Menu", exact: true },
+    );
+    await expect(menu).toBeVisible();
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    const box = await menu.boundingBox();
+    const viewport = page.viewportSize();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height);
     await page.mouse.move(5, 5);
-    await still(page, "title-bar-menu-aligned");
+    await still(page, "editor-phone-bottom-menu");
+    await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
   });
 
   test("a failed save puts Try again beside the state in the title row", async ({ page }) => {
