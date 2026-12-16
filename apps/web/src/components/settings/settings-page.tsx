@@ -5,8 +5,16 @@ import { SETTINGS_HOME } from "../../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../../shell/shell-slots.tsx";
 
 export function SettingsPage(
-  { title, description, actions, children, "data-testid": testId }: Readonly<{
+  {
+    title,
+    description,
+    actions,
+    children,
+    claimBreadcrumbs = true,
+    "data-testid": testId,
+  }: Readonly<{
     title: string;
+    claimBreadcrumbs?: boolean;
     description?: ReactNode;
     actions?: ReactNode;
     children: ReactNode;
@@ -17,18 +25,22 @@ export function SettingsPage(
   return (
     <>
       <ShellActiveNavigation id="settings" />
-      <ShellSlot name="breadcrumbs">
-        <PageCrumbs
-          label={translate("shell.navigation.breadcrumb")}
-          items={[
-            {
-              href: SETTINGS_HOME,
-              label: translate("shell.states.settingsTitle"),
-            },
-            { label: title },
-          ]}
-        />
-      </ShellSlot>
+      {claimBreadcrumbs
+        ? (
+          <ShellSlot name="breadcrumbs">
+            <PageCrumbs
+              label={translate("shell.navigation.breadcrumb")}
+              items={[
+                {
+                  href: SETTINGS_HOME,
+                  label: translate("shell.states.settingsTitle"),
+                },
+                { label: title },
+              ]}
+            />
+          </ShellSlot>
+        )
+        : null}
       <PageFrame data-testid={testId} wide>
         <PageHeader title={title} subtitle={description} actions={actions} />
         {children}

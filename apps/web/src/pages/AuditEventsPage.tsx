@@ -692,6 +692,7 @@ export function AuditEventsPage({ scope: audience }: {
   return (
     <>
       <SettingsPage
+        claimBreadcrumbs={false}
         actions={audience === "organization" && organizationId && !forbidden
           ? <AuditExportDialog organizationId={organizationId} />
           : undefined}
