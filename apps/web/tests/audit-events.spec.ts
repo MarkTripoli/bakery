@@ -123,7 +123,7 @@ for (
       await expect(page.getByRole("heading", { name: "Activity log" }).first())
         .toBeVisible();
       const more = page.getByRole("button", { name: "Load older events" });
-      await expect(more).toHaveClass(/ui-button--secondary/);
+      await expect(more).toHaveAttribute("data-variant", "secondary");
       const moreBox = await more.boundingBox();
       expect(moreBox!.width).toBeLessThan(300);
       if (!isPhone(page)) {
@@ -493,9 +493,9 @@ test.describe("organization audit log", () => {
     });
     await page.goto("/settings/audit");
     const failed = eventRow(page, "Failed");
-    await expect(failed.locator('[data-ui-component="badge"]')).toHaveAttribute(
+    await expect(failed.locator('[data-slot="badge"]')).toHaveAttribute(
       "data-variant",
-      "danger",
+      "destructive",
     );
     await shot(page, "audit-failed");
     await eventRow(page, "Failed").getByRole(
@@ -506,11 +506,11 @@ test.describe("organization audit log", () => {
     // and keeps identifiers in a muted code line.
     await expect(page.getByRole("dialog", { name: "Member changed" }))
       .toBeVisible();
-    await expect(detail.locator('[data-ui-component="badge"]')).toHaveAttribute(
+    await expect(detail.locator('[data-slot="badge"]')).toHaveAttribute(
       "data-variant",
-      "danger",
+      "destructive",
     );
-    await expect(detail.locator('[data-ui-component="dataText"]').first())
+    await expect(detail.locator('[data-slot="data-text"]').first())
       .toContainText("00000000-0000-4000-8000-0000000000a1");
     await expect(detail).toContainText("Ada Rivera");
     await expect(detail).toContainText("Member · Release bot");
@@ -544,7 +544,8 @@ test.describe("organization audit log", () => {
     if (!isPhone(page)) {
       await expect(loading.getByRole("columnheader", { name: "When" }))
         .toBeVisible();
-      await expect(loading.locator(".ui-skeleton").first()).toBeVisible();
+      await expect(loading.locator('[data-slot="skeleton"]').first())
+        .toBeVisible();
     }
     await expect(page.getByRole("heading", { name: "Activity log", level: 1 }))
       .toBeVisible();
@@ -555,13 +556,13 @@ test.describe("organization audit log", () => {
     await page.reload();
     const log = page.getByTestId("audit-log");
     await expect(log.locator('[data-paged-list="audit"]')).toBeVisible();
-    await expect(log).toHaveAttribute("data-ui-component", "panel");
+    await expect(log).toHaveAttribute("data-slot", "card");
     const system = eventRow(page, "System");
     await expect(system).toContainText("Organization role");
     await expect(system).toContainText("7c1d4a52");
     await expect(page.getByTestId("audit-retention")).toHaveAttribute(
-      "data-ui-component",
-      "panel",
+      "data-slot",
+      "card",
     );
     await expect(loading).toHaveCount(0);
     await shot(page, "audit-populated");
@@ -637,9 +638,8 @@ test.describe("organization audit log", () => {
       ],
     });
     await page.goto("/settings/audit");
-    await expect(page.getByRole("button", { name: "Export" })).toHaveClass(
-      /ui-button--secondary/,
-    );
+    await expect(page.getByRole("button", { name: "Export" }))
+      .toHaveAttribute("data-variant", "secondary");
     await eventRow(page, "Failed").getByRole("button").first().click();
     const detail = page.getByTestId("audit-event-detail");
     await expect(detail.getByText("The role was not found")).toBeVisible();
@@ -681,8 +681,8 @@ test.describe("organization audit log", () => {
     await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
     await page.getByLabel("Action").selectOption("scimConnection.rotate");
     const empty = page.getByTestId("audit-empty");
-    await expect(empty).toHaveAttribute("data-ui-component", "panel");
-    await expect(empty.locator('[data-title-style="heading"]')).toContainText(
+    await expect(empty).toHaveAttribute("data-slot", "card");
+    await expect(empty.getByRole("heading")).toContainText(
       "No events match these filters",
     );
     await expect(empty.getByRole("button", { name: "Clear filters" }))
@@ -742,7 +742,7 @@ test.describe("organization audit log", () => {
     await organizationAuditFixture(page, { items: [orgRow(3)] });
     await page.goto("/settings/audit");
     await expect(
-      page.locator('[data-ui-component="pageHeader"]').getByRole("button", {
+      page.locator('[data-slot="page-header"]').getByRole("button", {
         name: "Export",
       }),
     ).toBeVisible();
@@ -756,7 +756,11 @@ test.describe("organization audit log", () => {
     const log = await page.locator('[data-paged-list="audit"]').boundingBox();
     const section = await retention.boundingBox();
     expect(section!.y).toBeGreaterThan(log!.y);
-    await expect(page.locator(".ui-button--primary:visible")).toHaveCount(0);
+    await expect(
+      page.getByTestId("audit-organization").locator(
+        '[data-slot="button"][data-variant="default"]:visible',
+      ),
+    ).toHaveCount(0);
     await expect(eventRow(page, "Ada Rivera").first()).toContainText(
       "Member · Release bot",
     );

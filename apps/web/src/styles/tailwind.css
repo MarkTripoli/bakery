@@ -53,6 +53,9 @@
 @source "../pages/people";
 @source "../pages/service-accounts";
 @source "../pages/AccountMenu.tsx";
+@source "../pages/AuditEventsPage.tsx";
+@source "../pages/AuditExportDialog.tsx";
+@source "../pages/AuditRetentionControl.tsx";
 @source "../pages/task-handover/HandOver.tsx";
 @source "../pages/AddSkillPage.tsx";
 @source "../pages/SkillPage.tsx";
