@@ -140,6 +140,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
       className="pointer-coarse:h-11"
       disabled={busy}
       onClick={props.onConnect}
+      size="sm"
       type="button"
       variant="outline"
     >
@@ -485,6 +486,7 @@ function ConnectedRow(
       <TokenReplaceButton
         connection={token}
         onReplaced={onAnnounce}
+        size="sm"
         variant="secondary"
       />
     )
@@ -494,6 +496,7 @@ function ConnectedRow(
         className="pointer-coarse:h-11"
         disabled={busy}
         onClick={() => onReconnect(row.id)}
+        size="sm"
         type="button"
         variant="outline"
       >
@@ -601,6 +604,7 @@ function ProviderConnectable(
             className="pointer-coarse:h-11"
             disabled={busy}
             onClick={onConnect}
+            size="sm"
             type="button"
             variant="outline"
           >

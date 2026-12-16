@@ -625,11 +625,15 @@ export function InstallationIntegrationsScreen(
             >
               <TabsList
                 aria-label={translate("settings.integrations.tabs.label")}
-                className="h-auto max-w-full flex-wrap"
+                className="h-auto max-w-full justify-start overflow-x-auto overflow-y-hidden pb-2"
                 variant="line"
               >
                 {tabs.map((item) => (
-                  <TabsTrigger key={item.id} value={item.id}>
+                  <TabsTrigger
+                    className="flex-none border-transparent shadow-none transition-colors after:transition-none focus-visible:border-transparent focus-visible:outline-none data-active:border-transparent data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent"
+                    key={item.id}
+                    value={item.id}
+                  >
                     {item.label}
                   </TabsTrigger>
                 ))}

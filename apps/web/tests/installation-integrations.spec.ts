@@ -588,7 +588,7 @@ for (
   );
 }
 
-test("every connection tab shows its whole name on a phone", async ({ page }) => {
+test("every connection tab shows its whole name in one scrollable row on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await integrationsFixture(page, registered);
   await page.goto(PAGE_PATH);
@@ -602,13 +602,22 @@ test("every connection tab shows its whole name on a phone", async ({ page }) =>
   ]);
   const list = page.getByRole("tablist", { name: "Connection sections" });
   const box = (await list.boundingBox())!;
+  const firstTop = (await tabs.first().boundingBox())!.y;
+  expect(await list.evaluate((node) => getComputedStyle(node).overflowX))
+    .toBe("auto");
   for (const tab of await tabs.all()) {
+    await tab.scrollIntoViewIfNeeded();
     const at = (await tab.boundingBox())!;
+    expect(at.y).toBeCloseTo(firstTop, 0);
     expect(at.x).toBeGreaterThanOrEqual(box.x - 1);
     expect(at.x + at.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    expect(await tab.evaluate((node) => node.scrollWidth <= node.clientWidth))
+      .toBe(true);
   }
-  expect(await list.evaluate((node) => node.scrollWidth <= node.clientWidth))
-    .toBe(true);
+  await list.evaluate((node) => {
+    node.scrollLeft = 0;
+  });
+  expect(await noHorizontalScroll(page)).toBe(true);
   await still(page, "integrations-tabs-phone");
 });
 
@@ -1149,6 +1158,10 @@ test("a registered App opens on its details and Replace credentials is its own t
   await expect(page.getByRole("heading", { name: "Permissions" }))
     .toHaveCount(0);
   await still(page, "integrations-replace");
+  await page.evaluate(() => {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement) focused.blur();
+  });
 });
 
 test("the notice that credentials were stored is above the tabs, whichever one is open", async ({ page }) => {

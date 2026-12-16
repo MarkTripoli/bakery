@@ -7,12 +7,13 @@ import { jiraDetailsOf } from "./model.ts";
 import { useJiraSave } from "./use-jira-save.ts";
 
 export function JiraReplaceTokenButton(
-  { connection, variant, onReplaced }: {
+  { connection, variant, size, onReplaced }: {
     readonly connection: Pick<
       IntegrationConnection,
       "id" | "version" | "config" | "externalAccountId"
     >;
     readonly variant: "primary" | "secondary";
+    readonly size?: "default" | "sm";
     readonly onReplaced: (message: string) => void;
   },
 ) {
@@ -29,6 +30,7 @@ export function JiraReplaceTokenButton(
       <Button
         className="pointer-coarse:h-11"
         onClick={() => setOpen(true)}
+        size={size}
         type="button"
         variant={variant === "primary" ? "default" : "outline"}
       >

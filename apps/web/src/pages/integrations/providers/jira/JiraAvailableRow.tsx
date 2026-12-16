@@ -28,6 +28,7 @@ export function JiraAvailableRow(
             aria-label={translate("integrations.jira.connect")}
             className="pointer-coarse:h-11"
             onClick={() => setOpen(true)}
+            size="sm"
             type="button"
             variant="outline"
           >
