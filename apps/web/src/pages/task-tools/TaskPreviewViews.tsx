@@ -587,7 +587,7 @@ export function PreviewReady(
       <StartFailureNotice failure={failure} machine={null} />
       {frame.kind === "notConfigured" || tabFailed === "notConfigured"
         ? (
-          <Alert role="alert">
+          <Alert className="border-warning/40 text-warning" role="alert">
             <AlertDescription>
               {message(
                 serverAdmin

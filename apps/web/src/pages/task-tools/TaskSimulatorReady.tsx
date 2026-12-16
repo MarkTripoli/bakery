@@ -146,7 +146,7 @@ export function SimulatorReady(
       >
         {unanswered && !stopping
           ? (
-            <Alert className="py-2" role="alert">
+            <Alert className="py-2 border-warning/40 text-warning" role="alert">
               <AlertDescription>{message("ready.stalled")}</AlertDescription>
               <AlertAction>
                 <Button size="sm" variant="ghost" onClick={retry}>

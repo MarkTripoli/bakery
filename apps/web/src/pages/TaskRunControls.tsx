@@ -382,7 +382,7 @@ export function TaskRunControls(
           <DialogFooter>
             <Button
               onClick={() => setConfirmCancel(null)}
-              variant="secondary"
+              variant="outline"
             >
               {t("tasks.controls.cancelDialog.keep")}
             </Button>
