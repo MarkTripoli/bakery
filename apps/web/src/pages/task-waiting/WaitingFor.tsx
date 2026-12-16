@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { HelpTip } from "@/components/help-tip";
+import { Notice } from "../task-conversation/Notice.tsx";
 import { formatDate } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
 import { runRequestsQueryOptions } from "../../api/query.ts";
@@ -28,23 +30,23 @@ export function WaitingFor(
   const { translate, locale, timeZone } = useI18n();
   const read = useQuery(runRequestsQueryOptions(api, scope, runId));
   if (read.isError && read.data === undefined) {
-    return [403, 404].includes(failureStatus(read.error) ?? 0)
-      ? null
-      : (
-        <UI.InlineNotice tone="warning">
-          <UI.Stack gap="compact">
-            <UI.Text>{translate("tasks.waitingFor.loadFailed")}</UI.Text>
-            <UI.Inline gap="compact">
-              <UI.Button
-                onClick={() => void read.refetch()}
-                variant="secondary"
-              >
-                {translate("tasks.waitingFor.retry")}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
-        </UI.InlineNotice>
-      );
+    return [403, 404].includes(failureStatus(read.error) ?? 0) ? null : (
+      <Notice
+        tone="warning"
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            className="pointer-coarse:h-11"
+            onClick={() => void read.refetch()}
+          >
+            {translate("tasks.waitingFor.retry")}
+          </Button>
+        }
+      >
+        {translate("tasks.waitingFor.loadFailed")}
+      </Notice>
+    );
   }
   const requests = read.data?.requests ?? [];
   const lines = waitingLines(requests).filter((line) =>
@@ -92,43 +94,51 @@ export function WaitingFor(
     }
   };
   return (
-    <UI.Stack data-ui-region="waiting-for" gap="tight">
+    <div data-ui-region="waiting-for" className="flex flex-col gap-1">
       {lines.map((line) => (
-        <UI.Stack data-step-key={line.stepKey} gap="tight" key={line.stepKey}>
+        <div
+          data-step-key={line.stepKey}
+          className="flex flex-col gap-1"
+          key={line.stepKey}
+        >
           {lines.length > 1
             ? (
-              <UI.Text variant="caption">
+              <p className="text-xs text-foreground/70">
                 {stepTitleAmong(translate, steps, line.stepKey)}
-              </UI.Text>
+              </p>
             )
             : null}
-          <UI.Inline gap="compact">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-foreground">
             {line.kind === "waiting" && line.stepKey === namedStepKey
               ? null
-              : <UI.Text>{words(line)}</UI.Text>}
-            {line.kind === "expired" ? null : (
-              <UI.Inline gap="compact">
-                <UI.Text>
-                  {translate("tasks.waitingFor.expires", {
-                    date: date(line.expiresAt),
-                  })}
-                </UI.Text>
-                <UI.HelpTip
-                  closeLabel={translate("core.actions.close")}
-                  label={translate("tasks.waitingFor.expiryHelpLabel")}
-                >
-                  {translate("tasks.waitingFor.expiryHelp")}
-                </UI.HelpTip>
-              </UI.Inline>
-            )}
-          </UI.Inline>
-        </UI.Stack>
+              : <p>{words(line)}</p>}
+            {line.kind === "expired"
+              ? null
+              : (
+                <div className="flex flex-wrap items-center gap-1">
+                  <p>
+                    {translate("tasks.waitingFor.expires", {
+                      date: date(line.expiresAt),
+                    })}
+                  </p>
+                  <HelpTip
+                    label={translate("tasks.waitingFor.expiryHelpLabel")}
+                  >
+                    {translate("tasks.waitingFor.expiryHelp")}
+                  </HelpTip>
+                </div>
+              )}
+          </div>
+        </div>
       ))}
       {fallbacks.map((line) => (
-        <UI.Text key={line.name + line.owner} variant="hint">
+        <p
+          key={line.name + line.owner}
+          className="text-xs text-foreground/70"
+        >
           {translate("tasks.waitingFor.fallback", line)}
-        </UI.Text>
+        </p>
       ))}
-    </UI.Stack>
+    </div>
   );
 }

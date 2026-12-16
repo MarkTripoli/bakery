@@ -1,4 +1,5 @@
-import * as UI from "@bakery/ui";
+import { MediaPoster } from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { ArtifactPreviewBody } from "../ArtifactContentPreview.tsx";
@@ -16,17 +17,23 @@ export function MediaCutPlayer(
   const { translate: t, locale, timeZone } = useI18n();
   const { media, latest, version, load, retry } = useRunCut(runId);
   const failedCut = (
-    <UI.Stack gap="compact" data-cut-failed="true">
-      <UI.Inline gap="compact">
-        <UI.MediaPoster />
-        <UI.Text variant="muted">{t("tasks.video.cutFailed")}</UI.Text>
-      </UI.Inline>
-      <UI.Inline variant="actions">
-        <UI.Button variant="secondary" onClick={retry}>
+    <div className="flex flex-col gap-2" data-cut-failed="true">
+      <div className="flex flex-wrap items-center gap-2">
+        <MediaPoster />
+        <p className="text-sm text-foreground/70">
+          {t("tasks.video.cutFailed")}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          className="pointer-coarse:h-11"
+          onClick={retry}
+        >
           {t("tasks.video.tryAgain")}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Stack>
+        </Button>
+      </div>
+    </div>
   );
   if (latest === undefined) return load === "failed" ? failedCut : null;
   const facts = (cut: typeof latest) =>
@@ -42,8 +49,8 @@ export function MediaCutPlayer(
     cut.decision === null || cut.decidedAt === null
       ? null
       : (
-        <UI.Stack gap="none" data-cut-decision={cut.decision}>
-          <UI.Text variant="caption">
+        <div className="flex flex-col" data-cut-decision={cut.decision}>
+          <p className="text-xs text-foreground/70">
             {t(
               cut.decision === "approve"
                 ? "tasks.video.cutApproved"
@@ -61,17 +68,19 @@ export function MediaCutPlayer(
                 }),
               },
             )}
-          </UI.Text>
-          {cut.decisionNote === null ? null : (
-            <UI.Text variant="caption">
-              {t("tasks.video.cutNote", { note: cut.decisionNote })}
-            </UI.Text>
-          )}
-        </UI.Stack>
+          </p>
+          {cut.decisionNote === null
+            ? null
+            : (
+              <p className="text-xs text-foreground/70">
+                {t("tasks.video.cutNote", { note: cut.decisionNote })}
+              </p>
+            )}
+        </div>
       );
   const earlier = media.data!.cuts.slice(1);
   return (
-    <UI.Stack gap="compact" data-video-cut={latest.number}>
+    <div className="flex flex-col gap-2" data-video-cut={latest.number}>
       {load === "failed" ? failedCut : version
         ? (
           <ArtifactPreviewBody
@@ -83,30 +92,34 @@ export function MediaCutPlayer(
           />
         )
         : (
-          <UI.Inline gap="compact">
-            <UI.MediaPoster />
-            <UI.Text variant="muted">{t("tasks.video.loading")}</UI.Text>
-          </UI.Inline>
+          <div className="flex flex-wrap items-center gap-2">
+            <MediaPoster />
+            <p className="text-sm text-foreground/70">
+              {t("tasks.video.loading")}
+            </p>
+          </div>
         )}
       {decided(latest)}
       {earlier.length > 0
         ? (
-          <UI.Stack gap="none" data-earlier-cuts="true">
-            <UI.Text variant="caption">{t("tasks.video.earlierCuts")}</UI.Text>
+          <div className="flex flex-col" data-earlier-cuts="true">
+            <p className="text-xs text-foreground/70">
+              {t("tasks.video.earlierCuts")}
+            </p>
             {earlier.map((cut) => (
-              <UI.Stack key={cut.artifactVersionId} gap="none">
-                <UI.Text variant="caption">
+              <div key={cut.artifactVersionId} className="flex flex-col">
+                <p className="text-xs text-foreground/70">
                   {t("tasks.video.earlierCut", {
                     number: cut.number,
                     facts: facts(cut),
                   })}
-                </UI.Text>
+                </p>
                 {decided(cut)}
-              </UI.Stack>
+              </div>
             ))}
-          </UI.Stack>
+          </div>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

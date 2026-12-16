@@ -1,14 +1,24 @@
-import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { type ReactNode, useState } from "react";
+import { LoaderCircleIcon, XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Notice } from "../task-conversation/Notice.tsx";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { capitalized, formatDate, formatNumber } from "@bakery/i18n";
 import { DOCUMENT_VERDICT_METADATA } from "@bakery/contracts/artifact-kinds";
 import type { StepGivenResponse } from "../../api/client.ts";
-import { RouterLink } from "../../app/router-link.tsx";
+import { InlineRouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import { fileSize } from "../library/skills-state.ts";
-import { DocumentList } from "./DocumentList.tsx";
+import { DocumentList, ShowAllButton } from "./DocumentList.tsx";
 import { GivenFolderRow } from "./GivenFolderRow.tsx";
 import type { StepGivenOffer } from "./use-step-given.ts";
 
@@ -25,35 +35,69 @@ export function GivenPanel(
   const offline = useOffline();
   const { data, isFetching, refetch } = offer.read;
   return (
-    <UI.Sheet
-      data-testid="step-given"
-      dismissLabel={t("core.actions.close")}
+    <Sheet
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
       open
-      title={t("tasks.run.given.title", { step: stepName })}
-      variant="side"
     >
-      {data !== undefined
-        ? <Given given={data} />
-        : offline
-        ? <OfflineRead />
-        : isFetching
-        ? <UI.Skeleton shape="surface" />
-        : (
-          <UI.Stack gap="compact">
-            <UI.InlineNotice tone="warning" role="status">
-              {t("tasks.run.given.failed")}
-            </UI.InlineNotice>
-            <UI.Inline>
-              <UI.Button onClick={() => void refetch()}>
-                {t("core.actions.retry")}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
-        )}
-    </UI.Sheet>
+      <SheetContent
+        aria-describedby={undefined}
+        className="w-full gap-0 sm:max-w-md"
+        data-testid="step-given"
+        showCloseButton={false}
+        side="right"
+      >
+        <SheetHeader className="flex-row items-start justify-between gap-3 border-b border-border">
+          <SheetTitle className="min-w-0 wrap-break-word">
+            {t("tasks.run.given.title", { step: stepName })}
+          </SheetTitle>
+          <SheetClose asChild>
+            <Button
+              aria-label={t("core.actions.close")}
+              className="-my-1 shrink-0 pointer-coarse:size-11"
+              size="icon-sm"
+              variant="ghost"
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          </SheetClose>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          {data !== undefined
+            ? <Given given={data} />
+            : offline
+            ? <OfflineRead />
+            : isFetching
+            ? <Skeleton className="h-40 w-full" />
+            : (
+              <div className="flex flex-col gap-2">
+                <Notice tone="warning" role="status">
+                  {t("tasks.run.given.failed")}
+                </Notice>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    aria-busy={isFetching}
+                    className="pointer-coarse:h-11"
+                    disabled={isFetching}
+                    onClick={() => void refetch()}
+                  >
+                    {isFetching
+                      ? (
+                        <LoaderCircleIcon
+                          aria-hidden="true"
+                          className="animate-spin"
+                        />
+                      )
+                      : null}
+                    {t("core.actions.retry")}
+                  </Button>
+                </div>
+              </div>
+            )}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -98,6 +142,17 @@ function useFactValue() {
   };
 }
 
+function Section(
+  { title, children }: { readonly title: string; readonly children: ReactNode },
+) {
+  return (
+    <div className="flex flex-col gap-2">
+      <dt className="text-xs font-medium text-foreground/70">{title}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
+}
+
 function Given({ given }: { readonly given: StepGivenResponse }) {
   const { translate: t, locale, timeZone } = useI18n();
   const factValue = useFactValue();
@@ -128,45 +183,50 @@ function Given({ given }: { readonly given: StepGivenResponse }) {
   const nothing = fileCount === 0 && given.facts.length === 0 &&
     given.factsOmitted === 0;
   return (
-    <UI.Stack gap="standard">
-      {given.startedAt === null ? null : (
-        <UI.Text variant="caption">
-          {t("tasks.run.given.asOf", {
-            when: formatDate(new Date(given.startedAt), locale, {
-              timeZone,
-              dateStyle: "medium",
-              timeStyle: "short",
-            }),
-          })}
-        </UI.Text>
-      )}
-      {nothing
-        ? <UI.Text variant="muted">{t("tasks.run.given.nothing")}</UI.Text>
+    <div className="flex flex-col gap-4">
+      {given.startedAt === null
+        ? null
         : (
-          <UI.DescriptionList>
+          <p className="text-xs text-foreground/70">
+            {t("tasks.run.given.asOf", {
+              when: formatDate(new Date(given.startedAt), locale, {
+                timeZone,
+                dateStyle: "medium",
+                timeStyle: "short",
+              }),
+            })}
+          </p>
+        )}
+      {nothing
+        ? (
+          <p className="text-sm text-foreground/70">
+            {t("tasks.run.given.nothing")}
+          </p>
+        )
+        : (
+          <dl className="flex flex-col gap-4">
             {given.facts.length === 0 && given.factsOmitted === 0
               ? null
               : <Facts facts={given.facts} omitted={given.factsOmitted} />}
             {fileCount === 0 ? null : (
-              <UI.DescriptionItem
+              <Section
                 title={t("tasks.run.given.files", { count: fileCount })}
-                description={
-                  <DocumentList
-                    documents={documents}
-                    gone={given.documentsGone}
-                    hidden={given.documentsHidden}
-                    unchecked={given.documentsUnchecked}
-                  >
-                    {given.folders.map((folder) => (
-                      <GivenFolderRow folder={folder} key={folder.id} />
-                    ))}
-                  </DocumentList>
-                }
-              />
+              >
+                <DocumentList
+                  documents={documents}
+                  gone={given.documentsGone}
+                  hidden={given.documentsHidden}
+                  unchecked={given.documentsUnchecked}
+                >
+                  {given.folders.map((folder) => (
+                    <GivenFolderRow folder={folder} key={folder.id} />
+                  ))}
+                </DocumentList>
+              </Section>
             )}
-          </UI.DescriptionList>
+          </dl>
         )}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -180,60 +240,52 @@ function Facts(
   const [all, setAll] = useState(false);
   const shown = all ? facts : facts.slice(0, FACTS_SHOWN);
   return (
-    <UI.DescriptionItem
-      title={t("tasks.run.given.facts", { count: facts.length })}
-      description={
-        <UI.Stack gap="compact">
-          {shown.map((fact) => (
-            <UI.Stack gap="none" key={fact.memoryId}>
-              <UI.Text>{fact.wording}</UI.Text>
-              <UI.Text variant="caption">
-                {t("tasks.run.given.wordingOf", {
-                  date: formatDate(new Date(fact.recordedAt), locale, {
-                    timeZone,
-                    dateStyle: "medium",
-                  }),
-                })}
-                {fact.state === "stopped_since"
-                  ? ` · ${t("tasks.run.given.stopped")}`
-                  : null}
-                {fact.state === "corrected_since"
-                  ? ` · ${t("tasks.run.given.corrected")}`
-                  : null}
-              </UI.Text>
-              {fact.state === "corrected_since"
-                ? (
-                  <RouterLink
-                    search={{ tab: "memory", fact: fact.memoryId }}
-                    to="/library"
-                    variant="sentence"
-                    {...IN_NEW_TAB}
-                  >
-                    {t("tasks.run.given.seeFact")}
-                    <OpensInNewTab />
-                  </RouterLink>
-                )
+    <Section title={t("tasks.run.given.facts", { count: facts.length })}>
+      <div className="flex flex-col gap-2">
+        {shown.map((fact) => (
+          <div className="flex min-w-0 flex-col" key={fact.memoryId}>
+            <p className="text-sm text-foreground">{fact.wording}</p>
+            <p className="text-xs text-foreground/70">
+              {t("tasks.run.given.wordingOf", {
+                date: formatDate(new Date(fact.recordedAt), locale, {
+                  timeZone,
+                  dateStyle: "medium",
+                }),
+              })}
+              {fact.state === "stopped_since"
+                ? ` · ${t("tasks.run.given.stopped")}`
                 : null}
-            </UI.Stack>
-          ))}
-          {facts.length > FACTS_SHOWN && !all
-            ? (
-              <UI.Inline>
-                <UI.Button variant="quiet" onClick={() => setAll(true)}>
-                  {t("tasks.run.handover.showAll", { count: facts.length })}
-                </UI.Button>
-              </UI.Inline>
-            )
-            : null}
-          {omitted === 0
-            ? null
-            : (
-              <UI.Text variant="muted" data-testid="given-omitted">
-                {t("tasks.run.given.omitted", { count: omitted })}
-              </UI.Text>
-            )}
-        </UI.Stack>
-      }
-    />
+              {fact.state === "corrected_since"
+                ? ` · ${t("tasks.run.given.corrected")}`
+                : null}
+            </p>
+            {fact.state === "corrected_since"
+              ? (
+                <InlineRouterLink
+                  className="self-start text-sm font-normal"
+                  search={{ tab: "memory", fact: fact.memoryId }}
+                  to="/library"
+                  {...IN_NEW_TAB}
+                >
+                  {t("tasks.run.given.seeFact")}
+                  <OpensInNewTab />
+                </InlineRouterLink>
+              )
+              : null}
+          </div>
+        ))}
+        {facts.length > FACTS_SHOWN && !all
+          ? <ShowAllButton count={facts.length} onClick={() => setAll(true)} />
+          : null}
+        {omitted === 0 ? null : (
+          <p
+            className="text-sm text-foreground/70"
+            data-testid="given-omitted"
+          >
+            {t("tasks.run.given.omitted", { count: omitted })}
+          </p>
+        )}
+      </div>
+    </Section>
   );
 }

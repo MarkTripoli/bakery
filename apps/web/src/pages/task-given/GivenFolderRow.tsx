@@ -1,10 +1,17 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { ChevronRightIcon } from "lucide-react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { InlineLink } from "@/components/ui/inline-link";
 import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import { formatDate } from "@bakery/i18n";
 import type { StepGivenResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { fileSize } from "../library/skills-state.ts";
+import { ShowAllButton } from "./DocumentList.tsx";
 
 const FOLDER_FILES_SHOWN = 20;
 
@@ -29,49 +36,54 @@ export function GivenFolderRow({ folder }: { readonly folder: GivenFolder }) {
     ].filter((part) => part !== null).join(" · ");
   };
   return (
-    <UI.Disclosure
+    <Collapsible
+      className="group/folder rounded-md border border-border"
       data-testid="given-folder"
-      variant="row"
-      summary={
-        <UI.CellStack
-          title={folder.path}
-          detail={t("tasks.run.given.folderFiles", {
-            count: folder.files.length,
-            when: formatDate(new Date(folder.pinnedAt), locale, {
-              timeZone,
-              dateStyle: "medium",
-              timeStyle: "short",
-            }),
-          })}
-        />
-      }
     >
-      <UI.Stack gap="tight">
+      <CollapsibleTrigger className="flex w-full min-w-0 items-start gap-2 rounded-md px-3 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11">
+        <ChevronRightIcon
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0 text-foreground/70 transition-transform group-data-[state=open]/folder:rotate-90"
+        />
+        <span className="flex min-w-0 flex-col">
+          <span className="wrap-break-word text-sm font-medium text-foreground">
+            {folder.path}
+          </span>
+          <span className="text-xs text-foreground/70">
+            {t("tasks.run.given.folderFiles", {
+              count: folder.files.length,
+              when: formatDate(new Date(folder.pinnedAt), locale, {
+                timeZone,
+                dateStyle: "medium",
+                timeStyle: "short",
+              }),
+            })}
+          </span>
+        </span>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-2 px-3 pb-3 sm:pl-9">
         {shown.map((file) => (
-          <UI.Stack gap="none" key={file.entryId}>
-            <UI.Link
-              variant="sentence"
+          <div className="flex min-w-0 flex-col" key={file.entryId}>
+            <InlineLink
+              className="text-sm font-normal"
               href={`/files/versions/${file.versionId}`}
               {...IN_NEW_TAB}
             >
               {file.path}
               <OpensInNewTab />
-            </UI.Link>
-            <UI.Text variant="caption">{detail(file)}</UI.Text>
-          </UI.Stack>
+            </InlineLink>
+            <p className="text-xs text-foreground/70">{detail(file)}</p>
+          </div>
         ))}
         {folder.files.length > FOLDER_FILES_SHOWN && !all
           ? (
-            <UI.Inline>
-              <UI.Button variant="quiet" onClick={() => setAll(true)}>
-                {t("tasks.run.handover.showAll", {
-                  count: folder.files.length,
-                })}
-              </UI.Button>
-            </UI.Inline>
+            <ShowAllButton
+              count={folder.files.length}
+              onClick={() => setAll(true)}
+            />
           )
           : null}
-      </UI.Stack>
-    </UI.Disclosure>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

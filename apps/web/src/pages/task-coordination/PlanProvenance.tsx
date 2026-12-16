@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { HelpTip } from "@bakery/ui";
 import { Badge } from "@/components/ui/badge";
 import { InlineLink } from "@/components/ui/inline-link";
+import { HelpTip } from "@/components/help-tip";
+import { IN_NEW_TAB, OpensInNewTab } from "../task-tools/elsewhere.tsx";
 import type { CoordinationPlanResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { planOrigin, shortId } from "./model.ts";
@@ -91,20 +92,17 @@ export function PlanProvenance(
           </InlineLink>
         )}
         {olderVersion && (
-          <div
-            className="flex flex-wrap items-center gap-2"
+          <span
+            className="inline-flex items-center gap-1"
             data-ui-region="plan-older-version"
           >
-            <Badge variant="secondary">
+            <Badge variant="outline" data-ui-component="badge">
               {t("tasks.coordination.origin.older")}
             </Badge>
-            <HelpTip
-              closeLabel={t("core.actions.close")}
-              label={t("tasks.coordination.origin.older")}
-            >
+            <HelpTip label={t("tasks.coordination.origin.older")}>
               {t("tasks.coordination.origin.olderHelp")}
             </HelpTip>
-          </div>
+          </span>
         )}
       </div>
     );
@@ -134,15 +132,13 @@ export function PlanTicketClaim(
       </span>
       {origin.url !== null && (
         <InlineLink
-          className="text-foreground"
           href={origin.url}
-          rel="noreferrer"
-          target="_blank"
+          {...IN_NEW_TAB}
+          rel="noopener noreferrer"
+          className="text-foreground"
         >
           {t("tasks.coordination.origin.ticketLink")}
-          <span className="sr-only">
-            {` ${t("core.reference.opensNewTab")}`}
-          </span>
+          <OpensInNewTab />
         </InlineLink>
       )}
     </div>
