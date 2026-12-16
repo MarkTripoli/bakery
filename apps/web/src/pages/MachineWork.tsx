@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { DataTable, SegmentedControl, StackedRow } from "@bakery/ui";
+import { DataTable, StackedRow } from "@/components/ui/data-table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LoaderCircleIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -146,17 +147,23 @@ export function MachineWork(
   const moreFailed = attempts.isFetchNextPageError;
   const refreshFailed = attempts.isError && !moreFailed && rows.length > 0;
   const filter = (
-    <SegmentedControl
+    <ToggleGroup
       aria-label={message("machines.work.filter")}
-      name="machine-work-state"
-      onChange={(value) => setState(workState(value))}
-      options={WORK_STATES.map((value) => ({
-        label: message(`machines.work.state.${value}`),
-        value,
-      }))}
+      data-name="machine-work-state"
+      onValueChange={(value) => {
+        if (value === "") return;
+        setState(workState(value));
+      }}
+      type="single"
       value={state}
-      variant="inline"
-    />
+      variant="outline"
+    >
+      {WORK_STATES.map((value) => (
+        <ToggleGroupItem key={value} value={value}>
+          {message(`machines.work.state.${value}`)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 
   let body;

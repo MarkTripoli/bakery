@@ -22,7 +22,7 @@ export type DraftStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export const EMPTY_DRAFT: Draft = Object.freeze({
   body: "",
-  intent: "discuss",
+  intent: "ask",
   sendId: null,
   sendBody: null,
 });
@@ -57,7 +57,7 @@ export function loadDraft(store: DraftStore | undefined, key: string): Draft {
     }
     return {
       body: parsed.body,
-      intent: parsed.intent === "ask" ? "ask" : "discuss",
+      intent: parsed.intent === "discuss" ? "discuss" : "ask",
       sendId: typeof parsed.sendId === "string" ? parsed.sendId : null,
       sendBody: typeof parsed.sendBody === "string" ? parsed.sendBody : null,
     };
@@ -73,8 +73,7 @@ export function saveDraft(
 ): void {
   try {
     if (draft.body === "" && draft.sendId === null) {
-      // Keep the chosen intent even for an empty draft.
-      if (draft.intent === "discuss") return store?.removeItem(key);
+      if (draft.intent === "ask") return store?.removeItem(key);
     }
     store?.setItem(key, JSON.stringify(draft));
   } catch {

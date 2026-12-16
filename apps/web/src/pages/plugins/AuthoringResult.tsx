@@ -1,7 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  DetailItem,
+  DetailList,
+  Notice,
+  PageTitle,
+  Panel,
+} from "@/components/page-layout";
 import type { PluginAuthoringRunResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -119,22 +126,21 @@ export function AuthoringResult(
   if (outcome === "unchanged") {
     return (
       <>
-        <UI.PageHeader flush title={pageTitle} variant="list" />
-        <UI.AlertBanner
+        <PageTitle title={pageTitle} />
+        <Notice
           tone="information"
           data-testid="authoring-result"
           tabIndex={-1}
-          actionLayout="stretch"
           action={
-            <UI.Button onClick={askForChanges}>
+            <Button className="pointer-coarse:h-11" onClick={askForChanges}>
               {translate("settings.plugins.create.askForChanges")}
-            </UI.Button>
+            </Button>
           }
         >
-          <UI.Text variant="strong">
+          <p className="text-sm font-medium">
             {translate("settings.plugins.create.result.unchanged")}
-          </UI.Text>
-        </UI.AlertBanner>
+          </p>
+        </Notice>
       </>
     );
   }
@@ -153,75 +159,78 @@ export function AuthoringResult(
       outcome !== "interrupted";
     return (
       <>
-        <UI.PageHeader flush title={pageTitle} variant="list" />
-        <UI.AlertBanner
+        <PageTitle title={pageTitle} />
+        <Notice
           tone={outcome === "blocked" || outcome === "rolledBack"
             ? "error"
             : "warning"}
           role="alert"
           data-testid="authoring-result"
           tabIndex={-1}
-          actionLayout="stretch"
-          action={
-            <UI.Inline gap="compact">
-              {outcome === "budget"
-                ? (
-                  <>
-                    <UI.Button variant="secondary" onClick={onChangeRequest}>
-                      {translate("settings.plugins.create.changeRequest")}
-                    </UI.Button>
-                    <UI.Button onClick={onRaiseLimit}>
-                      {translate("settings.plugins.create.raiseLimit")}
-                    </UI.Button>
-                  </>
-                )
-                : outcome === "interrupted"
-                ? (
-                  <UI.Button onClick={onTryAgain}>
-                    {translate("settings.plugins.create.tryAgain")}
-                  </UI.Button>
-                )
-                : (
-                  <>
-                    <UI.Button variant="secondary" onClick={onChangeRequest}>
-                      {translate("settings.plugins.create.changeRequest")}
-                    </UI.Button>
-                    <UI.Button onClick={onTryAgain}>
-                      {translate("settings.plugins.create.tryAgain")}
-                    </UI.Button>
-                  </>
-                )}
-            </UI.Inline>
-          }
+          action={outcome === "budget"
+            ? (
+              <>
+                <Button
+                  className="pointer-coarse:h-11"
+                  variant="outline"
+                  onClick={onChangeRequest}
+                >
+                  {translate("settings.plugins.create.changeRequest")}
+                </Button>
+                <Button className="pointer-coarse:h-11" onClick={onRaiseLimit}>
+                  {translate("settings.plugins.create.raiseLimit")}
+                </Button>
+              </>
+            )
+            : outcome === "interrupted"
+            ? (
+              <Button className="pointer-coarse:h-11" onClick={onTryAgain}>
+                {translate("settings.plugins.create.tryAgain")}
+              </Button>
+            )
+            : (
+              <>
+                <Button
+                  className="pointer-coarse:h-11"
+                  variant="outline"
+                  onClick={onChangeRequest}
+                >
+                  {translate("settings.plugins.create.changeRequest")}
+                </Button>
+                <Button className="pointer-coarse:h-11" onClick={onTryAgain}>
+                  {translate("settings.plugins.create.tryAgain")}
+                </Button>
+              </>
+            )}
         >
-          <UI.Stack gap="tight">
-            <UI.Text variant="strong">{headline}</UI.Text>
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="text-sm font-medium">{headline}</p>
             {outcome === "rolledBack"
               ? (
-                <UI.Text>
+                <p className="text-sm">
                   {translate("settings.plugins.create.result.rolledBack")}
-                </UI.Text>
+                </p>
               )
               : null}
             {revision && outcome !== "interrupted" && outcome !== "budget"
               ? (
-                <UI.Text>
+                <p className="text-sm">
                   {translate("settings.plugins.create.result.blockedRevision")}
-                </UI.Text>
+                </p>
               )
               : null}
-          </UI.Stack>
-        </UI.AlertBanner>
+          </div>
+        </Notice>
         {showProblems
           ? (
-            <UI.Panel data-testid="authoring-problems">
-              <UI.PanelHead
-                title={translate("settings.plugins.create.result.problems")}
-              />
-              <UI.Stack gap="tight" role="list">
+            <Panel
+              data-testid="authoring-problems"
+              title={translate("settings.plugins.create.result.problems")}
+            >
+              <div className="flex min-w-0 flex-col gap-1" role="list">
                 {problems.map((problem) => (
                   <div key={problem} role="listitem">
-                    <UI.Text>
+                    <p className="text-sm">
                       {plainProblem(
                         problem,
                         (capability) =>
@@ -229,11 +238,11 @@ export function AuthoringResult(
                             `settings.plugins.permission.${capability}`,
                           ),
                       )}
-                    </UI.Text>
+                    </p>
                   </div>
                 ))}
-              </UI.Stack>
-            </UI.Panel>
+              </div>
+            </Panel>
           )
           : null}
       </>
@@ -256,75 +265,81 @@ export function AuthoringResult(
   const waiting = install === undefined && outcome === "ready";
 
   return (
-    <UI.Stack gap="standard" data-testid="authoring-result">
+    <div
+      className="flex min-w-0 flex-col gap-4"
+      data-testid="authoring-result"
+    >
       <div role="status">
-        <UI.PageHeader
+        <PageTitle
           actions={
-            <UI.Inline gap="compact">
+            <>
               {outcome === "updated" || turnedOn
                 ? (
-                  <UI.Button onClick={openPlugin}>
+                  <Button className="pointer-coarse:h-11" onClick={openPlugin}>
                     {translate("settings.plugins.create.openPlugin")}
-                  </UI.Button>
+                  </Button>
                 )
                 : startedOn
                 ? (
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    className="pointer-coarse:h-11"
+                    variant="outline"
                     disabled={install === undefined || changes.pending}
                     onClick={() => void change("disabled", () => undefined)}
                   >
                     {translate("settings.plugins.turnOff.action")}
-                  </UI.Button>
+                  </Button>
                 )
                 : (
-                  <UI.Button
+                  <Button
+                    className="pointer-coarse:h-11"
                     disabled={install === undefined || changes.pending}
                     onClick={() =>
                       void change("enabled", () => setTurnedOn(true))}
                   >
                     {translate("settings.plugins.action.turnOn")}
-                  </UI.Button>
+                  </Button>
                 )}
-              <UI.Button variant="secondary" onClick={askForChanges}>
+              <Button
+                className="pointer-coarse:h-11"
+                variant="outline"
+                onClick={askForChanges}
+              >
                 {translate("settings.plugins.create.askForChanges")}
-              </UI.Button>
-            </UI.Inline>
+              </Button>
+            </>
           }
-          description={body}
-          flush
-          heroActions
+          subtitle={body}
           title={headline}
-          variant="list"
         />
       </div>
       {waiting
         ? (
-          <UI.Text variant="hint">
+          <p className="text-xs text-muted-foreground">
             {translate("settings.plugins.create.result.waiting")}
-          </UI.Text>
+          </p>
         )
         : null}
       {failure === null || removing ? null : (
-        <UI.AlertBanner tone="error">
+        <Notice tone="error">
           {translate(
             startedOn
               ? "settings.plugins.create.result.turnOffFailed"
               : "settings.plugins.create.result.turnOnFailed",
           )}
-        </UI.AlertBanner>
+        </Notice>
       )}
-      <UI.Panel data-testid="authoring-may">
-        <UI.PanelHead
-          title={translate("settings.plugins.create.result.may")}
-        />
+      <Panel
+        data-testid="authoring-may"
+        title={translate("settings.plugins.create.result.may")}
+      >
         {outcome === "updated" && added.length > 0
           ? (
-            <UI.Text>
+            <p className="text-sm">
               {translate("settings.plugins.create.result.updatedAlso", {
                 permissions: phrases(added),
               })}
-            </UI.Text>
+            </p>
           )
           : null}
         {offline && packageId !== "" && versions.isPending
@@ -335,45 +350,42 @@ export function AuthoringResult(
               label={translate("settings.plugins.create.result.may")}
             />
           )}
-      </UI.Panel>
-      <UI.Panel data-testid="authoring-facts">
-        <UI.PanelHead
-          title={translate("settings.plugins.create.result.facts")}
-        />
-        <UI.DescriptionList>
-          <UI.DetailRow
-            labelWidth="wide"
-            stackOnPhone
-            label={translate("settings.plugins.create.result.checksLabel")}
+      </Panel>
+      <Panel
+        data-testid="authoring-facts"
+        title={translate("settings.plugins.create.result.facts")}
+      >
+        <DetailList>
+          <DetailItem
+            title={translate("settings.plugins.create.result.checksLabel")}
           >
             {translate("settings.plugins.create.result.checksValue", {
               tried: tries.tried,
               of: tries.of,
             })}
-          </UI.DetailRow>
-          <UI.DetailRow
-            labelWidth="wide"
-            stackOnPhone
-            label={translate("settings.plugins.create.result.costLabel")}
+          </DetailItem>
+          <DetailItem
+            title={translate("settings.plugins.create.result.costLabel")}
           >
             {money(run.spentUsd)}
-          </UI.DetailRow>
-        </UI.DescriptionList>
-      </UI.Panel>
+          </DetailItem>
+        </DetailList>
+      </Panel>
       {outcome === "ready"
         ? (
-          <UI.Panel data-testid="authoring-remove">
-            <UI.PanelHead
-              title={translate("settings.plugins.page.removeHeading")}
-            />
-            <UI.Text variant="hint">
+          <Panel
+            data-testid="authoring-remove"
+            title={translate("settings.plugins.page.removeHeading")}
+          >
+            <p className="text-xs text-muted-foreground">
               {translate("settings.plugins.remove.help", {
                 name,
                 who: translate("settings.plugins.remove.whoYou"),
               })}
-            </UI.Text>
-            <UI.Inline gap="compact">
-              <UI.Button
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                className="pointer-coarse:h-11"
                 variant="destructive"
                 disabled={install === undefined}
                 onClick={() => {
@@ -382,9 +394,9 @@ export function AuthoringResult(
                 }}
               >
                 {translate("settings.plugins.remove.panelAction")}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Panel>
+              </Button>
+            </div>
+          </Panel>
         )
         : null}
       {removing
@@ -406,6 +418,6 @@ export function AuthoringResult(
           />
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { StepItem, StepList } from "@/components/ui/step-list";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import type { WorkerEnrollmentListResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -220,9 +223,13 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
   if (access.isPending) {
     return frame(
       <LoadingArea page>
-        <UI.Text aria-busy="true" variant="muted" role="status">
+        <p
+          aria-busy="true"
+          className="text-sm text-muted-foreground"
+          role="status"
+        >
           {translate("machines.loading" as never)}
-        </UI.Text>
+        </p>
       </LoadingArea>,
     );
   }
@@ -233,28 +240,28 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
         title={translate("machines.error.title" as never)}
         description={translate("machines.error.description" as never)}
         action={
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
             onClick={() => void access.refetch()}
           >
             {translate("machines.retry" as never)}
-          </UI.Button>
+          </Button>
         }
       />,
     );
   }
   if (!isAdmin) {
     return frame(
-      <UI.Panel>
-        <UI.AlertBanner tone="information" role="status">
+      <Card className="gap-4 px-4 py-4">
+        <ArtifactNotice tone="information">
           {translate("machines.add.notAdmin" as never)}
-        </UI.AlertBanner>
-        <UI.Inline gap="compact">
-          <UI.Button variant="secondary" onClick={toList}>
+        </ArtifactNotice>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={toList}>
             {translate("machines.add.back" as never)}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Panel>,
+          </Button>
+        </div>
+      </Card>,
     );
   }
 
@@ -287,10 +294,10 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
     stepStatusLabel(translate, n, phase);
 
   return frame(
-    <UI.Stack gap="standard">
-      <UI.Panel padding="flush">
-        <UI.StepList label={title}>
-          <UI.StepItem
+    <div className="flex flex-col gap-4">
+      <Card className="gap-0 py-0">
+        <StepList label={title}>
+          <StepItem
             number={1}
             status="upcoming"
             statusLabel={step(1, settingsPhase)}
@@ -308,7 +315,7 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
           >
             {showForm
               ? (
-                <UI.Stack gap="standard">
+                <div className="flex flex-col gap-4">
                   <MachineSettingsFields
                     answers={answers}
                     nameRefusal={nameMissing && answers.name.trim() === ""
@@ -323,25 +330,25 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                   />
                   {failed
                     ? (
-                      <UI.AlertBanner tone="error" role="alert">
+                      <ArtifactNotice tone="error">
                         {translate("machines.wizard.install.failed" as never)}
-                      </UI.AlertBanner>
+                      </ArtifactNotice>
                     )
                     : null}
-                  <UI.Inline gap="compact">
-                    <UI.Button
-                      variant="primary"
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="default"
                       disabled={busy}
                       onClick={() => void createSettings()}
                     >
                       {translate("machines.add.showSteps" as never)}
-                    </UI.Button>
-                  </UI.Inline>
-                </UI.Stack>
+                    </Button>
+                  </div>
+                </div>
               )
               : null}
-          </UI.StepItem>
-          <UI.StepItem
+          </StepItem>
+          <StepItem
             number={2}
             status="upcoming"
             statusLabel={step(2, installPhase)}
@@ -349,12 +356,12 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
           >
             {stepTwoOpen
               ? (
-                <UI.Stack gap="standard">
+                <div className="flex flex-col gap-4">
                   {unsupported
                     ? (
-                      <UI.AlertBanner tone="information" role="status">
+                      <ArtifactNotice tone="information">
                         {translate("machines.wizard.unsupported" as never)}
-                      </UI.AlertBanner>
+                      </ArtifactNotice>
                     )
                     : null}
                   {hasCode && finishRow?.os != null &&
@@ -383,11 +390,11 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                           )}
                           translate={translate}
                         />
-                        <UI.Text>
+                        <p className="text-sm">
                           {translate(
                             "machines.wizard.install.copyCode" as never,
                           )}
-                        </UI.Text>
+                        </p>
                         <CopyBox
                           secret
                           code={issued.code}
@@ -399,18 +406,18 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                           )}
                           translate={translate}
                         />
-                        <UI.Text variant="muted">
+                        <p className="text-sm text-muted-foreground">
                           {translate(
                             "machines.wizard.install.saveCodeHint" as never,
                           )}
-                        </UI.Text>
+                        </p>
                       </>
                     )
                     : null}
                   {needsNewSettings && !unsupported
                     ? (
-                      <UI.Stack gap="compact">
-                        <UI.AlertBanner tone="warning" role="status">
+                      <div className="flex flex-col gap-2">
+                        <ArtifactNotice tone="warning">
                           {translate(
                             (state === "canceled"
                               ? "machines.wizard.install.canceled"
@@ -419,35 +426,37 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                               : "machines.wizard.install.expired") as never,
                             { name: settings?.name ?? "" },
                           )}
-                        </UI.AlertBanner>
-                        {state === "canceled" ? null : (
-                          <UI.Inline gap="compact">
-                            <UI.Button
-                              variant="primary"
-                              disabled={busy || status.data === undefined}
-                              onClick={() => void newSettings()}
-                            >
-                              {translate(
-                                "machines.wizard.install.newSettings" as never,
-                              )}
-                            </UI.Button>
-                          </UI.Inline>
-                        )}
-                      </UI.Stack>
+                        </ArtifactNotice>
+                        {state === "canceled"
+                          ? null
+                          : (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                variant="default"
+                                disabled={busy || status.data === undefined}
+                                onClick={() => void newSettings()}
+                              >
+                                {translate(
+                                  "machines.wizard.install.newSettings" as never,
+                                )}
+                              </Button>
+                            </div>
+                          )}
+                      </div>
                     )
                     : null}
                   {failed && !showForm
                     ? (
-                      <UI.AlertBanner tone="error" role="alert">
+                      <ArtifactNotice tone="error">
                         {translate("machines.wizard.install.failed" as never)}
-                      </UI.AlertBanner>
+                      </ArtifactNotice>
                     )
                     : null}
-                </UI.Stack>
+                </div>
               )
               : null}
-          </UI.StepItem>
-          <UI.StepItem
+          </StepItem>
+          <StepItem
             number={3}
             status="upcoming"
             statusLabel={step(3, installPhase)}
@@ -455,7 +464,7 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
           >
             {hasCode
               ? (
-                <UI.Stack gap="standard">
+                <div className="flex flex-col gap-4">
                   <CopyBox
                     code={workerEnvironment({ serverUrl, input: settings })}
                     label={translate(
@@ -464,16 +473,16 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                     copyLabel={translate("machines.add.copy.settings" as never)}
                     translate={translate}
                   />
-                  <UI.Text variant="muted">
+                  <p className="text-sm text-muted-foreground">
                     {translate("machines.wizard.install.workspace" as never, {
                       setting: AGENT_WORKSPACE_SETTING,
                     })}
-                  </UI.Text>
-                </UI.Stack>
+                  </p>
+                </div>
               )
               : null}
-          </UI.StepItem>
-          <UI.StepItem
+          </StepItem>
+          <StepItem
             number={4}
             status="upcoming"
             statusLabel={step(4, installPhase)}
@@ -491,8 +500,8 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                 />
               )
               : null}
-          </UI.StepItem>
-          <UI.StepItem
+          </StepItem>
+          <StepItem
             number={5}
             status="upcoming"
             statusLabel={step(5, checksPhase(progress))}
@@ -503,9 +512,9 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
               onSignIn={(agent) => openMachine({ signIn: agent })}
               translate={translate}
             />
-          </UI.StepItem>
-        </UI.StepList>
-      </UI.Panel>
+          </StepItem>
+        </StepList>
+      </Card>
       <AddFooter
         expiresAt={issued?.expiresAt ?? status.data?.expiresAt ?? null}
         name={worker.data?.name ?? settings?.name ?? ""}
@@ -519,6 +528,6 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
         onDone={() => openMachine({})}
         onCancel={connected ? null : () => void cancel()}
       />
-    </UI.Stack>,
+    </div>,
   );
 }

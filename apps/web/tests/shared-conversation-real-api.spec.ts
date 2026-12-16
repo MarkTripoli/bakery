@@ -58,7 +58,7 @@ async function planningOnly(page: Page) {
   return toggle;
 }
 
-async function say(page: Page, intent: "Discuss" | "Ask agent", body: string) {
+async function say(page: Page, intent: "Team note" | "Agent", body: string) {
   await page.getByLabel(intent, { exact: true }).check({ force: true });
   await message(page).fill(body);
   await send(page).click();
@@ -182,7 +182,7 @@ test(
       .principalId;
 
     // ---- one transcript: a message from either side reaches the other ------
-    await say(a, "Discuss", "Hello from the admin.");
+    await say(a, "Team note", "Hello from the admin.");
     await expect(log(a).getByText("Hello from the admin.")).toBeVisible();
     await expect(log(b).getByText("Hello from the admin.")).toBeVisible({
       timeout: 30_000,
@@ -199,7 +199,7 @@ test(
       log(a).locator("article", { hasText: "Hello from the admin." }),
     ).toContainText("You");
 
-    await say(b, "Discuss", "Hello from the teammate.");
+    await say(b, "Team note", "Hello from the teammate.");
     await expect(log(b).getByText("Hello from the teammate.")).toBeVisible();
     await expect(log(a).getByText("Hello from the teammate.")).toBeVisible({
       timeout: 30_000,
@@ -235,7 +235,7 @@ test(
     });
     b.on("requestfinished", (request) => openPosts.delete(request));
     b.on("requestfailed", (request) => openPosts.delete(request));
-    await b.getByLabel("Discuss", { exact: true }).check({ force: true });
+    await b.getByLabel("Team note", { exact: true }).check({ force: true });
     await message(b).fill("Sent exactly once.");
     await send(b).dblclick();
     await expect(log(b).getByText("Sent exactly once.")).toBeVisible();
@@ -268,7 +268,7 @@ test(
 
     // ---- private drafts are never shared -----------------------------------
     await message(a).fill("Admin private draft");
-    await say(b, "Discuss", "Teammate writes while the admin drafts.");
+    await say(b, "Team note", "Teammate writes while the admin drafts.");
     await expect(log(a).getByText("Teammate writes while the admin drafts."))
       .toBeVisible({ timeout: 30_000 });
     await expect(message(a)).toHaveValue("Admin private draft");
@@ -291,7 +291,7 @@ test(
 
     // ---- a durable question; a stale answer becomes a conflict -------------
     script(conversationId, "fs26-question");
-    await say(a, "Ask agent", "Plan it, please.");
+    await say(a, "Agent", "Plan it, please.");
     await expect(a.getByText("Which repositories should we import?"))
       .toBeVisible({ timeout: 60_000 });
     await expect(b.getByText("Which repositories should we import?"))
@@ -310,7 +310,7 @@ test(
     await expect(a.getByText("Someone already answered")).toBeVisible();
     await a.unroute(questionReads, blockReads);
     // Any event refreshes A; the recorded answer and its author replace the form.
-    await say(b, "Discuss", "Answered, thanks.");
+    await say(b, "Team note", "Answered, thanks.");
     await expect(a.getByText("Answered by " + teammateName)).toBeVisible({
       timeout: 30_000,
     });
@@ -344,7 +344,7 @@ test(
     await expect(a.getByText("You are offline.").first()).toBeVisible();
     await (await planningOnly(b)).uncheck({ force: true });
     await expect(await planningOnly(b)).not.toBeChecked();
-    await say(b, "Discuss", "Sent while the admin was offline.");
+    await say(b, "Team note", "Sent while the admin was offline.");
     await contextA.setOffline(false);
     await expect(log(a).getByText("Sent while the admin was offline."))
       .toBeVisible({ timeout: 45_000 });

@@ -176,6 +176,7 @@ const tailwindSourceDirectories = [
   "apps/web/src/pages/task-delivery/",
   "apps/web/src/pages/issues/",
   "apps/web/src/pages/batches/",
+  "apps/web/src/pages/plugins/",
 ];
 
 const tailwindSourceFiles = new Set([
@@ -316,6 +317,10 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/BatchPage.tsx",
   "apps/web/src/pages/BatchStartPage.tsx",
   "apps/web/src/pages/BatchesListPage.tsx",
+  "apps/web/src/pages/PluginAuthoringPage.tsx",
+  "apps/web/src/pages/PluginFramePage.tsx",
+  "apps/web/src/pages/PluginPage.tsx",
+  "apps/web/src/pages/PluginsPage.tsx",
 ]);
 
 const tailwindRootSelectors = new Set([

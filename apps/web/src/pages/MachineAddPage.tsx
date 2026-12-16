@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Translator } from "@bakery/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { StepItem, StepList } from "@bakery/ui";
+import { StepItem, StepList } from "@/components/ui/step-list";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InlineLink } from "@/components/ui/inline-link";

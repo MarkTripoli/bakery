@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { DetailRow, SetupKey, StepItem, StepList } from "@bakery/ui";
+import { DetailRow } from "@/components/ui/description-list";
+import { SetupKey } from "@/components/ui/code-block";
+import { StepItem, StepList } from "@/components/ui/step-list";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

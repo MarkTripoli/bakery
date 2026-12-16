@@ -1,5 +1,14 @@
 import { useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { CheckIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { DataText } from "@/components/page-layout";
 import {
   EVIDENCE_VALUE_LIMIT,
   type EvidenceRow,
@@ -9,22 +18,21 @@ import {
 } from "../../app/plugins.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
-/** One thing Bakery proved: the check icon, in the success colour, leading the sentence. */
 function CheckedLine({ children }: { readonly children: string }) {
   return (
-    <UI.DescriptionItem
+    <div
       data-testid="origin-checked-line"
-      icon={
-        <UI.Text variant="positive">
-          <UI.IconGlyph name="check" />
-        </UI.Text>
-      }
-      title={<UI.Text>{children}</UI.Text>}
-    />
+      className="flex items-start gap-2 text-sm"
+    >
+      <CheckIcon
+        aria-hidden="true"
+        className="mt-0.5 size-4 shrink-0 text-success"
+      />
+      <span>{children}</span>
+    </div>
   );
 }
 
-/** One of the publisher's own entries: its name as written at the start, its value at the end, cut when long. */
 function StatedRow({ row }: { readonly row: EvidenceRow }) {
   const { translate } = useI18n();
   const [all, setAll] = useState(false);
@@ -33,30 +41,30 @@ function StatedRow({ row }: { readonly row: EvidenceRow }) {
     ? `${row.value.slice(0, EVIDENCE_VALUE_LIMIT)}…`
     : row.value;
   return (
-    <UI.Stack gap="compact" data-testid="stated-row">
-      <UI.Stack gap="none">
-        <UI.Text variant="muted">{row.name}</UI.Text>
-        <UI.DataText>{shown}</UI.DataText>
-      </UI.Stack>
+    <div className="flex flex-col gap-2" data-testid="stated-row">
+      <div className="flex flex-col">
+        <span className="text-sm text-muted-foreground">{row.name}</span>
+        <DataText>{shown}</DataText>
+      </div>
       {long
         ? (
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="quiet"
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              className="pointer-coarse:h-11"
               onClick={() => setAll((previous) => !previous)}
             >
               {all
                 ? translate("settings.plugins.origin.showLess")
                 : translate("settings.plugins.origin.showAll")}
-            </UI.Button>
-          </UI.Inline>
+            </Button>
+          </div>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
-/** Source or Build: a label for the group of entries under it, never a heading. */
 function StatedPart(
   { title, rows, empty }: {
     readonly title: string;
@@ -65,24 +73,18 @@ function StatedPart(
   },
 ) {
   return (
-    <UI.Stack gap="compact">
-      <UI.Text variant="caption">{title}</UI.Text>
+    <div className="flex flex-col gap-2">
+      <p className="text-xs text-muted-foreground">{title}</p>
       {rows.length === 0
-        ? <UI.Text variant="muted">{empty}</UI.Text>
+        ? <p className="text-sm text-muted-foreground">{empty}</p>
         : rows.map((row) => <StatedRow key={row.name} row={row} />)}
-    </UI.Stack>
+    </div>
   );
 }
 
-/**
- * "Where version {v} came from": what Bakery proved, then what the publisher
- * only says. The proven group comes first and the stated group never carries a
- * pass mark, so the two cannot be mistaken for each other.
- */
 export function OriginDialog(
   { version, installedOn, onClose }: {
     readonly version: PluginVersion;
-    /** True for the version the install runs: its compatibility was checked on switching. */
     readonly installedOn: boolean;
     readonly onClose: () => void;
   },
@@ -90,21 +92,25 @@ export function OriginDialog(
   const { translate } = useI18n();
   const statedHeadingId = useId();
   return (
-    <UI.Dialog
-      open
-      onOpenChange={(next) => !next && onClose()}
-      title={translate("settings.plugins.origin.title", {
-        version: version.versionName,
-      })}
-      variant="information"
-      data-testid="plugin-origin"
-    >
-      <UI.Stack gap="standard">
-        <UI.Stack gap="tight" data-testid="origin-checked">
-          <UI.Heading level="subsection">
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        data-testid="plugin-origin"
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {translate("settings.plugins.origin.title", {
+              version: version.versionName,
+            })}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-2" data-testid="origin-checked">
+          <h3 className="text-sm font-semibold">
             {translate("settings.plugins.origin.checkedHeading")}
-          </UI.Heading>
-          <UI.DescriptionList>
+          </h3>
+          <div className="flex flex-col gap-2">
             <CheckedLine>
               {translate("settings.plugins.origin.matched", {
                 fingerprint: shortFingerprint(version.bundleDigest),
@@ -117,40 +123,42 @@ export function OriginDialog(
                 </CheckedLine>
               )
               : null}
-          </UI.DescriptionList>
-        </UI.Stack>
-        <UI.Stack gap="compact" data-testid="origin-stated">
-          <UI.Heading level="subsection" id={statedHeadingId}>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2" data-testid="origin-stated">
+          <h3 className="text-sm font-semibold" id={statedHeadingId}>
             {translate("settings.plugins.origin.statedHeading")}
-          </UI.Heading>
-          <UI.InlineNotice
-            tone="neutral"
+          </h3>
+          <div
             role="group"
             aria-labelledby={statedHeadingId}
+            className="flex flex-col gap-4 rounded-lg border bg-muted/40 p-4"
           >
-            <UI.Stack gap="standard">
-              <UI.Text variant="hint">
-                {translate("settings.plugins.origin.statedCaption")}
-              </UI.Text>
-              <StatedPart
-                title={translate("settings.plugins.origin.source")}
-                rows={evidenceRows(version.sourceEvidence)}
-                empty={translate("settings.plugins.origin.noSource")}
-              />
-              <StatedPart
-                title={translate("settings.plugins.origin.build")}
-                rows={evidenceRows(version.buildEvidence)}
-                empty={translate("settings.plugins.origin.noBuild")}
-              />
-            </UI.Stack>
-          </UI.InlineNotice>
-        </UI.Stack>
-        <UI.Inline gap="compact">
-          <UI.Button variant="secondary" onClick={onClose}>
+            <p className="text-sm text-muted-foreground">
+              {translate("settings.plugins.origin.statedCaption")}
+            </p>
+            <StatedPart
+              title={translate("settings.plugins.origin.source")}
+              rows={evidenceRows(version.sourceEvidence)}
+              empty={translate("settings.plugins.origin.noSource")}
+            />
+            <StatedPart
+              title={translate("settings.plugins.origin.build")}
+              rows={evidenceRows(version.buildEvidence)}
+              empty={translate("settings.plugins.origin.noBuild")}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            className="pointer-coarse:h-11"
+            onClick={onClose}
+          >
             {translate("settings.plugins.origin.close")}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
-    </UI.Dialog>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
