@@ -471,6 +471,7 @@ services:
       context: ..
       dockerfile: apps/worker/Dockerfile
     pull_policy: build
+    user: "0:0"
     working_dir: /workspace
     command:
       - sh
