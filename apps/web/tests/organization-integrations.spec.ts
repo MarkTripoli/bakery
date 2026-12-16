@@ -706,6 +706,7 @@ test("turning a connection off asks first and says nothing is deleted", async ({
   });
   await expect(dialog).toContainText("Nothing is deleted.");
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
   expect(world.seen.filter((call) => call.method === "PATCH")).toHaveLength(0);
   await page.getByRole("button", { name: "Turn off" }).click();
   await dialog.getByRole("button", { name: "Turn off" }).click();

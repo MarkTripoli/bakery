@@ -439,6 +439,7 @@ test("begin conflict with an App already stored shows the registered App", async
   f.beginAnswer = "conflict";
   await page.goto(PAGE_PATH);
   await expect(createButton(page)).toBeVisible();
+  await page.waitForLoadState("networkidle");
   f.current = registered;
   await createButton(page).click();
   await expect(page.getByText("Bakery Test 912345")).toBeVisible();

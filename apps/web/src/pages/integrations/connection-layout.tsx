@@ -43,7 +43,6 @@ export function ConfirmDialog(
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
         aria-describedby={undefined}
-        className="data-closed:animate-none"
         role="alertdialog"
         showCloseButton={false}
       >

@@ -74,7 +74,7 @@ export function ConnectionListRow(
       <span aria-hidden="true" className="flex-none">
         <ProviderMark name={providerName} provider={provider} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-w-48 flex-1 flex-col gap-0.5 md:min-w-0">
         <span className="min-w-0 text-sm font-medium">{title}</span>
         {purpose
           ? <span className="text-sm text-muted-foreground">{purpose}</span>
