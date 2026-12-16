@@ -1158,10 +1158,6 @@ test("a registered App opens on its details and Replace credentials is its own t
   await expect(page.getByRole("heading", { name: "Permissions" }))
     .toHaveCount(0);
   await still(page, "integrations-replace");
-  await page.evaluate(() => {
-    const focused = document.activeElement;
-    if (focused instanceof HTMLElement) focused.blur();
-  });
 });
 
 test("the notice that credentials were stored is above the tabs, whichever one is open", async ({ page }) => {
