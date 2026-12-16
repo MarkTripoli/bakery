@@ -5,11 +5,11 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
 import { LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { HelpTip } from "@/components/help-tip";
 import { cn } from "@/lib/utils";
 import { Notice } from "../task-conversation/Notice.tsx";
 import { PanelArtifactLink } from "../task-tools/PanelArtifactLink.tsx";
@@ -160,9 +160,9 @@ function RequestItem(
               <span className="text-xs text-muted-foreground">
                 {copy("agentBadge")}
               </span>
-              <UI.HelpTip label={copy("agentHelpLabel")} placement="above">
+              <HelpTip label={copy("agentHelpLabel")}>
                 {copy("agentHelp", { asker })}
-              </UI.HelpTip>
+              </HelpTip>
             </>
           )
           : null}

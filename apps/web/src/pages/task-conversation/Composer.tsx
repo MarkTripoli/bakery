@@ -10,6 +10,7 @@ import type { MentionField } from "../../mentions/useMentionField.tsx";
 import type { DraftIntent } from "./draft.ts";
 import { Notice } from "./Notice.tsx";
 import { useRunDock, useRunDockOutlet } from "../task-run-dock/run-dock.tsx";
+import { NoMachineBanner, useNoMachine } from "../task-run-dock/no-machine.tsx";
 
 export const MESSAGE_MAX = 20_000;
 export const MESSAGE_FIELD_ID = "task-message-field";
@@ -50,6 +51,7 @@ export function Composer(
   const startOffered = dock?.startOffered === true;
   const starting = startOffered && dock.starting;
   const startFields = useRunDockOutlet("startFields");
+  const noMachine = useNoMachine();
   const tooLong = body.length > MESSAGE_MAX;
   const locked = phase === "sending" || phase === "unknown";
   const canSend = !locked && !offline && body.trim() !== "" && !tooLong &&
@@ -109,6 +111,7 @@ export function Composer(
         {notice && <Notice role="none" tone={notice.tone}>{notice.text}
         </Notice>}
       </div>
+      {startOffered && noMachine ? <NoMachineBanner /> : null}
       <div className="@container/composer relative rounded-3xl border bg-card shadow-sm transition-shadow focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
         {mentionField.picker
           ? (
@@ -180,18 +183,18 @@ export function Composer(
             }}
           >
             <ToggleGroupItem
-              value="discuss"
-              aria-label={t("tasks.conversation.intent.discuss")}
-              title={t("tasks.conversation.intent.discussHint")}
-            >
-              {t("tasks.conversation.intent.discuss")}
-            </ToggleGroupItem>
-            <ToggleGroupItem
               value="ask"
               aria-label={t("tasks.conversation.intent.ask")}
               title={t("tasks.conversation.intent.askHint")}
             >
               {t("tasks.conversation.intent.ask")}
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="discuss"
+              aria-label={t("tasks.conversation.intent.discuss")}
+              title={t("tasks.conversation.intent.discussHint")}
+            >
+              {t("tasks.conversation.intent.discuss")}
             </ToggleGroupItem>
             {startOffered
               ? (

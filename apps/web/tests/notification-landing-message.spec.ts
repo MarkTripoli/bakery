@@ -333,11 +333,11 @@ test("a draft typed after landing survives, and Load earlier still adds the next
   await expect(messageOf(page, 4)).toHaveAttribute("data-landed", "true");
   const composer = composerOf(page);
   await expect(composer).toHaveAttribute("data-mode", "message");
-  await expect(composer.getByRole("radio", { name: "Discuss" })).toBeChecked();
+  await expect(composer.getByRole("radio", { name: "Agent" })).toBeChecked();
   await expect(composer.getByRole("radio", { name: "New run" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Start a run" }))
     .toHaveCount(0);
-  const draft = page.getByPlaceholder("Message this task…");
+  const draft = page.getByPlaceholder("Ask the agent to do something…");
   await draft.fill("My half-written reply");
   await page.getByRole("button", { name: "Load earlier messages" }).click();
   await expect(messageOf(page, 1)).toBeVisible();
@@ -405,18 +405,19 @@ test.describe("how the composer opens on a plain visit to a Draft task", () => {
       .toContainText("Fixed coding");
   });
 
-  test("when the workflows can't be loaded it opens on Discuss, and New run says why and tries again", async ({ page }) => {
+  test("when the workflows can't be loaded it opens on Agent, and New run says why and tries again", async ({ page }) => {
     const { control } = await world(page, {}, { workflows: "failed" });
     await page.goto(`/tasks/${taskId}`);
     const composer = composerOf(page);
-    await expect(page.getByPlaceholder("Message this task…")).toBeVisible();
+    await expect(page.getByPlaceholder("Ask the agent to do something…"))
+      .toBeVisible();
     await expect(composer).toHaveAttribute("data-mode", "message");
     await composer.getByRole("radio", { name: "New run" }).click();
     await expect(composer).toHaveAttribute("data-mode", "run");
     await expect(composer.getByText("Workflows couldn't be loaded."))
       .toBeVisible();
     await expect(composer.getByRole("combobox")).toHaveCount(0);
-    await expect(composer.getByRole("button", { name: "Start run" }))
+    await expect(composer.getByRole("button", { name: "Start agent" }))
       .toHaveCount(0);
     await windowStill(page, "composer-workflows-failed");
     control.workflows = "one";
@@ -427,16 +428,17 @@ test.describe("how the composer opens on a plain visit to a Draft task", () => {
       .toHaveCount(0);
   });
 
-  test("with no workflows it opens on Discuss, and New run says there are none", async ({ page }) => {
+  test("with no workflows it opens on Agent, and New run says there are none", async ({ page }) => {
     await world(page, {}, { workflows: "none" });
     await page.goto(`/tasks/${taskId}`);
     const composer = composerOf(page);
-    await expect(page.getByPlaceholder("Message this task…")).toBeVisible();
+    await expect(page.getByPlaceholder("Ask the agent to do something…"))
+      .toBeVisible();
     await expect(composer).toHaveAttribute("data-mode", "message");
     await composer.getByRole("radio", { name: "New run" }).click();
     await expect(composer.getByText("No workflows yet.")).toBeVisible();
     await expect(composer.getByRole("combobox")).toHaveCount(0);
-    await expect(composer.getByRole("button", { name: "Start run" }))
+    await expect(composer.getByRole("button", { name: "Start agent" }))
       .toHaveCount(0);
     await windowStill(page, "composer-workflows-none");
   });

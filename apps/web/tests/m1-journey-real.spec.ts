@@ -810,7 +810,7 @@ test("P4 plan: a real coordinator turn, a question, a revision and a refused sta
   const turnsBeforeDiscuss = (await api.get<{ items: unknown[] }>(
     `/v1/conversations/${j.conversationId}/turns`,
   )).items.length;
-  await say(page, "Discuss", "Let's keep this change tiny and exact.");
+  await say(page, "Team note", "Let's keep this change tiny and exact.");
   await expect(page.getByRole("log").getByText("keep this change tiny"))
     .toBeVisible();
   expect(
@@ -820,7 +820,7 @@ test("P4 plan: a real coordinator turn, a question, a revision and a refused sta
   ).toHaveLength(turnsBeforeDiscuss);
 
   // Ask agent: the real coordinator turn must pause at a real question.
-  await say(page, "Ask agent", M1_PLAN_REQUEST);
+  await say(page, "Agent", M1_PLAN_REQUEST);
   const plan = planRegion(page);
   await expect(questionCard(page).first().or(plan).first()).toBeVisible({
     timeout: 8 * MINUTE,
@@ -1509,7 +1509,7 @@ test("P9 changes, cancel and recover: revision 3, a cancelled run, a run queued 
   await fundedStep("P9 coordinator turn after the run");
   await say(
     page,
-    "Ask agent",
+    "Agent",
     "The run finished. Please revise the plan so the comment also names the fallback value.",
   );
   await expect(planRegion(page)).toContainText("Plan, version 3", {
@@ -1680,7 +1680,7 @@ test("P10 negatives: reject, expiry, stale and duplicate approvals never execute
   const rejected = await createPlanFirstTask(api, "M1 reject path");
   remember("rejectTaskId", rejected.id);
   await page.goto(`/tasks/${rejected.id}`);
-  await say(page, "Ask agent", M1_PLAN_ONLY_REQUEST);
+  await say(page, "Agent", M1_PLAN_ONLY_REQUEST);
   await expect(approve(page, 1)).toBeEnabled({ timeout: 8 * MINUTE });
   await page.getByRole("button", { name: "Reject", exact: true }).click();
   await page
@@ -1703,7 +1703,7 @@ test("P10 negatives: reject, expiry, stale and duplicate approvals never execute
   const expiring = await createPlanFirstTask(api, "M1 expiry path");
   remember("expiryTaskId", expiring.id);
   await page.goto(`/tasks/${expiring.id}`);
-  await say(page, "Ask agent", M1_PLAN_ONLY_REQUEST);
+  await say(page, "Agent", M1_PLAN_ONLY_REQUEST);
   await expect(approve(page, 1)).toBeEnabled({ timeout: 8 * MINUTE });
   const pending = await approvalForRevision(api, expiring.id, 1);
   expect(pending.status).toBe("open");
@@ -1780,7 +1780,7 @@ test("P10 negatives: reject, expiry, stale and duplicate approvals never execute
   // Expiry of an approved, unconsumed approval: only the read-through acts.
   await say(
     page,
-    "Ask agent",
+    "Agent",
     "The approval expired. Please propose the plan again.",
   );
   await expect(planRegion(page)).toContainText("Plan, version 2", {

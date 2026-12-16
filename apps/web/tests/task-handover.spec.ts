@@ -1142,7 +1142,7 @@ test.describe("hand over a running step to a new session", () => {
     await goOffline(page);
     await button(page).click();
     await expect(card(page).getByTestId("offline-read")).toBeVisible();
-    const composer = page.getByPlaceholder("Message this task…");
+    const composer = page.getByPlaceholder("Ask the agent to do something…");
     await composer.focus();
     await context.setOffline(false);
     await expect(page.getByTestId("handover-choice")).toBeVisible();

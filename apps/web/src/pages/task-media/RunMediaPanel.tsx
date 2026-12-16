@@ -1,4 +1,4 @@
-import { MediaPoster } from "@bakery/ui";
+import { MediaPoster } from "./MediaPoster.tsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Notice } from "../task-conversation/Notice.tsx";

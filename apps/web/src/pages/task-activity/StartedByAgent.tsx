@@ -1,9 +1,11 @@
-import * as UI from "@bakery/ui";
-import { RouterLink } from "../../app/router-link.tsx";
+import { createLink } from "@tanstack/react-router";
+import { InlineLink } from "@/components/ui/inline-link";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LINK_SLOT, withLink } from "../with-link.tsx";
 import { actorLabel, startedByAgent } from "./model.ts";
 import { useRunActivity } from "./use-run-activity.ts";
+
+const TaskLink = createLink(InlineLink);
 
 export function StartedByAgent({ runId }: { readonly runId: string }) {
   const { translate: t } = useI18n();
@@ -12,7 +14,10 @@ export function StartedByAgent({ runId }: { readonly runId: string }) {
   );
   if (entry === undefined) return null;
   return (
-    <UI.Text data-ui-region="started-by-agent" variant="muted">
+    <p
+      data-ui-region="started-by-agent"
+      className="text-sm text-muted-foreground"
+    >
       {entry.taskId === null
         ? t("tasks.run.activity.startedByUnlinked", {
           actor: actorLabel(t, entry),
@@ -22,14 +27,10 @@ export function StartedByAgent({ runId }: { readonly runId: string }) {
             actor: actorLabel(t, entry),
             task: LINK_SLOT,
           }),
-          <RouterLink
-            params={{ taskId: entry.taskId }}
-            to="/tasks/$taskId"
-            variant="sentence"
-          >
+          <TaskLink params={{ taskId: entry.taskId }} to="/tasks/$taskId">
             {entry.taskTitle}
-          </RouterLink>,
+          </TaskLink>,
         )}
-    </UI.Text>
+    </p>
   );
 }

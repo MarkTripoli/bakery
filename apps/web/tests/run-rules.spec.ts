@@ -179,7 +179,10 @@ test.describe("Rules this run used", () => {
         reason: "source_policy_changed",
       },
     });
-    const start = page.getByRole("button", { name: "Start run", exact: true });
+    const start = page.getByRole("button", {
+      name: "Start agent",
+      exact: true,
+    });
     await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
       label: "Fixed coding",
     });
