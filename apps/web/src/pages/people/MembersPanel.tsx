@@ -243,13 +243,13 @@ export function MembersPanel(props: MembersPanelProps) {
           <TableHead>
             {translate("settings.orgAccess.column.member")}
           </TableHead>
-          <TableHead className="w-56">
+          <TableHead className="w-40">
             {translate("settings.orgAccess.column.appliesTo")}
           </TableHead>
-          <TableHead className="w-48">
+          <TableHead className="w-36">
             {translate("settings.orgAccess.column.role")}
           </TableHead>
-          <TableHead className="w-24 text-right">
+          <TableHead className="w-16 text-right">
             {translate("settings.orgAccess.column.actions")}
           </TableHead>
         </TableRow>
@@ -273,7 +273,7 @@ export function MembersPanel(props: MembersPanelProps) {
             <TableCell>
               {appliesCell(membership, true)}
             </TableCell>
-            <TableCell>{roleControl(membership)}</TableCell>
+            <TableCell>{roleControl(membership, "w-32")}</TableCell>
             <TableCell className="text-right">
               {moreMenu(membership, true)}
             </TableCell>
