@@ -332,7 +332,7 @@ export function Chooser(
                 header: t("tasks.waiting.chooser.column.provider"),
                 width: "26%",
                 cell: (row: Target) => (
-                  <span className="flex items-center gap-2">
+                  <span className="flex min-w-0 items-center gap-2 pr-4">
                     <ProviderMark
                       name={row.providerName}
                       provider={row.provider}

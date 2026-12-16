@@ -165,7 +165,7 @@ export function useLaneColumns(
           <p
             className={lane.prerequisites.length === 0
               ? "text-xs text-foreground/70"
-              : "text-xs text-foreground/70"}
+              : "text-xs text-foreground"}
           >
             {lane.prerequisites.length === 0
               ? t("tasks.coordination.lane.noPrerequisites")
@@ -306,7 +306,7 @@ export function LaneCards(
                 <p
                   className={lane.prerequisites.length === 0
                     ? "text-xs text-foreground/70"
-                    : "text-xs text-foreground/70"}
+                    : "text-xs text-foreground"}
                 >
                   {lane.prerequisites.length === 0
                     ? t("tasks.coordination.lane.noPrerequisites")
