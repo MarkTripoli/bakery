@@ -170,3 +170,112 @@ test("label rules rank, hold, resume and gate a task, each step in the run histo
     await fixture.close();
   }
 });
+
+function applyObserved(
+  fixture: SocketFixture,
+  labels: AppliedLabel[],
+  observedAt: string,
+) {
+  return withPgTransaction(
+    fixture.pgDatabase,
+    (transaction) =>
+      applyLabelRules(transaction, {
+        organizationId: fixture.organizationId,
+        item: {
+          kind: "task",
+          ref: fixture.taskId,
+          taskId: fixture.taskId,
+          repositoryId: null,
+        },
+        labels,
+        traceId: crypto.randomUUID().replaceAll("-", ""),
+        observedAt,
+      }),
+  );
+}
+
+test("an answer older than the stored one changes nothing; one as new or newer applies", async () => {
+  const fixture = await openSocketFixture();
+  try {
+    await seedRun(fixture, "running");
+    await addRule(fixture, "needs-owner-input", [{ kind: "needsOwnerInput" }]);
+    const hold = [{ name: "needs-owner-input", appliedBy: member }];
+
+    await applyObserved(fixture, hold, "2026-08-02T00:00:00.000Z");
+    const older = await applyObserved(
+      fixture,
+      [],
+      "2026-08-01T00:00:00.000Z",
+    );
+    assertEquals(older.actions, []);
+    assertEquals(older.held, true);
+    assertEquals((await state(fixture))?.held, true);
+    assertEquals(await history(fixture), [
+      ["held", "needs-owner-input", "needs-owner-input"],
+    ]);
+
+    const same = await applyObserved(fixture, [], "2026-08-02T00:00:00.000Z");
+    assertEquals(same.actions.map(({ action }) => action), ["resumed"]);
+    assertEquals((await state(fixture))?.held, false);
+  } finally {
+    await cleanupAuthFixture(fixture.pgDatabase, [fixture.email]);
+    await fixture.close();
+  }
+});
+
+test("two first applications of one item at once start its workflow and record its history once", async () => {
+  const fixture = await openSocketFixture();
+  try {
+    await seedRun(fixture, "running");
+    await addRule(fixture, "deploy", [{
+      kind: "triggerWorkflow",
+      workflow: "deploy-flow",
+    }]);
+    let entered!: () => void;
+    const inside = new Promise<void>((resolve) => entered = resolve);
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => release = resolve);
+    const fired: string[] = [];
+    const applyOnce = () =>
+      withPgTransaction(
+        fixture.pgDatabase,
+        (transaction) =>
+          applyLabelRules(transaction, {
+            organizationId: fixture.organizationId,
+            item: {
+              kind: "task",
+              ref: fixture.taskId,
+              taskId: fixture.taskId,
+              repositoryId: null,
+            },
+            labels: [{ name: "deploy", appliedBy: member }],
+            traceId: crypto.randomUUID().replaceAll("-", ""),
+            triggerWorkflow: async (_transaction, request) => {
+              fired.push(request.workflow);
+              entered();
+              await released;
+              return { fired: true, outcome: "started" };
+            },
+          }),
+      );
+    const first = applyOnce();
+    await inside;
+    const second = applyOnce();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    const [one, two] = await Promise.all([first, second]);
+    assertEquals(fired, ["deploy-flow"]);
+    assertEquals(
+      [...one.actions, ...two.actions].map(({ action }) => action),
+      ["workflow_triggered"],
+    );
+    assertEquals(await history(fixture), [[
+      "workflow_triggered",
+      "deploy",
+      "deploy",
+    ]]);
+  } finally {
+    await cleanupAuthFixture(fixture.pgDatabase, [fixture.email]);
+    await fixture.close();
+  }
+});

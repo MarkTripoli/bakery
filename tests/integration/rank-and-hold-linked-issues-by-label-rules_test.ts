@@ -1,5 +1,9 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
+import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
+import { upsertFact } from "../../apps/server/src/modules/integrations/remote-facts.ts";
+import { labelMergeCheckForTask } from "../../apps/server/src/modules/agents/label-rule-apply.ts";
+import { ticketCall } from "../helpers/ticket-admission/operations-http.ts";
 import { registerNotificationProjection } from "../../apps/server/src/modules/work/notification-projection.ts";
 import {
   runTicketSourceStep,
@@ -10,6 +14,7 @@ import {
   automaticPolicy,
   createMemoryFactIndex,
   EXECUTE_LABEL,
+  LABELER_LOGIN,
   type MemoryFactIndex,
   seedLabeler,
   type TicketFixture,
@@ -26,12 +31,13 @@ async function addRule(
   fx: TicketFixture,
   name: string,
   behaviours: unknown[],
+  trustedActors: string[] = [],
 ): Promise<void> {
   await fx.owner.query(
     `insert into bakery.label_rules (
        id, organization_id, name, normalized_name, description, behaviours,
        trusted_actors
-     ) values ($1, $2, $3, $4, $5, $6::jsonb, '[]'::jsonb)`,
+     ) values ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)`,
     [
       crypto.randomUUID(),
       fx.organizationId,
@@ -39,6 +45,7 @@ async function addRule(
       name.toLowerCase(),
       "Gives the label a meaning Bakery acts on.",
       JSON.stringify(behaviours),
+      JSON.stringify(trustedActors),
     ],
   );
 }
@@ -222,4 +229,117 @@ test("a hold label tells the admins on the linked issue before any task exists, 
       [fx.organizationId],
     );
     assertEquals(skipped.rows, []);
+  }));
+
+const GATE_LABEL = "ready-to-merge";
+
+async function storedLabels(fx: TicketFixture, ref: string) {
+  const found = await fx.owner.query<{ labels: unknown }>(
+    `select labels from bakery.label_rule_item_states
+      where organization_id = $1 and item_kind = 'linked_issue'
+        and item_ref = $2`,
+    [fx.organizationId, ref],
+  );
+  return found.rows[0]?.labels;
+}
+
+async function linkedTask(
+  fx: TicketFixture,
+  sourceId: string,
+  number: number,
+): Promise<string> {
+  const link = await fx.owner.query<{ taskId: string }>(
+    `select link.task_id as "taskId"
+       from bakery.ticket_task_links as link
+      where link.organization_id = $1 and link.external_ticket_id = $2
+        and link.role = 'primary'`,
+    [fx.organizationId, await ticketId(fx, sourceId, number)],
+  );
+  return link.rows[0].taskId;
+}
+
+function mergeCheck(fx: TicketFixture, taskId: string) {
+  return withPgTransaction(
+    fx.owner,
+    (transaction) =>
+      labelMergeCheckForTask(transaction, fx.organizationId, taskId),
+  );
+}
+
+test("an admin's manual sync records who applied each gating label", () =>
+  withTicketFixture(async (fx) => {
+    const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
+    seedLabeler(fx);
+    await addRule(fx, GATE_LABEL, [{ kind: "mergeGate" }], [LABELER_LOGIN]);
+    fx.reader.setIssue({ number: 3001 });
+    await fx.admit(sourceId, { number: 3001, intent: "plan" });
+
+    fx.reader.setIssue({ number: 3001, labels: [GATE_LABEL, "bug"] });
+    fx.reader.setLabelApplied(3001, GATE_LABEL, { actorLogin: LABELER_LOGIN });
+    const synced = await ticketCall(
+      fx,
+      "POST",
+      `/v1/ticket-sources/${sourceId}/syncs`,
+      { body: {} },
+    );
+    assertEquals(synced.status, 201);
+    assertEquals(await storedLabels(fx, `${sourceId}#3001`), [
+      {
+        name: GATE_LABEL,
+        appliedBy: { kind: "external", login: LABELER_LOGIN },
+      },
+      { name: "bug", appliedBy: { kind: "unknown" } },
+    ]);
+  }));
+
+test("a merge gate stops counting once the provider reports a newer change to its issue, until a sync reads it again", () =>
+  withTicketFixture(async (fx) => {
+    const index = createMemoryFactIndex();
+    const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
+    seedLabeler(fx);
+    await addRule(fx, GATE_LABEL, [{ kind: "mergeGate" }], [LABELER_LOGIN]);
+    fx.reader.setIssue({ number: 4001 });
+    await fx.admit(sourceId, { number: 4001, intent: "start" });
+    const taskId = await linkedTask(fx, sourceId, 4001);
+
+    const readAt = "2026-08-01T00:00:00.000Z";
+    fx.reader.setIssue({
+      number: 4001,
+      labels: [GATE_LABEL],
+      updatedAt: readAt,
+    });
+    fx.reader.setLabelApplied(4001, GATE_LABEL, { actorLogin: LABELER_LOGIN });
+    await step(fx, index, sourceId);
+    assertEquals((await mergeCheck(fx, taskId)).passed, true);
+
+    const changedAt = "2026-08-02T00:00:00.000Z";
+    await withPgTransaction(fx.owner, (transaction) =>
+      upsertFact(transaction, {
+        organizationId: fx.organizationId,
+        resourceId: fx.resource.id,
+        kind: "issue",
+        externalId: "904001",
+        number: 4001,
+        headSha: null,
+        state: "open",
+        conclusion: null,
+        providerUpdatedAt: new Date(changedAt),
+        observedStartedAt: new Date(changedAt),
+        summary: { labels: [], locked: false, stateReason: null },
+      }));
+    const stale = await mergeCheck(fx, taskId);
+    assertEquals(stale.passed, false);
+    assertEquals(stale.failures.map(({ ruleName }) => ruleName), [GATE_LABEL]);
+
+    fx.reader.setIssue({ number: 4001, labels: [], updatedAt: changedAt });
+    await step(fx, index, sourceId);
+    assertEquals((await mergeCheck(fx, taskId)).passed, false);
+
+    fx.reader.setIssue({
+      number: 4001,
+      labels: [GATE_LABEL],
+      updatedAt: "2026-08-03T00:00:00.000Z",
+    });
+    await step(fx, index, sourceId);
+    assertEquals((await mergeCheck(fx, taskId)).passed, true);
   }));

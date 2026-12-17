@@ -500,6 +500,7 @@ export async function runTicketSourceStep(
               transaction: tx,
             },
             source,
+            handle,
             candidate,
             answer,
             signal,
@@ -553,7 +554,7 @@ export async function runTicketSourceStep(
         index,
         candidate,
         "ticket_labels",
-        (tx) => applyCandidateLabels(tx, source, candidate, answer),
+        (tx) => applyCandidateLabels(tx, source, handle, candidate, answer),
       );
       if (ordinal !== null) ordinals.set(index, ordinal);
     } catch (error) {
@@ -744,12 +745,14 @@ const NEW_CANDIDATE_ORDINAL = -1;
 async function applyCandidateLabels(
   transaction: PgTransactionClient,
   source: TicketSource,
+  handle: TicketSourceHandle,
   candidate: SyncCandidate,
   answer: TicketPrefetch,
 ): Promise<number | null> {
   const stored = await storeCandidateLabels(
     transaction,
     source,
+    handle,
     candidate,
     answer,
   );
@@ -758,9 +761,22 @@ async function applyCandidateLabels(
   return priorityOrdinal(stored.evaluation.priority?.rank ?? null);
 }
 
+export function labeledEventFields(
+  handle: Pick<TicketSourceHandle, "externalRepositoryId">,
+  number: number,
+): Record<string, number> {
+  const repositoryId = /^[0-9]+$/.test(handle.externalRepositoryId)
+    ? Number(handle.externalRepositoryId)
+    : null;
+  return repositoryId === null || !Number.isSafeInteger(repositoryId)
+    ? { number }
+    : { number, repositoryId };
+}
+
 function storeCandidateLabels(
   transaction: PgTransactionClient,
   source: TicketSource,
+  handle: TicketSourceHandle,
   candidate: SyncCandidate,
   answer: TicketPrefetch,
 ): Promise<StoredLabelRules | null> {
@@ -772,10 +788,12 @@ function storeCandidateLabels(
       ref: linkedIssueRef(source.id, candidate.number),
       taskId: null,
       repositoryId: source.repositoryId,
+      eventFields: labeledEventFields(handle, candidate.number),
     },
     labels: appliedLabelsOf(answer.issue.snapshot.labels, answer),
     traceId: crypto.randomUUID().replaceAll("-", ""),
     triggerWorkflow: triggerLabelWorkflow,
+    observedAt: answer.issue.providerUpdatedAt,
   });
 }
 
@@ -783,12 +801,19 @@ function storeCandidateLabels(
 async function dispatchCandidate(
   deps: AdmissionDeps,
   source: TicketSource,
+  handle: TicketSourceHandle,
   candidate: SyncCandidate,
   answer: TicketPrefetch,
   signal: AbortSignal,
 ): Promise<SyncCandidateResult> {
   const labels = candidate.kind === "new"
-    ? await storeCandidateLabels(deps.transaction!, source, candidate, answer)
+    ? await storeCandidateLabels(
+      deps.transaction!,
+      source,
+      handle,
+      candidate,
+      answer,
+    )
     : null;
   const decided = await decideCandidate(
     deps,

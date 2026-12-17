@@ -6,9 +6,12 @@ import {
 } from "../../packages/contracts/src/label-rules.ts";
 import {
   appliedLabelsOf,
+  labeledEventFields,
 } from "../../apps/server/src/modules/work/ticket-sync.ts";
+import { triggerLabelWorkflow } from "../../apps/server/src/modules/workflows/label-workflow-trigger.ts";
 import {
   applyLabelRules,
+  isOlderObservation,
   NO_LABEL_RULE_EFFECTS,
   planLabelRuleActions,
   priorityOrdinal,
@@ -208,6 +211,14 @@ test("a gating label whose applier is unknown is ignored with that reason, and s
   assertEquals(plan.effects.priority?.rank, "top");
 });
 
+const FRESH_STATE = {
+  id: "88888888-8888-4888-8888-888888888888",
+  labels: [],
+  effects: {},
+  version: 1,
+  observed_at: null,
+};
+
 function fakeTransaction(calls: { sql: string; values: unknown[] }[]) {
   return {
     query: (sql: string, values: unknown[] = []) => {
@@ -223,6 +234,9 @@ function fakeTransaction(calls: { sql: string; values: unknown[] }[]) {
             enabled: true,
           })),
         });
+      }
+      if (/from bakery\.label_rule_item_states/.test(sql)) {
+        return Promise.resolve({ rows: [FRESH_STATE] });
       }
       if (/event_clock/.test(sql)) {
         return Promise.resolve({ rows: [{ sequence: "1" }] });
@@ -258,9 +272,9 @@ function applyDeploy(
 
 function storedWorkflows(calls: { sql: string; values: unknown[] }[]) {
   const state = calls.find(({ sql }) =>
-    /insert into bakery\.label_rule_item_states/.test(sql)
+    /update bakery\.label_rule_item_states/.test(sql)
   );
-  return (JSON.parse(String(state?.values[7])) as { workflows: string[] })
+  return (JSON.parse(String(state?.values[4])) as { workflows: string[] })
     .workflows;
 }
 
@@ -304,6 +318,9 @@ test("applying records one history event per action with the rule and label", as
             enabled: true,
           })),
         });
+      }
+      if (/from bakery\.label_rule_item_states/.test(sql)) {
+        return Promise.resolve({ rows: [FRESH_STATE] });
       }
       if (/event_clock/.test(sql)) {
         return Promise.resolve({ rows: [{ sequence: "1" }] });
@@ -360,7 +377,151 @@ test("applying records one history event per action with the rule and label", as
     true,
   );
   const state = calls.find(({ sql }) =>
-    /insert into bakery\.label_rule_item_states/.test(sql)
+    /update bakery\.label_rule_item_states/.test(sql)
   );
-  assertEquals(state?.values.slice(8, 10), [0, true]);
+  assertEquals(state?.values.slice(5, 7), [0, true]);
+});
+
+test("a first application claims the item's row before it reads and plans under the lock", async () => {
+  const calls: { sql: string; values: unknown[] }[] = [];
+  await applyDeploy(calls, { fired: true, outcome: "started" });
+  const order = calls.map(({ sql }) =>
+    /insert into bakery\.label_rule_item_states[\s\S]*on conflict[\s\S]*do nothing/
+        .test(sql)
+      ? "claim"
+      : /from bakery\.label_rule_item_states[\s\S]*for update/.test(sql)
+      ? "lock"
+      : /update bakery\.label_rule_item_states/.test(sql)
+      ? "write"
+      : null
+  ).filter((step) => step !== null);
+  assertEquals(order, ["claim", "lock", "write"]);
+});
+
+test("an observation older than the stored one is stale; a missing or equal one is not", () => {
+  const stored = new Date("2026-08-02T00:00:00.000Z");
+  assertEquals(isOlderObservation("2026-08-01T00:00:00.000Z", stored), true);
+  assertEquals(isOlderObservation("2026-08-02T00:00:00.000Z", stored), false);
+  assertEquals(isOlderObservation("2026-08-03T00:00:00.000Z", stored), false);
+  assertEquals(isOlderObservation(null, stored), false);
+  assertEquals(isOlderObservation("2026-08-01T00:00:00.000Z", null), false);
+});
+
+test("a stale answer writes nothing and records no action", async () => {
+  const calls: { sql: string; values: unknown[] }[] = [];
+  const base = fakeTransaction(calls);
+  const transaction = {
+    query: (sql: string, values: unknown[] = []) =>
+      /select id, labels, effects, version, observed_at/.test(sql)
+        ? (calls.push({ sql, values }),
+          Promise.resolve({
+            rows: [{
+              ...FRESH_STATE,
+              labels: [{ name: "needs-owner-input", appliedBy: member }],
+              effects: {
+                hold: {
+                  ruleId: HOLD,
+                  ruleName: "needs-owner-input",
+                  label: "needs-owner-input",
+                },
+              },
+              observed_at: new Date("2026-08-02T00:00:00.000Z"),
+            }],
+          }))
+        : base.query(sql, values),
+  } as unknown as Parameters<typeof applyLabelRules>[0];
+  const applied = await applyLabelRules(transaction, {
+    organizationId: "55555555-5555-4555-8555-555555555555",
+    item: {
+      kind: "linked_issue",
+      ref: "66666666-6666-4666-8666-666666666666#14",
+      taskId: null,
+      repositoryId: null,
+    },
+    labels: [],
+    traceId: "0123456789abcdef0123456789abcdef",
+    observedAt: "2026-08-01T00:00:00.000Z",
+  });
+  assertEquals(applied.actions, []);
+  assertEquals(applied.held, true);
+  assertEquals(
+    calls.some(({ sql }) => /update bakery\.label_rule_item_states/.test(sql)),
+    false,
+  );
+});
+
+const WORKFLOW = "99999999-9999-4999-8999-999999999999";
+const VERSION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+function workflowTransaction(locked: unknown[][]) {
+  return {
+    query: (sql: string, values: unknown[] = []) => {
+      if (/from bakery\.workflow_definitions definition/.test(sql)) {
+        return Promise.resolve({
+          rows: [{
+            workflow_id: WORKFLOW,
+            version_id: VERSION,
+            starts: [
+              {
+                id: "any-label",
+                on: {
+                  kind: "event",
+                  eventKind: "work_item.labeled",
+                  filter: {},
+                },
+              },
+              {
+                id: "this-issue",
+                on: {
+                  kind: "event",
+                  eventKind: "work_item.labeled",
+                  filter: { number: 13, repositoryId: 4242 },
+                },
+              },
+              {
+                id: "other-issue",
+                on: {
+                  kind: "event",
+                  eventKind: "work_item.labeled",
+                  filter: { number: 14 },
+                },
+              },
+            ],
+          }],
+        });
+      }
+      if (/from bakery\.workflow_definitions[\s\S]*for update/.test(sql)) {
+        locked.push(values);
+        return Promise.resolve({ rows: [] });
+      }
+      return Promise.resolve({ rows: [] });
+    },
+  } as unknown as Parameters<typeof triggerLabelWorkflow>[0];
+}
+
+test("a label workflow tries every live start whose filter matches the item, and no other", async () => {
+  const locked: unknown[][] = [];
+  const outcome = await triggerLabelWorkflow(workflowTransaction(locked), {
+    organizationId: "55555555-5555-4555-8555-555555555555",
+    item: {
+      kind: "linked_issue",
+      ref: "66666666-6666-4666-8666-666666666666#13",
+      taskId: null,
+      repositoryId: "77777777-7777-4777-8777-777777777777",
+      eventFields: labeledEventFields({ externalRepositoryId: "4242" }, 13),
+    },
+    workflow: WORKFLOW,
+  });
+  assertEquals(locked.length, 2);
+  assertEquals(outcome, { fired: false, outcome: "superseded" });
+});
+
+test("the labelled event carries the issue number and the provider repository id when it is numeric", () => {
+  assertEquals(labeledEventFields({ externalRepositoryId: "4242" }, 13), {
+    number: 13,
+    repositoryId: 4242,
+  });
+  assertEquals(labeledEventFields({ externalRepositoryId: "owner/repo" }, 13), {
+    number: 13,
+  });
 });

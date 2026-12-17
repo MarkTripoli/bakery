@@ -27,6 +27,7 @@ export type LabelRuleItem = Readonly<{
   ref: string;
   taskId: string | null;
   repositoryId: string | null;
+  eventFields?: Readonly<Record<string, string | number>>;
 }>;
 
 type Cause = Readonly<{ ruleId: string; ruleName: string; label: string }>;
@@ -223,6 +224,7 @@ type StateRow = {
   labels: unknown;
   effects: unknown;
   version: number;
+  observed_at: Date | null;
 };
 
 function parseActor(value: unknown): LabelActor {
@@ -342,6 +344,7 @@ export type LabelRuleInput = Readonly<{
   labels: readonly AppliedLabel[];
   traceId: string;
   triggerWorkflow?: WorkflowTrigger;
+  observedAt?: string | null;
 }>;
 
 export type StoredLabelRules = Readonly<{
@@ -368,56 +371,51 @@ export async function storeLabelRules(
 ): Promise<StoredLabelRules> {
   const { organizationId, item } = input;
   const rules = await readEnabledLabelRules(transaction, organizationId);
-  const found = await transaction.query<StateRow>(
-    `select id, labels, effects, version
-       from bakery.label_rule_item_states
-      where organization_id = $1 and item_kind = $2 and item_ref = $3
-        for update`,
-    [organizationId, item.kind, item.ref],
-  );
-  const stored = found.rows[0];
   const evaluation = evaluateLabels(rules, input.labels);
-  if (stored === undefined && rules.length === 0) {
+  const stored = await lockItemState(
+    transaction,
+    organizationId,
+    item,
+    rules.length > 0,
+  );
+  if (stored === undefined) {
     return { evaluation, held: false, record: () => Promise.resolve([]) };
+  }
+  if (isOlderObservation(input.observedAt ?? null, stored.observed_at)) {
+    const kept = parseEffects(stored.effects);
+    return {
+      evaluation: evaluateLabels(rules, parseStoredLabels(stored.labels)),
+      held: kept.hold !== null,
+      record: () => Promise.resolve([]),
+    };
   }
   const plan = await fireWorkflows(
     transaction,
     { organizationId, item, triggerWorkflow: input.triggerWorkflow },
-    planLabelRuleActions(
-      stored === undefined
-        ? NO_LABEL_RULE_EFFECTS
-        : parseEffects(stored.effects),
-      evaluation,
-    ),
+    planLabelRuleActions(parseEffects(stored.effects), evaluation),
   );
-  const id = stored?.id ?? crypto.randomUUID();
+  const id = stored.id;
   await transaction.query(
-    `insert into bakery.label_rule_item_states (
-       id, organization_id, item_kind, item_ref, task_id, repository_id,
-       labels, effects, priority_ordinal, held
-     ) values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10)
-     on conflict (organization_id, item_kind, item_ref) do update
-       set task_id = coalesce(excluded.task_id, label_rule_item_states.task_id),
-           repository_id = coalesce(
-             excluded.repository_id, label_rule_item_states.repository_id
-           ),
-           labels = excluded.labels,
-           effects = excluded.effects,
-           priority_ordinal = excluded.priority_ordinal,
-           held = excluded.held,
-           updated_at = now(),
-           version = label_rule_item_states.version + 1`,
+    `update bakery.label_rule_item_states
+        set task_id = coalesce($2::uuid, task_id),
+            repository_id = coalesce($3::uuid, repository_id),
+            labels = $4::jsonb,
+            effects = $5::jsonb,
+            priority_ordinal = $6,
+            held = $7,
+            observed_at = greatest(observed_at, $8::timestamptz),
+            updated_at = now(),
+            version = version + 1
+      where id = $1`,
     [
       id,
-      organizationId,
-      item.kind,
-      item.ref,
       item.taskId,
       item.repositoryId,
       JSON.stringify(input.labels),
       JSON.stringify(plan.effects),
       priorityOrdinal(plan.effects.priority?.rank ?? null),
       plan.effects.hold !== null,
+      input.observedAt ?? null,
     ],
   );
   const record = async (): Promise<readonly LabelRuleAction[]> => {
@@ -448,6 +446,46 @@ export async function storeLabelRules(
     return recorded;
   };
   return { evaluation, held: plan.effects.hold !== null, record };
+}
+
+export function isOlderObservation(
+  observedAt: string | null,
+  storedAt: Date | null,
+): boolean {
+  if (observedAt === null || storedAt === null) return false;
+  return Date.parse(observedAt) < storedAt.getTime();
+}
+
+async function lockItemState(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  item: LabelRuleItem,
+  create: boolean,
+): Promise<StateRow | undefined> {
+  if (create) {
+    await transaction.query(
+      `insert into bakery.label_rule_item_states (
+         id, organization_id, item_kind, item_ref, task_id, repository_id
+       ) values ($1, $2, $3, $4, $5, $6)
+       on conflict (organization_id, item_kind, item_ref) do nothing`,
+      [
+        crypto.randomUUID(),
+        organizationId,
+        item.kind,
+        item.ref,
+        item.taskId,
+        item.repositoryId,
+      ],
+    );
+  }
+  const found = await transaction.query<StateRow>(
+    `select id, labels, effects, version, observed_at
+       from bakery.label_rule_item_states
+      where organization_id = $1 and item_kind = $2 and item_ref = $3
+        for update`,
+    [organizationId, item.kind, item.ref],
+  );
+  return found.rows[0];
 }
 
 export async function readLabelHold(
@@ -487,8 +525,22 @@ export async function labelMergeCheckForTask(
   const rules = (await readEnabledLabelRules(transaction, organizationId))
     .filter((rule) => rule.behaviours.some(({ kind }) => kind === "mergeGate"));
   if (rules.length === 0) return { passed: true, failures: [] };
-  const states = await transaction.query<{ labels: unknown }>(
-    `select state.labels
+  const states = await transaction.query<{ labels: unknown; stale: boolean }>(
+    `select state.labels,
+            exists (
+              select 1
+                from bakery.ticket_sources as source
+                join bakery.integration_remote_facts as fact
+                  on fact.organization_id = source.organization_id
+                 and fact.resource_id = source.integration_resource_id
+                 and fact.kind = 'issue'
+               where state.item_kind = 'linked_issue'
+                 and source.organization_id = state.organization_id
+                 and source.id::text = split_part(state.item_ref, '#', 1)
+                 and fact.number::text = split_part(state.item_ref, '#', 2)
+                 and (state.observed_at is null
+                   or fact.provider_updated_at > state.observed_at)
+            ) as stale
        from bakery.label_rule_item_states as state
       where state.organization_id = $1
         and (
@@ -505,7 +557,9 @@ export async function labelMergeCheckForTask(
         )`,
     [organizationId, taskId],
   );
-  const labels = states.rows.flatMap((row) => parseStoredLabels(row.labels));
+  const labels = states.rows.flatMap((row) =>
+    row.stale ? [] : parseStoredLabels(row.labels)
+  );
   return checkLabelMergeGates(evaluateLabels(rules, labels));
 }
 

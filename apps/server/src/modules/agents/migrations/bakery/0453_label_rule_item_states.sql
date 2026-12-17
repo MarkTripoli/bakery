@@ -10,6 +10,7 @@ create table bakery.label_rule_item_states (
   effects jsonb not null default '{}'::jsonb,
   priority_ordinal integer,
   held boolean not null default false,
+  observed_at timestamptz,
   version integer not null default 1,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
