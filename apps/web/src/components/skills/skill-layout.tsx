@@ -1,14 +1,20 @@
+import type { ComponentProps } from "react";
+import { PageTitle } from "../page-layout.tsx";
+
 export {
   ChoiceOption,
   ConfirmDialog,
   DataText,
   DetailItem,
   DetailList,
-  type NoticeTone,
-  PageCrumbs as SkillCrumbs,
-  type PageCrumb as SkillCrumb,
-  PageFrame as SkillPageFrame,
-  PageHeader as SkillPageHeader,
-  Panel as SkillPanel,
   Notice as SkillNotice,
+  type NoticeTone,
+  type PageCrumb as SkillCrumb,
+  PageCrumbs as SkillCrumbs,
+  PageFrame as SkillPageFrame,
+  Panel as SkillPanel,
 } from "../page-layout.tsx";
+
+export function SkillPageHeader(props: ComponentProps<typeof PageTitle>) {
+  return <PageTitle {...props} className="border-b pb-4" />;
+}
