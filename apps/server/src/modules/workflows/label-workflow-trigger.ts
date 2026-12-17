@@ -20,20 +20,29 @@ export async function triggerLabelWorkflow(
     organizationId: string;
     item: LabelRuleItem;
     workflow: string;
+    startedStarts: readonly string[];
   }>,
 ): Promise<WorkflowTriggerOutcome> {
-  const { organizationId, item, workflow } = request;
+  const { organizationId, item, workflow, startedStarts } = request;
   if (item.repositoryId === null) {
-    return { fired: false, outcome: "no_repository" };
+    return { started: [], pending: true, outcome: "no_repository" };
   }
-  const starts = (await liveStartsFor(transaction, organizationId, {
+  const matching = (await liveStartsFor(transaction, organizationId, {
     kind: LABELED_EVENT_KIND,
     fields: item.eventFields ?? {},
   })).filter((start) => start.workflowId === workflow);
-  if (starts.length === 0) return { fired: false, outcome: "no_live_start" };
+  if (matching.length === 0) {
+    return { started: [], pending: true, outcome: "no_live_start" };
+  }
+  const remaining = matching.filter((start) =>
+    !startedStarts.includes(start.startId)
+  );
+  if (remaining.length === 0) {
+    return { started: [], pending: false, outcome: "already_started" };
+  }
   const firedAt = new Date();
   const outcomes: StartFiringOutcome[] = [];
-  for (const start of starts) {
+  for (const start of remaining) {
     outcomes.push(
       await fireStart(
         transaction,
@@ -44,9 +53,11 @@ export async function triggerLabelWorkflow(
       ),
     );
   }
-  const names = [...new Set(outcomes.map(outcomeName))];
+  const started = outcomes.filter((outcome) => outcome.result === "started")
+    .map((outcome) => outcome.startId);
   return {
-    fired: outcomes.some((outcome) => outcome.result === "started"),
-    outcome: names.join(","),
+    started,
+    pending: started.length < remaining.length,
+    outcome: [...new Set(outcomes.map(outcomeName))].join(","),
   };
 }

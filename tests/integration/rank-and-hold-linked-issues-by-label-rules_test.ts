@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
-import { upsertFact } from "../../apps/server/src/modules/integrations/remote-facts.ts";
+import {
+  markGone,
+  upsertFact,
+} from "../../apps/server/src/modules/integrations/remote-facts.ts";
 import { labelMergeCheckForTask } from "../../apps/server/src/modules/agents/label-rule-apply.ts";
 import { ticketCall } from "../helpers/ticket-admission/operations-http.ts";
 import { registerNotificationProjection } from "../../apps/server/src/modules/work/notification-projection.ts";
@@ -342,4 +345,51 @@ test("a merge gate stops counting once the provider reports a newer change to it
     });
     await step(fx, index, sourceId);
     assertEquals((await mergeCheck(fx, taskId)).passed, true);
+  }));
+
+test("a merge gate stops counting once its issue is gone, even with no newer provider change", () =>
+  withTicketFixture(async (fx) => {
+    const index = createMemoryFactIndex();
+    const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
+    seedLabeler(fx);
+    await addRule(fx, GATE_LABEL, [{ kind: "mergeGate" }], [LABELER_LOGIN]);
+    fx.reader.setIssue({ number: 4101 });
+    await fx.admit(sourceId, { number: 4101, intent: "start" });
+    const taskId = await linkedTask(fx, sourceId, 4101);
+
+    const readAt = "2026-08-01T00:00:00.000Z";
+    fx.reader.setIssue({
+      number: 4101,
+      labels: [GATE_LABEL],
+      updatedAt: readAt,
+    });
+    fx.reader.setLabelApplied(4101, GATE_LABEL, { actorLogin: LABELER_LOGIN });
+    await step(fx, index, sourceId);
+    const key = {
+      organizationId: fx.organizationId,
+      resourceId: fx.resource.id,
+      kind: "issue" as const,
+      externalId: "904101",
+    };
+    await withPgTransaction(fx.owner, (transaction) =>
+      upsertFact(transaction, {
+        ...key,
+        number: 4101,
+        headSha: null,
+        state: "open",
+        conclusion: null,
+        providerUpdatedAt: new Date(readAt),
+        observedStartedAt: new Date(readAt),
+        summary: { labels: [GATE_LABEL], locked: false, stateReason: null },
+      }));
+    assertEquals((await mergeCheck(fx, taskId)).passed, true);
+
+    await withPgTransaction(
+      fx.owner,
+      (transaction) =>
+        markGone(transaction, key, new Date("2026-08-02T00:00:00.000Z")),
+    );
+    const gone = await mergeCheck(fx, taskId);
+    assertEquals(gone.passed, false);
+    assertEquals(gone.failures.map(({ ruleName }) => ruleName), [GATE_LABEL]);
   }));

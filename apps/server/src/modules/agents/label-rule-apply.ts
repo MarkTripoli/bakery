@@ -21,6 +21,7 @@ import {
   nextAggregateVersion,
   type PgTransactionClient,
 } from "@bakery/persistence";
+import { GONE_STATE } from "../integrations/remote-facts.ts";
 
 export type LabelRuleItem = Readonly<{
   kind: LabelRuleItemKind;
@@ -37,6 +38,7 @@ export type LabelRuleEffects = Readonly<{
   hold: Cause | null;
   route: (Cause & { to: string }) | null;
   workflows: readonly string[];
+  workflowStarts: readonly string[];
   mergeGates: Readonly<Record<string, boolean>>;
   ignored: readonly string[];
 }>;
@@ -46,6 +48,7 @@ export const NO_LABEL_RULE_EFFECTS: LabelRuleEffects = Object.freeze({
   hold: null,
   route: null,
   workflows: [],
+  workflowStarts: [],
   mergeGates: {},
   ignored: [],
 });
@@ -79,6 +82,20 @@ function sameCause(left: Cause | null, right: Cause | null): boolean {
 
 function workflowKey(ruleId: string, workflow: string): string {
   return `${ruleId}:${workflow}`;
+}
+
+function startKey(workflowKeyValue: string, startId: string): string {
+  return `${workflowKeyValue}:${startId}`;
+}
+
+function startsOf(
+  workflowStarts: readonly string[],
+  workflowKeyValue: string,
+): string[] {
+  const prefix = `${workflowKeyValue}:`;
+  return workflowStarts.filter((key) => key.startsWith(prefix)).map((key) =>
+    key.slice(prefix.length)
+  );
 }
 
 function ignoredKey(ruleId: string, behaviour: string): string {
@@ -174,6 +191,9 @@ export function planLabelRuleActions(
       hold: evaluation.hold === null ? null : causeOf(evaluation.hold),
       route: route === null ? null : { ...causeOf(route), to: route.to },
       workflows,
+      workflowStarts: previous.workflowStarts.filter((key) =>
+        workflows.some((workflow) => key.startsWith(`${workflow}:`))
+      ),
       mergeGates,
       ignored,
     },
@@ -271,6 +291,9 @@ function parseEffects(value: unknown): LabelRuleEffects {
     hold: stored.hold ?? null,
     route: stored.route ?? null,
     workflows: Array.isArray(stored.workflows) ? stored.workflows : [],
+    workflowStarts: Array.isArray(stored.workflowStarts)
+      ? stored.workflowStarts
+      : [],
     mergeGates:
       typeof stored.mergeGates === "object" && stored.mergeGates !== null
         ? stored.mergeGates
@@ -285,11 +308,13 @@ export type WorkflowTrigger = (
     organizationId: string;
     item: LabelRuleItem;
     workflow: string;
+    startedStarts: readonly string[];
   }>,
 ) => Promise<WorkflowTriggerOutcome>;
 
 export type WorkflowTriggerOutcome = Readonly<{
-  fired: boolean;
+  started: readonly string[];
+  pending: boolean;
   outcome: string;
 }>;
 
@@ -310,29 +335,33 @@ async function fireWorkflows(
 ): Promise<LabelRulePlan> {
   const actions: PlannedAction[] = [];
   const unfired = new Set<string>();
+  const workflowStarts = [...plan.effects.workflowStarts];
   for (const planned of plan.actions) {
     if (planned.action !== "workflow_triggered") {
       actions.push(planned);
       continue;
     }
     const workflow = planned.detail ?? "";
-    const started = context.triggerWorkflow === undefined
+    const key = workflowKey(planned.ruleId, workflow);
+    const fired = context.triggerWorkflow === undefined
       ? null
       : await context.triggerWorkflow(transaction, {
         organizationId: context.organizationId,
         item: context.item,
         workflow,
+        startedStarts: startsOf(workflowStarts, key),
       });
-    if (started?.fired === true) {
-      actions.push({ ...planned, detail: `${workflow}:${started.outcome}` });
-    } else {
-      unfired.add(workflowKey(planned.ruleId, workflow));
+    if (fired === null || fired.pending) unfired.add(key);
+    if (fired !== null && fired.started.length > 0) {
+      workflowStarts.push(...fired.started.map((id) => startKey(key, id)));
+      actions.push({ ...planned, detail: `${workflow}:${fired.outcome}` });
     }
   }
   return {
     effects: {
       ...plan.effects,
       workflows: plan.effects.workflows.filter((key) => !unfired.has(key)),
+      workflowStarts,
     },
     actions,
   };
@@ -539,6 +568,7 @@ export async function labelMergeCheckForTask(
                  and source.id::text = split_part(state.item_ref, '#', 1)
                  and fact.number::text = split_part(state.item_ref, '#', 2)
                  and (state.observed_at is null
+                   or fact.state = $3
                    or fact.provider_updated_at > state.observed_at)
             ) as stale
        from bakery.label_rule_item_states as state
@@ -555,7 +585,7 @@ export async function labelMergeCheckForTask(
              where link.organization_id = $1 and link.task_id = $2::uuid
           ))
         )`,
-    [organizationId, taskId],
+    [organizationId, taskId, GONE_STATE],
   );
   const labels = states.rows.flatMap((row) =>
     row.stale ? [] : parseStoredLabels(row.labels)

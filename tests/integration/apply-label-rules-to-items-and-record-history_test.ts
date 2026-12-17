@@ -254,7 +254,11 @@ test("two first applications of one item at once start its workflow and record i
               fired.push(request.workflow);
               entered();
               await released;
-              return { fired: true, outcome: "started" };
+              return {
+                started: ["on-label"],
+                pending: false,
+                outcome: "started",
+              };
             },
           }),
       );

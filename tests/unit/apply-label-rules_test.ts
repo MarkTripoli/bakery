@@ -16,6 +16,7 @@ import {
   planLabelRuleActions,
   priorityOrdinal,
   rankByLabelPriority,
+  type WorkflowTriggerOutcome,
 } from "../../apps/server/src/modules/agents/label-rule-apply.ts";
 
 const PRIORITY = "11111111-1111-4111-8111-111111111111";
@@ -219,7 +220,10 @@ const FRESH_STATE = {
   observed_at: null,
 };
 
-function fakeTransaction(calls: { sql: string; values: unknown[] }[]) {
+function fakeTransaction(
+  calls: { sql: string; values: unknown[] }[],
+  state: Record<string, unknown> = FRESH_STATE,
+) {
   return {
     query: (sql: string, values: unknown[] = []) => {
       calls.push({ sql, values });
@@ -236,7 +240,7 @@ function fakeTransaction(calls: { sql: string; values: unknown[] }[]) {
         });
       }
       if (/from bakery\.label_rule_item_states/.test(sql)) {
-        return Promise.resolve({ rows: [FRESH_STATE] });
+        return Promise.resolve({ rows: [state] });
       }
       if (/event_clock/.test(sql)) {
         return Promise.resolve({ rows: [{ sequence: "1" }] });
@@ -254,9 +258,13 @@ function fakeTransaction(calls: { sql: string; values: unknown[] }[]) {
 
 function applyDeploy(
   calls: { sql: string; values: unknown[] }[],
-  outcome: { fired: boolean; outcome: string },
+  outcome: WorkflowTriggerOutcome,
+  options: Readonly<{
+    state?: Record<string, unknown>;
+    asked?: (readonly string[])[];
+  }> = {},
 ) {
-  return applyLabelRules(fakeTransaction(calls), {
+  return applyLabelRules(fakeTransaction(calls, options.state), {
     organizationId: "55555555-5555-4555-8555-555555555555",
     item: {
       kind: "linked_issue",
@@ -266,33 +274,90 @@ function applyDeploy(
     },
     labels: [{ name: "deploy", appliedBy: member }],
     traceId: "0123456789abcdef0123456789abcdef",
-    triggerWorkflow: () => Promise.resolve(outcome),
+    triggerWorkflow: (_transaction, request) => {
+      options.asked?.push(request.startedStarts);
+      return Promise.resolve(outcome);
+    },
   });
 }
 
-function storedWorkflows(calls: { sql: string; values: unknown[] }[]) {
+function storedEffects(calls: { sql: string; values: unknown[] }[]) {
   const state = calls.find(({ sql }) =>
     /update bakery\.label_rule_item_states/.test(sql)
   );
-  return (JSON.parse(String(state?.values[4])) as { workflows: string[] })
-    .workflows;
+  return JSON.parse(String(state?.values[4])) as {
+    workflows: string[];
+    workflowStarts: string[];
+  };
+}
+
+function storedWorkflows(calls: { sql: string; values: unknown[] }[]) {
+  return storedEffects(calls).workflows;
 }
 
 test("a workflow start that fired is recorded with its outcome and remembered", async () => {
   const calls: { sql: string; values: unknown[] }[] = [];
-  const applied = await applyDeploy(calls, { fired: true, outcome: "started" });
+  const applied = await applyDeploy(calls, {
+    started: ["on-label"],
+    pending: false,
+    outcome: "started",
+  });
   assertEquals(
     applied.actions.filter(({ action }) => action === "workflow_triggered")
       .map(({ detail }) => detail),
     ["deploy-flow:started"],
   );
   assertEquals(storedWorkflows(calls), [`${FLOW}:deploy-flow`]);
+  assertEquals(storedEffects(calls).workflowStarts, [
+    `${FLOW}:deploy-flow:on-label`,
+  ]);
+});
+
+test("one start that started and one that failed: only the started one is remembered, and the workflow is tried again", async () => {
+  const calls: { sql: string; values: unknown[] }[] = [];
+  const asked: (readonly string[])[] = [];
+  const applied = await applyDeploy(calls, {
+    started: ["first"],
+    pending: true,
+    outcome: "started,failed:start_failed",
+  }, { asked });
+  assertEquals(asked, [[]]);
+  assertEquals(
+    applied.actions.filter(({ action }) => action === "workflow_triggered")
+      .map(({ detail }) => detail),
+    ["deploy-flow:started,failed:start_failed"],
+  );
+  assertEquals(storedWorkflows(calls), []);
+  assertEquals(storedEffects(calls).workflowStarts, [
+    `${FLOW}:deploy-flow:first`,
+  ]);
+
+  const retryCalls: { sql: string; values: unknown[] }[] = [];
+  const retryAsked: (readonly string[])[] = [];
+  await applyDeploy(retryCalls, {
+    started: ["second"],
+    pending: false,
+    outcome: "started",
+  }, {
+    asked: retryAsked,
+    state: { ...FRESH_STATE, effects: storedEffects(calls) },
+  });
+  assertEquals(retryAsked, [["first"]]);
+  assertEquals(storedWorkflows(retryCalls), [`${FLOW}:deploy-flow`]);
+  assertEquals(storedEffects(retryCalls).workflowStarts, [
+    `${FLOW}:deploy-flow:first`,
+    `${FLOW}:deploy-flow:second`,
+  ]);
 });
 
 test("a workflow start that was refused records no event and no key, so the next sync tries again", async () => {
   for (const outcome of ["no_live_start", "skipped_rate", "duplicate"]) {
     const calls: { sql: string; values: unknown[] }[] = [];
-    const applied = await applyDeploy(calls, { fired: false, outcome });
+    const applied = await applyDeploy(calls, {
+      started: [],
+      pending: true,
+      outcome,
+    });
     assertEquals(
       applied.actions.filter(({ action }) => action === "workflow_triggered"),
       [],
@@ -353,7 +418,11 @@ test("applying records one history event per action with the rule and label", as
       traceId: "0123456789abcdef0123456789abcdef",
       triggerWorkflow: (_transaction, request) => {
         triggered.push(request.workflow);
-        return Promise.resolve({ fired: true, outcome: "started" });
+        return Promise.resolve({
+          started: ["on-label"],
+          pending: false,
+          outcome: "started",
+        });
       },
     },
   );
@@ -384,7 +453,11 @@ test("applying records one history event per action with the rule and label", as
 
 test("a first application claims the item's row before it reads and plans under the lock", async () => {
   const calls: { sql: string; values: unknown[] }[] = [];
-  await applyDeploy(calls, { fired: true, outcome: "started" });
+  await applyDeploy(calls, {
+    started: ["on-label"],
+    pending: false,
+    outcome: "started",
+  });
   const order = calls.map(({ sql }) =>
     /insert into bakery\.label_rule_item_states[\s\S]*on conflict[\s\S]*do nothing/
         .test(sql)
@@ -511,9 +584,47 @@ test("a label workflow tries every live start whose filter matches the item, and
       eventFields: labeledEventFields({ externalRepositoryId: "4242" }, 13),
     },
     workflow: WORKFLOW,
+    startedStarts: [],
   });
   assertEquals(locked.length, 2);
-  assertEquals(outcome, { fired: false, outcome: "superseded" });
+  assertEquals(outcome, {
+    started: [],
+    pending: true,
+    outcome: "superseded",
+  });
+});
+
+test("a label workflow skips the starts that already started and tries only the rest", async () => {
+  const item = {
+    kind: "linked_issue" as const,
+    ref: "66666666-6666-4666-8666-666666666666#13",
+    taskId: null,
+    repositoryId: "77777777-7777-4777-8777-777777777777",
+    eventFields: labeledEventFields({ externalRepositoryId: "4242" }, 13),
+  };
+  const locked: unknown[][] = [];
+  const retried = await triggerLabelWorkflow(workflowTransaction(locked), {
+    organizationId: "55555555-5555-4555-8555-555555555555",
+    item,
+    workflow: WORKFLOW,
+    startedStarts: ["any-label"],
+  });
+  assertEquals(locked.length, 1);
+  assertEquals(retried.pending, true);
+
+  const none: unknown[][] = [];
+  const done = await triggerLabelWorkflow(workflowTransaction(none), {
+    organizationId: "55555555-5555-4555-8555-555555555555",
+    item,
+    workflow: WORKFLOW,
+    startedStarts: ["any-label", "this-issue"],
+  });
+  assertEquals(none.length, 0);
+  assertEquals(done, {
+    started: [],
+    pending: false,
+    outcome: "already_started",
+  });
 });
 
 test("the labelled event carries the issue number and the provider repository id when it is numeric", () => {
