@@ -67,7 +67,9 @@ test("the collapsed sidebar is remembered after a reload", async ({ page }) => {
   await page.getByRole("button", { name: "Expand sidebar" }).click();
   await page.reload();
   await page.locator("main#bakery-main").waitFor();
-  await expect(page.locator(".bakery-sidebar--labelled")).toBeVisible();
+  await expect(
+    page.locator('[data-slot="shell-sidebar"][data-variant="labelled"]'),
+  ).toBeVisible();
 });
 
 const veilBrightness = (element: Element, pseudo: string) => {
@@ -90,9 +92,9 @@ for (const scheme of ["light", "dark"] as const) {
   test(`the command menu scrim darkens the page in ${scheme}`, async ({ page }) => {
     await openWork(page, scheme);
     await page.keyboard.press("Control+k");
-    const scrim = page.locator(".ui-command-overlay");
+    const scrim = page.locator('[data-slot="command-overlay"]');
     await expect(scrim).toBeVisible();
-    expect(await scrim.evaluate(veilBrightness, "::before")).toBeLessThan(200);
+    expect(await scrim.evaluate(veilBrightness, "")).toBeLessThan(200);
   });
 
   test(`the phone navigation sheet scrim darkens the page in ${scheme}`, async ({ page }) => {
@@ -110,7 +112,8 @@ for (const scheme of ["light", "dark"] as const) {
 test("command rows are 34 px tall, 44 px on a touch screen", async ({ page }) => {
   await openWork(page);
   await page.keyboard.press("Control+k");
-  const row = page.locator(".ui-command ul button").first();
+  const row = page.locator('[data-slot="command-menu"] [role="option"]')
+    .first();
   await expect(row).toBeVisible();
   const touch = await page.evaluate(() =>
     globalThis.matchMedia("(pointer: coarse)").matches
@@ -122,11 +125,13 @@ test("command rows are 34 px tall, 44 px on a touch screen", async ({ page }) =>
 test("the collapsed rail is 56 px wide and every icon names itself", async ({ page }) => {
   await openWork(page);
   await collapseSidebar(page);
-  const rail = page.locator(".bakery-sidebar--compact");
+  const rail = page.locator(
+    '[data-slot="shell-sidebar"][data-variant="compact"]',
+  );
   await expect(rail).toBeVisible();
   await expect.poll(async () => Math.round((await rail.boundingBox())!.width))
     .toBe(56);
-  const titles = await page.locator(".bakery-application-rail__link")
+  const titles = await page.locator('[data-slot="nav-link"]')
     .evaluateAll(
       (links) => links.map((link) => link.getAttribute("title")),
     );
@@ -147,7 +152,7 @@ test("the sidebar lists the design order, with the unread count on Inbox", async
   await page.reload();
   await page.locator("main#bakery-main").waitFor();
   const labels = await page.locator(
-    ".bakery-sidebar .bakery-application-rail__label",
+    '[data-slot="shell-sidebar"] [data-slot="nav-label"]',
   ).allTextContents();
   expect(labels.map((label) => label.replaceAll("\u00ad", ""))).toEqual([
     "Tasks",
@@ -166,7 +171,7 @@ test("the sidebar lists the design order, with the unread count on Inbox", async
 test("the phone tab bar is New task, Tasks, Inbox, Menu", async ({ page }) => {
   await openWork(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  const tabs = page.locator(".bakery-bottom-nav__list > li");
+  const tabs = page.locator('[data-slot="bottom-nav"] li');
   await expect(tabs).toHaveText(["New task", "Tasks", "Inbox", "Menu"]);
 });
 
@@ -175,7 +180,9 @@ test("New task appears once on the Work screen, in the sidebar", async ({ page }
   await expect(page.getByRole("banner").getByText("New task")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "New task" })).toHaveCount(0);
   await expect(
-    page.locator(".bakery-sidebar").getByRole("button", { name: "New task" }),
+    page.locator('[data-slot="shell-sidebar"]').getByRole("button", {
+      name: "New task",
+    }),
   ).toBeVisible();
 });
 
@@ -184,16 +191,17 @@ test("the collapsed theme toggle shares the icon column", async ({ page }) => {
   await collapseSidebar(page);
   await expect.poll(async () =>
     Math.round(
-      (await page.locator(".bakery-sidebar--compact").boundingBox())!.width,
+      (await page.locator('[data-slot="shell-sidebar"][data-variant="compact"]')
+        .boundingBox())!.width,
     )
   ).toBe(56);
   const centreX = async (selector: string) => {
     const box = (await page.locator(selector).first().boundingBox())!;
     return box.x + box.width / 2;
   };
-  const icon = await centreX(".bakery-application-rail__link .ui-icon");
+  const icon = await centreX('[data-slot="nav-link"] svg');
   const toggle = await centreX(
-    ".bakery-sidebar__footer button[aria-label^='Use ']",
+    '[data-slot="sidebar-footer"] button[aria-label^="Use "]',
   );
   expect(Math.abs(icon - toggle)).toBeLessThanOrEqual(1);
 });

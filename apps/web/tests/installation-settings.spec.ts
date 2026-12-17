@@ -143,7 +143,9 @@ test("development fixture alias preserves controller states and phone navigation
   const section = await page.locator(".bakery-section-navigation__summary")
     .boundingBox();
   expect(section?.height).toBeGreaterThanOrEqual(44);
-  await expect(page.locator(".bakery-top-bar__title")).toHaveText("Server");
+  await expect(page.locator('[data-slot="top-bar-title"]')).toHaveText(
+    "Server",
+  );
 
   f.fail(503);
   await page.getByRole("radio", { name: /^Closed/ }).check();
@@ -200,7 +202,7 @@ for (
     expect(menuBox.x).toBeGreaterThanOrEqual(0);
     expect(menuBox.y).toBeGreaterThanOrEqual(0);
     expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width);
-    await expect(menu.getByRole("button", { name: "Sign out" }))
+    await expect(menu.getByRole("menuitem", { name: "Sign out" }))
       .toBeInViewport();
     await still(page, "installation-account-menu");
   });
@@ -368,7 +370,7 @@ for (
       ),
     ).toBe(true);
     if (viewport.width === 390) {
-      const bottomBar = await page.locator(".bakery-bottom-nav")
+      const bottomBar = await page.locator('[data-slot="bottom-nav"]')
         .boundingBox();
       const visibleBottom = bottomBar?.y ?? viewport.height;
       for (const name of ["Save settings", "Discard"]) {
