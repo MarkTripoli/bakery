@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { formatNumber } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { isolatePath } from "@/lib/code-diff";
+import type { PatchFile } from "@/lib/code-patch";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 export function usePatchReview() {
@@ -9,7 +10,7 @@ export function usePatchReview() {
     (value: number) => formatNumber(value, locale),
     [locale],
   );
-  const changeOf = (file: UI.PatchFile) => {
+  const changeOf = (file: PatchFile) => {
     switch (file.status) {
       case "added":
         return t("tasks.fileViewer.diff.new");
@@ -17,17 +18,17 @@ export function usePatchReview() {
         return t("tasks.fileViewer.diff.deleted");
       case "renamed":
         return t("tasks.fileViewer.diff.renamed", {
-          path: UI.isolatePath(file.previousPath ?? ""),
+          path: isolatePath(file.previousPath ?? ""),
         });
       case "copied":
         return t("tasks.fileViewer.diff.copied", {
-          path: UI.isolatePath(file.previousPath ?? ""),
+          path: isolatePath(file.previousPath ?? ""),
         });
       case "modified":
         return null;
     }
   };
-  const modeOf = (file: UI.PatchFile) => {
+  const modeOf = (file: PatchFile) => {
     if (file.oldMode !== undefined && file.newMode !== undefined) {
       return t("tasks.fileViewer.diff.modeChanged", {
         from: file.oldMode,
@@ -42,18 +43,18 @@ export function usePatchReview() {
       ? t("tasks.fileViewer.diff.mode", { mode })
       : undefined;
   };
-  const noticeOf = (file: UI.PatchFile) => {
+  const noticeOf = (file: PatchFile) => {
     if (file.binary) return t("tasks.fileViewer.diff.binaryHint");
     return modeOf(file) ??
       (file.lines.length === 0
         ? t("tasks.fileViewer.diff.noLines")
         : undefined);
   };
-  const reviewFiles = (files: readonly UI.PatchFile[]) =>
+  const reviewFiles = (files: readonly PatchFile[]) =>
     files.map((file) => ({
       path: file.path,
       announcement: t("tasks.fileViewer.diff.showing", {
-        path: UI.isolatePath(file.path),
+        path: isolatePath(file.path),
       }),
       counts: file.binary || file.partial
         ? undefined

@@ -43,7 +43,7 @@ export function SettingsPage(
         : null}
       <PageFrame data-testid={testId} wide>
         <PageTitle
-          className="border-b pb-4"
+          bordered
           title={title}
           subtitle={description}
           actions={actions}

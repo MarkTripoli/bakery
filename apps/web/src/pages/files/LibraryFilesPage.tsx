@@ -1,8 +1,25 @@
+import { Fragment } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { formatDate } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
 import type { LibraryEntry } from "../../api/client.ts";
+import { ChevronLeftIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Notice, PageTitle } from "../../components/page-layout.tsx";
+import {
+  LoadFailedState,
+  LoadingRows,
+  NothingHereState,
+} from "../../components/states.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
 import { fileLibraryEntriesQueryOptions } from "../../api/query.ts";
 import { leaveDeadEnd } from "../../app/dead-end.ts";
@@ -23,7 +40,6 @@ import {
 } from "./FileSearch.tsx";
 import { filesHref, kindText } from "./files-state.ts";
 
-/** Whether a folder path is the read-only mirror of the Library, or inside it. */
 export function isLibraryPath(path: string): boolean {
   return path === "/library" || path.startsWith("/library/");
 }
@@ -39,7 +55,6 @@ type Section = typeof SECTIONS[number];
 const isSection = (value: string | undefined): value is Section =>
   (SECTIONS as readonly string[]).includes(value ?? "");
 
-/** One folder of the Library copy under Files: read only, a table of what the Library holds. */
 export function LibraryFilesPage({ path }: { readonly path: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -111,9 +126,6 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
       : { label: translate("files.library.name"), href: "/files/library" },
     ...(section === undefined ? [] : [{ label: sectionName(section) }]),
   ];
-  // The phone shows one link back instead of the whole path, as a project
-  // folder does: one step up, to Library from a section and to Files from the
-  // Library itself.
   const back = crumbs.at(-2) ?? crumbs[0]!;
   const goTo = (href: string) => {
     if (href === "/files") {
@@ -141,9 +153,9 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
   const name = (entry: LibraryEntry) =>
     entry.type === "folder"
       ? (
-        <UI.Link
+        <InlineLink
+          className="text-foreground no-underline hover:underline"
           href={filesHref(entry.path)}
-          variant="quiet"
           data-name="true"
           onClick={(event) => {
             event.preventDefault();
@@ -154,13 +166,13 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           }}
         >
           {sectionName(entry.path.split("/").at(-1) ?? entry.name)}
-        </UI.Link>
+        </InlineLink>
       )
       : entry.id !== null && entry.kind === "workflow"
       ? (
-        <UI.Link
+        <InlineLink
+          className="text-foreground no-underline hover:underline"
           href={`/library/workflows/${entry.id}`}
-          variant="quiet"
           data-name="true"
           onClick={(event) => {
             event.preventDefault();
@@ -171,13 +183,13 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           }}
         >
           {entry.name}
-        </UI.Link>
+        </InlineLink>
       )
       : entry.id !== null && entry.kind === "agent"
       ? (
-        <UI.Link
+        <InlineLink
+          className="text-foreground no-underline hover:underline"
           href={`/library/agents/${entry.id}`}
-          variant="quiet"
           data-name="true"
           onClick={(event) => {
             event.preventDefault();
@@ -188,9 +200,9 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           }}
         >
           {entry.name}
-        </UI.Link>
+        </InlineLink>
       )
-      : <UI.Text variant="body">{entry.name}</UI.Text>;
+      : <span className="text-sm">{entry.name}</span>;
   const refused = list.isError && refuses(list.error);
   const missing = list.isError && list.error.kind === "problem" &&
     list.error.problem.status === 404;
@@ -199,16 +211,14 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
     return (
       <>
         <ShellActiveNavigation id="files" />
-        <UI.Stack gap="spacious" data-testid="files-page">
-          <UI.PageHeader
-            variant="list"
-            flush
-            phoneTitle="hidden"
+        <div className="flex flex-col gap-6" data-testid="files-page">
+          <PageTitle
+            className={phone ? "sr-only" : undefined}
             title={translate("files.title")}
             subtitle={translate("files.description")}
           />
           <NoAccess page={translate("files.title")} />
-        </UI.Stack>
+        </div>
       </>
     );
   }
@@ -216,61 +226,85 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
   return (
     <>
       <ShellActiveNavigation id="files" />
-      <UI.Stack gap="spacious" data-testid="files-page">
-        <UI.PageHeader
-          variant="list"
-          flush
-          phoneTitle="hidden"
+      <div className="flex flex-col gap-6" data-testid="files-page">
+        <PageTitle
+          className={phone ? "sr-only" : undefined}
           title={translate("files.title")}
           subtitle={translate("files.description")}
         />
-        <UI.Inline gap="compact">
+        <div className="flex flex-wrap items-center gap-2">
           {phone
             ? (
-              <UI.Link
+              <InlineLink
+                className="inline-flex min-h-11 items-center gap-1 text-sm no-underline hover:underline"
                 href={back.href ?? "/files"}
-                variant="back"
                 onClick={(event) => {
                   event.preventDefault();
                   goTo(back.href ?? "/files");
                 }}
               >
+                <ChevronLeftIcon aria-hidden="true" className="size-4" />
                 {translate("files.back", { name: back.label })}
-              </UI.Link>
+              </InlineLink>
             )
             : (
-              <UI.Breadcrumbs
-                aria-label={translate("files.breadcrumb")}
-                items={crumbs}
-              />
+              <Breadcrumb aria-label={translate("files.breadcrumb")}>
+                <BreadcrumbList>
+                  {crumbs.map((crumb, index) => (
+                    <Fragment key={index}>
+                      {index === 0 ? null : <BreadcrumbSeparator />}
+                      <BreadcrumbItem>
+                        {index === crumbs.length - 1 ||
+                            crumb.href === undefined
+                          ? (
+                            <span
+                              className="text-foreground"
+                              aria-current={index === crumbs.length - 1
+                                ? "page"
+                                : undefined}
+                            >
+                              {crumb.label}
+                            </span>
+                          )
+                          : (
+                            <BreadcrumbLink href={crumb.href}>
+                              {crumb.label}
+                            </BreadcrumbLink>
+                          )}
+                      </BreadcrumbItem>
+                    </Fragment>
+                  ))}
+                </BreadcrumbList>
+              </Breadcrumb>
             )}
-          <UI.Badge tone="neutral">
+          <Badge variant="secondary">
             {translate("files.library.readOnly")}
-          </UI.Badge>
-        </UI.Inline>
+          </Badge>
+        </div>
         <FileSearchControls
           state={searchState}
           atTop={false}
           onChange={setSearch}
         />
-        <UI.InlineNotice tone="information">
-          <UI.Stack gap="compact">
-            <UI.Text variant="body">
-              <strong>{translate("files.library.notice.title")}</strong>{" "}
-              {section === "workflows" || section === "agents"
-                ? translate("files.library.notice.open", { what })
-                : translate("files.library.notice.other")}
-            </UI.Text>
-            <UI.Inline gap="compact">
-              <UI.Button
-                variant="secondary"
-                onClick={() => void navigate({ to: "/library" })}
-              >
-                {translate("files.library.open")}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
-        </UI.InlineNotice>
+        <Notice
+          tone="information"
+          action={
+            <Button
+              variant="outline"
+              className="pointer-coarse:h-11"
+              onClick={() => void navigate({ to: "/library" })}
+            >
+              {translate("files.library.open")}
+            </Button>
+          }
+        >
+          <p className="m-0 text-sm">
+            <strong>{translate("files.library.notice.title")}</strong>{" "}
+            {section === "workflows" || section === "agents"
+              ? translate("files.library.notice.open", { what })
+              : translate("files.library.notice.other")}
+          </p>
+        </Notice>
         {searching
           ? (
             <FileSearchResults
@@ -292,129 +326,120 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           )
           : missing
           ? (
-            <UI.EmptyState
-              layout="centered"
+            <NothingHereState
               title={translate("files.notFound.title")}
               description={translate("files.notFound.description")}
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => void navigate(leaveDeadEnd({ to: "/files" }))}
-                >
-                  {translate("files.notFound.action")}
-                </UI.Button>
-              }
+              action={{
+                label: translate("files.notFound.action"),
+                onClick: () => void navigate(leaveDeadEnd({ to: "/files" })),
+              }}
             />
           )
           : list.isError
           ? (
-            <UI.ErrorState
+            <LoadFailedState
               title={translate("files.error")}
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => void list.refetch()}
-                >
-                  {translate("files.retry")}
-                </UI.Button>
-              }
+              action={{
+                label: translate("files.retry"),
+                onClick: () => void list.refetch(),
+              }}
             />
           )
           : list.isPending
           ? (
             <LoadingArea page>
-              <UI.Stack
-                aria-busy="true"
-                aria-label={translate("files.loading")}
-                gap="compact"
-                role="status"
-              >
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+              <LoadingRows label={translate("files.loading")} />
             </LoadingArea>
           )
           : rows.length === 0
           ? (
-            <UI.EmptyState
-              layout="centered"
+            <NothingHereState
               title={translate("files.empty.title")}
               description={translate("files.empty.description")}
             />
           )
           : (
-            <UI.Stack gap="standard">
+            <div className="flex flex-col gap-4">
               {phone
                 ? (
-                  <UI.Stack
-                    gap="none"
-                    role="list"
+                  <ul
+                    className="m-0 flex list-none flex-col divide-y divide-border p-0"
                     aria-label={translate("files.table.caption")}
                   >
                     {rows.map((entry) => (
-                      <div key={entry.path} role="listitem">
-                        <UI.StackedRow title={name(entry)}>
-                          <UI.Text variant="caption">
-                            {[
-                              kindName(entry),
-                              entry.createdAt === null
-                                ? ""
-                                : translate("files.library.addedOn", {
-                                  date: added(entry),
-                                }),
-                            ].filter((part) => part !== "").join(" · ")}
-                          </UI.Text>
-                        </UI.StackedRow>
-                      </div>
+                      <li
+                        key={entry.path}
+                        className="flex min-w-0 flex-col gap-1 py-3"
+                      >
+                        <div className="min-w-0 text-sm font-medium break-words">
+                          {name(entry)}
+                        </div>
+                        <p className="m-0 text-xs text-muted-foreground">
+                          {[
+                            kindName(entry),
+                            entry.createdAt === null
+                              ? ""
+                              : translate("files.library.addedOn", {
+                                date: added(entry),
+                              }),
+                          ].filter((part) => part !== "").join(" · ")}
+                        </p>
+                      </li>
                     ))}
-                  </UI.Stack>
+                  </ul>
                 )
                 : (
-                  <UI.DataTable<LibraryEntry>
-                    caption={translate("files.table.caption")}
-                    captionHidden
-                    variant="ruled"
-                    inset="edge"
-                    rows={[...rows]}
-                    state="ready"
-                    getRowKey={(entry) => entry.path}
-                    columns={[
-                      {
-                        id: "name",
-                        width: "46%",
-                        header: translate("files.table.name"),
-                        cell: name,
-                      },
-                      {
-                        id: "kind",
-                        header: translate("files.table.kind"),
-                        cell: kindName,
-                      },
-                      {
-                        id: "changed",
-                        header: translate("files.library.added"),
-                        cell: added,
-                      },
-                    ]}
-                  />
+                  <table className="w-full border-collapse text-sm">
+                    <caption className="sr-only">
+                      {translate("files.table.caption")}
+                    </caption>
+                    <thead>
+                      <tr className="border-b border-border text-left text-muted-foreground">
+                        <th
+                          scope="col"
+                          className="w-[46%] py-2 pr-4 font-medium"
+                        >
+                          {translate("files.table.name")}
+                        </th>
+                        <th scope="col" className="py-2 pr-4 font-medium">
+                          {translate("files.table.kind")}
+                        </th>
+                        <th scope="col" className="py-2 font-medium">
+                          {translate("files.library.added")}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((entry) => (
+                        <tr
+                          key={entry.path}
+                          className="border-b border-border last:border-b-0"
+                        >
+                          <td className="py-2 pr-4">{name(entry)}</td>
+                          <td className="py-2 pr-4">{kindName(entry)}</td>
+                          <td className="py-2">{added(entry)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 )}
               {list.hasNextPage
                 ? (
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    variant="outline"
+                    className="self-start pointer-coarse:h-11"
                     disabled={list.isFetchingNextPage}
                     onClick={() => void list.fetchNextPage()}
                   >
                     {list.isFetchingNextPage
                       ? translate("files.loadingMore")
                       : translate("files.loadMore")}
-                  </UI.Button>
+                  </Button>
                 )
                 : null}
-            </UI.Stack>
+            </div>
           )}
-      </UI.Stack>
+      </div>
     </>
   );
 }

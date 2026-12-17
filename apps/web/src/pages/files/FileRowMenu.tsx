@@ -1,9 +1,10 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { EllipsisIcon } from "lucide-react";
 import type { StorageFolderItem } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { ActionMenu } from "./action-menu.tsx";
 import { copyFileLink, downloadStoredFile } from "./file-actions.ts";
 import {
   DESTRUCTIVE_ACTIONS,
@@ -50,43 +51,37 @@ export function FileRowMenu(
   ];
   if (items.length === 0) return null;
   return (
-    <UI.Popover
+    <ActionMenu
       label={label}
-      variant="interactive"
-      floating
       open={open}
       onOpenChange={setOpen}
-      trigger={<UI.IconGlyph name="ellipsis" size="small" />}
+      trigger={<EllipsisIcon aria-hidden="true" />}
       triggerLabel={label}
-    >
-      <UI.Menu
-        aria-label={label}
-        items={items}
-        onSelect={(id) => {
-          setOpen(false);
-          const change = CHANGE_IDS.find((action) => action === id);
-          if (change !== undefined) {
-            onChange(change);
-            return;
-          }
-          if (id === "link") {
-            void copyFileLink(file.id).then((copied) => {
-              if (!copied) onFailed();
-            });
-            return;
-          }
-          if (scope.organizationId === null) return;
-          void downloadStoredFile(
-            api,
-            scope.organizationId,
-            file,
-            undefined,
-            file.mediaType,
-          ).then((outcome) => {
-            if (outcome !== "saved") onFailed();
+      items={items}
+      onSelect={(id) => {
+        setOpen(false);
+        const change = CHANGE_IDS.find((action) => action === id);
+        if (change !== undefined) {
+          onChange(change);
+          return;
+        }
+        if (id === "link") {
+          void copyFileLink(file.id).then((copied) => {
+            if (!copied) onFailed();
           });
-        }}
-      />
-    </UI.Popover>
+          return;
+        }
+        if (scope.organizationId === null) return;
+        void downloadStoredFile(
+          api,
+          scope.organizationId,
+          file,
+          undefined,
+          file.mediaType,
+        ).then((outcome) => {
+          if (outcome !== "saved") onFailed();
+        });
+      }}
+    />
   );
 }

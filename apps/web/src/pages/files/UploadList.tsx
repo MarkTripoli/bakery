@@ -1,6 +1,8 @@
 import { LAZY_CONTEXT_INPUT_BYTES } from "@bakery/contracts/worker-input-read";
 import { formatNumber } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { Badge } from "../../components/ui/badge.tsx";
+import { Button } from "../../components/ui/button.tsx";
+import { Progress } from "../../components/ui/progress.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { sizeParts } from "./files-state.ts";
 import {
@@ -19,8 +21,8 @@ export function UploadList(
   const { translate } = useI18n();
   if (items.length === 0) return null;
   return (
-    <UI.Stack
-      gap="none"
+    <div
+      className="flex flex-col"
       role="list"
       aria-label={translate("files.upload.list")}
       data-testid="file-uploads"
@@ -30,7 +32,7 @@ export function UploadList(
           <UploadRow item={item} uploads={uploads} />
         </div>
       ))}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -65,103 +67,114 @@ function UploadRow(
     return translate(`files.upload.${failure.reason}`);
   };
   const dismiss = (label: "cancel" | "remove") => (
-    <UI.Button
-      variant="quiet"
+    <Button
+      variant="ghost"
+      className="pointer-coarse:h-11"
       aria-label={translate(`files.upload.${label}Named`, { name: item.name })}
       onClick={() => uploads.cancel(item.key)}
     >
       {translate(`files.upload.${label}`)}
-    </UI.Button>
+    </Button>
   );
   const progress = (
-    <UI.UsageMeter
-      reading="progress"
-      label={translate("files.upload.progress", { name: item.name })}
-      limit={Math.max(item.size, 1)}
-      value={item.sent}
-      valueText={percent}
-      state="ok"
+    <Progress
+      aria-label={translate("files.upload.progress", { name: item.name })}
+      value={item.size === 0 ? 0 : Math.min(100, (item.sent / item.size) * 100)}
+      max={100}
+      getValueLabel={() => percent}
     />
   );
   return (
-    <UI.StackedRow
-      title={item.name}
-      titleLines="wrap"
-      status={state.step === "saved"
-        ? <UI.Badge tone="success">{translate("files.upload.saved")}</UI.Badge>
-        : state.step === "sending" || state.step === "paused"
-        ? <UI.Text variant="caption">{percent}</UI.Text>
-        : undefined}
+    <article
+      data-slot="stacked-row"
+      className="flex flex-col gap-2 border-b border-border py-3"
     >
+      <div className="flex items-start justify-between gap-2">
+        <span className="min-w-0 break-words text-sm font-medium">
+          {item.name}
+        </span>
+        {state.step === "saved"
+          ? <Badge variant="secondary">{translate("files.upload.saved")}</Badge>
+          : state.step === "sending" || state.step === "paused"
+          ? <span className="text-xs text-muted-foreground">{percent}</span>
+          : null}
+      </div>
       {state.step === "sending"
         ? (
           <>
             {progress}
-            <UI.Inline gap="compact">{dismiss("cancel")}</UI.Inline>
+            <div className="flex flex-wrap items-center gap-2">
+              {dismiss("cancel")}
+            </div>
           </>
         )
         : state.step === "paused"
         ? (
           <>
             {progress}
-            <UI.Text variant="muted" role="status">
+            <p className="text-sm text-muted-foreground" role="status">
               {translate("files.upload.paused")}
-            </UI.Text>
-            <UI.Inline gap="compact">{dismiss("cancel")}</UI.Inline>
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {dismiss("cancel")}
+            </div>
           </>
         )
         : state.step === "nameTaken"
         ? (
           <>
-            <UI.Text role="status">
+            <p className="text-sm" role="status">
               {translate("files.upload.taken")}
-            </UI.Text>
-            <UI.Inline gap="compact">
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
               {state.taken.kind === "file"
                 ? (
-                  <UI.Button
-                    variant="primary"
+                  <Button
+                    variant="default"
+                    className="pointer-coarse:h-11"
                     onClick={() => uploads.choose(item.key, "nextVersion")}
                   >
                     {translate("files.upload.asVersion", {
                       number: state.taken.nextRevision,
                     })}
-                  </UI.Button>
+                  </Button>
                 )
                 : null}
-              <UI.Button
-                variant="secondary"
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
                 onClick={() => uploads.choose(item.key, "keepBoth")}
               >
                 {translate("files.upload.keepBoth")}
-              </UI.Button>
+              </Button>
               {dismiss("cancel")}
-            </UI.Inline>
+            </div>
           </>
         )
         : state.step === "failed"
         ? (
           <>
-            <UI.Text variant="error" role="alert">
+            <p className="text-sm text-destructive" role="alert">
               {failureText(state.failure)}
-            </UI.Text>
-            <UI.Inline gap="compact">
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
               {!canRetry(state.failure) ? null : (
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  variant="outline"
+                  className="pointer-coarse:h-11"
                   aria-label={translate("files.upload.retryNamed", {
                     name: item.name,
                   })}
                   onClick={() => uploads.retry(item.key)}
                 >
                   {translate("files.upload.retry")}
-                </UI.Button>
+                </Button>
               )}
               {dismiss("remove")}
-            </UI.Inline>
+            </div>
           </>
         )
         : null}
-    </UI.StackedRow>
+    </article>
   );
 }

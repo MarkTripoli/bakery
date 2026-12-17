@@ -58,12 +58,13 @@ export function PageFrame(
 }
 
 export function PageTitle(
-  { title, subtitle, actions, className, ...props }:
+  { title, subtitle, actions, bordered = false, className, ...props }:
     & Omit<HTMLAttributes<HTMLElement>, "title">
     & Readonly<{
       title: ReactNode;
       subtitle?: ReactNode;
       actions?: ReactNode;
+      bordered?: boolean;
     }>,
 ) {
   return (
@@ -72,11 +73,12 @@ export function PageTitle(
       data-slot="page-title"
       className={cn(
         "flex flex-col gap-3 md:flex-row md:items-start md:justify-between",
+        bordered ? "border-b pb-4" : null,
         className,
       )}
     >
       <div className="flex min-w-0 flex-col gap-1.5">
-        <h1 className="m-0 text-2xl font-semibold tracking-tight break-words">
+        <h1 className="m-0 text-2xl font-semibold tracking-tight break-words text-foreground">
           {title}
         </h1>
         {subtitle
@@ -396,5 +398,41 @@ export function ConfirmDialog(
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function RowList(
+  { label, children }: Readonly<{ label: string; children: ReactNode }>,
+) {
+  return (
+    <ul
+      aria-label={label}
+      className="flex min-w-0 flex-col divide-y"
+      data-slot="row-list"
+    >
+      {children}
+    </ul>
+  );
+}
+
+export function RowItem(
+  { title, children, "data-testid": testId, "aria-describedby": describedBy }:
+    Readonly<{
+      title: ReactNode;
+      children?: ReactNode;
+      "data-testid"?: string;
+      "aria-describedby"?: string;
+    }>,
+) {
+  return (
+    <li
+      aria-describedby={describedBy}
+      className="flex min-w-0 flex-col gap-2 py-3 text-sm first:pt-0 last:pb-0"
+      data-slot="row-item"
+      data-testid={testId}
+    >
+      <div className="min-w-0 font-medium break-words">{title}</div>
+      {children}
+    </li>
   );
 }
