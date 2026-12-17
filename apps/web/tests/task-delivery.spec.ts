@@ -882,13 +882,15 @@ test("a clean run says nothing is waiting, offers no buttons and lists nothing t
     onPhone ? 1 : 0,
   );
   if (onPhone) {
-    // On a phone the card is the sheet: it rests on the bottom of the window.
     const box = await refCard.boundingBox();
-    const height = page.viewportSize()?.height ?? 0;
+    const bottomNav = page.locator('[data-ui-component="bottomNav"]');
+    const floor = await bottomNav.count()
+      ? (await bottomNav.boundingBox())?.y ?? 0
+      : page.viewportSize()?.height ?? 0;
     expect(box).not.toBeNull();
-    expect(height - ((box?.y ?? 0) + (box?.height ?? 0))).toBeLessThanOrEqual(
-      24,
-    );
+    const gap = floor - ((box?.y ?? 0) + (box?.height ?? 0));
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(24);
   }
   if (STILLS !== undefined) {
     const phone = (page.viewportSize()?.width ?? 1440) <= 743;
