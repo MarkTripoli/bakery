@@ -1,22 +1,6 @@
 {
   "schemaVersion": 1,
   "contexts": {
-    "paper-theme-light-fine": {
-      "viewport": {
-        "width": 1440,
-        "height": 960
-      },
-      "dpr": 1,
-      "theme": "light",
-      "storedPreference": "light",
-      "pointer": "fine",
-      "locale": "en-US",
-      "direction": "ltr",
-      "timezone": "UTC",
-      "reducedMotion": "no-preference",
-      "zoom": 1,
-      "interaction": "load"
-    },
     "paper-desktop-light-fine": {
       "viewport": {
         "width": 1440,
@@ -2324,35 +2308,6 @@
       "catalogId": "ui.themeChoice",
       "requiredCaseId": "contract",
       "storyId": "bakery-molecules-themechoice--contract",
-      "context": "desktop-light-fine"
-    },
-    {
-      "id": "ui.themeProvider.contract.dark",
-      "catalogId": "ui.themeProvider",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-atoms-themeprovider--contract",
-      "context": "desktop-dark-fine"
-    },
-    {
-      "id": "ui.themeProvider.contract.desktop-light-fine",
-      "catalogId": "ui.themeProvider",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-atoms-themeprovider--contract",
-      "context": "paper-theme-light-fine",
-      "paperBaselineId": "ui.themeProvider.paper"
-    },
-    {
-      "id": "ui.themeProvider.contract.system",
-      "catalogId": "ui.themeProvider",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-atoms-themeprovider--contract",
-      "context": "system-dark"
-    },
-    {
-      "id": "ui.themeToggle.contract.desktop-light-fine",
-      "catalogId": "ui.themeToggle",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-atoms-themetoggle--contract",
       "context": "desktop-light-fine"
     },
     {

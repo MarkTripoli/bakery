@@ -1,4 +1,5 @@
-import { type HTMLAttributes, useLayoutEffect, useRef, useState } from "react";
+import { type HTMLAttributes, useRef } from "react";
+import { useDocumentTheme } from "./use-document-theme.ts";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { logo } from "../brand/logo-assets.ts";
 import { useHeldArt } from "./use-held-art.ts";
@@ -34,27 +35,7 @@ export function LogoMark(
   { appearance = "default", variant = "compact", ...props }: LogoMarkProps,
 ) {
   const element = useRef<HTMLSpanElement>(null);
-  const [darkTheme, setDarkTheme] = useState(false);
-  useLayoutEffect(() => {
-    const root = element.current;
-    if (!root) return;
-    // Follow DOM themes too: Paper and Storybook need no ThemeProvider context.
-    const update = () =>
-      setDarkTheme(root.closest('[data-theme="dark"]') !== null);
-    const observer = new MutationObserver(update);
-    for (
-      let ancestor: Element | null = root;
-      ancestor;
-      ancestor = ancestor.parentElement
-    ) {
-      observer.observe(ancestor, {
-        attributes: true,
-        attributeFilter: ["data-theme"],
-      });
-    }
-    update();
-    return () => observer.disconnect();
-  }, []);
+  const darkTheme = useDocumentTheme(element) === "dark";
   const pair = artwork[variant];
   const light = appearance === "inverse" ? pair.dark : pair.light;
   const dark = appearance === "inverse" ? pair.light : pair.dark;

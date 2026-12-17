@@ -7,6 +7,7 @@ import { ToneBadge } from "@/components/tone-badge";
 import { cn } from "@/lib/utils";
 import { ORGANIZATIONS_PATH } from "../app/auth-paths.ts";
 import { RouterLink } from "../app/router-link.tsx";
+import type { Theme } from "../app/theme.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -14,8 +15,6 @@ import {
   SecurityAsyncBoundary,
   type SecurityAsyncKind,
 } from "./security-async.tsx";
-
-export type AppearanceTheme = "light" | "dark" | "system";
 
 export type AppearanceOption = {
   readonly value: string;
@@ -29,7 +28,7 @@ export const APPEARANCE_FIELD_IDS = {
 export type AppearanceScreenProps = {
   readonly async: SecurityAsyncKind | null;
   readonly organizationName: string;
-  readonly theme: AppearanceTheme;
+  readonly theme: Theme;
   readonly resolvedTheme: "light" | "dark";
   readonly languageOptions: readonly AppearanceOption[];
   readonly language: string;
@@ -44,7 +43,7 @@ export type AppearanceScreenProps = {
   readonly saved: boolean;
   readonly saveFailed: boolean;
   readonly themeSaveFailed: boolean;
-  readonly onTheme: (theme: AppearanceTheme) => void;
+  readonly onTheme: (theme: Theme) => void;
   readonly onLanguage: (value: string) => void;
   readonly onTimeZone: (value: string) => void;
   readonly onSave: () => void;
@@ -96,7 +95,7 @@ const THEME_CHOICES = ["light", "dark", "system"] as const;
 
 function ThemeChoice(
   { theme, checked, children }: {
-    readonly theme: AppearanceTheme;
+    readonly theme: Theme;
     readonly checked: boolean;
     readonly children: string;
   },

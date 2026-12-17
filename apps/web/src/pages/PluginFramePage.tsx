@@ -26,11 +26,11 @@ import { installedPlugins, mayChangeInstall } from "../app/plugins.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useSession } from "../app/session-context.tsx";
-import { useTheme } from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import { pluginPageDocumentUrl } from "./plugins/page-url.ts";
 import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
+import { useTheme } from "../app/theme-provider.tsx";
 
 const PLUGINS_PATH = "/settings/organization/plugins";
 
