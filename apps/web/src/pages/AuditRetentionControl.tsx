@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoadingButton } from "@/components/loading-button";
 import { Notice, Panel } from "@/components/page-layout";
 import { SelectField } from "@/components/select-field";
+import { CardDescription } from "@/components/ui/card";
 import { LoadFailedState, LoadingRows } from "@/components/states";
 import type { MessageKey } from "@bakery/i18n";
 import { useBakeryApi } from "../api/context.tsx";
@@ -114,19 +115,19 @@ export function AuditRetentionControl({ organizationId }: {
             {translate("settings.audit.retention.save")}
           </LoadingButton>
         </div>
-        <p className="text-sm text-muted-foreground">
+        <CardDescription>
           {selected === "forever"
             ? translate("settings.audit.retention.description.forever")
             : translate("settings.audit.retention.description.days", {
               count: Number(selected),
             })}
-        </p>
+        </CardDescription>
         {changed
           ? null
           : (
-            <p className="text-xs text-muted-foreground" id={SAVE_HINT_ID}>
+            <CardDescription className="text-xs" id={SAVE_HINT_ID}>
               {translate("settings.audit.retention.saveHint")}
-            </p>
+            </CardDescription>
           )}
         {retentionNotice
           ? (

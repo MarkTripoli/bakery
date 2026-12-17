@@ -495,16 +495,17 @@ export function AuditEventsPage({ scope: audience }: {
     const target = targetOf(row);
     return {
       when: (
-        <button
+        <Button
           aria-pressed={selected?.id === row.id}
-          className="w-full cursor-pointer text-left whitespace-nowrap underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="h-auto w-full cursor-pointer justify-start rounded-none border-0 p-0 text-left font-normal whitespace-nowrap underline-offset-4 hover:bg-transparent hover:underline active:not-aria-[haspopup]:translate-y-0"
           onClick={() => setSelected(row)}
           type="button"
+          variant="ghost"
         >
           <time dateTime={row.createdAt}>
             {when.format(new Date(row.createdAt))}
           </time>
-        </button>
+        </Button>
       ),
       actor: stacked(
         actor.name,
@@ -586,12 +587,13 @@ export function AuditEventsPage({ scope: audience }: {
         const action = label(OPERATION_KEYS, row.operation);
         return (
           <div key={row.id} role="listitem" tabIndex={-1}>
-            <button
+            <Button
               aria-label={translate("settings.audit.sheet.open", { action })}
               aria-pressed={selected?.id === row.id}
-              className="flex w-full cursor-pointer items-start gap-3 py-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-muted"
+              className="h-auto w-full cursor-pointer items-start justify-start gap-3 rounded-none border-0 px-0 py-3 text-left font-normal whitespace-normal hover:bg-transparent active:not-aria-[haspopup]:translate-y-0 aria-pressed:bg-muted"
               onClick={() => setSelected(row)}
               type="button"
+              variant="ghost"
             >
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="text-sm font-medium break-words">
@@ -608,7 +610,7 @@ export function AuditEventsPage({ scope: audience }: {
               <Badge variant={badgeVariant(row)}>
                 {label(OUTCOME_KEYS, row.outcome)}
               </Badge>
-            </button>
+            </Button>
           </div>
         );
       })}
