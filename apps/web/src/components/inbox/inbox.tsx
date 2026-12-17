@@ -3,6 +3,7 @@ import {
   CheckIcon,
   CircleHelpIcon,
   FileTextIcon,
+  InboxIcon,
   ShieldCheckIcon,
   TriangleAlertIcon,
   XIcon,
@@ -19,6 +20,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { PageHero } from "@/components/ui/page-hero";
 import "./inbox.css";
 
 export type InboxTile =
@@ -37,7 +39,7 @@ const TILE_ICON = {
 } as const;
 
 const ROW_MUTED =
-  "text-muted-foreground group-hover/row:text-foreground/75 group-data-[selected=true]/row:text-foreground/75";
+  "text-subtle group-hover/row:text-foreground/75 group-data-[selected=true]/row:text-foreground/75";
 
 function Hint(
   { children, text }: { readonly children: ReactNode; readonly text: string },
@@ -55,7 +57,7 @@ export function InboxPage({ children }: { readonly children: ReactNode }) {
     <TooltipProvider>
       <div
         data-slot="inbox-page"
-        className="flex min-w-0 flex-col gap-4 text-sm text-foreground"
+        className="flex min-w-0 flex-col gap-6 pb-10 text-sm text-foreground"
       >
         {children}
       </div>
@@ -64,8 +66,9 @@ export function InboxPage({ children }: { readonly children: ReactNode }) {
 }
 
 export function InboxHeader(
-  { action, title }: {
+  { action, lead, title }: {
     readonly title: string;
+    readonly lead?: string;
     readonly action?: ReactNode;
   },
 ) {
@@ -73,10 +76,10 @@ export function InboxHeader(
     <div
       data-slot="inbox-header"
       data-ui-component="notificationPageHeader"
-      className="flex min-h-9 flex-wrap items-center justify-between gap-2"
+      className="flex flex-wrap items-start justify-between gap-2"
     >
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      {action}
+      <PageHero lead={lead} title={title} />
+      {action ? <div className="pt-2">{action}</div> : null}
     </div>
   );
 }
@@ -122,7 +125,7 @@ function BulkBar(
       className={cn(
         "flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2",
         dock &&
-          "sticky z-10 gap-1 rounded-b-xl border-t bg-card px-2 py-2",
+          "sticky z-10 gap-1 rounded-b-lg border-t border-line bg-popover px-2 py-2 backdrop-blur-xl",
       )}
     >
       <span
@@ -204,11 +207,11 @@ export function InboxFrame(
       data-variant={selectAll === undefined ? "plain" : "selectable"}
       onValueChange={onView}
       value={view}
-      className="min-w-0 gap-0 rounded-xl border bg-card text-card-foreground shadow-xs"
+      className="frost-card min-w-0 gap-0 rounded-lg border bg-card text-card-foreground shadow-(--shadcn-panel-shadow) reduced-transparency:bg-solid reduced-transparency:bg-none reduced-transparency:backdrop-filter-none"
     >
       <div
         data-slot="inbox-head"
-        className="sticky top-(--crumb-h) z-10 flex min-h-13 items-center gap-3 rounded-t-xl border-b bg-card px-4 py-2"
+        className="sticky top-(--crumb-h) z-10 flex min-h-13 items-center gap-3 rounded-t-lg border-b border-line bg-popover px-4 py-2 backdrop-blur-xl"
       >
         {selectAll === undefined ? null : (
           <Checkbox
@@ -263,7 +266,7 @@ export function InboxGroups({ children }: { readonly children: ReactNode }) {
     <div
       data-slot="inbox-groups"
       data-ui-component="notificationGroups"
-      className="flex flex-col gap-2"
+      className="flex flex-col"
     >
       {children}
     </div>
@@ -278,7 +281,7 @@ export function InboxGroup(
 ) {
   return (
     <section data-slot="inbox-group" data-ui-component="notificationGroup">
-      <h3 className="px-4 pt-3 pb-1 text-xs font-medium text-muted-foreground">
+      <h3 className="mt-2 flex min-h-9 items-center border-y border-line bg-raised/40 px-4 text-xs font-medium text-subtle">
         {heading}
       </h3>
       <ul className="flex flex-col">{children}</ul>
@@ -352,10 +355,12 @@ export function InboxRow(
           : (
             <span
               className={cn(
-                "flex size-8 items-center justify-center rounded-full",
+                "flex size-8 items-center justify-center rounded-full border",
                 actor.tile === "warning"
-                  ? "bg-destructive/10 text-destructive"
-                  : "bg-muted text-muted-foreground",
+                  ? "border-transparent bg-danger-soft text-danger"
+                  : actor.tile === "shield"
+                  ? "border-transparent bg-orange-soft text-orange"
+                  : "bg-raised text-subtle",
               )}
             >
               <Tile className="size-4" />
@@ -392,11 +397,11 @@ export function InboxRow(
         {waitingLabel === undefined ? null : (
           <span
             data-ui-part="notificationWaiting"
-            className="flex items-center gap-2 text-xs"
+            className="flex items-center gap-2 text-xs text-orange"
           >
             <span
               aria-hidden="true"
-              className="size-2 flex-none rounded-full bg-(--warning)"
+              className="size-1.5 flex-none rounded-full bg-orange"
             />
             {waitingLabel}
           </span>
@@ -412,7 +417,7 @@ export function InboxRow(
       </time>
     </>
   );
-  const link = "flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 pl-1";
+  const link = "flex min-w-0 flex-1 items-center gap-3.5 py-3.5 pr-4 pl-1";
   return (
     <li
       data-highlighted={highlighted ? "true" : undefined}
@@ -432,7 +437,7 @@ export function InboxRow(
       data-unread={unread ? "true" : "false"}
       data-variant={actor.kind}
       id={`notification-${id}`}
-      className="group/row flex items-center gap-1 pl-4 transition-colors hover:bg-muted/60 data-[highlighted=true]:outline-2 data-[highlighted=true]:-outline-offset-2 data-[highlighted=true]:outline-ring data-[selected=true]:bg-muted"
+      className="group/row flex items-center gap-1 border-b border-line pl-4 transition-colors last:border-b-0 hover:bg-raised data-[highlighted=true]:outline-2 data-[highlighted=true]:-outline-offset-2 data-[highlighted=true]:outline-ring data-[selected=true]:bg-raised"
     >
       {selection === undefined ? null : (
         <Checkbox
@@ -508,10 +513,16 @@ export function InboxEmpty(
     <div
       data-slot="inbox-empty"
       data-ui-component="emptyState"
-      className="flex flex-col items-center gap-1 px-4 py-16 text-center"
+      className="flex min-h-64 flex-col items-center justify-center px-8 py-12 text-center"
     >
-      <h2 className="text-base font-medium">{title}</h2>
-      <p className="text-muted-foreground">{description}</p>
+      <span
+        aria-hidden="true"
+        className="grid size-12 place-items-center rounded-full border bg-raised text-subtle"
+      >
+        <InboxIcon className="size-5" />
+      </span>
+      <h2 className="mt-5 text-base font-medium">{title}</h2>
+      <p className="mt-1.5 max-w-88 text-subtle">{description}</p>
     </div>
   );
 }

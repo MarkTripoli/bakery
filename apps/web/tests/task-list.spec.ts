@@ -565,7 +565,7 @@ test.describe("page rails", () => {
     const week = rail(page, "This week");
     await expect(week.getByText("Bakery couldn't load this.")).toBeVisible();
     await page.unroute(merged);
-    await week.getByRole("button", { name: "Try This week again" }).click();
+    await week.getByRole("button", { name: "Try again: This week" }).click();
     await expect(week.getByText("Pull requests merged")).toBeVisible();
   });
 

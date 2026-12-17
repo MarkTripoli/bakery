@@ -1,5 +1,4 @@
-import type { DataTableColumn } from "@/components/task-data-table";
-import { Badge } from "@/components/ui/badge";
+import { Panel, StatusDot, type Tone } from "@/components/ui/panel";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -10,26 +9,26 @@ import {
   type PlanLane,
 } from "./model.ts";
 
-type LaneBadgeVariant = "default" | "secondary" | "destructive" | "outline";
-
-const TONES: Record<LaneStatus, LaneBadgeVariant> = {
-  planned: "outline",
-  ready: "secondary",
-  waiting: "outline",
-  running: "default",
-  completed: "secondary",
-  stale: "outline",
-  failed: "destructive",
-  stopped: "outline",
-  canceled: "outline",
+const TONES: Record<LaneStatus, Tone> = {
+  planned: "neutral",
+  ready: "neutral",
+  waiting: "neutral",
+  running: "info",
+  completed: "success",
+  stale: "warning",
+  failed: "danger",
+  stopped: "neutral",
+  canceled: "neutral",
 };
 
 function LaneStatusBadge({ status }: Readonly<{ status: LaneStatus }>) {
   const { translate: t } = useI18n();
   return (
-    <Badge variant={TONES[status]} data-lane-status-badge={status}>
-      {t(`tasks.coordination.lane.status.${status}`)}
-    </Badge>
+    <span className="text-sm text-foreground" data-lane-status-badge={status}>
+      <StatusDot tone={TONES[status]}>
+        {t(`tasks.coordination.lane.status.${status}`)}
+      </StatusDot>
+    </span>
   );
 }
 
@@ -93,7 +92,7 @@ function Handoffs(
             </span>
             <span
               className={state === "committed"
-                ? "text-xs text-emerald-700 dark:text-emerald-400"
+                ? "text-xs text-success"
                 : "text-xs text-foreground/70"}
             >
               {state === "committed"
@@ -107,127 +106,101 @@ function Handoffs(
   );
 }
 
-export function useLaneColumns(
+function useLaneCells(
   { titles, artifacts, childTitle, handoff }: LaneColumnsOptions,
-): DataTableColumn<PlanLane>[] {
+) {
   const { translate: t } = useI18n();
   const name = (key: string) => titles.get(key) ?? key;
-  return [
-    {
-      id: "lane",
-      header: t("tasks.coordination.lanes"),
-      className: "w-[220px]",
-      cell: (lane) => (
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-foreground">
-            {lane.repository ?? t("tasks.coordination.lane.repositoryUnknown")}
+  return {
+    lane: (lane: PlanLane) => (
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium text-foreground">
+          {lane.repository ?? t("tasks.coordination.lane.repositoryUnknown")}
+        </span>
+        {lane.alias && (
+          <span className="font-mono text-xs text-foreground/70 tabular-nums">
+            {t("tasks.coordination.lane.alias", { alias: lane.alias })}
           </span>
-          {lane.alias && (
-            <span className="font-mono text-xs text-foreground/70 tabular-nums">
-              {t("tasks.coordination.lane.alias", { alias: lane.alias })}
-            </span>
-          )}
-          {lane.title !== lane.key && lane.title !== lane.alias && (
-            <span className="text-xs text-foreground/70">{lane.title}</span>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "status",
-      header: t("tasks.coordination.status.column"),
-      className: "w-[112px]",
-      cell: (lane) => <LaneStatusBadge status={lane.status} />,
-    },
-    {
-      id: "prerequisites",
-      header: t("tasks.coordination.prerequisites.column"),
-      className: "w-[200px]",
-      cell: (lane) => (
-        <div className="flex flex-col gap-1">
-          <p
-            className={lane.prerequisites.length === 0
-              ? "m-0 text-xs text-foreground/70"
-              : "m-0 text-xs text-foreground"}
-          >
-            {lane.prerequisites.length === 0
-              ? t("tasks.coordination.lane.noPrerequisites")
-              : t("tasks.coordination.lane.prerequisites", {
-                lanes: lane.prerequisites.map(name).join(", "),
-              })}
-          </p>
-          {lane.status === "waiting" && (
-            <span className="text-xs text-foreground/70">
-              {t("tasks.coordination.lane.waitingHint")}
-            </span>
-          )}
-          {lane.status === "stopped" && (
-            <span className="text-xs text-foreground/70">
-              {t("tasks.coordination.lane.stoppedHint")}
-            </span>
-          )}
-          {lane.status === "stale" && (
-            <span className="text-xs text-foreground/70">
-              {t("tasks.coordination.lane.staleHint")}
-            </span>
-          )}
-          <Handoffs lane={lane} name={name} handoff={handoff} />
-        </div>
-      ),
-    },
-    {
-      id: "outputs",
-      header: t("tasks.coordination.lane.outputs"),
-      cell: (lane) => (
-        <div
-          className="flex flex-col gap-1"
-          role="list"
-          aria-label={t("tasks.coordination.lane.outputs")}
+        )}
+        {lane.title !== lane.key && lane.title !== lane.alias && (
+          <span className="text-xs text-foreground/70">{lane.title}</span>
+        )}
+      </div>
+    ),
+    prerequisites: (lane: PlanLane) => (
+      <div className="flex flex-col gap-1">
+        <p
+          className={lane.prerequisites.length === 0
+            ? "m-0 text-xs text-foreground/70"
+            : "m-0 text-xs text-foreground"}
         >
-          {lane.outputs.map((output) => {
-            const done = committed(output, artifacts(lane));
-            return (
-              <div
-                className="flex flex-wrap items-center gap-2"
-                key={output.key}
-                role="listitem"
+          {lane.prerequisites.length === 0
+            ? t("tasks.coordination.lane.noPrerequisites")
+            : t("tasks.coordination.lane.prerequisites", {
+              lanes: lane.prerequisites.map(name).join(", "),
+            })}
+        </p>
+        {lane.status === "waiting" && (
+          <span className="text-xs text-foreground/70">
+            {t("tasks.coordination.lane.waitingHint")}
+          </span>
+        )}
+        {lane.status === "stopped" && (
+          <span className="text-xs text-foreground/70">
+            {t("tasks.coordination.lane.stoppedHint")}
+          </span>
+        )}
+        {lane.status === "stale" && (
+          <span className="text-xs text-foreground/70">
+            {t("tasks.coordination.lane.staleHint")}
+          </span>
+        )}
+        <Handoffs lane={lane} name={name} handoff={handoff} />
+      </div>
+    ),
+    outputs: (lane: PlanLane) => (
+      <div
+        className="flex flex-col gap-1"
+        role="list"
+        aria-label={t("tasks.coordination.lane.outputs")}
+      >
+        {lane.outputs.map((output) => {
+          const done = committed(output, artifacts(lane));
+          return (
+            <div
+              className="flex flex-wrap items-center gap-2"
+              key={output.key}
+              role="listitem"
+            >
+              <code className="font-mono text-xs">{output.key}</code>
+              <span
+                className={done
+                  ? "text-xs text-emerald-700 dark:text-emerald-400"
+                  : "text-xs text-foreground/70"}
               >
-                <code className="font-mono text-xs">{output.key}</code>
-                <span
-                  className={done
-                    ? "text-xs text-emerald-700 dark:text-emerald-400"
-                    : "text-xs text-foreground/70"}
-                >
-                  {done
-                    ? t("tasks.coordination.lane.committed")
-                    : t("tasks.coordination.lane.declared")}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      ),
-    },
-    {
-      id: "child",
-      header: t("tasks.coordination.child.column"),
-      className: "w-[120px]",
-      align: "end",
-      cell: (lane) =>
-        lane.childTaskId
-          ? (
-            <ChildTaskLink
-              childTaskId={lane.childTaskId}
-              title={childTitle(lane.childTaskId)}
-            />
-          )
-          : (
-            <p className="text-xs text-foreground/70">
-              {t("tasks.coordination.lane.noTask")}
-            </p>
-          ),
-    },
-  ];
+                {done
+                  ? t("tasks.coordination.lane.committed")
+                  : t("tasks.coordination.lane.declared")}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    ),
+    child: (lane: PlanLane) =>
+      lane.childTaskId
+        ? (
+          <ChildTaskLink
+            childTaskId={lane.childTaskId}
+            title={childTitle(lane.childTaskId)}
+          />
+        )
+        : (
+          <p className="text-xs text-foreground/70">
+            {t("tasks.coordination.lane.noTask")}
+          </p>
+        ),
+  };
 }
 
 export function LaneCards(
@@ -318,6 +291,134 @@ export function LaneCards(
                   title={childTitle(lane.childTaskId)}
                 />
               )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function laneStages(lanes: readonly PlanLane[]): PlanLane[][] {
+  const known = new Map(lanes.map((lane) => [lane.key, lane]));
+  const depth = new Map<string, number>();
+  const depthOf = (lane: PlanLane, trail: ReadonlySet<string>): number => {
+    const cached = depth.get(lane.key);
+    if (cached !== undefined) return cached;
+    const before = lane.prerequisites
+      .map((key) => known.get(key))
+      .filter((each): each is PlanLane =>
+        each !== undefined && !trail.has(each.key)
+      )
+      .map((each) => depthOf(each, new Set([...trail, lane.key])) + 1);
+    const value = Math.max(0, ...before);
+    depth.set(lane.key, value);
+    return value;
+  };
+  const stages: PlanLane[][] = [];
+  for (const lane of lanes) {
+    const level = depthOf(lane, new Set());
+    (stages[level] ??= []).push(lane);
+  }
+  return stages.filter((stage) => stage.length > 0);
+}
+
+function stageKey(index: number, count: number) {
+  return index === 0 ? "first" : index === count - 1 ? "last" : "then";
+}
+
+export function LaneMap(
+  { lanes, titles, artifacts, childTitle, handoff }: LaneColumnsOptions & {
+    lanes: readonly PlanLane[];
+  },
+) {
+  const { translate: t } = useI18n();
+  const cell = useLaneCells({ titles, artifacts, childTitle, handoff });
+  const stages = laneStages(lanes);
+  const card = (lane: PlanLane) => (
+    <div
+      className="min-w-0"
+      data-lane-key={lane.key}
+      data-lane-status={lane.status}
+      key={lane.key}
+      role="listitem"
+    >
+      <Panel>
+        <div className="flex flex-col gap-3 px-5 py-4 wrap-anywhere">
+          <LaneStatusBadge status={lane.status} />
+          {cell.lane(lane)}
+          <div className="text-sm">{cell.prerequisites(lane)}</div>
+          {lane.outputs.length > 0
+            ? (
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-faint">
+                  {t("tasks.coordination.lane.outputs")}
+                </span>
+                {cell.outputs(lane)}
+              </div>
+            )
+            : null}
+          <div className="flex items-center gap-2 border-t border-line pt-3 text-xs text-subtle">
+            {cell.child(lane)}
+          </div>
+        </div>
+      </Panel>
+    </div>
+  );
+  if (stages.length === 1) {
+    return (
+      <div
+        aria-label={t("tasks.coordination.lanes")}
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        data-slot="lane-map"
+        role="list"
+      >
+        {lanes.map(card)}
+      </div>
+    );
+  }
+  return (
+    <div
+      aria-label={t("tasks.coordination.stages")}
+      className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none"
+      data-slot="lane-map"
+      role="list"
+    >
+      {stages.map((stage, index) => {
+        const name = t(
+          `tasks.coordination.stage.${stageKey(index, stages.length)}`,
+        );
+        const headingId = `lane-stage-${stage[0]!.key}`;
+        return (
+          <div
+            className="flex min-w-0 flex-col gap-3"
+            key={stage[0]!.key}
+            role="listitem"
+          >
+            <div className="flex items-center gap-3 ps-1">
+              <h2 className="text-sm font-normal text-subtle" id={headingId}>
+                {stage.length > 1
+                  ? t("tasks.coordination.stage.parallel", { stage: name })
+                  : name}
+              </h2>
+              <span aria-hidden="true" className="h-px flex-1 bg-line" />
+              {index < stages.length - 1
+                ? (
+                  <span
+                    aria-hidden="true"
+                    className="text-faint rtl:-scale-x-100"
+                  >
+                    →
+                  </span>
+                )
+                : null}
+            </div>
+            <div
+              aria-labelledby={headingId}
+              className="flex min-w-0 flex-col gap-3"
+              role="list"
+            >
+              {stage.map(card)}
             </div>
           </div>
         );

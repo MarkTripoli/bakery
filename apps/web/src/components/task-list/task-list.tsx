@@ -12,7 +12,8 @@ import {
   CircleDotIcon,
   CircleDotDashedIcon,
 } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Panel, StatusDot, type Tone } from "@/components/ui/panel";
+import { PageHero } from "@/components/ui/page-hero";
 import {
   Collapsible,
   CollapsibleContent,
@@ -54,6 +55,8 @@ export type TaskListProps =
   & Omit<HTMLAttributes<HTMLDivElement>, "title" | "className" | "style">
   & {
     title: ReactNode;
+    lead?: ReactNode;
+    actions?: ReactNode;
     tabs?: ReactNode;
     toolbar?: ReactNode;
     busy?: boolean;
@@ -84,11 +87,31 @@ const STATE_COLOR: Record<TaskListState, string> = {
   failed: "text-destructive",
 };
 
-const TONE_COLOR: Record<TaskListTone, string> = {
-  default: "text-muted-foreground",
-  attention: "text-warning",
-  danger: "text-destructive",
+const STATE_TONE: Record<TaskListState, Tone | null> = {
+  waiting: "warning",
+  running: "info",
+  queued: null,
+  done: "success",
+  failed: "danger",
 };
+
+const TONE_OF: Record<Exclude<TaskListTone, "default">, Tone> = {
+  attention: "warning",
+  danger: "danger",
+};
+
+function RowStatus({ item }: { readonly item: TaskListItem }) {
+  const tone = item.tone && item.tone !== "default"
+    ? TONE_OF[item.tone]
+    : STATE_TONE[item.state];
+  return tone === null
+    ? <span className="text-subtle">{item.status}</span>
+    : (
+      <StatusDot tone={tone}>
+        <span className="text-foreground">{item.status}</span>
+      </StatusDot>
+    );
+}
 
 export function TaskStateIcon(
   { state }: { readonly state: TaskListState },
@@ -116,19 +139,19 @@ function TaskListRow(
       data-tone={item.tone ?? "default"}
       href={item.href}
       onClick={(event) => onOpen?.(event, item)}
-      className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 px-3.5 py-3 text-foreground no-underline outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+      className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 rounded-md px-3 py-3 text-foreground no-underline outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-[auto_minmax(0,1fr)_minmax(9rem,13rem)_auto]"
     >
       <Icon
         aria-hidden="true"
         data-status={item.state}
         className={cn(
-          "row-span-2 size-5 sm:row-span-1",
+          "row-span-2 size-4.5 sm:row-span-1",
           STATE_COLOR[item.state],
         )}
       />
-      <span className="grid min-w-0 wrap-anywhere">
+      <span className="grid min-w-0 gap-0.5 wrap-anywhere">
         <span className="text-sm font-medium">{item.title}</span>
-        <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+        <span className="flex flex-wrap gap-x-2 text-xs text-faint">
           {item.repository
             ? <span className="font-mono">{item.repository}</span>
             : null}
@@ -138,24 +161,25 @@ function TaskListRow(
           {item.startedBy ? <span>{item.startedBy}</span> : null}
         </span>
       </span>
-      <span className="col-start-2 row-start-2 grid min-w-0 justify-items-start text-start wrap-anywhere sm:col-start-auto sm:row-start-auto sm:justify-items-end sm:text-end">
-        <span className={cn("text-sm", TONE_COLOR[item.tone ?? "default"])}>
-          {item.status}
-        </span>
+      <span className="col-start-2 row-start-2 grid min-w-0 justify-items-start gap-0.5 text-start text-sm wrap-anywhere sm:col-start-auto sm:row-start-auto">
+        <RowStatus item={item} />
         <time
           dateTime={item.dateTime}
-          className="sr-only text-xs text-muted-foreground sm:not-sr-only"
+          className="sr-only text-xs text-faint sm:not-sr-only sm:ps-4"
         >
           {item.time}
         </time>
       </span>
       <ChevronRightIcon
         aria-hidden="true"
-        className="col-start-3 row-span-2 row-start-1 size-5 text-muted-foreground sm:col-start-auto sm:row-span-1 rtl:-scale-x-100"
+        className="col-start-3 row-span-2 row-start-1 size-4.5 text-faint sm:col-start-auto sm:row-span-1 rtl:-scale-x-100"
       />
     </a>
   );
 }
+
+const BAND =
+  "flex min-h-9 items-center border-y border-line bg-raised/40 px-3 text-xs font-medium text-subtle first:border-t-0";
 
 function TaskListSection(
   { group, onOpen }: {
@@ -165,15 +189,13 @@ function TaskListSection(
 ) {
   const headingId = useId();
   const rows = (
-    <Card className="gap-0 py-0">
-      <ul className="m-0 list-none divide-y p-0">
-        {group.items.map((item) => (
-          <li key={item.id}>
-            <TaskListRow item={item} onOpen={onOpen} />
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <ul className="m-0 flex list-none flex-col p-1.5">
+      {group.items.map((item) => (
+        <li key={item.id}>
+          <TaskListRow item={item} onOpen={onOpen} />
+        </li>
+      ))}
+    </ul>
   );
   if (group.folded) {
     return (
@@ -181,13 +203,13 @@ function TaskListSection(
         <section
           aria-labelledby={headingId}
           data-slot="task-list-ended"
-          className="group/ended mt-2 flex flex-col gap-2"
+          className="group/ended flex flex-col"
         >
-          <h2 id={headingId} className="text-sm font-medium text-foreground">
-            <CollapsibleTrigger className="flex min-h-8 items-center gap-1.5 rounded-md px-1 outline-none hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
+          <h2 id={headingId} className={BAND}>
+            <CollapsibleTrigger className="-mx-1 flex min-h-8 items-center gap-1.5 rounded-sm px-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
               <ChevronRightIcon
                 aria-hidden="true"
-                className="size-4 text-muted-foreground transition-transform group-data-[state=open]/ended:rotate-90 rtl:group-data-[state=closed]/ended:-scale-x-100"
+                className="size-4 transition-transform group-data-[state=open]/ended:rotate-90 rtl:group-data-[state=closed]/ended:-scale-x-100"
               />
               {group.title} ({group.count})
             </CollapsibleTrigger>
@@ -198,12 +220,9 @@ function TaskListSection(
     );
   }
   return (
-    <section aria-labelledby={headingId} className="mt-2 flex flex-col gap-2">
-      <h2
-        id={headingId}
-        className="px-1 text-sm font-medium text-foreground"
-      >
-        {group.title} <span className="ms-1">{group.count}</span>
+    <section aria-labelledby={headingId} className="flex flex-col">
+      <h2 id={headingId} className={BAND}>
+        {group.title} <span className="ms-2 text-faint">{group.count}</span>
       </h2>
       {rows}
     </section>
@@ -212,10 +231,12 @@ function TaskListSection(
 
 export function TaskList(
   {
+    actions,
     busy,
     children,
     footer,
     groups = [],
+    lead,
     onOpen,
     summary,
     tabs,
@@ -230,23 +251,31 @@ export function TaskList(
       {...props}
       data-slot="task-list"
       data-ui-component="taskList"
-      className="flex w-full max-w-4xl min-w-0 flex-col gap-5 pb-10 text-foreground"
+      className="flex w-full min-w-0 flex-col gap-6 pb-10 text-foreground"
     >
       {tabs}
-      <h1
-        tabIndex={-1}
-        className="text-2xl font-semibold tracking-tight outline-none"
-      >
-        {title}
-      </h1>
+      <PageHero actions={actions} lead={lead} title={title} titleFocus />
       {toolbar
-        ? <div className="flex flex-wrap items-center gap-2.5">{toolbar}</div>
+        ? (
+          <div
+            className="flex flex-wrap items-center gap-2.5"
+            data-slot="task-list-toolbar"
+          >
+            {toolbar}
+          </div>
+        )
         : null}
       {summary ? <div role="status" className="sr-only">{summary}</div> : null}
       {children}
-      {groups.map((group) => (
-        <TaskListSection group={group} key={group.id} onOpen={onOpen} />
-      ))}
+      {groups.length === 0 ? null : (
+        <Panel>
+          <div className="flex flex-col overflow-hidden rounded-lg">
+            {groups.map((group) => (
+              <TaskListSection group={group} key={group.id} onOpen={onOpen} />
+            ))}
+          </div>
+        </Panel>
+      )}
       {footer ? <div className="grid">{footer}</div> : null}
     </div>
   );
