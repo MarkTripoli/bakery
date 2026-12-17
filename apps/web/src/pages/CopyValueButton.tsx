@@ -1,17 +1,10 @@
 import { useEffect, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
-/**
- * A "Copy" button for one value on a details list: it puts `value` on the
- * clipboard, says "Copied" for a moment, and, if the browser refuses, says so
- * under the button so the person knows to select the text instead.
- */
 export function CopyValueButton(
   { label, value }: Readonly<{
-    /** The button's accessible name, such as "Copy address". */
     label: string;
-    /** What goes on the clipboard. */
     value: string;
   }>,
 ) {
@@ -31,35 +24,32 @@ export function CopyValueButton(
     }
   };
   return (
-    <UI.Stack gap="compact">
-      <UI.Inline>
-        <UI.Button
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
           aria-label={label}
+          className="pointer-coarse:h-11"
           type="button"
-          variant="secondary"
+          variant="outline"
           onClick={() => void copy()}
         >
           {translate(
             result === "copied" ? "settings.copy.copied" : "settings.copy.copy",
           )}
-        </UI.Button>
-      </UI.Inline>
-      <UI.Stack gap="compact" role="status">
+        </Button>
+      </div>
+      <div className="flex flex-col gap-2" role="status">
         {result === "failed"
           ? (
-            <UI.Text variant="muted">
+            <p className="text-sm text-muted-foreground">
               {translate("settings.copy.failed")}
-            </UI.Text>
+            </p>
           )
           : null}
         {result === "copied"
-          ? (
-            <UI.VisuallyHidden as="div">
-              {translate("settings.copy.copied")}
-            </UI.VisuallyHidden>
-          )
+          ? <div className="sr-only">{translate("settings.copy.copied")}</div>
           : null}
-      </UI.Stack>
-    </UI.Stack>
+      </div>
+    </div>
   );
 }

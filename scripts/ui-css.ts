@@ -185,6 +185,11 @@ const tailwindSourceDirectories = [
   "apps/web/src/pages/shared/",
 ];
 
+export function isTailwindSource(path: string): boolean {
+  return tailwindSourceFiles.has(path) ||
+    tailwindSourceDirectories.some((directory) => path.startsWith(directory));
+}
+
 const tailwindSourceFiles = new Set([
   "apps/web/src/pages/library/DraftHistoryPanel.tsx",
   "apps/web/src/pages/library/EditorPanel.tsx",
@@ -246,6 +251,10 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/AuditEventsPage.tsx",
   "apps/web/src/pages/AuditExportDialog.tsx",
   "apps/web/src/pages/AuditRetentionControl.tsx",
+  "apps/web/src/pages/CustomRolesPanel.tsx",
+  "apps/web/src/pages/SignInRows.tsx",
+  "apps/web/src/pages/SsoPage.tsx",
+  "apps/web/src/pages/SsoRemoveDialog.tsx",
   "apps/web/src/pages/AddSkillPage.tsx",
   "apps/web/src/pages/SkillPage.tsx",
   "apps/web/src/pages/SkillEditorPage.tsx",
@@ -283,6 +292,13 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/library/SkillFileView.tsx",
   "apps/web/src/fixtures/MachinesFixture.tsx",
   "apps/web/src/pages/AgentPage.tsx",
+  "apps/web/src/pages/AutoUpdateConfirm.tsx",
+  "apps/web/src/pages/CopyValueButton.tsx",
+  "apps/web/src/pages/UnprovenSystemNotice.tsx",
+  "apps/web/src/pages/FinishingSetup.tsx",
+  "apps/web/src/pages/SettingsIndexPage.tsx",
+  "apps/web/src/pages/InstallationSettingsPage.tsx",
+  "apps/web/src/pages/OrganizationRolesPage.tsx",
   "apps/web/src/pages/library/MemoryFactSheet.tsx",
   "apps/web/src/pages/library/MemoryFactActions.tsx",
   "apps/web/src/pages/library/ApprovalPanel.tsx",
@@ -316,6 +332,10 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/MachineWizardPage.tsx",
   "apps/web/src/pages/library/ImportDialog.tsx",
   "apps/web/src/pages/MachineWork.tsx",
+  "apps/web/src/pages/DomainVerificationRecord.tsx",
+  "apps/web/src/pages/FingerprintRow.tsx",
+  "apps/web/src/pages/HealthPage.tsx",
+  "apps/web/src/pages/SetupInstructions.tsx",
   "apps/web/src/pages/library/WorkflowDock.tsx",
   "apps/web/src/pages/library/SkillSourceCheckControl.tsx",
   "apps/web/src/pages/library/SkillUseVersion.tsx",
@@ -335,6 +355,7 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/MachineModelNewPage.tsx",
   "apps/web/src/pages/MachineAccounts.tsx",
   "apps/web/src/pages/EvaluationComparePicker.tsx",
+  "apps/web/src/pages/ScimConnectionPage.tsx",
   "apps/web/src/pages/library/SkillFileDialogs.tsx",
   "apps/web/src/pages/library/SaveToLibraryDialog.tsx",
   "apps/web/src/pages/library/MakeCopyDialog.tsx",

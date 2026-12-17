@@ -332,7 +332,7 @@ for (
 
       await row.getByRole("button", { name: "Remove Ada Member" }).click();
       await expect(panel.getByText("Role removed.")).toBeVisible();
-      await panel.getByRole("button", { name: "Dismiss notice" }).click();
+      await panel.getByRole("button", { name: "Dismiss" }).click();
       await row.getByRole("button", { name: "Delete" }).click();
       // Delete asks first and says what it does.
       const confirm = page.getByRole("alertdialog", {
@@ -402,7 +402,7 @@ for (
       const create = panel.getByRole("button", { name: "Create custom role" });
       await expect(create).toHaveCount(1);
       await expect(
-        panel.locator('[data-ui-component="pageHeader"]').getByRole("button", {
+        panel.locator('[data-slot="page-title"]').getByRole("button", {
           name: "Create custom role",
         }),
       ).toHaveCount(1);
@@ -418,11 +418,11 @@ for (
       await panel.getByLabel("Role key").fill("auditors");
       await choosePermission(panel, "access", "principal:read");
       await panel.getByRole("button", { name: "Save role" }).click();
-      const notice = panel.locator('[data-ui-component="inlineNotice"]');
+      const notice = panel.locator('[data-slot="alert"]');
       await expect(notice).toContainText("Role saved.");
-      await expect(notice).toHaveAttribute("data-variant", "success");
+      await expect(notice).toHaveAttribute("data-tone", "success");
       await shot(page, "custom-roles-saved");
-      await notice.getByRole("button", { name: "Dismiss notice" }).click();
+      await notice.getByRole("button", { name: "Dismiss" }).click();
       await expect(panel.getByText("Role saved.")).toHaveCount(0);
     });
 

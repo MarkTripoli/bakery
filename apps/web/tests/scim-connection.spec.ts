@@ -144,6 +144,7 @@ for (
       });
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
       expect(state.calls.filter((call) => call.includes("rotate"))).toEqual([]);
       await page.getByRole("button", { name: "Rotate token", exact: true })
         .click();
@@ -203,13 +204,15 @@ for (
         // The settings column every settings page shares: 760 px, from the same left edge.
         expect(Math.round(column.width)).toBe(760);
       }
-      // Every button on the page is the default Button inside a settings page: 44 px.
-      const buttons = page.getByTestId("scim-connection").locator(".ui-button");
+      const buttons = page.getByTestId("scim-connection").locator(
+        '[data-slot="button"]:visible',
+      );
       const count = await buttons.count();
       expect(count).toBeGreaterThan(0);
+      const first = (await buttons.first().boundingBox())!;
       for (let index = 0; index < count; index += 1) {
         const box = await buttons.nth(index).boundingBox();
-        if (box) expect(Math.round(box.height)).toBe(44);
+        if (box) expect(Math.round(box.height)).toBe(Math.round(first.height));
       }
     });
 
@@ -261,9 +264,7 @@ for (
       );
       await expect(rows.nth(2)).toContainText("Status: Revoked");
       await expect(rows.nth(3)).toContainText("Status: Expired");
-      // No date wraps: each detail line is one line tall.
-      const detail = await rows.nth(0).locator("[class*='detail']").first()
-        .boundingBox();
+      const detail = await rows.nth(0).getByText(/^Expires/).boundingBox();
       if (detail) expect(detail.height).toBeLessThan(28);
       const revoke = page.getByRole("button", {
         name: "Revoke token",

@@ -1,7 +1,43 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { HelpTip } from "@/components/help-tip";
+import { FormField } from "@/components/form-field";
+import { DataText, Panel } from "@/components/page-layout";
+import { LoadFailedState } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { StackedRow } from "@/components/ui/data-table";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { InlineLink } from "@/components/ui/inline-link";
+import { DescriptionList, DetailRow } from "@/components/ui/description-list";
+import { Input } from "@/components/ui/input";
+import {
+  Breadcrumbs,
+  PageHeader,
+  SettingsContent,
+} from "@/components/ui/page-header";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
 import type {
   AgentDefinitionResponse,
   AgentVersionResponse,
@@ -30,8 +66,8 @@ import {
 import { AgentSkills } from "./library/AgentSkills.tsx";
 import { definitionBadge } from "./library/library-state.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { ArtifactAlertDialog, ArtifactNotice } from "./ArtifactPublish.tsx";
 
-/** How many versions the Versions card lists before "Show all". */
 const CARD_VERSIONS = 5;
 
 type Dialog =
@@ -41,7 +77,6 @@ type Dialog =
   | { readonly kind: "all" }
   | null;
 
-/** What went wrong with a change, in the words the page has for it. */
 type Failure = "conflict" | "offline" | "failed" | null;
 
 function failureOf(error: unknown): Exclude<Failure, null> {
@@ -50,12 +85,6 @@ function failureOf(error: unknown): Exclude<Failure, null> {
   return status === 409 || status === 412 ? "conflict" : "failed";
 }
 
-/**
- * One agent of the organization (design-ux, #66): what its version in use is
- * configured to do, its versions, and an administrator's changes to which
- * version is used and whether it is on. A version never changes once made;
- * workflows keep the agent version they were published with.
- */
 export function AgentPage({ agentId }: { readonly agentId: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -68,7 +97,6 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
   const canManage = access.data?.role === "admin";
   const agent = useQuery(agentQueryOptions(api, scope, agentId));
   const versions = useQuery(agentVersionsQueryOptions(api, scope, agentId));
-  // The version being viewed is the page's address, so it can be shared.
   const viewing = (useSearch({ strict: false }) as { version?: string })
     .version ?? null;
   const setViewing = (versionId: string) =>
@@ -84,6 +112,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
   const [tried, setTried] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
+  const moreTrigger = useRef<HTMLButtonElement | null>(null);
   const organizationId = scope.organizationId as string;
 
   const date = (value: string) =>
@@ -166,27 +195,26 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
   const versionsRegion = (id: string, title: string) =>
     versions.isPending
       ? (
-        <UI.Panel data-testid={id}>
-          <UI.PanelHead title={title} />
+        <Panel data-testid={id} title={title}>
           <LoadingArea>
-            <UI.Stack
+            <div
               aria-busy="true"
               aria-label={translate("library.agent.loading" as never)}
+              className="flex flex-col gap-2"
               data-testid={`${id}-loading`}
-              gap="compact"
               role="status"
             >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+              <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+              <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+            </div>
           </LoadingArea>
-        </UI.Panel>
+        </Panel>
       )
       : versions.isError
       ? (
-        <UI.Panel data-testid={id}>
-          <UI.PanelHead title={title} />
-          <UI.ErrorState
+        <Panel data-testid={id} title={title}>
+          <LoadFailedState
+            size="panel"
             title={translate(
               (asyncKindForError(versions.error) === "offline"
                 ? "library.offlineTitle"
@@ -197,16 +225,12 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                 ? "library.offlineDescription"
                 : "library.error.description") as never,
             )}
-            action={
-              <UI.Button
-                variant="secondary"
-                onClick={() => void versions.refetch()}
-              >
-                {translate("library.retry" as never)}
-              </UI.Button>
-            }
+            action={{
+              label: translate("library.retry" as never),
+              onClick: () => void versions.refetch(),
+            }}
           />
-        </UI.Panel>
+        </Panel>
       )
       : null;
   const current = agent.data;
@@ -224,9 +248,9 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
   const failureNotice = failure === null
     ? null
     : (
-      <UI.InlineNotice tone={failure === "conflict" ? "warning" : "error"}>
+      <ArtifactNotice tone={failure === "conflict" ? "warning" : "error"}>
         {translate(`library.workflow.${failure}` as never)}
-      </UI.InlineNotice>
+      </ArtifactNotice>
     );
   const harnessLabel = (harness: string | null) =>
     harness === null ? translate("library.agent.notSet" as never) : ({
@@ -235,37 +259,30 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
       pi: "Pi",
       mastra: "Mastra",
     } as Record<string, string>)[harness] ?? harness;
-  // A label with the help button that says what the identifiers below it mean.
   const helpLabel = (key: "tools" | "prompts") => (
-    <UI.Inline gap="compact">
+    <span className="flex flex-wrap items-center gap-2">
       {translate(`library.agent.${key}` as never)}
-      <UI.HelpTip
-        closeLabel={translate("core.actions.close")}
-        label={translate(`library.agent.${key}` as never)}
-      >
+      <HelpTip label={translate(`library.agent.${key}` as never)}>
         {translate(`library.agent.${key}.help` as never)}
-      </UI.HelpTip>
-    </UI.Inline>
+      </HelpTip>
+    </span>
   );
   const names = (list: readonly string[]) =>
     list.length === 0
       ? translate("library.agent.none" as never)
-      : <UI.DataText>{list.join(", ")}</UI.DataText>;
+      : <DataText>{list.join(", ")}</DataText>;
 
   const stateBadge = (version: AgentVersionResponse) =>
     version.id === activeId
       ? (
-        <UI.Inline gap="compact">
-          <UI.Badge tone="success">
-            {translate("library.workflow.versions.inUse" as never)}
-          </UI.Badge>
-          <UI.HelpTip
-            closeLabel={translate("core.actions.close")}
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge>{translate("library.workflow.versions.inUse" as never)}</Badge>
+          <HelpTip
             label={translate("library.workflow.versions.inUse" as never)}
           >
             {translate("library.workflow.versions.inUseHelp" as never)}
-          </UI.HelpTip>
-        </UI.Inline>
+          </HelpTip>
+        </div>
       )
       : undefined;
 
@@ -278,72 +295,77 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
         data-version-id={version.id}
         data-version-state={inUse ? "inUse" : "other"}
       >
-        <UI.StackedRow
+        <StackedRow
           flush
           title={translate("library.workflow.versions.row" as never, {
             version: version.revision,
           })}
           status={stateBadge(version)}
         >
-          <UI.Text variant="caption">
-            {translate("library.workflow.versions.created" as never, {
-              date: date(version.createdAt),
-            })}
-          </UI.Text>
-          {sheet
-            ? (
-              <UI.Text variant="caption">
-                {translate("library.workflow.versions.fingerprint" as never)}
-                {": "}
-                <UI.DataText>{version.digest.slice(0, 12)}</UI.DataText>
-              </UI.Text>
-            )
-            : null}
-          <UI.Inline gap="compact">
-            {canManage && !inUse
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-foreground/70">
+              {translate("library.workflow.versions.created" as never, {
+                date: date(version.createdAt),
+              })}
+            </p>
+            {sheet
               ? (
-                <UI.Button
-                  variant="secondary"
-                  disabled={offline || pending}
-                  onClick={() => open({ kind: "use", version })}
-                >
-                  {translate("library.workflow.versions.use" as never)}
-                </UI.Button>
+                <p className="text-xs text-foreground/70">
+                  {translate("library.workflow.versions.fingerprint" as never)}
+                  {": "}
+                  <DataText>{version.digest.slice(0, 12)}</DataText>
+                </p>
               )
               : null}
-            {isShown
-              ? (
-                <UI.Text variant="muted">
-                  {translate("library.workflow.versions.shown" as never)}
-                </UI.Text>
-              )
-              : (
-                <UI.Inline gap="compact" data-view-link="">
-                  <UI.Link
-                    href={`/library/agents/${agentId}?version=${version.id}`}
-                    aria-label={translate(
-                      "library.workflow.versions.viewNamed" as never,
-                      { version: version.revision },
-                    )}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      setViewing(version.id);
-                      if (sheet) close();
-                    }}
+            <div className="flex flex-wrap items-center gap-2">
+              {canManage && !inUse
+                ? (
+                  <Button
+                    variant="outline"
+                    disabled={offline || pending}
+                    onClick={() => open({ kind: "use", version })}
                   >
-                    {translate("library.workflow.versions.view" as never)}
-                  </UI.Link>
-                </UI.Inline>
-              )}
-          </UI.Inline>
-        </UI.StackedRow>
+                    {translate("library.workflow.versions.use" as never)}
+                  </Button>
+                )
+                : null}
+              {isShown
+                ? (
+                  <p className="text-sm text-foreground/70">
+                    {translate("library.workflow.versions.shown" as never)}
+                  </p>
+                )
+                : (
+                  <div
+                    className="flex flex-wrap items-center gap-2"
+                    data-view-link=""
+                  >
+                    <InlineLink
+                      href={`/library/agents/${agentId}?version=${version.id}`}
+                      aria-label={translate(
+                        "library.workflow.versions.viewNamed" as never,
+                        { version: version.revision },
+                      )}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        setViewing(version.id);
+                        if (sheet) close();
+                      }}
+                    >
+                      {translate("library.workflow.versions.view" as never)}
+                    </InlineLink>
+                  </div>
+                )}
+            </div>
+          </div>
+        </StackedRow>
       </div>
     );
   };
 
   const breadcrumbs = (
     <ShellSlot name="breadcrumbs">
-      <UI.Breadcrumbs
+      <Breadcrumbs
         aria-label={translate("shell.navigation.breadcrumb")}
         items={[
           {
@@ -360,7 +382,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     </ShellSlot>
   );
   const heading = (
-    <UI.PageHeader
+    <PageHeader
       variant="list"
       flush
       title={translate("library.agent.breadcrumb" as never)}
@@ -371,18 +393,18 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="agent-page" variant="wide">
+        <SettingsContent data-testid="agent-page" variant="wide">
           {heading}
           <LoadingArea page>
-            <UI.Stack gap="standard" aria-busy="true">
-              <UI.Text variant="muted" role="status">
+            <div className="flex flex-col gap-4" aria-busy="true">
+              <p className="text-sm text-foreground/70" role="status">
                 {translate("library.agent.loading" as never)}
-              </UI.Text>
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+              </p>
+              <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+              <Skeleton className="h-10 w-full motion-reduce:animate-none" />
+            </div>
           </LoadingArea>
-        </UI.SettingsContent>
+        </SettingsContent>
       </>
     );
   }
@@ -390,18 +412,24 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="agent-page" variant="wide">
+        <SettingsContent data-testid="agent-page" variant="wide">
           {heading}
           {notFound
             ? (
-              <UI.EmptyState
-                title={translate("library.agent.notFound.title" as never)}
-                description={translate(
-                  "library.workflow.notFound.description" as never,
-                )}
-                action={
-                  <UI.Button
-                    variant="secondary"
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>
+                    {translate("library.agent.notFound.title" as never)}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {translate(
+                      "library.workflow.notFound.description" as never,
+                    )}
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button
+                    variant="outline"
                     onClick={() =>
                       void navigate(leaveDeadEnd({
                         to: "/library",
@@ -409,10 +437,9 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                       }))}
                   >
                     {translate("library.workflow.back" as never)}
-                  </UI.Button>
-                }
-                variant="firstUse"
-              />
+                  </Button>
+                </EmptyContent>
+              </Empty>
             )
             : forbidden
             ? <NoAccess page={translate("library.title" as never)} />
@@ -430,19 +457,19 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                     : "library.error.description") as never,
                 )}
                 action={
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    variant="outline"
                     onClick={() => {
                       void agent.refetch();
                       void versions.refetch();
                     }}
                   >
                     {translate("library.retry" as never)}
-                  </UI.Button>
+                  </Button>
                 }
               />
             )}
-        </UI.SettingsContent>
+        </SettingsContent>
       </>
     );
   }
@@ -467,117 +494,123 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
       },
     ]
     : [];
-  const moreMenu = menuItems.length === 0 ? null : (
-    <UI.Inline gap="compact">
-      <UI.Popover
-        label={translate("library.workflow.moreNamed" as never, {
-          name: shownAs(current.name),
-        })}
-        variant="interactive"
-        open={menuOpen}
-        onOpenChange={setMenuOpen}
-        triggerAppearance="toolbar"
-        trigger={
-          <>
+  const choose = (id: string) => {
+    const trigger = moreTrigger.current;
+    setMenuOpen(false);
+    if (id === "rename") {
+      setName(current.name);
+      open({ kind: "rename" });
+    } else if (id === "off") {
+      open({ kind: "off" });
+    } else if (id === "on") {
+      void run(
+        () => update.mutateAsync({ current, input: { enabled: true } }),
+        () => undefined,
+      );
+    }
+    if (trigger !== null && id !== "on") opener.current = trigger;
+  };
+  const moreLabel = translate("library.workflow.moreNamed" as never, {
+    name: shownAs(current.name),
+  });
+  const moreMenu = menuItems.length === 0
+    ? null
+    : (
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+        <PopoverTrigger asChild>
+          <Button ref={moreTrigger} variant="outline">
             {translate("library.workflow.more" as never)}
-            <UI.VisuallyHidden>
+            <span className="sr-only">
               {translate("library.workflow.moreAbout" as never, {
                 name: shownAs(current.name),
               })}
-            </UI.VisuallyHidden>
-          </>
-        }
-      >
-        <UI.Menu
-          aria-label={translate("library.workflow.moreNamed" as never, {
-            name: shownAs(current.name),
-          })}
-          items={menuItems}
-          onSelect={(id: string) => {
-            const trigger = document.querySelector<HTMLElement>(
-              '[data-testid="agent-page"] .ui-popover__trigger, .bakery-top-bar__actions .ui-popover__trigger',
-            );
-            setMenuOpen(false);
-            if (id === "rename") {
-              setName(current.name);
-              open({ kind: "rename" });
-            } else if (id === "off") {
-              open({ kind: "off" });
-            } else if (id === "on") {
-              void run(
-                () => update.mutateAsync({ current, input: { enabled: true } }),
-                () => undefined,
-              );
-            }
-            if (trigger !== null && id !== "on") opener.current = trigger;
-          }}
-        />
-      </UI.Popover>
-    </UI.Inline>
-  );
+            </span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" aria-label={moreLabel} className="w-56 p-1">
+          <div aria-label={moreLabel} className="flex flex-col" role="group">
+            {menuItems.map((item) => (
+              <Button
+                className="justify-start"
+                disabled={item.disabled}
+                key={item.id}
+                onClick={() => choose(item.id)}
+                variant="ghost"
+              >
+                {item.label}
+              </Button>
+            ))}
+          </div>
+        </PopoverContent>
+      </Popover>
+    );
 
   return (
     <>
       {breadcrumbs}
-      <UI.SettingsContent data-testid="agent-page" variant="wide">
-        <UI.PageHeader
+      <SettingsContent data-testid="agent-page" variant="wide">
+        <PageHeader
           variant="list"
           flush
           title={shownAs(current.name)}
           titleTone={current.name.trim() === "" ? "muted" : undefined}
           subtitle={
-            <UI.Stack gap="compact">
-              <UI.Text variant="muted">
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-foreground/70">
                 {current.description === null ||
                     current.description === undefined ||
                     current.description === ""
                   ? translate("library.noDescription" as never)
                   : current.description}
-              </UI.Text>
-              <UI.Inline gap="compact">
-                <UI.Badge
-                  tone={badge === "inUse"
-                    ? "success"
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant={badge === "inUse" || badge === "noVersionInUse"
+                    ? "outline"
+                    : "secondary"}
+                  className={badge === "inUse"
+                    ? "border-success/40 text-success"
                     : badge === "noVersionInUse"
-                    ? "warning"
-                    : "neutral"}
+                    ? "border-warning/40 text-warning"
+                    : undefined}
                 >
                   {translate(`library.badge.${badge}` as never)}
-                </UI.Badge>
-              </UI.Inline>
-            </UI.Stack>
+                </Badge>
+              </div>
+            </div>
           }
           actions={moreMenu}
           heroActions
         />
-        <UI.Stack gap="spacious">
+        <div className="flex flex-col gap-6">
           {!canManage
             ? (
-              <UI.InlineNotice tone="information">
+              <ArtifactNotice tone="information">
                 {translate("library.workflow.adminOnly" as never)}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : null}
           {viewing !== null && !all.some((version) => version.id === viewing)
             ? (
-              <UI.InlineNotice tone="information">
+              <ArtifactNotice tone="information">
                 {translate(
                   (activeId === null
                     ? "library.workflow.versions.unknownNewest"
                     : "library.workflow.versions.unknownInUse") as never,
                 )}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : null}
           {dialog === null ? failureNotice : null}
           {noneInUse
             ? (
-              <UI.AlertBanner
+              <ArtifactNotice
                 tone="warning"
+                actionAtEnd
                 action={canManage && newest !== null
                   ? (
-                    <UI.Button
-                      variant="secondary"
+                    <Button
+                      variant="outline"
                       disabled={offline || pending}
                       onClick={() => open({ kind: "use", version: newest })}
                     >
@@ -585,12 +618,12 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                         "library.workflow.versions.useNamed" as never,
                         { version: newest.revision },
                       )}
-                    </UI.Button>
+                    </Button>
                   )
                   : undefined}
               >
                 {translate("library.agent.noneInUse" as never)}
-              </UI.AlertBanner>
+              </ArtifactNotice>
             )
             : null}
           {versions.isPending || versions.isError
@@ -599,46 +632,46 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               translate("library.agent.details.heading" as never),
             )
             : shown !== null && (
-              <UI.Panel data-testid="agent-details">
-                <UI.PanelHead
-                  title={translate("library.agent.details.title" as never, {
-                    version: shown.revision,
-                  })}
-                />
+              <Panel
+                data-testid="agent-details"
+                title={translate("library.agent.details.title" as never, {
+                  version: shown.revision,
+                })}
+              >
                 {summary === null ? null : (
-                  <UI.DescriptionList>
-                    <UI.DetailRow
+                  <DescriptionList>
+                    <DetailRow
                       labelWidth="wide"
                       stackOnPhone
                       label={translate("library.agent.runsOn" as never)}
                     >
                       {harnessLabel(summary.harness)}
-                    </UI.DetailRow>
-                    <UI.DetailRow
+                    </DetailRow>
+                    <DetailRow
                       labelWidth="wide"
                       stackOnPhone
                       label={translate("library.agent.model" as never)}
                     >
                       {summary.model ??
                         translate("library.agent.notSet" as never)}
-                    </UI.DetailRow>
-                    <UI.DetailRow
+                    </DetailRow>
+                    <DetailRow
                       labelWidth="wide"
                       stackOnPhone
                       label={helpLabel("tools")}
                     >
                       {names(summary.capabilities)}
-                    </UI.DetailRow>
-                    <UI.DetailRow
+                    </DetailRow>
+                    <DetailRow
                       labelWidth="wide"
                       stackOnPhone
                       label={helpLabel("prompts")}
                     >
                       {names(summary.prompts)}
-                    </UI.DetailRow>
-                  </UI.DescriptionList>
+                    </DetailRow>
+                  </DescriptionList>
                 )}
-              </UI.Panel>
+              </Panel>
             )}
           {versions.isPending || versions.isError ? null : (
             <AgentSkills
@@ -655,71 +688,70 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               translate("library.workflow.versions.title" as never),
             )
             : (
-              <UI.Panel data-testid="agent-versions">
-                <UI.PanelHead
-                  title={translate("library.workflow.versions.title" as never)}
-                />
-                <UI.Text variant="muted">
+              <Panel
+                data-testid="agent-versions"
+                title={translate("library.workflow.versions.title" as never)}
+              >
+                <p className="text-sm text-foreground/70">
                   {translate("library.agent.versions.note" as never)}
-                </UI.Text>
+                </p>
                 {versionsTruncated
                   ? (
-                    <UI.InlineNotice tone="warning">
+                    <ArtifactNotice tone="warning">
                       {translate(
                         "library.workflow.versions.truncated" as never,
                       )}
-                    </UI.InlineNotice>
+                    </ArtifactNotice>
                   )
                   : null}
                 {all.length === 0
                   ? (
-                    <UI.Text variant="muted">
+                    <p className="text-sm text-foreground/70">
                       {translate("library.agent.versions.none" as never)}
-                    </UI.Text>
+                    </p>
                   )
                   : (
-                    <UI.Stack gap="none" role="list">
+                    <div className="flex flex-col" role="list">
                       {all.slice(0, CARD_VERSIONS).map((version) => (
                         <div key={version.id} role="listitem">
                           {versionRow(version, false)}
                         </div>
                       ))}
-                    </UI.Stack>
+                    </div>
                   )}
                 {all.length > CARD_VERSIONS
                   ? (
-                    <UI.Button
-                      variant="quiet"
+                    <Button
+                      variant="ghost"
                       onClick={() => open({ kind: "all" })}
                     >
                       {translate("library.workflow.versions.showAll" as never, {
                         count: all.length,
                       })}
-                    </UI.Button>
+                    </Button>
                   )
                   : null}
-              </UI.Panel>
+              </Panel>
             )}
-        </UI.Stack>
-      </UI.SettingsContent>
+        </div>
+      </SettingsContent>
 
       {dialog?.kind === "use"
         ? (
-          <UI.AlertDialog
+          <ArtifactAlertDialog
             open
             onOpenChange={(next) => !next && !pending && close()}
-            state={activate.isPending ? "confirming" : "open"}
+            busy={activate.isPending}
             title={translate("library.workflow.use.title" as never, {
               version: dialog.version.revision,
             })}
             cancelAction={
-              <UI.Button variant="secondary" onClick={close}>
+              <Button variant="outline" onClick={close}>
                 {translate("core.actions.cancel")}
-              </UI.Button>
+              </Button>
             }
             confirmAction={
-              <UI.Button
-                variant="primary"
+              <Button
                 disabled={pending}
                 onClick={() =>
                   void run(
@@ -734,37 +766,34 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                 {translate("library.workflow.versions.useNamed" as never, {
                   version: dialog.version.revision,
                 })}
-              </UI.Button>
+              </Button>
             }
           >
-            <UI.Stack gap="compact">
-              <UI.Text>
-                {translate("library.agent.use.body" as never, {
-                  version: dialog.version.revision,
-                })}
-              </UI.Text>
-              {failureNotice}
-            </UI.Stack>
-          </UI.AlertDialog>
+            <p>
+              {translate("library.agent.use.body" as never, {
+                version: dialog.version.revision,
+              })}
+            </p>
+            {failureNotice}
+          </ArtifactAlertDialog>
         )
         : null}
       {dialog?.kind === "off"
         ? (
-          <UI.AlertDialog
+          <ArtifactAlertDialog
             open
             onOpenChange={(next) => !next && !pending && close()}
-            state={update.isPending ? "confirming" : "open"}
+            busy={update.isPending}
             title={translate("library.workflow.turnOff.title" as never, {
               name: shownAs(current.name),
             })}
             cancelAction={
-              <UI.Button variant="secondary" onClick={close}>
+              <Button variant="outline" onClick={close}>
                 {translate("core.actions.cancel")}
-              </UI.Button>
+              </Button>
             }
             confirmAction={
-              <UI.Button
-                variant="primary"
+              <Button
                 disabled={pending}
                 onClick={() =>
                   void run(
@@ -777,112 +806,131 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                   )}
               >
                 {translate("library.workflow.turnOff" as never)}
-              </UI.Button>
+              </Button>
             }
           >
-            <UI.Stack gap="compact">
-              <UI.Text>
-                {translate("library.workflow.turnOff.body" as never)}
-              </UI.Text>
-              {failureNotice}
-            </UI.Stack>
-          </UI.AlertDialog>
+            <p>{translate("library.workflow.turnOff.body" as never)}</p>
+            {failureNotice}
+          </ArtifactAlertDialog>
         )
         : null}
       {dialog?.kind === "rename"
         ? (
-          <UI.Dialog
+          <Dialog
             open
             onOpenChange={(next) => !next && !pending && close()}
-            state={update.isPending ? "submitting" : "open"}
-            title={translate("library.agent.renameDialog.title" as never)}
-            variant="form"
           >
-            <form
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                setTried(true);
-                if (name.trim() === "") return;
-                void run(
-                  () =>
-                    update.mutateAsync({
-                      current,
-                      input: { name: name.trim() },
-                    }),
-                  close,
-                );
-              }}
+            <DialogContent
+              aria-busy={update.isPending || undefined}
+              aria-describedby={undefined}
+              showCloseButton={false}
             >
-              <UI.Stack gap="standard">
-                <UI.Field
-                  label={translate(
-                    "library.workflow.renameDialog.name" as never,
-                  )}
-                  htmlFor="agent-rename"
-                  required
-                  error={tried && name.trim() === ""
-                    ? translate("library.workflow.renameDialog.empty" as never)
-                    : undefined}
-                >
-                  <UI.TextInput
-                    id="agent-rename"
-                    name="name"
-                    type="text"
-                    autoComplete="off"
-                    value={name}
-                    invalid={tried && name.trim() === "" || undefined}
-                    onChange={(value) => setName(value.slice(0, 200))}
-                  />
-                </UI.Field>
-                {failureNotice}
-                <UI.Inline gap="compact">
-                  <UI.Button
-                    variant="secondary"
-                    disabled={pending}
-                    onClick={close}
+              <DialogHeader>
+                <DialogTitle>
+                  {translate("library.agent.renameDialog.title" as never)}
+                </DialogTitle>
+              </DialogHeader>
+              <form
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setTried(true);
+                  if (name.trim() === "") return;
+                  void run(
+                    () =>
+                      update.mutateAsync({
+                        current,
+                        input: { name: name.trim() },
+                      }),
+                    close,
+                  );
+                }}
+              >
+                <div className="flex flex-col gap-4">
+                  <FormField
+                    label={translate(
+                      "library.workflow.renameDialog.name" as never,
+                    )}
+                    htmlFor="agent-rename"
+                    required
+                    error={tried && name.trim() === ""
+                      ? translate(
+                        "library.workflow.renameDialog.empty" as never,
+                      )
+                      : undefined}
                   >
-                    {translate("core.actions.cancel")}
-                  </UI.Button>
-                  <UI.Button
-                    type="submit"
-                    variant="primary"
-                    disabled={pending}
-                  >
-                    {translate("library.workflow.renameDialog.save" as never)}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.Stack>
-            </form>
-          </UI.Dialog>
+                    <Input
+                      id="agent-rename"
+                      name="name"
+                      type="text"
+                      autoComplete="off"
+                      value={name}
+                      aria-invalid={tried && name.trim() === "" || undefined}
+                      onChange={(event) =>
+                        setName(event.target.value.slice(0, 200))}
+                    />
+                  </FormField>
+                  {failureNotice}
+                  <DialogFooter>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={close}
+                    >
+                      {translate("core.actions.cancel")}
+                    </Button>
+                    <Button type="submit" disabled={pending}>
+                      {translate("library.workflow.renameDialog.save" as never)}
+                    </Button>
+                  </DialogFooter>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
         )
         : null}
       {dialog?.kind === "all"
         ? (
-          <UI.Dialog
-            open
-            onOpenChange={(next) => !next && close()}
-            dismissLabel={translate("core.actions.close")}
-            fullOnPhone
-            title={translate("library.workflow.versions.allTitle" as never, {
-              name: shownAs(current.name),
-            })}
-          >
-            {versionsTruncated
-              ? (
-                <UI.InlineNotice tone="warning">
-                  {translate("library.workflow.versions.truncated" as never)}
-                </UI.InlineNotice>
-              )
-              : null}
-            <UI.Stack gap="none" role="list">
-              {all.map((version) => (
-                <div key={version.id} role="listitem">
-                  {versionRow(version, true)}
-                </div>
-              ))}
-            </UI.Stack>
-          </UI.Dialog>
+          <Dialog open onOpenChange={(next) => !next && close()}>
+            <DialogContent
+              aria-describedby={undefined}
+              className="max-h-svh overflow-y-auto sm:max-w-2xl"
+              showCloseButton={false}
+            >
+              <DialogHeader className="pr-10">
+                <DialogTitle>
+                  {translate("library.workflow.versions.allTitle" as never, {
+                    name: shownAs(current.name),
+                  })}
+                </DialogTitle>
+              </DialogHeader>
+              <DialogClose asChild>
+                <Button
+                  aria-label={translate("core.actions.close")}
+                  className="absolute top-4 right-4"
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <XIcon aria-hidden="true" />
+                </Button>
+              </DialogClose>
+              {versionsTruncated
+                ? (
+                  <ArtifactNotice tone="warning">
+                    {translate("library.workflow.versions.truncated" as never)}
+                  </ArtifactNotice>
+                )
+                : null}
+              <div className="flex flex-col" role="list">
+                {all.map((version) => (
+                  <div key={version.id} role="listitem">
+                    {versionRow(version, true)}
+                  </div>
+                ))}
+              </div>
+            </DialogContent>
+          </Dialog>
         )
         : null}
     </>

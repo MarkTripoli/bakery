@@ -56,6 +56,10 @@
 @source "../pages/AuditEventsPage.tsx";
 @source "../pages/AuditExportDialog.tsx";
 @source "../pages/AuditRetentionControl.tsx";
+@source "../pages/CustomRolesPanel.tsx";
+@source "../pages/SignInRows.tsx";
+@source "../pages/SsoPage.tsx";
+@source "../pages/SsoRemoveDialog.tsx";
 @source "../pages/task-handover/HandOver.tsx";
 @source "../pages/AddSkillPage.tsx";
 @source "../pages/SkillPage.tsx";
@@ -94,6 +98,13 @@
 @source "../pages/library/SkillFileView.tsx";
 @source "../fixtures/MachinesFixture.tsx";
 @source "../pages/AgentPage.tsx";
+@source "../pages/AutoUpdateConfirm.tsx";
+@source "../pages/CopyValueButton.tsx";
+@source "../pages/UnprovenSystemNotice.tsx";
+@source "../pages/FinishingSetup.tsx";
+@source "../pages/SettingsIndexPage.tsx";
+@source "../pages/InstallationSettingsPage.tsx";
+@source "../pages/OrganizationRolesPage.tsx";
 @source "../pages/library/MemoryFactSheet.tsx";
 @source "../pages/library/MemoryFactActions.tsx";
 @source "../pages/library/ApprovalPanel.tsx";
@@ -136,6 +147,10 @@
 @source "../pages/MachineWizardPage.tsx";
 @source "../pages/library/ImportDialog.tsx";
 @source "../pages/MachineWork.tsx";
+@source "../pages/DomainVerificationRecord.tsx";
+@source "../pages/FingerprintRow.tsx";
+@source "../pages/HealthPage.tsx";
+@source "../pages/SetupInstructions.tsx";
 @source "../pages/library/WorkflowDock.tsx";
 @source "../pages/library/SkillSourceCheckControl.tsx";
 @source "../pages/library/SkillUseVersion.tsx";
@@ -155,6 +170,7 @@
 @source "../pages/MachineModelNewPage.tsx";
 @source "../pages/MachineAccounts.tsx";
 @source "../pages/EvaluationComparePicker.tsx";
+@source "../pages/ScimConnectionPage.tsx";
 @source "../pages/library/SkillFileDialogs.tsx";
 @source "../pages/library/SaveToLibraryDialog.tsx";
 @source "../pages/library/MakeCopyDialog.tsx";
