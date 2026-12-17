@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
 import type { UserPreferences, UserPreferencesUpdate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { userPreferencesQueryOptions } from "../api/query.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { serverPresentation } from "../i18n/presentation.ts";
 import { asyncKindForError, isConflictFailure } from "./async-state.ts";
+import { readStoredLocale } from "./locale-cache.ts";
 import * as organizationSelection from "./organization-selection.ts";
 import { useProtectedScope } from "./query-scope-context.tsx";
 import type { ProtectedScope } from "./query-scope.ts";
@@ -62,7 +62,7 @@ export function ServerPresentation() {
       presentationScope.organizationId === null;
     // Until it settles, a visit that already painted from the cache keeps
     // that language rather than flashing the identity answer.
-    if (!settled && UI.readStoredLocale() !== null) return;
+    if (!settled && readStoredLocale() !== null) return;
     applyServerPresentation(
       serverPresentation({ identity, preferences: preferenceData }),
       { persist: settled },

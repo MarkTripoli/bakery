@@ -428,21 +428,29 @@ test.describe("Storybook assertion contracts", () => {
 
   test("restores light tokens inside a dark theme", async ({ page }) => {
     const stories = await canonicalStories(page);
-    const story = stories.find((entry) =>
-      entry.title === "Bakery/Atoms/ThemeProvider"
-    );
-    if (!story) throw new Error("missing ThemeProvider Storybook story");
+    const story = stories.find((entry) => entry.title === "Bakery/Atoms/Text");
+    if (!story) throw new Error("missing Text Storybook story");
     await page.goto(
       `${storyPath(story.id)}&globals=${
         encodeURIComponent("theme:dark;direction:ltr;locale:en-US")
       }`,
     );
+    await page.locator(".storybook-story").evaluate((specimen) => {
+      for (const theme of ["dark", "light", "dark"]) {
+        const scope = document.createElement("div");
+        scope.dataset.theme = theme;
+        const card = document.createElement("div");
+        card.className = "theme-token-probe";
+        scope.append(card);
+        specimen.append(scope);
+      }
+    });
     const canvasRole = tokenManifest.roles.find((role) =>
       role.cssVariable === "--color-canvas"
     );
     if (!canvasRole) throw new Error("missing --color-canvas token role");
     const expected = canvasRole.values;
-    const cardLocator = page.locator(".theme-provider-card");
+    const cardLocator = page.locator(".theme-token-probe");
     await expect(cardLocator).toHaveCount(3);
     const cards = await cardLocator.evaluateAll(
       (elements) =>

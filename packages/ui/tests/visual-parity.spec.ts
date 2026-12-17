@@ -81,7 +81,7 @@ const compatibleCandidate = {
   fixtureRevision: "fixture-revision",
   browser: "chromium",
   os: "linux-x64",
-  catalogId: "ui.themeProvider",
+  catalogId: "ui.sectionNavigation",
   requiredCaseId: "contract",
 };
 
@@ -99,7 +99,7 @@ const compatibleBaseline = {
   os: "linux-x64",
   frameId: "frame-1",
   pageId: "page-1",
-  catalogId: "ui.themeProvider",
+  catalogId: "ui.sectionNavigation",
   requiredStoryCase: "contract",
 };
 
@@ -675,7 +675,7 @@ test.describe("Paper parity gate", () => {
       reference: "specimen",
       frameId: "frame-1",
       pageId: "page-1",
-      catalogId: "ui.themeProvider",
+      catalogId: "ui.sectionNavigation",
       requiredStoryCase: "contract",
       imagePath: "case.png",
       imageSha256: "a".repeat(64),

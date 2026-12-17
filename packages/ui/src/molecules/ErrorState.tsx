@@ -1,7 +1,8 @@
-import { type HTMLAttributes, type ReactNode, useRef } from "react";
+import { type HTMLAttributes, type ReactNode, type Ref, useRef } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { Scene } from "../atoms/Scene.tsx";
 import { useDocumentTheme } from "../atoms/use-document-theme.ts";
+import { useMergedRefs } from "../atoms/use-merged-refs.ts";
 import type { SceneId } from "../brand/scene-assets.ts";
 import "../feedback.css";
 
@@ -13,6 +14,7 @@ export type ErrorStateProps =
     /** The title's heading level. Defaults to 1 for a `page` and 2 for a `region`; a boxed error that is the page's only content passes 1. */
     headingLevel?: 1 | 2;
     layout?: "block" | "centered";
+    ref?: Ref<HTMLElement>;
     scene?: SceneId;
     state?: "default" | "retrying";
     title: ReactNode;
@@ -26,6 +28,7 @@ export function ErrorState(
     description,
     headingLevel,
     layout = "block",
+    ref,
     scene,
     state = "default",
     title,
@@ -35,6 +38,7 @@ export function ErrorState(
 ) {
   const root = useRef<HTMLElement>(null);
   const theme = useDocumentTheme(root);
+  const mergedRef = useMergedRefs(root, ref);
   const Title = (headingLevel ?? (variant === "page" ? 1 : 2)) === 1
     ? "h1"
     : "h2";
@@ -46,7 +50,7 @@ export function ErrorState(
       ).join(" ")}
       role="alert"
       {...props}
-      ref={root}
+      ref={mergedRef}
       data-layout={layout === "centered" ? "centered" : undefined}
       data-ui-component="errorState"
       data-state={state}

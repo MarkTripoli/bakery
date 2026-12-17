@@ -1,10 +1,10 @@
 /** Repository-relative path of the one file the change may touch. */
-export const M1_TASK_FILE = "packages/ui/src/atoms/theme.ts";
+export const M1_TASK_FILE = "apps/web/src/app/theme.ts";
 
 /** The one exported function that gets the doc comment. */
 export const M1_TASK_FUNCTION = "parseTheme";
 
-export const M1_TASK_TITLE = "Document parseTheme in the UI theme atoms";
+export const M1_TASK_TITLE = "Document parseTheme in the web theme module";
 
 /** The main run's task text, fixed so every run of it asks for the same change. */
 export const M1_TASK_DESCRIPTION = [

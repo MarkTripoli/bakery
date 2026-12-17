@@ -1,7 +1,8 @@
-import { type HTMLAttributes, useRef } from "react";
+import { type HTMLAttributes, type Ref, useRef } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { Scene } from "../atoms/Scene.tsx";
 import { useDocumentTheme } from "../atoms/use-document-theme.ts";
+import { useMergedRefs } from "../atoms/use-merged-refs.ts";
 import "../feedback.css";
 import "./loading-screen.css";
 
@@ -9,14 +10,16 @@ export type LoadingScreenProps =
   & SemanticNativeProps<HTMLAttributes<HTMLDivElement>>
   & {
     message: string;
+    ref?: Ref<HTMLDivElement>;
   };
 
-export function LoadingScreen({ message, ...props }: LoadingScreenProps) {
+export function LoadingScreen({ message, ref, ...props }: LoadingScreenProps) {
   const root = useRef<HTMLDivElement>(null);
   const theme = useDocumentTheme(root);
+  const mergedRef = useMergedRefs(root, ref);
   return (
     <div
-      ref={root}
+      ref={mergedRef}
       aria-busy="true"
       className="ui-loading-screen"
       role="status"

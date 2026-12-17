@@ -1,4 +1,68 @@
 {
   "schemaVersion": 1,
-  "records": []
+  "records": [
+    {
+      "kind": "catalog-id",
+      "identity": "ui.themeProvider",
+      "baseSha": "6a8a2b7478fc34c174aefab9c23cc893d50b3b60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.themeToggle",
+      "baseSha": "6a8a2b7478fc34c174aefab9c23cc893d50b3b60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.themeProvider:contract",
+      "baseSha": "6a8a2b7478fc34c174aefab9c23cc893d50b3b60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.themeToggle:contract",
+      "baseSha": "6a8a2b7478fc34c174aefab9c23cc893d50b3b60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.themeProvider.contract.dark:desktop-dark-fine",
+      "baseSha": "6a8a2b7478fc34c174aefab9c23cc893d50b3b60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.themeProvider.contract.desktop-light-fine:paper-theme-light-fine",
+      "baseSha": "6a8a2b7478fc34c174aefab9c23cc893d50b3b60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.themeProvider.contract.system:system-dark",
+      "baseSha": "6a8a2b7478fc34c174aefab9c23cc893d50b3b60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.themeToggle.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "6a8a2b7478fc34c174aefab9c23cc893d50b3b60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "visual-baseline",
+      "identity": "ui.themeProvider.paper",
+      "baseSha": "6a8a2b7478fc34c174aefab9c23cc893d50b3b60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    }
+  ]
 }

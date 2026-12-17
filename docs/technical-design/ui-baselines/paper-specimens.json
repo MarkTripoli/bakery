@@ -2,14 +2,6 @@
   "schemaVersion": 1,
   "specimens": [
     {
-      "id": "ui.themeProvider.paper",
-      "paper": {
-        "fileId": "01M1X504XVC45FC0VDK857A37D",
-        "pageId": "14-0",
-        "frameId": "27Y8-0"
-      }
-    },
-    {
       "id": "ui.sectionNavigation.paper",
       "paper": {
         "fileId": "01M1X504XVC45FC0VDK857A37D",

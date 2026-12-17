@@ -1,5 +1,6 @@
 import { type RefObject, useLayoutEffect, useState } from "react";
-import type { ResolvedTheme } from "./theme.ts";
+
+export type ResolvedTheme = "light" | "dark";
 
 export function useDocumentTheme(
   element: RefObject<Element | null>,
