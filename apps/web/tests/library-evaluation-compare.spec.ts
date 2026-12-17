@@ -218,9 +218,8 @@ for (
     test("closing the chooser with Escape or Cancel returns focus to the Compare button", async ({ page }) => {
       await evaluationsFixture(page);
       await page.goto(run(IDS.gaps));
-      const open = page.getByRole("button", {
-        name: "Compare with another run",
-      });
+      const open = page.getByTestId("evaluation-compare-opener");
+      await expect(open).toHaveAccessibleName("Compare with another run");
       const dialog = page.getByRole("dialog", {
         name: "Compare with another run",
       });

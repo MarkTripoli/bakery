@@ -6,7 +6,18 @@ import {
   useState,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CodeBlock } from "@/components/ui/code-block";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Notice } from "@/components/page-layout";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
 import {
   ACCOUNT_NOT_YOURS_REASON,
@@ -36,8 +47,6 @@ function message(
 }
 
 const SLOT = "\u0001";
-
-/** A translated sentence with one slot replaced by a node, so word order stays the translator's. */
 function withNode(text: string, node: ReactNode): ReactNode {
   const [before, after] = text.split(SLOT);
   return (
@@ -48,8 +57,6 @@ function withNode(text: string, node: ReactNode): ReactNode {
     </>
   );
 }
-
-/** An address as it reads: no scheme, no query. The link itself carries the whole address. */
 function shownAddress(address: string): string {
   const url = new URL(address);
   return `${url.host}${url.pathname === "/" ? "" : url.pathname}`;
@@ -63,7 +70,6 @@ type Session = Readonly<{
   bindingId: string | null;
   attemptId: string | null;
   created: AttemptFacts | null;
-  /** Creating the setup or the attempt did not work. */
   failedToStart: boolean;
   accountNotYours: boolean;
   dialogOpen: boolean;
@@ -108,7 +114,6 @@ export function useAgentSignIn(options: {
   machineName: string;
   offline: boolean;
   translate: Translator;
-  /** Called when a binding or a sign-in changed what the rows show. */
   onChanged: () => Promise<void> | void;
 }): AgentSignIn {
   const { api, organizationId, machineId, machineName, translate, onChanged } =
@@ -117,7 +122,6 @@ export function useAgentSignIn(options: {
   const scope = useProtectedScope();
   const [session, setSession] = useState<Session | null>(null);
   const settled = useRef<string | null>(null);
-  // The sign-in being started: closing the dialog (or starting another) ends it, so a late answer knows nobody is waiting.
   const started = useRef(0);
   const live = useRef<number | null>(null);
 
@@ -219,7 +223,6 @@ export function useAgentSignIn(options: {
         });
         if (!made.ok) return failed();
         bindingId = made.data.id;
-        // Kept at once: if the attempt cannot be made, Try again must reuse this setup, not make a second.
         const madeId = made.data.id;
         if (mine()) {
           setSession((current) =>
@@ -238,7 +241,6 @@ export function useAgentSignIn(options: {
       });
       if (!created.ok) return failed(isAccountNotYours(created.error));
       if (!mine()) {
-        // The dialog was closed (or another sign-in began) while this one was starting: nobody is waiting for it.
         if (!attemptEnded(created.data.state)) {
           cancelAttempt(bindingId, created.data.authAttemptId);
         }
@@ -287,7 +289,6 @@ export function useAgentSignIn(options: {
       ) {
         cancelAttempt(session.bindingId, session.attemptId);
       }
-      // A sign-in still starting is cancelled when it answers.
       live.current = null;
       setSession(null);
       refocus(agent);
@@ -306,8 +307,6 @@ export function useAgentSignIn(options: {
       current ? { ...current, dialogOpen: false } : current
     );
   }, []);
-
-  // What the attempt has reached decides what happens next.
   const state = facts?.state ?? null;
   const agent = session?.row.agent ?? null;
   const attemptId = session?.attemptId ?? null;
@@ -339,7 +338,6 @@ export function useAgentSignIn(options: {
     state,
     supersededByAnother,
   ]);
-  // A challenge the page cannot show safely ends this attempt: it is cancelled and the dialog says it did not start.
   const unusable = Boolean(
     session && !session.failedToStart && session.attemptId && facts &&
       dialogView(facts, Date.now(), session.row.agent).kind === "unusable",
@@ -361,8 +359,7 @@ export function useAgentSignIn(options: {
   if (session?.dialogOpen && session.before) {
     const words = SIGN_IN_WORDS[session.row.agent];
     dialog = (
-      <UI.Dialog
-        open
+      <SignInDialog
         onOpenChange={(open) => {
           if (!open) close(session.row.agent, false);
         }}
@@ -371,52 +368,48 @@ export function useAgentSignIn(options: {
           machine: machineName,
         })}
         dismissLabel={message(translate, "machines.signIn.before.close")}
-        data-testid="agent-sign-in"
       >
-        <UI.Stack gap="standard">
-          {offline
-            ? (
-              <UI.AlertBanner tone="warning" role="status">
-                {message(translate, "machines.offline.now")}
-              </UI.AlertBanner>
-            )
-            : null}
-          <UI.Stack gap="compact">
-            <UI.Text variant="strong">
-              {message(translate, "machines.signIn.before.whoTitle")}
-            </UI.Text>
-            <UI.Text>
-              {message(translate, "machines.signIn.before.whoUnknown")}
-            </UI.Text>
-          </UI.Stack>
-          <UI.Stack gap="compact">
-            <UI.Text variant="strong">
-              {message(translate, "machines.signIn.before.whyTitle")}
-            </UI.Text>
-            <UI.Text>
-              {message(translate, "machines.signIn.before.why", words)}
-            </UI.Text>
-            <UI.Text variant="muted">
-              {message(translate, "machines.signIn.before.onlyYours")}
-            </UI.Text>
-          </UI.Stack>
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="primary"
-              disabled={offline}
-              onClick={() => void start(session.row, session.bindingId)}
-            >
-              {message(translate, "machines.signIn.before.continue")}
-            </UI.Button>
-            <UI.Button
-              variant="secondary"
-              onClick={() => close(session.row.agent, false)}
-            >
-              {message(translate, "machines.signIn.before.cancel")}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
-      </UI.Dialog>
+        {offline
+          ? (
+            <Notice tone="warning" role="status">
+              {message(translate, "machines.offline.now")}
+            </Notice>
+          )
+          : null}
+        <div className="flex flex-col gap-2">
+          <p className="m-0 font-medium">
+            {message(translate, "machines.signIn.before.whoTitle")}
+          </p>
+          <p className="m-0">
+            {message(translate, "machines.signIn.before.whoUnknown")}
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="m-0 font-medium">
+            {message(translate, "machines.signIn.before.whyTitle")}
+          </p>
+          <p className="m-0">
+            {message(translate, "machines.signIn.before.why", words)}
+          </p>
+          <p className="m-0 text-muted-foreground">
+            {message(translate, "machines.signIn.before.onlyYours")}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            disabled={offline}
+            onClick={() => void start(session.row, session.bindingId)}
+          >
+            {message(translate, "machines.signIn.before.continue")}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => close(session.row.agent, false)}
+          >
+            {message(translate, "machines.signIn.before.cancel")}
+          </Button>
+        </div>
+      </SignInDialog>
     );
   } else if (session?.dialogOpen) {
     const raw = dialogView(facts, Date.now(), session.row.agent);
@@ -427,8 +420,7 @@ export function useAgentSignIn(options: {
     const ended = view.kind === "completed" || view.kind === "failed" ||
       view.kind === "expired" || view.kind === "canceled";
     dialog = (
-      <UI.Dialog
-        open
+      <SignInDialog
         onOpenChange={(open) => {
           if (open) return;
           if (ended) close(session.row.agent, true);
@@ -442,202 +434,188 @@ export function useAgentSignIn(options: {
           translate,
           ended ? "machines.signIn.done" : "machines.signIn.dismiss",
         )}
-        data-testid="agent-sign-in"
       >
-        <UI.Stack gap="standard">
-          {offline
+        {offline
+          ? (
+            <Notice tone="warning" role="status">
+              {message(translate, "machines.offline.now")}
+            </Notice>
+          )
+          : null}
+        {paidPerUse(session.row)
+          ? (
+            <p className="m-0">
+              {message(translate, "machines.agents.paidPerUse", {
+                agent: name,
+              })}
+            </p>
+          )
+          : null}
+        <div role="status" aria-live="polite" className="flex flex-col gap-2">
+          {view.kind === "starting"
             ? (
-              <UI.AlertBanner tone="warning" role="status">
-                {message(translate, "machines.offline.now")}
-              </UI.AlertBanner>
+              <p className="m-0">
+                {message(translate, "machines.signIn.starting")}
+              </p>
             )
             : null}
-          {paidPerUse(session.row)
+          {view.kind === "codeAndAddress"
             ? (
-              <UI.Text>
-                {message(translate, "machines.agents.paidPerUse", {
-                  agent: name,
-                })}
-              </UI.Text>
+              <>
+                <p className="m-0">
+                  {withNode(
+                    message(translate, "machines.signIn.stepOpen", {
+                      address: SLOT,
+                    }),
+                    <InlineLink
+                      href={view.address}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {shownAddress(view.address)}
+                    </InlineLink>,
+                  )}
+                </p>
+                <p className="m-0">
+                  {message(translate, "machines.signIn.stepCode")}
+                </p>
+                <CopyBlock
+                  code={view.code}
+                  label={message(translate, "machines.signIn.codeLabel")}
+                  translate={translate}
+                />
+              </>
             )
             : null}
-          <div role="status" aria-live="polite">
-            <UI.Stack gap="compact">
-              {view.kind === "starting"
-                ? (
-                  <UI.Text>
-                    {message(translate, "machines.signIn.starting")}
-                  </UI.Text>
-                )
-                : null}
-              {view.kind === "codeAndAddress"
-                ? (
-                  <>
-                    <UI.Text>
-                      {withNode(
-                        message(translate, "machines.signIn.stepOpen", {
-                          address: SLOT,
-                        }),
-                        <UI.Link
-                          href={view.address}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {shownAddress(view.address)}
-                        </UI.Link>,
-                      )}
-                    </UI.Text>
-                    <UI.Text>
-                      {message(translate, "machines.signIn.stepCode")}
-                    </UI.Text>
-                    <CopyBlock
-                      code={view.code}
-                      label={message(translate, "machines.signIn.codeLabel")}
-                      translate={translate}
-                    />
-                  </>
-                )
-                : null}
-              {view.kind === "addressOnly"
-                ? (
-                  <UI.Link
-                    href={view.address}
-                    target="_blank"
-                    rel="noreferrer"
-                    variant="primaryButton"
-                  >
+          {view.kind === "addressOnly"
+            ? (
+              <div className="flex">
+                <Button asChild>
+                  <a href={view.address} target="_blank" rel="noreferrer">
                     {message(translate, "machines.signIn.openPage")}
-                  </UI.Link>
-                )
-                : null}
-              {view.kind === "onMachine"
-                ? (
-                  <>
-                    <UI.Text>
-                      {message(
-                        translate,
-                        view.command
-                          ? "machines.signIn.onMachine"
-                          : "machines.signIn.onMachineNoCommand",
-                      )}
-                    </UI.Text>
-                    {view.command
-                      ? (
-                        <CopyBlock
-                          code={view.command}
-                          label={message(
-                            translate,
-                            "machines.signIn.commandLabel",
-                          )}
-                          translate={translate}
-                        />
-                      )
-                      : null}
-                  </>
-                )
-                : null}
-              {view.kind === "codeAndAddress" || view.kind === "addressOnly" ||
-                  view.kind === "onMachine"
-                ? (
-                  <UI.Text variant="muted">
-                    {message(translate, "machines.signIn.waiting")}
-                  </UI.Text>
-                )
-                : null}
-              {(view.kind === "codeAndAddress" ||
-                  view.kind === "addressOnly") &&
-                  view.minutes !== null
-                ? (
-                  <UI.Text variant="muted">
-                    {message(translate, "machines.signIn.expires", {
-                      minutes: view.minutes,
-                    })}
-                  </UI.Text>
-                )
-                : null}
-              {view.kind === "completed"
-                ? (
-                  <UI.Text variant="strong">
-                    {message(translate, "machines.signIn.completed")}
-                  </UI.Text>
-                )
-                : null}
-              {view.kind === "failed"
-                ? (
-                  <UI.Text>
-                    {message(
-                      translate,
-                      session.accountNotYours || completionRefusedNotYours
-                        ? "machines.signIn.accountNotYours"
-                        : "machines.signIn.failed",
-                    )}
-                  </UI.Text>
-                )
-                : null}
-              {view.kind === "canceled" && supersededByAnother
-                ? (
-                  <UI.Text>
-                    {message(translate, "machines.signIn.superseded")}
-                  </UI.Text>
-                )
-                : null}
-              {view.kind === "expired"
-                ? (
-                  <UI.Text>
-                    {message(translate, "machines.signIn.expired")}
-                  </UI.Text>
-                )
-                : null}
-            </UI.Stack>
-          </div>
-          <UI.Inline gap="compact">
-            {view.kind === "completed"
-              ? (
-                <UI.Button
-                  variant="primary"
-                  onClick={() => close(session.row.agent, false)}
-                >
-                  {message(translate, "machines.signIn.done")}
-                </UI.Button>
-              )
-              : null}
-            {view.kind === "failed" || view.kind === "expired" ||
-                view.kind === "canceled" && supersededByAnother
-              ? (
-                <UI.Button
-                  variant="primary"
-                  disabled={offline}
-                  onClick={() => void start(session.row, session.bindingId)}
-                >
+                  </a>
+                </Button>
+              </div>
+            )
+            : null}
+          {view.kind === "onMachine"
+            ? (
+              <>
+                <p className="m-0">
                   {message(
                     translate,
-                    view.kind === "failed"
-                      ? "machines.signIn.tryAgain"
-                      : "machines.signIn.startAgain",
+                    view.command
+                      ? "machines.signIn.onMachine"
+                      : "machines.signIn.onMachineNoCommand",
                   )}
-                </UI.Button>
-              )
-              : null}
-            {!ended
-              ? (
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => close(session.row.agent, true)}
-                >
-                  {message(translate, "machines.signIn.cancel")}
-                </UI.Button>
-              )
-              : null}
-          </UI.Inline>
-          {!ended
-            ? (
-              <UI.Text variant="muted">
-                {message(translate, "machines.signIn.closeKeepsGoing")}
-              </UI.Text>
+                </p>
+                {view.command
+                  ? (
+                    <CopyBlock
+                      code={view.command}
+                      label={message(translate, "machines.signIn.commandLabel")}
+                      translate={translate}
+                    />
+                  )
+                  : null}
+              </>
             )
             : null}
-        </UI.Stack>
-      </UI.Dialog>
+          {view.kind === "codeAndAddress" || view.kind === "addressOnly" ||
+              view.kind === "onMachine"
+            ? (
+              <p className="m-0 text-muted-foreground">
+                {message(translate, "machines.signIn.waiting")}
+              </p>
+            )
+            : null}
+          {(view.kind === "codeAndAddress" || view.kind === "addressOnly") &&
+              view.minutes !== null
+            ? (
+              <p className="m-0 text-muted-foreground">
+                {message(translate, "machines.signIn.expires", {
+                  minutes: view.minutes,
+                })}
+              </p>
+            )
+            : null}
+          {view.kind === "completed"
+            ? (
+              <p className="m-0 font-medium">
+                {message(translate, "machines.signIn.completed")}
+              </p>
+            )
+            : null}
+          {view.kind === "failed"
+            ? (
+              <p className="m-0">
+                {message(
+                  translate,
+                  session.accountNotYours || completionRefusedNotYours
+                    ? "machines.signIn.accountNotYours"
+                    : "machines.signIn.failed",
+                )}
+              </p>
+            )
+            : null}
+          {view.kind === "canceled" && supersededByAnother
+            ? (
+              <p className="m-0">
+                {message(translate, "machines.signIn.superseded")}
+              </p>
+            )
+            : null}
+          {view.kind === "expired"
+            ? (
+              <p className="m-0">
+                {message(translate, "machines.signIn.expired")}
+              </p>
+            )
+            : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {view.kind === "completed"
+            ? (
+              <Button onClick={() => close(session.row.agent, false)}>
+                {message(translate, "machines.signIn.done")}
+              </Button>
+            )
+            : null}
+          {view.kind === "failed" || view.kind === "expired" ||
+              view.kind === "canceled" && supersededByAnother
+            ? (
+              <Button
+                disabled={offline}
+                onClick={() => void start(session.row, session.bindingId)}
+              >
+                {message(
+                  translate,
+                  view.kind === "failed"
+                    ? "machines.signIn.tryAgain"
+                    : "machines.signIn.startAgain",
+                )}
+              </Button>
+            )
+            : null}
+          {!ended
+            ? (
+              <Button
+                variant="outline"
+                onClick={() => close(session.row.agent, true)}
+              >
+                {message(translate, "machines.signIn.cancel")}
+              </Button>
+            )
+            : null}
+        </div>
+        {!ended
+          ? (
+            <p className="m-0 text-muted-foreground">
+              {message(translate, "machines.signIn.closeKeepsGoing")}
+            </p>
+          )
+          : null}
+      </SignInDialog>
     );
   }
 
@@ -680,7 +658,41 @@ export function useAgentSignIn(options: {
   };
 }
 
-/** A value to copy, with its one Copy button under it. */
+function SignInDialog(
+  { title, dismissLabel, onOpenChange, children }: {
+    title: string;
+    dismissLabel: string;
+    onOpenChange: (open: boolean) => void;
+    children: ReactNode;
+  },
+) {
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        data-testid="agent-sign-in"
+        showCloseButton={false}
+      >
+        <DialogHeader>
+          <DialogTitle className="pr-8">{title}</DialogTitle>
+        </DialogHeader>
+        <div className="flex min-w-0 flex-col gap-4">{children}</div>
+        <DialogClose asChild>
+          <Button
+            aria-label={dismissLabel}
+            className="absolute top-4 right-4"
+            size="icon-sm"
+            variant="ghost"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        </DialogClose>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function CopyBlock(
   { code, label, translate }: {
     code: string;
@@ -690,16 +702,16 @@ function CopyBlock(
 ) {
   const [copied, setCopied] = useCopiedFlash();
   return (
-    <UI.Stack gap="compact">
-      <UI.CodeBlock
+    <div className="flex flex-col gap-2">
+      <CodeBlock
         code={code}
         language="text"
         variant="command"
         aria-label={label}
       />
-      <UI.Inline gap="compact">
-        <UI.Button
-          variant="secondary"
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
           onClick={() => {
             void (async () => {
               try {
@@ -715,9 +727,9 @@ function CopyBlock(
             translate,
             copied ? "machines.wizard.copied" : "machines.wizard.copy",
           )}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Stack>
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -727,7 +739,6 @@ export function CodingAgentBanner(
     translate: Translator;
     onGoToAccounts: (() => void) | null;
     signingInStep: string | null;
-    /** Another coding agent on the machine is Ready: only then does the banner say other work continues. */
     otherAgentReady: boolean;
   },
 ) {
@@ -736,52 +747,44 @@ export function CodingAgentBanner(
   const canSignIn = row.binding !== null || row.componentKey !== null;
   if (signingInStep !== null) {
     return (
-      <UI.AlertBanner tone="information" data-testid="agent-banner">
-        <UI.Stack gap="compact">
-          <UI.Text variant="strong">
-            {message(translate, "machines.agents.banner.signingIn.title", {
-              agent: name,
-            })}
-          </UI.Text>
-          <UI.Text>{signingInStep}</UI.Text>
-        </UI.Stack>
-      </UI.AlertBanner>
+      <Notice
+        tone="information"
+        data-testid="agent-banner"
+        title={message(translate, "machines.agents.banner.signingIn.title", {
+          agent: name,
+        })}
+      >
+        {signingInStep}
+      </Notice>
     );
   }
   return (
-    <UI.AlertBanner
+    <Notice
       tone="warning"
       data-testid="agent-banner"
+      title={message(translate, `machines.agents.banner.${kind}.title`, {
+        agent: name,
+      })}
       action={canSignIn && onGoToAccounts !== null
         ? (
-          <UI.Button variant="secondary" onClick={onGoToAccounts}>
+          <Button variant="outline" onClick={onGoToAccounts}>
             {message(translate, "machines.agents.goToAccounts")}
-          </UI.Button>
+          </Button>
         )
         : undefined}
     >
-      <UI.Stack gap="compact">
-        <UI.Text variant="strong">
-          {message(translate, `machines.agents.banner.${kind}.title`, {
-            agent: name,
-          })}
-        </UI.Text>
-        <UI.Text>
-          {message(
-            translate,
-            // An agent Bakery has not heard from cannot be signed in yet: the banner says when it can.
-            !canSignIn
-              ? "machines.agents.banner.notHeard.body"
-              : kind === "notSignedIn" && paidPerUse(row)
-              ? "machines.agents.banner.notSignedIn.bodyPerUse"
-              : `machines.agents.banner.${kind}.body`,
-            { agent: name },
-          )}
-          {kind === "signedOut" && otherAgentReady
-            ? ` ${message(translate, "machines.agents.banner.otherWork")}`
-            : ""}
-        </UI.Text>
-      </UI.Stack>
-    </UI.AlertBanner>
+      {message(
+        translate,
+        !canSignIn
+          ? "machines.agents.banner.notHeard.body"
+          : kind === "notSignedIn" && paidPerUse(row)
+          ? "machines.agents.banner.notSignedIn.bodyPerUse"
+          : `machines.agents.banner.${kind}.body`,
+        { agent: name },
+      )}
+      {kind === "signedOut" && otherAgentReady
+        ? ` ${message(translate, "machines.agents.banner.otherWork")}`
+        : ""}
+    </Notice>
   );
 }

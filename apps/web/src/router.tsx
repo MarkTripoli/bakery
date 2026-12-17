@@ -77,7 +77,6 @@ import { JoinPage } from "./pages/JoinPage.tsx";
 import { RegisterPage } from "./pages/RegisterPage.tsx";
 import { InvitationPage } from "./pages/InvitationPage.tsx";
 import {
-  InOrganization,
   InSettings,
   InstallationBreadcrumbs,
 } from "./shell/SettingsShellSlots.tsx";
@@ -2925,11 +2924,7 @@ const settingsScimRoute = createRoute({
   path: "/settings/scim",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => (
-    <InOrganization section="shell.navigation.userProvisioning">
-      <ScimConnectionPage />
-    </InOrganization>
-  ),
+  component: () => <ScimConnectionPage />,
   errorComponent: ProtectedRouteError,
 });
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { PageCrumbs } from "@/components/page-layout";
 import type { InstallationSettingsUpdate } from "@bakery/contracts/installation-settings";
 import type { InstallationSettings } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -137,8 +137,8 @@ export function InstallationSettingsPage() {
     <>
       <ShellActiveNavigation id="settings" />
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
+        <PageCrumbs
+          label={translate("shell.navigation.breadcrumb")}
           items={[{
             href: INSTALLATION_HOME,
             label: translate("shell.navigation.installation"),

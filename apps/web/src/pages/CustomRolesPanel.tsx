@@ -1,6 +1,27 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { LoadingButton } from "@/components/loading-button";
+import {
+  ConfirmDialog,
+  DataText,
+  Notice,
+  PageTitle,
+  Panel,
+} from "@/components/page-layout";
+import { SelectField } from "@/components/select-field";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { LoadFailedState, NothingHereState } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { catalogActions } from "@bakery/contracts/contracts";
 import type { MessageKey } from "@bakery/i18n";
 import { useBakeryApi } from "../api/context.tsx";
@@ -20,11 +41,6 @@ import { LoadingArea } from "../shell/offline-read.tsx";
 
 type PermissionAreaId = (typeof PERMISSION_AREAS)[number] | "other";
 
-/**
- * Every permission key the catalog declares, grouped by the area it belongs to
- * (see `permission-areas.ts`). A resource nobody has placed lands in "other",
- * so a new permission is offered rather than hidden.
- */
 const PERMISSION_AREA_GROUPS: ReadonlyArray<
   readonly [PermissionAreaId, readonly string[]]
 > = (() => {
@@ -49,6 +65,31 @@ const PERMISSION_AREA_GROUPS: ReadonlyArray<
   });
 })();
 
+function AreaDisclosure(
+  { area, defaultOpen, summary, children }: Readonly<{
+    area: PermissionAreaId;
+    defaultOpen: boolean;
+    summary: ReactNode;
+    children: ReactNode;
+  }>,
+) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <details
+      data-testid={`permission-area-${area}`}
+      data-state={open ? "open" : "closed"}
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="rounded-md border"
+    >
+      <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+        {summary}
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 const KEY_PATTERN = /^[a-z][a-z0-9-]{1,39}$/;
 
 type Editor =
@@ -71,13 +112,6 @@ function failureMessage(error: ApiFailure): MessageKey {
   }
 }
 
-/**
- * The custom roles page body: its header (title, sentence, the one primary
- * action), the list, and the create and edit form. The server enforces the
- * permission cap and the last-admin rule; this panel only reports its
- * refusals. The header's "Create custom role" is hidden while there are no
- * roles, because the empty state carries the same action.
- */
 export function CustomRolesPanel({ organizationId }: {
   readonly organizationId: string;
 }) {
@@ -133,11 +167,10 @@ export function CustomRolesPanel({ organizationId }: {
   useEffect(() => {
     if (permissionFocus === 0) return;
     permissionsGroup.current?.querySelector<HTMLInputElement>(
-      "input[type=checkbox]",
+      "[role=checkbox]",
     )?.focus();
   }, [permissionFocus]);
   const [deleting, setDeleting] = useState<OrganizationRoleItem | null>(null);
-  /** Changes each time the form opens, so every area picks its open state afresh. */
   const [editorKey, setEditorKey] = useState(0);
   useEffect(() => {
     if (editorKey === 0) return;
@@ -149,7 +182,6 @@ export function CustomRolesPanel({ organizationId }: {
   const permissionsErrorId = useId();
   const permissionsLabelId = useId();
   const [busy, setBusy] = useState(false);
-  /** One write at a time: a second click while one runs is ignored. */
   const guard = async (run: () => Promise<void>) => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -278,7 +310,6 @@ export function CustomRolesPanel({ organizationId }: {
     });
 
   const items = roles.data?.items ?? [];
-  /** "See tasks" for `task:read`; the key itself for one this page cannot word. */
   const sentence = (permission: string): string => {
     const [resource = "", verb = ""] = permission.split(":");
     if (!isResource(resource) || !isVerb(verb)) return permission;
@@ -287,86 +318,94 @@ export function CustomRolesPanel({ organizationId }: {
     });
   };
   const createButton = (
-    <UI.Button
+    <Button
+      type="button"
       disabled={busy}
       onClick={() => open({ mode: "create" })}
     >
       {translate("settings.roles.create")}
-    </UI.Button>
+    </Button>
   );
 
   const notices = notice
     ? (
-      <UI.InlineNotice
-        onDismiss={() => setNotice(null)}
+      <Notice
+        dismiss={{
+          label: translate("core.actions.dismiss"),
+          onDismiss: () => setNotice(null),
+        }}
         tone={notice.tone}
       >
         {translate(notice.key)}
-      </UI.InlineNotice>
+      </Notice>
     )
     : null;
 
+  const keyHint = translate("settings.roles.field.keyHint");
+  const nameError = invalid && name.trim() === ""
+    ? translate("settings.roles.error.name")
+    : undefined;
+  const keyError = invalid && editor?.mode === "create" &&
+      !KEY_PATTERN.test(key)
+    ? translate("settings.roles.error.key")
+    : undefined;
+
   return (
-    <UI.Stack data-testid="custom-roles" gap="standard">
-      <UI.PageHeader
+    <div className="flex min-w-0 flex-col gap-6" data-testid="custom-roles">
+      <PageTitle
+        bordered
         actions={roles.isSuccess && items.length > 0 && editor === null
           ? createButton
           : undefined}
-        description={translate("settings.roles.description")}
-        flush
-        heroActions
+        subtitle={translate("settings.roles.description")}
         title={translate("settings.roles.title")}
-        variant="list"
       />
       {notices}
-      <UI.Text variant="muted">{translate("settings.roles.note")}</UI.Text>
+      <p className="text-sm text-muted-foreground">
+        {translate("settings.roles.note")}
+      </p>
       {roles.isPending
         ? (
-          <UI.Panel>
+          <Panel>
             <LoadingArea>
               <LoadingRows
                 label={translate("settings.roles.loading")}
                 rows={3}
               />
             </LoadingArea>
-          </UI.Panel>
+          </Panel>
         )
         : roles.isError
         ? (
-          <UI.Panel>
-            <UI.ErrorState
-              layout="centered"
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => void roles.refetch()}
-                >
-                  {translate("settings.roles.retry")}
-                </UI.Button>
-              }
+          <Panel>
+            <LoadFailedState
+              size="panel"
+              action={{
+                label: translate("settings.roles.retry"),
+                onClick: () => void roles.refetch(),
+              }}
               title={translate("settings.roles.loadError")}
             />
-          </UI.Panel>
+          </Panel>
         )
         : items.length === 0
         ? editor === null
           ? (
-            <UI.Panel data-testid="custom-roles-empty">
-              <UI.EmptyState
-                action={createButton}
+            <Panel data-testid="custom-roles-empty">
+              <NothingHereState
+                size="panel"
                 description={translate("settings.roles.empty.description")}
-                layout="centered"
                 title={translate("settings.roles.empty.title")}
               />
-            </UI.Panel>
+              <div className="flex justify-center">{createButton}</div>
+            </Panel>
           )
           : null
         : (
-          <UI.Panel padding="flush">
-            <UI.Stack
+          <Panel>
+            <ul
               aria-label={translate("settings.roles.list")}
-              gap="compact"
-              role="list"
+              className="m-0 flex min-w-0 list-none flex-col divide-y p-0"
             >
               {items.map((role) => {
                 const holders = role.memberIds;
@@ -375,14 +414,11 @@ export function CustomRolesPanel({ organizationId }: {
                 );
                 const assignControl = candidates.length > 0
                   ? (
-                    <UI.Inline gap="compact">
-                      <UI.Combobox
-                        label={translate(
-                          "settings.roles.assign.label",
-                          {
-                            role: role.name,
-                          },
-                        )}
+                    <div className="flex flex-col gap-2 md:flex-row md:items-end">
+                      <SelectField
+                        label={translate("settings.roles.assign.label", {
+                          role: role.name,
+                        })}
                         value={assignTo[role.id] ?? ""}
                         onChange={(event) =>
                           setAssignTo((current) => ({
@@ -392,9 +428,7 @@ export function CustomRolesPanel({ organizationId }: {
                         options={[
                           {
                             value: "",
-                            label: translate(
-                              "settings.roles.assign.none",
-                            ),
+                            label: translate("settings.roles.assign.none"),
                           },
                           ...candidates.map(([id, label]) => ({
                             value: id,
@@ -402,102 +436,105 @@ export function CustomRolesPanel({ organizationId }: {
                           })),
                         ]}
                       />
-                      <UI.Button
-                        variant="secondary"
+                      <Button
+                        type="button"
+                        variant="outline"
                         disabled={busy || !assignTo[role.id]}
                         onClick={() => void assign(role)}
                       >
                         {translate("settings.roles.assign.action")}
-                      </UI.Button>
-                    </UI.Inline>
+                      </Button>
+                    </div>
                   )
                   : null;
                 return (
-                  <div
+                  <li
                     key={role.id}
                     data-testid={`custom-role-${role.key}`}
-                    role="listitem"
+                    className="flex min-w-0 flex-col gap-3 py-4 first:pt-0 last:pb-0"
                   >
-                    <UI.ObjectRow
-                      aligned
-                      identity={
-                        <>
-                          <UI.Text>{role.name}</UI.Text>
-                          <UI.DataText>{role.key}</UI.DataText>
-                        </>
-                      }
-                      metadata={
-                        <UI.Stack gap="tight">
-                          <span>
-                            {translate("settings.roles.summary", {
-                              permissions: role.permissions.length,
-                              members: role.memberCount,
-                            })}
-                          </span>
-                          {role.memberCount > 0
-                            ? (
-                              <UI.Text
-                                id={`delete-blocked-${role.id}`}
-                                variant="hint"
-                              >
-                                {translate("settings.roles.delete.blocked", {
-                                  count: role.memberCount,
-                                })}
-                              </UI.Text>
-                            )
-                            : null}
-                        </UI.Stack>
-                      }
-                      actions={
-                        <UI.Inline gap="compact">
-                          <UI.Button
-                            aria-label={translate("settings.roles.editRole", {
-                              role: role.name,
-                            })}
-                            variant="secondary"
-                            disabled={busy}
-                            onClick={() => open({ mode: "edit", role })}
-                          >
-                            {translate("settings.roles.editAction")}
-                          </UI.Button>
-                          <UI.Button
-                            aria-describedby={role.memberCount > 0
-                              ? `delete-blocked-${role.id}`
-                              : undefined}
-                            variant="destructive-quiet"
-                            disabled={busy || role.memberCount > 0}
-                            onClick={() => setDeleting(role)}
-                          >
-                            {translate("settings.roles.delete")}
-                          </UI.Button>
-                        </UI.Inline>
-                      }
-                    />
+                    <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                      <div className="flex min-w-0 flex-col gap-1 text-sm">
+                        <span className="font-medium">{role.name}</span>
+                        <DataText>{role.key}</DataText>
+                        <span className="text-muted-foreground">
+                          {translate("settings.roles.summary", {
+                            permissions: role.permissions.length,
+                            members: role.memberCount,
+                          })}
+                        </span>
+                        {role.memberCount > 0
+                          ? (
+                            <span
+                              className="text-xs text-muted-foreground"
+                              id={`delete-blocked-${role.id}`}
+                            >
+                              {translate("settings.roles.delete.blocked", {
+                                count: role.memberCount,
+                              })}
+                            </span>
+                          )
+                          : null}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          aria-label={translate("settings.roles.editRole", {
+                            role: role.name,
+                          })}
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => open({ mode: "edit", role })}
+                        >
+                          {translate("settings.roles.editAction")}
+                        </Button>
+                        <Button
+                          type="button"
+                          aria-describedby={role.memberCount > 0
+                            ? `delete-blocked-${role.id}`
+                            : undefined}
+                          variant="ghost"
+                          className="text-destructive"
+                          disabled={busy || role.memberCount > 0}
+                          onClick={() =>
+                            setDeleting(role)}
+                        >
+                          {translate("settings.roles.delete")}
+                        </Button>
+                      </div>
+                    </div>
                     {holders.length > 0 || candidates.length > 0
                       ? (
-                        <UI.StackedRow
-                          title={
-                            <UI.Text variant="strong">
-                              {translate("settings.roles.members.label")}
-                            </UI.Text>
-                          }
-                        >
+                        <div className="flex min-w-0 flex-col gap-2">
+                          <span className="text-sm font-medium">
+                            {translate("settings.roles.members.label")}
+                          </span>
                           {holders.length > 0
                             ? (
-                              <UI.DescriptionList
-                                labels="quiet"
+                              <dl
+                                className="m-0 flex min-w-0 flex-col divide-y"
                                 aria-label={translate(
                                   "settings.roles.holders",
-                                  {
-                                    role: role.name,
-                                  },
+                                  { role: role.name },
                                 )}
                               >
                                 {holders.map((id) => (
-                                  <UI.DescriptionItem
-                                    action={
-                                      <UI.Button
-                                        variant="destructive-quiet"
+                                  <div
+                                    key={id}
+                                    className="flex min-w-0 items-center justify-between gap-3 py-2 text-sm"
+                                  >
+                                    <dt className="min-w-0 break-words">
+                                      {names.get(id) ??
+                                        translate(
+                                          "settings.roles.unknownMember",
+                                        )}
+                                    </dt>
+                                    <dd className="m-0">
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="text-destructive"
                                         disabled={busy}
                                         aria-label={translate(
                                           "settings.roles.unassign",
@@ -508,241 +545,246 @@ export function CustomRolesPanel({ organizationId }: {
                                         {translate(
                                           "settings.roles.unassignAction",
                                         )}
-                                      </UI.Button>
-                                    }
-                                    key={id}
-                                    title={names.get(id) ??
-                                      translate(
-                                        "settings.roles.unknownMember",
-                                      )}
-                                  />
+                                      </Button>
+                                    </dd>
+                                  </div>
                                 ))}
-                              </UI.DescriptionList>
+                              </dl>
                             )
                             : null}
                           {assignControl}
-                        </UI.StackedRow>
+                        </div>
                       )
                       : null}
-                  </div>
+                  </li>
                 );
               })}
-            </UI.Stack>
-          </UI.Panel>
+            </ul>
+          </Panel>
         )}
       {editor === null ? null : (
-        <UI.Panel>
-          <UI.PanelHead
-            title={translate(
-              editor.mode === "create"
-                ? "settings.roles.create"
-                : "settings.roles.edit",
-            )}
-          />
+        <Panel
+          title={translate(
+            editor.mode === "create"
+              ? "settings.roles.create"
+              : "settings.roles.edit",
+          )}
+        >
           <form
             aria-label={translate(
               editor.mode === "create"
                 ? "settings.roles.create"
                 : "settings.roles.edit",
             )}
+            className="flex min-w-0 flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
               void save();
             }}
           >
-            <UI.Stack gap="compact">
-              <UI.Field
-                htmlFor="custom-role-name"
-                label={translate("settings.roles.field.name")}
-                error={invalid && name.trim() === ""
-                  ? translate("settings.roles.error.name")
-                  : undefined}
-              >
-                <UI.TextInput
-                  id="custom-role-name"
-                  name="name"
-                  type="text"
-                  autoComplete="off"
-                  value={name}
-                  onChange={setName}
-                />
-              </UI.Field>
-              <UI.Field
-                htmlFor="custom-role-key"
-                label={translate("settings.roles.field.key")}
-                hint={translate("settings.roles.field.keyHint")}
-                error={invalid && editor.mode === "create" &&
-                    !KEY_PATTERN.test(key)
-                  ? translate("settings.roles.error.key")
-                  : undefined}
-              >
-                <UI.TextInput
-                  id="custom-role-key"
-                  name="key"
-                  type="text"
-                  autoComplete="off"
-                  readOnly={editor.mode === "edit"}
-                  value={key}
-                  onChange={setKey}
-                />
-              </UI.Field>
-              <UI.Field
-                htmlFor="custom-role-description"
-                label={translate("settings.roles.field.description")}
-              >
-                <UI.TextInput
-                  id="custom-role-description"
-                  name="description"
-                  type="text"
-                  autoComplete="off"
-                  value={description}
-                  onChange={setDescription}
-                />
-              </UI.Field>
-              <UI.Stack
-                aria-describedby={invalid && selected.size === 0
-                  ? permissionsErrorId
-                  : undefined}
-                aria-labelledby={permissionsLabelId}
-                data-testid="custom-role-permissions"
-                gap="tight"
-                ref={permissionsGroup}
-                role="group"
-              >
-                <UI.Text id={permissionsLabelId} variant="strong">
-                  {translate("settings.roles.field.permissions")}
-                </UI.Text>
-                {invalid && selected.size === 0
-                  ? (
-                    <UI.Text
-                      id={permissionsErrorId}
-                      role="alert"
-                      variant="error"
+            <FormField
+              htmlFor="custom-role-name"
+              label={translate("settings.roles.field.name")}
+              error={nameError}
+            >
+              <Input
+                id="custom-role-name"
+                name="name"
+                type="text"
+                autoComplete="off"
+                aria-describedby={fieldDescription(
+                  "custom-role-name",
+                  nameError,
+                  undefined,
+                )}
+                aria-invalid={nameError ? true : undefined}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </FormField>
+            <FormField
+              htmlFor="custom-role-key"
+              label={translate("settings.roles.field.key")}
+              hint={keyHint}
+              error={keyError}
+            >
+              <Input
+                id="custom-role-key"
+                name="key"
+                type="text"
+                autoComplete="off"
+                aria-describedby={fieldDescription(
+                  "custom-role-key",
+                  keyError,
+                  keyHint,
+                )}
+                aria-invalid={keyError ? true : undefined}
+                readOnly={editor.mode === "edit"}
+                value={key}
+                onChange={(event) =>
+                  setKey(event.target.value)}
+              />
+            </FormField>
+            <FormField
+              htmlFor="custom-role-description"
+              label={translate("settings.roles.field.description")}
+            >
+              <Input
+                id="custom-role-description"
+                name="description"
+                type="text"
+                autoComplete="off"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+            </FormField>
+            <div
+              aria-describedby={invalid && selected.size === 0
+                ? permissionsErrorId
+                : undefined}
+              aria-labelledby={permissionsLabelId}
+              className="flex min-w-0 flex-col gap-2"
+              data-testid="custom-role-permissions"
+              ref={permissionsGroup}
+              role="group"
+            >
+              <span id={permissionsLabelId} className="text-sm font-medium">
+                {translate("settings.roles.field.permissions")}
+              </span>
+              {invalid && selected.size === 0
+                ? (
+                  <p
+                    id={permissionsErrorId}
+                    role="alert"
+                    className="text-xs text-destructive"
+                  >
+                    {translate("settings.roles.error.permissions")}
+                  </p>
+                )
+                : null}
+              {PERMISSION_AREA_GROUPS.map(([area, keys]) => {
+                const chosen = keys.filter((key) => selected.has(key)).length;
+                const needsChoice = invalid && selected.size === 0;
+                return (
+                  <AreaDisclosure
+                    key={`${editorKey}-${area}-${needsChoice}`}
+                    area={area}
+                    defaultOpen={chosen > 0 || needsChoice}
+                    summary={
+                      <span>
+                        {translate(`settings.roles.area.${area}`)} ·{" "}
+                        {translate("settings.roles.area.chosen", {
+                          chosen,
+                          total: keys.length,
+                        })}
+                      </span>
+                    }
+                  >
+                    <div
+                      aria-label={translate(`settings.roles.area.${area}`)}
+                      className="flex min-w-0 flex-col gap-2 border-t px-3 py-3"
+                      role="group"
                     >
-                      {translate("settings.roles.error.permissions")}
-                    </UI.Text>
-                  )
-                  : null}
-                {PERMISSION_AREA_GROUPS.map(([area, keys]) => {
-                  const chosen = keys.filter((key) => selected.has(key)).length;
-                  const needsChoice = invalid && selected.size === 0;
-                  return (
-                    <UI.Disclosure
-                      key={`${editorKey}-${area}-${needsChoice}`}
-                      data-testid={`permission-area-${area}`}
-                      defaultOpen={chosen > 0 || needsChoice}
-                      variant="leading"
-                      summary={
-                        <span>
-                          {translate(`settings.roles.area.${area}`)} ·{" "}
-                          {translate("settings.roles.area.chosen", {
-                            chosen,
-                            total: keys.length,
-                          })}
-                        </span>
-                      }
-                    >
-                      <UI.Stack
-                        aria-label={translate(`settings.roles.area.${area}`)}
-                        gap="compact"
-                        role="group"
-                      >
-                        <UI.Inline gap="compact">
-                          <UI.Button
-                            type="button"
-                            variant="quiet"
-                            onClick={() =>
-                              setSelected((current) =>
-                                new Set([...current, ...keys])
-                              )}
-                          >
-                            {translate("settings.roles.area.chooseAll")}
-                          </UI.Button>
-                          <UI.Button
-                            type="button"
-                            variant="quiet"
-                            onClick={() =>
-                              setSelected((current) =>
-                                new Set(
-                                  [...current].filter((key) =>
-                                    !keys.includes(key)
-                                  ),
-                                )
-                              )}
-                          >
-                            {translate("settings.roles.area.clear")}
-                          </UI.Button>
-                        </UI.Inline>
-                        {keys.map((permission) => (
-                          <UI.Checkbox
-                            key={permission}
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setSelected((current) =>
+                              new Set([...current, ...keys])
+                            )}
+                        >
+                          {translate("settings.roles.area.chooseAll")}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setSelected((current) =>
+                              new Set(
+                                [...current].filter((key) =>
+                                  !keys.includes(key)
+                                ),
+                              )
+                            )}
+                        >
+                          {translate("settings.roles.area.clear")}
+                        </Button>
+                      </div>
+                      {keys.map((permission) => (
+                        <Label
+                          key={permission}
+                          className="flex items-start gap-3 text-sm font-normal"
+                        >
+                          <Checkbox
+                            className="mt-0.5"
                             checked={selected.has(permission)}
-                            onChange={(event) =>
+                            onCheckedChange={(checked) =>
                               setSelected((current) => {
                                 const next = new Set(current);
-                                if (event.target.checked) {
-                                  next.add(permission);
-                                } else next.delete(permission);
+                                if (checked === true) next.add(permission);
+                                else next.delete(permission);
                                 return next;
                               })}
-                          >
-                            <span>
-                              {sentence(permission)}{" "}
-                              <UI.DataText translate="no" variant="code">
-                                {permission}
-                              </UI.DataText>
-                            </span>
-                          </UI.Checkbox>
-                        ))}
-                      </UI.Stack>
-                    </UI.Disclosure>
-                  );
-                })}
-              </UI.Stack>
-              <UI.Inline data-form-actions="" gap="compact">
-                <UI.Button type="submit" loading={busy}>
-                  {translate("settings.roles.save")}
-                </UI.Button>
-                <UI.Button
-                  variant="quiet"
-                  disabled={busy}
-                  onClick={() => setEditor(null)}
-                >
-                  {translate("settings.roles.cancel")}
-                </UI.Button>
-              </UI.Inline>
-            </UI.Stack>
+                          />
+                          <span>
+                            {sentence(permission)}{" "}
+                            <DataText translate="no">{permission}</DataText>
+                          </span>
+                        </Label>
+                      ))}
+                    </div>
+                  </AreaDisclosure>
+                );
+              })}
+            </div>
+            <div data-form-actions="" className="flex flex-wrap gap-2">
+              <LoadingButton type="submit" loading={busy}>
+                {translate("settings.roles.save")}
+              </LoadingButton>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setEditor(null)}
+              >
+                {translate("settings.roles.cancel")}
+              </Button>
+            </div>
           </form>
-        </UI.Panel>
+        </Panel>
       )}
-      <UI.AlertDialog
+      <ConfirmDialog
         open={deleting !== null}
+        busy={busy}
         onOpenChange={(next) => !next && setDeleting(null)}
-        state={busy ? "confirming" : "open"}
         title={translate("settings.roles.delete.title", {
           role: deleting?.name ?? "",
         })}
-        variant="destructive"
         cancelAction={
-          <UI.Button
-            variant="secondary"
+          <Button
+            type="button"
+            variant="outline"
             onClick={() => setDeleting(null)}
           >
             {translate("settings.roles.cancel")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <LoadingButton
+            type="button"
             variant="destructive"
             loading={busy}
             onClick={() => deleting && void remove(deleting)}
           >
             {translate("settings.roles.delete.confirm")}
-          </UI.Button>
+          </LoadingButton>
         }
       >
-        <UI.Text>{translate("settings.roles.delete.body")}</UI.Text>
-      </UI.AlertDialog>
-    </UI.Stack>
+        <p>{translate("settings.roles.delete.body")}</p>
+      </ConfirmDialog>
+    </div>
   );
 }

@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import type { Translator } from "@bakery/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { IconGlyph } from "@/components/icon-glyph";
+import { Panel } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import type {
   BakeryApiClient,
   WorkerEnrollmentListResponse,
@@ -13,13 +17,6 @@ import { installState } from "./machine-wizard.ts";
 
 type EnrollmentRow = WorkerEnrollmentListResponse["items"][number];
 
-/**
- * Machines whose setup was started and not finished (#70): "Finishing setup",
- * at the top of the list. A setup that is waiting for its machine can be
- * given new settings or canceled; so can one whose settings expired (the
- * server cancels any setup that has not connected). Connected and canceled setups are not listed: a
- * connected machine is a row in the list below.
- */
 export function FinishingSetup(
   { organizationId, scope, api, translate }: {
     organizationId: string;
@@ -49,7 +46,6 @@ export function FinishingSetup(
   useEffect(() => {
     setCursor(null);
   }, [scope.organizationId]);
-  // Every page is read: a setup on a second page is still unfinished.
   useEffect(() => {
     if (nextCursor && nextCursor !== cursor && !continuation.isFetching) {
       setCursor(nextCursor);
@@ -81,79 +77,94 @@ export function FinishingSetup(
     await queryClient.invalidateQueries({ queryKey: firstOptions.queryKey });
   };
 
+  const heading = "px-1 text-base font-semibold text-foreground";
   return (
     <>
-      <UI.Stack gap="standard" data-testid="machines-finishing-setup">
-        <UI.Heading level="section" rank={2} inset="row">
+      <section
+        className="flex flex-col gap-4"
+        data-testid="machines-finishing-setup"
+      >
+        <h2 className={heading}>
           {translate("machines.finishing.title" as never)}
-        </UI.Heading>
+        </h2>
         {failed
           ? (
-            <UI.AlertBanner tone="error">
+            <ArtifactNotice tone="error">
               {translate("machines.finishing.error" as never)}
-            </UI.AlertBanner>
+            </ArtifactNotice>
           )
           : null}
-        <UI.Panel padding="flush">
+        <Panel>
           <div
             role="list"
             aria-label={translate("machines.finishing.title" as never)}
+            className="flex flex-col divide-y"
           >
             {rows.map(({ row, state }) => (
-              <UI.SettingsIndexRow
-                actions={
-                  <>
-                    <UI.Button
-                      variant="secondary"
-                      aria-label={translate(
-                        "machines.finishing.continueNamed" as never,
-                        { name: row.name },
-                      )}
-                      onClick={() =>
-                        void navigate({
-                          to: "/machines/new",
-                          search: { finish: row.enrollmentId },
-                        })}
-                    >
-                      {translate("machines.finishing.continue" as never)}
-                    </UI.Button>
-                    <UI.Button
-                      variant="destructive-quiet"
-                      aria-label={translate(
-                        "machines.finishing.cancelNamed" as never,
-                        { name: row.name },
-                      )}
-                      onClick={() => void cancel(row)}
-                    >
-                      {translate("machines.finishing.cancel" as never)}
-                    </UI.Button>
-                  </>
-                }
+              <div
+                className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
                 data-enrollment-id={row.enrollmentId}
-                description={translate(
-                  (state === "expired"
-                    ? "machines.finishing.expired"
-                    : "machines.finishing.waiting") as never,
-                )}
-                icon={<UI.IconGlyph name="server" size="medium" />}
                 key={row.enrollmentId}
                 role="listitem"
-                summary={translate(
-                  (state === "expired"
-                    ? "machines.finishing.badge.expired"
-                    : "machines.finishing.badge.waiting") as never,
-                )}
-                title={row.name}
-                tone={state === "expired" ? "warn" : "off"}
-              />
+              >
+                <span className="flex shrink-0 text-muted-foreground">
+                  <IconGlyph name="server" size="medium" />
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-sm font-medium break-words text-foreground">
+                    {row.name}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {translate(
+                      (state === "expired"
+                        ? "machines.finishing.expired"
+                        : "machines.finishing.waiting") as never,
+                    )}
+                  </span>
+                </div>
+                <ToneBadge tone={state === "expired" ? "warning" : "neutral"}>
+                  {translate(
+                    (state === "expired"
+                      ? "machines.finishing.badge.expired"
+                      : "machines.finishing.badge.waiting") as never,
+                  )}
+                </ToneBadge>
+                <div className="flex flex-wrap items-center gap-2 max-sm:basis-full">
+                  <Button
+                    variant="outline"
+                    className="pointer-coarse:h-11"
+                    aria-label={translate(
+                      "machines.finishing.continueNamed" as never,
+                      { name: row.name },
+                    )}
+                    onClick={() =>
+                      void navigate({
+                        to: "/machines/new",
+                        search: { finish: row.enrollmentId },
+                      })}
+                  >
+                    {translate("machines.finishing.continue" as never)}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="text-destructive pointer-coarse:h-11"
+                    aria-label={translate(
+                      "machines.finishing.cancelNamed" as never,
+                      { name: row.name },
+                    )}
+                    onClick={() => void cancel(row)}
+                  >
+                    {translate("machines.finishing.cancel" as never)}
+                  </Button>
+                </div>
+              </div>
             ))}
           </div>
-        </UI.Panel>
-      </UI.Stack>
-      {/* The machines below the group get their own heading at the same level. */}
-      <UI.Heading level="section" rank={2} inset="row">
+        </Panel>
+      </section>
+      <h2 className={heading}>
         {translate("machines.finishing.machines" as never)}
-      </UI.Heading>
+      </h2>
     </>
   );
 }

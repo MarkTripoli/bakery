@@ -1,0 +1,1 @@
+export const SETTINGS_COLUMN_WIDTH_AT_1440 = 828;
