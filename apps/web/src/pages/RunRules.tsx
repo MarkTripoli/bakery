@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { IconGlyph } from "@/components/icon-glyph";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   repositoryEffectiveRulesQueryOptions,
@@ -18,14 +20,11 @@ import {
 } from "./run-rules.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
-/** What the run's "Rules this run used" block has to say. */
 export type RunRulesModel =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "forbidden" }>
   | Readonly<{ kind: "error"; retry: () => void }>
-  /** The repository's settings name no checks: runs there record no fingerprint. */
   | Readonly<{ kind: "noFixedPolicy"; repositoryId: string | null }>
-  /** No check recorded the rules yet, or none ran. */
   | Readonly<{ kind: "notRecorded"; repositoryId: string | null }>
   | Readonly<{
     kind: "recorded";
@@ -34,12 +33,6 @@ export type RunRulesModel =
     repositoryId: string | null;
   }>;
 
-/**
- * The rules and checks a run was held to (from its check rows, fixed when it
- * was admitted) set beside the rules in force now (from the repository's
- * effective-rules read, whose fingerprint is calculated the way a run records
- * it). The comparison is left out when the current rules cannot be read.
- */
 export function useRunRules(
   { taskId, runId, enabled }: Readonly<{
     taskId: string;
@@ -99,11 +92,6 @@ function RulesLink(
   );
 }
 
-/**
- * The one muted line in the closed state, only when the rules changed after
- * the run started. Its button opens the Details disclosure and puts focus on
- * the block's heading.
- */
 export function RunRulesChangedNotice(
   { model, onShowDetails }: Readonly<{
     model: RunRulesModel;
@@ -113,81 +101,88 @@ export function RunRulesChangedNotice(
   const { translate: t } = useI18n();
   if (model.kind !== "recorded" || model.comparison !== "changed") return null;
   return (
-    <UI.Inline gap="compact">
-      <UI.Text variant="muted" data-testid="run-rules-changed-notice">
+    <div className="flex flex-wrap items-center gap-2">
+      <p
+        className="text-sm text-muted-foreground"
+        data-testid="run-rules-changed-notice"
+      >
         {t("tasks.run.rules.changedNotice")}
-      </UI.Text>
-      <UI.Button onClick={onShowDetails} type="button" variant="quiet">
+      </p>
+      <Button onClick={onShowDetails} type="button" variant="ghost" size="sm">
         {t("tasks.run.rules.showDetails")}
-      </UI.Button>
-    </UI.Inline>
+      </Button>
+    </div>
   );
 }
 
-/** What goes inside Details, under the run id. */
 export function RunRulesDetails(
   { model, finished, settingsVersion, stepNames }: Readonly<{
     model: RunRulesModel;
     finished: boolean;
-    /** The repository settings version the run started under, when known. */
     settingsVersion: number | null;
-    /** Step names by id, for "from {step}" when a run holds more than one fingerprint. */
     stepNames: ReadonlyMap<string, string>;
   }>,
 ) {
   const { translate: t } = useI18n();
   const copyFailed = t("tasks.fingerprint.copyFailed");
   const heading = (
-    <UI.Heading
+    <h3
+      className="rounded-sm text-sm font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       data-testid="run-rules-heading"
-      level="subsection-compact"
       tabIndex={-1}
     >
       {t("tasks.run.rules.heading")}
-    </UI.Heading>
+    </h3>
   );
   if (model.kind === "loading") {
     return (
-      <UI.Stack gap="tight" data-testid="run-rules">
+      <div className="flex flex-col gap-2" data-testid="run-rules">
         {heading}
         <LoadingArea>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
         </LoadingArea>
-      </UI.Stack>
+      </div>
     );
   }
   if (model.kind === "forbidden") {
     return (
-      <UI.Stack gap="tight" data-testid="run-rules">
+      <div className="flex flex-col gap-2" data-testid="run-rules">
         {heading}
-        <UI.Text variant="muted">{t("tasks.run.rules.forbidden")}</UI.Text>
-      </UI.Stack>
+        <p className="text-sm text-muted-foreground">
+          {t("tasks.run.rules.forbidden")}
+        </p>
+      </div>
     );
   }
   if (model.kind === "error") {
     return (
-      <UI.Stack gap="tight" data-testid="run-rules">
+      <div className="flex flex-col gap-2" data-testid="run-rules">
         {heading}
-        <UI.Text role="alert" variant="error">
+        <p role="alert" className="text-sm text-destructive">
           {t("tasks.run.rules.loadFailed")}
-        </UI.Text>
-        <UI.Inline gap="compact">
-          <UI.Button onClick={model.retry} type="button" variant="secondary">
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={model.retry}
+            type="button"
+            variant="secondary"
+            size="sm"
+          >
             {t("core.actions.retry")}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
+          </Button>
+        </div>
+      </div>
     );
   }
   const version = settingsVersion === null
     ? null
     : (
-      <UI.Text data-testid="run-rules-settings-version">
+      <p className="text-sm" data-testid="run-rules-settings-version">
         {t("tasks.run.rules.settingsVersion", {
           version: String(settingsVersion),
         })}
-      </UI.Text>
+      </p>
     );
   const open = model.repositoryId === null
     ? null
@@ -198,9 +193,12 @@ export function RunRulesDetails(
     );
   if (model.kind === "noFixedPolicy" || model.kind === "notRecorded") {
     return (
-      <UI.Stack gap="tight" data-testid="run-rules">
+      <div className="flex flex-col gap-2" data-testid="run-rules">
         {heading}
-        <UI.Text variant="muted" data-testid="run-rules-state">
+        <p
+          className="text-sm text-muted-foreground"
+          data-testid="run-rules-state"
+        >
           {t(
             model.kind === "noFixedPolicy"
               ? "tasks.run.rules.noFixedPolicy"
@@ -208,21 +206,21 @@ export function RunRulesDetails(
               ? "tasks.run.rules.notRecorded.finished"
               : "tasks.run.rules.notRecorded.running",
           )}
-        </UI.Text>
+        </p>
         {version}
         {open}
-      </UI.Stack>
+      </div>
     );
   }
   const { facts, comparison } = model;
   return (
-    <UI.Stack gap="tight" data-testid="run-rules">
+    <div className="flex flex-col gap-2" data-testid="run-rules">
       {heading}
-      <UI.Text variant="muted">
+      <p className="text-sm text-muted-foreground">
         {t(
           finished ? "tasks.run.rules.fixed.finished" : "tasks.run.rules.fixed",
         )}
-      </UI.Text>
+      </p>
       {facts.rules.map((rule) => {
         const step = rule.stepId === null
           ? undefined
@@ -243,9 +241,12 @@ export function RunRulesDetails(
       })}
       {facts.checks === null
         ? (
-          <UI.Text variant="muted" data-testid="run-rules-no-checks">
+          <p
+            className="text-sm text-muted-foreground"
+            data-testid="run-rules-no-checks"
+          >
             {t("tasks.run.rules.noChecks")}
-          </UI.Text>
+          </p>
         )
         : (
           <FingerprintRow
@@ -259,24 +260,30 @@ export function RunRulesDetails(
       {version}
       {comparison === "same"
         ? (
-          <UI.Stack gap="tight" data-testid="run-rules-comparison">
-            <UI.Text>
-              <UI.IconGlyph name="check" size="small" />{" "}
+          <div
+            className="flex flex-col gap-2"
+            data-testid="run-rules-comparison"
+          >
+            <p className="text-sm">
+              <IconGlyph name="check" size="small" />{" "}
               {t("tasks.run.rules.same")}
-            </UI.Text>
+            </p>
             {open}
-          </UI.Stack>
+          </div>
         )
         : comparison === "changed"
         ? (
-          <UI.Stack gap="tight" data-testid="run-rules-comparison">
-            <UI.Text>
-              <UI.IconGlyph name="caution" size="small" /> {t(
+          <div
+            className="flex flex-col gap-2"
+            data-testid="run-rules-comparison"
+          >
+            <p className="text-sm">
+              <IconGlyph name="caution" size="small" /> {t(
                 finished
                   ? "tasks.run.rules.changed.finished"
                   : "tasks.run.rules.changed.running",
               )}
-            </UI.Text>
+            </p>
             {model.repositoryId === null
               ? null
               : (
@@ -284,9 +291,9 @@ export function RunRulesDetails(
                   {t("tasks.run.rules.seeCurrent")}
                 </RulesLink>
               )}
-          </UI.Stack>
+          </div>
         )
         : open}
-    </UI.Stack>
+    </div>
   );
 }
