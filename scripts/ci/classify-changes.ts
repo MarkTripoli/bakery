@@ -168,13 +168,6 @@ export const AFFECTED_LANES_TABLE: readonly AffectedPathRule[] = [
     ],
   },
   {
-    key: "packages/ui/",
-    prefixes: ["packages/ui/"],
-    lanes: [
-      "ui_quality",
-    ],
-  },
-  {
     key: "packages/contracts/",
     prefixes: ["packages/contracts/"],
     lanes: [

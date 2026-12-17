@@ -41,7 +41,6 @@ export function selectBrowserChecks(entries) {
   for (const path of paths) {
     if (
       path.startsWith("docs/technical-design/") ||
-      path.startsWith("packages/ui/") ||
       path.startsWith("packages/i18n/")
     ) {
       return {

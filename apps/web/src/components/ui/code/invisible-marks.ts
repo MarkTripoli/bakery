@@ -1,5 +1,5 @@
 import { createElement, Fragment, type ReactNode } from "react";
-import { splitMarks } from "@/lib/code-diff";
+import { splitMarks } from "../../../lib/code-diff.ts";
 
 export const INVISIBLE_MARK =
   "invisible-mark whitespace-nowrap rounded-sm border border-border bg-amber-500/15 px-1 not-italic text-foreground";

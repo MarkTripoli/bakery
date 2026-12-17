@@ -164,9 +164,6 @@ test("affectedLanes maps each table row to its heavy lanes", () => {
     "ui_web_browser_d",
     "ui_quality",
   ]);
-  assertEquals(affectedLanes([entry("M", "packages/ui/src/button.tsx")]), [
-    "ui_quality",
-  ]);
   assertEquals(affectedLanes([entry("M", "packages/contracts/src/user.ts")]), [
     "contract_description_gate",
     "contract_description_gate_b",

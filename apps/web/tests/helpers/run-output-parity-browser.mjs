@@ -4,11 +4,17 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { openRawOutput } from "./run-tool-browser.mjs";
-import { enterpriseLaunchOptions } from "../../../../packages/ui/scripts/render-enterprise-references.mjs";
-import {
-  comparePngs,
-  pngDimensions,
-} from "../../../../packages/ui/scripts/image-score.mjs";
+import { fileURLToPath } from "node:url";
+import { comparePngs, pngDimensions } from "./image-score.mjs";
+
+const enterpriseLaunchOptions = () => ({
+  env: {
+    ...process.env,
+    FONTCONFIG_FILE: fileURLToPath(
+      new URL("./fontconfig/fonts.conf", import.meta.url),
+    ),
+  },
+});
 
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
@@ -28,13 +34,6 @@ const sourcePaths = [
   "apps/web/src/pages/TaskRunRevision.tsx",
   "apps/web/src/pages/TaskRunArtifactCard.tsx",
   "apps/web/src/api/use-output-stream.ts",
-  "packages/ui/src/templates/RunOutputView.tsx",
-  "packages/ui/src/organisms/RunIdentity.tsx",
-  "packages/ui/src/organisms/RunOutputPanel.tsx",
-  "packages/ui/src/organisms/RevisionSummary.tsx",
-  "packages/ui/src/organisms/RunArtifactSummary.tsx",
-  "packages/ui/src/run.css",
-  "packages/ui/src/run-view.css",
   "packages/i18n/locales/en.json",
   "tests/e2e/helpers/run-output-seed.ts",
   "tests/e2e/helpers/run-output-state.ts",

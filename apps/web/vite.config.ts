@@ -94,12 +94,6 @@ export default defineConfig(({ mode, command }) => {
           find: /^@\//,
           replacement: fileURLToPath(new URL("./src/", import.meta.url)),
         },
-        {
-          find: "@bakery/ui",
-          replacement: fileURLToPath(
-            new URL("../../packages/ui/src/index.ts", import.meta.url),
-          ),
-        },
         // The provider web registry is the one web file allowed to import a
         // provider /web entry, so the alias resolves that entry to its source:
         // the package exports map points at TypeScript the bundler cannot follow

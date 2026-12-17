@@ -58,7 +58,7 @@ function escapeHtml(value: string): string {
 }
 
 /**
- * Colours are the design tokens of `packages/ui/src/foundations/theme.css`
+ * Colours are the design tokens of `apps/web/src/styles/legacy/foundations/theme.css`
  * (light, then dark), copied in as values: these pages load no app CSS.
  */
 const STYLE = `

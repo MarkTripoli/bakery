@@ -33,7 +33,6 @@
     "packages/integration-slack/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
     "packages/lint/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
     "packages/persistence/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
-    "packages/ui/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
     "packages/worker-bootstrap/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
     "packages/workflow-sdk/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
     "packages/cli/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
@@ -60,9 +59,7 @@
     "apps/desktop/web/fonts/",
     "**/node_modules",
     "**/pnpm-lock.yaml",
-    "scripts/deploy/unavailable.html",
-    "packages/ui/src/foundations/tokens.css",
-    "packages/ui/src/foundations/theme.css"
+    "scripts/deploy/unavailable.html"
   ],
   "plugins": [
     "./node_modules/@dprint/typescript/plugin.wasm",

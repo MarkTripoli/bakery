@@ -48,7 +48,7 @@ const keptPaths = [
   "docs/technical-design/enterprise-mocks/fonts/geist-400.ttf",
   "assets/brand/logo/variants.json",
   "packages/contracts/src/contracts.ts",
-  "packages/ui/src/brand/logo-assets.ts",
+  "apps/web/src/components/brand/logo-mark.tsx",
   "apps/server/Dockerfile",
   "infra/railway/Caddyfile",
   ".bakery-release-sha",

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { shortReference } from "../../packages/ui/src/molecules/reference-short.ts";
+import { shortReference } from "../../apps/web/src/app/reference-short.ts";
 
 test("a commit shows 7 characters, a release, task and run 8, and the whole id stays in the card", () => {
   const sha = "4f2a9c1e7b3d5a60c8e2f1d9b7a5c3e1f0d2b4a6";

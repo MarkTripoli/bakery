@@ -34,23 +34,14 @@ settings or Personal settings area. Organization owns members, invitations, role
 changes, shared settings. Settings shows only signed-in user's effective access,
 read-only. Use shared UI primitives/semantic tokens; no feature-local shells.
 
-## React UI: shadcn/ui for new work, @bakery/ui until migrated
+## React UI: shadcn/ui
 
-New UI is built from shadcn/ui on Tailwind CSS v4 and Radix. Its components are
-copied into `apps/web/src/components/ui` with their MIT notice, read only the
-`--shadcn-` theme variables in `apps/web/src/styles/tailwind.css`, and never
-import `@bakery/ui`. A module that imports one may style intrinsic elements and
-shadcn components with Tailwind classes. Tailwind runs without its preflight reset and scans only the
-shadcn code, so existing screens render as before.
-
-Existing screens keep `@bakery/ui` from `packages/ui` and its Atomic Design
-catalog in `docs/technical-design/ui-baselines/components.json` until they are
-migrated; it takes no new components. Product pages in `apps/web` own routing,
+UI is built from shadcn/ui on Tailwind CSS v4 and Radix. Its components are
+copied into `apps/web/src/components/ui` with their MIT notice and read the
+`--shadcn-` theme variables in `apps/web/src/styles/tailwind.css`. The app
+shell and the older screens still read the shared tokens and component styles
+in `apps/web/src/styles/legacy`. Product pages in `apps/web` own routing,
 queries and mutations.
-
-Run the gallery browser checks when revising shared UI. Every catalog entry must
-have a real rendered specimen, and its screenshot is a baseline for iteration
-rather than proof that every product screen is complete.
 
 CI runner placement (#330): every lane a pull request runs, the aggregate and
 the description policy run on GitHub-hosted `ubuntu-24.04` runners (the

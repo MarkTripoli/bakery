@@ -6,7 +6,7 @@ import {
   type MarkdownInline,
   MOST_NESTING,
   MOST_TABLE_CELLS,
-} from "../../packages/ui/src/markdown-blocks.ts";
+} from "../../apps/web/src/lib/markdown-blocks.ts";
 
 function outline(blocks: readonly MarkdownBlock[]): unknown[] {
   return blocks.map((block) => {

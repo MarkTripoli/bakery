@@ -7,8 +7,11 @@ import {
   parseDiff,
   splitMarks,
   withoutTransportReturns,
-} from "../../packages/ui/src/code-diff.ts";
-import { markedNodes } from "../../packages/ui/src/invisible-marks.ts";
+} from "../../apps/web/src/lib/code-diff.ts";
+import {
+  INVISIBLE_MARK,
+  markedNodes,
+} from "../../apps/web/src/components/ui/code/invisible-marks.ts";
 
 const PATCH = [
   "diff --git a/src/a.ts b/src/a.ts",
@@ -295,6 +298,6 @@ test("typed text that looks like a mark stays plain text and is not a chip", () 
   ];
   assertEquals([before, after], ["a", "b"]);
   assertEquals(chip.type, "span");
-  assertEquals(chip.props.className, "ui-invisible-mark");
+  assertEquals(chip.props.className, INVISIBLE_MARK);
   assertEquals(chip.props.children, "U+202E");
 });

@@ -70,10 +70,7 @@ const normalizeGithubApiPath = (value: string): string => {
 export const GATE_PATH_PREFIXES = [
   ".github/workflows/",
   "scripts/",
-  "packages/ui/scripts/",
-  "packages/ui/.storybook/",
   "docs/technical-design/ui-baselines/paper/",
-  "packages/ui/catalog/",
 ] as const;
 
 // Root-level exact-path gate definition files that a prefix can't express.
