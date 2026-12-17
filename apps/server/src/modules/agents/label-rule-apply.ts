@@ -228,12 +228,24 @@ type StateRow = {
 function parseActor(value: unknown): LabelActor {
   if (
     typeof value === "object" && value !== null &&
+    (value as { kind?: unknown }).kind === "unknown"
+  ) {
+    return { kind: "unknown" };
+  }
+  if (
+    typeof value === "object" && value !== null &&
     (value as { kind?: unknown }).kind === "external" &&
     typeof (value as { login?: unknown }).login === "string"
   ) {
     return { kind: "external", login: (value as { login: string }).login };
   }
-  return { kind: "member" };
+  if (
+    typeof value === "object" && value !== null &&
+    (value as { kind?: unknown }).kind === "member"
+  ) {
+    return { kind: "member" };
+  }
+  return { kind: "unknown" };
 }
 
 export function parseStoredLabels(value: unknown): AppliedLabel[] {
@@ -272,7 +284,12 @@ export type WorkflowTrigger = (
     item: LabelRuleItem;
     workflow: string;
   }>,
-) => Promise<string>;
+) => Promise<WorkflowTriggerOutcome>;
+
+export type WorkflowTriggerOutcome = Readonly<{
+  fired: boolean;
+  outcome: string;
+}>;
 
 export type LabelRuleApplication = Readonly<{
   evaluation: LabelEvaluation;
@@ -280,16 +297,75 @@ export type LabelRuleApplication = Readonly<{
   held: boolean;
 }>;
 
-export async function applyLabelRules(
+async function fireWorkflows(
   transaction: PgTransactionClient,
-  input: Readonly<{
+  context: Readonly<{
     organizationId: string;
     item: LabelRuleItem;
-    labels: readonly AppliedLabel[];
-    traceId: string;
-    triggerWorkflow?: WorkflowTrigger;
+    triggerWorkflow: WorkflowTrigger | undefined;
   }>,
+  plan: LabelRulePlan,
+): Promise<LabelRulePlan> {
+  const actions: PlannedAction[] = [];
+  const unfired = new Set<string>();
+  for (const planned of plan.actions) {
+    if (planned.action !== "workflow_triggered") {
+      actions.push(planned);
+      continue;
+    }
+    const workflow = planned.detail ?? "";
+    const started = context.triggerWorkflow === undefined
+      ? null
+      : await context.triggerWorkflow(transaction, {
+        organizationId: context.organizationId,
+        item: context.item,
+        workflow,
+      });
+    if (started?.fired === true) {
+      actions.push({ ...planned, detail: `${workflow}:${started.outcome}` });
+    } else {
+      unfired.add(workflowKey(planned.ruleId, workflow));
+    }
+  }
+  return {
+    effects: {
+      ...plan.effects,
+      workflows: plan.effects.workflows.filter((key) => !unfired.has(key)),
+    },
+    actions,
+  };
+}
+
+export type LabelRuleInput = Readonly<{
+  organizationId: string;
+  item: LabelRuleItem;
+  labels: readonly AppliedLabel[];
+  traceId: string;
+  triggerWorkflow?: WorkflowTrigger;
+}>;
+
+export type StoredLabelRules = Readonly<{
+  evaluation: LabelEvaluation;
+  held: boolean;
+  record: () => Promise<readonly LabelRuleAction[]>;
+}>;
+
+export async function applyLabelRules(
+  transaction: PgTransactionClient,
+  input: LabelRuleInput,
 ): Promise<LabelRuleApplication> {
+  const stored = await storeLabelRules(transaction, input);
+  return {
+    evaluation: stored.evaluation,
+    actions: await stored.record(),
+    held: stored.held,
+  };
+}
+
+export async function storeLabelRules(
+  transaction: PgTransactionClient,
+  input: LabelRuleInput,
+): Promise<StoredLabelRules> {
   const { organizationId, item } = input;
   const rules = await readEnabledLabelRules(transaction, organizationId);
   const found = await transaction.query<StateRow>(
@@ -302,11 +378,17 @@ export async function applyLabelRules(
   const stored = found.rows[0];
   const evaluation = evaluateLabels(rules, input.labels);
   if (stored === undefined && rules.length === 0) {
-    return { evaluation, actions: [], held: false };
+    return { evaluation, held: false, record: () => Promise.resolve([]) };
   }
-  const plan = planLabelRuleActions(
-    stored === undefined ? NO_LABEL_RULE_EFFECTS : parseEffects(stored.effects),
-    evaluation,
+  const plan = await fireWorkflows(
+    transaction,
+    { organizationId, item, triggerWorkflow: input.triggerWorkflow },
+    planLabelRuleActions(
+      stored === undefined
+        ? NO_LABEL_RULE_EFFECTS
+        : parseEffects(stored.effects),
+      evaluation,
+    ),
   );
   const id = stored?.id ?? crypto.randomUUID();
   await transaction.query(
@@ -338,40 +420,34 @@ export async function applyLabelRules(
       plan.effects.hold !== null,
     ],
   );
-  const recorded: LabelRuleAction[] = [];
-  for (const planned of plan.actions) {
-    const detail = planned.action === "workflow_triggered" &&
-        input.triggerWorkflow !== undefined
-      ? `${planned.detail}:${await input.triggerWorkflow(transaction, {
+  const record = async (): Promise<readonly LabelRuleAction[]> => {
+    const recorded: LabelRuleAction[] = [];
+    for (const planned of plan.actions) {
+      const action = LabelRuleActionSchema.parse({
+        ...planned,
+        itemKind: item.kind,
+        itemRef: item.ref,
+      });
+      await appendDomainEvent(transaction, {
         organizationId,
-        item,
-        workflow: planned.detail ?? "",
-      })}`
-      : planned.detail;
-    const action = LabelRuleActionSchema.parse({
-      ...planned,
-      detail,
-      itemKind: item.kind,
-      itemRef: item.ref,
-    });
-    await appendDomainEvent(transaction, {
-      organizationId,
-      taskId: item.taskId,
-      repositoryId: item.repositoryId,
-      eventType: LABEL_RULE_APPLIED_EVENT,
-      aggregateId: id,
-      aggregateVersion: await nextAggregateVersion(
-        transaction,
-        organizationId,
-        id,
-        LABEL_RULE_APPLIED_EVENT,
-      ),
-      payload: action,
-      traceId: input.traceId,
-    });
-    recorded.push(action);
-  }
-  return { evaluation, actions: recorded, held: plan.effects.hold !== null };
+        taskId: item.taskId,
+        repositoryId: item.repositoryId,
+        eventType: LABEL_RULE_APPLIED_EVENT,
+        aggregateId: id,
+        aggregateVersion: await nextAggregateVersion(
+          transaction,
+          organizationId,
+          id,
+          LABEL_RULE_APPLIED_EVENT,
+        ),
+        payload: action,
+        traceId: input.traceId,
+      });
+      recorded.push(action);
+    }
+    return recorded;
+  };
+  return { evaluation, held: plan.effects.hold !== null, record };
 }
 
 export async function readLabelHold(
@@ -387,29 +463,6 @@ export async function readLabelHold(
   );
   const row = found.rows[0];
   return row === undefined ? null : parseEffects(row.effects).hold;
-}
-
-export async function readPriorityOrdinals(
-  transaction: PgTransactionClient,
-  organizationId: string,
-  kind: LabelRuleItemKind,
-  refs: readonly string[],
-): Promise<Map<string, number>> {
-  if (refs.length === 0) return new Map();
-  const found = await transaction.query<
-    { item_ref: string; priority_ordinal: number | null }
-  >(
-    `select item_ref, priority_ordinal from bakery.label_rule_item_states
-      where organization_id = $1 and item_kind = $2
-        and item_ref = any($3::text[])`,
-    [organizationId, kind, [...refs]],
-  );
-  return new Map(
-    found.rows.map((row) => [
-      row.item_ref,
-      row.priority_ordinal ?? UNRANKED_ORDINAL,
-    ]),
-  );
 }
 
 export function rankByLabelPriority<Item>(

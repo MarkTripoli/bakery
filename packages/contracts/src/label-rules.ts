@@ -113,7 +113,10 @@ export type LabelRule = z.infer<typeof LabelRuleSchema>;
 
 export type LabelActor =
   | Readonly<{ kind: "member" }>
-  | Readonly<{ kind: "external"; login: string }>;
+  | Readonly<{ kind: "external"; login: string }>
+  | Readonly<{ kind: "unknown" }>;
+
+export type LabelIgnoredReason = "actor_not_trusted" | "actor_unknown";
 
 export type AppliedLabel = Readonly<{ name: string; appliedBy: LabelActor }>;
 
@@ -127,7 +130,7 @@ export type LabelEvaluation = Readonly<{
   mergeGates: readonly (Cause & { satisfied: boolean })[];
   ignored: readonly (Cause & {
     behaviour: LabelBehaviourKind;
-    reason: "actor_not_trusted";
+    reason: LabelIgnoredReason;
   })[];
 }>;
 
@@ -142,6 +145,7 @@ export function normalizeLabelName(name: string): string {
 
 function isTrusted(rule: LabelRule, actor: LabelActor): boolean {
   if (actor.kind === "member") return true;
+  if (actor.kind === "unknown") return false;
   const login = actor.login.trim().toLowerCase();
   return rule.trustedActors.some((trusted) =>
     trusted.trim().toLowerCase() === login
@@ -171,7 +175,7 @@ export function evaluateLabels(
   const mergeGates: (Cause & { satisfied: boolean })[] = [];
   const ignored: (Cause & {
     behaviour: LabelBehaviourKind;
-    reason: "actor_not_trusted";
+    reason: LabelIgnoredReason;
   })[] = [];
   for (
     const rule of [...rules].filter(({ enabled }) => enabled).sort(byRuleName)
@@ -192,7 +196,9 @@ export function evaluateLabels(
         ignored.push({
           ...cause,
           behaviour: behaviour.kind,
-          reason: "actor_not_trusted",
+          reason: applied.appliedBy.kind === "unknown"
+            ? "actor_unknown"
+            : "actor_not_trusted",
         });
       }
       switch (behaviour.kind) {

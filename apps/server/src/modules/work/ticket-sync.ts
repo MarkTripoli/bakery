@@ -33,12 +33,13 @@ import type {
 import { ticketRef } from "./ticket-source-reader.ts";
 import type { AppliedLabel } from "@bakery/contracts/label-rules";
 import {
-  applyLabelRules,
   gatingLabelNames,
   linkedIssueRef,
+  priorityOrdinal,
   rankByLabelPriority,
   readEnabledLabelRules,
-  readPriorityOrdinals,
+  storeLabelRules,
+  type StoredLabelRules,
 } from "../agents/label-rule-apply.ts";
 import { triggerLabelWorkflow } from "../workflows/label-workflow-trigger.ts";
 
@@ -91,6 +92,7 @@ export type SyncCandidate = {
   kind: "new" | "known";
   /** Provider-update instant of a `new` candidate, the checkpoint position once passed. */
   providerUpdatedAt: string | null;
+  priorityOrdinal: number | null;
 };
 
 export type SyncSelection = {
@@ -141,17 +143,6 @@ export async function selectSyncCandidates(
     exclude: fresh.map((entry) => entry.number),
     limit: limit - fresh.length,
   });
-  const ordinals = await readPriorityOrdinals(
-    transaction,
-    request.organizationId,
-    "linked_issue",
-    known.map((number) => linkedIssueRef(source.id, number)),
-  );
-  const ranked = rankByLabelPriority(
-    known,
-    ordinals,
-    (number) => linkedIssueRef(source.id, number),
-  );
   return {
     source,
     handle,
@@ -163,11 +154,13 @@ export async function selectSyncCandidates(
         number: entry.number,
         kind: "new",
         providerUpdatedAt: entry.providerUpdatedAt,
+        priorityOrdinal: null,
       })),
-      ...ranked.map((number): SyncCandidate => ({
-        number,
+      ...known.map((entry): SyncCandidate => ({
+        number: entry.number,
         kind: "known",
         providerUpdatedAt: null,
+        priorityOrdinal: entry.priorityOrdinal,
       })),
     ],
   };
@@ -466,45 +459,59 @@ export async function runTicketSourceStep(
     };
   }
 
+  const inCandidate = async <T>(
+    index: number,
+    candidate: SyncCandidate,
+    savepoint: string,
+    work: (tx: PgTransactionClient) => Promise<T>,
+  ): Promise<T> => {
+    try {
+      return transaction !== undefined
+        ? await inSavepoint(
+          transaction,
+          `${savepoint}_${index}`,
+          () => work(transaction),
+        )
+        : await withPgTransaction(database!, work, signal);
+    } catch (error) {
+      if (error instanceof StandardError) throw error;
+      throw transaction === undefined
+        ? new TicketCandidateDefect(candidate.number, error)
+        : error;
+    }
+  };
+
   const runOne = async (
     index: number,
     candidate: SyncCandidate,
     answer: TicketPrefetch,
   ): Promise<SyncCandidateResult> => {
-    const dispatch = (tx: PgTransactionClient) =>
-      dispatchCandidate(
-        {
-          reader: deps.reader,
-          budget: deps.budget,
-          readsAllowed: false,
-          transaction: tx,
-        },
-        source,
-        candidate,
-        answer,
-        signal,
-      );
     try {
-      return transaction !== undefined
-        ? await inSavepoint(
-          transaction,
-          `ticket_step_${index}`,
-          () => dispatch(transaction),
-        )
-        : await withPgTransaction(database!, dispatch, signal);
+      return await inCandidate(
+        index,
+        candidate,
+        "ticket_step",
+        (tx) =>
+          dispatchCandidate(
+            {
+              reader: deps.reader,
+              budget: deps.budget,
+              readsAllowed: false,
+              transaction: tx,
+            },
+            source,
+            candidate,
+            answer,
+            signal,
+          ),
+      );
     } catch (error) {
-      if (!(error instanceof StandardError)) {
-        // The poll records a defect by candidate; the registry runner, which
-        // has one transaction for the whole call, sees the error as it was.
-        throw transaction === undefined
-          ? new TicketCandidateDefect(candidate.number, error)
-          : error;
-      }
+      if (!(error instanceof StandardError)) throw error;
       return result(candidate, "failed", { problem: problemCodeOf(error) });
     }
   };
 
-  const results: SyncCandidateResult[] = [];
+  const answers: (TicketPrefetch | null)[] = [];
   let halt: Halt | null = null;
   for (
     let from = 0;
@@ -512,7 +519,7 @@ export async function runTicketSourceStep(
     from += SYNC_PREFETCH_PARALLELISM
   ) {
     const chunk = candidates.slice(from, from + SYNC_PREFETCH_PARALLELISM);
-    const answers: (TicketPrefetch | null)[] =
+    const read: (TicketPrefetch | null)[] =
       prefetched !== undefined || halt !== null
         ? chunk.map((candidate) => prefetched?.get(candidate.number) ?? null)
         : await Promise.all(chunk.map((candidate) =>
@@ -530,19 +537,66 @@ export async function runTicketSourceStep(
             throw nameCandidate(candidate, error);
           })
         ));
-    for (const [offset, candidate] of chunk.entries()) {
-      const answer = answers[offset];
+    for (const answer of read) {
       halt ??= answer === null ? null : haltOf(answer);
-      results.push(
-        halt !== null || answer === null
-          ? result(candidate, "unprocessed")
-          : await runOne(from + offset, candidate, answer),
+      answers.push(halt !== null ? null : answer);
+    }
+  }
+
+  const ordinals = new Map<number, number>();
+  const labelFailures = new Map<number, SyncCandidateResult>();
+  for (const [index, candidate] of candidates.entries()) {
+    const answer = answers[index];
+    if (answer === null || candidate.kind === "new") continue;
+    try {
+      const ordinal = await inCandidate(
+        index,
+        candidate,
+        "ticket_labels",
+        (tx) => applyCandidateLabels(tx, source, candidate, answer),
+      );
+      if (ordinal !== null) ordinals.set(index, ordinal);
+    } catch (error) {
+      if (!(error instanceof StandardError)) throw error;
+      labelFailures.set(
+        index,
+        result(candidate, "failed", { problem: problemCodeOf(error) }),
       );
     }
   }
 
+  const order = rankByLabelPriority(
+    [...candidates.keys()],
+    new Map(
+      candidates.flatMap((candidate, index) => {
+        const ordinal = candidate.kind === "new"
+          ? NEW_CANDIDATE_ORDINAL
+          : ordinals.get(index) ?? candidate.priorityOrdinal;
+        return ordinal === null ? [] : [[String(index), ordinal]];
+      }),
+    ),
+    String,
+  );
+  const settled = new Map<number, SyncCandidateResult>();
+  for (const index of order) {
+    const candidate = candidates[index];
+    const answer = answers[index];
+    settled.set(
+      index,
+      answer === null
+        ? result(candidate, "unprocessed")
+        : labelFailures.get(index) ?? await runOne(index, candidate, answer),
+    );
+  }
+  const results = order.map((index) => settled.get(index)!);
+  const inCandidateOrder = candidates.map((_, index) => settled.get(index)!);
+
   const failed = results.find((entry) => entry.status === "failed");
-  const progress = advanceCheckpoint(checkpoint, candidates, results);
+  const progress = advanceCheckpoint(
+    checkpoint,
+    candidates,
+    inCandidateOrder,
+  );
   const health: TicketSyncHealth = halt?.kind === "auth_required"
     ? "auth_required"
     : halt !== null || failed !== undefined
@@ -678,11 +732,50 @@ export function appliedLabelsOf(
     const read = provenance.get(name.trim().toLowerCase());
     return {
       name,
-      appliedBy: {
-        kind: "external",
-        login: read?.kind === "applied" ? read.actorLogin : "",
-      },
+      appliedBy: read?.kind === "applied"
+        ? { kind: "external", login: read.actorLogin }
+        : { kind: "unknown" },
     };
+  });
+}
+
+const NEW_CANDIDATE_ORDINAL = -1;
+
+async function applyCandidateLabels(
+  transaction: PgTransactionClient,
+  source: TicketSource,
+  candidate: SyncCandidate,
+  answer: TicketPrefetch,
+): Promise<number | null> {
+  const stored = await storeCandidateLabels(
+    transaction,
+    source,
+    candidate,
+    answer,
+  );
+  if (stored === null) return null;
+  await stored.record();
+  return priorityOrdinal(stored.evaluation.priority?.rank ?? null);
+}
+
+function storeCandidateLabels(
+  transaction: PgTransactionClient,
+  source: TicketSource,
+  candidate: SyncCandidate,
+  answer: TicketPrefetch,
+): Promise<StoredLabelRules | null> {
+  if (answer.issue.kind !== "present") return Promise.resolve(null);
+  return storeLabelRules(transaction, {
+    organizationId: source.organizationId,
+    item: {
+      kind: "linked_issue",
+      ref: linkedIssueRef(source.id, candidate.number),
+      taskId: null,
+      repositoryId: source.repositoryId,
+    },
+    labels: appliedLabelsOf(answer.issue.snapshot.labels, answer),
+    traceId: crypto.randomUUID().replaceAll("-", ""),
+    triggerWorkflow: triggerLabelWorkflow,
   });
 }
 
@@ -694,21 +787,28 @@ async function dispatchCandidate(
   answer: TicketPrefetch,
   signal: AbortSignal,
 ): Promise<SyncCandidateResult> {
+  const labels = candidate.kind === "new"
+    ? await storeCandidateLabels(deps.transaction!, source, candidate, answer)
+    : null;
+  const decided = await decideCandidate(
+    deps,
+    source,
+    candidate,
+    answer,
+    signal,
+  );
+  await labels?.record();
+  return decided;
+}
+
+async function decideCandidate(
+  deps: AdmissionDeps,
+  source: TicketSource,
+  candidate: SyncCandidate,
+  answer: TicketPrefetch,
+  signal: AbortSignal,
+): Promise<SyncCandidateResult> {
   const transaction = deps.transaction!;
-  if (answer.issue.kind === "present") {
-    await applyLabelRules(transaction, {
-      organizationId: source.organizationId,
-      item: {
-        kind: "linked_issue",
-        ref: linkedIssueRef(source.id, candidate.number),
-        taskId: null,
-        repositoryId: source.repositoryId,
-      },
-      labels: appliedLabelsOf(answer.issue.snapshot.labels, answer),
-      traceId: crypto.randomUUID().replaceAll("-", ""),
-      triggerWorkflow: triggerLabelWorkflow,
-    });
-  }
   const found = await findTicketForNumber(
     transaction,
     source.organizationId,

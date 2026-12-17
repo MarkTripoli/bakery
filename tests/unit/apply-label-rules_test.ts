@@ -159,7 +159,7 @@ test("a gating label from an untrusted login is ignored and the reason recorded 
   );
 });
 
-test("a linked label counts as its proven applier, and as nobody without proof", () => {
+test("a linked label counts as its proven applier, and as an unknown applier without proof", () => {
   assertEquals(
     appliedLabelsOf(["Ready-To-Merge", "bug"], {
       labelProvenance: {
@@ -176,9 +176,116 @@ test("a linked label counts as its proven applier, and as nobody without proof",
         name: "Ready-To-Merge",
         appliedBy: { kind: "external", login: "maintainer" },
       },
-      { name: "bug", appliedBy: { kind: "external", login: "" } },
+      { name: "bug", appliedBy: { kind: "unknown" } },
     ],
   );
+});
+
+test("a gating label whose applier is unknown is ignored with that reason, and still ranks", () => {
+  const unknown = { kind: "unknown" } as const;
+  const plan = planLabelRuleActions(
+    NO_LABEL_RULE_EFFECTS,
+    evaluateLabels(RULES, [
+      { name: "deploy", appliedBy: unknown },
+      { name: "ready-to-merge", appliedBy: unknown },
+      { name: "priority:high", appliedBy: unknown },
+    ]),
+  );
+  assertEquals(
+    plan.actions.filter(({ action }) => action === "workflow_triggered"),
+    [],
+  );
+  assertEquals(
+    plan.actions.filter(({ action }) => action === "behaviour_ignored").map(
+      ({ ruleName, detail }) => [ruleName, detail],
+    ),
+    [
+      ["deploy", "triggerWorkflow:actor_unknown"],
+      ["ready-to-merge", "mergeGate:actor_unknown"],
+    ],
+  );
+  assertEquals(plan.effects.mergeGates[GATE], false);
+  assertEquals(plan.effects.priority?.rank, "top");
+});
+
+function fakeTransaction(calls: { sql: string; values: unknown[] }[]) {
+  return {
+    query: (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      if (/from bakery\.label_rules/.test(sql)) {
+        return Promise.resolve({
+          rows: RULES.map((entry) => ({
+            id: entry.id,
+            name: entry.name,
+            description: entry.description,
+            behaviours: entry.behaviours,
+            trusted_actors: entry.trustedActors,
+            enabled: true,
+          })),
+        });
+      }
+      if (/event_clock/.test(sql)) {
+        return Promise.resolve({ rows: [{ sequence: "1" }] });
+      }
+      if (/coalesce\(max\(aggregate_version\)/.test(sql)) {
+        return Promise.resolve({ rows: [{ version: 1 }] });
+      }
+      if (/insert into bakery\.domain_events/.test(sql)) {
+        return Promise.resolve({ rows: [{ id: crypto.randomUUID() }] });
+      }
+      return Promise.resolve({ rows: [] });
+    },
+  } as unknown as Parameters<typeof applyLabelRules>[0];
+}
+
+function applyDeploy(
+  calls: { sql: string; values: unknown[] }[],
+  outcome: { fired: boolean; outcome: string },
+) {
+  return applyLabelRules(fakeTransaction(calls), {
+    organizationId: "55555555-5555-4555-8555-555555555555",
+    item: {
+      kind: "linked_issue",
+      ref: "66666666-6666-4666-8666-666666666666#13",
+      taskId: null,
+      repositoryId: "77777777-7777-4777-8777-777777777777",
+    },
+    labels: [{ name: "deploy", appliedBy: member }],
+    traceId: "0123456789abcdef0123456789abcdef",
+    triggerWorkflow: () => Promise.resolve(outcome),
+  });
+}
+
+function storedWorkflows(calls: { sql: string; values: unknown[] }[]) {
+  const state = calls.find(({ sql }) =>
+    /insert into bakery\.label_rule_item_states/.test(sql)
+  );
+  return (JSON.parse(String(state?.values[7])) as { workflows: string[] })
+    .workflows;
+}
+
+test("a workflow start that fired is recorded with its outcome and remembered", async () => {
+  const calls: { sql: string; values: unknown[] }[] = [];
+  const applied = await applyDeploy(calls, { fired: true, outcome: "started" });
+  assertEquals(
+    applied.actions.filter(({ action }) => action === "workflow_triggered")
+      .map(({ detail }) => detail),
+    ["deploy-flow:started"],
+  );
+  assertEquals(storedWorkflows(calls), [`${FLOW}:deploy-flow`]);
+});
+
+test("a workflow start that was refused records no event and no key, so the next sync tries again", async () => {
+  for (const outcome of ["no_live_start", "skipped_rate", "duplicate"]) {
+    const calls: { sql: string; values: unknown[] }[] = [];
+    const applied = await applyDeploy(calls, { fired: false, outcome });
+    assertEquals(
+      applied.actions.filter(({ action }) => action === "workflow_triggered"),
+      [],
+      outcome,
+    );
+    assertEquals(storedWorkflows(calls), [], outcome);
+  }
 });
 
 test("applying records one history event per action with the rule and label", async () => {
@@ -229,7 +336,7 @@ test("applying records one history event per action with the rule and label", as
       traceId: "0123456789abcdef0123456789abcdef",
       triggerWorkflow: (_transaction, request) => {
         triggered.push(request.workflow);
-        return Promise.resolve("started");
+        return Promise.resolve({ fired: true, outcome: "started" });
       },
     },
   );

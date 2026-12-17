@@ -1,0 +1,225 @@
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
+import { registerNotificationProjection } from "../../apps/server/src/modules/work/notification-projection.ts";
+import {
+  runTicketSourceStep,
+  SYNC_STEP_LIMIT,
+} from "../../apps/server/src/modules/work/ticket-sync.ts";
+import {
+  AFTER_SINCE,
+  automaticPolicy,
+  createMemoryFactIndex,
+  EXECUTE_LABEL,
+  type MemoryFactIndex,
+  seedLabeler,
+  type TicketFixture,
+  withTicketFixture,
+} from "../helpers/ticket-admission/fixtures.ts";
+
+registerNotificationProjection();
+
+const PRIORITY_LABEL = "priority:high";
+const HOLD_RULE_LABEL = "needs-owner-input";
+const signal = new AbortController().signal;
+
+async function addRule(
+  fx: TicketFixture,
+  name: string,
+  behaviours: unknown[],
+): Promise<void> {
+  await fx.owner.query(
+    `insert into bakery.label_rules (
+       id, organization_id, name, normalized_name, description, behaviours,
+       trusted_actors
+     ) values ($1, $2, $3, $4, $5, $6::jsonb, '[]'::jsonb)`,
+    [
+      crypto.randomUUID(),
+      fx.organizationId,
+      name,
+      name.toLowerCase(),
+      "Gives the label a meaning Bakery acts on.",
+      JSON.stringify(behaviours),
+    ],
+  );
+}
+
+function step(fx: TicketFixture, index: MemoryFactIndex, sourceId: string) {
+  return runTicketSourceStep(
+    { ...fx.automationDeps(), factIndex: index },
+    {
+      organizationId: fx.organizationId,
+      sourceId,
+      limit: SYNC_STEP_LIMIT,
+      signal,
+    },
+  );
+}
+
+async function ticketId(
+  fx: TicketFixture,
+  sourceId: string,
+  number: number,
+): Promise<string> {
+  const found = await fx.owner.query<{ id: string }>(
+    `select id from bakery.external_tickets
+      where organization_id = $1 and ticket_source_id = $2
+        and number::int = $3`,
+    [fx.organizationId, sourceId, number],
+  );
+  return found.rows[0].id;
+}
+
+async function admins(fx: TicketFixture): Promise<string[]> {
+  const found = await fx.owner.query<{ id: string }>(
+    `select membership.principal_id as id
+       from bakery.organization_memberships as membership
+       join bakery.principals as principal
+         on principal.id = membership.principal_id
+      where membership.organization_id = $1 and membership.role = 'admin'
+        and membership.status = 'active'
+        and principal.principal_type = 'human'
+      order by membership.principal_id`,
+    [fx.organizationId],
+  );
+  return found.rows.map((row) => row.id);
+}
+
+async function holdNotices(fx: TicketFixture) {
+  return (await fx.owner.query<{
+    recipient_id: string;
+    target_kind: string;
+    target_id: string;
+    task_id: string | null;
+    run_id: string | null;
+  }>(
+    `select recipient_id, target_kind, target_id, task_id, run_id
+       from bakery.notifications
+      where organization_id = $1 and kind = 'label_hold'
+      order by target_kind, recipient_id`,
+    [fx.organizationId],
+  )).rows;
+}
+
+test("a priority label added on the provider ranks its linked issue first in the same sync", () =>
+  withTicketFixture(async (fx) => {
+    const index = createMemoryFactIndex();
+    const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
+    seedLabeler(fx);
+    await addRule(fx, PRIORITY_LABEL, [{ kind: "priority", rank: "top" }]);
+    for (const number of [1001, 1002, 1003]) {
+      fx.reader.setIssue({ number });
+      await fx.admit(sourceId, { number, intent: "plan" });
+    }
+
+    const before = await step(fx, index, sourceId);
+    assertEquals(before.results.map(({ number }) => number), [
+      1001,
+      1002,
+      1003,
+    ]);
+
+    fx.reader.setIssue({ number: 1003, labels: [PRIORITY_LABEL] });
+    const ranked = await step(fx, index, sourceId);
+    assertEquals(ranked.results.map(({ number }) => number), [
+      1003,
+      1001,
+      1002,
+    ]);
+    assertEquals(
+      ranked.results.every(({ status }) => status === "done"),
+      true,
+    );
+    const stored = await fx.owner.query<
+      { item_ref: string; priority_ordinal: number }
+    >(
+      `select item_ref, priority_ordinal from bakery.label_rule_item_states
+        where organization_id = $1 and item_kind = 'linked_issue'
+        order by priority_ordinal, item_ref`,
+      [fx.organizationId],
+    );
+    assertEquals(stored.rows[0], {
+      item_ref: `${sourceId}#1003`,
+      priority_ordinal: 0,
+    });
+    const history = await fx.owner.query<{ action: string; itemRef: string }>(
+      `select payload->>'action' as action, payload->>'itemRef' as "itemRef"
+         from bakery.domain_events
+        where organization_id = $1 and event_type = 'labelRule.applied'`,
+      [fx.organizationId],
+    );
+    assertEquals(history.rows, [{
+      action: "ranked",
+      itemRef: `${sourceId}#1003`,
+    }]);
+  }));
+
+test("a hold label tells the admins on the linked issue before any task exists, and on the run of the task it is linked to", () =>
+  withTicketFixture(async (fx) => {
+    const index = createMemoryFactIndex();
+    const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
+    seedLabeler(fx);
+    await addRule(fx, HOLD_RULE_LABEL, [{ kind: "needsOwnerInput" }]);
+    const told = await admins(fx);
+    assertEquals(told.length > 0, true);
+
+    fx.reader.setIssue({ number: 2002 });
+    await fx.admit(sourceId, { number: 2002, intent: "start" });
+    const link = await fx.owner.query<{ taskId: string }>(
+      `select link.task_id as "taskId"
+         from bakery.ticket_task_links as link
+        where link.organization_id = $1 and link.external_ticket_id = $2
+          and link.role = 'primary'`,
+      [fx.organizationId, await ticketId(fx, sourceId, 2002)],
+    );
+    const linkedTask = link.rows[0].taskId;
+    const run = await fx.owner.query<{ id: string }>(
+      `select id from bakery.workflow_runs
+        where organization_id = $1 and task_id = $2
+        order by created_at desc, id desc limit 1`,
+      [fx.organizationId, linkedTask],
+    );
+
+    const labels = [EXECUTE_LABEL, HOLD_RULE_LABEL];
+    fx.reader.setIssue({ number: 2001, labels, updatedAt: AFTER_SINCE });
+    fx.reader.setLabelApplied(2001, EXECUTE_LABEL, { appliedAt: AFTER_SINCE });
+    index.set(2001, AFTER_SINCE, labels);
+    fx.reader.setIssue({ number: 2002, labels: [HOLD_RULE_LABEL] });
+
+    const held = await step(fx, index, sourceId);
+    assertEquals(
+      held.results.map(({ number, status }) => [number, status]).sort(),
+      [[2001, "done"], [2002, "done"]],
+    );
+    const firstTicket = await ticketId(fx, sourceId, 2001);
+    const onTask = run.rows[0] === undefined
+      ? { target_kind: "task", target_id: linkedTask, run_id: null }
+      : {
+        target_kind: "run",
+        target_id: run.rows[0].id,
+        run_id: run.rows[0].id,
+      };
+    assertEquals(
+      await holdNotices(fx),
+      [
+        ...told.map((recipient_id) => ({
+          recipient_id,
+          ...onTask,
+          task_id: linkedTask,
+        })),
+        ...told.map((recipient_id) => ({
+          recipient_id,
+          target_kind: "ticket",
+          target_id: firstTicket,
+          task_id: null,
+          run_id: null,
+        })),
+      ],
+    );
+    const skipped = await fx.owner.query(
+      `select 1 from bakery.audit_events
+        where organization_id = $1 and operation = 'notifications.skipped'
+          and details->>'eventType' = 'labelRule.applied'`,
+      [fx.organizationId],
+    );
+    assertEquals(skipped.rows, []);
+  }));

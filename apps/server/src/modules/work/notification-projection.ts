@@ -49,7 +49,9 @@ type TargetKind =
   | "approval"
   | "question"
   | "document_version"
-  | "comment";
+  | "comment"
+  | "task"
+  | "ticket";
 
 type Draft = Readonly<{
   recipientId: string;
@@ -482,26 +484,87 @@ async function commentCreated(
   );
 }
 
-async function heldTask(
+type HeldItem = Readonly<{
+  taskId: string | null;
+  ticketId: string | null;
+}>;
+
+async function heldItem(
   transaction: PgTransactionClient,
   event: DomainEventFacts,
   payload: { itemKind: string; itemRef: string },
-): Promise<string | null> {
-  if (event.taskId) return event.taskId;
-  if (payload.itemKind !== "linked_issue") return null;
-  const linked = await transaction.query<{ taskId: string }>(
-    `select link.task_id as "taskId"
-       from bakery.ticket_task_links as link
-       join bakery.external_tickets as ticket
-         on ticket.organization_id = link.organization_id
-        and ticket.id = link.external_ticket_id
-      where link.organization_id = $1 and link.role = 'primary'
-        and ticket.ticket_source_id::text || '#' || ticket.number = $2
-      order by link.created_at desc, link.id desc
+): Promise<HeldItem> {
+  if (payload.itemKind !== "linked_issue") {
+    return { taskId: event.taskId ?? null, ticketId: null };
+  }
+  const linked = await transaction.query<
+    { ticketId: string; taskId: string | null }
+  >(
+    `select ticket.id as "ticketId", link.task_id as "taskId"
+       from bakery.external_tickets as ticket
+       left join lateral (
+         select candidate.task_id
+           from bakery.ticket_task_links as candidate
+          where candidate.organization_id = ticket.organization_id
+            and candidate.external_ticket_id = ticket.id
+            and candidate.role = 'primary'
+          order by candidate.created_at desc, candidate.id desc
+          limit 1
+       ) as link on true
+      where ticket.organization_id = $1
+        and ticket.ticket_source_id::text || '#' || ticket.number::int::text
+          = $2
+      order by ticket.id
       limit 1`,
     [event.organizationId, payload.itemRef],
   );
-  return linked.rows[0]?.taskId ?? null;
+  const row = linked.rows[0];
+  return {
+    taskId: event.taskId ?? row?.taskId ?? null,
+    ticketId: row?.ticketId ?? null,
+  };
+}
+
+async function latestRun(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  taskId: string | null,
+): Promise<string | null> {
+  if (taskId === null) return null;
+  const run = await transaction.query<{ id: string }>(
+    `select id from bakery.workflow_runs
+      where organization_id = $1 and task_id = $2
+      order by created_at desc, id desc
+      limit 1`,
+    [organizationId, taskId],
+  );
+  return run.rows[0]?.id ?? null;
+}
+
+function holdTarget(
+  item: HeldItem,
+  runId: string | null,
+): Pick<Draft, "targetKind" | "targetId" | "taskId" | "runId"> | null {
+  if (runId !== null) {
+    return { targetKind: "run", targetId: runId, taskId: item.taskId, runId };
+  }
+  if (item.taskId !== null) {
+    return {
+      targetKind: "task",
+      targetId: item.taskId,
+      taskId: item.taskId,
+      runId: null,
+    };
+  }
+  if (item.ticketId !== null) {
+    return {
+      targetKind: "ticket",
+      targetId: item.ticketId,
+      taskId: null,
+      runId: null,
+    };
+  }
+  return null;
 }
 
 async function labelHold(
@@ -514,17 +577,12 @@ async function labelHold(
     itemRef: string;
   };
   if (payload.action !== "held") return;
-  const taskId = await heldTask(transaction, event, payload);
-  if (taskId === null) return await skip(transaction, event, "no_task");
-  const run = await transaction.query<{ id: string }>(
-    `select id from bakery.workflow_runs
-      where organization_id = $1 and task_id = $2
-      order by created_at desc, id desc
-      limit 1`,
-    [event.organizationId, taskId],
+  const item = await heldItem(transaction, event, payload);
+  const target = holdTarget(
+    item,
+    await latestRun(transaction, event.organizationId, item.taskId),
   );
-  const runId = run.rows[0]?.id;
-  if (runId === undefined) return await skip(transaction, event, "no_run");
+  if (target === null) return await skip(transaction, event, "no_target");
   const admins = await transaction.query<{ id: string }>(
     `select membership.principal_id as id
        from bakery.organization_memberships as membership
@@ -542,11 +600,8 @@ async function labelHold(
     recipients.map((recipientId) => ({
       recipientId,
       kind: "label_hold",
-      targetKind: "run",
-      targetId: runId,
+      ...target,
       anchor: null,
-      taskId,
-      runId,
       conversationId: null,
       actorId: null,
     })),

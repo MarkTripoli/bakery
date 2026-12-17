@@ -37382,7 +37382,7 @@ const transportSchemas = {
         "organizationId": "uuid",
         "recipientId": "uuid",
         "kind": "enum(mention|comment_mention|comment|run_completed|run_failed|run_stopped|step_failed|approval_requested|question_asked|document_version|label_hold)",
-        "targetKind": "enum(conversation_message|run|run_step|approval|question|document_version|comment)",
+        "targetKind": "enum(conversation_message|run|run_step|approval|question|document_version|comment|task|ticket)",
         "targetId": "uuid",
         "targetAnchor": "string|null",
         "conversationId": "uuid|null",
@@ -37555,7 +37555,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "status": "enum(available|part_unavailable|unavailable)",
-        "targetKind": "enum(conversation_message|run|run_step|approval|question|document_version|comment)",
+        "targetKind": "enum(conversation_message|run|run_step|approval|question|document_version|comment|task|ticket)",
         "path": "string|null",
         "anchor": "string|null",
         "reason": "enum(gone|no_longer_shared|unknown)",

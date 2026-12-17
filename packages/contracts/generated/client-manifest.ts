@@ -119983,7 +119983,9 @@ export const clientManifest = {
             "approval",
             "question",
             "document_version",
-            "comment"
+            "comment",
+            "task",
+            "ticket"
           ],
           "description": "The typed kind of destination this row opens: a conversation message, run, run step, approval, question, document version or comment."
         },
@@ -120318,7 +120320,9 @@ export const clientManifest = {
                   "approval",
                   "question",
                   "document_version",
-                  "comment"
+                  "comment",
+                  "task",
+                  "ticket"
                 ],
                 "description": "The typed kind of destination this row opens: a conversation message, run, run step, approval, question, document version or comment."
               },
@@ -120717,7 +120721,9 @@ export const clientManifest = {
             "approval",
             "question",
             "document_version",
-            "comment"
+            "comment",
+            "task",
+            "ticket"
           ],
           "description": "The typed kind of the resolved destination, echoed so the client can pick the right view."
         },
