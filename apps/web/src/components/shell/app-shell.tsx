@@ -30,6 +30,7 @@ export type AppShellProps = Readonly<{
   inspectorResize?: ReactNode;
   inspectorToggle?: ReactNode;
   inspectorMinimized?: boolean;
+  inspectorLabel?: string;
   sidebarWidth?: number;
   sidebarResize?: ReactNode;
   mainInset?: MainInset;
@@ -50,7 +51,7 @@ function SkipLink({ label }: { readonly label: string }) {
     <a
       data-slot="app-shell-skip-link"
       href={`#${APP_SHELL_MAIN_ID}`}
-      className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm font-medium text-foreground focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:ring-2 focus-visible:ring-ring"
+      className="sr-only z-50 rounded-md bg-background text-sm font-medium text-foreground focus-visible:not-sr-only focus-visible:absolute focus-visible:inline-flex focus-visible:min-h-10 focus-visible:items-center focus-visible:px-3 focus-visible:top-2 focus-visible:left-2 focus-visible:ring-2 focus-visible:ring-ring"
     >
       {label}
     </a>
@@ -64,6 +65,7 @@ export function AppShell(
     children,
     inspector,
     inspectorMinimized = false,
+    inspectorLabel,
     inspectorResize,
     inspectorSize = "standard",
     inspectorToggle,
@@ -178,7 +180,8 @@ export function AppShell(
       </div>
       {inspector
         ? (
-          <div
+          <aside
+            aria-label={inspectorLabel}
             data-slot="app-shell-inspector"
             data-minimized={inspectorMinimized ? "" : undefined}
             className={cn(
@@ -198,7 +201,7 @@ export function AppShell(
             <div className="contents" hidden={inspectorMinimized}>
               {inspector}
             </div>
-          </div>
+          </aside>
         )
         : null}
       {sheet && bottomNavigation

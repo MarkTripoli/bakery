@@ -198,6 +198,7 @@
   "shell.navigation.resizeToolPanel": "Resize the tool panel",
   "shell.navigation.minimizeToolPanel": "Minimize the side panel",
   "shell.navigation.showToolPanel": "Show the side panel",
+  "shell.navigation.toolPanel": "Side panel",
   "shell.navigation.commandSearch": "Search or run a command",
   "shell.navigation.commandRecent": "Recent tasks",
   "shell.navigation.closeNavigation": "Close navigation",

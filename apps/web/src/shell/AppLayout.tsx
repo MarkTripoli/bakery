@@ -705,6 +705,7 @@ function ShellFrame() {
       inspectorResize={toolPanel.handle}
       inspectorToggle={toolPanel.toggle}
       inspectorMinimized={toolPanel.minimized}
+      inspectorLabel={translate("shell.navigation.toolPanel")}
       mainInset={slots?.mainInset}
       statusStrip={slots?.claimed.has("statusStrip")
         ? <div ref={slots.target("statusStrip")} />
