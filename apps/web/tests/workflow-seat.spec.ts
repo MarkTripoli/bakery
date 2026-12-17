@@ -138,7 +138,8 @@ test("the seat Edit button is quiet in the seats table and stands out on hover",
     expect(
       await page.evaluate(() =>
         document.querySelector("main")!.getBoundingClientRect().bottom <=
-          document.querySelector(".bakery-app-shell")!.getBoundingClientRect()
+          document.querySelector("[data-slot=app-shell]")!
+            .getBoundingClientRect()
             .bottom
       ),
     ).toBe(true);

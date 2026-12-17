@@ -60,7 +60,7 @@ export function CommandMenu(
         <DialogPrimitive.Content
           aria-describedby={undefined}
           data-slot="command-menu"
-          className="fixed top-[20dvh] left-1/2 z-50 flex max-h-[60dvh] w-[min(35rem,calc(100dvw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-xl bg-popover font-sans text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none"
+          className="fixed top-[20dvh] left-1/2 z-50 flex max-h-[60dvh] w-[min(35rem,calc(100dvw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-xl bg-popover font-sans frost reduced-transparency:bg-background text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none"
         >
           <DialogPrimitive.Title className="sr-only">
             {inputLabel}

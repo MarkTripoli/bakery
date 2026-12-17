@@ -31,8 +31,10 @@ import { useOrganizationSwitch } from "./use-organization-switch.ts";
 import { useRecentTasks } from "./use-recent-tasks.ts";
 import { roleMessageKey } from "../app/organization-role.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
-import { AppShell } from "./app-shell/app-shell.tsx";
 import "../styles/legacy/index.css";
+import { AppShell } from "@/components/shell/app-shell";
+import { CommandSearch } from "@/components/shell/command-search";
+import { ServerPanes } from "./server-panes.tsx";
 import {
   ChevronRightIcon,
   MenuIcon,
@@ -453,6 +455,11 @@ function ShellFrame() {
   const switching = useOrganizationSwitch();
   const session = useSession();
   const navigationPath = fixture ? workHref : pathname;
+  const recentCommandTasks = useRecentTasks(
+    !fixture && session.status === "authenticated" &&
+      scope.organizationId !== null && commandOpen,
+    pathname,
+  );
   const pageTitle = usePageTitle(pathname);
   const creatingTask = pathname === "/tasks/new" || pathname === "/tasks/new/";
   const selectedId = creatingTask ? "new-task" : activeId ??
@@ -534,7 +541,8 @@ function ShellFrame() {
   }, [pathname]);
 
   const toolPanel = useToolPanelWidth(
-    viewport === "desktop" && slots?.inspectorSize === "tool" &&
+    viewport === "desktop" &&
+      (slots?.inspectorSize === "tool" || slots?.inspectorSize === "wide") &&
       slots.claimed.has("inspector"),
   );
 
@@ -593,6 +601,13 @@ function ShellFrame() {
     ...destinations.secondary,
     ...destinations.elsewhere,
   ].filter((item) => !item.disabled);
+  const recentCommands = (recentCommandTasks?.items ?? []).map((item) => ({
+    id: `task:${item.id}`,
+    group: translate("shell.navigation.commandRecent"),
+    label: item.label,
+    searchText: typeof item.label === "string" ? item.label : undefined,
+    href: item.href,
+  }));
   const commandItems: CommandItem[] = [
     {
       id: "new-task",
@@ -606,6 +621,7 @@ function ShellFrame() {
       label: item.label,
       searchText: String(item.label),
     })),
+    ...recentCommands,
   ];
   const runCommand = (id: string) => {
     closeCommand();
@@ -613,7 +629,8 @@ function ShellFrame() {
       void navigate({ to: "/tasks/new" });
       return;
     }
-    const target = commandDestinations.find((item) => `go:${item.id}` === id);
+    const target = commandDestinations.find((item) => `go:${item.id}` === id) ??
+      recentCommands.find((item) => item.id === id);
     if (target) void navigate({ to: target.href });
   };
 
@@ -686,6 +703,8 @@ function ShellFrame() {
       sidebarResize={menuWidth.handle}
       inspectorWidth={toolPanel.width}
       inspectorResize={toolPanel.handle}
+      inspectorToggle={toolPanel.toggle}
+      inspectorMinimized={toolPanel.minimized}
       mainInset={slots?.mainInset}
       statusStrip={slots?.claimed.has("statusStrip")
         ? <div ref={slots.target("statusStrip")} />
@@ -788,6 +807,12 @@ function ShellFrame() {
           title={slots?.claimed.has("back") && viewport === "phone"
             ? <span ref={slots.target("back")} />
             : title}
+          search={viewport === "phone" ? undefined : (
+            <CommandSearch
+              label={translate("shell.navigation.commandSearch")}
+              onOpen={openCommand}
+            />
+          )}
           variant={viewport === "phone" ? "title" : "bar"}
         />
       )}
@@ -797,6 +822,9 @@ function ShellFrame() {
         ? null
         : <HeldBanner pathname={pathname} updatePaused={update.paused} />}
       <UpdateNotices update={update} />
+      <ServerPanes
+        enabled={!fixture && session.status === "authenticated"}
+      />
       <InboxLiveUpdates
         enabled={!fixture && session.status === "authenticated" &&
           scope.organizationId !== null}

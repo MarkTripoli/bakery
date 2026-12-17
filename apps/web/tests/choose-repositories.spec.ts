@@ -517,7 +517,7 @@ for (
       await fixture(page);
       await page.goto("/tasks/issues");
       await revealShellNavigation(page);
-      const drawer = page.locator(".bakery-app-shell__drawer .ui-sheet--side");
+      const drawer = page.locator("[data-slot=app-shell-drawer]");
       await expect(drawer).toBeVisible();
       const box = (await drawer.boundingBox())!;
       expect(Math.abs(box.x)).toBeLessThanOrEqual(1);

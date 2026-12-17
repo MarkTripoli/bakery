@@ -37,7 +37,7 @@ export function BottomNav(
       aria-label={label}
       data-slot="bottom-nav"
       data-ui-component="bottomNav"
-      className="box-border min-w-0 border-t border-sidebar-border bg-background px-[max(0.75rem,env(safe-area-inset-left))] pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur-xl"
+      className="box-border min-w-0 border-t border-sidebar-border bg-background/80 px-[max(0.75rem,env(safe-area-inset-left))] pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] frost reduced-transparency:bg-background"
     >
       <ul className="m-0 flex list-none gap-1 p-0">
         {items.map((item) => (
