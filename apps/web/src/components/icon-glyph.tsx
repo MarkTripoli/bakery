@@ -1,0 +1,197 @@
+import type { LucideIcon, LucideProps } from "lucide-react";
+import {
+  AlignLeftIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  AudioLinesIcon,
+  BellIcon,
+  BookOpenIcon,
+  BotIcon,
+  Building2Icon,
+  ChartColumnIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronsUpDownIcon,
+  ChevronUpIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  CircleDotIcon,
+  CircleHelpIcon,
+  CircleXIcon,
+  ClipboardListIcon,
+  ClockIcon,
+  ContrastIcon,
+  CodeXmlIcon,
+  EllipsisIcon,
+  FileIcon,
+  FileTextIcon,
+  FilmIcon,
+  FolderGit2Icon,
+  FolderIcon,
+  FolderOpenIcon,
+  GitBranchIcon,
+  GitMergeIcon,
+  HouseIcon,
+  ImageIcon,
+  InboxIcon,
+  InfoIcon,
+  KeyboardIcon,
+  KeyRoundIcon,
+  LaptopIcon,
+  LayoutGridIcon,
+  LibraryIcon,
+  ListChecksIcon,
+  ListIcon,
+  LockIcon,
+  MailIcon,
+  MenuIcon,
+  MessageSquareIcon,
+  MonitorIcon,
+  MoonIcon,
+  PaletteIcon,
+  PaperclipIcon,
+  PlugIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  ScrollTextIcon,
+  SearchIcon,
+  ServerCogIcon,
+  ServerIcon,
+  SettingsIcon,
+  ShieldCheckIcon,
+  SignalIcon,
+  SmartphoneIcon,
+  SquareIcon,
+  SquarePenIcon,
+  SunIcon,
+  SunMediumIcon,
+  TerminalIcon,
+  TextSearchIcon,
+  TriangleAlertIcon,
+  UploadIcon,
+  UserIcon,
+  UsersIcon,
+  WifiOffIcon,
+  XIcon,
+  ZapIcon,
+} from "lucide-react";
+
+const GLYPHS = {
+  alert: TriangleAlertIcon,
+  arrow: ArrowRightIcon,
+  back: ArrowLeftIcon,
+  building: Building2Icon,
+  check: CheckIcon,
+  computer: MonitorIcon,
+  document: FileTextIcon,
+  key: KeyRoundIcon,
+  lock: LockIcon,
+  mail: MailIcon,
+  person: UserIcon,
+  phone: SmartphoneIcon,
+  plug: PlugIcon,
+  shield: ShieldCheckIcon,
+  "chevron-down": ChevronDownIcon,
+  "work-list": ListIcon,
+  applications: LayoutGridIcon,
+  terminal: TerminalIcon,
+  monitor: MonitorIcon,
+  integration: GitMergeIcon,
+  lightning: ZapIcon,
+  "settings-sun": SunMediumIcon,
+  search: SearchIcon,
+  "list-search": TextSearchIcon,
+  menu: MenuIcon,
+  "phone-status": SignalIcon,
+  listening: AudioLinesIcon,
+  server: ServerIcon,
+  laptop: LaptopIcon,
+  book: BookOpenIcon,
+  plus: PlusIcon,
+  paperclip: PaperclipIcon,
+  "chevron-up": ChevronUpIcon,
+  "chevron-right": ChevronRightIcon,
+  file: FileIcon,
+  clock: ClockIcon,
+  refresh: RefreshCwIcon,
+  upload: UploadIcon,
+  caution: TriangleAlertIcon,
+  plan: ClipboardListIcon,
+  chat: MessageSquareIcon,
+  "chevron-left": ChevronLeftIcon,
+  lanes: AlignLeftIcon,
+  branch: GitBranchIcon,
+  info: InfoIcon,
+  issue: CircleDotIcon,
+  close: XIcon,
+  bell: BellIcon,
+  warning: TriangleAlertIcon,
+  question: CircleHelpIcon,
+  code: CodeXmlIcon,
+  error: CircleXIcon,
+  offline: WifiOffIcon,
+  film: FilmIcon,
+  folder: FolderIcon,
+  compose: SquarePenIcon,
+  tasks: ListChecksIcon,
+  inbox: InboxIcon,
+  "folder-open": FolderOpenIcon,
+  library: LibraryIcon,
+  gear: SettingsIcon,
+  "chevrons-up-down": ChevronsUpDownIcon,
+  ellipsis: EllipsisIcon,
+  image: ImageIcon,
+  sun: SunIcon,
+  moon: MoonIcon,
+  "circle-dot": CircleDotIcon,
+  "circle-dashed": CircleDashedIcon,
+  "circle-check": CircleCheckIcon,
+  "circle-alert": CircleAlertIcon,
+  repository: FolderGit2Icon,
+  bot: BotIcon,
+  users: UsersIcon,
+  chart: ChartColumnIcon,
+  scroll: ScrollTextIcon,
+  palette: PaletteIcon,
+  "server-cog": ServerCogIcon,
+  "half-disc": ContrastIcon,
+  home: HouseIcon,
+  "recent-apps": SquareIcon,
+  keyboard: KeyboardIcon,
+} as const satisfies Record<string, LucideIcon>;
+
+export type IconGlyphName = keyof typeof GLYPHS;
+
+const SIZES = { small: 16, medium: 18, large: 20 } as const;
+
+export type IconGlyphProps =
+  & Omit<LucideProps, "size" | "ref" | "className" | "style">
+  & {
+    name: IconGlyphName;
+    size?: keyof typeof SIZES;
+    label?: string;
+  };
+
+export function IconGlyph(
+  { name, size = "medium", label, ...props }: IconGlyphProps,
+) {
+  const Glyph = GLYPHS[name];
+  return (
+    <Glyph
+      aria-hidden={label === undefined ? true : undefined}
+      aria-label={label}
+      focusable="false"
+      role={label === undefined ? undefined : "img"}
+      size={SIZES[size]}
+      strokeWidth={1.75}
+      {...props}
+      data-size={size}
+      data-state="default"
+      data-ui-component="iconGlyph"
+      data-variant={name}
+    />
+  );
+}

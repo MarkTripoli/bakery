@@ -97,6 +97,15 @@
 @source "../pages/library/MemoryFactSheet.tsx";
 @source "../pages/library/MemoryFactActions.tsx";
 @source "../pages/library/ApprovalPanel.tsx";
+@source "../pages/library/DraftHistoryPanel.tsx";
+@source "../pages/library/EditorPanel.tsx";
+@source "../pages/library/StartPanel.tsx";
+@source "../pages/library/StepPanel.tsx";
+@source "../pages/library/SuggestedEdits.tsx";
+@source "../pages/library/WorkflowDiagram.tsx";
+@source "../pages/library/WorkflowEditorPage.tsx";
+@source "../pages/library/diagram-view.tsx";
+@source "../pages/library/WorkflowCanvas.tsx";
 @source "../pages/library/SeatEditor.tsx";
 @source "../screens/DefaultAgentsScreen.tsx";
 @source "../pages/library/SkillGrantRow.tsx";
@@ -236,6 +245,10 @@
 @source "../screens/RevokeSessionsScreen.tsx";
 @source "../screens/RevokeClientScreen.tsx";
 @source "../pages/shared";
+@source "../fixtures/ApiBoundaryFixture.tsx";
+@source "../fixtures/CacheScopeFixture.tsx";
+@source "../fixtures/OrganizationFixture.tsx";
+@source "../fixtures/ShellStateFixture.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

@@ -1,20 +1,24 @@
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { NothingHereState } from "@/components/states";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
 export function OrganizationFixture() {
   const { translate } = useI18n();
   return (
-    <UI.Stack data-testid="synthetic-fixture" gap="spacious">
-      <UI.StatusLabel status="queued">
+    <div data-testid="synthetic-fixture" className="flex flex-col gap-6">
+      <Badge variant="secondary" className="self-start">
         {translate("shell.states.fixtureLabel")}
-      </UI.StatusLabel>
-      <UI.Heading level="page" tabIndex={-1}>
+      </Badge>
+      <h1
+        tabIndex={-1}
+        className="m-0 text-2xl font-semibold tracking-tight text-foreground"
+      >
         {translate("shell.states.organizationTitle")}
-      </UI.Heading>
-      <UI.EmptyState
+      </h1>
+      <NothingHereState
         description={translate("shell.states.emptyDescription")}
         title={translate("shell.states.emptyTitle")}
       />
-    </UI.Stack>
+    </div>
   );
 }

@@ -1,8 +1,11 @@
 import type { JSX } from "react";
-import * as UI from "@bakery/ui";
+import {
+  FolderGit2Icon,
+  PaletteIcon,
+  ServerIcon,
+  UserIcon,
+} from "lucide-react";
 import { SettingsIndexScreen } from "../../screens/SettingsIndexScreen.tsx";
-
-const icon = (name: UI.IconGlyphProps["name"]) => <UI.IconGlyph name={name} />;
 
 export const sectionIndexSpecimens: Readonly<
   Record<string, () => JSX.Element>
@@ -17,7 +20,7 @@ export const sectionIndexSpecimens: Readonly<
             {
               id: "repositories",
               href: "#repositories",
-              icon: icon("repository"),
+              icon: <FolderGit2Icon aria-hidden="true" />,
               title: "Repositories",
               description:
                 "The code agents can change. A task always runs in one of these.",
@@ -27,7 +30,7 @@ export const sectionIndexSpecimens: Readonly<
             {
               id: "machines",
               href: "#machines",
-              icon: icon("server"),
+              icon: <ServerIcon aria-hidden="true" />,
               title: "Machines",
               description:
                 "The computers that run the agents. Tasks wait until one is free.",
@@ -43,14 +46,14 @@ export const sectionIndexSpecimens: Readonly<
             {
               id: "profile",
               href: "#profile",
-              icon: icon("person"),
+              icon: <UserIcon aria-hidden="true" />,
               title: "Profile",
               description: "Your name, email and picture.",
             },
             {
               id: "appearance",
               href: "#appearance",
-              icon: icon("palette"),
+              icon: <PaletteIcon aria-hidden="true" />,
               title: "Appearance",
               description: "Light or dark, and text size.",
               summary: "Dark",

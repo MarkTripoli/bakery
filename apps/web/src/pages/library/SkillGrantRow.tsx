@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ArtifactAlertDialog, ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
   SkillResponse,
   SkillUseGrant,
@@ -125,19 +127,20 @@ export function SkillGrantRow(
 
   return (
     <div data-grant={grant.id} role="listitem">
-      <UI.Stack gap="compact">
-        <UI.Stack gap="none">
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-col">
           <RouterLink
             to="/library/workflows/$workflowId"
             params={{ workflowId: grant.workflowId }}
           >
             {grant.workflowName}
           </RouterLink>
-          <UI.Text variant="caption">{caption}</UI.Text>
-        </UI.Stack>
-        <UI.Inline gap="compact">
-          <UI.Button
-            variant="secondary"
+          <p className="text-xs text-muted-foreground">{caption}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            className="pointer-coarse:h-11"
             disabled={offline || stop.isPending}
             aria-label={translate("library.skill.access.stopNamed", {
               workflow: grant.workflowName,
@@ -152,42 +155,46 @@ export function SkillGrantRow(
             }}
           >
             {translate("library.skill.access.stop")}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
+          </Button>
+        </div>
+      </div>
       {open
         ? (
-          <UI.AlertDialog
+          <ArtifactAlertDialog
             open
-            data-actions-layout="stack"
+            busy={stop.isPending}
             onOpenChange={(next) => !next && !stop.isPending && close()}
-            state={stop.isPending ? "confirming" : failed ? "error" : "open"}
             title={translate("library.skill.access.stopTitle", {
               workflow: grant.workflowName,
               skill: skill.name,
             })}
             cancelAction={
-              <UI.Button
-                variant="secondary"
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
                 disabled={stop.isPending}
                 onClick={close}
               >
                 {translate("core.actions.cancel")}
-              </UI.Button>
+              </Button>
             }
             confirmAction={
-              <UI.Button
+              <Button
                 variant="destructive"
-                loading={stop.isPending}
+                className="pointer-coarse:h-11"
+                aria-busy={stop.isPending || undefined}
                 disabled={stop.isPending}
                 onClick={() => void confirm()}
               >
+                {stop.isPending
+                  ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                  : null}
                 {translate("library.skill.access.stop")}
-              </UI.Button>
+              </Button>
             }
           >
-            <UI.Stack gap="compact">
-              <UI.Text>
+            <div className="flex flex-col gap-2">
+              <p className="text-sm">
                 {translate("library.skill.access.stopBody", {
                   workflow: "%%workflow%%",
                   step: stepLabel,
@@ -196,24 +203,28 @@ export function SkillGrantRow(
                     ? [part]
                     : [<strong key={index}>{grant.workflowName}</strong>, part]
                 )}
-              </UI.Text>
-              <UI.Text>{translate("library.skill.access.stopRunning")}</UI.Text>
-              <UI.Text>{translate("library.skill.access.stopFiles")}</UI.Text>
-              <UI.Text variant="muted">
+              </p>
+              <p className="text-sm">
+                {translate("library.skill.access.stopRunning")}
+              </p>
+              <p className="text-sm">
+                {translate("library.skill.access.stopFiles")}
+              </p>
+              <p className="text-sm text-muted-foreground">
                 {translate("library.skill.access.stopAgain")}
-              </UI.Text>
+              </p>
               {failed
                 ? (
-                  <UI.InlineNotice tone="error" role="alert">
+                  <ArtifactNotice tone="error">
                     {translate("library.skill.access.stopFailed", {
                       workflow: grant.workflowName,
                       skill: skill.name,
                     })}
-                  </UI.InlineNotice>
+                  </ArtifactNotice>
                 )
                 : null}
-            </UI.Stack>
-          </UI.AlertDialog>
+            </div>
+          </ArtifactAlertDialog>
         )
         : null}
     </div>

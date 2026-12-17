@@ -1,14 +1,8 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import {
-  IconGlyph,
-  ListSection,
-  PageHeader,
-  PresetTiles,
-  SearchField,
-  SettingsContent,
-} from "@bakery/ui";
+import { ChevronLeftIcon } from "lucide-react";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -20,6 +14,9 @@ import {
 import { InlineLink } from "@/components/ui/inline-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ListSection } from "@/components/ui/list-section";
+import { PresetTiles } from "@/components/ui/preset-tiles";
+import { SearchField } from "@/components/search-field";
 import { SkillCrumbs, SkillNotice } from "@/components/skills/skill-layout";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { useTabStrip } from "@/hooks/use-tab-strip";
@@ -53,7 +50,6 @@ import {
   byName,
   definitionBadge,
   libraryTab,
-  presetTileGlyph,
   workflowsMatching,
 } from "./library/library-state.ts";
 import { displayAgentName } from "./library/agent-state.ts";
@@ -80,11 +76,6 @@ import { presetCopy } from "./task-composer-labels.ts";
 import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 import { changedWhen } from "./library/skills-state.ts";
 
-/**
- * The workflows and agents Bakery uses to do work (design-ux, #66): what is
- * built in and what the organization has made, each with one badge. This
- * built-in workflows open read-only and can be copied; importing follows.
- */
 export function LibraryPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -242,7 +233,7 @@ export function LibraryPage() {
   };
   const builtInTiles = (
     <PresetTiles
-      aria-label={translate("library.builtIn.listLabel")}
+      label={translate("library.builtIn.listLabel")}
       tiles={(presets.data?.items ?? []).map((preset) => {
         const copy = presetCopy(translate, preset.id);
         const href = `/library/built-in/${preset.id}`;
@@ -251,7 +242,6 @@ export function LibraryPage() {
           description: copy.description ?? undefined,
           flag: translate("library.builtIn.locked"),
           href,
-          icon: <IconGlyph name={presetTileGlyph(preset.id)} />,
           onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
             if (
               event.metaKey || event.ctrlKey || event.shiftKey ||
@@ -281,10 +271,8 @@ export function LibraryPage() {
   ) => (
     <ListSection
       data-testid={id}
-      flush
       title={title}
       description={description}
-      variant={phone ? "list" : "table"}
     >
       <LibraryRows
         arrowKeys={tab === "memory"}
@@ -298,9 +286,7 @@ export function LibraryPage() {
   const regionLoading = (id: string, title: string) => (
     <ListSection
       data-testid={id}
-      flush
       title={title}
-      variant={phone ? "list" : "table"}
     >
       <LoadingArea>
         <div
@@ -326,9 +312,7 @@ export function LibraryPage() {
     return (
       <ListSection
         data-testid={id}
-        flush
         title={title}
-        variant={phone ? "list" : "table"}
       >
         <LoadFailedState
           size="panel"
@@ -543,9 +527,7 @@ export function LibraryPage() {
             : (
               <ListSection
                 data-testid="library-memory"
-                flush
                 title={translate("library.memory.title" as never)}
-                variant={phone ? "list" : "table"}
               >
                 {empty(
                   translate("library.memory.emptyTitle" as never),
@@ -579,22 +561,18 @@ export function LibraryPage() {
                 ? (
                   <ListSection
                     actions={
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex w-full items-center gap-2 sm:w-auto">
                         <SearchField
-                          aria-label={translate("library.workflows.search")}
-                          clearLabel={translate("core.actions.clearSearch")}
-                          onChange={(event) =>
-                            setSearchText(event.currentTarget.value)}
-                          placeholder={translate("library.workflows.search")}
+                          className="min-w-0 flex-1 sm:w-72 sm:flex-none"
+                          label={translate("library.workflows.search")}
+                          onChange={setSearchText}
                           value={searchText}
                         />
                         {importAction}
                       </div>
                     }
                     data-testid="library-organization"
-                    flush
                     title={translate("library.workflows.yours")}
-                    variant={phone ? "list" : "table"}
                   >
                     {workflowRows.length > 0
                       ? (
@@ -635,9 +613,7 @@ export function LibraryPage() {
                   <ListSection
                     actions={importAction}
                     data-testid="library-organization"
-                    flush
                     title={translate("library.workflows.yours")}
-                    variant={phone ? "list" : "table"}
                   >
                     {empty(
                       translate("library.workflows.emptyTitle" as never),
@@ -660,10 +636,8 @@ export function LibraryPage() {
                 : (
                   <ListSection
                     data-testid="library-built-in"
-                    flush
                     title={translate("library.builtIn.title")}
                     description={translate("library.builtIn.description")}
-                    variant={phone ? "list" : "table"}
                   >
                     {builtInTiles}
                   </ListSection>
@@ -681,9 +655,7 @@ export function LibraryPage() {
           : (
             <ListSection
               data-testid="library-organization"
-              flush
               title={translate("library.agents.yours" as never)}
-              variant={phone ? "list" : "table"}
             >
               {empty(
                 translate("library.agents.emptyTitle"),
@@ -799,7 +771,7 @@ export function LibraryPage() {
                 });
               }}
             >
-              <IconGlyph name="chevron-left" />
+              <ChevronLeftIcon aria-hidden="true" className="size-4" />
               {translate("library.memory.fact.title" as never)}
             </InlineLink>
           </ShellSlot>
@@ -835,7 +807,7 @@ export function LibraryPage() {
               <TabsList
                 {...tabStrip}
                 aria-label={translate("library.tabs.label" as never)}
-                className="w-full max-w-full justify-start overflow-x-auto [scrollbar-width:none] data-[fade-left=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-6))] data-[fade-right=true]:[mask-image:linear-gradient(to_left,transparent,black_var(--space-6))] data-[fade-left=true]:data-[fade-right=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-6),black_calc(100%-var(--space-6)),transparent)]"
+                className="w-full max-w-full justify-start overflow-x-auto [scrollbar-width:none] data-[fade-left=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-12))] data-[fade-right=true]:[mask-image:linear-gradient(to_left,transparent,black_var(--space-12))] data-[fade-left=true]:data-[fade-right=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-12),black_calc(100%-var(--space-12)),transparent)]"
                 variant="line"
               >
                 {libraryTabs.map((item) => (
