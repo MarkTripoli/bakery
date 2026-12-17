@@ -52,19 +52,34 @@ function readServerTheme(): DocumentTheme {
   return "light";
 }
 
-const toastTone = {
-  success:
-    "border-success/50 bg-[color-mix(in_oklab,var(--color-success)_14%,var(--color-popover))] text-popover-foreground [&_[data-slot=toast-icon]]:text-success",
-  information: "border-border bg-popover text-popover-foreground",
-  warning:
-    "border-warning/60 bg-[color-mix(in_oklab,var(--color-warning)_16%,var(--color-popover))] text-popover-foreground [&_[data-slot=toast-icon]]:text-warning",
-  error:
-    "border-destructive/50 bg-[color-mix(in_oklab,var(--color-destructive)_14%,var(--color-popover))] text-popover-foreground [&_[data-slot=toast-icon]]:text-destructive",
+const TONE = {
+  success: { color: "var(--color-success)", percent: 14 },
+  warning: { color: "oklch(0.769 0.188 70.08)", percent: 22 },
+  error: { color: "var(--color-destructive)", percent: 14 },
 } as const;
 
-function tint(token: string, percent: number) {
-  return `color-mix(in oklab, var(--color-${token}) ${percent}%, var(--color-popover))`;
+function toneVariables() {
+  return Object.fromEntries(
+    Object.entries(TONE).flatMap(([kind, { color, percent }]) => [
+      [
+        `--${kind}-bg`,
+        `color-mix(in oklab, ${color} ${percent}%, var(--color-popover))`,
+      ],
+      [`--${kind}-border`, color],
+      [`--${kind}-text`, "var(--color-popover-foreground)"],
+    ]),
+  );
 }
+
+const toastTone = {
+  success:
+    "border-(--success-border) bg-(--success-bg) text-(--success-text) [&_[data-slot=toast-icon]]:text-(--success-border)",
+  information: "border-border bg-popover text-popover-foreground",
+  warning:
+    "border-(--warning-border) bg-(--warning-bg) text-(--warning-text) [&_[data-slot=toast-icon]]:text-(--warning-border)",
+  error:
+    "border-(--error-border) bg-(--error-bg) text-(--error-text) [&_[data-slot=toast-icon]]:text-(--error-border)",
+} as const;
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useSyncExternalStore(
@@ -90,15 +105,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         "--normal-text": "var(--shadcn-popover-foreground)",
         "--normal-border": "var(--shadcn-border)",
         "--border-radius": "var(--shadcn-radius)",
-        "--success-bg": tint("success", 14),
-        "--success-border": "var(--color-success)",
-        "--success-text": "var(--color-popover-foreground)",
-        "--warning-bg": tint("warning", 16),
-        "--warning-border": "var(--color-warning)",
-        "--warning-text": "var(--color-popover-foreground)",
-        "--error-bg": tint("destructive", 14),
-        "--error-border": "var(--color-destructive)",
-        "--error-text": "var(--color-popover-foreground)",
+        ...toneVariables(),
         "--info-bg": "var(--shadcn-popover)",
         "--info-border": "var(--shadcn-border)",
         "--info-text": "var(--shadcn-popover-foreground)",
