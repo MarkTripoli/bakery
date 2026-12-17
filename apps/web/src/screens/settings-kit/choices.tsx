@@ -1,28 +1,32 @@
-import type { ComponentProps, ReactNode } from "react";
-import { Input } from "@/components/ui/input";
+import { type ComponentProps, type ReactNode, useId } from "react";
+import { RadioGroupItem } from "@/components/ui/radio-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
 export function RadioChoice(
-  { label, description, className, ...props }:
-    & Omit<ComponentProps<"input">, "type">
+  { label, description, className, id, ...props }:
+    & ComponentProps<typeof RadioGroupItem>
     & Readonly<{ label: ReactNode; description?: ReactNode }>,
 ) {
+  const generatedId = useId();
+  const itemId = id ?? generatedId;
   return (
     <label
       className={cn(
-        "relative flex min-h-11 cursor-pointer items-start gap-3 rounded-md border bg-card px-3 py-2.5 text-sm has-checked:border-primary has-checked:bg-primary/5 has-disabled:cursor-not-allowed has-disabled:opacity-60 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+        "relative flex min-h-11 cursor-pointer items-start gap-3 rounded-md border bg-card px-3 py-2.5 text-sm has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5 has-disabled:cursor-not-allowed has-disabled:opacity-60 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
         className,
       )}
       data-slot="radio-choice"
+      htmlFor={itemId}
     >
-      <Input
+      <RadioGroupItem
         {...props}
-        className="peer absolute inset-0 m-0 h-auto border-0 p-0 shadow-none size-full cursor-pointer appearance-none rounded-md opacity-0 disabled:cursor-not-allowed"
-        type="radio"
+        className="peer absolute inset-0 size-full cursor-pointer rounded-md border-0 opacity-0 shadow-none disabled:cursor-not-allowed"
+        id={itemId}
       />
       <span
         aria-hidden="true"
-        className="mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full border border-input bg-background after:size-2 after:rounded-full after:bg-primary after:opacity-0 peer-checked:border-primary peer-checked:after:opacity-100"
+        className="mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full border border-input bg-background after:size-2 after:rounded-full after:bg-primary after:opacity-0 peer-data-[state=checked]:border-primary peer-data-[state=checked]:after:opacity-100"
         data-slot="radio-glyph"
       />
       <span className="flex min-w-0 flex-col gap-0.5">
@@ -36,36 +40,34 @@ export function RadioChoice(
 }
 
 export function SegmentedChoice(
-  { label, name, value, options, onValueChange }: Readonly<{
+  { label, value, options, onValueChange }: Readonly<{
     label: string;
-    name: string;
     value: string;
     options: readonly Readonly<{ value: string; label: string }>[];
     onValueChange: (value: string) => void;
   }>,
 ) {
   return (
-    <fieldset
+    <ToggleGroup
       aria-label={label}
-      className="m-0 inline-flex min-w-0 flex-wrap rounded-md border bg-muted p-0.5"
+      className="flex-wrap"
       data-slot="segmented-choice"
+      onValueChange={(next) => {
+        if (next) onValueChange(next);
+      }}
+      type="single"
+      value={value}
+      variant="outline"
     >
       {options.map((option) => (
-        <label
-          className="relative cursor-pointer rounded-sm px-3 py-1.5 text-sm text-muted-foreground has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-coarse:py-3"
+        <ToggleGroupItem
+          className="pointer-coarse:h-11"
           key={option.value}
+          value={option.value}
         >
-          <Input
-            checked={option.value === value}
-            className="sr-only"
-            name={name}
-            onChange={(event) => onValueChange(event.target.value)}
-            type="radio"
-            value={option.value}
-          />
           {option.label}
-        </label>
+        </ToggleGroupItem>
       ))}
-    </fieldset>
+    </ToggleGroup>
   );
 }

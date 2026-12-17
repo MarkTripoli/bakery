@@ -1,7 +1,7 @@
 import { CheckIcon, MonitorIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
-import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
 import { ToneBadge } from "@/components/tone-badge";
 import { cn } from "@/lib/utils";
@@ -92,16 +92,19 @@ function ThemePane({ tone }: { readonly tone: "light" | "dark" }) {
   );
 }
 
+const THEME_CHOICES = ["light", "dark", "system"] as const;
+
 function ThemeChoice(
-  { theme, checked, onChange, children }: {
+  { theme, checked, children }: {
     readonly theme: AppearanceTheme;
     readonly checked: boolean;
-    readonly onChange: () => void;
     readonly children: string;
   },
 ) {
+  const itemId = `appearance-theme-${theme}`;
   return (
     <label
+      htmlFor={itemId}
       data-slot="theme-choice"
       data-state={checked ? "selected" : "default"}
       data-variant={theme}
@@ -124,12 +127,9 @@ function ThemeChoice(
           : <ThemePane tone={theme} />}
       </span>
       <span className="flex items-center gap-2">
-        <Input
-          checked={checked}
-          className="m-0 h-auto border-0 p-0 shadow-none size-4 accent-primary"
-          name="appearance-theme"
-          onChange={onChange}
-          type="radio"
+        <RadioGroupItem
+          className="focus-visible:ring-0"
+          id={itemId}
           value={theme}
         />
         {children}
@@ -204,22 +204,26 @@ export function AppearanceScreen(
       >
         <Panel title={translate("preferences.theme.heading")}>
           <p className={hint}>{translate("preferences.theme.description")}</p>
-          <div
+          <RadioGroup
             aria-label={translate("preferences.theme.groupLabel")}
             className="grid grid-cols-1 gap-3 sm:grid-cols-3"
-            role="radiogroup"
+            name="appearance-theme"
+            onValueChange={(value) => {
+              const choice = THEME_CHOICES.find((entry) => entry === value);
+              if (choice) onTheme(choice);
+            }}
+            value={theme}
           >
-            {(["light", "dark", "system"] as const).map((choice) => (
+            {THEME_CHOICES.map((choice) => (
               <ThemeChoice
                 checked={theme === choice}
                 key={choice}
-                onChange={() => onTheme(choice)}
                 theme={choice}
               >
                 {themeNames[choice]}
               </ThemeChoice>
             ))}
-          </div>
+          </RadioGroup>
           <div className="flex items-center gap-2" role="status">
             <CheckIcon aria-hidden="true" className="size-4 text-success" />
             <ToneBadge tone="success">{translate(statusKey)}</ToneBadge>

@@ -357,11 +357,11 @@ for (
     await expect.poll(async () => (await sizeOf(invitation))?.height ?? 0)
       .toBeGreaterThanOrEqual(44);
     const glyph = invitation.locator(
-      "+ [data-slot='radio-glyph']",
+      "~ [data-slot='radio-glyph']",
     );
     await expect.poll(() => sizeOf(glyph)).toEqual({ width: 18, height: 18 });
     await invitation.focus();
-    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown", { delay: 50 });
     await expect(page.getByRole("radio", { name: /^Closed/ })).toBeChecked();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(

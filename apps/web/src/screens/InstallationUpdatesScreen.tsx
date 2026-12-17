@@ -32,6 +32,7 @@ import {
 } from "./updates/update-history.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { RadioChoice } from "./settings-kit/choices.tsx";
 import { CodeText } from "./settings-kit/code-text.tsx";
 import { DismissibleNotice } from "./settings-kit/dismissible-notice.tsx";
@@ -485,24 +486,27 @@ function Policy(props: InstallationUpdatesScreenProps) {
           </>
         )
         : (
-          <div
+          <RadioGroup
             aria-label={translate("installation.updates.policy.title")}
             className="flex flex-col gap-2"
-            role="radiogroup"
+            disabled={disabled}
+            name="update-failure-policy"
+            onValueChange={(value) => {
+              const choice = choices.find((entry) => entry.value === value);
+              if (choice) props.onPolicyChange(choice.value);
+            }}
+            value={policy.value}
           >
             {choices.map((choice) => (
               <RadioChoice
-                checked={policy.value === choice.value}
                 description={translate(choice.description)}
                 disabled={disabled}
                 key={choice.value}
                 label={translate(choice.label)}
-                name="update-failure-policy"
-                onChange={() => props.onPolicyChange(choice.value)}
                 value={choice.value}
               />
             ))}
-          </div>
+          </RadioGroup>
         )}
       <Hint>{translate("installation.updates.policy.help")}</Hint>
       {!locked && (policy.dirty || policy.saving)

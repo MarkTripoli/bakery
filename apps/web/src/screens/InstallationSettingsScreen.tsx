@@ -9,6 +9,7 @@ import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { RadioChoice } from "./settings-kit/choices.tsx";
 import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
 import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
@@ -246,7 +247,10 @@ export function InstallationSettingsScreen(
                       className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
                       disabled={blocked}
                     >
-                      <legend className="mb-1 p-0 text-base font-medium text-foreground">
+                      <legend
+                        className="mb-1 p-0 text-base font-medium text-foreground"
+                        id={`${descriptionId}-legend`}
+                      >
                         {group.title}
                       </legend>
                       <p
@@ -255,24 +259,28 @@ export function InstallationSettingsScreen(
                       >
                         {group.description}
                       </p>
-                      <div className="flex flex-col gap-2">
+                      <RadioGroup
+                        aria-describedby={descriptionId}
+                        aria-labelledby={`${descriptionId}-legend`}
+                        className="flex flex-col gap-2"
+                        disabled={blocked}
+                        name={`${instanceId}-${group.id}`}
+                        onValueChange={group.onChange}
+                        value={group.value}
+                      >
                         {group.choices.map((choice) => (
                           <RadioChoice
-                            aria-describedby={descriptionId}
-                            checked={group.value === choice.value}
                             description={choice.disabled
                               ? choice.disabledHint ?? choice.description
                               : choice.description}
                             disabled={blocked || choice.disabled}
                             key={choice.value}
                             label={choice.label}
-                            name={`${instanceId}-${group.id}`}
-                            onChange={() => group.onChange(choice.value)}
                             title={choice.disabledHint}
                             value={choice.value}
                           />
                         ))}
-                      </div>
+                      </RadioGroup>
                     </fieldset>
                   </Panel>
                 );

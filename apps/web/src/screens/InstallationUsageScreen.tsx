@@ -181,7 +181,6 @@ export function InstallationUsageScreen(
     <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:flex-nowrap">
       <SegmentedChoice
         label={periodWord}
-        name="usage-period"
         onValueChange={(value) => {
           if (isUsagePeriod(value)) onPeriodChange(value);
         }}

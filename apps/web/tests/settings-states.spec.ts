@@ -812,7 +812,7 @@ test.describe("security suite locales", () => {
         test.setTimeout(MATRIX_CASE_TIMEOUT_MS);
         await page.setViewportSize(viewport);
         await open(page, "appearance", "default", `?locale=${locale}`);
-        await expect(page.locator("main input[type=radio]")).toHaveCount(3);
+        await expect(page.locator("main [role=radio]")).toHaveCount(3);
         await expectNoHorizontalOverflow(page);
         await expectNoAxeViolations(page, `appearance ${locale}`);
       });
@@ -919,7 +919,7 @@ test.describe("security suite coarse pointer targets", () => {
         ).toBe(true);
         const small = await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>(
-            "main button, main a[href]:not([href='#integrations']), main input:not([type=radio])",
+            "main button:not([role=radio]), main a[href]:not([href='#integrations']), main input:not([type=radio])",
           )].map((element) => ({
             html: element.outerHTML.slice(0, 90),
             height: element.getBoundingClientRect().height,
@@ -1038,7 +1038,6 @@ test.describe("security suite coarse pointer targets", () => {
       await expect(page.locator("main h1")).toHaveText("Appearance");
       const cards = page.locator('[data-slot="theme-choice"]');
       await expect(cards).toHaveCount(3);
-      // The radio input is not the target: the whole card is.
       const heights = await cards.evaluateAll((elements) =>
         elements.map((element) => element.getBoundingClientRect().height)
       );
@@ -1050,7 +1049,7 @@ test.describe("security suite coarse pointer targets", () => {
           box.x + box.width / 2,
           box.y + box.height / 2,
         );
-        await expect(card.locator("input[type=radio]")).toBeChecked();
+        await expect(card.getByRole("radio")).toBeChecked();
       }
     },
   );
