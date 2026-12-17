@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { SegmentedControl } from "@bakery/ui";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
@@ -31,22 +31,23 @@ export function DiagramViewSwitch(
   const { translate } = useI18n();
   if (useShellViewport() === "phone") return null;
   return (
-    <SegmentedControl
+    <ToggleGroup
       aria-label={translate("library.editor.view.label" as never)}
-      name="workflow-view"
-      onChange={(next) => onChange(next === "outline" ? "outline" : "diagram")}
-      options={[
-        {
-          label: translate("library.editor.view.diagram" as never),
-          value: "diagram",
-        },
-        {
-          label: translate("library.editor.view.outline" as never),
-          value: "outline",
-        },
-      ]}
+      data-name="workflow-view"
+      onValueChange={(next) => {
+        if (next === "") return;
+        onChange(next === "outline" ? "outline" : "diagram");
+      }}
+      type="single"
       value={view}
-      variant="inline"
-    />
+      variant="outline"
+    >
+      <ToggleGroupItem className="pointer-coarse:h-11" value="diagram">
+        {translate("library.editor.view.diagram" as never)}
+      </ToggleGroupItem>
+      <ToggleGroupItem className="pointer-coarse:h-11" value="outline">
+        {translate("library.editor.view.outline" as never)}
+      </ToggleGroupItem>
+    </ToggleGroup>
   );
 }

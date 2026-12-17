@@ -37370,8 +37370,8 @@
         "id": "uuid",
         "organizationId": "uuid",
         "recipientId": "uuid",
-        "kind": "enum(mention|comment_mention|comment|run_completed|run_failed|run_stopped|step_failed|approval_requested|question_asked|document_version)",
-        "targetKind": "enum(conversation_message|run|run_step|approval|question|document_version|comment)",
+        "kind": "enum(mention|comment_mention|comment|run_completed|run_failed|run_stopped|step_failed|approval_requested|question_asked|document_version|label_hold)",
+        "targetKind": "enum(conversation_message|run|run_step|approval|question|document_version|comment|task|ticket)",
         "targetId": "uuid",
         "targetAnchor": "string|null",
         "conversationId": "uuid|null",
@@ -37544,7 +37544,7 @@
       ],
       "fieldTypes": {
         "status": "enum(available|part_unavailable|unavailable)",
-        "targetKind": "enum(conversation_message|run|run_step|approval|question|document_version|comment)",
+        "targetKind": "enum(conversation_message|run|run_step|approval|question|document_version|comment|task|ticket)",
         "path": "string|null",
         "anchor": "string|null",
         "reason": "enum(gone|no_longer_shared|unknown)",
@@ -47140,6 +47140,20 @@
       },
       "inngestTrigger": null,
       "description": "Authorized invalidation notification: a running-app preview was stopped by a person. Fetch the authoritative current preview through its REST operation. Previews that end by themselves (time limit, run cancelled or ended, lost machine) send nothing: the readers derive that state when they read."
+    },
+    "labelRule.applied": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "itemKind": "string",
+        "itemRef": "string",
+        "action": "string",
+        "ruleId": "uuid",
+        "ruleName": "string",
+        "label": "string",
+        "detail": "string|null"
+      },
+      "inngestTrigger": null,
+      "description": "One action Bakery took because a label rule matched a label on a Bakery task or a linked issue: the item, the action, the rule and the label that caused it. It is the run history entry for label-driven behaviour."
     }
   },
   "workerActions": {

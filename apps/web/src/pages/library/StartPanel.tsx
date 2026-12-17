@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Combobox } from "@bakery/ui";
+import { Combobox } from "@/components/ui/combobox";
 import { fieldDescription, FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

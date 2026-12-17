@@ -151,6 +151,7 @@ type ReadPlan =
     handle: TicketSourceHandle;
     source: TicketSource;
     numbers: number[];
+    gatingLabels: string[];
   }
   | {
     kind: "ticket";
@@ -253,6 +254,7 @@ async function probe(
       numbers: waiting !== null && Date.parse(waiting) > Date.now()
         ? []
         : selection.candidates.map((candidate) => candidate.number),
+      gatingLabels: selection.gatingLabels,
     };
   }
   // Readiness and request operations name a ticket; its source holds the policy.
@@ -298,6 +300,7 @@ async function readProvider(
     handle: TicketSourceHandle,
     numbers: readonly number[],
     sourcePolicy: TicketSourcePolicy,
+    provenanceFor: readonly string[] = [],
   ) => {
     const answers = await mapPool(
       numbers,
@@ -312,6 +315,7 @@ async function readProvider(
               ref: ticketRef(number),
               policy: sourcePolicy,
               origin: "poll",
+              provenanceFor,
             },
             signal,
           ),
@@ -336,7 +340,12 @@ async function readProvider(
   if (plan.kind === "sync") {
     return {
       kind: "sync",
-      issues: await prefetchAll(plan.handle, plan.numbers, plan.source.policy),
+      issues: await prefetchAll(
+        plan.handle,
+        plan.numbers,
+        plan.source.policy,
+        plan.gatingLabels,
+      ),
     };
   }
   if (plan.kind === "preview") {

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { DataTable } from "@bakery/ui";
+import { DataTable } from "@/components/ui/data-table";
 import { Loader2Icon } from "lucide-react";
 import { SkillNotice } from "@/components/skills/skill-layout";
 import { Button } from "@/components/ui/button";

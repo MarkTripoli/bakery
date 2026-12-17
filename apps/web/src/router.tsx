@@ -1791,9 +1791,19 @@ const batchDetailRoute = createRoute({
 const issueDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tasks/issues/$issueId",
+  validateSearch: (search: Record<string, unknown>) => landingSearch(search),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => <IssuePage issueId={issueDetailRoute.useParams().issueId} />,
+  component: () => {
+    const navigate = issueDetailRoute.useNavigate();
+    return (
+      <IssuePage
+        issueId={issueDetailRoute.useParams().issueId}
+        landing={issueDetailRoute.useSearch()}
+        stripLanding={() => void navigate(strippedLanding)}
+      />
+    );
+  },
   errorComponent: ProtectedRouteError,
 });
 

@@ -1,7 +1,11 @@
 import { useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { DataText } from "@/components/page-layout";
+import { LoadFailedState } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { createBakeryClient } from "@bakery/contracts/client";
 import {
   type ApiFailure,
@@ -16,20 +20,12 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 
 const NIL_INVITATION_ID = "00000000-0000-0000-0000-000000000000";
 
-/**
- * The fixture talks to the real registered action through the generated client
- * and the same-origin proxy, so a session-less visitor observes exactly what
- * the API returns. `organizationInvitations.recipientGet` is the
- * `Authenticated` action that answers `401 AUTH_REQUIRED` before any lookup, so
- * the boundary exercises the sign-in path rather than an authorization denial.
- */
 const client = createBakeryClient({ baseUrl: "" });
 
 export function ApiBoundaryFixture() {
   const { translate } = useI18n();
   const navigate = useNavigate();
   const operation = useMutation({
-    // Answered 401 on purpose: the sign-in path is the expected outcome.
     meta: { report: false },
     mutationFn: () =>
       client.actions["organizationInvitations.recipientGet"]({
@@ -51,56 +47,63 @@ export function ApiBoundaryFixture() {
   }, [authRequired, navigate]);
 
   return (
-    <UI.Stack data-testid="synthetic-fixture" gap="spacious">
-      <UI.StatusLabel status="queued">
+    <div data-testid="synthetic-fixture" className="flex flex-col gap-6">
+      <Badge variant="secondary" className="self-start">
         {translate("shell.states.fixtureLabel")}
-      </UI.StatusLabel>
-      <UI.Heading level="page" tabIndex={-1}>
+      </Badge>
+      <h1
+        tabIndex={-1}
+        className="m-0 text-2xl font-semibold tracking-tight text-foreground"
+      >
         {translate("shell.states.fixtureApiBoundary")}
-      </UI.Heading>
-      <UI.Button
-        busy={operation.isPending}
+      </h1>
+      <Button
+        className="self-start"
+        aria-busy={operation.isPending || undefined}
+        disabled={operation.isPending}
         onClick={() => operation.mutate()}
       >
+        {operation.isPending
+          ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+          : null}
         {translate("core.actions.open")}
-      </UI.Button>
+      </Button>
       {failure && !authRequired
         ? (
-          <UI.ErrorState
+          <LoadFailedState
             data-testid="api-boundary-error"
             description={
-              <UI.Stack gap="compact">
-                <UI.Text>
+              <span className="flex flex-col gap-2">
+                <span>
                   {failure.kind === "network"
                     ? translate("shell.health.offline")
                     : translate("problems.UNKNOWN.description")}
-                </UI.Text>
+                </span>
                 {problem
                   ? (
                     <>
-                      <UI.DataText data-testid="api-boundary-code">
+                      <DataText data-testid="api-boundary-code">
                         {problem.code}
-                      </UI.DataText>
-                      <UI.DataText data-testid="api-boundary-request-id">
+                      </DataText>
+                      <DataText data-testid="api-boundary-request-id">
                         {translate("problems.UNKNOWN.requestId", {
                           requestId: problem.requestId,
                         })}
-                      </UI.DataText>
-                      <UI.DataText>
+                      </DataText>
+                      <DataText>
                         {translate("problems.UNKNOWN.traceId", {
                           traceId: problem.traceId,
                         })}
-                      </UI.DataText>
+                      </DataText>
                     </>
                   )
                   : null}
-              </UI.Stack>
+              </span>
             }
             title={translate("problems.UNKNOWN.title")}
-            variant="page"
           />
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }

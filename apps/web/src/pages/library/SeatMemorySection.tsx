@@ -1,7 +1,8 @@
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import { Loader2Icon } from "lucide-react";
-import { Combobox, DataTable, ExpandableText } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import { DataTable, ExpandableText } from "@/components/ui/data-table";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SkillPanel } from "@/components/skills/skill-layout";

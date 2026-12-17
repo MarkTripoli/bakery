@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Notice } from "@/components/page-layout";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   artifactQueryOptions,
@@ -17,7 +17,7 @@ import { ArtifactComments } from "../ArtifactComments.tsx";
 import { useArtifactRootComments } from "../artifact-root-comments.ts";
 import { ArtifactPreviewBody } from "../ArtifactContentPreview.tsx";
 import { ArtifactRetrievalView } from "../ArtifactRetrievalView.tsx";
-import { SharedLoading } from "./SharedFrame.tsx";
+import { SharedArrival, SharedLoading } from "./SharedFrame.tsx";
 import { SharedUnavailable } from "./SharedUnavailable.tsx";
 
 export function SharedDocumentPage(
@@ -90,9 +90,7 @@ export function SharedDocumentPage(
     : "";
   return (
     <>
-      <UI.VisuallyHidden aria-live="polite" as="div" role="status">
-        {arrival}
-      </UI.VisuallyHidden>
+      <SharedArrival>{arrival}</SharedArrival>
       <ArtifactRetrievalView
         testId="shared-document-page"
         title={shown.name}
@@ -117,13 +115,13 @@ export function SharedDocumentPage(
             search: { version: next },
           })}
         banner={
-          <UI.InlineNotice tone="information">
+          <Notice tone="information">
             {landing.gone === true
               ? `${t("notifications.landing.partGone")} ${
                 t("shared.document.notice" as never)
               }`
               : t("shared.document.notice" as never)}
-          </UI.InlineNotice>
+          </Notice>
         }
         preview={selected
           ? (
@@ -136,9 +134,9 @@ export function SharedDocumentPage(
           : versionsUnread
           ? <OfflineRead />
           : (
-            <UI.InlineNotice tone="information">
+            <Notice tone="information">
               {t("artifact.retrieval.emptyNotice")}
-            </UI.InlineNotice>
+            </Notice>
           )}
         discussion={selected
           ? (

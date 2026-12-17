@@ -13,7 +13,7 @@ function revealSelectedTab(strip: HTMLElement) {
     : at.right > box.right - inset
     ? at.right - box.right + inset
     : 0;
-  if (delta !== 0) strip.scrollBy({ left: delta });
+  if (delta !== 0) strip.scrollBy({ left: delta, behavior: "instant" });
 }
 
 function edgeFade(strip: HTMLElement): EdgeFade {
@@ -43,10 +43,13 @@ export function useTabStrip(selected: string) {
       measure();
     };
     fit();
+    const settle = requestAnimationFrame(fit);
     strip.addEventListener("scroll", measure, { passive: true });
     const widths = new ResizeObserver(fit);
     widths.observe(strip);
+    for (const tab of strip.children) widths.observe(tab);
     return () => {
+      cancelAnimationFrame(settle);
       strip.removeEventListener("scroll", measure);
       widths.disconnect();
     };
