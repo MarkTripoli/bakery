@@ -9,7 +9,7 @@ import { fieldDescription, FormField } from "@/components/form-field";
 import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
 import { ToneBadge } from "@/components/tone-badge";
 import { BusyButton } from "./settings-kit/busy-button.tsx";
-import { UsageBar } from "./settings-kit/usage-bar.tsx";
+import { UsageBar } from "@/components/ui/usage-bar";
 import type { MessageKey } from "@bakery/i18n";
 import type { StorageSettings } from "../api/client.ts";
 import { ORGANIZATIONS_PATH } from "../app/auth-paths.ts";

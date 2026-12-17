@@ -72,10 +72,11 @@ export function MenuPicker(
                     </a>
                   )
                   : (
-                    <button
+                    <Button
                       aria-pressed={item.selected}
                       className={cn(
                         ITEM_CLASS,
+                        "h-auto justify-start font-normal",
                         item.tone === "danger" ? "text-destructive" : null,
                       )}
                       data-tone={item.tone}
@@ -85,9 +86,10 @@ export function MenuPicker(
                         onSelect(item.id);
                       }}
                       type="button"
+                      variant="ghost"
                     >
                       {item.label}
-                    </button>
+                    </Button>
                   )}
               </li>
             ))}

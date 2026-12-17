@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { HelpTip } from "@/components/help-tip";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function StatTile(
@@ -34,15 +35,16 @@ export function StatTile(
       </div>
       {action
         ? (
-          <button
+          <Button
             aria-label={action.label}
             aria-pressed={action.selected}
-            className="self-start rounded-md text-left text-3xl font-semibold tracking-tight tabular-nums outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="h-auto self-start px-0 text-left text-3xl font-semibold tracking-tight tabular-nums hover:bg-transparent hover:underline aria-pressed:bg-transparent"
             onClick={action.onSelect}
             type="button"
+            variant="ghost"
           >
             {value}
-          </button>
+          </Button>
         )
         : <span className="text-base font-semibold break-words">{value}</span>}
       {detail === undefined || detail === null

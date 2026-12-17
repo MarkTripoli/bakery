@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 export function UsageBar(
   { label, value, limit, valueText, state, marks = [], ...props }:

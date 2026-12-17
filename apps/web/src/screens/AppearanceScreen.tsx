@@ -1,6 +1,7 @@
 import { CheckIcon, MonitorIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
 import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
 import { ToneBadge } from "@/components/tone-badge";
 import { cn } from "@/lib/utils";
@@ -123,9 +124,9 @@ function ThemeChoice(
           : <ThemePane tone={theme} />}
       </span>
       <span className="flex items-center gap-2">
-        <input
+        <Input
           checked={checked}
-          className="size-4 accent-primary"
+          className="m-0 h-auto border-0 p-0 shadow-none size-4 accent-primary"
           name="appearance-theme"
           onChange={onChange}
           type="radio"

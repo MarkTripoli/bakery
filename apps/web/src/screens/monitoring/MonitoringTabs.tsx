@@ -55,7 +55,7 @@ export function MonitoringTabs(
       >
         <TabsList
           aria-label={translate(`${A}tabs.label`)}
-          className="max-w-full overflow-x-auto"
+          className="max-w-full justify-start overflow-x-auto"
           variant="line"
         >
           <TabsTrigger value="destinations">

@@ -116,7 +116,7 @@ export function LineChart(
           <g key={band.gap.id}>
             <rect
               data-gap-band={band.gap.id}
-              style={{ fill: "var(--color-muted)" }}
+              className="fill-muted"
               height={plotHeight}
               width={band.width}
               x={band.left}

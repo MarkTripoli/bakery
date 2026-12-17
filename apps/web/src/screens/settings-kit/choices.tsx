@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 export function RadioChoice(
@@ -14,9 +15,9 @@ export function RadioChoice(
       )}
       data-slot="radio-choice"
     >
-      <input
+      <Input
         {...props}
-        className="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-md opacity-0 disabled:cursor-not-allowed"
+        className="peer absolute inset-0 m-0 h-auto border-0 p-0 shadow-none size-full cursor-pointer appearance-none rounded-md opacity-0 disabled:cursor-not-allowed"
         type="radio"
       />
       <span
@@ -54,7 +55,7 @@ export function SegmentedChoice(
           className="relative cursor-pointer rounded-sm px-3 py-1.5 text-sm text-muted-foreground has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-coarse:py-3"
           key={option.value}
         >
-          <input
+          <Input
             checked={option.value === value}
             className="sr-only"
             name={name}

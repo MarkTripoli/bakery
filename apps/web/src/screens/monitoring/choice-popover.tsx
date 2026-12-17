@@ -39,17 +39,18 @@ export function ChoicePopover(
           <ul className="m-0 flex list-none flex-col p-0">
             {items.map((item) => (
               <li key={item.id}>
-                <button
+                <Button
                   aria-pressed={item.selected}
-                  className="flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted aria-pressed:font-medium aria-pressed:text-foreground pointer-coarse:h-11"
+                  className="h-auto w-full justify-start px-2 py-1.5 text-left font-normal aria-pressed:font-medium aria-pressed:text-foreground pointer-coarse:h-11"
                   onClick={() => {
                     onSelect(item.id);
                     setOpen(false);
                   }}
                   type="button"
+                  variant="ghost"
                 >
                   {item.label}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

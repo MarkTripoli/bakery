@@ -20,7 +20,7 @@ import { MenuPicker } from "./MenuPicker.tsx";
 import { formatDate, formatNumber } from "@bakery/i18n";
 import { DeliveryChart } from "./delivery/DeliveryChart.tsx";
 import { LoadMore } from "./delivery/load-more.tsx";
-import { SegmentedBar } from "./delivery/segmented-bar.tsx";
+import { SegmentedBar } from "@/components/ui/segmented-bar";
 import { StatTile } from "./settings-kit/stat-tile.tsx";
 import { NoAccess } from "../app/no-access.tsx";
 import { useShellViewport } from "../app/responsive.ts";
