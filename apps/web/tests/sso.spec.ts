@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
+import { SETTINGS_COLUMN_WIDTH_AT_1440 } from "./helpers/settings-column.ts";
 
 type Provider = {
   providerId: string;
@@ -950,6 +951,8 @@ test.describe("single sign-on settings", () => {
     await page.goto("/settings/organization/sso");
     const box = page.getByTestId("sso-enforcement");
     await expect(page.getByLabel(REQUIRE)).toBeDisabled();
+    await expect(page.getByLabel(REQUIRE)).toHaveCSS("cursor", "not-allowed");
+    await expect(page.getByLabel(REQUIRE)).toHaveCSS("opacity", "0.5");
     await shot(page, "sso-require-unavailable");
     await expect(box).toHaveAttribute("data-state", "optional");
     state.providers = [VERIFIED];
@@ -1005,7 +1008,9 @@ test.describe("single sign-on settings", () => {
     await shot(page, "sso-list");
     const frame = page.getByTestId("organization-sso");
     const column = (await frame.boundingBox())!;
-    if (!isMobile) expect(Math.round(column.width)).toBe(869);
+    if (!isMobile) {
+      expect(Math.round(column.width)).toBe(SETTINGS_COLUMN_WIDTH_AT_1440);
+    }
     const buttons = page.getByTestId("organization-sso").locator(
       '[data-slot="button"]',
     );

@@ -347,7 +347,7 @@ export function ScimConnectionPage() {
   return (
     <>
       <ShellActiveNavigation id="settings" />
-      <SettingsContent data-testid="scim-connection">
+      <SettingsContent data-testid="scim-connection" variant="wide">
         <PageHeader
           aside={data && !forbidden
             ? (
