@@ -1,7 +1,6 @@
 import type { Translator } from "@bakery/i18n";
 import { ChevronRightIcon, ServerIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Card } from "@/components/ui/card";
+import { Panel, StatusDot } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { WorkerResponse } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -98,10 +97,10 @@ function reasonText(reason: MachineReason, translate: Translator): string {
     });
 }
 
-const SUMMARY_TONE = {
-  ok: "text-emerald-700 dark:text-emerald-400",
-  warn: "text-amber-700 dark:text-amber-400",
-  off: "text-muted-foreground",
+const DOT_TONE = {
+  ok: "success",
+  warn: "warning",
+  off: "neutral",
 } as const;
 
 const TONE = {
@@ -186,9 +185,10 @@ export function MachineList(
     );
   }
   return (
-    <Card className="gap-0 py-0" data-list-state={stale ? "stale" : "ready"}>
+    <Panel className="overflow-hidden">
       <div
-        className="px-4"
+        className="[&>[role=listitem]:last-child>a]:border-b-0"
+        data-list-state={stale ? "stale" : "ready"}
         role="list"
         aria-label={translate("machines.table" as never)}
       >
@@ -204,7 +204,7 @@ export function MachineList(
           return (
             <div key={row.id} role="listitem">
               <a
-                className="-mx-4 flex min-h-14 items-center gap-3 border-b border-border px-4 py-3 text-sm outline-none last:border-b-0 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex min-h-16 items-start gap-4 border-b border-line px-5 py-4 text-sm outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 max-md:flex-wrap"
                 data-agents-found={missing ? "none" : undefined}
                 data-machine-id={row.id}
                 data-slot="machine-row"
@@ -222,39 +222,38 @@ export function MachineList(
               >
                 <span
                   aria-hidden="true"
-                  className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
+                  className="grid size-10 shrink-0 place-items-center rounded-full border bg-raised text-subtle"
                 >
-                  <ServerIcon className="size-5" />
+                  <ServerIcon className="size-4.5" />
                 </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span
-                    className="truncate font-medium"
+                    className="text-base font-medium wrap-anywhere"
                     data-slot="machine-row-title"
                   >
                     {row.name}
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-sm text-subtle">
                     {describe(row, translate, locale, timeZone, agents)}
                   </span>
                 </span>
                 <span
-                  className={cn(
-                    "shrink-0 text-xs font-medium",
-                    SUMMARY_TONE[tone],
-                  )}
+                  className="shrink-0 pt-1 text-sm max-md:order-last max-md:basis-full max-md:pl-14 max-md:pt-0"
                   data-slot="machine-row-summary"
                   data-tone={tone}
                 >
-                  {translate(
-                    (missing
-                      ? "machines.badge.noAgents"
-                      : `machines.badge.${badge}`) as never,
-                  )}
+                  <StatusDot tone={DOT_TONE[tone]}>
+                    {translate(
+                      (missing
+                        ? "machines.badge.noAgents"
+                        : `machines.badge.${badge}`) as never,
+                    )}
+                  </StatusDot>
                 </span>
                 {missing || machineRowAction(row) === "fix"
                   ? (
                     <span
-                      className="shrink-0 text-xs font-medium text-primary"
+                      className="shrink-0 pt-1 text-sm font-medium text-brand max-md:order-last max-md:pt-0"
                       data-slot="machine-row-action"
                     >
                       {missing
@@ -265,13 +264,13 @@ export function MachineList(
                   : null}
                 <ChevronRightIcon
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground"
+                  className="mt-1.5 size-4 shrink-0 text-faint max-md:hidden"
                 />
               </a>
             </div>
           );
         })}
       </div>
-    </Card>
+    </Panel>
   );
 }

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { StepItem, StepList } from "@/components/ui/step-list";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Panel } from "@/components/ui/panel";
 import { InlineLink } from "@/components/ui/inline-link";
 import type { WorkerEnrollmentListResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -266,7 +266,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
   }
   if (!isAdmin) {
     return frame(
-      <Card className="px-6">
+      <Panel className="flex flex-col gap-6 p-6">
         <ArtifactNotice tone="information">
           {translate("machines.add.notAdmin" as never)}
         </ArtifactNotice>
@@ -275,12 +275,12 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
             {translate("machines.add.back" as never)}
           </Button>
         </div>
-      </Card>,
+      </Panel>,
     );
   }
   if (gone) {
     return frame(
-      <Card className="px-6">
+      <Panel className="flex flex-col gap-6 p-6">
         <ArtifactNotice tone="warning">
           {translate("machines.add.gone" as never)}
         </ArtifactNotice>
@@ -293,7 +293,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
             {translate("machines.add.back" as never)}
           </Button>
         </div>
-      </Card>,
+      </Panel>,
     );
   }
 
@@ -425,7 +425,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
 
   return frame(
     <div className="flex flex-col gap-4">
-      <Card className="px-6 py-0">
+      <Panel className="px-6">
         <StepList label={translate("machines.add.stepsLabel" as never)}>
           <StepItem
             number={1}
@@ -492,7 +492,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
             />
           </StepItem>
         </StepList>
-      </Card>
+      </Panel>
       <AddFooter
         expiresAt={issued?.expiresAt ?? status.data?.expiresAt ?? null}
         name={machineName}

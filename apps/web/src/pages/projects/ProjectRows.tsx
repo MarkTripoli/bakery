@@ -1,7 +1,7 @@
 import type { Translator } from "@bakery/i18n";
 import { ChevronRightIcon } from "lucide-react";
 import { ProviderMark } from "@/components/provider-mark";
-import { Card } from "@/components/ui/card";
+import { Panel, StatusDot } from "@/components/ui/panel";
 import type { RepositoryResponse } from "../../api/client.ts";
 import { repositoryBadge, repositoryName } from "./project-state.ts";
 
@@ -28,9 +28,9 @@ const STATUS = {
   },
 } as const;
 
-const TONE_CLASS = {
-  warn: "shrink-0 text-xs font-medium text-amber-900 dark:text-amber-200",
-  off: "shrink-0 text-xs text-muted-foreground",
+const DOT_TONE = {
+  warn: "warning",
+  off: "neutral",
 } as const;
 
 function line(repository: RepositoryResponse, translate: Translator): string {
@@ -49,13 +49,13 @@ export function ProjectRows(
   },
 ) {
   return (
-    <Card className="gap-0 py-0">
+    <Panel className="overflow-hidden">
       {repositories.map((repository) => {
         const badge = repositoryBadge(repository);
         const status = badge === null ? null : STATUS[badge];
         return (
           <a
-            className="flex min-h-14 items-center gap-3 border-b px-4 py-3 outline-none last:border-b-0 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex min-h-16 items-start gap-4 border-b border-line px-5 py-4 outline-none last:border-b-0 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 max-md:flex-wrap"
             data-repository-id={repository.id}
             data-slot="settings-index-row"
             href={`/projects/repositories/${repository.id}`}
@@ -71,40 +71,42 @@ export function ProjectRows(
           >
             <span
               aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted"
+              className="grid size-10 shrink-0 place-items-center rounded-full border bg-raised"
             >
               <ProviderMark name="GitHub" provider="github" />
             </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-medium">
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-base font-medium wrap-anywhere">
                 {repositoryName(repository)}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-sm text-subtle">
                 {line(repository, translate)}
               </span>
             </span>
             {status === null ? null : (
               <span
-                className={TONE_CLASS[status.tone]}
+                className="shrink-0 pt-1 text-sm max-md:order-last max-md:basis-full max-md:pl-14 max-md:pt-0"
                 data-tone={status.tone}
               >
-                {translate(status.label as never)}
+                <StatusDot tone={DOT_TONE[status.tone]}>
+                  {translate(status.label as never)}
+                </StatusDot>
               </span>
             )}
             {badge === "notSetUp"
               ? (
-                <span className="text-sm font-medium text-primary">
+                <span className="shrink-0 pt-1 text-sm font-medium text-brand max-md:order-last max-md:pt-0">
                   {translate("projects.list.row.setUpAction" as never)}
                 </span>
               )
               : null}
             <ChevronRightIcon
               aria-hidden="true"
-              className="size-4 shrink-0 text-muted-foreground"
+              className="mt-1.5 size-4 shrink-0 text-faint max-md:hidden"
             />
           </a>
         );
       })}
-    </Card>
+    </Panel>
   );
 }

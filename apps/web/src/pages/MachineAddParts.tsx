@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { formatList, type Translator } from "@bakery/i18n";
 import { Loader2Icon } from "lucide-react";
 import { CodeBlock, SetupKey } from "@/components/ui/code-block";
-import { PageHeader, SettingsContent } from "@/components/ui/page-header";
+import { SettingsContent } from "@/components/ui/page-header";
+import { PageHero } from "@/components/ui/page-hero";
 import { StepItem, StepList } from "@/components/ui/step-list";
 import { Button } from "@/components/ui/button";
 import { InlineLink } from "@/components/ui/inline-link";
@@ -53,12 +54,7 @@ export function AddFrame(
         />
       </ShellSlot>
       <SettingsContent data-testid={testId}>
-        <PageHeader
-          flush
-          variant="list"
-          title={title}
-          {...(subtitle === undefined ? {} : { subtitle })}
-        />
+        <PageHero title={title} lead={subtitle} />
         {children}
       </SettingsContent>
     </>
