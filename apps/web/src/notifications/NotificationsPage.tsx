@@ -34,6 +34,8 @@ import {
   InboxMore,
   InboxPage,
 } from "../components/inbox/inbox.tsx";
+import { PageWithRail } from "@/components/page-rail/page-rail";
+import { InboxRail } from "../pages/page-rails.tsx";
 import { Notice } from "../pages/task-conversation/Notice.tsx";
 
 export type NotificationsPageProps = {
@@ -411,60 +413,62 @@ export function NotificationsPage(
   const selectable = list.isPending || rows.length > 0;
 
   return (
-    <InboxPage>
-      {heading}
-      <MarkAllReadToast />
-      {markAllToast !== null || toast === null ? null : (
-        <AppToast
-          dismissLabel={translate("core.actions.dismiss")}
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-          tone={toast.tone}
-        />
-      )}
-      {missingNotice
-        ? <Notice>{translate("notifications.missing")}</Notice>
-        : null}
-      {offline && !(disconnected && list.isPending)
-        ? <Notice>{translate("notifications.offline")}</Notice>
-        : null}
-      {markAllFailed
-        ? (
-          <Notice tone="error" action={tryAgain(() => void markAllRead())}>
-            {translate("notifications.markAll.failed")}
-          </Notice>
-        )
-        : null}
-      {list.isError && rows.length > 0
-        ? (
-          <Notice tone="error" action={retry}>
-            {translate("notifications.failed")}
-          </Notice>
-        )
-        : null}
-      <InboxFrame
-        action={phone ? null : markAllButton}
-        label={translate("notifications.title")}
-        onView={(id) => {
-          if (isNotificationView(id)) onViewChange(id);
-        }}
-        phone={phone}
-        selectAll={selectable
-          ? {
-            label: translate("notifications.bulk.selectAll"),
-            checked: everySelected,
-            mixed: selectedRows.length > 0 && !everySelected,
-            disabled: list.isPending,
-            onChange: (checked) =>
-              setSelected(checked ? new Set(loadedIds) : new Set()),
-          }
-          : undefined}
-        selection={selection}
-        view={view}
-        views={views}
-      >
-        {body}
-      </InboxFrame>
-    </InboxPage>
+    <PageWithRail rail={<InboxRail />}>
+      <InboxPage>
+        {heading}
+        <MarkAllReadToast />
+        {markAllToast !== null || toast === null ? null : (
+          <AppToast
+            dismissLabel={translate("core.actions.dismiss")}
+            message={toast.message}
+            onDismiss={() => setToast(null)}
+            tone={toast.tone}
+          />
+        )}
+        {missingNotice
+          ? <Notice>{translate("notifications.missing")}</Notice>
+          : null}
+        {offline && !(disconnected && list.isPending)
+          ? <Notice>{translate("notifications.offline")}</Notice>
+          : null}
+        {markAllFailed
+          ? (
+            <Notice tone="error" action={tryAgain(() => void markAllRead())}>
+              {translate("notifications.markAll.failed")}
+            </Notice>
+          )
+          : null}
+        {list.isError && rows.length > 0
+          ? (
+            <Notice tone="error" action={retry}>
+              {translate("notifications.failed")}
+            </Notice>
+          )
+          : null}
+        <InboxFrame
+          action={phone ? null : markAllButton}
+          label={translate("notifications.title")}
+          onView={(id) => {
+            if (isNotificationView(id)) onViewChange(id);
+          }}
+          phone={phone}
+          selectAll={selectable
+            ? {
+              label: translate("notifications.bulk.selectAll"),
+              checked: everySelected,
+              mixed: selectedRows.length > 0 && !everySelected,
+              disabled: list.isPending,
+              onChange: (checked) =>
+                setSelected(checked ? new Set(loadedIds) : new Set()),
+            }
+            : undefined}
+          selection={selection}
+          view={view}
+          views={views}
+        >
+          {body}
+        </InboxFrame>
+      </InboxPage>
+    </PageWithRail>
   );
 }
