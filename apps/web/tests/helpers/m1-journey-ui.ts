@@ -48,14 +48,14 @@ export const chooseWorkflow = (page: Page) =>
     label: "Fixed coding",
   });
 export const startRunButton = (page: Page) =>
-  page.getByRole("button", { name: "Start run", exact: true });
+  page.getByRole("button", { name: "Start agent", exact: true });
 export const questionCard = (page: Page) =>
   page.locator('[data-ui-component="questionCard"]');
 
 /** Sends one message with the given intent (task-conversation-real-api:99). */
 export async function say(
   page: Page,
-  intent: "Discuss" | "Ask agent",
+  intent: "Team note" | "Agent",
   body: string,
 ) {
   await page.getByLabel(intent, { exact: true }).check({ force: true });

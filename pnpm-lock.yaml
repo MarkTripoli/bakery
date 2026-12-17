@@ -452,6 +452,9 @@ importers:
       lucide-react:
         specifier: 1.91.0
         version: 1.91.0(@types/react@19.3.3)(react@19.3.1)
+      markdown-it:
+        specifier: 15.0.3
+        version: 15.0.3
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
@@ -470,6 +473,9 @@ importers:
       sonner:
         specifier: 2.0.8
         version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
     devDependencies:
       '@axe-core/playwright':
         specifier: 4.14.1

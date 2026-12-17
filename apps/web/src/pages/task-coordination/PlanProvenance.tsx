@@ -82,6 +82,7 @@ export function PlanProvenance(
       >
         {href === null ? <span>{label}</span> : (
           <InlineLink
+            className="text-foreground"
             href={href}
             onClick={(event) => {
               event.preventDefault();

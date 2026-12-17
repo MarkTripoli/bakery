@@ -1,4 +1,4 @@
-import * as UI from "@bakery/ui";
+import { MutedLine } from "@/components/states";
 import type { RunStepListResponse } from "../api/client.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -16,7 +16,7 @@ export function SeatMemoryLine(
   const say = (key: string, values: Record<string, string | number>) =>
     translate(`tasks.run.memory.${key}` as never, values as never);
   return (
-    <UI.Text data-seat-memory-line variant="muted">
+    <MutedLine data-seat-memory-line>
       {withLink(
         say(memory.leftOut === 0 ? "all" : "some", {
           given: memory.given,
@@ -32,6 +32,6 @@ export function SeatMemoryLine(
           {say("link", { total })}
         </RouterLink>,
       )}
-    </UI.Text>
+    </MutedLine>
   );
 }
