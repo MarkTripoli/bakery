@@ -185,7 +185,7 @@ function StepLine({ step }: { step: SessionThreadStep }) {
         : null}
       <span
         className={cn(
-          "ui-activity-line__text min-w-0 flex-1 !items-baseline truncate",
+          "ui-activity-line__text min-w-0 flex-1 !items-baseline !whitespace-normal [overflow-wrap:anywhere]",
           tone === "danger" && "text-destructive",
         )}
       >
