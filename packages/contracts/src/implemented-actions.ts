@@ -312,6 +312,10 @@ export const AgentImplementedAction = Object.freeze(
     SpendSettingsPut: "spendSettings.put",
     AccountSwitchingRulesGet: "accountSwitchingRules.get",
     AccountSwitchingRulesPut: "accountSwitchingRules.put",
+    LabelRulesList: "labelRules.list",
+    LabelRulesGet: "labelRules.get",
+    LabelRulesCreate: "labelRules.create",
+    LabelRulesUpdate: "labelRules.update",
   } as const satisfies Record<string, CatalogActionName>,
 );
 export const agentImplementedActions = Object.freeze(
