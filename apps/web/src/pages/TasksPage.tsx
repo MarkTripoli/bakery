@@ -98,6 +98,8 @@ import {
 import { WORK_VIEWS, type WorkView } from "./work-address.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { WorkTabs } from "./WorkTabs.tsx";
+import { PageWithRail } from "@/components/page-rail/page-rail";
+import { TasksRail } from "./page-rails.tsx";
 import { DeliveryReportMenu } from "./DeliveryReportMenu.tsx";
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { openStepApproval } from "./task-step-approval/model.ts";
@@ -885,6 +887,19 @@ function TaskListPage(
     ? outOfDate
     : null;
   const bare = list.broken || list.firstUse;
+  const screen = (
+    <TaskListScreen
+      tabs={<WorkTabs selected="tasks" />}
+      busy={list.refreshing}
+      groups={list.groups}
+      older={list.older}
+      onOpen={list.open}
+      shown={bare || list.unread ? undefined : list.shown}
+      toolbar={bare ? undefined : list.toolbar}
+    >
+      {block}
+    </TaskListScreen>
+  );
   return (
     <>
       {bare ? null : (
@@ -895,17 +910,9 @@ function TaskListPage(
           </div>
         </ShellSlot>
       )}
-      <TaskListScreen
-        tabs={<WorkTabs selected="tasks" />}
-        busy={list.refreshing}
-        groups={list.groups}
-        older={list.older}
-        onOpen={list.open}
-        shown={bare || list.unread ? undefined : list.shown}
-        toolbar={bare ? undefined : list.toolbar}
-      >
-        {block}
-      </TaskListScreen>
+      {bare
+        ? screen
+        : <PageWithRail rail={<TasksRail />}>{screen}</PageWithRail>}
     </>
   );
 }
