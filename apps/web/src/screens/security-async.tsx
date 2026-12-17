@@ -90,7 +90,10 @@ export function SecurityAsyncBoundary(
         <LoadFailedState
           scene={card || framed ? undefined : "forbidden"}
           action={
-            <InlineRouterLink to={PERSONAL_SETTINGS_PATH}>
+            <InlineRouterLink
+              to={PERSONAL_SETTINGS_PATH}
+              className="text-primary-hover"
+            >
               {translate("settings.async.forbiddenAction")}
             </InlineRouterLink>
           }

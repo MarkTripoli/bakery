@@ -34,7 +34,7 @@ export function ConnectedClientsScreen(
 ) {
   const { translate } = useI18n();
   return (
-    <PageFrame data-testid="connected-clients">
+    <PageFrame data-testid="connected-clients" className="max-w-[760px]">
       <PageTitle
         subtitle={translate("auth.settings.clients.description")}
         title={translate("auth.settings.clients.title")}

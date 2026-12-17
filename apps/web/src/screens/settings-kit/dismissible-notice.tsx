@@ -5,9 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { XIcon } from "lucide-react";
 import { Notice, type NoticeTone } from "@/components/page-layout";
-import { Button } from "@/components/ui/button";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 const AUTO_DISMISS_MS = 6000;
@@ -54,18 +52,10 @@ export function DismissibleNotice(
     <Notice
       {...props}
       {...hold}
-      action={
-        <Button
-          aria-label={dismissLabel ?? translate("core.actions.dismiss")}
-          onClick={onDismiss}
-          className="pointer-coarse:size-11"
-          size="icon-sm"
-          type="button"
-          variant="ghost"
-        >
-          <XIcon aria-hidden="true" />
-        </Button>
-      }
+      dismiss={{
+        label: dismissLabel ?? translate("core.actions.dismiss"),
+        onDismiss,
+      }}
       tone={tone}
     >
       {children}

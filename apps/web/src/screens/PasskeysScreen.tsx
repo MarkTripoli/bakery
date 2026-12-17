@@ -108,7 +108,10 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
   if (view.kind === "rename") {
     const name = target?.name ?? "";
     return (
-      <PageFrame data-testid="passkeys-rename">
+      <PageFrame
+        data-testid="passkeys-rename"
+        className="[overflow-wrap:anywhere]"
+      >
         <PageTitle
           title={translate("passkeys.rename.title")}
           subtitle={translate("passkeys.rename.description")}
@@ -190,7 +193,10 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
     const signInRequired = failureKind === "passwordNotSet";
     const codeInvalid = failureKind === "invalidCode";
     return (
-      <PageFrame data-testid="passkeys-remove">
+      <PageFrame
+        data-testid="passkeys-remove"
+        className="[overflow-wrap:anywhere]"
+      >
         <PageTitle
           title={translate("passkeys.remove.title")}
           subtitle={translate("passkeys.remove.description", { name })}
