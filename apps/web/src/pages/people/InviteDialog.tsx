@@ -1,5 +1,10 @@
 import { useEffect } from "react";
-import * as UI from "@bakery/ui";
+import { AppDialog } from "@/components/app-dialog";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { LoadingButton } from "@/components/loading-button";
+import { SelectField } from "@/components/select-field";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { InviteDraft } from "./use-people-actions.ts";
 import { isRole, ROLE_KEYS, ROLES } from "./people-shared.ts";
@@ -25,38 +30,39 @@ export function InviteDialog(
     if (open) document.getElementById(EMAIL_ID)?.focus();
   }, [open]);
   return (
-    <UI.Dialog
+    <AppDialog
+      busy={busy}
       data-testid="org-access-invite-dialog"
       footer={
-        <UI.Inline gap="compact" variant="end">
-          <UI.Button
+        <>
+          <Button
+            className="pointer-coarse:h-11"
             disabled={busy}
             onClick={onClose}
             type="button"
-            variant="quiet"
+            variant="ghost"
           >
             {translate("settings.orgAccess.cancel")}
-          </UI.Button>
-          <UI.Button
+          </Button>
+          <LoadingButton
             data-testid="org-access-invite-send"
             form={FORM_ID}
             loading={busy}
             type="submit"
           >
             {translate("settings.orgAccess.invite.send")}
-          </UI.Button>
-        </UI.Inline>
+          </LoadingButton>
+        </>
       }
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
       open={open}
-      state={busy ? "submitting" : error ? "error" : "open"}
       title={translate("settings.orgAccess.invite.title")}
-      variant="form"
     >
       <form
         aria-label={translate("settings.orgAccess.invite.title")}
+        className="flex flex-col gap-4"
         data-testid={FORM_ID}
         id={FORM_ID}
         noValidate
@@ -65,37 +71,36 @@ export function InviteDialog(
           onSend();
         }}
       >
-        <UI.Stack gap="standard">
-          <UI.Field
-            error={error ?? undefined}
-            htmlFor={EMAIL_ID}
-            label={translate("settings.orgAccess.invite.email")}
-            state={error ? "invalid" : "default"}
-          >
-            <UI.TextInput
-              autoComplete="off"
-              id={EMAIL_ID}
-              invalid={error !== null}
-              name="email"
-              onChange={(email) => onChange({ ...draft, email })}
-              type="email"
-              value={draft.email}
-            />
-          </UI.Field>
-          <UI.Combobox
-            label={translate("settings.orgAccess.invite.role")}
-            onChange={(event) => {
-              const role = event.target.value;
-              if (isRole(role)) onChange({ ...draft, role });
-            }}
-            options={ROLES.map((role) => ({
-              value: role,
-              label: translate(ROLE_KEYS[role]),
-            }))}
-            value={draft.role}
+        <FormField
+          error={error ?? undefined}
+          htmlFor={EMAIL_ID}
+          label={translate("settings.orgAccess.invite.email")}
+        >
+          <Input
+            aria-describedby={fieldDescription(EMAIL_ID, error, undefined)}
+            aria-invalid={error !== null || undefined}
+            autoComplete="off"
+            id={EMAIL_ID}
+            name="email"
+            onChange={(event) =>
+              onChange({ ...draft, email: event.target.value })}
+            type="email"
+            value={draft.email}
           />
-        </UI.Stack>
+        </FormField>
+        <SelectField
+          label={translate("settings.orgAccess.invite.role")}
+          onChange={(event) => {
+            const role = event.target.value;
+            if (isRole(role)) onChange({ ...draft, role });
+          }}
+          options={ROLES.map((role) => ({
+            value: role,
+            label: translate(ROLE_KEYS[role]),
+          }))}
+          value={draft.role}
+        />
       </form>
-    </UI.Dialog>
+    </AppDialog>
   );
 }

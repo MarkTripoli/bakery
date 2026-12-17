@@ -1,4 +1,4 @@
-import type { IconGlyphName } from "@bakery/ui";
+import type { IconGlyphName } from "@/components/icon-glyph";
 import type {
   AgentDefinitionResponse,
   WorkflowDefinitionResponse,

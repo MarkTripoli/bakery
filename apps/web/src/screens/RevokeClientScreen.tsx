@@ -1,7 +1,8 @@
+import { LoadingButton } from "@/components/loading-button";
+import { Notice, Panel } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
-import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { BusyButton } from "./settings-kit/busy-button.tsx";
 import {
   isDisconnected,
   SecurityAsyncBoundary,
@@ -37,13 +38,16 @@ export function RevokeClientScreen(
 ) {
   const { translate } = useI18n();
   return (
-    <PageFrame data-testid="revoke-client">
-      <PageTitle
-        subtitle={translate("auth.settings.clients.revoke.description", {
+    <SettingsContent data-testid="revoke-client">
+      <PageHeader
+        titleScale="settings"
+        description={translate("auth.settings.clients.revoke.description", {
           client: clientName,
           organization: organizationName,
         })}
+        flush
         title={translate("auth.settings.clients.revoke.title")}
+        variant="list"
       />
       <SecurityAsyncBoundary
         emptyDescription={translate("auth.settings.clients.emptyDescription")}
@@ -62,24 +66,24 @@ export function RevokeClientScreen(
                 : "auth.settings.clients.revoke.warning",
             )}
           </Notice>
-          <div className="flex flex-wrap items-center gap-2">
-            <BusyButton
+          <div className="flex flex-wrap gap-2">
+            <LoadingButton
               data-testid="revoke-client-confirm"
               disabled={isDisconnected(async)}
-              busy={pending}
+              loading={pending}
               onClick={onConfirm}
               variant="destructive"
             >
               {pending
                 ? translate("auth.common.pendingAction")
                 : translate("auth.settings.clients.revoke.confirm")}
-            </BusyButton>
+            </LoadingButton>
             <Button onClick={onCancel} variant="ghost">
               {translate("auth.settings.clients.revoke.cancel")}
             </Button>
           </div>
         </Panel>
       </SecurityAsyncBoundary>
-    </PageFrame>
+    </SettingsContent>
   );
 }

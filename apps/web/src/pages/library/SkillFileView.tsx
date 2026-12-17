@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { CodeEditor, codeLanguage } from "@bakery/ui";
+import { CodeEditor } from "@/components/code-editor";
+import { codeLanguage } from "@/lib/code-language";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArtifactViewer } from "@/components/artifact-viewer";

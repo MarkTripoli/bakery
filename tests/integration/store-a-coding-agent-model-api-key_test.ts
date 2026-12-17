@@ -180,11 +180,20 @@ test("a model API key longer than the worker can redact is refused on save and r
       undefined,
       { method: "POST", ifMatch: '"v1"' },
     );
-    assertEquals(refused.status, 422, await refused.clone().text());
-    const problem = await refused.json() as { issues?: { code: string }[] };
-    assertEquals(problem.issues?.map((issue) => issue.code), [
-      "model_key_too_long",
-    ]);
+    assertEquals(refused.status, 400, await refused.clone().text());
+    const problem = await refused.json() as {
+      code?: string;
+      issues?: { code: string; path: string[] }[];
+    };
+    assertEquals(problem.code, "MALFORMED_REQUEST");
+    assertEquals(
+      problem.issues?.every((issue) => issue.path.join(".") === "value"),
+      true,
+    );
+    assertEquals(
+      problem.issues?.some((issue) => issue.code === "too_big"),
+      true,
+    );
     assertEquals(f.calls(), calls, "the provider never sees the long key");
   } finally {
     await f.cleanup();

@@ -1,6 +1,13 @@
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { ChevronLeftIcon } from "lucide-react";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type { MemoryEntryResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { memoryRevisionsQueryOptions } from "../../api/query.ts";
@@ -15,7 +22,6 @@ import {
   sourceLine,
 } from "./memory-state.ts";
 
-/** The badge's tone: a fact in use is success; amber is only for a suggestion waiting on a person. */
 export function memoryBadgeTone(
   badge: MemoryBadge,
 ): "neutral" | "success" | "warning" {
@@ -31,7 +37,6 @@ export function MemoryFactSheet(
     readonly canManage: boolean;
     readonly entry: MemoryEntryResponse;
     readonly onClose: () => void;
-    /** Opens the source document at its cited version (a path in this app). */
     readonly onOpenSource: (href: string) => void;
     readonly phone: boolean;
     readonly repositoryName: string | null;
@@ -43,13 +48,10 @@ export function MemoryFactSheet(
   const revisions = useQuery(memoryRevisionsQueryOptions(api, scope, entry.id));
   const queryClient = useQueryClient();
   const [checking, setChecking] = useState(false);
-  // The source box reads the fact from the list, so a retry reads the list again
-  // (and the history with it), not only the history.
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ["protected"] });
   const current = entry.currentRevision;
   const badge = memoryBadge(entry);
-  // The current wording carries the fact's own state, not always "In use".
   const stateBadge = entry.status === "proposed"
     ? "suggested"
     : entry.status === "retired"
@@ -64,9 +66,6 @@ export function MemoryFactSheet(
     new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
       new Date(iso),
     );
-
-  // The cited version opens in the files browser; only an available source has
-  // a version this reader may open (the id is null for no access).
   const sourceVersionId = current?.sourceArtifactVersionId ?? null;
   const sourceHref = source.kind === "available" && sourceVersionId !== null
     ? `/files/versions/${sourceVersionId}`
@@ -79,15 +78,14 @@ export function MemoryFactSheet(
     : "";
   const sourceBox = source.kind === "available"
     ? (
-      <UI.Stack gap="tight" data-testid="memory-source">
-        {sourceHref === null ? <UI.Text>{sourceText}</UI.Text> : (
+      <div className="flex flex-col gap-1" data-testid="memory-source">
+        {sourceHref === null ? <p className="text-sm">{sourceText}</p> : (
           <>
-            <UI.Text>
-              <UI.Link
-                variant="sentence"
+            <p className="text-sm">
+              <a
+                className="font-medium underline underline-offset-4 hover:text-primary"
                 href={sourceHref}
                 onClick={(event) => {
-                  // Let a modified click (new tab) go to the browser.
                   if (
                     event.metaKey || event.ctrlKey || event.shiftKey ||
                     event.button !== 0
@@ -97,66 +95,68 @@ export function MemoryFactSheet(
                 }}
               >
                 {sourceText}
-              </UI.Link>
-            </UI.Text>
-            <UI.Text variant="muted">
+              </a>
+            </p>
+            <p className="text-sm text-muted-foreground">
               {translate("library.memory.source.exactVersion" as never)}
-            </UI.Text>
+            </p>
           </>
         )}
-      </UI.Stack>
+      </div>
     )
     : (
-      <UI.InlineNotice
-        tone="neutral"
-        data-testid="memory-source"
-        action={source.kind === "unknown"
-          ? (
-            <UI.Button
-              variant="secondary"
-              disabled={checking}
-              onClick={() => {
-                setChecking(true);
-                void refresh().finally(() => setChecking(false));
-              }}
-            >
-              {translate(
-                (checking
-                  ? "library.memory.source.checking"
-                  : "library.memory.source.retry") as never,
-              )}
-            </UI.Button>
-          )
-          : undefined}
-      >
-        <UI.Stack gap="tight">
-          <UI.Text>
-            <strong>
-              {translate(
-                `library.memory.source.${source.kind}.title` as never,
-              )}
-            </strong>
-          </UI.Text>
-          <UI.Text>
-            {translate(`library.memory.source.${source.kind}.body` as never)}
-          </UI.Text>
-        </UI.Stack>
-      </UI.InlineNotice>
+      <div data-testid="memory-source">
+        <ArtifactNotice
+          tone="information"
+          action={source.kind === "unknown"
+            ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={checking}
+                onClick={() => {
+                  setChecking(true);
+                  void refresh().finally(() => setChecking(false));
+                }}
+              >
+                {translate(
+                  (checking
+                    ? "library.memory.source.checking"
+                    : "library.memory.source.retry") as never,
+                )}
+              </Button>
+            )
+            : undefined}
+        >
+          <div className="flex flex-col gap-1">
+            <p>
+              <strong>
+                {translate(
+                  `library.memory.source.${source.kind}.title` as never,
+                )}
+              </strong>
+            </p>
+            <p>
+              {translate(`library.memory.source.${source.kind}.body` as never)}
+            </p>
+          </div>
+        </ArtifactNotice>
+      </div>
     );
 
   const history = [...(revisions.data ?? [])].sort((a, b) =>
     b.revision - a.revision
   );
   const content = (
-    <UI.Stack gap="standard">
-      <UI.DescriptionList>
-        <UI.DescriptionItem
+    <div className="flex flex-col gap-4">
+      <DescriptionList>
+        <DescriptionItem
           title={translate("library.memory.fact.source" as never)}
           description={sourceBox}
         />
         {current === null ? null : (
           <>
-            <UI.DescriptionItem
+            <DescriptionItem
               title={translate("library.memory.fact.howSure" as never)}
               description={`${
                 translate(
@@ -166,7 +166,7 @@ export function MemoryFactSheet(
                 )
               }. ${translate("library.memory.fact.howSureHelp" as never)}`}
             />
-            <UI.DescriptionItem
+            <DescriptionItem
               title={translate("library.memory.fact.expires" as never)}
               description={current.expiresAt === null
                 ? translate("library.memory.fact.never" as never)
@@ -174,35 +174,45 @@ export function MemoryFactSheet(
             />
           </>
         )}
-      </UI.DescriptionList>
+      </DescriptionList>
       <MemoryFactActions canManage={canManage} entry={entry} phone={phone} />
-      <UI.Heading level="section">
+      <h2 className="text-base font-medium">
         {translate("library.memory.fact.history" as never)}
-      </UI.Heading>
+      </h2>
       {waitsForConnection(revisions)
         ? <OfflineRead message={translate("shell.states.historyOffline")} />
         : revisions.isPending
         ? (
-          <UI.Text variant="muted" role="status">
+          <p className="text-sm text-muted-foreground" role="status">
             {translate("library.memory.fact.historyLoading" as never)}
-          </UI.Text>
+          </p>
         )
         : revisions.isError
         ? (
-          <UI.InlineNotice tone="error">
+          <ArtifactNotice tone="error">
             {translate("library.memory.fact.historyError" as never)}
-          </UI.InlineNotice>
+          </ArtifactNotice>
         )
         : (
-          <UI.Stack gap="standard" role="list" data-testid="memory-history">
+          <div
+            className="flex flex-col gap-4"
+            role="list"
+            data-testid="memory-history"
+          >
             {history.map((revision) => (
-              <UI.Stack gap="tight" role="listitem" key={revision.id}>
-                <UI.Text
-                  variant={revision.id === current?.id ? undefined : "muted"}
+              <div
+                className="flex flex-col gap-1"
+                role="listitem"
+                key={revision.id}
+              >
+                <p
+                  className={revision.id === current?.id
+                    ? "text-sm"
+                    : "text-sm text-muted-foreground"}
                 >
                   {revision.body}
-                </UI.Text>
-                <UI.Text variant="caption">
+                </p>
+                <p className="text-xs text-muted-foreground">
                   {[
                     revision.id === current?.id
                       ? translate(
@@ -222,15 +232,13 @@ export function MemoryFactSheet(
                       : translate("library.memory.fact.reason" as never, {
                         reason: revision.reason,
                       }),
-                  ].filter((part) =>
-                    part !== null
-                  ).join(" · ")}
-                </UI.Text>
-              </UI.Stack>
+                  ].filter((part) => part !== null).join(" · ")}
+                </p>
+              </div>
             ))}
-          </UI.Stack>
+          </div>
         )}
-    </UI.Stack>
+    </div>
   );
   return (
     <div
@@ -241,43 +249,55 @@ export function MemoryFactSheet(
         if (event.key === "Escape") onClose();
       }}
     >
-      <UI.Stack gap="standard">
-        {phone ? null : (
-          <UI.Inline gap="compact">
-            <UI.Button variant="quiet" onClick={onClose}>
-              <UI.IconGlyph name="chevron-left" />
-              {close}
-            </UI.Button>
-          </UI.Inline>
-        )}
-        <UI.Stack gap="tight">
-          <UI.Heading level="page" data-testid="memory-fact-body">
+      <div className="flex flex-col gap-4">
+        {phone ? null : <BackButton label={close} onClose={onClose} />}
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-semibold" data-testid="memory-fact-body">
             {current?.body ?? ""}
-          </UI.Heading>
-          <UI.Inline gap="compact">
-            <UI.Badge tone={memoryBadgeTone(badge)}>
+          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <ToneBadge tone={memoryBadgeTone(badge)}>
               {translate(`library.memory.badge.${badge}` as never)}
-            </UI.Badge>
-            {repositoryName === null ? null : (
-              <UI.Text variant="muted">
-                {translate("library.memory.repository" as never, {
-                  name: repositoryName,
-                })}
-              </UI.Text>
-            )}
-          </UI.Inline>
-        </UI.Stack>
-        <UI.Panel>{content}</UI.Panel>
-      </UI.Stack>
+            </ToneBadge>
+            {repositoryName === null
+              ? null
+              : (
+                <p className="text-sm text-muted-foreground">
+                  {translate("library.memory.repository" as never, {
+                    name: repositoryName,
+                  })}
+                </p>
+              )}
+          </div>
+        </div>
+        <FactPanel>{content}</FactPanel>
+      </div>
     </div>
   );
 }
 
-/**
- * A link to a fact that cannot be shown: gone or not yours to see (both read
- * the same, so the page says nothing about which), or not loaded. It opens in
- * the same place a fact would, with Close.
- */
+function BackButton(
+  { label, onClose }: { readonly label: string; readonly onClose: () => void },
+) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        className="pointer-coarse:h-11"
+        type="button"
+        variant="ghost"
+        onClick={onClose}
+      >
+        <ChevronLeftIcon aria-hidden="true" />
+        {label}
+      </Button>
+    </div>
+  );
+}
+
+function FactPanel({ children }: { readonly children: ReactNode }) {
+  return <div className="rounded-lg border bg-card p-4">{children}</div>;
+}
+
 export function MemoryFactProblem(
   { kind, onClose, onRetry, phone }: {
     readonly kind: "missing" | "failed";
@@ -293,39 +313,33 @@ export function MemoryFactProblem(
       : "library.memory.fact.loadErrorTitle") as never,
   );
   const close = translate("library.memory.fact.close" as never);
-  const body = (
-    <UI.Stack gap="standard" data-testid="memory-fact-missing">
-      <UI.Text>
-        {translate(
-          (kind === "missing"
-            ? "library.memory.fact.notFoundBody"
-            : "library.memory.fact.loadErrorBody") as never,
-        )}
-      </UI.Text>
-      <UI.Inline gap="compact">
-        {kind === "failed"
-          ? (
-            <UI.Button variant="secondary" onClick={onRetry}>
-              {translate("library.memory.source.retry" as never)}
-            </UI.Button>
-          )
-          : null}
-        <UI.Button variant="secondary" onClick={onClose}>{close}</UI.Button>
-      </UI.Inline>
-    </UI.Stack>
-  );
   return (
-    <UI.Stack gap="standard">
-      {phone ? null : (
-        <UI.Inline gap="compact">
-          <UI.Button variant="quiet" onClick={onClose}>
-            <UI.IconGlyph name="chevron-left" />
-            {close}
-          </UI.Button>
-        </UI.Inline>
-      )}
-      <UI.Heading level="page">{title}</UI.Heading>
-      <UI.Panel>{body}</UI.Panel>
-    </UI.Stack>
+    <div className="flex flex-col gap-4">
+      {phone ? null : <BackButton label={close} onClose={onClose} />}
+      <h1 className="text-xl font-semibold">{title}</h1>
+      <FactPanel>
+        <div className="flex flex-col gap-4" data-testid="memory-fact-missing">
+          <p className="text-sm">
+            {translate(
+              (kind === "missing"
+                ? "library.memory.fact.notFoundBody"
+                : "library.memory.fact.loadErrorBody") as never,
+            )}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {kind === "failed"
+              ? (
+                <Button type="button" variant="outline" onClick={onRetry}>
+                  {translate("library.memory.source.retry" as never)}
+                </Button>
+              )
+              : null}
+            <Button type="button" variant="outline" onClick={onClose}>
+              {close}
+            </Button>
+          </div>
+        </div>
+      </FactPanel>
+    </div>
   );
 }

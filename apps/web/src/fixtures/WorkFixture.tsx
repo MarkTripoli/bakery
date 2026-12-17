@@ -114,6 +114,8 @@ export function WorkQueueFixture() {
         onView: setView,
         mine,
         onMine: setMine,
+        onRepository: () => undefined,
+        repositories: [],
         counts: { needs_you: "2", working: "2" },
       }}
     />

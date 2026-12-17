@@ -23,6 +23,7 @@ const KINDS = [
   "approval_requested",
   "question_asked",
   "document_version",
+  "label_hold",
 ] as const;
 
 test("every kind has wording, and every string exists in the catalog", () => {

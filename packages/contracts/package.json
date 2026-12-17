@@ -20,6 +20,7 @@
     "./quota-reset": "./src/quota-reset.ts",
     "./provider-incidents": "./src/provider-incidents.ts",
     "./behaviour-rules": "./src/behaviour-rules.ts",
+    "./label-rules": "./src/label-rules.ts",
     "./preview-tunnel": "./src/preview-tunnel.ts",
     "./freeform-tools": "./src/freeform-tools.ts",
     "./source-reasons": "./src/source-reasons.ts",

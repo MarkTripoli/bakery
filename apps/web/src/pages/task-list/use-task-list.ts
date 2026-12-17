@@ -40,7 +40,7 @@ const SEARCH_SETTLE_MS = 250;
 
 function useTaskPages(
   view: WorkView,
-  filters: { search?: string; creator?: "me" },
+  filters: { search?: string; creator?: "me"; repositoryId?: string },
   enabled: boolean,
 ) {
   const api = useBakeryApi();
@@ -94,12 +94,14 @@ function useSearchAddress() {
       q: address.q,
       view: address.view,
       mine: address.mine,
+      repository: address.repository,
       ...Object.fromEntries(LEGACY_KEYS.map((key) => [key, undefined])),
     });
   }, [
     rawSearch.q,
     rawSearch.view,
     rawSearch.mine,
+    rawSearch.repository,
     ...LEGACY_KEYS.map((key) => rawSearch[key]),
   ]);
   return { address, search, onSearch, write };
@@ -112,6 +114,9 @@ export type TaskListToolbar = Readonly<{
   onView: (view: WorkView | "all") => void;
   mine: boolean;
   onMine: (mine: boolean) => void;
+  repository?: string;
+  onRepository: (repository: string | undefined) => void;
+  repositories: readonly Readonly<{ id: string; name: string }>[];
   counts: Readonly<Partial<Record<WorkView, string>>>;
 }>;
 
@@ -132,6 +137,7 @@ export function useTaskList(scopeRestore: OrganizationScopeRestore) {
   const filters = {
     search: term,
     ...(address.mine ? { creator: "me" as const } : {}),
+    ...(address.repository ? { repositoryId: address.repository } : {}),
   };
   const pages: Record<WorkView, ReturnType<typeof useTaskPages>> = {
     needs_you: useTaskPages("needs_you", filters, true),
@@ -159,7 +165,9 @@ export function useTaskList(scopeRestore: OrganizationScopeRestore) {
   const forbidden = scopeFailure === "forbidden" ||
     errors.some((query) => refuses(query.error));
   const unread = read.some((query) => query.data === undefined);
-  const filtered = !!address.q || !!term || !!address.mine || view !== "all";
+  const filtered = !!address.q || !!term || !!address.mine ||
+    !!address.repository ||
+    view !== "all";
   const itemsOf = (id: WorkView) =>
     pages[id].data?.pages.flatMap((page) => page.items) ?? [];
   const none = shown.every((id) => itemsOf(id).length === 0);
@@ -213,10 +221,12 @@ export function useTaskList(scopeRestore: OrganizationScopeRestore) {
       : `${itemsOf(id).length}${pages[id].hasNextPage ? "+" : ""}`;
   const groups: TaskListGroup[] = unread ? [] : shown.flatMap((id) => {
     const items = itemsOf(id);
+    const ended = id === "done" && view === "all";
     return items.length === 0 ? [] : [{
       id,
-      title: t(`tasks.list.view.${id}`),
+      title: t(ended ? "tasks.list.ended" : `tasks.list.view.${id}`),
       count: countOf(id) ?? "",
+      folded: ended,
       items: items.map(rowOf),
     }];
   });
@@ -270,6 +280,10 @@ export function useTaskList(scopeRestore: OrganizationScopeRestore) {
         write({ view: next === "all" ? undefined : next }),
       mine: !!address.mine,
       onMine: (mine: boolean) => write({ mine: mine ? true : undefined }),
+      repository: address.repository,
+      onRepository: (repository: string | undefined) => write({ repository }),
+      repositories: [...repositoryNames].map(([id, name]) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name, locale)),
       counts: {
         needs_you: countOf("needs_you"),
         working: countOf("working"),

@@ -609,12 +609,14 @@ test.describe("settings routes and navigation", () => {
       );
       // One content width on every settings page (the personal pages used to
       // fill the main and Appearance was narrower).
-      const width = await page.locator('main [data-slot="page-frame"]').first()
+      const width = await page.locator(
+        'main :is(.ui-settings-content, [data-slot="settings-content"], [data-slot="page-frame"])',
+      ).first()
         .evaluate((node) => Math.round(node.getBoundingClientRect().width));
       columns.push(`${width}`);
     }
     expect(new Set(columns).size, columns.join(" | ")).toBe(1);
-    expect(columns[0]).toBe("896");
+    expect(columns[0]).toBe("760");
     expect(new Set(styles).size, styles.join(" | ")).toBe(1);
     expect(styles[0]).toMatch(/^Inter\b/);
   });

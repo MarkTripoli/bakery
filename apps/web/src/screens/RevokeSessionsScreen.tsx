@@ -1,11 +1,16 @@
-import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { LoadingButton } from "@/components/loading-button";
+import { Notice, Panel } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@/components/ui/empty";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
-import { BusyButton } from "./settings-kit/busy-button.tsx";
-import { ButtonRow } from "./settings-kit/button-row.tsx";
-import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
-import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
 
 export type RevokeSessionsScreenProps = {
   readonly state: "loading" | "error" | "confirm" | "success" | "notFound";
@@ -35,33 +40,44 @@ export function RevokeSessionsScreen(
   const { translate } = useI18n();
   if (state === "notFound") {
     return (
-      <PageFrame data-testid="revoke-sessions-not-found-page">
+      <SettingsContent data-testid="revoke-sessions-not-found-page">
         <Panel data-testid="revoke-sessions-not-found">
-          <SettingsEmpty
-            headingLevel={1}
-            action={
+          <Empty className="gap-4 p-8 md:p-8">
+            <EmptyHeader>
+              <h1 className="text-lg font-medium tracking-tight text-foreground">
+                {translate("auth.settings.sessions.revoke.notFoundTitle")}
+              </h1>
+              <EmptyDescription>
+                {translate(
+                  "auth.settings.sessions.revoke.notFoundDescription",
+                )}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
               <Button onClick={onBack} type="button" variant="outline">
                 {translate("auth.settings.sessions.revoke.notFoundBack")}
               </Button>
-            }
-            description={translate(
-              "auth.settings.sessions.revoke.notFoundDescription",
-            )}
-            title={translate("auth.settings.sessions.revoke.notFoundTitle")}
-          />
+            </EmptyContent>
+          </Empty>
         </Panel>
-      </PageFrame>
+      </SettingsContent>
     );
   }
   const success = state === "success";
   if (state === "loading" || state === "error") {
     return (
-      <PageFrame data-testid="revoke-sessions">
+      <SettingsContent data-testid="revoke-sessions">
         <Panel>
           {state === "loading"
             ? (
               <LoadingArea>
-                <SkeletonRows data-testid="revoke-sessions-loading" rows={2} />
+                <div
+                  data-testid="revoke-sessions-loading"
+                  className="flex flex-col gap-2"
+                >
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                </div>
               </LoadingArea>
             )
             : (
@@ -79,65 +95,66 @@ export function RevokeSessionsScreen(
               />
             )}
         </Panel>
-      </PageFrame>
+      </SettingsContent>
     );
   }
   return (
-    <PageFrame data-testid="revoke-sessions">
-      <PageTitle
+    <SettingsContent data-testid="revoke-sessions">
+      <PageHeader
+        titleScale="settings"
+        description={success
+          ? translate("auth.settings.sessions.revoke.successDescription")
+          : translate("auth.settings.sessions.revoke.confirmDescription", {
+            count,
+          })}
+        flush
         title={translate(
           success
             ? "auth.settings.sessions.revoke.successTitle"
             : "auth.settings.sessions.revoke.confirmTitle",
         )}
-        subtitle={success
-          ? translate("auth.settings.sessions.revoke.successDescription")
-          : translate("auth.settings.sessions.revoke.confirmDescription", {
-            count,
-          })}
+        variant="list"
       />
       <Panel>
-        <div className="flex flex-col gap-4">
-          {failed
-            ? (
-              <Notice tone="error">
-                {translate("auth.settings.sessions.revoke.failedNotice")}
-              </Notice>
-            )
-            : (
-              <Notice tone={success ? "success" : "warning"}>
-                {translate("auth.settings.sessions.revoke.staysSignedInNotice")}
-              </Notice>
-            )}
-          {success
-            ? (
-              <ButtonRow>
-                <Button onClick={onReturn} variant="outline">
-                  {translate("auth.settings.sessions.revoke.returnToSessions")}
-                </Button>
-              </ButtonRow>
-            )
-            : (
-              <ButtonRow>
-                <BusyButton
-                  data-testid="revoke-sessions-confirm"
-                  busy={pending}
-                  onClick={onConfirm}
-                  variant="destructive"
-                >
-                  {pending
-                    ? translate("auth.common.pendingAction")
-                    : translate("auth.settings.sessions.revoke.confirmButton", {
-                      count,
-                    })}
-                </BusyButton>
-                <Button onClick={onCancel} variant="ghost">
-                  {translate("auth.settings.sessions.revoke.cancel")}
-                </Button>
-              </ButtonRow>
-            )}
-        </div>
+        {failed
+          ? (
+            <Notice tone="error">
+              {translate("auth.settings.sessions.revoke.failedNotice")}
+            </Notice>
+          )
+          : (
+            <Notice tone={success ? "success" : "warning"}>
+              {translate("auth.settings.sessions.revoke.staysSignedInNotice")}
+            </Notice>
+          )}
+        {success
+          ? (
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={onReturn} variant="outline">
+                {translate("auth.settings.sessions.revoke.returnToSessions")}
+              </Button>
+            </div>
+          )
+          : (
+            <div className="flex flex-wrap gap-2">
+              <LoadingButton
+                data-testid="revoke-sessions-confirm"
+                loading={pending}
+                onClick={onConfirm}
+                variant="destructive"
+              >
+                {pending
+                  ? translate("auth.common.pendingAction")
+                  : translate("auth.settings.sessions.revoke.confirmButton", {
+                    count,
+                  })}
+              </LoadingButton>
+              <Button onClick={onCancel} variant="ghost">
+                {translate("auth.settings.sessions.revoke.cancel")}
+              </Button>
+            </div>
+          )}
       </Panel>
-    </PageFrame>
+    </SettingsContent>
   );
 }

@@ -1,5 +1,13 @@
 import { useEffect, useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -62,12 +70,14 @@ function personName(
 function ExpiryNote() {
   const copy = useApprovalCopy();
   return (
-    <UI.InlineNotice tone="information">
-      <UI.Stack gap="tight">
-        <UI.Text variant="strong">{copy("expiryTitle")}</UI.Text>
-        <UI.Text>{copy("expiryBody")}</UI.Text>
-      </UI.Stack>
-    </UI.InlineNotice>
+    <ArtifactNotice tone="information">
+      <div className="flex flex-col gap-1">
+        <p className="text-sm font-medium text-foreground">
+          {copy("expiryTitle")}
+        </p>
+        <p className="text-sm">{copy("expiryBody")}</p>
+      </div>
+    </ArtifactNotice>
   );
 }
 
@@ -81,30 +91,30 @@ function ReadOnlyApproval({ fields, people }: ApprovalPanelProps) {
       people.list.every((one) => one.principalId !== id)
     );
   return (
-    <UI.Stack gap="compact">
+    <div className="flex flex-col gap-2">
       {namesUnread
         ? (
           <LoadingArea>
-            <UI.Text>{copy("loading")}</UI.Text>
+            <p className="text-sm">{copy("loading")}</p>
           </LoadingArea>
         )
-        : <UI.Text>{copy("readAsks", { who: asked })}</UI.Text>}
-      <UI.Text>{copy("readWhat", { prompt: fields.prompt })}</UI.Text>
-      <UI.Text>
+        : <p className="text-sm">{copy("readAsks", { who: asked })}</p>}
+      <p className="text-sm">{copy("readWhat", { prompt: fields.prompt })}</p>
+      <p className="text-sm">
         {copy(fields.allowRequestChanges ? "readThree" : "readTwo")}
-      </UI.Text>
+      </p>
       {fields.approveLabel === "" && fields.rejectLabel === ""
         ? null
         : (
-          <UI.Text>
+          <p className="text-sm">
             {copy("readButtons", {
               approve: fields.approveLabel || copy("approvePlaceholder"),
               reject: fields.rejectLabel || copy("rejectPlaceholder"),
             })}
-          </UI.Text>
+          </p>
         )}
       <ExpiryNote />
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -138,30 +148,35 @@ function EditableApproval(
     setDraft((held) => ({ ...held, [field]: next }));
     onChange({ ...fields, [field]: next }, field);
   };
+  const promptError = draft.prompt.trim() === ""
+    ? props.promptProblem
+    : undefined;
   const free = people.list.filter((one) =>
     one.active && !fields.audience.includes(one.principalId)
   );
   const label = (field: "approveLabel" | "rejectLabel", name: string) => (
-    <UI.Field
+    <FormField
       htmlFor={`${base}-${field}`}
       label={copy(`${name}Label`)}
     >
-      <UI.TextInput
+      <Input
         autoComplete="off"
+        className="pointer-coarse:h-11"
         id={`${base}-${field}`}
         name={field}
-        onChange={(value) => type(field, value, APPROVAL_LABEL_MAX)}
+        onChange={(event) =>
+          type(field, event.currentTarget.value, APPROVAL_LABEL_MAX)}
         placeholder={copy(`${name}Placeholder`)}
         type="text"
         value={draft[field]}
       />
-    </UI.Field>
+    </FormField>
   );
   return (
-    <UI.Stack gap="standard" data-testid="approval-fields">
-      <UI.Stack gap="tight">
+    <div className="flex flex-col gap-4" data-testid="approval-fields">
+      <div className="flex flex-col gap-1">
         {offline && people.state === "loading" ? <OfflineRead /> : (
-          <UI.Combobox
+          <Combobox
             disabled={people.state !== "ready" ||
               fields.audience.length >= APPROVAL_MAX_PEOPLE}
             error={props.audienceProblems.length === 0
@@ -195,28 +210,41 @@ function EditableApproval(
         )}
         {people.state === "failed"
           ? (
-            <UI.InlineNotice
+            <ArtifactNotice
               tone="error"
               action={
-                <UI.Button variant="secondary" onClick={people.onRetry}>
+                <Button
+                  className="pointer-coarse:h-11"
+                  onClick={people.onRetry}
+                  variant="secondary"
+                >
                   {copy("retry")}
-                </UI.Button>
+                </Button>
               }
             >
               {copy("failed")}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )
           : null}
-        <UI.Inline gap="compact" data-testid="approval-people">
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-testid="approval-people"
+        >
           {fields.audience.length === 0
-            ? <UI.Badge tone="neutral">{copy("ownerChip")}</UI.Badge>
+            ? <Badge variant="secondary">{copy("ownerChip")}</Badge>
             : fields.audience.map((id) => {
               const name = personName(people, id, copy);
               return (
-                <UI.Inline gap="compact" key={id} data-controls="person">
-                  <UI.Badge tone="neutral" title={name}>{name}</UI.Badge>
-                  <UI.Button
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  data-controls="person"
+                  key={id}
+                >
+                  <Badge title={name} variant="secondary">{name}</Badge>
+                  <Button
                     aria-label={copy("removeNamed", { name })}
+                    className="pointer-coarse:h-11"
+                    size="sm"
                     onClick={() => {
                       onChange({
                         ...fields,
@@ -226,25 +254,30 @@ function EditableApproval(
                         globalThis.document.getElementById(audienceId)
                       );
                     }}
-                    variant="quiet"
+                    variant="ghost"
                   >
                     {copy("remove")}
-                  </UI.Button>
-                </UI.Inline>
+                  </Button>
+                </div>
               );
             })}
-        </UI.Inline>
-        <UI.Text variant="caption">{copy("whoHelp")}</UI.Text>
-      </UI.Stack>
-      <UI.Field
-        error={draft.prompt.trim() === "" ? props.promptProblem : undefined}
+        </div>
+        <p className="text-xs text-muted-foreground">{copy("whoHelp")}</p>
+      </div>
+      <FormField
+        error={promptError}
         hint={copy("promptHelp")}
         htmlFor={promptId}
         label={copy("prompt")}
         required
-        variant="textarea"
       >
-        <textarea
+        <Textarea
+          aria-describedby={fieldDescription(
+            promptId,
+            promptError,
+            copy("promptHelp"),
+          )}
+          aria-invalid={promptError === undefined ? undefined : true}
           id={promptId}
           maxLength={APPROVAL_PROMPT_MAX}
           onChange={(event) =>
@@ -253,29 +286,38 @@ function EditableApproval(
           rows={4}
           value={draft.prompt}
         />
-      </UI.Field>
-      <UI.Stack gap="tight">
-        <UI.Text variant="strong">{copy("theyCan")}</UI.Text>
-        <UI.Text>{copy("theyCanLine")}</UI.Text>
-        <UI.Checkbox
-          checked={fields.allowRequestChanges}
-          onChange={(event) =>
-            onChange({
-              ...fields,
-              allowRequestChanges: event.currentTarget.checked,
-            })}
-        >
-          {copy("requestChanges")}
-        </UI.Checkbox>
-        <UI.Text variant="caption">{copy("requestChangesHelp")}</UI.Text>
-      </UI.Stack>
-      <UI.Stack gap="tight">
-        <UI.Text variant="strong">{copy("buttons")}</UI.Text>
+      </FormField>
+      <div className="flex flex-col gap-1">
+        <p className="text-sm font-medium">{copy("theyCan")}</p>
+        <p className="text-sm">{copy("theyCanLine")}</p>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            checked={fields.allowRequestChanges}
+            id={`${base}-request-changes`}
+            onCheckedChange={(checked) =>
+              onChange({
+                ...fields,
+                allowRequestChanges: checked === true,
+              })}
+          />
+          <Label
+            className="font-normal pointer-coarse:min-h-11"
+            htmlFor={`${base}-request-changes`}
+          >
+            {copy("requestChanges")}
+          </Label>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {copy("requestChangesHelp")}
+        </p>
+      </div>
+      <div className="flex flex-col gap-1">
+        <p className="text-sm font-medium">{copy("buttons")}</p>
         {label("approveLabel", "approve")}
         {label("rejectLabel", "reject")}
-        <UI.Text variant="caption">{copy("buttonsHelp")}</UI.Text>
-      </UI.Stack>
+        <p className="text-xs text-muted-foreground">{copy("buttonsHelp")}</p>
+      </div>
       <ExpiryNote />
-    </UI.Stack>
+    </div>
   );
 }

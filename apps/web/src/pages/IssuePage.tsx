@@ -36,6 +36,8 @@ import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ISSUES_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
+import type { LandingSearch } from "../notifications/landing.ts";
+import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { presetOfPolicy } from "./issue-sources.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { reasonSentence } from "./IssuesList.tsx";
@@ -222,7 +224,16 @@ function ReasonNext(
   );
 }
 
-export function IssuePage({ issueId }: { readonly issueId: string }) {
+const NO_LANDING: LandingSearch = {};
+const KEEP_ADDRESS = () => {};
+
+export function IssuePage(
+  { issueId, landing = NO_LANDING, stripLanding = KEEP_ADDRESS }: {
+    readonly issueId: string;
+    readonly landing?: LandingSearch;
+    readonly stripLanding?: () => void;
+  },
+) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
@@ -285,6 +296,12 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
       if (!result.ok) throw result.error;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["protected"] }),
+  });
+
+  const arrival = useLandingArrival({
+    search: landing,
+    ready: !ticket.isError && row !== undefined,
+    strip: stripLanding,
   });
 
   const refused = ticket.isError && refuses(ticket.error);
@@ -707,6 +724,9 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
 
   return (
     <>
+      <div aria-live="polite" role="status" className="sr-only">
+        {arrival}
+      </div>
       <ShellSlot name="breadcrumbs">
         <Breadcrumb aria-label={translate("shell.navigation.breadcrumb")}>
           <BreadcrumbList>

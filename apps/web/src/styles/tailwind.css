@@ -51,6 +51,12 @@
 @source "../pages/TaskRunArtifactCard.tsx";
 @source "../pages/task-attachments/AttachedFiles.tsx";
 @source "../pages/task-delivery";
+@source "../pages/people";
+@source "../pages/service-accounts";
+@source "../pages/AccountMenu.tsx";
+@source "../pages/AuditEventsPage.tsx";
+@source "../pages/AuditExportDialog.tsx";
+@source "../pages/AuditRetentionControl.tsx";
 @source "../pages/task-handover/HandOver.tsx";
 @source "../pages/AddSkillPage.tsx";
 @source "../pages/SkillPage.tsx";
@@ -90,6 +96,15 @@
 @source "../pages/library/MemoryFactSheet.tsx";
 @source "../pages/library/MemoryFactActions.tsx";
 @source "../pages/library/ApprovalPanel.tsx";
+@source "../pages/library/DraftHistoryPanel.tsx";
+@source "../pages/library/EditorPanel.tsx";
+@source "../pages/library/StartPanel.tsx";
+@source "../pages/library/StepPanel.tsx";
+@source "../pages/library/SuggestedEdits.tsx";
+@source "../pages/library/WorkflowDiagram.tsx";
+@source "../pages/library/WorkflowEditorPage.tsx";
+@source "../pages/library/diagram-view.tsx";
+@source "../pages/library/WorkflowCanvas.tsx";
 @source "../pages/library/SeatEditor.tsx";
 @source "../pages/library/SkillGrantRow.tsx";
 @source "../pages/library/NewWorkflowDialog.tsx";
@@ -141,6 +156,15 @@
 @source "../pages/library/SaveToLibraryDialog.tsx";
 @source "../pages/library/MakeCopyDialog.tsx";
 @source "../pages/library/DraftKeptNotice.tsx";
+@source "../pages/library/DraftHistoryPanel.tsx";
+@source "../pages/library/PublishSummary.tsx";
+@source "../pages/library/StartPanel.tsx";
+@source "../pages/library/StepPanel.tsx";
+@source "../pages/library/SuggestedEdits.tsx";
+@source "../pages/library/TaskPanel.tsx";
+@source "../pages/library/ViewingNotice.tsx";
+@source "../pages/library/WorkflowDiagram.tsx";
+@source "../pages/library/WorkflowEditorPage.tsx";
 @source "../pages/MachineLoading.tsx";
 @source "../pages/TasksPage.tsx";
 @source "../pages/NewTaskComposer.tsx";
@@ -213,6 +237,14 @@
 @source "../pages/repository-rules/ReviewPublishDialog.tsx";
 @source "../pages/repository-rules/RulesPanel.tsx";
 @source "../pages/repository-rules/leave-guard.tsx";
+@source "../screens/SessionsSettingsScreen.tsx";
+@source "../screens/RevokeSessionsScreen.tsx";
+@source "../screens/RevokeClientScreen.tsx";
+@source "../pages/shared";
+@source "../fixtures/ApiBoundaryFixture.tsx";
+@source "../fixtures/CacheScopeFixture.tsx";
+@source "../fixtures/OrganizationFixture.tsx";
+@source "../fixtures/ShellStateFixture.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

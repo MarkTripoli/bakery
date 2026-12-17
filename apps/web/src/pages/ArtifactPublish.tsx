@@ -70,8 +70,16 @@ const NOTICE_ICONS = {
 } as const;
 
 export function ArtifactNotice(
-  { action, actionAtEnd = false, children, onDismiss, tone }: Readonly<{
+  {
+    action,
+    actionAtEnd = false,
+    children,
+    "data-testid": testId,
+    onDismiss,
+    tone,
+  }: Readonly<{
     action?: ReactNode;
+    "data-testid"?: string;
     actionAtEnd?: boolean;
     children: ReactNode;
     onDismiss?: () => void;
@@ -83,6 +91,7 @@ export function ArtifactNotice(
   return (
     <Alert
       className={cn(onDismiss ? "pr-12" : null)}
+      data-testid={testId}
       data-variant={tone}
       role={tone === "error" ? "alert" : "status"}
       variant={tone === "error" ? "destructive" : "default"}

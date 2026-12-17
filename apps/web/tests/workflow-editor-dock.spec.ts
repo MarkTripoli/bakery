@@ -217,7 +217,7 @@ test("History is on the dock, not under More", async ({ page }) => {
   test.skip(isPhone(page), "the phone reaches History in the versions sheet");
   await open(page, null);
   await page.getByRole("button", { name: "More", exact: true }).click();
-  const menu = page.locator('[data-ui-component="menu"]');
+  const menu = page.getByRole("group", { name: "More workflow actions" });
   await expect(menu.getByRole("button", { name: "View as code" }))
     .toBeVisible();
   await expect(menu.getByRole("button", { name: "History" })).toHaveCount(0);

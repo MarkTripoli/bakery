@@ -31,6 +31,10 @@ const expectedActions = [
   "agents.get",
   "agents.list",
   "agents.update",
+  "labelRules.create",
+  "labelRules.get",
+  "labelRules.list",
+  "labelRules.update",
   "spendSettings.get",
   "spendSettings.put",
 ];
@@ -49,7 +53,7 @@ const expectedCapabilities = [
   "web",
 ];
 
-test("agent registry implements exactly the fourteen catalog management actions", () => {
+test("agent registry implements exactly the eighteen catalog management actions", () => {
   const unavailable = () => Promise.reject(new Error("not called"));
   const registry = createAgentsActionRegistry(
     {} as PgDatabase,
@@ -63,6 +67,10 @@ test("agent registry implements exactly the fourteen catalog management actions"
       putSpendSettings: unavailable,
       getAccountSwitchingRules: unavailable,
       putAccountSwitchingRules: unavailable,
+      listLabelRules: unavailable,
+      getLabelRule: unavailable,
+      createLabelRule: unavailable,
+      updateLabelRule: unavailable,
       createAgent: unavailable,
       updateAgent: unavailable,
       activateVersion: unavailable,

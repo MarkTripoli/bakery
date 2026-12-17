@@ -118,7 +118,7 @@ export function AccessScreen(
     </div>
   );
   return (
-    <PageFrame data-testid="access-settings">
+    <PageFrame data-testid="access-settings" className="max-w-[760px]">
       <PageTitle
         subtitle={organizationName === ""
           ? translate("access.description.noOrganization")

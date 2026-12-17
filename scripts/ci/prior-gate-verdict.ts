@@ -18,22 +18,31 @@ export type PriorGateVerdict = Readonly<{
   reason: string;
 }>;
 
-const PENDING_CHECKS = 60;
+const PENDING_CHECKS = 180;
 const PENDING_PAUSE_MS = 30_000;
 
 export const AGGREGATE_JOB = "required / full-stack aggregate";
 
+const ROUTE_JOB = "route / changed files";
+
 const METADATA_ROUTE_JOBS = new Set([
-  "route / changed files",
+  ROUTE_JOB,
   "fast / semantic metadata",
   "fast / git diff check",
   AGGREGATE_JOB,
 ]);
 
+export function isUnroutedRun(run: PriorRun): boolean {
+  const route = run.jobs.find((job) => job.name === ROUTE_JOB);
+  return run.jobs.length === 0 ||
+    (route !== undefined && route.status !== "completed");
+}
+
 export function isMetadataRun(run: PriorRun): boolean {
-  return run.jobs.every((job) =>
-    METADATA_ROUTE_JOBS.has(job.name) || job.conclusion === "skipped"
-  );
+  return !isUnroutedRun(run) &&
+    run.jobs.every((job) =>
+      METADATA_ROUTE_JOBS.has(job.name) || job.conclusion === "skipped"
+    );
 }
 
 export function priorGateVerdict(
@@ -47,6 +56,13 @@ export function priorGateVerdict(
     )
     .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
   const latest = prior[0];
+  if (latest !== undefined && isUnroutedRun(latest)) {
+    return {
+      ok: false,
+      pending: true,
+      reason: `run ${latest.id} for this head has not been routed yet`,
+    };
+  }
   if (latest === undefined) {
     return {
       ok: false,

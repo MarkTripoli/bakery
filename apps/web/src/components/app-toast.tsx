@@ -8,7 +8,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Toaster } from "@/components/ui/sonner";
+import { Toaster, toastTone } from "@/components/ui/sonner";
+import { cn } from "@/lib/utils";
 import { type AppToastTone, presentToast } from "./app-toast-lifecycle.ts";
 
 const ICON = {
@@ -63,9 +64,16 @@ export function AppToast(
         data-tone={tone}
         data-testid={testId}
         role={tone === "error" ? "alert" : "status"}
-        className="flex w-full items-start gap-3 rounded-lg border bg-popover p-3 font-sans text-sm text-popover-foreground shadow-lg"
+        className={cn(
+          "flex w-full items-start gap-3 rounded-lg border p-3 font-sans text-sm shadow-lg",
+          toastTone[tone],
+        )}
       >
-        <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <Icon
+          aria-hidden="true"
+          data-slot="toast-icon"
+          className="mt-0.5 size-4 shrink-0"
+        />
         <div
           data-slot="toast-content"
           className="flex min-w-0 flex-1 flex-col items-start gap-2"

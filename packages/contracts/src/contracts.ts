@@ -26,6 +26,7 @@ import {
   REVIEW_LOOP_LIMITS,
 } from "./review-evidence.ts";
 import { AccountSwitchingRulesSchema } from "./behaviour-rules.ts";
+import { LabelBehavioursSchema, TrustedActorsSchema } from "./label-rules.ts";
 import {
   type EffectiveRepositoryRuleEntry,
   EffectiveRepositoryRuleEntrySchema,
@@ -1320,6 +1321,20 @@ function primitive(
     path === "AccountSwitchingRules.rules"
   ) {
     schema = AccountSwitchingRulesSchema;
+  }
+  if (
+    path === "LabelRuleCreate.behaviours" ||
+    path === "LabelRuleUpdate.behaviours" ||
+    path === "LabelRule.behaviours"
+  ) {
+    schema = LabelBehavioursSchema;
+  }
+  if (
+    path === "LabelRuleCreate.trustedActors" ||
+    path === "LabelRuleUpdate.trustedActors" ||
+    path === "LabelRule.trustedActors"
+  ) {
+    schema = TrustedActorsSchema;
   }
   if (
     path === "RepositoryEffectiveRules.entries" ||

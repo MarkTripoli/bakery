@@ -111,7 +111,7 @@ export function ProfileScreen(
   const nameHint = translate("profile.nameHint");
   const photoHint = translate("profile.photoHint");
   return (
-    <PageFrame data-testid="profile-settings">
+    <PageFrame data-testid="profile-settings" className="max-w-[760px]">
       <PageTitle
         subtitle={translate("profile.description")}
         title={translate("profile.title")}

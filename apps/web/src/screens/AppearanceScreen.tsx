@@ -182,7 +182,7 @@ export function AppearanceScreen(
   } as const;
   const hint = "m-0 text-xs text-muted-foreground";
   return (
-    <PageFrame data-testid="appearance-settings">
+    <PageFrame data-testid="appearance-settings" className="max-w-[760px]">
       <PageTitle
         subtitle={translate("preferences.description")}
         title={translate("preferences.title")}
