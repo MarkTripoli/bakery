@@ -5,6 +5,7 @@ import {
   useId,
 } from "react";
 import { ChevronRightIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Collapsible,
@@ -22,12 +23,12 @@ export function PageWithRail(
   return (
     <div
       data-slot="page-with-rail"
-      className="grid min-w-0 gap-6 min-[1500px]:grid-cols-[minmax(0,1fr)_20rem] min-[1500px]:items-start"
+      className="grid min-w-0 gap-6 min-[1280px]:grid-cols-[minmax(0,56rem)_18rem] min-[1280px]:items-start"
     >
       <div className="min-w-0">{children}</div>
       <aside
         data-slot="page-rail"
-        className="grid min-w-0 content-start gap-4 max-[1499px]:max-w-4xl md:max-[1499px]:grid-cols-2"
+        className="grid min-w-0 content-start gap-4 max-[1279px]:max-w-4xl md:max-[1279px]:grid-cols-2"
       >
         {rail}
       </aside>
@@ -148,6 +149,21 @@ export function RailRow(
 
 export function RailNote({ children }: { readonly children: ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
+}
+
+export function RailError(
+  { message, onRetry, retry }: {
+    readonly message: string;
+    readonly retry: string;
+    readonly onRetry: () => void;
+  },
+) {
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <RailNote>{message}</RailNote>
+      <Button size="sm" variant="outline" onClick={onRetry}>{retry}</Button>
+    </div>
+  );
 }
 
 export function RailLoading({ label }: { readonly label: string }) {

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { InlineLink } from "@/components/ui/inline-link";
 import {
   RailAnchor,
+  RailError,
   RailList,
   RailLoading,
   RailNote,
@@ -49,7 +50,7 @@ const RowLink = createLink(RailAnchor);
 
 function RailLink(
   { children, to, view }: {
-    readonly to: "/tasks" | "/delivery" | "/library";
+    readonly to: "/tasks" | "/delivery" | "/library" | "/notifications";
     readonly view?: "working";
     readonly children: ReactNode;
   },
@@ -61,6 +62,17 @@ function RailLink(
 
 function TaskLink({ id, title }: { id: string; title: string }) {
   return <RowLink to="/tasks/$taskId" params={{ taskId: id }}>{title}</RowLink>;
+}
+
+function RailFailed({ onRetry }: { readonly onRetry: () => void }) {
+  const { translate: t } = useI18n();
+  return (
+    <RailError
+      message={t("tasks.rails.failed")}
+      retry={t("tasks.rails.retry")}
+      onRetry={onRetry}
+    />
+  );
 }
 
 function useEnabled() {
@@ -85,12 +97,8 @@ export function InboxRail() {
     enabled,
   });
   const now = new Date();
-  const today = now.toDateString();
   const answered = (inbox.data?.pages.flatMap((page) => page.items) ?? [])
-    .filter((row) =>
-      row.read && ANSWERED_KINDS.has(row.kind) &&
-      new Date(row.createdAt).toDateString() === today
-    ).slice(0, 5);
+    .filter((row) => row.read && ANSWERED_KINDS.has(row.kind)).slice(0, 5);
   const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
   return (
     <>
@@ -106,7 +114,7 @@ export function InboxRail() {
         {running.isPending
           ? <RailLoading label={t("tasks.rails.loading")} />
           : running.isError
-          ? <RailNote>{t("tasks.rails.failed")}</RailNote>
+          ? <RailFailed onRetry={() => void running.refetch()} />
           : running.data.items.length === 0
           ? <RailNote>{t("tasks.rails.running.none")}</RailNote>
           : (
@@ -122,11 +130,19 @@ export function InboxRail() {
             </RailList>
           )}
       </RailPanel>
-      <RailPanel phone={phone} title={t("tasks.rails.answered.title")}>
+      <RailPanel
+        phone={phone}
+        title={t("tasks.rails.answered.title")}
+        action={
+          <RailLink to="/notifications">
+            {t("tasks.rails.answered.all")}
+          </RailLink>
+        }
+      >
         {inbox.isPending
           ? <RailLoading label={t("tasks.rails.loading")} />
           : inbox.isError
-          ? <RailNote>{t("tasks.rails.failed")}</RailNote>
+          ? <RailFailed onRetry={() => void inbox.refetch()} />
           : answered.length === 0
           ? <RailNote>{t("tasks.rails.answered.none")}</RailNote>
           : (
@@ -208,7 +224,12 @@ export function TasksRail() {
       {tasks.isPending || merged.isPending
         ? <RailLoading label={t("tasks.rails.loading")} />
         : tasks.isError && merged.isError
-        ? <RailNote>{t("tasks.rails.failed")}</RailNote>
+        ? (
+          <RailFailed
+            onRetry={() =>
+              void Promise.all([tasks.refetch(), merged.refetch()])}
+          />
+        )
         : stats.length === 0
         ? <RailNote>{t("tasks.rails.week.none")}</RailNote>
         : (
@@ -296,7 +317,7 @@ export function NewTaskRail(
         {recent.isPending
           ? <RailLoading label={t("tasks.rails.loading")} />
           : recent.isError
-          ? <RailNote>{t("tasks.rails.failed")}</RailNote>
+          ? <RailFailed onRetry={() => void recent.refetch()} />
           : recent.data.items.length === 0
           ? <RailNote>{t("tasks.rails.recent.none")}</RailNote>
           : (
