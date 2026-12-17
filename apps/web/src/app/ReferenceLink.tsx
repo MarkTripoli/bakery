@@ -1,4 +1,4 @@
-import * as UI from "@bakery/ui";
+import { Reference, type ReferenceProps } from "../components/reference.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
 const KIND_WORD = {
@@ -12,17 +12,12 @@ const KIND_WORD = {
   person: "core.reference.kind.person",
 } as const;
 
-/**
- * The one way a screen shows an id, number or name that points at something
- * (owner rule, #59): a link when it has a page, plain text with Copy when it
- * does not. Never trim an id by hand; pass the whole value.
- */
 export function ReferenceLink(
-  props: Omit<UI.ReferenceProps, "labels">,
+  props: Omit<ReferenceProps, "labels">,
 ) {
   const { translate } = useI18n();
   return (
-    <UI.Reference
+    <Reference
       {...props}
       labels={{
         kind: translate(KIND_WORD[props.kind]),

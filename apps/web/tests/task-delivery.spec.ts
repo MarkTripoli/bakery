@@ -872,7 +872,7 @@ test("a clean run says nothing is waiting, offers no buttons and lists nothing t
     { hasText: "91d0aa3" },
   ).first();
   await page.keyboard.press("Shift");
-  await head.locator(".ui-reference__plain").focus();
+  await head.locator("[data-reference-trigger]").focus();
   await expect(head.getByRole("group", { name: "Commit" })).toContainText(NEW);
   const refCard = head.getByRole("group", { name: "Commit" });
   await expectReferenceCardUsable(refCard);
@@ -882,13 +882,15 @@ test("a clean run says nothing is waiting, offers no buttons and lists nothing t
     onPhone ? 1 : 0,
   );
   if (onPhone) {
-    // On a phone the card is the sheet: it rests on the bottom of the window.
     const box = await refCard.boundingBox();
-    const height = page.viewportSize()?.height ?? 0;
+    const bottomNav = page.locator('[data-ui-component="bottomNav"]');
+    const floor = await bottomNav.count()
+      ? (await bottomNav.boundingBox())?.y ?? 0
+      : page.viewportSize()?.height ?? 0;
     expect(box).not.toBeNull();
-    expect(height - ((box?.y ?? 0) + (box?.height ?? 0))).toBeLessThanOrEqual(
-      24,
-    );
+    const gap = floor - ((box?.y ?? 0) + (box?.height ?? 0));
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(24);
   }
   if (STILLS !== undefined) {
     const phone = (page.viewportSize()?.width ?? 1440) <= 743;
@@ -910,9 +912,9 @@ test("a clean run says nothing is waiting, offers no buttons and lists nothing t
     // A tap outside the reference also closes the sheet. Focus stays on the id
     // (on iOS a tap on plain text does not blur it), so only the outside-tap
     // handler can close the sheet here.
-    await head.locator(".ui-reference__plain").click();
+    await head.locator("[data-reference-trigger]").click();
     await expect(refCard).toBeVisible();
-    await expect(head.locator(".ui-reference__plain")).toBeFocused();
+    await expect(head.locator("[data-reference-trigger]")).toBeFocused();
     await page.evaluate(() =>
       document.body.dispatchEvent(
         new PointerEvent("pointerdown", { bubbles: true }),
@@ -1607,7 +1609,7 @@ const nowCard = (page: Page) =>
 const notice = (page: Page) => page.getByTestId("delivery-approval-notice");
 const actions = (card: Locator) =>
   card.getByRole("button").and(
-    card.locator("button:not(.ui-reference__plain)"),
+    card.locator("button:not([data-reference-trigger])"),
   );
 const button = (card: Locator, name: string) =>
   card.getByRole("button", { name, exact: true });
@@ -4197,7 +4199,7 @@ test("a degraded release offers Roll back in the headline; a reason is required 
   await button(nowCard(page), "Roll back").click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Roll back staging to 4444444?");
-  await expect(dialog.getByRole("heading").locator(".ui-reference__plain"))
+  await expect(dialog.getByRole("heading").locator("[data-reference-trigger]"))
     .toHaveText("4444444");
   await expect(dialog).toContainText("This change stays merged");
   const confirm = dialog.getByRole("button", {
@@ -4242,7 +4244,7 @@ test("rolling back shows as rolling back once the read says so", async ({ page }
   }).click();
   await expect(nowCard(page)).toContainText("Rolling back to 4444444");
   await expect(
-    nowCard(page).getByRole("heading").locator(".ui-reference__plain"),
+    nowCard(page).getByRole("heading").locator("[data-reference-trigger]"),
   )
     .toHaveText("4444444");
 });
@@ -4345,7 +4347,7 @@ test("the settled line shows the path from issue to release, each part a link wh
   await expect(line).toContainText("Issue acme/web#7");
   await expect(line).toContainText("Pull request #482");
   await expect(line).toContainText("Merged as 9999999");
-  await expect(line.locator(".ui-reference__plain")).toHaveText("9999999");
+  await expect(line.locator("[data-reference-trigger]")).toHaveText("9999999");
   await expect(line).toContainText("Running in staging");
   await expect(line.getByRole("link", { name: /acme\/web#7/ }))
     .toHaveAttribute("href", "https://github.com/acme/web/issues/7");

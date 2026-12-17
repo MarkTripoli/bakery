@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { shortReference } from "@bakery/ui";
+import { shortReference } from "./reference-short.ts";
 import { ReferenceLink } from "./ReferenceLink.tsx";
 
 /** A whole id the page knows, which a translated sentence may name in its short form. */

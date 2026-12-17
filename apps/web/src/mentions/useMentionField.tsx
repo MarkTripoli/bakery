@@ -12,7 +12,18 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { AccessOffer } from "@/components/mentions/access-offer";
+import {
+  CaptionText,
+  MentionChip,
+  MentionStack,
+  NotifiedRow,
+} from "@/components/mentions/mention-parts";
+import {
+  MentionPicker,
+  mentionOptionId,
+} from "@/components/mentions/mention-picker";
+import { Combobox } from "@/components/ui/combobox";
 import type { ApiFailure, MentionSource } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -301,7 +312,7 @@ export function useMentionField(
   const hasAsks = rows.some((entry) => entry.asks);
   const picker = open
     ? (
-      <UI.MentionPicker
+      <MentionPicker
         activeId={activeId}
         footer={pickerState !== "options"
           ? undefined
@@ -470,45 +481,32 @@ export function useMentionField(
       <>
         {mentions.length > 0
           ? (
-            <UI.Inline
-              gap="compact"
-              aria-label={translate("mentions.notified.label")}
-            >
-              <UI.Text variant="caption">
-                {translate("mentions.notified.label")}
-              </UI.Text>
+            <NotifiedRow label={translate("mentions.notified.label")}>
               {mentions.map((mention) => (
-                <UI.Inline gap="compact" key={mention.principalId}>
-                  <UI.Badge
-                    tone={refusedIds.has(mention.principalId)
-                      ? "danger"
-                      : mention.gainsAccess || mention.needsSharer
-                      ? "warning"
-                      : "neutral"}
-                  >
-                    {(mention.gainsAccess || mention.needsSharer) &&
-                        !refusedIds.has(mention.principalId)
-                      ? translate("mentions.chip.gains", { name: mention.name })
-                      : mention.name}
-                  </UI.Badge>
-                  <UI.IconButton
-                    label={translate("mentions.chip.remove", {
-                      name: mention.name,
-                    })}
-                    onClick={() =>
-                      removeMention(mention)}
-                    variant="compact"
-                  >
-                    <UI.IconGlyph name="close" size="small" />
-                  </UI.IconButton>
-                </UI.Inline>
+                <MentionChip
+                  key={mention.principalId}
+                  onRemove={() => removeMention(mention)}
+                  removeLabel={translate("mentions.chip.remove", {
+                    name: mention.name,
+                  })}
+                  tone={refusedIds.has(mention.principalId)
+                    ? "danger"
+                    : mention.gainsAccess || mention.needsSharer
+                    ? "warning"
+                    : "neutral"}
+                >
+                  {(mention.gainsAccess || mention.needsSharer) &&
+                      !refusedIds.has(mention.principalId)
+                    ? translate("mentions.chip.gains", { name: mention.name })
+                    : mention.name}
+                </MentionChip>
               ))}
-            </UI.Inline>
+            </NotifiedRow>
           )
           : null}
         {offering.length > 0
           ? (
-            <UI.AccessOffer
+            <AccessOffer
               caption={offering.length > 1
                 ? translate("mentions.offer.leaveOut")
                 : undefined}
@@ -522,8 +520,8 @@ export function useMentionField(
                 : undefined}
               control={source.kind === "comment"
                 ? (
-                  <UI.Stack gap="tight">
-                    <UI.Combobox
+                  <MentionStack gap="tight">
+                    <Combobox
                       disabled={disabled}
                       label={translate("mentions.access.label")}
                       onChange={(event) =>
@@ -546,12 +544,12 @@ export function useMentionField(
                     />
                     {level === "edit"
                       ? (
-                        <UI.Text variant="caption">
+                        <CaptionText>
                           {translate("mentions.access.editHelp")}
-                        </UI.Text>
+                        </CaptionText>
                       )
                       : null}
-                  </UI.Stack>
+                  </MentionStack>
                 )
                 : undefined}
               detail={translate(
@@ -570,7 +568,7 @@ export function useMentionField(
           : null}
         {blocking.length > 0
           ? (
-            <UI.AccessOffer
+            <AccessOffer
               actions={sharersRead.isError
                 // A read that failed is not a dead end: it can be asked again.
                 ? [{
@@ -625,7 +623,7 @@ export function useMentionField(
         {sent !== null
           ? sent.state === "undone"
             ? (
-              <UI.AccessOffer
+              <AccessOffer
                 tone="success"
                 question={translate(words.sentUndone, {
                   names: joined(sent.people.map((person) => person.name)),
@@ -633,7 +631,7 @@ export function useMentionField(
               />
             )
             : (
-              <UI.AccessOffer
+              <AccessOffer
                 actions={[{
                   label: translate("mentions.sent.undo"),
                   onClick: () => void undo(),
@@ -655,9 +653,9 @@ export function useMentionField(
           : null}
         {wanted && offline
           ? (
-            <UI.Text role="status" variant="caption">
+            <CaptionText role="status">
               {translate("mentions.offline")}
-            </UI.Text>
+            </CaptionText>
           )
           : null}
       </>
@@ -718,7 +716,7 @@ export function useMentionField(
       "aria-autocomplete": "list",
       "aria-controls": showing ? listId : undefined,
       "aria-activedescendant": showing && activeId !== null
-        ? UI.mentionOptionId(listId, activeId)
+        ? mentionOptionId(listId, activeId)
         : undefined,
     },
     picker,
