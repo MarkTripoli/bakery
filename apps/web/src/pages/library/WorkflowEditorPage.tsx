@@ -2733,7 +2733,9 @@ export function WorkflowEditorPage(
             key={name}
             variant="readout"
             label={translate(`library.editor.readout.${name}`)}
-            value={<Skeleton className="motion-reduce:animate-none h-4 w-12" />}
+            value={
+              <Skeleton className="motion-reduce:animate-none h-[1lh] w-12" />
+            }
           />
         ))}
       </div>
@@ -2757,7 +2759,7 @@ export function WorkflowEditorPage(
         className="flex flex-wrap items-center justify-between gap-4"
         data-ui-region="workflow-check-placeholder"
       >
-        <Skeleton className="motion-reduce:animate-none h-4 w-full" />
+        <Skeleton className="motion-reduce:animate-none h-4 w-48" />
         {phone
           ? null
           : <Skeleton className="motion-reduce:animate-none h-9 w-24" />}

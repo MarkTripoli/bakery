@@ -68,7 +68,7 @@ test("loading shows the editor's layout in place and the diagram replaces it", a
   );
   await expect(frame).toBeVisible();
   await expect(
-    page.locator('[data-ui-region="workflow-readouts"] [data-slot=skeleton]'),
+    page.locator('[data-ui-region="workflow-readouts"] [data-slot="skeleton"]'),
   )
     .toHaveCount(3);
   await expect(page.locator('[data-ui-region="workflow-check"]'))
@@ -87,7 +87,7 @@ test("loading shows the editor's layout in place and the diagram replaces it", a
   seen.release();
   await expect(page.locator("[data-card='research']")).toBeVisible();
   await expect(
-    page.locator('[data-ui-region="workflow-readouts"] [data-slot=skeleton]'),
+    page.locator('[data-ui-region="workflow-readouts"] [data-slot="skeleton"]'),
   )
     .toHaveCount(0);
   await expect(page.locator('[data-ui-region="workflow-check"]')).toBeVisible();

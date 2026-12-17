@@ -593,26 +593,35 @@ async function openHarness(): Promise<Harness> {
   const fixture = await openDraftFixture("alpha target omega", {
     collaborationSocket: {},
   });
-  const opened = await fixture.app.fetch(draftRequest(
-    fixture,
-    `/v1/artifacts/${fixture.ids.artifactId}/drafts`,
-    { method: "POST" },
-  ));
-  assertEquals(opened.status, 201, await opened.clone().text());
-  const draftId = (await responseJson(opened) as { id: string }).id;
-  const server = await serveApp(fixture.app);
-  const port = server.port;
-  const url = new URL(`ws://127.0.0.1:${port}/v1/collaboration`);
-  url.searchParams.set("organizationId", fixture.ids.organizationId);
-  return {
-    fixture,
-    draftId,
-    url,
-    clients: new Set(),
-    heartbeats: [],
-    guests: [],
-    server,
-  };
+  try {
+    const opened = await fixture.app.fetch(draftRequest(
+      fixture,
+      `/v1/artifacts/${fixture.ids.artifactId}/drafts`,
+      { method: "POST" },
+    ));
+    assertEquals(opened.status, 201, await opened.clone().text());
+    const draftId = (await responseJson(opened) as { id: string }).id;
+    const server = await serveApp(fixture.app);
+    const port = server.port;
+    const url = new URL(`ws://127.0.0.1:${port}/v1/collaboration`);
+    url.searchParams.set("organizationId", fixture.ids.organizationId);
+    return {
+      fixture,
+      draftId,
+      url,
+      clients: new Set(),
+      heartbeats: [],
+      guests: [],
+      server,
+    };
+  } catch (error) {
+    try {
+      await cleanupDraftFixture(fixture);
+    } finally {
+      await fixture.close();
+    }
+    throw error;
+  }
 }
 
 async function closeHarness(harness: Harness) {

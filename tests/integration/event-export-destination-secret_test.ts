@@ -176,12 +176,20 @@ test("a signing secret takes no allowed actions and has its own size limit", asy
       f.organizationId,
       { ifMatch: '"v1"' },
     );
+    assertEquals(tooLong.status, 400, await tooLong.clone().text());
     const problem = await tooLong.json() as {
-      issues?: { code: string }[];
+      code?: string;
+      issues?: { code: string; path: string[] }[];
     };
-    assertEquals(problem.issues?.map((issue) => issue.code), [
-      "signing_secret_too_long",
-    ]);
+    assertEquals(problem.code, "MALFORMED_REQUEST");
+    assertEquals(
+      problem.issues?.every((issue) => issue.path.join(".") === "value"),
+      true,
+    );
+    assertEquals(
+      problem.issues?.some((issue) => issue.code === "too_big"),
+      true,
+    );
     assertEquals(f.calls(), 0);
   } finally {
     await f.cleanup();

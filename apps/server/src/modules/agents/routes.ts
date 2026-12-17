@@ -18,6 +18,8 @@ export function createAgentsRoutes(options: {
   app.use("/v1/agent-defaults/*", options.browserSession);
   app.use("/v1/spend-settings", options.browserSession);
   app.use("/v1/account-switching-rules", options.browserSession);
+  app.use("/v1/label-rules", options.browserSession);
+  app.use("/v1/label-rules/*", options.browserSession);
   app.route(
     "/",
     createApiRouter({

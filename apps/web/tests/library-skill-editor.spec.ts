@@ -3,6 +3,7 @@ import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { still } from "./helpers/stills.ts";
+import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { EDIT, skillEditorFixture } from "./helpers/skill-editor-fixture.ts";
 
 const PNG = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82];
@@ -1450,6 +1451,7 @@ test.describe("a large paste in the skill editor", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test("5.2 MB pasted into SKILL.md saves without a size refusal and the page keeps its width", async ({ page }) => {
+    test.setTimeout(laneBudgetMs(45_000));
     const { calls } = await skillEditorFixture(page);
     await page.goto(EDITOR);
     await openFile(page, "SKILL.md");

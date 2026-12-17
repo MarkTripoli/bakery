@@ -57,6 +57,22 @@ export type AgentsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.AccountSwitchingRulesPut>,
   ) => Promise<z.output<typeof contractSchemas.AccountSwitchingRules>>;
+  listLabelRules: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.CursorQuery>,
+  ) => Promise<z.output<typeof contractSchemas["Page<LabelRule>"]>>;
+  getLabelRule: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) => Promise<z.output<typeof contractSchemas.LabelRule>>;
+  createLabelRule: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.LabelRuleCreate>,
+  ) => Promise<z.output<typeof contractSchemas.LabelRule>>;
+  updateLabelRule: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.LabelRuleUpdate>,
+  ) => Promise<z.output<typeof contractSchemas.LabelRule>>;
   createAgent: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.NamedDefinitionCreate>,
@@ -230,6 +246,43 @@ export function createAgentsActionRegistry(
     policy: commandPolicy,
     explicitIdempotency: "key",
     handler: handlers.putAccountSwitchingRules,
+  });
+  const adminQueryPolicy = { ...queryPolicy, access: ActionAccess.Admin };
+  registry.register({
+    name: AgentImplementedAction.LabelRulesList,
+    method: HttpMethod.Get,
+    path: "/v1/label-rules",
+    input: contractSchemas.CursorQuery,
+    output: contractSchemas["Page<LabelRule>"],
+    policy: adminQueryPolicy,
+    handler: handlers.listLabelRules,
+  });
+  registry.register({
+    name: AgentImplementedAction.LabelRulesGet,
+    method: HttpMethod.Get,
+    path: "/v1/label-rules/:id",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.LabelRule,
+    policy: adminQueryPolicy,
+    handler: handlers.getLabelRule,
+  });
+  registry.register({
+    name: AgentImplementedAction.LabelRulesCreate,
+    method: HttpMethod.Post,
+    path: "/v1/label-rules",
+    input: contractSchemas.LabelRuleCreate,
+    output: contractSchemas.LabelRule,
+    policy: commandPolicy,
+    handler: handlers.createLabelRule,
+  });
+  registry.register({
+    name: AgentImplementedAction.LabelRulesUpdate,
+    method: HttpMethod.Patch,
+    path: "/v1/label-rules/:id",
+    input: contractSchemas.LabelRuleUpdate,
+    output: contractSchemas.LabelRule,
+    policy: commandPolicy,
+    handler: handlers.updateLabelRule,
   });
 
   assertRegisteredActions(registry);

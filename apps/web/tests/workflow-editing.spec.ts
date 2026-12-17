@@ -57,12 +57,9 @@ test("Alt with an arrow moves a block, Delete removes it, and undo and redo foll
   await page.keyboard.press("Delete");
   await expect(page.getByText("Implement deleted")).toBeVisible();
   await expect(block(page, "review")).toBeFocused();
-  const toast = (await page.locator('[data-ui-component="toast"]')
-    .boundingBox())!;
-  expect(toast.y).toBeGreaterThanOrEqual(0);
-  expect(toast.y + toast.height).toBeLessThanOrEqual(
-    page.viewportSize()!.height,
-  );
+  await expect(page.locator('[data-slot="toast"]')).toBeInViewport({
+    ratio: 1,
+  });
   await expect.poll(saved).toEqual(["research", "review"]);
   await page.keyboard.press("Control+z");
   await expect.poll(saved).toEqual(["research", "implement", "review"]);
@@ -97,7 +94,7 @@ test("on a phone a floating message never hides the last step's +", async ({ pag
   const spacingBefore = await nestedSpacing();
   await block(page, "research_0").focus();
   await page.keyboard.press("Delete");
-  const message = page.locator('[data-ui-component="toast"]');
+  const message = page.locator('[data-slot="toast"]');
   await expect(message).toBeVisible();
   expect(await nestedSpacing()).toEqual(spacingBefore);
   const lastAdd = page.locator("[data-connector]").last();
@@ -129,7 +126,7 @@ test("the keys leave a step written in code alone", async ({ page }) => {
   expect(seen.draftSaves).toHaveLength(0);
   await expect(page.locator("[data-card]:not([data-card='start'])"))
     .toHaveCount(3);
-  await expect(page.locator('[data-ui-component="toast"]')).toHaveCount(0);
+  await expect(page.locator('[data-slot="toast"]')).toHaveCount(0);
 });
 
 test("a version's code opens in a read-only editor with its text highlighted", async ({ page }) => {
@@ -234,7 +231,7 @@ test("a draft someone else changed says so and Reload reads theirs", async ({ pa
 
 test("a new message takes the place of the one before it", async ({ page, context }) => {
   await editor(page);
-  const messages = page.locator('[data-ui-component="toast"]');
+  const messages = page.locator('[data-slot="toast"]');
   await context.setOffline(true);
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(messages).toHaveText(

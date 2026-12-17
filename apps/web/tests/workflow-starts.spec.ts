@@ -513,7 +513,7 @@ test.describe("workflow editor: the start panel is reachable", () => {
       await page.mouse.move(box!.x + box!.width / 2, box!.y + 120);
       await expect.poll(async () => {
         if (await last.isVisible() && await last.evaluate(inView)) return true;
-        await page.mouse.wheel(0, 400);
+        await page.mouse.wheel(0, 1200);
         return false;
       }).toBe(true);
       await expect(last).toBeInViewport({ ratio: 1 });

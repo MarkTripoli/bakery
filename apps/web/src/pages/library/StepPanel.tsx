@@ -1026,6 +1026,7 @@ export function TeamPanelBody(
                             "library.editor.seat.editLabel" as never,
                             { seat: row.seat } as never,
                           )}
+                          className="-ms-2.5 justify-start text-foreground/70 hover:bg-[var(--accent-wash)] hover:text-foreground dark:hover:bg-[var(--accent-wash)]"
                           onClick={() => {
                             setSaved(null);
                             setOpen(row.id);
