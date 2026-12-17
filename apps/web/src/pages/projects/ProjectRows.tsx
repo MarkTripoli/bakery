@@ -1,5 +1,7 @@
 import type { Translator } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { ChevronRightIcon } from "lucide-react";
+import { ProviderMark } from "@/components/provider-mark";
+import { Card } from "@/components/ui/card";
 import type { RepositoryResponse } from "../../api/client.ts";
 import { repositoryBadge, repositoryName } from "./project-state.ts";
 
@@ -26,6 +28,11 @@ const STATUS = {
   },
 } as const;
 
+const TONE_CLASS = {
+  warn: "shrink-0 text-xs font-medium text-amber-900 dark:text-amber-200",
+  off: "shrink-0 text-xs text-muted-foreground",
+} as const;
+
 function line(repository: RepositoryResponse, translate: Translator): string {
   const badge = repositoryBadge(repository);
   return translate(
@@ -42,16 +49,16 @@ export function ProjectRows(
   },
 ) {
   return (
-    <UI.Panel padding="flush">
+    <Card className="gap-0 py-0">
       {repositories.map((repository) => {
         const badge = repositoryBadge(repository);
         const status = badge === null ? null : STATUS[badge];
         return (
-          <UI.SettingsIndexRow
+          <a
+            className="flex min-h-14 items-center gap-3 border-b px-4 py-3 outline-none last:border-b-0 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
             data-repository-id={repository.id}
-            description={line(repository, translate)}
+            data-slot="settings-index-row"
             href={`/projects/repositories/${repository.id}`}
-            icon={<UI.ProviderMark name="GitHub" provider="github" />}
             key={repository.id}
             onClick={(event) => {
               if (
@@ -61,17 +68,43 @@ export function ProjectRows(
               event.preventDefault();
               onOpen(repository);
             }}
-            action={badge === "notSetUp"
-              ? translate("projects.list.row.setUpAction" as never)
-              : undefined}
-            summary={status === null
-              ? undefined
-              : translate(status.label as never)}
-            title={repositoryName(repository)}
-            tone={status?.tone}
-          />
+          >
+            <span
+              aria-hidden="true"
+              className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted"
+            >
+              <ProviderMark name="GitHub" provider="github" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-sm font-medium">
+                {repositoryName(repository)}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {line(repository, translate)}
+              </span>
+            </span>
+            {status === null ? null : (
+              <span
+                className={TONE_CLASS[status.tone]}
+                data-tone={status.tone}
+              >
+                {translate(status.label as never)}
+              </span>
+            )}
+            {badge === "notSetUp"
+              ? (
+                <span className="text-sm font-medium text-primary">
+                  {translate("projects.list.row.setUpAction" as never)}
+                </span>
+              )
+              : null}
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+          </a>
         );
       })}
-    </UI.Panel>
+    </Card>
   );
 }

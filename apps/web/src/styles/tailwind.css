@@ -177,6 +177,8 @@
 @source "../pages/BatchPage.tsx";
 @source "../pages/BatchStartPage.tsx";
 @source "../pages/BatchesListPage.tsx";
+@source "../pages/integrations";
+@source "../screens/InstallationIntegrationsScreen.tsx";
 @source "../pages/plugins";
 @source "../pages/PluginAuthoringPage.tsx";
 @source "../pages/PluginFramePage.tsx";
@@ -184,6 +186,33 @@
 @source "../pages/PluginsPage.tsx";
 @source "../pages/task-run-retry";
 @source "../pages/task-run-wait";
+@source "../pages/projects/AddRepositoryDialog.tsx";
+@source "../pages/projects/ApplicationDialog.tsx";
+@source "../pages/projects/CheckHostRow.tsx";
+@source "../pages/projects/CheckHostsCard.tsx";
+@source "../pages/projects/CheckHostsSheet.tsx";
+@source "../pages/projects/EditRepositoryDialog.tsx";
+@source "../pages/projects/NamesCard.tsx";
+@source "../pages/projects/NamesSheet.tsx";
+@source "../pages/projects/PreviewCommandCard.tsx";
+@source "../pages/projects/PreviewCommandForm.tsx";
+@source "../pages/projects/ProjectRows.tsx";
+@source "../pages/projects/ReadinessStep.tsx";
+@source "../pages/projects/RepositoryFrame.tsx";
+@source "../pages/projects/SupportDetails.tsx";
+@source "../pages/projects/TestNameDialog.tsx";
+@source "../pages/projects/WorkingSettingsSheet.tsx";
+@source "../pages/ChooseRepositoriesSheet.tsx";
+@source "../pages/OrganizationRepositoryRuleEditorPage.tsx";
+@source "../pages/OrganizationRepositoryRulesPage.tsx";
+@source "../pages/ProjectsPage.tsx";
+@source "../pages/RepositoryPage.tsx";
+@source "../pages/RepositoryRulesPage.tsx";
+@source "../pages/repository-rules/AddRuleDialog.tsx";
+@source "../pages/repository-rules/HistoryPanel.tsx";
+@source "../pages/repository-rules/ReviewPublishDialog.tsx";
+@source "../pages/repository-rules/RulesPanel.tsx";
+@source "../pages/repository-rules/leave-guard.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

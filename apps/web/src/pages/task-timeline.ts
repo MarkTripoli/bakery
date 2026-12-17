@@ -19,12 +19,6 @@ import { bakeryReasonKey } from "./step-reason.ts";
 
 type RunStep = RunStepListResponse["items"][number];
 
-/**
- * A timeline row as RunTimeline in @bakery/ui reads it. Declared here, as plain
- * strings, so this module loads without the UI package and its styles (a unit
- * test imports it). TaskRunSection hands the rows to RunTimeline, so the
- * compiler checks they still fit.
- */
 export type TimelineRow = {
   description?: string;
   phaseTitle?: string;

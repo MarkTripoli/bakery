@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { RunTimelineEvent } from "@bakery/ui";
+import type { RunTimelineEvent } from "@/lib/run-timeline-event";
 import { formatDate } from "@bakery/i18n";
 import type { RunControl } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";

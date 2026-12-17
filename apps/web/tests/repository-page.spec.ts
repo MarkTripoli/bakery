@@ -596,7 +596,9 @@ test.describe("the two writes against how the server behaves", () => {
     const folder = sheet(page).getByTestId("folder-text");
     await expect(folder).toContainText("Working folder");
     // A real folder is a path: it reads in the code face.
-    await expect(folder.locator(".ui-data-text")).toHaveText("services/api");
+    await expect(folder.locator('[data-slot="data-text"]')).toHaveText(
+      "services/api",
+    );
     await expect(folder).toContainText(
       "Set by this repository's rules. To change it, change the rules.",
     );
@@ -731,7 +733,7 @@ test.describe("the two writes against how the server behaves", () => {
     const folderText = sheet(page).getByTestId("folder-text");
     await expect(folderText).toContainText("The whole repository");
     // A sentence about the folder, in the body face; only a real path is code.
-    await expect(folderText.locator(".ui-data-text")).toHaveCount(0);
+    await expect(folderText.locator('[data-slot="data-text"]')).toHaveCount(0);
     // The versions are still listed, with the one in use.
     await expect(sheet(page).getByTestId("profile-version-2")).toContainText(
       "In use",
@@ -791,7 +793,7 @@ test.describe("the two writes against how the server behaves", () => {
     const same = page.getByRole("alertdialog", { name: "Use version 4?" });
     await expect(same.getByTestId("use-rules-stop")).toHaveCount(0);
     await expect(same.getByRole("button", { name: "Use version 4" }))
-      .toHaveAttribute("data-variant", "primary");
+      .toHaveAttribute("data-variant", "default");
     await same.getByRole("button", { name: "Use version 4" }).click();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     expect(seen.updates).toHaveLength(1);
@@ -804,7 +806,7 @@ test.describe("the two writes against how the server behaves", () => {
     const confirm = page.getByRole("alertdialog", { name: "Use version 1?" });
     await expect(confirm.getByTestId("use-rules-stop")).toHaveCount(0);
     await expect(confirm.getByRole("button", { name: "Use version 1" }))
-      .toHaveAttribute("data-variant", "primary");
+      .toHaveAttribute("data-variant", "default");
   });
 
   test("values the server does not accept are named as such", async ({ page }) => {
@@ -844,7 +846,9 @@ test.describe("the readiness check", () => {
     await open(page, WORLD);
     await expect(step(page)).toHaveAttribute("data-state", "running");
     await expect(run(page)).toBeEnabled();
-    await expect(page.locator('main [data-variant="primary"]')).toHaveCount(1);
+    await expect(
+      page.locator('main [data-slot="button"][data-variant="default"]'),
+    ).toHaveCount(1);
   });
 
   test("running the check shows its progress, then a pass, and puts the check in the address", async ({ page }) => {
@@ -903,7 +907,9 @@ test.describe("the readiness check", () => {
     expect(await rows.last().getAttribute("data-check-id")).toBe("deno");
     // Check again is the page's one filled button.
     await expect(again(page)).toBeEnabled();
-    await expect(page.locator('main [data-variant="primary"]')).toHaveCount(1);
+    await expect(
+      page.locator('main [data-slot="button"][data-variant="default"]'),
+    ).toHaveCount(1);
     await page.mouse.move(700, 700);
     await shot(page, "repository-check-blocked");
   });
@@ -1044,7 +1050,9 @@ test.describe("the readiness check", () => {
     await expect(skipped.getByText("packages/app-6/scripts/build.mjs"))
       .toBeHidden();
     if (test.info().project.name === "mobile") {
-      const control = (await skipped.locator("summary").boundingBox())!;
+      const control =
+        (await skipped.locator('[data-slot="collapsible-trigger"]')
+          .boundingBox())!;
       const line = (await skipped.getByTestId("skipped-file").first()
         .boundingBox())!;
       expect(control.width).toBeGreaterThanOrEqual(line.width - 1);
@@ -1289,7 +1297,9 @@ test.describe("where the setup stands, in the header and the footnote", () => {
     // No line under step 3's sentence when no list of checks follows (wide screen).
     if (test.info().project.name === "desktop") {
       await expect(
-        page.getByTestId("setup-check").locator(".ui-step-item__detail"),
+        page.getByTestId("setup-check").locator(
+          '[data-slot="step-item-detail"]',
+        ),
       ).toHaveCount(0);
     }
   });
@@ -1306,7 +1316,9 @@ test.describe("where the setup stands, in the header and the footnote", () => {
     ).toHaveCount(0);
     if (test.info().project.name === "desktop") {
       await expect(
-        page.getByTestId("setup-check").locator(".ui-step-item__detail"),
+        page.getByTestId("setup-check").locator(
+          '[data-slot="step-item-detail"]',
+        ),
       ).toHaveCount(0);
     }
     await page.mouse.move(700, 700);

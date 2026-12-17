@@ -1,8 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import type { MessageKey, Translator } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { FormField, fieldDescription } from "@/components/form-field";
+import {
+  Breadcrumbs,
+  PageHeader,
+  SettingsContent,
+} from "@/components/ui/page-header";
+import { NoAccessState, NothingHereState } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useBakeryApi } from "../api/context.tsx";
 import { organizationRepositoryRulesQueryOptions } from "../api/query.ts";
 import { failureStatus, isForbiddenFailure } from "../app/async-state.ts";
@@ -74,70 +87,121 @@ function OptionInput(
   const hint = FIELDS_WITH_HINT.has(field.id) ? translate(hintKey) : undefined;
   const value = form[field.id] ?? "";
   const message = error ? translate(error.key, error.values) : undefined;
-  // The message has an id so the control can point at it: it is read on focus.
   const messageId = `${id}-error`;
-  const shownMessage = message
-    ? <span id={messageId}>{message}</span>
-    : undefined;
 
   if (field.kind === "choice") {
     return (
-      <UI.Stack gap="tight">
-        <UI.Text>{label}</UI.Text>
-        <UI.SegmentedControl
-          aria-label={label}
+      <div className="flex flex-col gap-1">
+        <p className="text-sm">{label}</p>
+        <ChoiceGroup
+          label={label}
           name={field.id}
           onChange={(next) => onChange(field.id, next)}
-          variant="wrap"
           options={field.values.map((choice) => ({
             label: choiceLabel(translate, field.id, choice),
             value: choice,
           }))}
           value={value}
         />
-      </UI.Stack>
+      </div>
     );
   }
   if (field.kind === "text" && field.multiline) {
     return (
-      <UI.Field
-        error={shownMessage}
-        hint={hint}
-        htmlFor={id}
-        label={label}
-        state={message ? "invalid" : "default"}
-        variant="textarea"
-      >
-        <textarea
-          aria-describedby={message ? messageId : undefined}
+      <FormField error={message} hint={hint} htmlFor={id} label={label}>
+        <Textarea
+          aria-describedby={message
+            ? messageId
+            : fieldDescription(id, undefined, hint)}
           aria-invalid={message ? true : undefined}
           id={id}
           name={field.id}
           onChange={(event) => onChange(field.id, event.target.value)}
           value={value}
         />
-      </UI.Field>
+      </FormField>
     );
   }
   return (
-    <UI.Field
-      error={shownMessage}
-      hint={hint}
-      htmlFor={id}
-      label={label}
-      state={message ? "invalid" : "default"}
-    >
-      <UI.TextInput
+    <FormField error={message} hint={hint} htmlFor={id} label={label}>
+      <Input
+        aria-describedby={message
+          ? messageId
+          : fieldDescription(id, undefined, hint)}
+        aria-invalid={message ? true : undefined}
         autoComplete="off"
         id={id}
         inputMode={field.kind === "integer" ? "numeric" : "text"}
-        invalid={Boolean(message)}
         name={field.id}
-        onChange={(next) => onChange(field.id, next)}
+        onChange={(event) => onChange(field.id, event.target.value)}
         type="text"
         value={value}
       />
-    </UI.Field>
+    </FormField>
+  );
+}
+
+function ChoiceGroup(
+  { label, name, onChange, options, value }: {
+    label: string;
+    name: string;
+    onChange: (value: string) => void;
+    options: readonly { label: string; value: string }[];
+    value: string;
+  },
+) {
+  return (
+    <ToggleGroup
+      aria-label={label}
+      className="flex-wrap self-start"
+      data-name={name}
+      onValueChange={(next) => {
+        if (next === "") return;
+        onChange(next);
+      }}
+      type="single"
+      value={value}
+      variant="outline"
+    >
+      {options.map((option) => (
+        <ToggleGroupItem key={option.value} value={option.value}>
+          {option.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+function SettingSwitch(
+  { checked, label, name, onChange }: {
+    checked: boolean;
+    label: string;
+    name: string;
+    onChange: (checked: boolean) => void;
+  },
+) {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2">
+      <Switch
+        checked={checked}
+        id={id}
+        name={name}
+        onCheckedChange={onChange}
+      />
+      <Label htmlFor={id}>{label}</Label>
+    </div>
+  );
+}
+
+function RulePanel(
+  { children, title }: { children: ReactNode; title: string },
+) {
+  return (
+    <section className="flex flex-col gap-4 rounded-lg border bg-card p-4">
+      <h2 className="text-base font-medium">{title}</h2>
+      {children}
+    </section>
   );
 }
 
@@ -192,25 +256,23 @@ function RuleForm(
 
   return (
     <form noValidate onSubmit={submit} ref={formRef}>
-      <UI.Stack gap="standard">
-        <UI.Panel>
-          <UI.PanelHead
-            title={translate("settings.repositoryRules.editor.panel.rule")}
-          />
-          <UI.Stack>
-            <UI.Switch
+      <div className="flex flex-col gap-4">
+        <RulePanel
+          title={translate("settings.repositoryRules.editor.panel.rule")}
+        >
+          <div className="flex flex-col gap-4">
+            <SettingSwitch
               checked={enabled}
+              label={translate("settings.repositoryRules.editor.enabled")}
               name="enabled"
-              onChange={(event) => setEnabled(event.target.checked)}
-            >
-              {translate("settings.repositoryRules.editor.enabled")}
-            </UI.Switch>
-            <UI.Stack gap="tight">
-              <UI.Text>
+              onChange={setEnabled}
+            />
+            <div className="flex flex-col gap-1">
+              <p className="text-sm">
                 {translate("settings.repositoryRules.editor.enforcement")}
-              </UI.Text>
-              <UI.SegmentedControl
-                aria-label={translate(
+              </p>
+              <ChoiceGroup
+                label={translate(
                   "settings.repositoryRules.editor.enforcement",
                 )}
                 name="mode"
@@ -221,28 +283,26 @@ function RuleForm(
                 }))}
                 value={mode}
               />
-              <UI.Text variant="muted">
+              <p className="text-sm text-muted-foreground">
                 {translate("settings.repositoryRules.editor.modeHelp")}
-              </UI.Text>
-            </UI.Stack>
-            <UI.Switch
+              </p>
+            </div>
+            <SettingSwitch
               checked={canOverride}
+              label={translate("settings.repositoryRules.editor.canOverride")}
               name="canOverride"
-              onChange={(event) => setCanOverride(event.target.checked)}
-            >
-              {translate("settings.repositoryRules.editor.canOverride")}
-            </UI.Switch>
-          </UI.Stack>
-        </UI.Panel>
+              onChange={setCanOverride}
+            />
+          </div>
+        </RulePanel>
         {fields.length > 0
           ? (
-            <UI.Panel>
-              <UI.PanelHead
-                title={translate(
-                  "settings.repositoryRules.editor.panel.options",
-                )}
-              />
-              <UI.Stack>
+            <RulePanel
+              title={translate(
+                "settings.repositoryRules.editor.panel.options",
+              )}
+            >
+              <div className="flex flex-col gap-4">
                 {fields.map((field) => (
                   <OptionInput
                     error={errors[field.id]}
@@ -254,22 +314,22 @@ function RuleForm(
                     translate={translate}
                   />
                 ))}
-              </UI.Stack>
-            </UI.Panel>
+              </div>
+            </RulePanel>
           )
           : null}
-        <UI.Text variant="hint">
+        <p className="text-sm">
           {translate("settings.repositoryRules.editor.applyHint")}
-        </UI.Text>
-        <UI.Inline variant="end">
-          <UI.Button onClick={onCancel} type="button" variant="secondary">
+        </p>
+        <div className="flex flex-wrap items-center gap-2 justify-end">
+          <Button onClick={onCancel} type="button" variant="outline">
             {translate("settings.repositoryRules.editor.cancel")}
-          </UI.Button>
-          <UI.Button disabled={!dirty} type="submit">
+          </Button>
+          <Button disabled={!dirty} type="submit">
             {translate("settings.repositoryRules.editor.apply")}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
+          </Button>
+        </div>
+      </div>
     </form>
   );
 }
@@ -302,56 +362,56 @@ export function OrganizationRepositoryRuleEditorPage() {
   const body = waiting && rules.isPending
     ? (
       <LoadingArea page>
-        <UI.Panel>
+        <div className="rounded-lg border bg-card p-4">
           <LoadingRows
             label={translate("settings.repositoryRules.loading")}
             rows={3}
           />
-        </UI.Panel>
+        </div>
       </LoadingArea>
     )
     : waiting && refused
     ? (
-      <UI.Panel data-testid="org-rule-forbidden">
-        <UI.EmptyState
-          layout="centered"
-          title={translate("settings.repositoryRules.forbidden")}
-          variant="filtered"
-        />
-      </UI.Panel>
+      <NoAccessState
+        data-testid="org-rule-forbidden"
+        size="panel"
+        title={translate("settings.repositoryRules.forbidden")}
+      />
     )
     : waiting && rules.isError
     ? (
-      <UI.Panel data-testid="org-rule-error">
+      <div className="rounded-lg border bg-card" data-testid="org-rule-error">
         <LoadFailed
           action={
-            <UI.Button
-              loading={rules.isFetching}
+            <Button
               onClick={() => void rules.refetch()}
+              aria-busy={rules.isFetching || undefined}
+              disabled={rules.isFetching}
               type="button"
-              variant="secondary"
+              variant="outline"
             >
+              {rules.isFetching
+                ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                : null}
               {translate("core.actions.retry")}
-            </UI.Button>
+            </Button>
           }
           error={rules.error}
           title={translate("settings.repositoryRules.loadError")}
         />
-      </UI.Panel>
+      </div>
     )
     : published && !ruleKey
     ? (
-      <UI.Panel data-testid="org-rule-not-found">
-        <UI.EmptyState
-          action={
-            <UI.Button onClick={back} type="button" variant="secondary">
-              {translate("settings.repositoryRules.editor.back")}
-            </UI.Button>
-          }
-          layout="centered"
-          title={translate("settings.repositoryRules.editor.notFound")}
-        />
-      </UI.Panel>
+      <NothingHereState
+        action={{
+          label: translate("settings.repositoryRules.editor.back"),
+          onClick: back,
+        }}
+        data-testid="org-rule-not-found"
+        size="panel"
+        title={translate("settings.repositoryRules.editor.notFound")}
+      />
     )
     : start
     ? (
@@ -372,7 +432,7 @@ export function OrganizationRepositoryRuleEditorPage() {
     <>
       <ShellActiveNavigation id="settings" />
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
+        <Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
           items={[
             {
@@ -387,8 +447,8 @@ export function OrganizationRepositoryRuleEditorPage() {
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="org-rule-editor">
-        <UI.PageHeader
+      <SettingsContent data-testid="org-rule-editor">
+        <PageHeader
           description={start && !isNew
             ? (
               <span data-testid="org-rule-summary">
@@ -411,7 +471,7 @@ export function OrganizationRepositoryRuleEditorPage() {
         />
         {body}
         <LeaveGuard count={drafts.count} discard={drafts.discard} />
-      </UI.SettingsContent>
+      </SettingsContent>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Combobox } from "@bakery/ui";
+import { RunSelect } from "./task-run-select.tsx";
 import { Button } from "@/components/ui/button";
 import type { JobAttemptRead } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -110,7 +110,7 @@ export function TaskRunOutput(
         ? (
           <>
             {streams.length > 1 && (
-              <Combobox
+              <RunSelect
                 label={t("tasks.run.output.stream")}
                 value={selected.streamId}
                 options={streams.map((stream) => ({

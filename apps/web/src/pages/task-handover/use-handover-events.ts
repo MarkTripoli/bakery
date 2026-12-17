@@ -1,5 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
-import type * as UI from "@bakery/ui";
+import type { RunTimelineEvent } from "@/lib/run-timeline-event";
 import { formatDate } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
 import { handoffManifestQueryOptions } from "../../api/query.ts";
@@ -12,7 +12,7 @@ import type { HandOverStep } from "./HandOver.tsx";
 export function useHandoverEvents(
   steps: readonly HandOverStep[],
   enabled: boolean,
-): UI.RunTimelineEvent[] {
+): RunTimelineEvent[] {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t, locale, timeZone } = useI18n();
@@ -26,7 +26,7 @@ export function useHandoverEvents(
     })),
   });
   const labels = stepLabels(t, steps);
-  const events: UI.RunTimelineEvent[] = [];
+  const events: RunTimelineEvent[] = [];
   reads.forEach((read, index) => {
     if (!read.data) return;
     const recorded = recordedHandover(read.data);

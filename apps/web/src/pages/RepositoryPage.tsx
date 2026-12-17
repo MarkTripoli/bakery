@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { NothingHereState } from "@/components/states";
+import { ArtifactNotice } from "./ArtifactPublish.tsx";
+import { StepItem, StepList } from "@/components/ui/step-list";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
 import type { RepositoryProfileResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -155,38 +161,33 @@ export function RepositoryPage(
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="repository-page" variant="wide">
-          <UI.PageHeader variant="list" flush title={title} />
+        <SettingsContent data-testid="repository-page" variant="wide">
+          <PageHeader variant="list" flush title={title} />
           {loadFailure === undefined
             ? (
               <LoadingArea page>
-                <UI.Stack gap="standard" aria-busy="true">
-                  <UI.Text variant="muted" role="status">
+                <div className="flex flex-col gap-4" aria-busy="true">
+                  <p className="text-sm text-muted-foreground" role="status">
                     {translate("projects.repository.loading" as never)}
-                  </UI.Text>
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                </UI.Stack>
+                  </p>
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                </div>
               </LoadingArea>
             )
             : forbidden
             ? <NoAccess page={translate("projects.list.title" as never)} />
             : notFound
             ? (
-              <UI.EmptyState
+              <NothingHereState
                 title={translate("projects.repository.notFound.title" as never)}
                 description={translate(
                   "projects.repository.notFound.description" as never,
                 )}
-                action={
-                  <UI.Button
-                    variant="secondary"
-                    onClick={() => void navigate({ to: PROJECTS_HOME })}
-                  >
-                    {translate("projects.repository.back" as never)}
-                  </UI.Button>
-                }
-                variant="firstUse"
+                action={{
+                  label: translate("projects.repository.back" as never),
+                  onClick: () => void navigate({ to: PROJECTS_HOME }),
+                }}
               />
             )
             : (
@@ -203,19 +204,20 @@ export function RepositoryPage(
                     : "projects.repository.error.description") as never,
                 )}
                 action={
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    type="button"
                     onClick={() => {
                       void repository.refetch();
                       void profilesQuery.refetch();
                     }}
+                    variant="outline"
                   >
                     {translate("projects.repository.error.retry" as never)}
-                  </UI.Button>
+                  </Button>
                 }
               />
             )}
-        </UI.SettingsContent>
+        </SettingsContent>
       </>
     );
   }
@@ -251,13 +253,13 @@ export function RepositoryPage(
   // The next action of the setup: at the end of the step's line, label-wide;
   // full width in the step's detail only on a phone.
   const choose = (
-    <UI.Button
-      variant="primary"
+    <Button
+      type="button"
       disabled={profiles.state !== "ready" || archived}
       onClick={openSheet}
     >
       {translate("projects.repository.step.settings.choose" as never)}
-    </UI.Button>
+    </Button>
   );
   return (
     <>
@@ -268,12 +270,12 @@ export function RepositoryPage(
         status={setup !== null || (standing === null && !needsCheck)
           ? undefined
           : (
-            <UI.Badge
-              tone={needsCheck
-                ? "warning"
+            <Badge
+              variant={needsCheck
+                ? "outline"
                 : standing === "ready"
-                ? "success"
-                : "danger"}
+                ? "secondary"
+                : "destructive"}
               data-testid="repository-standing"
             >
               {translate(
@@ -283,35 +285,34 @@ export function RepositoryPage(
                   ? "projects.repository.badge.ready"
                   : "projects.repository.badge.checkFailed") as never,
               )}
-            </UI.Badge>
+            </Badge>
           )}
       >
-        <UI.Stack gap="spacious">
+        <div className="flex flex-col gap-6">
           {access.isSuccess && !canManage
             ? (
-              <UI.InlineNotice tone="information">
+              <ArtifactNotice tone="information">
                 {translate("projects.repository.adminOnly" as never)}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : null}
           {archived
             ? (
-              <UI.InlineNotice tone="information">
+              <ArtifactNotice tone="information">
                 {translate("projects.repository.archivedNotice" as never)}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : null}
-          <UI.ListSection
-            flush
-            title={translate("projects.repository.setup.title" as never)}
-            variant="list"
-          >
-            <UI.Panel padding="flush">
-              <UI.StepList
+          <section className="flex flex-col gap-3">
+            <h2 className="text-base font-medium">
+              {translate("projects.repository.setup.title" as never)}
+            </h2>
+            <div className="rounded-lg border bg-card">
+              <StepList
                 label={translate("projects.repository.setup.label" as never)}
                 data-testid="repository-setup"
               >
-                <UI.StepItem
+                <StepItem
                   data-testid="setup-connection"
                   status={connection.isError || connectionOffline
                     ? "unknown"
@@ -348,21 +349,22 @@ export function RepositoryPage(
                       (connection.data !== undefined &&
                         !connectionWorks)
                     ? (
-                      <UI.Button
-                        variant="quiet"
+                      <Button
+                        type="button"
                         onClick={() =>
                           void navigate({
                             to: "/settings/organization/integrations",
                           })}
+                        variant="ghost"
                       >
                         {translate(
                           "projects.repository.step.connection.open" as never,
                         )}
-                      </UI.Button>
+                      </Button>
                     )
                     : undefined}
                 />
-                <UI.StepItem
+                <StepItem
                   data-testid="setup-settings"
                   status={settingsOffline
                     ? "unknown"
@@ -397,21 +399,22 @@ export function RepositoryPage(
                     : active === null
                     ? phone ? undefined : choose
                     : (
-                      <UI.Button
-                        variant="quiet"
+                      <Button
+                        type="button"
                         disabled={profiles.state !== "ready" || archived}
                         onClick={openSheet}
+                        variant="ghost"
                       >
                         {translate(
                           "projects.repository.step.settings.change" as never,
                         )}
-                      </UI.Button>
+                      </Button>
                     )}
                 >
                   {!settingsLoading && active === null && phone
                     ? choose
                     : undefined}
-                </UI.StepItem>
+                </StepItem>
                 <ReadinessStep
                   repository={current}
                   info={info}
@@ -427,10 +430,10 @@ export function RepositoryPage(
                       replace: true,
                     })}
                 />
-              </UI.StepList>
-            </UI.Panel>
-          </UI.ListSection>
-          <UI.Text variant="muted">
+              </StepList>
+            </div>
+          </section>
+          <p className="text-sm text-muted-foreground">
             {translate(
               (standing === "ready"
                 ? "projects.repository.setup.footnoteReady"
@@ -440,7 +443,7 @@ export function RepositoryPage(
                 ? "projects.repository.setup.footnoteCheckFailed"
                 : "projects.repository.setup.footnote") as never,
             )}
-          </UI.Text>
+          </p>
           <CheckHostsCard
             repository={current}
             canManage={canManage}
@@ -466,7 +469,7 @@ export function RepositoryPage(
             active={active}
             checkId={checkId}
           />
-        </UI.Stack>
+        </div>
         {sheet
           ? (
             <WorkingSettingsSheet

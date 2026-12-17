@@ -131,7 +131,7 @@ function NoticeIcon({ tone }: Readonly<{ tone: NoticeTone }>) {
 
 export function Notice(
   { tone = "information", title, action, children, role, className, ...props }:
-    & Omit<HTMLAttributes<HTMLDivElement>, "title">
+    & Omit<ComponentProps<"div">, "title">
     & Readonly<{
       tone?: NoticeTone;
       title?: ReactNode;

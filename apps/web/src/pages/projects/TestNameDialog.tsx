@@ -1,5 +1,10 @@
 import { type ReactNode, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Input } from "@/components/ui/input";
+import { ArtifactAlertDialog, ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
   RepositoryBindingResolution,
   RepositoryResponse,
@@ -38,7 +43,7 @@ function linked(
   return (
     <>
       {before}
-      <UI.Link
+      <InlineLink
         href={`/projects/repositories/${repositoryId}`}
         onClick={(event) => {
           event.preventDefault();
@@ -46,7 +51,7 @@ function linked(
         }}
       >
         {repository}
-      </UI.Link>
+      </InlineLink>
       {after}
     </>
   );
@@ -193,27 +198,39 @@ export function TestNameDialog(
     ? translate("projects.repository.test.none" as never, { name: wanted })
     : translate(`projects.repository.test.${found.kind}` as never);
 
+  const nameError = tried && wanted === ""
+    ? translate("projects.repository.test.empty" as never)
+    : tried && wanted.length > 200
+    ? translate("projects.repository.test.tooLong" as never, {
+      count: wanted.length,
+    })
+    : undefined;
+
   return (
-    <UI.AlertDialog
+    <ArtifactAlertDialog
       open
       onOpenChange={(next) => !next && onClose()}
-      state={pending ? "confirming" : "open"}
+      busy={pending}
       title={translate("projects.repository.test.title" as never)}
       cancelAction={
-        <UI.Button variant="secondary" onClick={onClose}>
+        <Button type="button" variant="outline" onClick={onClose}>
           {translate("projects.repository.test.close" as never)}
-        </UI.Button>
+        </Button>
       }
       confirmAction={
-        <UI.Button
-          variant="primary"
-          loading={pending}
+        <Button
+          type="button"
+          disabled={pending}
+          aria-busy={pending || undefined}
           onClick={() => void resolve()}
         >
           {pending
+            ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+            : null}
+          {pending
             ? translate("projects.repository.test.running" as never)
             : translate("projects.repository.test.run" as never)}
-        </UI.Button>
+        </Button>
       }
     >
       <form
@@ -224,41 +241,42 @@ export function TestNameDialog(
           void resolve();
         }}
       >
-        <UI.Stack gap="standard">
-          <UI.Text variant="muted">
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">
             {translate("projects.repository.test.intro" as never)}
-          </UI.Text>
-          <UI.Field
+          </p>
+          <FormField
             label={translate("projects.repository.test.name" as never)}
             htmlFor="test-name"
             required
-            error={tried && name.trim() === ""
-              ? translate("projects.repository.test.empty" as never)
-              : tried && name.trim().length > 200
-              ? translate("projects.repository.test.tooLong" as never, {
-                count: name.trim().length,
-              })
-              : undefined}
+            error={nameError}
           >
-            <UI.TextInput
+            <Input
               type="text"
               id="test-name"
               name="name"
               autoComplete="off"
-              invalid={tried &&
-                (name.trim() === "" || name.trim().length > 200)}
+              aria-describedby={fieldDescription(
+                "test-name",
+                nameError,
+                undefined,
+              )}
+              aria-invalid={tried &&
+                  (wanted === "" || wanted.length > 200) ||
+                undefined}
+              aria-required="true"
               value={name}
-              onChange={(next) => {
+              onChange={(event) => {
                 generation.current += 1;
                 setPending(false);
                 setFound(null);
-                setName(next);
+                setName(event.currentTarget.value);
               }}
             />
-          </UI.Field>
+          </FormField>
           <div role="status" aria-live="polite" data-testid="test-name-result">
             {message === null ? null : (
-              <UI.InlineNotice
+              <ArtifactNotice
                 tone={found?.kind === "resolved"
                   ? "success"
                   : found?.kind === "failed"
@@ -266,11 +284,11 @@ export function TestNameDialog(
                   : "information"}
               >
                 {message}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )}
           </div>
-        </UI.Stack>
+        </div>
       </form>
-    </UI.AlertDialog>
+    </ArtifactAlertDialog>
   );
 }

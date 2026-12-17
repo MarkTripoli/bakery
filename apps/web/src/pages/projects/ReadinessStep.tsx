@@ -1,6 +1,16 @@
 import { Fragment, type ReactNode } from "react";
 import { type LinkProps, useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { ChevronDownIcon, Loader2Icon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { InlineLink } from "@/components/ui/inline-link";
+import { StepItem } from "@/components/ui/step-list";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
   RepositoryProfileResponse,
   RepositoryResponse,
@@ -29,6 +39,25 @@ import type { CheckInfo } from "./use-check-view.ts";
 import { type StartFailureKind, useStartCheck } from "./use-readiness-check.ts";
 
 const SHOWN_FILES = 3;
+
+const WARNING_BADGE = "bg-amber-500/10 text-amber-900 dark:text-amber-200";
+
+function ShowAll(
+  { label, children }: Readonly<{ label: string; children: ReactNode }>,
+) {
+  return (
+    <Collapsible>
+      <CollapsibleTrigger className="group flex items-center gap-2 rounded-md py-1 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11 max-[743px]:w-full">
+        {label}
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="size-4 transition-transform group-data-[state=open]:rotate-180"
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-2">{children}</CollapsibleContent>
+    </Collapsible>
+  );
+}
 const SHOWN_SKIPPED_FILES = 5;
 
 const SKIP_REASON_KEYS = {
@@ -89,12 +118,13 @@ export function ReadinessStep(
   const startFailureAction = (kind: StartFailureKind) => {
     const target = START_FAILURE_ACTIONS[kind];
     return target === undefined ? undefined : (
-      <UI.Button
-        variant="secondary"
+      <Button
+        type="button"
+        variant="outline"
         onClick={() => void navigate({ to: target.to })}
       >
         {translate(target.label as never)}
-      </UI.Button>
+      </Button>
     );
   };
   const { view } = info;
@@ -126,16 +156,20 @@ export function ReadinessStep(
   // The check's action is a button at the end of the step's line, label-wide;
   // full width in the step's detail only on a phone.
   const run = (label: string, primary: boolean) => (
-    <UI.Button
-      variant={primary ? "primary" : "quiet"}
-      disabled={!canStart}
-      loading={starter.pending}
+    <Button
+      type="button"
+      variant={primary ? "default" : "ghost"}
+      disabled={!canStart || starter.pending}
+      aria-busy={starter.pending || undefined}
       onClick={() => void starter.start()}
     >
       {starter.pending
+        ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+        : null}
+      {starter.pending
         ? translate("projects.repository.check.starting" as never)
         : label}
-    </UI.Button>
+    </Button>
   );
   const again = translate("projects.repository.check.again" as never);
 
@@ -150,8 +184,7 @@ export function ReadinessStep(
       }` as never,
     );
   const hostsLink = (
-    <UI.Link
-      variant="sentence"
+    <InlineLink
       href={`#${CHECK_HOSTS_CARD}`}
       onClick={(event) => {
         event.preventDefault();
@@ -165,7 +198,7 @@ export function ReadinessStep(
       }}
     >
       {translate("projects.repository.hosts.title" as never)}
-    </UI.Link>
+    </InlineLink>
   );
   const reasonOf = (result: CheckResult, outcome: CheckOutcome): ReactNode => {
     const blocked = result.reason === "blocked_host"
@@ -286,13 +319,16 @@ export function ReadinessStep(
         reason === undefined ? "unrecorded" : SKIP_REASON_KEYS[reason]
       }` as never,
     );
-    const Layout = phone ? UI.Stack : UI.Inline;
     return (
       <div key={path} role="listitem" data-testid="skipped-file">
-        <Layout gap="compact">
-          <UI.DataText variant="code" state="wrapped">{path}</UI.DataText>
-          <UI.Text variant="muted">{text}</UI.Text>
-        </Layout>
+        <div
+          className={phone
+            ? "flex flex-col gap-2"
+            : "flex flex-wrap items-center gap-2"}
+        >
+          <span className="font-mono text-sm break-all">{path}</span>
+          <span className="text-sm text-muted-foreground">{text}</span>
+        </div>
       </div>
     );
   };
@@ -305,65 +341,65 @@ export function ReadinessStep(
       }
     >,
   ) => (
-    <UI.Stack gap="compact" role="list">
+    <div className="flex flex-col gap-2" role="list">
       {grouped.paths.slice(0, SHOWN_SKIPPED_FILES).map((path) =>
         skippedFile(path, grouped.reasons)
       )}
       {grouped.paths.length > SHOWN_SKIPPED_FILES
         ? (
-          <UI.Disclosure
-            variant="row"
-            summary={translate(
+          <ShowAll
+            label={translate(
               "projects.repository.check.group.showAll" as never,
             )}
           >
-            <UI.Stack gap="compact" role="list">
+            <div className="flex flex-col gap-2" role="list">
               {grouped.paths.slice(SHOWN_SKIPPED_FILES).map((path) =>
                 skippedFile(path, grouped.reasons)
               )}
               {grouped.count > grouped.paths.length
                 ? (
                   <div role="listitem">
-                    <UI.Text variant="muted">
+                    <p className="text-sm text-muted-foreground">
                       {translate(
                         "projects.repository.check.group.listCut" as never,
                         { shown: grouped.paths.length, count: grouped.count },
                       )}
-                    </UI.Text>
+                    </p>
                   </div>
                 )
                 : null}
-            </UI.Stack>
-          </UI.Disclosure>
+            </div>
+          </ShowAll>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
   const badges = (result: CheckResult) =>
     result.id === GROUPED_CHECK.scripts && !result.required
       ? (
-        <UI.Badge tone="neutral">
+        <Badge variant="secondary">
           {translate("projects.repository.check.group.notRunYet" as never)}
-        </UI.Badge>
+        </Badge>
       )
       : (
         <>
-          <UI.Badge tone="neutral">
+          <Badge variant="secondary">
             {translate(
               (result.required
                 ? "projects.repository.check.required"
                 : "projects.repository.check.optional") as never,
             )}
-          </UI.Badge>
-          {result.id === GROUPED_CHECK.skippedScripts
-            ? null
-            : (
-              <UI.Badge tone={isBlocking(result) ? "danger" : "warning"}>
-                {translate(
-                  `projects.repository.check.outcome.${result.status}` as never,
-                )}
-              </UI.Badge>
-            )}
+          </Badge>
+          {result.id === GROUPED_CHECK.skippedScripts ? null : (
+            <Badge
+              variant={isBlocking(result) ? "destructive" : "secondary"}
+              className={isBlocking(result) ? undefined : WARNING_BADGE}
+            >
+              {translate(
+                `projects.repository.check.outcome.${result.status}` as never,
+              )}
+            </Badge>
+          )}
         </>
       );
   const failedList = (outcome: CheckOutcome): ReactNode => {
@@ -371,8 +407,8 @@ export function ReadinessStep(
       .sort((a, b) => resultOrder(a) - resultOrder(b));
     if (rows.length === 0) return undefined;
     return (
-      <UI.Stack
-        gap="compact"
+      <div
+        className="flex flex-col gap-2"
         role="list"
         aria-label={translate(
           "projects.repository.check.resultsLabel" as never,
@@ -383,35 +419,37 @@ export function ReadinessStep(
           const grouped = groupedRow(result, outcome);
           return (
             <div key={result.id} role="listitem" data-check-id={result.id}>
-              <UI.Stack gap="compact">
-                <UI.Inline gap="compact">
-                  <UI.Text variant="strong">
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-medium">
                     {grouped?.name ?? nameOf(result)}
-                  </UI.Text>
+                  </p>
                   {badges(result)}
-                </UI.Inline>
-                <UI.Text variant="muted">
+                </div>
+                <p className="text-sm text-muted-foreground">
                   {grouped?.text ?? reasonOf(result, outcome)}
-                </UI.Text>
+                </p>
                 {grouped?.reasons !== undefined
                   ? skippedFiles({ ...grouped, reasons: grouped.reasons })
                   : grouped !== null && grouped.count > SHOWN_FILES
                   ? (
-                    <UI.Disclosure
-                      summary={translate(
+                    <ShowAll
+                      label={translate(
                         "projects.repository.check.group.showAll" as never,
                       )}
                     >
-                      <UI.Stack gap="compact" role="list">
+                      <div className="flex flex-col gap-2" role="list">
                         {grouped.paths.map((path) => (
                           <div key={path} role="listitem">
-                            <UI.Text variant="muted">{path}</UI.Text>
+                            <p className="text-sm text-muted-foreground">
+                              {path}
+                            </p>
                           </div>
                         ))}
                         {grouped.count > grouped.paths.length
                           ? (
                             <div role="listitem">
-                              <UI.Text variant="muted">
+                              <p className="text-sm text-muted-foreground">
                                 {translate(
                                   "projects.repository.check.group.listCut" as never,
                                   {
@@ -419,19 +457,19 @@ export function ReadinessStep(
                                     count: grouped.count,
                                   },
                                 )}
-                              </UI.Text>
+                              </p>
                             </div>
                           )
                           : null}
-                      </UI.Stack>
-                    </UI.Disclosure>
+                      </div>
+                    </ShowAll>
                   )
                   : null}
-              </UI.Stack>
+              </div>
             </div>
           );
         })}
-      </UI.Stack>
+      </div>
     );
   };
 
@@ -448,8 +486,7 @@ export function ReadinessStep(
   const notice = starter.failure === null || runningCheckSettled
     ? null
     : (
-      <UI.InlineNotice
-        role="alert"
+      <ArtifactNotice
         tone="error"
         action={startFailureAction(starter.failure.kind)}
       >
@@ -457,7 +494,7 @@ export function ReadinessStep(
           `projects.repository.check.startFailure.${starter.failure.kind}` as never,
           { requestId: starter.failure.requestId ?? "" },
         )}
-      </UI.InlineNotice>
+      </ArtifactNotice>
     );
 
   if (active === null) {
@@ -482,11 +519,13 @@ export function ReadinessStep(
     next = canManage
       ? run(translate("projects.repository.check.run" as never), true)
       : undefined;
-    detail = canManage ? undefined : (
-      <UI.Text variant="muted">
-        {translate("projects.repository.check.adminOnly" as never)}
-      </UI.Text>
-    );
+    detail = canManage
+      ? undefined
+      : (
+        <p className="text-sm text-muted-foreground">
+          {translate("projects.repository.check.adminOnly" as never)}
+        </p>
+      );
   } else if (view.kind === "waiting" || view.kind === "running") {
     stepStatus = "running";
     summary = view.kind === "waiting"
@@ -507,12 +546,9 @@ export function ReadinessStep(
     label = status("unknown");
     summary = translate("projects.repository.check.unreadable" as never);
     quiet = (
-      <UI.Button
-        variant="quiet"
-        onClick={info.refetch}
-      >
+      <Button type="button" variant="ghost" onClick={info.refetch}>
         {translate("projects.repository.check.retry" as never)}
-      </UI.Button>
+      </Button>
     );
   } else if (view.kind === "unavailable") {
     stepStatus = "unknown";
@@ -554,11 +590,14 @@ export function ReadinessStep(
       quiet = run(again, false);
       note = savedByCheck && info.observedRevision === active.revision
         ? (
-          <UI.Text variant="muted" data-testid="check-saved">
+          <p
+            className="text-sm text-muted-foreground"
+            data-testid="check-saved"
+          >
             {translate("projects.repository.check.savedInUse" as never, {
               version: active.revision,
             })}
-          </UI.Text>
+          </p>
         )
         : undefined;
     } else {
@@ -577,7 +616,10 @@ export function ReadinessStep(
     const notInUse = info.observedRevision !== null &&
         info.observedRevision > active.revision
       ? (
-        <UI.Text variant="muted" data-testid="check-not-in-use">
+        <p
+          className="text-sm text-muted-foreground"
+          data-testid="check-not-in-use"
+        >
           {translate(
             (savedByCheck
               ? "projects.repository.check.notInUse"
@@ -586,18 +628,21 @@ export function ReadinessStep(
               : "projects.repository.check.notInUseBare") as never,
             { checked: info.observedRevision, current: active.revision },
           )}
-        </UI.Text>
+        </p>
       )
       : null;
     const lastPassed = !outcome.ready && repository.lastPassedAt != null &&
         repository.lastPassedProfileRevision != null
       ? (
-        <UI.Text variant="muted" data-testid="check-last-passed">
+        <p
+          className="text-sm text-muted-foreground"
+          data-testid="check-last-passed"
+        >
           {translate("projects.repository.check.lastPassed" as never, {
             when: when(repository.lastPassedAt),
             version: repository.lastPassedProfileRevision,
           })}
-        </UI.Text>
+        </p>
       )
       : null;
     const parts = [notInUse, lastPassed, note, list].filter((part) =>
@@ -608,9 +653,9 @@ export function ReadinessStep(
       : parts.length === 1
       ? parts[0]
       : (
-        <UI.Stack gap="compact">
+        <div className="flex flex-col gap-2">
           {parts.map((part, index) => <Fragment key={index}>{part}</Fragment>)}
-        </UI.Stack>
+        </div>
       );
   }
 
@@ -618,7 +663,7 @@ export function ReadinessStep(
     part !== undefined && part !== null && part !== false
   );
   return (
-    <UI.StepItem
+    <StepItem
       data-testid="setup-check"
       status={stepStatus}
       statusLabel={label}
@@ -629,6 +674,6 @@ export function ReadinessStep(
       {body.length === 0 ? undefined : (
         body.map((part, index) => <Fragment key={index}>{part}</Fragment>)
       )}
-    </UI.StepItem>
+    </StepItem>
   );
 }

@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import type { ApiFailure, IntegrationConnection } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -110,25 +117,33 @@ export function ConnectionPage(
   );
 }
 
-/** Breadcrumbs for a connection's page: Settings, Integrations, this one. */
 function Crumbs({ title }: { readonly title: string }) {
   const { translate } = useI18n();
   return (
     <ShellSlot name="breadcrumbs">
-      <UI.Breadcrumbs
-        aria-label={translate("shell.navigation.breadcrumb")}
-        items={[
-          {
-            href: SETTINGS_HOME,
-            label: translate("shell.states.settingsTitle"),
-          },
-          {
-            href: INTEGRATIONS_PATH,
-            label: translate("shell.navigation.organizationIntegrations"),
-          },
-          { label: title },
-        ]}
-      />
+      <Breadcrumb aria-label={translate("shell.navigation.breadcrumb")}>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link to={SETTINGS_HOME}>
+                {translate("shell.states.settingsTitle")}
+              </Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link to={INTEGRATIONS_PATH}>
+                {translate("shell.navigation.organizationIntegrations")}
+              </Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage aria-current="page">{title}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
     </ShellSlot>
   );
 }
