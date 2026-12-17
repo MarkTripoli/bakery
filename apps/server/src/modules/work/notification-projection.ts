@@ -40,7 +40,8 @@ type Kind =
   | "approval_requested"
   | "question_asked"
   | "document_version"
-  | "comment";
+  | "comment"
+  | "label_hold";
 
 type TargetKind =
   | "run"
@@ -481,6 +482,77 @@ async function commentCreated(
   );
 }
 
+async function heldTask(
+  transaction: PgTransactionClient,
+  event: DomainEventFacts,
+  payload: { itemKind: string; itemRef: string },
+): Promise<string | null> {
+  if (event.taskId) return event.taskId;
+  if (payload.itemKind !== "linked_issue") return null;
+  const linked = await transaction.query<{ taskId: string }>(
+    `select link.task_id as "taskId"
+       from bakery.ticket_task_links as link
+       join bakery.external_tickets as ticket
+         on ticket.organization_id = link.organization_id
+        and ticket.id = link.external_ticket_id
+      where link.organization_id = $1 and link.role = 'primary'
+        and ticket.ticket_source_id::text || '#' || ticket.number = $2
+      order by link.created_at desc, link.id desc
+      limit 1`,
+    [event.organizationId, payload.itemRef],
+  );
+  return linked.rows[0]?.taskId ?? null;
+}
+
+async function labelHold(
+  transaction: PgTransactionClient,
+  event: DomainEventFacts,
+): Promise<void> {
+  const payload = event.payload as {
+    action: string;
+    itemKind: string;
+    itemRef: string;
+  };
+  if (payload.action !== "held") return;
+  const taskId = await heldTask(transaction, event, payload);
+  if (taskId === null) return await skip(transaction, event, "no_task");
+  const run = await transaction.query<{ id: string }>(
+    `select id from bakery.workflow_runs
+      where organization_id = $1 and task_id = $2
+      order by created_at desc, id desc
+      limit 1`,
+    [event.organizationId, taskId],
+  );
+  const runId = run.rows[0]?.id;
+  if (runId === undefined) return await skip(transaction, event, "no_run");
+  const admins = await transaction.query<{ id: string }>(
+    `select membership.principal_id as id
+       from bakery.organization_memberships as membership
+      where membership.organization_id = $1 and membership.role = 'admin'`,
+    [event.organizationId],
+  );
+  const recipients = await activeHumans(
+    transaction,
+    event.organizationId,
+    admins.rows.map((row) => row.id),
+  );
+  await write(
+    transaction,
+    event,
+    recipients.map((recipientId) => ({
+      recipientId,
+      kind: "label_hold",
+      targetKind: "run",
+      targetId: runId,
+      anchor: null,
+      taskId,
+      runId,
+      conversationId: null,
+      actorId: null,
+    })),
+  );
+}
+
 /**
  * The projection: reads only the event types that mean something to a person,
  * and returns at once for every other. The inbox's own change signal is one of
@@ -514,6 +586,8 @@ export async function projectNotifications(
       return await documentVersion(transaction, event);
     case "artifact.comment_created":
       return await commentCreated(transaction, event);
+    case "labelRule.applied":
+      return await labelHold(transaction, event);
     default:
       return;
   }

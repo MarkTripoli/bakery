@@ -8728,6 +8728,7 @@
   "notifications.kind.questionAsked": "A question needs your answer",
   "notifications.kind.documentVersion": "A new version is ready",
   "notifications.kind.documentVersion.subtitle": "{document} · Version {version}",
+  "notifications.kind.labelHold": "A label is holding this work until you answer",
   "session.thread.summary.steps": "{n, plural, one {# step} other {# steps}}",
   "session.thread.summary.files": "{n, plural, one {# file changed} other {# files changed}}",
   "session.thread.summary.failed": "{n, plural, one {# failed} other {# failed}}",

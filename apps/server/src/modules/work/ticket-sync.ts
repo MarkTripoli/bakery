@@ -31,6 +31,16 @@ import type {
   TicketSourceHandle,
 } from "./ticket-source-reader.ts";
 import { ticketRef } from "./ticket-source-reader.ts";
+import type { AppliedLabel } from "@bakery/contracts/label-rules";
+import {
+  applyLabelRules,
+  gatingLabelNames,
+  linkedIssueRef,
+  rankByLabelPriority,
+  readEnabledLabelRules,
+  readPriorityOrdinals,
+} from "../agents/label-rule-apply.ts";
+import { triggerLabelWorkflow } from "../workflows/label-workflow-trigger.ts";
 
 /**
  * The per-source sync step shared by the poll function and `ticketSources.sync`.
@@ -88,6 +98,7 @@ export type SyncSelection = {
   handle: TicketSourceHandle;
   /** `new` candidates in marker order, then `known` ones in rotation order. */
   candidates: SyncCandidate[];
+  gatingLabels: string[];
 };
 
 /**
@@ -130,16 +141,30 @@ export async function selectSyncCandidates(
     exclude: fresh.map((entry) => entry.number),
     limit: limit - fresh.length,
   });
+  const ordinals = await readPriorityOrdinals(
+    transaction,
+    request.organizationId,
+    "linked_issue",
+    known.map((number) => linkedIssueRef(source.id, number)),
+  );
+  const ranked = rankByLabelPriority(
+    known,
+    ordinals,
+    (number) => linkedIssueRef(source.id, number),
+  );
   return {
     source,
     handle,
+    gatingLabels: gatingLabelNames(
+      await readEnabledLabelRules(transaction, request.organizationId),
+    ),
     candidates: [
       ...fresh.map((entry): SyncCandidate => ({
         number: entry.number,
         kind: "new",
         providerUpdatedAt: entry.providerUpdatedAt,
       })),
-      ...known.map((number): SyncCandidate => ({
+      ...ranked.map((number): SyncCandidate => ({
         number,
         kind: "known",
         providerUpdatedAt: null,
@@ -427,7 +452,7 @@ export async function runTicketSourceStep(
       (tx) => selectSyncCandidates(tx, deps, request),
       signal,
     );
-  const { source, handle, candidates } = selection;
+  const { source, handle, candidates, gatingLabels } = selection;
   const checkpoint = source.syncCheckpoint;
   if (
     checkpoint.notBefore !== null &&
@@ -498,6 +523,7 @@ export async function runTicketSourceStep(
               ref: ticketRef(candidate.number),
               policy: source.policy,
               origin: "poll",
+              provenanceFor: gatingLabels,
             },
             signal,
           ).catch((error) => {
@@ -639,6 +665,27 @@ function result(
   };
 }
 
+export function appliedLabelsOf(
+  labels: readonly string[],
+  answer: Pick<TicketPrefetch, "labelProvenance">,
+): AppliedLabel[] {
+  const provenance = new Map(
+    Object.entries(answer.labelProvenance ?? {}).map((
+      [name, read],
+    ) => [name.trim().toLowerCase(), read]),
+  );
+  return labels.map((name) => {
+    const read = provenance.get(name.trim().toLowerCase());
+    return {
+      name,
+      appliedBy: {
+        kind: "external",
+        login: read?.kind === "applied" ? read.actorLogin : "",
+      },
+    };
+  });
+}
+
 /** Runs one candidate in the transaction `deps` holds. */
 async function dispatchCandidate(
   deps: AdmissionDeps,
@@ -648,6 +695,20 @@ async function dispatchCandidate(
   signal: AbortSignal,
 ): Promise<SyncCandidateResult> {
   const transaction = deps.transaction!;
+  if (answer.issue.kind === "present") {
+    await applyLabelRules(transaction, {
+      organizationId: source.organizationId,
+      item: {
+        kind: "linked_issue",
+        ref: linkedIssueRef(source.id, candidate.number),
+        taskId: null,
+        repositoryId: source.repositoryId,
+      },
+      labels: appliedLabelsOf(answer.issue.snapshot.labels, answer),
+      traceId: crypto.randomUUID().replaceAll("-", ""),
+      triggerWorkflow: triggerLabelWorkflow,
+    });
+  }
   const found = await findTicketForNumber(
     transaction,
     source.organizationId,

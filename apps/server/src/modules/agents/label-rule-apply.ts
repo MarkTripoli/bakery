@@ -1,0 +1,461 @@
+import {
+  type AppliedLabel,
+  checkLabelMergeGates,
+  evaluateLabels,
+  LABEL_PRIORITY_RANKS,
+  LABEL_RULE_APPLIED_EVENT,
+  type LabelActor,
+  LabelBehavioursSchema,
+  type LabelEvaluation,
+  type LabelMergeCheck,
+  type LabelPriorityRank,
+  type LabelRule,
+  type LabelRuleAction,
+  LabelRuleActionSchema,
+  type LabelRuleItemKind,
+  normalizeLabelName,
+  TrustedActorsSchema,
+} from "@bakery/contracts/label-rules";
+import {
+  appendDomainEvent,
+  nextAggregateVersion,
+  type PgTransactionClient,
+} from "@bakery/persistence";
+
+export type LabelRuleItem = Readonly<{
+  kind: LabelRuleItemKind;
+  ref: string;
+  taskId: string | null;
+  repositoryId: string | null;
+}>;
+
+type Cause = Readonly<{ ruleId: string; ruleName: string; label: string }>;
+
+export type LabelRuleEffects = Readonly<{
+  priority: (Cause & { rank: LabelPriorityRank }) | null;
+  hold: Cause | null;
+  route: (Cause & { to: string }) | null;
+  workflows: readonly string[];
+  mergeGates: Readonly<Record<string, boolean>>;
+  ignored: readonly string[];
+}>;
+
+export const NO_LABEL_RULE_EFFECTS: LabelRuleEffects = Object.freeze({
+  priority: null,
+  hold: null,
+  route: null,
+  workflows: [],
+  mergeGates: {},
+  ignored: [],
+});
+
+type PlannedAction = Omit<LabelRuleAction, "itemKind" | "itemRef">;
+
+export type LabelRulePlan = Readonly<{
+  effects: LabelRuleEffects;
+  actions: readonly PlannedAction[];
+}>;
+
+const UNRANKED_ORDINAL = LABEL_PRIORITY_RANKS.indexOf("high") + 1;
+
+export function priorityOrdinal(rank: LabelPriorityRank | null): number {
+  if (rank === null) return UNRANKED_ORDINAL;
+  const index = LABEL_PRIORITY_RANKS.indexOf(rank);
+  return index < UNRANKED_ORDINAL ? index : index + 1;
+}
+
+function causeOf(cause: Cause): Cause {
+  return {
+    ruleId: cause.ruleId,
+    ruleName: cause.ruleName,
+    label: cause.label,
+  };
+}
+
+function sameCause(left: Cause | null, right: Cause | null): boolean {
+  return left?.ruleId === right?.ruleId;
+}
+
+function workflowKey(ruleId: string, workflow: string): string {
+  return `${ruleId}:${workflow}`;
+}
+
+function ignoredKey(ruleId: string, behaviour: string): string {
+  return `${ruleId}:${behaviour}`;
+}
+
+export function planLabelRuleActions(
+  previous: LabelRuleEffects,
+  evaluation: LabelEvaluation,
+): LabelRulePlan {
+  const actions: PlannedAction[] = [];
+  const next = evaluation.priority;
+  if (next !== null) {
+    if (
+      !sameCause(previous.priority, next) ||
+      previous.priority?.rank !== next.rank
+    ) {
+      actions.push({ ...causeOf(next), action: "ranked", detail: next.rank });
+    }
+  } else if (previous.priority !== null) {
+    actions.push({
+      ...causeOf(previous.priority),
+      action: "rank_cleared",
+      detail: null,
+    });
+  }
+  if (evaluation.hold !== null && !sameCause(previous.hold, evaluation.hold)) {
+    if (previous.hold !== null) {
+      actions.push({
+        ...causeOf(previous.hold),
+        action: "resumed",
+        detail: null,
+      });
+    }
+    actions.push({ ...causeOf(evaluation.hold), action: "held", detail: null });
+  } else if (evaluation.hold === null && previous.hold !== null) {
+    actions.push({
+      ...causeOf(previous.hold),
+      action: "resumed",
+      detail: null,
+    });
+  }
+  const route = evaluation.route;
+  if (route !== null) {
+    if (!sameCause(previous.route, route) || previous.route?.to !== route.to) {
+      actions.push({ ...causeOf(route), action: "routed", detail: route.to });
+    }
+  } else if (previous.route !== null) {
+    actions.push({
+      ...causeOf(previous.route),
+      action: "route_cleared",
+      detail: previous.route.to,
+    });
+  }
+  const workflows: string[] = [];
+  for (const workflow of evaluation.workflows) {
+    const key = workflowKey(workflow.ruleId, workflow.workflow);
+    workflows.push(key);
+    if (!previous.workflows.includes(key)) {
+      actions.push({
+        ...causeOf(workflow),
+        action: "workflow_triggered",
+        detail: workflow.workflow,
+      });
+    }
+  }
+  const mergeGates: Record<string, boolean> = {};
+  for (const gate of evaluation.mergeGates) {
+    mergeGates[gate.ruleId] = gate.satisfied;
+    if (previous.mergeGates[gate.ruleId] !== gate.satisfied) {
+      actions.push({
+        ...causeOf(gate),
+        action: gate.satisfied ? "merge_gate_passed" : "merge_gate_failed",
+        detail: gate.satisfied ? null : "label_missing",
+      });
+    }
+  }
+  const ignored: string[] = [];
+  for (const entry of evaluation.ignored) {
+    const key = ignoredKey(entry.ruleId, entry.behaviour);
+    ignored.push(key);
+    if (!previous.ignored.includes(key)) {
+      actions.push({
+        ...causeOf(entry),
+        action: "behaviour_ignored",
+        detail: `${entry.behaviour}:${entry.reason}`,
+      });
+    }
+  }
+  return {
+    effects: {
+      priority: next === null ? null : { ...causeOf(next), rank: next.rank },
+      hold: evaluation.hold === null ? null : causeOf(evaluation.hold),
+      route: route === null ? null : { ...causeOf(route), to: route.to },
+      workflows,
+      mergeGates,
+      ignored,
+    },
+    actions,
+  };
+}
+
+type RuleRow = {
+  id: string;
+  name: string;
+  description: string;
+  behaviours: unknown;
+  trusted_actors: unknown;
+  enabled: boolean;
+};
+
+export async function readEnabledLabelRules(
+  transaction: PgTransactionClient,
+  organizationId: string,
+): Promise<LabelRule[]> {
+  const rows = await transaction.query<RuleRow>(
+    `select id, name, description, behaviours, trusted_actors, enabled
+       from bakery.label_rules
+      where organization_id = $1 and enabled
+      order by normalized_name, id`,
+    [organizationId],
+  );
+  return rows.rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    behaviours: LabelBehavioursSchema.parse(row.behaviours),
+    trustedActors: TrustedActorsSchema.parse(row.trusted_actors),
+    enabled: row.enabled,
+  }));
+}
+
+export function gatingLabelNames(rules: readonly LabelRule[]): string[] {
+  return rules.filter((rule) =>
+    rule.behaviours.some(({ kind }) =>
+      kind === "mergeGate" || kind === "triggerWorkflow"
+    )
+  ).map((rule) => normalizeLabelName(rule.name));
+}
+
+type StateRow = {
+  id: string;
+  labels: unknown;
+  effects: unknown;
+  version: number;
+};
+
+function parseActor(value: unknown): LabelActor {
+  if (
+    typeof value === "object" && value !== null &&
+    (value as { kind?: unknown }).kind === "external" &&
+    typeof (value as { login?: unknown }).login === "string"
+  ) {
+    return { kind: "external", login: (value as { login: string }).login };
+  }
+  return { kind: "member" };
+}
+
+export function parseStoredLabels(value: unknown): AppliedLabel[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) =>
+    typeof entry === "object" && entry !== null &&
+      typeof (entry as { name?: unknown }).name === "string"
+      ? [{
+        name: (entry as { name: string }).name,
+        appliedBy: parseActor((entry as { appliedBy?: unknown }).appliedBy),
+      }]
+      : []
+  );
+}
+
+function parseEffects(value: unknown): LabelRuleEffects {
+  if (typeof value !== "object" || value === null) return NO_LABEL_RULE_EFFECTS;
+  const stored = value as Partial<LabelRuleEffects>;
+  return {
+    priority: stored.priority ?? null,
+    hold: stored.hold ?? null,
+    route: stored.route ?? null,
+    workflows: Array.isArray(stored.workflows) ? stored.workflows : [],
+    mergeGates:
+      typeof stored.mergeGates === "object" && stored.mergeGates !== null
+        ? stored.mergeGates
+        : {},
+    ignored: Array.isArray(stored.ignored) ? stored.ignored : [],
+  };
+}
+
+export type WorkflowTrigger = (
+  transaction: PgTransactionClient,
+  request: Readonly<{
+    organizationId: string;
+    item: LabelRuleItem;
+    workflow: string;
+  }>,
+) => Promise<string>;
+
+export type LabelRuleApplication = Readonly<{
+  evaluation: LabelEvaluation;
+  actions: readonly LabelRuleAction[];
+  held: boolean;
+}>;
+
+export async function applyLabelRules(
+  transaction: PgTransactionClient,
+  input: Readonly<{
+    organizationId: string;
+    item: LabelRuleItem;
+    labels: readonly AppliedLabel[];
+    traceId: string;
+    triggerWorkflow?: WorkflowTrigger;
+  }>,
+): Promise<LabelRuleApplication> {
+  const { organizationId, item } = input;
+  const rules = await readEnabledLabelRules(transaction, organizationId);
+  const found = await transaction.query<StateRow>(
+    `select id, labels, effects, version
+       from bakery.label_rule_item_states
+      where organization_id = $1 and item_kind = $2 and item_ref = $3
+        for update`,
+    [organizationId, item.kind, item.ref],
+  );
+  const stored = found.rows[0];
+  const evaluation = evaluateLabels(rules, input.labels);
+  if (stored === undefined && rules.length === 0) {
+    return { evaluation, actions: [], held: false };
+  }
+  const plan = planLabelRuleActions(
+    stored === undefined ? NO_LABEL_RULE_EFFECTS : parseEffects(stored.effects),
+    evaluation,
+  );
+  const id = stored?.id ?? crypto.randomUUID();
+  await transaction.query(
+    `insert into bakery.label_rule_item_states (
+       id, organization_id, item_kind, item_ref, task_id, repository_id,
+       labels, effects, priority_ordinal, held
+     ) values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10)
+     on conflict (organization_id, item_kind, item_ref) do update
+       set task_id = coalesce(excluded.task_id, label_rule_item_states.task_id),
+           repository_id = coalesce(
+             excluded.repository_id, label_rule_item_states.repository_id
+           ),
+           labels = excluded.labels,
+           effects = excluded.effects,
+           priority_ordinal = excluded.priority_ordinal,
+           held = excluded.held,
+           updated_at = now(),
+           version = label_rule_item_states.version + 1`,
+    [
+      id,
+      organizationId,
+      item.kind,
+      item.ref,
+      item.taskId,
+      item.repositoryId,
+      JSON.stringify(input.labels),
+      JSON.stringify(plan.effects),
+      priorityOrdinal(plan.effects.priority?.rank ?? null),
+      plan.effects.hold !== null,
+    ],
+  );
+  const recorded: LabelRuleAction[] = [];
+  for (const planned of plan.actions) {
+    const detail = planned.action === "workflow_triggered" &&
+        input.triggerWorkflow !== undefined
+      ? `${planned.detail}:${await input.triggerWorkflow(transaction, {
+        organizationId,
+        item,
+        workflow: planned.detail ?? "",
+      })}`
+      : planned.detail;
+    const action = LabelRuleActionSchema.parse({
+      ...planned,
+      detail,
+      itemKind: item.kind,
+      itemRef: item.ref,
+    });
+    await appendDomainEvent(transaction, {
+      organizationId,
+      taskId: item.taskId,
+      repositoryId: item.repositoryId,
+      eventType: LABEL_RULE_APPLIED_EVENT,
+      aggregateId: id,
+      aggregateVersion: await nextAggregateVersion(
+        transaction,
+        organizationId,
+        id,
+        LABEL_RULE_APPLIED_EVENT,
+      ),
+      payload: action,
+      traceId: input.traceId,
+    });
+    recorded.push(action);
+  }
+  return { evaluation, actions: recorded, held: plan.effects.hold !== null };
+}
+
+export async function readLabelHold(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  item: Pick<LabelRuleItem, "kind" | "ref">,
+): Promise<Cause | null> {
+  const found = await transaction.query<{ effects: unknown }>(
+    `select effects from bakery.label_rule_item_states
+      where organization_id = $1 and item_kind = $2 and item_ref = $3
+        and held`,
+    [organizationId, item.kind, item.ref],
+  );
+  const row = found.rows[0];
+  return row === undefined ? null : parseEffects(row.effects).hold;
+}
+
+export async function readPriorityOrdinals(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  kind: LabelRuleItemKind,
+  refs: readonly string[],
+): Promise<Map<string, number>> {
+  if (refs.length === 0) return new Map();
+  const found = await transaction.query<
+    { item_ref: string; priority_ordinal: number | null }
+  >(
+    `select item_ref, priority_ordinal from bakery.label_rule_item_states
+      where organization_id = $1 and item_kind = $2
+        and item_ref = any($3::text[])`,
+    [organizationId, kind, [...refs]],
+  );
+  return new Map(
+    found.rows.map((row) => [
+      row.item_ref,
+      row.priority_ordinal ?? UNRANKED_ORDINAL,
+    ]),
+  );
+}
+
+export function rankByLabelPriority<Item>(
+  items: readonly Item[],
+  ordinals: ReadonlyMap<string, number>,
+  refOf: (item: Item) => string,
+): Item[] {
+  return items.map((item, index) => ({
+    item,
+    index,
+    ordinal: ordinals.get(refOf(item)) ?? UNRANKED_ORDINAL,
+  })).sort((left, right) =>
+    left.ordinal - right.ordinal || left.index - right.index
+  ).map(({ item }) => item);
+}
+
+export async function labelMergeCheckForTask(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  taskId: string,
+): Promise<LabelMergeCheck> {
+  const rules = (await readEnabledLabelRules(transaction, organizationId))
+    .filter((rule) => rule.behaviours.some(({ kind }) => kind === "mergeGate"));
+  if (rules.length === 0) return { passed: true, failures: [] };
+  const states = await transaction.query<{ labels: unknown }>(
+    `select state.labels
+       from bakery.label_rule_item_states as state
+      where state.organization_id = $1
+        and (
+          (state.item_kind = 'task' and state.item_ref = $2::text)
+          or state.task_id = $2::uuid
+          or (state.item_kind = 'linked_issue' and state.item_ref in (
+            select ticket.ticket_source_id::text || '#' || ticket.number
+              from bakery.ticket_task_links as link
+              join bakery.external_tickets as ticket
+                on ticket.organization_id = link.organization_id
+               and ticket.id = link.external_ticket_id
+             where link.organization_id = $1 and link.task_id = $2::uuid
+          ))
+        )`,
+    [organizationId, taskId],
+  );
+  const labels = states.rows.flatMap((row) => parseStoredLabels(row.labels));
+  return checkLabelMergeGates(evaluateLabels(rules, labels));
+}
+
+export function linkedIssueRef(sourceId: string, number: number): string {
+  return `${sourceId}#${number}`;
+}

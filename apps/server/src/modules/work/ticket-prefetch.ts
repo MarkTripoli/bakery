@@ -65,6 +65,7 @@ export type TicketPrefetch = {
   actorRole: TicketActorRole | null;
   /** The label whose application was read; null when none was. */
   provenanceLabel: string | null;
+  labelProvenance?: Readonly<Record<string, TicketLabelProvenance>>;
 };
 
 /** What a prefetch needs to know about the call it serves. */
@@ -77,6 +78,7 @@ export type TicketPrefetchRequest = {
   ref: TicketRef;
   policy: TicketSourcePolicy;
   origin: TicketRequestOrigin;
+  provenanceFor?: readonly string[];
 };
 
 /** Whether the origin acts on a label alone, so its applier must be verified. */
@@ -187,5 +189,37 @@ export async function prefetchTicketReads(
     provenance,
     actorRole,
     provenanceLabel,
+    labelProvenance: await readGatingProvenance(
+      reader,
+      handle,
+      request,
+      issue.snapshot.labels,
+      signal,
+    ),
   };
+}
+
+async function readGatingProvenance(
+  reader: TicketSourceReader,
+  handle: TicketSourceHandle,
+  request: TicketPrefetchRequest,
+  labels: readonly string[],
+  signal: AbortSignal,
+): Promise<Readonly<Record<string, TicketLabelProvenance>>> {
+  const wanted = new Set(
+    (request.provenanceFor ?? []).map((name) => name.trim().toLowerCase()),
+  );
+  const carried = labels.filter((name) =>
+    wanted.has(name.trim().toLowerCase())
+  );
+  const read = await mapPool(
+    carried,
+    PREFETCH_PROOF_PARALLELISM,
+    async (label) =>
+      [
+        label,
+        await reader.readLabelProvenance(handle, request.ref, label, signal),
+      ] as const,
+  );
+  return Object.fromEntries(read);
 }

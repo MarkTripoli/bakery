@@ -119969,7 +119969,8 @@ export const clientManifest = {
             "step_failed",
             "approval_requested",
             "question_asked",
-            "document_version"
+            "document_version",
+            "label_hold"
           ],
           "description": "Stable event code that selects the wording; never a rendered sentence and never an internal workflow action name."
         },
@@ -120303,7 +120304,8 @@ export const clientManifest = {
                   "step_failed",
                   "approval_requested",
                   "question_asked",
-                  "document_version"
+                  "document_version",
+                  "label_hold"
                 ],
                 "description": "Stable event code that selects the wording; never a rendered sentence and never an internal workflow action name."
               },

@@ -106,6 +106,35 @@ label added on a linked host counts for `mergeGate` and `triggerWorkflow`
 only when its login is in the rule's `trustedActors`; otherwise the behaviour
 is ignored and listed with the reason `actor_not_trusted`.
 
-Not built yet: applying the evaluation to tasks and linked issues, two-way
-label sync with GitHub and GitLab, run-history entries, and the settings screen
-and board marks.
+### Applying label rules
+
+`applyLabelRules` (`apps/server/src/modules/agents/label-rule-apply.ts`)
+evaluates an item's labels and keeps what the rules did in
+`bakery.label_rule_item_states`, one row per item: the labels with who
+applied them, the effects, a priority ordinal and whether the item is held.
+Each change from the stored effects is one `labelRule.applied` domain event
+naming the item, the action, the rule and the label. That event is the run
+history entry. The actions are `ranked`, `rank_cleared`, `held`,
+`resumed`, `routed`, `route_cleared`, `workflow_triggered`,
+`merge_gate_passed`, `merge_gate_failed` and `behaviour_ignored`.
+
+- Linked issues are applied on every ticket sync step, before admission or
+  recheck. Who applied a gating label is read from the issue's events, so a
+  login outside the rule's trusted actors cannot gate or start anything.
+- `priority` orders the known tickets a sync step looks at: top, high,
+  unranked, low, bottom.
+- `needsOwnerInput` makes the ticket's `not_held` readiness check wait with
+  the label and rule as evidence, so the existing recheck pauses the request,
+  and removing the label resumes it. A `held` event tells the organization's
+  admins through a `label_hold` notification on the task's latest run.
+- `triggerWorkflow` fires the named workflow's live `work_item.labeled`
+  start through the workflow start firing (#36). The event records the outcome.
+- `mergeGate` is checked when a merge entry is admitted: a missing label on
+  the run's task or its linked tickets refuses the entry with
+  `label_gate_missing` and the rule names.
+- `route` is recorded on the item. Label routing (#31) still picks
+  repositories by provider label id.
+
+Not built yet: label writes on Bakery's own tasks (tasks carry no labels
+today), two-way label sync with GitHub and GitLab, and the settings screen and
+board marks.
