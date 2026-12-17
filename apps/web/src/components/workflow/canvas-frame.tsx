@@ -1,6 +1,10 @@
 import { cn } from "cn";
 import { type HTMLAttributes, useLayoutEffect, useRef } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  measureShellBottom,
+  shellBottomOf,
+} from "@/hooks/use-shell-bottom-inset";
 
 export type CanvasFrameProps = HTMLAttributes<HTMLDivElement> & {
   variant?: "page" | "fill";
@@ -12,13 +16,14 @@ export type CanvasFrameProps = HTMLAttributes<HTMLDivElement> & {
 const FILL_MIN = 480;
 const FILL_GAP = 24;
 
-type Below = { readonly parts: readonly HTMLElement[]; readonly gaps: number };
+type Below = { readonly parts: readonly HTMLElement[]; readonly taken: number };
+
+function columnOf(element: HTMLElement): HTMLElement | null {
+  return element.closest<HTMLElement>("[data-canvas-column]");
+}
 
 function belowFrame(element: HTMLElement): Below {
-  const shellBottom = element.ownerDocument.querySelector<HTMLElement>(
-    ".bakery-app-shell__bottom",
-  );
-  const column = element.closest<HTMLElement>("[data-canvas-column]");
+  const column = columnOf(element);
   const holder = column === null
     ? undefined
     : Array.from(column.children).find((child) => child.contains(element));
@@ -33,9 +38,14 @@ function belowFrame(element: HTMLElement): Below {
   const gap = column === null
     ? 0
     : Number.parseFloat(getComputedStyle(column).rowGap) || 0;
+  const shellBottom = shellBottomOf(element.ownerDocument);
+  const taken = after.reduce(
+    (sum, part) => sum + part.getBoundingClientRect().height,
+    gap * after.length + measureShellBottom(shellBottom),
+  );
   return {
     parts: shellBottom === null ? after : [...after, shellBottom],
-    gaps: gap * after.length,
+    taken,
   };
 }
 
@@ -55,29 +65,46 @@ export function CanvasFrame(
     if (variant !== "fill") return;
     const element = frame.current;
     if (element === null) return;
-    const below = belowFrame(element);
+    let pending = 0;
+    const watched = new Set<HTMLElement>();
+    const sizes = new ResizeObserver(() => schedule());
     const fit = () => {
+      const below = belowFrame(element);
+      for (const part of below.parts) {
+        if (!watched.has(part)) {
+          watched.add(part);
+          sizes.observe(part);
+        }
+      }
       const top = element.getBoundingClientRect().top;
-      const taken = below.parts.reduce(
-        (sum, part) => sum + part.getBoundingClientRect().height,
-        below.gaps,
-      );
       element.style.blockSize = `${
-        Math.max(globalThis.innerHeight - top - FILL_GAP - taken, FILL_MIN)
+        Math.max(
+          globalThis.innerHeight - top - FILL_GAP - below.taken,
+          FILL_MIN,
+        )
       }px`;
     };
-    fit();
-    let pending = 0;
-    const sizes = new ResizeObserver(() => {
+    const schedule = () => {
       cancelAnimationFrame(pending);
       pending = requestAnimationFrame(fit);
+    };
+    fit();
+    const column = columnOf(element);
+    const mounts = new MutationObserver((records) => {
+      if (records.some((record) => !element.contains(record.target))) {
+        schedule();
+      }
     });
-    for (const part of below.parts) sizes.observe(part);
-    globalThis.addEventListener("resize", fit);
+    if (column !== null) {
+      sizes.observe(column);
+      mounts.observe(column, { childList: true, subtree: true });
+    }
+    globalThis.addEventListener("resize", schedule);
     return () => {
       cancelAnimationFrame(pending);
+      mounts.disconnect();
       sizes.disconnect();
-      globalThis.removeEventListener("resize", fit);
+      globalThis.removeEventListener("resize", schedule);
     };
   }, [variant]);
   useLayoutEffect(() => {

@@ -396,7 +396,7 @@
   background: var(--background);
   border: var(--border-default) solid var(--border);
   inline-size: 100%;
-  inset-block-end: calc(var(--shell-bottom-inset, 0px) + var(--space-3));
+  inset-block-end: var(--space-3);
   justify-content: space-between;
   min-block-size: var(--target-coarse);
   margin-block-start: var(--space-5);
@@ -421,9 +421,8 @@
 [data-ui-region="workflow-dock"][data-layout="phone"] {
   border: var(--border-default) solid var(--border);
   border-radius: var(--radius-md);
-  inset-block-end: calc(var(--shell-bottom-inset, 0px) + var(--space-2));
   padding: var(--space-0);
-  z-index: 1;
+  position: static;
 }
 [data-ui-region="workflow-dock"][data-layout="phone"] > .ui-button {
   inline-size: 100%;

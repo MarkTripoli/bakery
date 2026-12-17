@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CanvasFrame } from "@/components/workflow/canvas-frame";
 import { CodeEditor } from "@/components/code-editor";
+import { useShellBottomInset } from "@/hooks/use-shell-bottom-inset";
 import {
   BookIcon,
   ChevronDownIcon,
@@ -78,7 +79,6 @@ import { publishChanges } from "./publish-changes.ts";
 import { DraftKeptNotice } from "./DraftKeptNotice.tsx";
 import { ViewingNotice } from "./ViewingNotice.tsx";
 import { WorkflowDock } from "./WorkflowDock.tsx";
-import { useShellBottomInset } from "@/hooks/use-shell-bottom-inset";
 import { UseVersionConfirm, VersionRow } from "./VersionRows.tsx";
 import { LibraryListingNotice } from "./LibraryListingNotice.tsx";
 import { SaveToLibraryDialog } from "./SaveToLibraryDialog.tsx";
@@ -2517,6 +2517,7 @@ export function WorkflowEditorPage(
                 <Button
                   aria-haspopup="dialog"
                   data-testid="editor-step-bar"
+                  className="bottom-[calc(var(--shell-bottom-inset,0px)+0.75rem)]!"
                   data-ui-region="workflow-step-bar"
                   onClick={() => setStepSheetOpen(true)}
                   variant="outline"

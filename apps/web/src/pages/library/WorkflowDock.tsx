@@ -198,6 +198,7 @@ export function WorkflowDock(
     return (
       <section
         aria-label={translate("library.editor.dock.label")}
+        className="sticky! bottom-[calc(var(--shell-bottom-inset,0px)+0.5rem)]! z-10"
         data-layout="phone"
         data-state="ready"
         data-testid="editor-dock"
