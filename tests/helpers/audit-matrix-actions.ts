@@ -82,6 +82,8 @@ export const AUDIT_MATRIX_ACTIONS = [
   "organizationRoles.delete",
   "spendSettings.put",
   "accountSwitchingRules.put",
+  "labelRules.create",
+  "labelRules.update",
 ] as const;
 
 export type AuditMatrixAction = (typeof AUDIT_MATRIX_ACTIONS)[number];

@@ -266,6 +266,14 @@ function sandboxProviderBody(organizationId: string) {
 }
 
 /** An alert channel pointed at a closed local port, so a test send reaches nothing. */
+function labelRuleBody(name: string) {
+  return {
+    name,
+    description: "Moves the item to the top of its queue.",
+    behaviours: [{ kind: "priority", rank: "top" }],
+  };
+}
+
 function alertChannelBody() {
   return {
     kind: "webhook",
@@ -2256,6 +2264,52 @@ export async function runAuditMatrix(
           response,
           organizationId: f.organizationId,
           resourceId: f.organizationId,
+        };
+      },
+    },
+    {
+      operation: "labelRules.create",
+      failure: () =>
+        developerCall("POST", "/v1/label-rules", {
+          body: labelRuleBody("audit-denied"),
+        }),
+      success: async () => {
+        const response = await adminCall("POST", "/v1/label-rules", {
+          body: labelRuleBody("audit-created"),
+        });
+        const created = await json(response.clone());
+        return {
+          response,
+          organizationId: f.organizationId,
+          resourceId: created.id,
+        };
+      },
+    },
+    {
+      operation: "labelRules.update",
+      failure: () =>
+        developerCall("PATCH", `/v1/label-rules/${crypto.randomUUID()}`, {
+          body: { enabled: false },
+          headers: { "If-Match": '"1"' },
+        }),
+      success: async () => {
+        const created = await json(
+          await adminCall("POST", "/v1/label-rules", {
+            body: labelRuleBody("audit-updated"),
+          }),
+        );
+        const response = await adminCall(
+          "PATCH",
+          `/v1/label-rules/${created.id}`,
+          {
+            body: { enabled: false },
+            headers: { "If-Match": `"${created.version}"` },
+          },
+        );
+        return {
+          response,
+          organizationId: f.organizationId,
+          resourceId: created.id,
         };
       },
     },

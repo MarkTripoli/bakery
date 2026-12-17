@@ -753,6 +753,10 @@
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/bakery/0100_organization_roles.sql"
       },
+      "label_rules": {
+        "module": "agents",
+        "migration": "apps/server/src/modules/agents/migrations/bakery/0452_label_rules.sql"
+      },
       "organization_account_switching_rules": {
         "module": "agents",
         "migration": "apps/server/src/modules/agents/migrations/bakery/0450_organization_account_switching_rules.sql"
