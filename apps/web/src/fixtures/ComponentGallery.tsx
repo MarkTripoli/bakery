@@ -64,7 +64,6 @@ import {
   SidebarProvider,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Toaster } from "@/components/ui/sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ThinkingLoader } from "@/components/ui/thinking-loader-clean";
@@ -400,7 +399,6 @@ export function ComponentGallery() {
             </form>
           </GallerySection>
         </div>
-        <Toaster />
       </div>
     </TooltipProvider>
   );
