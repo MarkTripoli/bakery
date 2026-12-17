@@ -63,33 +63,12 @@ function clipBounds(card: HTMLElement) {
   return { bottom, left, right, top };
 }
 
-const SHEET_GAP = 16;
-
-function pinSheetToWindow(card: HTMLElement) {
-  card.style.left = "";
-  card.style.right = "";
-  card.style.bottom = "";
-  const style = globalThis.getComputedStyle(card);
-  const box = card.getBoundingClientRect();
-  const width = globalThis.document.documentElement.clientWidth;
-  const left = parseFloat(style.left) + SHEET_GAP - box.left;
-  const right = parseFloat(style.right) + box.right - (width - SHEET_GAP);
-  const bottom = parseFloat(style.bottom) + box.bottom -
-    (globalThis.innerHeight - SHEET_GAP);
-  card.style.left = `${left}px`;
-  card.style.right = `${right}px`;
-  card.style.bottom = `${bottom}px`;
-}
-
 function placeCard(card: HTMLElement) {
   card.style.insetInlineStart = "";
   card.style.maxInlineSize = "";
   card.style.insetBlockStart = "";
   card.style.insetBlockEnd = "";
-  if (globalThis.getComputedStyle(card).position === "fixed") {
-    pinSheetToWindow(card);
-    return;
-  }
+  if (globalThis.getComputedStyle(card).position === "fixed") return;
   const { bottom, left, right, top } = clipBounds(card);
   const room = right - left - 2 * EDGE_GAP;
   let box = card.getBoundingClientRect();
@@ -180,11 +159,7 @@ export function Reference(
     };
     place();
     globalThis.addEventListener("resize", place);
-    globalThis.addEventListener("scroll", place, true);
-    return () => {
-      globalThis.removeEventListener("resize", place);
-      globalThis.removeEventListener("scroll", place, true);
-    };
+    return () => globalThis.removeEventListener("resize", place);
   }, [open]);
 
   useEffect(() => {
@@ -350,6 +325,7 @@ export function Reference(
         ? (
           <span
             aria-label={labels.kind}
+            data-reference-sheet=""
             className="fixed inset-x-4 bottom-4 z-50 grid justify-items-start gap-2 rounded-lg border bg-popover p-3 text-start whitespace-normal text-popover-foreground shadow-md min-[744px]:absolute min-[744px]:inset-x-auto min-[744px]:start-0 min-[744px]:top-[calc(100%+0.5rem)] min-[744px]:bottom-auto min-[744px]:w-max min-[744px]:max-w-80"
             id={cardId}
             ref={cardEl}
