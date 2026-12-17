@@ -8,7 +8,9 @@ export function codeMutedLines(lines: readonly number[]): Extension {
         .filter((line) => line >= 1 && line <= state.doc.lines)
         .sort((a, b) => a - b)
         .map((line) =>
-          Decoration.line({ class: "code-editor__muted" })
+          Decoration.line({
+            class: "ui-code-editor__muted italic text-muted-foreground",
+          })
             .range(state.doc.line(line).from)
         ),
     ));

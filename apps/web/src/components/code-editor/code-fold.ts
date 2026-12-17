@@ -23,13 +23,16 @@ export type CodeFold = {
 class FoldBar extends WidgetType {
   private readonly fold: CodeFold;
   private readonly toggle: () => void;
+  private readonly toggleClassName: string;
   constructor(
     fold: CodeFold,
     toggle: () => void,
+    toggleClassName: string,
   ) {
     super();
     this.fold = fold;
     this.toggle = toggle;
+    this.toggleClassName = toggleClassName;
   }
 
   override eq(other: WidgetType): boolean {
@@ -42,14 +45,16 @@ class FoldBar extends WidgetType {
 
   override toDOM(): HTMLElement {
     const bar = document.createElement("div");
-    bar.className = "code-fold";
+    bar.className =
+      "ui-code-fold flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted px-3 py-2 text-muted-foreground";
     bar.dataset.open = String(this.fold.open);
     const summary = document.createElement("span");
-    summary.className = "code-fold__summary";
+    summary.className =
+      "ui-code-fold__summary min-w-0 text-sm [overflow-wrap:anywhere]";
     summary.textContent = this.fold.summary;
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "code-fold__toggle";
+    button.className = `ui-code-fold__toggle ${this.toggleClassName}`;
     button.setAttribute("aria-expanded", String(this.fold.open));
     button.textContent = this.fold.open
       ? this.fold.hideLabel
@@ -81,8 +86,9 @@ function foldDecorations(
   fold: CodeFold,
   open: boolean,
   toggle: () => void,
+  toggleClassName: string,
 ): DecorationSet {
-  const widget = new FoldBar({ ...fold, open }, toggle);
+  const widget = new FoldBar({ ...fold, open }, toggle, toggleClassName);
   return open
     ? Decoration.set([
       Decoration.widget({ widget, block: true, side: -1 }).range(0),
@@ -95,11 +101,21 @@ function foldDecorations(
     ]);
 }
 
-export function codeFold(fold: CodeFold, toggle: () => void): Extension {
+export function codeFold(
+  fold: CodeFold,
+  toggle: () => void,
+  toggleClassName: string,
+): Extension {
   const field = StateField.define<FoldState>({
     create: (state) => ({
       open: fold.open,
-      decorations: foldDecorations(state, fold, fold.open, toggle),
+      decorations: foldDecorations(
+        state,
+        fold,
+        fold.open,
+        toggle,
+        toggleClassName,
+      ),
     }),
     update: (value, transaction) => {
       const revealed = transaction.effects.some((effect) =>
@@ -109,7 +125,13 @@ export function codeFold(fold: CodeFold, toggle: () => void): Extension {
       if (open !== value.open || (open && transaction.docChanged)) {
         return {
           open,
-          decorations: foldDecorations(transaction.state, fold, open, toggle),
+          decorations: foldDecorations(
+            transaction.state,
+            fold,
+            open,
+            toggle,
+            toggleClassName,
+          ),
         };
       }
       if (!transaction.docChanged) return value;

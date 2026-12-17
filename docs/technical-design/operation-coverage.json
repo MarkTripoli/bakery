@@ -757,6 +757,10 @@
         "module": "agents",
         "migration": "apps/server/src/modules/agents/migrations/bakery/0452_label_rules.sql"
       },
+      "label_rule_item_states": {
+        "module": "agents",
+        "migration": "apps/server/src/modules/agents/migrations/bakery/0453_label_rule_item_states.sql"
+      },
       "organization_account_switching_rules": {
         "module": "agents",
         "migration": "apps/server/src/modules/agents/migrations/bakery/0450_organization_account_switching_rules.sql"

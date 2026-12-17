@@ -6,6 +6,7 @@ import {
   principalId as toPrincipalId,
 } from "@bakery/contracts/contracts";
 import { StandardError, unprocessable } from "@bakery/contracts/http";
+import { linkedIssueRef, readLabelHold } from "../agents/label-rule-apply.ts";
 import {
   type TicketAuthorityEvidence,
   type TicketPresetPin,
@@ -584,6 +585,14 @@ async function evaluate(
     // Only a new admission routes: a request that exists keeps its targets,
     // whatever the rules say now.
     ...(context.activeRequest === null ? { route: await routeOf(frame) } : {}),
+    labelRuleHold: await readLabelHold(
+      frame.transaction,
+      source.organizationId,
+      {
+        kind: "linked_issue",
+        ref: linkedIssueRef(source.id, frame.call.number),
+      },
+    ),
   };
   return await evaluateReadiness(input);
 }

@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { type PaneSize, SidePanel } from "@/components/workflow/side-panel";
 import {
   Sheet,
   SheetClose,
@@ -17,7 +18,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { type PaneSize, SidePanel } from "@/components/ui/side-panel";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../../app/responsive.ts";
 
@@ -31,6 +31,7 @@ export type EditorPanelHost = {
   readonly focusTitle: () => boolean;
   readonly covered: boolean;
   readonly toast: ReactNode;
+  readonly status?: ReactNode;
 };
 
 export function panelTitleElement(panelId: string): HTMLElement | null {
@@ -67,25 +68,112 @@ function openerOf(
   );
 }
 
-const PanelPlacementContext = createContext(0);
-
-export function useEditorPanelPlacement(): number {
-  return useContext(PanelPlacementContext);
-}
-
 function focusWasDropped(): boolean {
   const active = document.activeElement;
   return active === null || active === document.body;
 }
 
-function moveBody(body: PanelBody, host: HTMLElement): boolean {
-  if (body.element.parentNode === host) return false;
+function moveBody(body: PanelBody, host: HTMLElement): void {
+  if (body.element.parentNode === host) return;
   host.appendChild(body.element);
   const kept = body.lastFocused;
   if (kept !== null && body.element.contains(kept) && focusWasDropped()) {
     kept.focus({ preventScroll: true });
   }
-  return true;
+}
+
+function escapeOwnedElsewhere(target: EventTarget | null): boolean {
+  return target instanceof Element &&
+    target.closest("[data-escape-owner]") !== null;
+}
+
+export function EditorSheet(
+  {
+    children,
+    id,
+    label,
+    modal = true,
+    onOpenChange,
+    open,
+    side,
+    status,
+    testId,
+    title,
+  }: {
+    readonly children: ReactNode;
+    readonly id?: string;
+    readonly status?: ReactNode;
+    readonly label: string;
+    readonly modal?: boolean;
+    readonly onOpenChange: (open: boolean) => void;
+    readonly open: boolean;
+    readonly side: "right" | "bottom";
+    readonly testId?: string;
+    readonly title: string;
+  },
+) {
+  const { translate } = useI18n();
+  const opener = useRef<HTMLElement | null>(null);
+  return (
+    <Sheet modal={modal} onOpenChange={onOpenChange} open={open}>
+      <SheetContent
+        aria-describedby={undefined}
+        aria-label={label}
+        onCloseAutoFocus={(event) => {
+          const target = id === undefined
+            ? opener.current?.isConnected ? opener.current : null
+            : openerOf(id, opener.current);
+          if (target === null) return;
+          event.preventDefault();
+          target.focus();
+        }}
+        onOpenAutoFocus={(event) => {
+          const active = document.activeElement;
+          if (
+            event.currentTarget instanceof Element &&
+            event.currentTarget.contains(active)
+          ) {
+            return;
+          }
+          opener.current = active instanceof HTMLElement ? active : null;
+        }}
+        onInteractOutside={(event) => {
+          if (!modal) event.preventDefault();
+        }}
+        onEscapeKeyDown={(event) => {
+          if (escapeOwnedElsewhere(event.target)) event.preventDefault();
+        }}
+        className={side === "right"
+          ? "w-full gap-0 overflow-y-auto sm:max-w-md"
+          : "max-h-[85dvh] gap-0 overflow-y-auto data-[side=bottom]:data-open:slide-in-from-bottom-0"}
+        data-testid={testId}
+        data-ui-component="sheet"
+        id={id}
+        showCloseButton={false}
+        {...{ open }}
+        side={side}
+      >
+        <SheetHeader className="flex-row items-center justify-between gap-2">
+          <SheetTitle className="text-base">{title}</SheetTitle>
+          <div className="flex items-center gap-2">
+            {status}
+            <SheetClose asChild>
+              <Button
+                aria-label={translate("library.editor.panel.close")}
+                className="pointer-coarse:size-11"
+                size="icon-sm"
+                type="button"
+                variant="ghost"
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            </SheetClose>
+          </div>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4 pb-4">{children}</div>
+      </SheetContent>
+    </Sheet>
+  );
 }
 
 export const EditorPanelContext = createContext<EditorPanelHost | null>(null);
@@ -108,7 +196,6 @@ export function EditorPanel(
 
   const latest = useRef(host);
   latest.current = host;
-  const returnFocus = useRef<HTMLElement | null>(null);
   const sheetShown = !wide && host?.sheetOpen === true;
   const sheetModal = useRef({ shown: false, modal: true });
   if (sheetModal.current.shown !== sheetShown) {
@@ -116,11 +203,8 @@ export function EditorPanel(
   }
   const [panel] = useState(panelBody);
   const mount = panel.element;
-  const [placement, setPlacement] = useState(0);
   const place = useCallback((node: HTMLDivElement | null) => {
-    if (node !== null && moveBody(panel, node)) {
-      setPlacement((count) => count + 1);
-    }
+    if (node !== null) moveBody(panel, node);
   }, [panel]);
 
   useEffect(() => {
@@ -135,11 +219,11 @@ export function EditorPanel(
   }
 
   const body = createPortal(
-    <PanelPlacementContext.Provider value={placement}>
+    <>
       {lead}
       {children}
       {footer}
-    </PanelPlacementContext.Provider>,
+    </>,
     mount,
   );
   const slot = <div className="contents" ref={place} />;
@@ -153,7 +237,7 @@ export function EditorPanel(
           data-testid={testId ?? id}
           heading={
             <h2
-              className="m-0 text-base font-medium outline-none"
+              className="text-base font-medium outline-none"
               data-panel-title
               tabIndex={-1}
             >
@@ -182,63 +266,22 @@ export function EditorPanel(
 
   return (
     <>
-      <Sheet
+      <EditorSheet
+        id={id}
+        label={label}
+        modal={sheetModal.current.modal}
         onOpenChange={(open) => {
           if (!open) host.onDismiss();
         }}
-        modal={sheetModal.current.modal}
         open={host.sheetOpen}
+        side={host.viewport === "tablet" ? "right" : "bottom"}
+        status={host.status}
+        testId={testId ?? id}
+        title={title}
       >
-        <SheetContent
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            openerOf(id, returnFocus.current)?.focus();
-          }}
-          onOpenAutoFocus={() => {
-            const active = document.activeElement;
-            if (active instanceof HTMLElement && mount.contains(active)) return;
-            returnFocus.current = active instanceof HTMLElement ? active : null;
-          }}
-          onInteractOutside={(event) => {
-            if (
-              !sheetModal.current.modal || mount.contains(event.target as Node)
-            ) {
-              event.preventDefault();
-            }
-          }}
-          onEscapeKeyDown={(event) => {
-            const target = event.target as Element | null;
-            if (target?.closest?.("[data-escape-owner]")) {
-              event.preventDefault();
-            }
-          }}
-          aria-describedby={undefined}
-          aria-label={label}
-          className={host.viewport === "tablet"
-            ? "w-(--layout-menu)! max-w-full! gap-0 sm:max-w-none!"
-            : "h-[85dvh]! gap-0 data-[side=bottom]:data-open:slide-in-from-bottom-0"}
-          data-testid={testId ?? id}
-          id={id}
-          showCloseButton={false}
-          side={host.viewport === "tablet" ? "right" : "bottom"}
-        >
-          <SheetHeader className="flex-row items-center justify-between gap-4">
-            <SheetTitle>{title}</SheetTitle>
-            <SheetClose asChild>
-              <Button
-                aria-label={translate("library.editor.panel.close")}
-                size="icon-sm"
-                type="button"
-                variant="ghost"
-              >
-                <XIcon aria-hidden="true" />
-              </Button>
-            </SheetClose>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{slot}</div>
-          {host.sheetOpen ? host.toast : null}
-        </SheetContent>
-      </Sheet>
+        {slot}
+        {host.sheetOpen ? host.toast : null}
+      </EditorSheet>
       {body}
     </>
   );

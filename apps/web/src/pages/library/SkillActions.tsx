@@ -6,7 +6,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Menu, Popover } from "@bakery/ui";
 import { Loader2Icon } from "lucide-react";
 import { AppToast } from "@/components/app-toast";
 import { fieldDescription, FormField } from "@/components/form-field";
@@ -21,6 +20,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArtifactAlertDialog } from "../ArtifactPublish.tsx";
 import type { ApiFailure, SkillResponse } from "../../api/client.ts";
@@ -45,6 +49,39 @@ import {
   useOrganizationInSentence,
   useOrganizationName,
 } from "./useOrganizationName.ts";
+
+function SkillMenu(
+  { label, items, onSelect }: {
+    readonly label: string;
+    readonly items: readonly {
+      readonly id: string;
+      readonly label: ReactNode;
+      readonly disabled: boolean;
+    }[];
+    readonly onSelect: (id: string) => void;
+  },
+) {
+  return (
+    <nav aria-label={label}>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {items.map((item) => (
+          <li key={item.id}>
+            <Button
+              className="h-auto min-h-8 w-full justify-start px-2 py-1.5 text-left font-normal whitespace-normal pointer-coarse:min-h-11"
+              disabled={item.disabled}
+              onClick={() => onSelect(item.id)}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              {item.label}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
 
 const toastStore = (() => {
   let message: string | null = null;
@@ -309,34 +346,37 @@ export function useSkillActions(
     },
   ];
   const more = (
-    <Popover
-      label={translate("library.skill.moreNamed", { name: skill.name })}
-      variant="interactive"
-      open={menuOpen}
-      onOpenChange={setMenuOpen}
-      triggerAppearance="toolbar"
-      align={phone ? "start" : "end"}
-      trigger={translate("library.skill.actions.more")}
-    >
-      <Menu
+    <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+      <PopoverTrigger asChild>
+        <Button className="pointer-coarse:h-11" type="button" variant="outline">
+          {translate("library.skill.actions.more")}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align={phone ? "start" : "end"}
         aria-label={translate("library.skill.moreNamed", { name: skill.name })}
-        items={menuItems}
-        onSelect={(id) => {
-          setMenuOpen(false);
-          if (id === "rename") open("rename");
-          else if (id === "copy") open("copy");
-          else if (id === "off") open("off");
-          else if (id === "on") {
-            void run(
-              () => update.mutateAsync({ enabled: true }),
-              () =>
-                toastStore.set(
-                  translate("library.skill.turnedOn", { name: skill.name }),
-                ),
-            );
-          }
-        }}
-      />
+        className="w-auto min-w-48 max-w-80 p-1"
+      >
+        <SkillMenu
+          label={translate("library.skill.moreNamed", { name: skill.name })}
+          items={menuItems}
+          onSelect={(id) => {
+            setMenuOpen(false);
+            if (id === "rename") open("rename");
+            else if (id === "copy") open("copy");
+            else if (id === "off") open("off");
+            else if (id === "on") {
+              void run(
+                () => update.mutateAsync({ enabled: true }),
+                () =>
+                  toastStore.set(
+                    translate("library.skill.turnedOn", { name: skill.name }),
+                  ),
+              );
+            }
+          }}
+        />
+      </PopoverContent>
     </Popover>
   );
   const draftOptions = skillDraftQueryOptions(api, scope, skill.id);

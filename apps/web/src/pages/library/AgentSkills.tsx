@@ -1,8 +1,13 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { DataTable, Menu, Popover, StackedRow } from "@bakery/ui";
 import { Badge } from "@/components/ui/badge";
+import { DataTable } from "@/components/ui/data-table";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -333,25 +338,42 @@ export function AgentSkills(
     ];
     return (
       <Popover
-        label={label}
-        variant="interactive"
         open={menuFor === row.bindingName}
         onOpenChange={(next) => setMenuFor(next ? row.bindingName : null)}
-        trigger={translate("library.skill.actions.more")}
-        triggerAppearance="toolbar"
-        triggerLabel={label}
       >
-        <Menu
-          aria-label={label}
-          items={items}
-          onSelect={(id) => {
-            setMenuFor(null);
-            open(
-              { kind: id === "choose" ? "choose" : "remove", row },
-              row.bindingName,
-            );
-          }}
-        />
+        <PopoverTrigger asChild>
+          <Button
+            aria-label={label}
+            className="pointer-coarse:h-11"
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            {translate("library.skill.actions.more")}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" aria-label={label} className="w-auto p-1">
+          <nav aria-label={label} className="flex flex-col">
+            {items.map((item) => (
+              <Button
+                className="justify-start pointer-coarse:h-11"
+                disabled={item.disabled}
+                key={item.id}
+                onClick={() => {
+                  setMenuFor(null);
+                  open(
+                    { kind: item.id === "choose" ? "choose" : "remove", row },
+                    row.bindingName,
+                  );
+                }}
+                type="button"
+                variant="ghost"
+              >
+                {item.label}
+              </Button>
+            ))}
+          </nav>
+        </PopoverContent>
       </Popover>
     );
   };
@@ -383,16 +405,16 @@ export function AgentSkills(
             role="listitem"
             data-skill-binding={row.bindingName}
           >
-            <StackedRow
-              flush
-              title={nameCell(row)}
-              status={moreMenu(row)}
-            >
+            <article className="flex flex-col gap-2 border-b border-border py-3">
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0 flex-1">{nameCell(row)}</span>
+                {moreMenu(row)}
+              </div>
               <div className="flex flex-col gap-4">
                 {versionCell(row)}
                 {row.kind === "behind" ? mainButton(row) : null}
               </div>
-            </StackedRow>
+            </article>
           </div>
         ))}
       </div>

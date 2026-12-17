@@ -1,7 +1,8 @@
 import { createElement, type ReactNode, useEffect, useState } from "react";
 import { highlightCode } from "@lezer/highlight";
-import { codeLanguageNamed, loadCodeLanguage } from "./load-language.ts";
-import { syntaxHighlighter } from "./code-syntax.ts";
+import { codeLanguageNamed } from "@/lib/code-language";
+import { loadCodeLanguage } from "@/components/code-editor/load-code-language";
+import { syntaxHighlighter } from "@/components/code-editor/code-syntax";
 import { withoutTransportReturns } from "@/lib/code-diff";
 import { markedNodes } from "./invisible-marks.ts";
 

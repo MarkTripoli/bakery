@@ -14,23 +14,23 @@ import {
   keymap,
   lineNumbers as lineNumberGutter,
 } from "@codemirror/view";
+import type { Extension } from "@codemirror/state";
+import { buttonVariants } from "@/components/ui/button";
 import type { CodeLanguage } from "@/lib/code-language";
 import { cn } from "@/lib/utils";
-import { loadCodeLanguage } from "./load-language.ts";
-import { syntaxHighlighter } from "./code-syntax.ts";
-import { type CodeFold, codeFold } from "./code-fold.ts";
-import { codeMarks } from "./code-marks.ts";
-import { codeMutedLines } from "./code-muted.ts";
-import { type CodeProblemMark, codeProblemMarks } from "./code-problems.ts";
-import { yamlLiterals } from "./code-yaml-literals.ts";
-import type { Extension } from "@codemirror/state";
-import { codeEditorTheme, documentEditorTheme } from "./editor-theme.ts";
-import { useEditorView } from "./use-editor-view.ts";
+import { type CodeFold, codeFold } from "./code-fold";
+import { codeMarks } from "./code-marks";
+import { codeMutedLines } from "./code-muted";
+import { type CodeProblemMark, codeProblemMarks } from "./code-problems";
+import { syntaxHighlighter } from "./code-syntax";
+import { yamlLiterals } from "./code-yaml-literals";
+import { loadCodeLanguage } from "./load-code-language";
+import { useEditorView } from "./use-editor-view";
 
-export type { CodeFold } from "./code-fold.ts";
-export type { CodeProblemMark } from "./code-problems.ts";
+export type { CodeFold } from "./code-fold";
+export type { CodeProblemMark } from "./code-problems";
 
-export type DocumentEditorProps = {
+export type CodeEditorProps = {
   "aria-label": string;
   initialText?: string;
   readOnly?: boolean;
@@ -39,44 +39,6 @@ export type DocumentEditorProps = {
   markedLines?: readonly number[];
   onViewChange?: (view: EditorView | null) => void;
   "data-testid"?: string;
-};
-
-export function DocumentEditor(
-  {
-    "aria-label": ariaLabel,
-    extensions = [],
-    initialText = "",
-    markedLines,
-    onViewChange,
-    placeholder,
-    readOnly = false,
-    "data-testid": testId,
-  }: DocumentEditorProps,
-) {
-  const { host } = useEditorView({
-    ariaLabel,
-    extensions: [documentEditorTheme, ...extensions],
-    initialText,
-    markedLines,
-    onViewChange,
-    placeholder,
-    readOnly,
-  });
-  return (
-    <div
-      className={cn(
-        "document-editor w-full max-w-3xl min-w-0 rounded-md border border-border text-foreground",
-        readOnly ? "bg-muted" : "bg-background",
-      )}
-      data-slot="document-editor"
-      data-state={readOnly ? "readOnly" : "editable"}
-      data-testid={testId}
-      ref={host}
-    />
-  );
-}
-
-export type CodeEditorProps = DocumentEditorProps & {
   language: CodeLanguage;
   lineNumbers?: boolean;
   problems?: readonly CodeProblemMark[];
@@ -87,6 +49,39 @@ export type CodeEditorProps = DocumentEditorProps & {
 };
 
 const INDENT = "  ";
+const FOLD_TOGGLE = buttonVariants({ variant: "link", size: "xs" });
+const PROBLEM_FIX = buttonVariants({ variant: "outline", size: "xs" });
+
+const codeEditorTheme = EditorView.theme({
+  "&": {
+    backgroundColor: "transparent",
+    color: "inherit",
+    fontFamily: "var(--font-mono)",
+    fontSize: "0.875rem",
+    fontVariantLigatures: "none",
+  },
+  "&.cm-focused": {
+    outline: "2px solid var(--ring)",
+    outlineOffset: "2px",
+  },
+  ".cm-scroller": { fontFamily: "inherit", lineHeight: "1.25rem" },
+  ".cm-content": { caretColor: "var(--foreground)", paddingBlock: "0.75rem" },
+  ".cm-line": { paddingInline: "0.75rem" },
+  ".cm-gutters": {
+    backgroundColor: "transparent",
+    border: "none",
+    color: "var(--muted-foreground)",
+  },
+  ".cm-activeLineGutter": {
+    backgroundColor: "transparent",
+    color: "var(--foreground)",
+  },
+  ".ui-code-editor__problem-gutter": { minWidth: "1.25rem" },
+  ".ui-code-editor__problem-gutter .cm-gutterElement": {
+    display: "grid",
+    placeItems: "center",
+  },
+});
 
 function addIndent(view: EditorView): boolean {
   if (view.state.readOnly) return false;
@@ -186,7 +181,9 @@ export function CodeEditor(
   useEffect(() => {
     view.current?.dispatch({
       effects: foldSlot.current.reconfigure(
-        fold === undefined ? [] : codeFold(fold, () => toggleRef.current?.()),
+        fold === undefined
+          ? []
+          : codeFold(fold, () => toggleRef.current?.(), FOLD_TOGGLE),
       ),
     });
   }, [foldKey, view]);
@@ -205,6 +202,7 @@ export function CodeEditor(
         codeProblemMarks(
           JSON.parse(problemKey) as readonly CodeProblemMark[],
           (id) => fixRef.current?.(id),
+          PROBLEM_FIX,
         ),
       ),
     });
@@ -213,13 +211,14 @@ export function CodeEditor(
   return (
     <div
       className={cn(
-        "w-full min-w-0 rounded-md border border-border bg-background text-foreground",
+        "ui-code-editor w-full min-w-0 rounded-md border border-border bg-background text-foreground",
         !readOnly && "[&_.cm-scroller]:min-h-64",
       )}
       data-language={language}
-      data-slot="code-editor"
-      data-state={readOnly ? "readOnly" : "editable"}
       data-testid={testId}
+      data-ui-component="codeEditor"
+      data-variant="default"
+      data-state={readOnly ? "readOnly" : "editable"}
       ref={host}
     />
   );

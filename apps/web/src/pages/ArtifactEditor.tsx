@@ -8,7 +8,7 @@ import {
 } from "react";
 import { EditorView } from "@codemirror/view";
 import { createPortal } from "react-dom";
-import { DocumentEditor } from "@/components/ui/code/code-editor";
+import { DocumentEditor } from "@/components/ui/code/document-editor";
 import { DataText } from "@/components/page-layout";
 import { PresenceRow } from "@/components/presence-row";
 import { XIcon } from "lucide-react";

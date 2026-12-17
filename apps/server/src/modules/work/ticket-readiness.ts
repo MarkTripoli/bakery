@@ -149,6 +149,7 @@ export type ReadinessInput = {
    * keeps the targets it was admitted with, and by callers with no routing.
    */
   route?: TicketRouteResolution;
+  labelRuleHold?: Readonly<{ label: string; ruleName: string }> | null;
 };
 
 type PresentIssue = {
@@ -387,8 +388,15 @@ function ticketSupported(context: Context): Outcome {
 }
 
 function notHeld(context: Context): Outcome | null {
+  const ruleHold = context.input.labelRuleHold ?? null;
   return whenIssue(context, () =>
-    context.hold
+    context.hold && ruleHold !== null
+      ? waiting(
+        "held",
+        evidenceRef(`label:${ruleHold.label}`),
+        evidenceRef(`labelRule:${ruleHold.ruleName}`),
+      )
+      : context.hold
       ? waiting(
         "held",
         evidenceRef(`label:${context.input.policy.labels.hold}`),
@@ -822,7 +830,8 @@ export async function evaluateReadiness(
   const dependency = input.links?.kind === "present"
     ? await dependencyDigest(input.links, input.proofs)
     : null;
-  const hold = intentFromLabels(labels, input.policy).hold;
+  const hold = intentFromLabels(labels, input.policy).hold ||
+    (input.labelRuleHold ?? null) !== null;
   const context: Context = {
     input,
     present: normalized === null ? null : { normalized, labels },

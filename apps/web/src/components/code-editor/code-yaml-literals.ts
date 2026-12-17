@@ -7,12 +7,11 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
+import { SYNTAX_LITERAL } from "./code-syntax";
 
 const PLAIN_VALUE =
   /^(?:true|false|null|~|[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?)$/i;
-const MARK = Decoration.mark({
-  class: "syntax-literal text-(--color-syntax-literal)",
-});
+const MARK = Decoration.mark({ class: SYNTAX_LITERAL });
 
 function literalsIn(view: EditorView): DecorationSet {
   const found = new RangeSetBuilder<Decoration>();

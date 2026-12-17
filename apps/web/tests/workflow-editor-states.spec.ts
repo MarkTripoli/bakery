@@ -63,9 +63,7 @@ test("a failed load says so and Try again opens the editor", async ({ page }) =>
 test("loading shows the editor's layout in place and the diagram replaces it", async ({ page }) => {
   const seen = await open(page, { versions: VERSIONS, editorLoad: "hold" });
   await page.goto(EDIT);
-  const frame = page.locator(
-    ".ui-canvas-frame__loading, [data-slot=canvas-frame-loading]",
-  );
+  const frame = page.locator(".ui-canvas-frame__loading");
   await expect(frame).toBeVisible();
   await expect(
     page.locator('[data-ui-region="workflow-readouts"] [data-slot="skeleton"]'),

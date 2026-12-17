@@ -8,7 +8,7 @@ import {
 } from "@/lib/code-diff";
 import type { CodeLanguage } from "@/lib/code-language";
 import { CodeDiff, HighlightedCode } from "@/components/ui/code/code-diff-view";
-import { CodeEditor } from "@/components/ui/code/code-editor";
+import { CodeEditor } from "@/components/code-editor";
 import { markedNodes } from "@/components/ui/code/invisible-marks";
 import {
   type MarkdownLabels,
@@ -89,7 +89,7 @@ const PLAYABLE_SOURCE = /^(\/(?!\/)|https?:\/\/|blob:)/;
 const FILLS_BODY = "min-h-0 flex-[1_1_0]!";
 
 const BODY =
-  "flex min-h-0 min-w-0 flex-auto flex-col overflow-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&>*]:shrink-0 [&>[data-slot=code-editor]]:box-border [&>[data-slot=code-editor]]:flex [&>[data-slot=code-editor]]:min-h-0 [&>[data-slot=code-editor]]:flex-[1_1_0] [&>[data-slot=code-editor]]:flex-col [&>[data-slot=code-editor]_.cm-editor]:min-h-0 [&>[data-slot=code-editor]_.cm-editor]:flex-[1_1_0] [&>[data-slot=diff-review]]:flex-[1_1_0]";
+  "flex min-h-0 min-w-0 flex-auto flex-col overflow-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&>*]:shrink-0 [&>[data-ui-component=codeEditor]]:box-border [&>[data-ui-component=codeEditor]]:flex [&>[data-ui-component=codeEditor]]:min-h-0 [&>[data-ui-component=codeEditor]]:flex-[1_1_0] [&>[data-ui-component=codeEditor]]:flex-col [&>[data-ui-component=codeEditor]_.cm-editor]:min-h-0 [&>[data-ui-component=codeEditor]_.cm-editor]:flex-[1_1_0] [&>[data-slot=diff-review]]:flex-[1_1_0]";
 
 const CHECKERBOARD =
   "bg-background [background-image:repeating-conic-gradient(var(--color-muted)_0%_25%,var(--color-background)_0%_50%)] [background-size:1.5rem_1.5rem]";

@@ -1450,11 +1450,7 @@ test.describe("the workflow canvas on a wide window", () => {
           '[data-ui-region="workflow-canvas"]',
         );
         if (frame) {
-          if (
-            frame.querySelector(
-              ".ui-canvas-frame__loading, [data-slot=canvas-frame-loading]",
-            ) !== null
-          ) {
+          if (frame.querySelector(".ui-canvas-frame__loading") !== null) {
             seen.loading += 1;
           } else if (frame.getAttribute("data-layout") !== "ready") {
             seen.gaps += 1;
@@ -1471,11 +1467,7 @@ test.describe("the workflow canvas on a wide window", () => {
     await page.goto(editorUrl);
     await expect(page.locator('[data-ui-region="workflow-canvas"]'))
       .toHaveAttribute("data-layout", "ready");
-    await expect(
-      page.locator(
-        ".ui-canvas-frame__loading, [data-slot=canvas-frame-loading]",
-      ),
-    ).toHaveCount(0);
+    await expect(page.locator(".ui-canvas-frame__loading")).toHaveCount(0);
     const seen = await page.evaluate(() =>
       (globalThis as unknown as { __canvas: { gaps: number; loading: number } })
         .__canvas
@@ -1775,7 +1767,7 @@ test.describe("the editor header on a phone", () => {
   const header = (page: Page) =>
     page.locator('[data-ui-region="workflow-editor-head"]');
   const actions = (page: Page) =>
-    header(page).locator('[data-slot="page-header-actions"]');
+    header(page).locator(".bakery-page-header__actions");
 
   test("the save word, More and Publish share the title row", async ({ page }) => {
     await libraryFixture(page, WORLD);

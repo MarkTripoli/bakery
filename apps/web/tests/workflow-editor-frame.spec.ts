@@ -19,7 +19,7 @@ const head = (page: Page) =>
   page.locator('[data-ui-region="workflow-editor-head"]');
 const readout = (page: Page, label: string) =>
   page.locator('[data-ui-region="workflow-readouts"]').locator(
-    '[data-slot="stat-tile"]',
+    '[data-ui-component="statTile"]',
     { has: page.getByText(label, { exact: true }) },
   );
 

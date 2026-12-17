@@ -1,33 +1,18 @@
-import { SearchIcon, XIcon } from "lucide-react";
-import { HelpTip } from "@/components/help-tip";
+import { DataTable } from "@/components/ui/data-table";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { HelpTip } from "@/components/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SearchField } from "@/components/search-field";
 import { FormField } from "@/components/form-field";
 import { SkillNotice } from "@/components/skills/skill-layout";
 import { useEffect, useId, useState } from "react";
-import { flushSync } from "react-dom";
 import type { Translator } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
@@ -40,7 +25,7 @@ import {
 import { NotifyPanelBody, type NotifyPanelProps } from "./NotifyPanel.tsx";
 import { StartPanelBody, type StartPanelProps } from "./StartPanel.tsx";
 import { TaskPanelBody, type TaskPanelProps } from "./TaskPanel.tsx";
-import { EditorPanel, useEditorPanelPlacement } from "./EditorPanel.tsx";
+import { EditorPanel } from "./EditorPanel.tsx";
 import { SeatEditor } from "./SeatEditor.tsx";
 import type { SeatCatalog } from "./seat-catalog.ts";
 import type { SeatFill, SeatProblem } from "./seat-call.ts";
@@ -196,72 +181,60 @@ function MoveButton(
 ) {
   const blocked = atEnd && !locked;
   const reasonId = useId();
-  const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null);
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const shown = blocked && (focused || hovered) && !dismissed;
-  const placement = useEditorPanelPlacement();
   useEffect(() => {
     if (!shown) return;
     const dismissOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing) return;
+      event.stopImmediatePropagation();
       event.preventDefault();
-      event.stopPropagation();
-      flushSync(() => setDismissed(true));
+      setDismissed(true);
     };
     globalThis.addEventListener("keydown", dismissOnEscape, true);
     return () =>
       globalThis.removeEventListener("keydown", dismissOnEscape, true);
   }, [shown]);
   return (
-    <TooltipProvider>
-      <Tooltip
-        onOpenChange={(open) => {
-          if (!open) setDismissed(true);
+    <span
+      className="relative inline-flex"
+      data-escape-owner={shown || undefined}
+    >
+      <Button
+        aria-describedby={blocked ? reasonId : undefined}
+        aria-disabled={blocked || undefined}
+        disabled={locked}
+        onBlur={() => setFocused(false)}
+        onClick={blocked ? undefined : onMove}
+        onFocus={() => {
+          setDismissed(false);
+          setFocused(true);
         }}
-        open={shown}
+        onPointerEnter={() => {
+          setDismissed(false);
+          setHovered(true);
+        }}
+        onPointerLeave={() => setHovered(false)}
+        variant="outline"
       >
-        <span
-          className="relative inline-flex"
-          data-escape-owner={shown || undefined}
-          onPointerEnter={() => {
-            setDismissed(false);
-            setHovered(true);
-          }}
-          onPointerLeave={() => setHovered(false)}
-          ref={setAnchor}
-        >
-          <TooltipTrigger asChild>
-            <Button
-              aria-describedby={blocked ? reasonId : undefined}
-              aria-disabled={blocked || undefined}
-              disabled={locked}
-              onBlur={() => setFocused(false)}
-              onClick={blocked ? undefined : onMove}
-              onFocus={() => {
-                setDismissed(false);
-                setFocused(true);
-              }}
-              variant="outline"
-            >
-              {label}
-            </Button>
-          </TooltipTrigger>
-        </span>
-        <TooltipContent
-          align="start"
-          collisionPadding={16}
-          container={anchor}
-          id={reasonId}
-          key={placement}
-          side="top"
-          sideOffset={8}
-        >
-          {reason}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+        {label}
+      </Button>
+      {blocked
+        ? (
+          <span
+            className={shown
+              ? "absolute top-full left-0 z-50 mt-1 w-max max-w-[min(20rem,calc(100vw-2rem))] rounded-md bg-foreground px-3 py-1.5 text-xs text-background"
+              : "sr-only"}
+            id={reasonId}
+            role="tooltip"
+          >
+            {shown ? reason : null}
+          </span>
+        )
+        : null}
+    </span>
   );
 }
 
@@ -774,11 +747,8 @@ function SkillPicker(
     readonly trigger: string;
   },
 ) {
-  const { translate } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null);
-  const placement = useEditorPanelPlacement();
   const needle = query.trim().toLocaleLowerCase();
   const matches = (choice: SkillChoice) =>
     needle === "" ||
@@ -817,45 +787,24 @@ function SkillPicker(
       }}
       open={open}
     >
-      <span className="inline-flex" ref={setAnchor}>
-        <PopoverTrigger asChild>
-          <Button type="button" variant="outline">{trigger}</Button>
-        </PopoverTrigger>
-      </span>
+      <PopoverTrigger asChild>
+        <Button className="pointer-coarse:h-11" type="button" variant="outline">
+          {trigger}
+        </Button>
+      </PopoverTrigger>
       <PopoverContent
         align="start"
         aria-label={t("picker.label")}
-        className="w-80 max-w-[calc(100vw-2rem)]"
-        container={anchor}
-        key={placement}
+        className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto"
+        inline
+        role="dialog"
       >
         <div className="flex flex-col gap-2" data-testid="skill-picker">
-          <div className="relative flex items-center">
-            <SearchIcon
-              aria-hidden="true"
-              className="pointer-events-none absolute start-2.5 size-4 text-muted-foreground"
-            />
-            <Input
-              aria-label={t("picker.find")}
-              className="ps-8 pe-9 [&::-webkit-search-cancel-button]:hidden"
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder={t("picker.find")}
-              type="search"
-              value={query}
-            />
-            {query === "" ? null : (
-              <Button
-                aria-label={translate("core.actions.clearSearch")}
-                className="absolute end-1"
-                onClick={() => setQuery("")}
-                size="icon-xs"
-                type="button"
-                variant="ghost"
-              >
-                <XIcon aria-hidden="true" />
-              </Button>
-            )}
-          </div>
+          <SearchField
+            label={t("picker.find")}
+            onChange={setQuery}
+            value={query}
+          />
           <div className="flex flex-col gap-2" data-picker-list="true">
             {organization.length === 0 && personal.length === 0
               ? (
@@ -1058,86 +1007,79 @@ export function TeamPanelBody(
             )
             : null}
         </div>
-        <Table>
-          <TableCaption className="sr-only">
-            {say("library.editor.team.panel.seats")}
-          </TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{say("library.editor.team.panel.seat")}</TableHead>
-              <TableHead>{say("library.editor.team.panel.filledBy")}</TableHead>
-              <TableHead>{say("library.editor.team.panel.handsTo")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {target.seats.map((row) => (
-              <TableRow
-                className="hover:bg-[var(--muted)]"
-                data-seat={row.id}
-                key={row.id}
-              >
-                <TableCell className="whitespace-normal">
-                  <div className="flex flex-col gap-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {row.seat}
-                      {row.entry
-                        ? (
-                          <Badge variant="secondary">
-                            {say("library.editor.team.startsHere")}
-                          </Badge>
-                        )
-                        : null}
-                    </div>
-                    {row.onlyAfter === say("library.editor.team.panel.noGate")
-                      ? null
-                      : (
-                        <p className="text-sm text-foreground/70">
-                          {translate("library.editor.team.seatGated" as never, {
-                            seats: row.onlyAfter,
-                          } as never)}
-                        </p>
-                      )}
-                    {row.capacity === undefined && row.waits === undefined
-                      ? null
-                      : (
-                        <p className="text-sm text-foreground/70">
-                          {[row.capacity, row.waits].filter(Boolean).join(
-                            " · ",
-                          )}
-                        </p>
-                      )}
-                    {edit === undefined
-                      ? null
-                      : (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            aria-label={translate(
-                              "library.editor.seat.editLabel" as never,
-                              { seat: row.seat } as never,
-                            )}
-                            className="-ms-2.5 justify-start text-foreground/70 hover:bg-[var(--accent-wash)] hover:text-foreground dark:hover:bg-[var(--accent-wash)]"
-                            onClick={() => {
-                              setSaved(null);
-                              setOpen(row.id);
-                            }}
-                            variant="ghost"
-                          >
-                            {say("library.editor.seat.edit")}
-                          </Button>
-                        </div>
-                      )}
+        <DataTable<TeamSeatRow>
+          caption={say("library.editor.team.panel.seats")}
+          captionHidden
+          columns={[
+            {
+              id: "seat",
+              header: say("library.editor.team.panel.seat"),
+              cell: (row) => (
+                <div className="flex flex-col gap-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {row.seat}
+                    {row.entry
+                      ? (
+                        <Badge variant="secondary">
+                          {say("library.editor.team.startsHere")}
+                        </Badge>
+                      )
+                      : null}
                   </div>
-                </TableCell>
-                <TableCell className="whitespace-normal">
-                  {row.filledBy}
-                </TableCell>
-                <TableCell className="whitespace-normal">
-                  {row.handsTo}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                  {row.onlyAfter === say("library.editor.team.panel.noGate")
+                    ? null
+                    : (
+                      <p className="text-sm text-foreground/70">
+                        {translate("library.editor.team.seatGated" as never, {
+                          seats: row.onlyAfter,
+                        } as never)}
+                      </p>
+                    )}
+                  {row.capacity === undefined && row.waits === undefined
+                    ? null
+                    : (
+                      <p className="text-sm text-foreground/70">
+                        {[row.capacity, row.waits].filter(Boolean).join(" · ")}
+                      </p>
+                    )}
+                  {edit === undefined
+                    ? null
+                    : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          aria-label={translate(
+                            "library.editor.seat.editLabel" as never,
+                            { seat: row.seat } as never,
+                          )}
+                          className="-ms-2.5 justify-start text-foreground/70 hover:bg-[var(--accent-wash)] hover:text-foreground dark:hover:bg-[var(--accent-wash)]"
+                          onClick={() => {
+                            setSaved(null);
+                            setOpen(row.id);
+                          }}
+                          variant="ghost"
+                        >
+                          {say("library.editor.seat.edit")}
+                        </Button>
+                      </div>
+                    )}
+                </div>
+              ),
+            },
+            {
+              id: "filledBy",
+              header: say("library.editor.team.panel.filledBy"),
+              cell: (row) => row.filledBy,
+            },
+            {
+              id: "handsTo",
+              header: say("library.editor.team.panel.handsTo"),
+              cell: (row) => row.handsTo,
+            },
+          ]}
+          getRowAttributes={(row) => ({ "data-seat": row.id })}
+          getRowKey={(row) => row.id}
+          rows={[...target.seats]}
+        />
         {edit === undefined || opened === undefined ? null : (
           <SeatEditor
             catalog={edit.catalog}
@@ -1165,35 +1107,29 @@ export function TeamPanelBody(
         <p className="text-sm font-medium">
           {say("library.editor.team.panel.exits")}
         </p>
-        <Table>
-          <TableCaption className="sr-only">
-            {say("library.editor.team.panel.exits")}
-          </TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{say("library.editor.team.panel.exit")}</TableHead>
-              <TableHead>
-                {say("library.editor.team.panel.reachedFrom")}
-              </TableHead>
-              <TableHead>
-                {say("library.editor.team.panel.onlyAfter")}
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {target.exits.map((row) => (
-              <TableRow className="hover:bg-[var(--muted)]" key={row.exit}>
-                <TableCell className="whitespace-normal">{row.exit}</TableCell>
-                <TableCell className="whitespace-normal">
-                  {row.reachedFrom}
-                </TableCell>
-                <TableCell className="whitespace-normal">
-                  {row.onlyAfter}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataTable<TeamExitRow>
+          caption={say("library.editor.team.panel.exits")}
+          captionHidden
+          columns={[
+            {
+              id: "exit",
+              header: say("library.editor.team.panel.exit"),
+              cell: (row) => row.exit,
+            },
+            {
+              id: "reachedFrom",
+              header: say("library.editor.team.panel.reachedFrom"),
+              cell: (row) => row.reachedFrom,
+            },
+            {
+              id: "onlyAfter",
+              header: say("library.editor.team.panel.onlyAfter"),
+              cell: (row) => row.onlyAfter,
+            },
+          ]}
+          getRowKey={(row) => row.exit}
+          rows={[...target.exits]}
+        />
       </div>
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium">

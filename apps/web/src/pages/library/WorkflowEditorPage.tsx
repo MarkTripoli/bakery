@@ -1,20 +1,16 @@
 import {
-  type ReactNode,
   useCallback,
   useEffect,
-  useId,
   useMemo,
   useReducer,
   useRef,
   useState,
 } from "react";
+import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CanvasFrame } from "@/components/ui/canvas-frame";
-import { CodeEditor } from "@/components/ui/code/code-editor";
-import type { PaneSize } from "@/components/ui/side-panel";
-import { StatTile } from "@/components/ui/stat-tile";
-import { PageHeader } from "@/components/ui/page-header";
-import { StatusDot } from "../issues/status-dot.tsx";
+import { CanvasFrame } from "@/components/workflow/canvas-frame";
+import { CodeEditor } from "@/components/code-editor";
+import { useShellBottomInset } from "@/hooks/use-shell-bottom-inset";
 import {
   BookIcon,
   ChevronDownIcon,
@@ -33,7 +29,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -52,7 +47,9 @@ import {
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadFailedState } from "@/components/states";
-import { ArtifactNotice } from "../ArtifactPublish.tsx";
+import { ArtifactAlertDialog, ArtifactNotice } from "../ArtifactPublish.tsx";
+import { PageHeader } from "@/components/ui/page-header";
+import { cn } from "cn";
 import {
   allOrganizationMembersQueryOptions,
   attachableSkillsQueryOptions,
@@ -237,6 +234,48 @@ import {
   teamTitle,
 } from "./team-route.ts";
 
+type EditorPaneSize = { width: number; minimized: boolean };
+
+type DotTone = "neutral" | "success" | "warning";
+
+const DOT_TONES: Record<DotTone, string> = {
+  neutral: "bg-muted-foreground",
+  success: "bg-emerald-500",
+  warning: "bg-amber-500",
+};
+
+function ToneDot(
+  { children, tone }: Readonly<{ children: ReactNode; tone: DotTone }>,
+) {
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 text-xs font-medium"
+      data-slot="status-dot"
+      data-variant={tone}
+    >
+      <span
+        aria-hidden="true"
+        className={cn("size-2 shrink-0 rounded-full", DOT_TONES[tone])}
+      />
+      <span>{children}</span>
+    </span>
+  );
+}
+
+function ReadoutTile(
+  { label, value }: Readonly<{ label: ReactNode; value: ReactNode }>,
+) {
+  return (
+    <section
+      className="flex min-w-16 flex-col gap-0.5"
+      data-ui-component="statTile"
+    >
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <div className="text-lg font-semibold tabular-nums">{value}</div>
+    </section>
+  );
+}
+
 const GROUP_STEP_TYPES: readonly string[] = [APPROVAL_ACTION, NOTIFY_ACTION];
 
 /**
@@ -383,6 +422,7 @@ export function WorkflowEditorPage(
   const [diagramView, setDiagramView] = useDiagramView();
   const viewport = useShellViewport();
   const phone = viewport === "phone";
+  const shellBottomInset = useShellBottomInset();
 
   const workflow = useQuery(workflowQueryOptions(api, scope, workflowId));
   const versions = useQuery(
@@ -501,7 +541,7 @@ export function WorkflowEditorPage(
     editorStateOf,
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [panelSize, setPanelSize] = useState<PaneSize | undefined>(
+  const [panelSize, setPanelSize] = useState<EditorPaneSize | undefined>(
     undefined,
   );
   const [stepSheetOpen, setStepSheetOpen] = useState(false);
@@ -2296,6 +2336,13 @@ export function WorkflowEditorPage(
     focusTitle: () => !selectedFromCard.current,
     covered: attaching !== null || removingOther !== null,
     toast: noticeNode(true),
+    status: viewed !== null || reading
+      ? null
+      : (
+        <p className="m-0 text-sm text-foreground/70" role="status">
+          {stateWord}
+        </p>
+      ),
   };
   const body = forbidden
     ? <NoAccess page={translate("library.title" as never)} />
@@ -2382,7 +2429,11 @@ export function WorkflowEditorPage(
           className="flex flex-wrap items-center gap-4"
           data-ui-region="editor-work-surface"
         >
-          <div className="flex flex-col gap-4">
+          <div
+            className="flex flex-col gap-4"
+            data-canvas-column=""
+            ref={shellBottomInset}
+          >
             <WorkflowDiagram
               viewKey={draft?.id ?? ""}
               workflowOf={seatCatalog.workflowOf}
@@ -2468,6 +2519,7 @@ export function WorkflowEditorPage(
                   aria-controls="editor-step-panel"
                   aria-haspopup="dialog"
                   data-testid="editor-step-bar"
+                  className="bottom-[calc(var(--shell-bottom-inset,0px)+0.75rem)]!"
                   data-ui-region="workflow-step-bar"
                   onClick={() => setStepSheetOpen(true)}
                   variant="outline"
@@ -2542,9 +2594,9 @@ export function WorkflowEditorPage(
         data-testid="editor-unchecked"
       >
         <span data-testid="editor-problems">
-          <StatusDot className="text-xs" tone="neutral">
+          <ToneDot tone="neutral">
             {translate("library.editor.check.notChecked")}
-          </StatusDot>
+          </ToneDot>
         </span>
         <Button variant="ghost" onClick={checkAgain}>
           {translate("library.editor.check.again")}
@@ -2554,7 +2606,7 @@ export function WorkflowEditorPage(
     : chip === "clean"
     ? (
       <span data-testid="editor-problems">
-        <StatusDot className="text-xs" tone="success">{problemWord}</StatusDot>
+        <ToneDot tone="success">{problemWord}</ToneDot>
       </span>
     )
     : (
@@ -2564,11 +2616,11 @@ export function WorkflowEditorPage(
         data-testid="editor-problems"
         onClick={() => setProblemsOpen(true)}
       >
-        <StatusDot className="text-xs" tone="warning">
+        <ToneDot tone="warning">
           {translate("library.editor.check.fix" as never, {
             count: problemCount,
           })}
-        </StatusDot>
+        </ToneDot>
         <ChevronDownIcon aria-hidden="true" />
       </Button>
     );
@@ -2606,6 +2658,7 @@ export function WorkflowEditorPage(
         align="end"
         aria-label={translate("library.editor.moreActions" as never)}
         className="w-auto p-1"
+        data-ui-component="menu"
       >
         <div
           aria-label={translate("library.editor.moreActions" as never)}
@@ -2663,12 +2716,8 @@ export function WorkflowEditorPage(
   const titleActions = viewed !== null
     ? moreMenu
     : (
-      <div className="flex flex-wrap items-center gap-2">
-        <p
-          aria-live="polite"
-          className="m-0 text-sm text-foreground/70"
-          role="status"
-        >
+      <div className="bakery-page-header__actions flex flex-wrap items-center gap-2">
+        <p className="m-0 text-sm text-foreground/70" role="status">
           {stateWord}
         </p>
         {titleButtons}
@@ -2706,18 +2755,15 @@ export function WorkflowEditorPage(
         className="flex flex-wrap items-center gap-6"
         data-ui-region="workflow-readouts"
       >
-        <StatTile
-          variant="readout"
+        <ReadoutTile
           label={translate("library.editor.readout.steps" as never)}
           value={steps.length}
         />
-        <StatTile
-          variant="readout"
+        <ReadoutTile
           label={translate("library.editor.readout.agents" as never)}
           value={agentSteps}
         />
-        <StatTile
-          variant="readout"
+        <ReadoutTile
           label={translate("library.editor.readout.approvals" as never)}
           value={approvalSteps}
         />
@@ -2730,9 +2776,8 @@ export function WorkflowEditorPage(
         data-ui-region="workflow-readouts"
       >
         {(["steps", "agents", "approvals"] as const).map((name) => (
-          <StatTile
+          <ReadoutTile
             key={name}
-            variant="readout"
             label={translate(`library.editor.readout.${name}`)}
             value={
               <Skeleton className="motion-reduce:animate-none h-[1lh] w-12" />
@@ -2895,7 +2940,8 @@ export function WorkflowEditorPage(
         />
       )}
       {attaching === null ? null : (
-        <ConfirmDialog
+        <ArtifactAlertDialog
+          aboveSheet
           open
           title={say("confirm.title", {})}
           onOpenChange={(open) => {
@@ -2943,8 +2989,10 @@ export function WorkflowEditorPage(
                   : part
               )}
             </p>
-            {/* A real bulleted list, so a screen reader announces the count. */}
-            <ul aria-label={say("confirm.listLabel", {})}>
+            <ul
+              aria-label={say("confirm.listLabel", {})}
+              className="list-disc pl-5"
+            >
               <li>{say("confirm.see", {})}</li>
               <li>{say("confirm.files", {})}</li>
               <li>{say("confirm.quote", {})}</li>
@@ -2958,10 +3006,11 @@ export function WorkflowEditorPage(
               {say("confirm.stop", {})}
             </p>
           </div>
-        </ConfirmDialog>
+        </ArtifactAlertDialog>
       )}
       {removingOther === null ? null : (
-        <ConfirmDialog
+        <ArtifactAlertDialog
+          aboveSheet
           open
           title={removingOther.owner === ""
             ? say("removeOther.titleUnnamed", {})
@@ -2999,7 +3048,7 @@ export function WorkflowEditorPage(
               ? say("removeOther.bodyUnnamed", {})
               : say("removeOther.body", { owner: removingOther.owner })}
           </p>
-        </ConfirmDialog>
+        </ArtifactAlertDialog>
       )}
       {savingToLibrary === null || workflow.data === undefined
         ? null
@@ -3032,7 +3081,7 @@ export function WorkflowEditorPage(
         : null}
       {publishOpen && draft !== null
         ? (
-          <ConfirmDialog
+          <ArtifactAlertDialog
             open
             title={unused !== undefined
               ? translate("library.editor.publish.useTitle", {
@@ -3043,7 +3092,7 @@ export function WorkflowEditorPage(
                 version: String(publishRevision),
               })
               : translate("library.editor.publish.nothing" as never)}
-            state={publish.isPending ? "confirming" : "open"}
+            busy={publish.isPending}
             onOpenChange={(open) => {
               if (!open) setPublishOpen(false);
             }}
@@ -3170,7 +3219,7 @@ export function WorkflowEditorPage(
                   {translate("library.editor.publish.nothingBody")}
                 </p>
               )}
-          </ConfirmDialog>
+          </ArtifactAlertDialog>
         )
         : null}
       {codeOpen && draft !== null
@@ -3311,47 +3360,4 @@ function skillsOf(
     Number(a.status === "available") - Number(b.status === "available")
   );
   return { kind: "ready", rows };
-}
-
-function ConfirmDialog(
-  {
-    title,
-    state = "open",
-    onOpenChange,
-    cancelAction,
-    confirmAction,
-    children,
-  }: Readonly<{
-    open: boolean;
-    title: ReactNode;
-    state?: "open" | "confirming";
-    onOpenChange: (open: boolean) => void;
-    cancelAction: ReactNode;
-    confirmAction?: ReactNode;
-    children: ReactNode;
-  }>,
-) {
-  const bodyId = useId();
-  return (
-    <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent
-        aria-busy={state === "confirming" || undefined}
-        aria-describedby={bodyId}
-        className="z-60"
-        data-state-detail={state}
-        onInteractOutside={(event) => event.preventDefault()}
-        role="alertdialog"
-        showCloseButton={false}
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <div className="text-sm" id={bodyId}>{children}</div>
-        <DialogFooter>
-          {cancelAction}
-          {confirmAction}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
 }

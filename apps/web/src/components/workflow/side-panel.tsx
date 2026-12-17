@@ -1,64 +1,30 @@
+import { cn } from "cn";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type {
   HTMLAttributes,
   KeyboardEvent,
   PointerEvent,
   ReactNode,
 } from "react";
-import { useSyncExternalStore } from "react";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import {
+  initialPaneSize,
+  paneAfterKey,
+  paneLimits,
+  type PaneName,
+  type PaneSize,
+  resizedPane,
+} from "./pane-size.ts";
 
-const paneLimits = {
-  rail: {
-    initial: 29.9375,
-    min: 22,
-    max: 38,
-    besideFrom: "(min-width: 1500px)",
-  },
-  panels: {
-    initial: 23,
-    min: 18,
-    max: 32,
-    besideFrom: "(min-width: 1280px)",
-  },
-} as const;
-
-export type PaneName = keyof typeof paneLimits;
-export type PaneSize = { width: number; minimized: boolean };
-
-function initialPaneSize(pane: PaneName): PaneSize {
-  return { width: paneLimits[pane].initial, minimized: false };
-}
-
-function resizedPane(pane: PaneName, width: number): PaneSize {
-  const { min, max } = paneLimits[pane];
-  const quarter = Math.round(width * 4) / 4;
-  return { width: Math.min(max, Math.max(min, quarter)), minimized: false };
-}
-
-function paneAfterKey(
-  pane: PaneName,
-  size: PaneSize,
-  key: string,
-  growth: 1 | -1,
-): PaneSize | undefined {
-  if (key === "Enter") return { ...size, minimized: !size.minimized };
-  const width = {
-    ArrowLeft: size.width - growth,
-    ArrowRight: size.width + growth,
-    Home: paneLimits[pane].min,
-    End: paneLimits[pane].max,
-  }[key];
-  return width === undefined ? undefined : resizedPane(pane, width);
-}
+export type { PaneSize } from "./pane-size.ts";
 
 export type SidePanelProps =
-  & Omit<HTMLAttributes<HTMLElement>, "className" | "style" | "onChange">
+  & Omit<HTMLAttributes<HTMLElement>, "onChange">
   & {
     children: ReactNode;
     heading?: ReactNode;
-    pane: PaneName;
+    pane: Exclude<PaneName, "nav">;
     size?: PaneSize;
     onSizeChange: (size: PaneSize) => void;
     needsYou?: string;
@@ -74,12 +40,11 @@ function growthOf(element: Element): 1 | -1 {
   return getComputedStyle(element).direction === "rtl" ? 1 : -1;
 }
 
-function remInPixels(element: Element): number {
-  const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const scale = parseFloat(
-    getComputedStyle(element).getPropertyValue("--ui-scale"),
-  );
-  return root * (scale || 1);
+const PANE_REM_SCALE = 0.875;
+
+function paneUnitInPixels(): number {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize) *
+    PANE_REM_SCALE;
 }
 
 function useMediaQuery(query: string): boolean {
@@ -97,6 +62,7 @@ function useMediaQuery(query: string): boolean {
 export function SidePanel(
   {
     children,
+    className,
     heading,
     labels,
     needsYou,
@@ -111,12 +77,19 @@ export function SidePanel(
   const minimized = beside && size.minimized;
   const action = minimized ? labels.show : labels.minimize;
   const marked = minimized && needsYou !== undefined;
+  const panel = useRef<HTMLElement>(null);
+  const open = beside && !minimized;
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (element === null) return;
+    element.style.inlineSize = open ? `${width * PANE_REM_SCALE}rem` : "";
+  }, [open, width]);
   const Chevron = minimized ? ChevronLeftIcon : ChevronRightIcon;
 
   const drag = (event: PointerEvent<HTMLDivElement>) => {
     const handle = event.currentTarget;
     const growth = growthOf(handle);
-    const unit = remInPixels(handle);
+    const unit = paneUnitInPixels();
     const from = event.clientX;
     const start = width;
     handle.setPointerCapture(event.pointerId);
@@ -144,17 +117,14 @@ export function SidePanel(
     if (!next) return;
     event.preventDefault();
     if (next.minimized) {
-      event.currentTarget.parentElement!
-        .querySelector<HTMLElement>("[aria-expanded]")?.focus();
+      event.currentTarget.parentElement
+        ?.querySelector<HTMLElement>("[aria-expanded]")?.focus();
     }
     onSizeChange(next);
   };
 
   const toggle = beside && (
-    <span
-      className="relative ms-auto inline-flex shrink-0 group-data-[hideable=false]/side-panel:hidden"
-      data-slot="side-panel-toggle"
-    >
+    <span className="ui-side-panel__toggle relative ms-auto inline-flex shrink-0 in-data-[hideable=false]:hidden">
       <Button
         aria-expanded={!minimized}
         aria-label={marked ? `${action}. ${needsYou}` : action}
@@ -168,10 +138,7 @@ export function SidePanel(
       </Button>
       {marked
         ? (
-          <span
-            className="pointer-events-none absolute end-0 top-0 size-2 rounded-full bg-warning"
-            data-slot="side-panel-mark"
-          />
+          <span className="ui-side-panel__mark pointer-events-none absolute end-0 top-0 size-2 rounded-full bg-orange-500" />
         )
         : null}
     </span>
@@ -182,35 +149,32 @@ export function SidePanel(
       {...props}
       aria-label={labels.panel}
       className={cn(
-        "group/side-panel sticky top-[calc(var(--crumb-h)+0.625rem)] flex max-h-[calc(100dvh-var(--crumb-h)-3rem)] min-h-0 max-w-full shrink-0 flex-col self-start rounded-lg border border-sidebar-border bg-sidebar text-sidebar-foreground backdrop-blur-sm",
+        "ui-side-panel relative box-border flex min-h-0 max-w-full shrink-0 flex-col rounded-xl border border-sidebar-border bg-sidebar text-sidebar-foreground backdrop-blur",
         !beside && "w-full",
+        className,
       )}
-      data-slot="side-panel"
       data-state={!beside ? "stacked" : minimized ? "minimized" : "open"}
-      style={beside && !minimized
-        ? { inlineSize: `calc(var(--ui-scale, 1) * ${width}rem)` }
-        : undefined}
+      data-ui-component="sidePanel"
+      data-variant="default"
+      ref={panel}
     >
       <div
         className={cn(
-          "flex items-center gap-2 py-2 ps-2",
-          minimized && "justify-end ps-0",
+          "ui-side-panel__bar flex items-center gap-2 py-2",
+          minimized ? "justify-end px-0" : "ps-2",
         )}
-        data-slot="side-panel-bar"
       >
-        {minimized || !heading ? null : (
-          <div
-            className="min-w-0 px-2 text-base font-medium wrap-anywhere"
-            data-slot="side-panel-heading"
-          >
-            {heading}
-          </div>
-        )}
+        {minimized || !heading
+          ? null
+          : (
+            <div className="ui-side-panel__heading min-w-0 px-2 text-base font-medium wrap-anywhere">
+              {heading}
+            </div>
+          )}
         {toggle}
       </div>
       <div
-        className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-4"
-        data-slot="side-panel-body"
+        className="ui-side-panel__body min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-4"
         hidden={minimized}
       >
         {children}
@@ -223,8 +187,7 @@ export function SidePanel(
             aria-valuemax={paneLimits[pane].max}
             aria-valuemin={paneLimits[pane].min}
             aria-valuenow={width}
-            className="absolute inset-y-2 start-0 flex w-2.5 cursor-col-resize touch-none justify-center outline-none after:w-0.5 after:rounded-full after:content-[''] hover:after:bg-primary focus-visible:after:bg-primary active:after:bg-primary"
-            data-slot="side-panel-handle"
+            className="ui-side-panel__handle absolute inset-y-2 start-0 flex w-2.5 cursor-col-resize touch-none justify-center after:w-0.5 after:rounded-full after:bg-transparent after:content-[''] hover:after:bg-border focus-visible:outline-none focus-visible:after:bg-ring"
             onKeyDown={press}
             onPointerDown={drag}
             role="separator"

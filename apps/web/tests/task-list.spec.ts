@@ -94,6 +94,19 @@ const view = (page: Page, name: RegExp) =>
   list(page).getByRole("radio", { name });
 const phone = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 743;
 
+const filter = (page: Page) =>
+  list(page).getByRole("button", { name: /^Filter/ });
+const mineBox = (page: Page) =>
+  page.getByRole("checkbox", { name: "Only mine" });
+
+async function onlyMine(page: Page) {
+  if (!(await mineBox(page).isVisible())) await filter(page).click();
+  await mineBox(page).click();
+}
+
+const ended = (page: Page) =>
+  list(page).getByRole("button", { name: /^Ended \(/ });
+
 async function chooseView(page: Page, name: string) {
   await list(page).getByRole("radiogroup", { name: "Show" })
     .getByText(new RegExp(`^${name}`)).click();
@@ -130,8 +143,12 @@ test("the list is grouped by what needs you, and each row is one link", async ({
   await expect(list(page).getByRole("heading", { level: 2 })).toHaveText([
     /^Needs you/,
     /^Working/,
-    /^Done/,
+    /^Ended \(2\)$/,
   ]);
+  await expect(row(page, "Preserve worker checkpoints")).toHaveCount(0);
+  await expect(ended(page)).toHaveAttribute("aria-expanded", "false");
+  await ended(page).click();
+  await expect(ended(page)).toHaveAttribute("aria-expanded", "true");
   await expect(row(page, "Add repository onboarding")).toContainText(
     "example/web",
   );
@@ -167,6 +184,23 @@ test("the list is grouped by what needs you, and each row is one link", async ({
   await still(page, "tasks-list");
 });
 
+test("the repository filter reaches the server and the address", async ({ page }) => {
+  const requests = await mockList(page);
+  await page.goto("/tasks");
+  await expect(row(page, "Add webhook intake")).toBeVisible();
+  await filter(page).click();
+  await page.getByLabel("Repository").selectOption({ label: "example/web" });
+  await expect(page).toHaveURL(new RegExp(`repository=${repositoryId}`));
+  await expect.poll(() => requests.at(-1)?.searchParams.get("repositoryId"))
+    .toBe(repositoryId);
+  await expect(filter(page)).toHaveText(/^Filter\s*1$/);
+  await page.reload();
+  await filter(page).click();
+  await expect(page.getByLabel("Repository")).toHaveValue(repositoryId);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).not.toHaveURL(/repository=/);
+});
+
 test("search, the view and Only mine reach the server and the address", async ({ page }) => {
   const requests = await mockList(page);
   await page.goto("/tasks");
@@ -174,7 +208,7 @@ test("search, the view and Only mine reach the server and the address", async ({
   await chooseView(page, "Working");
   await expect(page).toHaveURL(/view=working/);
   await expect(row(page, "Add repository onboarding")).toHaveCount(0);
-  await list(page).getByRole("checkbox", { name: "Only mine" }).click();
+  await onlyMine(page);
   await expect(page).toHaveURL(/mine=true/);
   await expect(row(page, "Add webhook intake")).toHaveCount(0);
   await expect.poll(() => requests.at(-1)?.searchParams.get("creator"))
@@ -188,8 +222,7 @@ test("search, the view and Only mine reach the server and the address", async ({
     await expect(row(page, "Refine activity filters")).toBeVisible();
     await expect(search(page)).toHaveValue("activity");
     await expect(view(page, /^Working/)).toBeChecked();
-    await expect(list(page).getByRole("checkbox", { name: "Only mine" }))
-      .toBeChecked();
+    await expect(filter(page)).toHaveText(/^Filter\s*1$/);
   };
   await page.reload();
   await asLeft();
@@ -245,7 +278,7 @@ test("the list says it is refreshing while a new filter loads", async ({ page })
   });
   await page.goto("/tasks");
   await expect(row(page, "Add webhook intake")).toBeVisible();
-  await list(page).getByRole("checkbox", { name: "Only mine" }).click();
+  await onlyMine(page);
   await expect(list(page)).toHaveAttribute("aria-busy", "true");
   release();
   await expect(list(page)).not.toHaveAttribute("aria-busy", "true");
@@ -289,6 +322,7 @@ test("Show older tasks reads the next page", async ({ page }) => {
     });
   });
   await page.goto("/tasks");
+  await ended(page).click();
   await expect(row(page, "Improve empty state copy")).toBeVisible();
   await page.getByRole("button", { name: "Show older tasks" }).click();
   await expect(row(page, "Older")).toBeVisible();

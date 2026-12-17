@@ -113,7 +113,10 @@ export type LabelRule = z.infer<typeof LabelRuleSchema>;
 
 export type LabelActor =
   | Readonly<{ kind: "member" }>
-  | Readonly<{ kind: "external"; login: string }>;
+  | Readonly<{ kind: "external"; login: string }>
+  | Readonly<{ kind: "unknown" }>;
+
+export type LabelIgnoredReason = "actor_not_trusted" | "actor_unknown";
 
 export type AppliedLabel = Readonly<{ name: string; appliedBy: LabelActor }>;
 
@@ -127,7 +130,7 @@ export type LabelEvaluation = Readonly<{
   mergeGates: readonly (Cause & { satisfied: boolean })[];
   ignored: readonly (Cause & {
     behaviour: LabelBehaviourKind;
-    reason: "actor_not_trusted";
+    reason: LabelIgnoredReason;
   })[];
 }>;
 
@@ -142,6 +145,7 @@ export function normalizeLabelName(name: string): string {
 
 function isTrusted(rule: LabelRule, actor: LabelActor): boolean {
   if (actor.kind === "member") return true;
+  if (actor.kind === "unknown") return false;
   const login = actor.login.trim().toLowerCase();
   return rule.trustedActors.some((trusted) =>
     trusted.trim().toLowerCase() === login
@@ -171,7 +175,7 @@ export function evaluateLabels(
   const mergeGates: (Cause & { satisfied: boolean })[] = [];
   const ignored: (Cause & {
     behaviour: LabelBehaviourKind;
-    reason: "actor_not_trusted";
+    reason: LabelIgnoredReason;
   })[] = [];
   for (
     const rule of [...rules].filter(({ enabled }) => enabled).sort(byRuleName)
@@ -192,7 +196,9 @@ export function evaluateLabels(
         ignored.push({
           ...cause,
           behaviour: behaviour.kind,
-          reason: "actor_not_trusted",
+          reason: applied.appliedBy.kind === "unknown"
+            ? "actor_unknown"
+            : "actor_not_trusted",
         });
       }
       switch (behaviour.kind) {
@@ -235,3 +241,53 @@ export function checkLabelMergeGates(
     }));
   return { passed: failures.length === 0, failures };
 }
+
+export const LABEL_RULE_ITEM_KINDS = Object.freeze(
+  ["task", "linked_issue"] as const,
+);
+export type LabelRuleItemKind = typeof LABEL_RULE_ITEM_KINDS[number];
+
+export const LABEL_RULE_ACTION_KINDS = Object.freeze(
+  [
+    "ranked",
+    "rank_cleared",
+    "held",
+    "resumed",
+    "routed",
+    "route_cleared",
+    "workflow_triggered",
+    "merge_gate_passed",
+    "merge_gate_failed",
+    "behaviour_ignored",
+  ] as const,
+);
+export type LabelRuleActionKind = typeof LABEL_RULE_ACTION_KINDS[number];
+
+export const LABEL_RULE_APPLIED_EVENT = "labelRule.applied";
+const MAX_ITEM_REF_LENGTH = 300;
+const MAX_ACTION_DETAIL_LENGTH = 200;
+
+export const LabelRuleActionSchema = z.object({
+  itemKind: z.enum(LABEL_RULE_ITEM_KINDS).describe(
+    "What carries the label: a Bakery task or an issue or pull request from a linked repository.",
+  ),
+  itemRef: z.string().trim().min(1).max(MAX_ITEM_REF_LENGTH).describe(
+    "Stable key of the labelled item: the task id, or the ticket source id and number joined by #.",
+  ),
+  action: z.enum(LABEL_RULE_ACTION_KINDS).describe(
+    "What Bakery did because of the label: ranked or unranked the item, held or resumed it, routed it or cleared the route, started a workflow, passed or failed a merge gate, or ignored a gating behaviour.",
+  ),
+  ruleId: z.string().uuid().describe("The label rule that caused the action."),
+  ruleName: LabelRuleNameSchema.describe(
+    "The name of the rule that caused the action, as it was when the action ran.",
+  ),
+  label: LabelRuleNameSchema.describe(
+    "The label as the item carried it when the action ran.",
+  ),
+  detail: z.string().max(MAX_ACTION_DETAIL_LENGTH).nullable().describe(
+    "The rank, route target, workflow and its start outcome, or the reason a behaviour was ignored; null when the action needs no detail.",
+  ),
+}).strict().describe(
+  "One action Bakery took because a label rule matched a label on an item, recorded in the run history.",
+);
+export type LabelRuleAction = z.infer<typeof LabelRuleActionSchema>;

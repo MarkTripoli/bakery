@@ -106,7 +106,9 @@ function markedExtension(lines: readonly number[]): Extension {
         .filter((line) => line >= 1 && line <= state.doc.lines)
         .sort((a, b) => a - b)
         .map((line) =>
-          Decoration.line({ class: "document-editor__marked" })
+          Decoration.line({
+            class: "ui-document-editor__marked bg-amber-500/15",
+          })
             .range(state.doc.line(line).from)
         ),
     ));
