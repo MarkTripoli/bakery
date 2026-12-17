@@ -1,5 +1,4 @@
 import { type ReactNode, useMemo } from "react";
-import { type MarkdownLabels, MarkdownPreview } from "@bakery/ui";
 import {
   Empty,
   EmptyDescription,
@@ -13,6 +12,10 @@ import {
 } from "@/components/session-thread-view";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useMarkdownLabels } from "../app/text-content.ts";
+import {
+  type MarkdownLabels,
+  MarkdownPreview,
+} from "../components/markdown-preview.tsx";
 import { durationText } from "./task-timeline.ts";
 import {
   archiveCounts,

@@ -112,7 +112,7 @@ function PathText({ path }: { path: string }) {
   const name = slash < 0 ? path : path.slice(slash + 1);
   return (
     <span
-      className="ui-session-path inline-flex max-w-full min-w-0 font-mono text-[0.92em] text-foreground"
+      className="ui-session-path inline-flex max-w-full min-w-0 items-baseline align-baseline font-mono text-[0.92em] text-foreground"
       dir="ltr"
       translate="no"
       title={path}
@@ -120,7 +120,7 @@ function PathText({ path }: { path: string }) {
       {folder
         ? (
           <span
-            className="ui-session-path__folder min-w-0 truncate"
+            className="ui-session-path__folder min-w-0 overflow-clip text-ellipsis whitespace-nowrap"
             data-rail="truncation-allowed"
           >
             {folder}
@@ -175,7 +175,7 @@ function StepLine({ step }: { step: SessionThreadStep }) {
         ? (
           <span
             className={cn(
-              "ui-activity-line__icon inline-flex shrink-0",
+              "ui-activity-line__icon inline-flex shrink-0 self-center",
               STEP_TONE[tone],
             )}
           >
@@ -185,7 +185,7 @@ function StepLine({ step }: { step: SessionThreadStep }) {
         : null}
       <span
         className={cn(
-          "ui-activity-line__text min-w-0 flex-1 truncate",
+          "ui-activity-line__text min-w-0 flex-1 !items-baseline truncate",
           tone === "danger" && "text-destructive",
         )}
       >
@@ -193,7 +193,7 @@ function StepLine({ step }: { step: SessionThreadStep }) {
       </span>
       {output
         ? (
-          <span className="ui-activity-line__chevron inline-flex shrink-0 text-muted-foreground">
+          <span className="ui-activity-line__chevron inline-flex shrink-0 self-center text-muted-foreground">
             <IconGlyph
               name={open ? "chevron-down" : "chevron-right"}
               size="small"
@@ -215,7 +215,7 @@ function StepLine({ step }: { step: SessionThreadStep }) {
     </>
   );
   const rowClass =
-    "ui-activity-line__row flex min-h-8 w-full min-w-0 items-center gap-2 text-start text-sm text-foreground";
+    "ui-activity-line__row flex min-h-8 w-full min-w-0 items-baseline gap-2 text-start text-sm text-foreground";
   const line = (
     <li
       className="ui-activity-line flex flex-col"
