@@ -12,6 +12,33 @@ export type CanvasFrameProps = HTMLAttributes<HTMLDivElement> & {
 const FILL_MIN = 480;
 const FILL_GAP = 24;
 
+type Below = { readonly parts: readonly HTMLElement[]; readonly gaps: number };
+
+function belowFrame(element: HTMLElement): Below {
+  const shellBottom = element.ownerDocument.querySelector<HTMLElement>(
+    ".bakery-app-shell__bottom",
+  );
+  const column = element.closest<HTMLElement>("[data-canvas-column]");
+  const holder = column === null
+    ? undefined
+    : Array.from(column.children).find((child) => child.contains(element));
+  const after: HTMLElement[] = [];
+  for (
+    let next = holder?.nextElementSibling ?? null;
+    next !== null;
+    next = next.nextElementSibling
+  ) {
+    if (next instanceof HTMLElement) after.push(next);
+  }
+  const gap = column === null
+    ? 0
+    : Number.parseFloat(getComputedStyle(column).rowGap) || 0;
+  return {
+    parts: shellBottom === null ? after : [...after, shellBottom],
+    gaps: gap * after.length,
+  };
+}
+
 export function CanvasFrame(
   {
     children,
@@ -26,17 +53,32 @@ export function CanvasFrame(
   const frame = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (variant !== "fill") return;
+    const element = frame.current;
+    if (element === null) return;
+    const below = belowFrame(element);
     const fit = () => {
-      const element = frame.current;
-      if (element === null) return;
       const top = element.getBoundingClientRect().top;
+      const taken = below.parts.reduce(
+        (sum, part) => sum + part.getBoundingClientRect().height,
+        below.gaps,
+      );
       element.style.blockSize = `${
-        Math.max(globalThis.innerHeight - top - FILL_GAP, FILL_MIN)
+        Math.max(globalThis.innerHeight - top - FILL_GAP - taken, FILL_MIN)
       }px`;
     };
     fit();
+    let pending = 0;
+    const sizes = new ResizeObserver(() => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(fit);
+    });
+    for (const part of below.parts) sizes.observe(part);
     globalThis.addEventListener("resize", fit);
-    return () => globalThis.removeEventListener("resize", fit);
+    return () => {
+      cancelAnimationFrame(pending);
+      sizes.disconnect();
+      globalThis.removeEventListener("resize", fit);
+    };
   }, [variant]);
   useLayoutEffect(() => {
     const element = frame.current;

@@ -78,6 +78,7 @@ import { publishChanges } from "./publish-changes.ts";
 import { DraftKeptNotice } from "./DraftKeptNotice.tsx";
 import { ViewingNotice } from "./ViewingNotice.tsx";
 import { WorkflowDock } from "./WorkflowDock.tsx";
+import { useShellBottomInset } from "@/hooks/use-shell-bottom-inset";
 import { UseVersionConfirm, VersionRow } from "./VersionRows.tsx";
 import { LibraryListingNotice } from "./LibraryListingNotice.tsx";
 import { SaveToLibraryDialog } from "./SaveToLibraryDialog.tsx";
@@ -421,6 +422,7 @@ export function WorkflowEditorPage(
   const [diagramView, setDiagramView] = useDiagramView();
   const viewport = useShellViewport();
   const phone = viewport === "phone";
+  const shellBottomInset = useShellBottomInset();
 
   const workflow = useQuery(workflowQueryOptions(api, scope, workflowId));
   const versions = useQuery(
@@ -2426,7 +2428,11 @@ export function WorkflowEditorPage(
           className="flex flex-wrap items-center gap-4"
           data-ui-region="editor-work-surface"
         >
-          <div className="flex flex-col gap-4">
+          <div
+            className="flex flex-col gap-4"
+            data-canvas-column=""
+            ref={shellBottomInset}
+          >
             <WorkflowDiagram
               viewKey={draft?.id ?? ""}
               workflowOf={seatCatalog.workflowOf}
@@ -2649,6 +2655,7 @@ export function WorkflowEditorPage(
         align="end"
         aria-label={translate("library.editor.moreActions" as never)}
         className="w-auto p-1"
+        data-ui-component="menu"
       >
         <div
           aria-label={translate("library.editor.moreActions" as never)}
