@@ -40,7 +40,7 @@ const flatten = (layers: readonly string[]) =>
 
 test.describe("shared states", () => {
   test("the information notice draws an information glyph, not a document", async ({ page }) => {
-    // The shell's reconnecting state is an information-tone notice.
+    await mockAuthenticatedSession(page);
     await page.goto("/__fixtures__/shell/reconnecting");
     const notice = page.locator(
       '[data-slot="alert"][data-tone="information"]',
