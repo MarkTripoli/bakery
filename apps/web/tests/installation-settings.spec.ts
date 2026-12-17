@@ -370,7 +370,7 @@ for (
       ),
     ).toBe(true);
     if (viewport.width === 390) {
-      const bottomBar = await page.locator(".bakery-bottom-nav")
+      const bottomBar = await page.locator('[data-slot="bottom-nav"]')
         .boundingBox();
       const visibleBottom = bottomBar?.y ?? viewport.height;
       for (const name of ["Save settings", "Discard"]) {
