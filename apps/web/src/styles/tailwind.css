@@ -250,6 +250,10 @@
 @source "../pages/session-thread.tsx";
 @source "../pages/SeatMemoryLine.tsx";
 @source "../pages/session-now.tsx";
+@source "../fixtures/ApiBoundaryFixture.tsx";
+@source "../fixtures/CacheScopeFixture.tsx";
+@source "../fixtures/OrganizationFixture.tsx";
+@source "../fixtures/ShellStateFixture.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
