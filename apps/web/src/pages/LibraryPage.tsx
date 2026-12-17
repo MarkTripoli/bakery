@@ -561,8 +561,9 @@ export function LibraryPage() {
                 ? (
                   <ListSection
                     actions={
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex w-full items-center gap-2 sm:w-auto">
                         <SearchField
+                          className="min-w-0 flex-1 sm:w-72 sm:flex-none"
                           label={translate("library.workflows.search")}
                           onChange={setSearchText}
                           value={searchText}
@@ -782,6 +783,7 @@ export function LibraryPage() {
           <>
             <PageHeader
               variant="list"
+              flush
               title={translate("library.title" as never)}
               subtitle={translate("library.description" as never)}
               actions={heroActions}

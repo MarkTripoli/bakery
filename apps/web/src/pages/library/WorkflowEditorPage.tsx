@@ -2333,6 +2333,13 @@ export function WorkflowEditorPage(
       : undefined,
     focusTitle: () => !selectedFromCard.current,
     toast: noticeNode(true),
+    status: viewed !== null || reading
+      ? null
+      : (
+        <p className="m-0 text-sm text-foreground/70" role="status">
+          {stateWord}
+        </p>
+      ),
   };
   const body = forbidden
     ? <NoAccess page={translate("library.title" as never)} />
@@ -2699,7 +2706,7 @@ export function WorkflowEditorPage(
   const titleActions = viewed !== null
     ? moreMenu
     : (
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="bakery-page-header__actions flex flex-wrap items-center gap-2">
         <p className="m-0 text-sm text-foreground/70" role="status">
           {stateWord}
         </p>

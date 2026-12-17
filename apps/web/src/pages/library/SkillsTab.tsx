@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Loader2Icon, SearchIcon } from "lucide-react";
+import { Scene } from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -223,8 +224,8 @@ export function SkillsTab(
       >
         <EmptyHeader>
           {q === undefined ? null : (
-            <EmptyMedia variant="icon">
-              <SearchIcon aria-hidden="true" />
+            <EmptyMedia>
+              <Scene scene="empty-search" />
             </EmptyMedia>
           )}
           <h2 className="text-lg font-medium tracking-tight text-foreground">

@@ -82,6 +82,7 @@ export function LibraryRows(
           return (
             <div
               key={row.id}
+              className="border-b border-border last:border-b-0"
               role="listitem"
               data-arrow-row={arrowKeys === true ? "" : undefined}
               data-library-id={idAttribute === "data-library-id"
@@ -92,7 +93,7 @@ export function LibraryRows(
             >
               <a
                 aria-label={row.openLabel}
-                className="flex min-h-11 items-center gap-3 border-b border-border py-3 text-foreground outline-none last:border-b-0 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex min-h-11 items-center gap-3 py-3 text-foreground outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
                 data-slot="library-row"
                 href={row.href}
                 onClick={(event: MouseEvent<HTMLAnchorElement>) => {

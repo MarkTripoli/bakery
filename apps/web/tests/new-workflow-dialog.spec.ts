@@ -232,6 +232,10 @@ test.describe("new workflow dialog", () => {
           `[data-ui-component="iconGlyph"][data-variant="${glyph}"]`,
         ),
       ).toHaveCount(1);
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toBeHidden();
+    for (const [title, glyph] of TEMPLATE_GLYPHS) {
       await expect(
         builtIn.getByRole("link", { name: new RegExp(title) }).locator(
           `[data-ui-component="iconGlyph"][data-variant="${glyph}"]`,

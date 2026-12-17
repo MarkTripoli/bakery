@@ -27,6 +27,7 @@ export type EditorPanelHost = {
   readonly needsYou: string | undefined;
   readonly focusTitle: () => boolean;
   readonly toast: ReactNode;
+  readonly status?: ReactNode;
 };
 
 export function panelTitleElement(panelId: string): HTMLElement | null {
@@ -38,9 +39,10 @@ export function panelTitleElement(panelId: string): HTMLElement | null {
 const SHEET_CLOSE_LABEL = "Close sheet";
 
 export function EditorSheet(
-  { children, id, label, onOpenChange, open, side, testId, title }: {
+  { children, id, label, onOpenChange, open, side, status, testId, title }: {
     readonly children: ReactNode;
     readonly id?: string;
+    readonly status?: ReactNode;
     readonly label: string;
     readonly onOpenChange: (open: boolean) => void;
     readonly open: boolean;
@@ -49,31 +51,48 @@ export function EditorSheet(
     readonly title: string;
   },
 ) {
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <Sheet onOpenChange={onOpenChange} open={open}>
       <SheetContent
         aria-describedby={undefined}
         aria-label={label}
+        onCloseAutoFocus={(event) => {
+          const target = opener.current;
+          if (target === null || !target.isConnected) return;
+          event.preventDefault();
+          target.focus();
+        }}
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+        }}
         className={side === "right"
           ? "w-full gap-0 overflow-y-auto sm:max-w-md"
           : "max-h-[85dvh] gap-0 overflow-y-auto"}
         data-testid={testId}
+        data-ui-component="sheet"
         id={id}
         showCloseButton={false}
+        {...{ open }}
         side={side}
       >
         <SheetHeader className="flex-row items-center justify-between gap-2">
           <SheetTitle className="text-base">{title}</SheetTitle>
-          <SheetClose asChild>
-            <Button
-              aria-label={SHEET_CLOSE_LABEL}
-              className="pointer-coarse:size-11"
-              size="icon-sm"
-              variant="ghost"
-            >
-              <XIcon aria-hidden="true" />
-            </Button>
-          </SheetClose>
+          <div className="flex items-center gap-2">
+            {status}
+            <SheetClose asChild>
+              <Button
+                aria-label={SHEET_CLOSE_LABEL}
+                className="pointer-coarse:size-11"
+                size="icon-sm"
+                variant="ghost"
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            </SheetClose>
+          </div>
         </SheetHeader>
         <div className="flex flex-col gap-4 px-4 pb-4">{children}</div>
       </SheetContent>
@@ -162,6 +181,7 @@ export function EditorPanel(
       }}
       open={host.sheetOpen}
       side={host.viewport === "tablet" ? "right" : "bottom"}
+      status={host.status}
       testId={testId ?? id}
       id={id}
       title={title}

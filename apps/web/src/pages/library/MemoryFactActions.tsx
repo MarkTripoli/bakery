@@ -291,17 +291,16 @@ export function MemoryFactActions(
       {failureNotice}
       {changedByOther
         ? (
-          <div data-testid="memory-changed-by-other">
-            <ArtifactNotice
-              tone={correcting === null ? "information" : "warning"}
-            >
-              {translate(
-                (correcting === null
-                  ? "library.memory.live.corrected"
-                  : "library.memory.refusal.stale") as never,
-              )}
-            </ArtifactNotice>
-          </div>
+          <ArtifactNotice
+            data-testid="memory-changed-by-other"
+            tone={correcting === null ? "information" : "warning"}
+          >
+            {translate(
+              (correcting === null
+                ? "library.memory.live.corrected"
+                : "library.memory.refusal.stale") as never,
+            )}
+          </ArtifactNotice>
         )
         : null}
       {actions.approve && correcting === null

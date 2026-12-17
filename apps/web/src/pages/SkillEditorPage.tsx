@@ -132,6 +132,13 @@ const PROBLEM_ICONS = {
   success: CircleCheckIcon,
 } as const;
 
+const PROBLEM_GLYPH_NAME = {
+  danger: "error",
+  warning: "warning",
+  neutral: "info",
+  success: "check",
+} as const;
+
 const PROBLEM_TONE_CLASS = {
   danger: "text-destructive",
   warning: "text-amber-600 dark:text-amber-400",
@@ -158,6 +165,7 @@ function ProblemGlyph({ tone }: { readonly tone: ProblemTone }) {
     <Icon
       aria-hidden="true"
       className={cn("mt-0.5 size-4 shrink-0", PROBLEM_TONE_CLASS[tone])}
+      data-variant={PROBLEM_GLYPH_NAME[tone]}
     />
   );
 }
@@ -216,7 +224,7 @@ function SkillProblemList(
         ? groups.map((group) => (
           <div className="flex flex-col gap-1" key={group.id}>
             <h2 className="text-sm font-medium">{group.title}</h2>
-            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            <ul className="m-0 flex list-none flex-col gap-3 p-0">
               {group.rows.map((row) => {
                 const words = (
                   <>

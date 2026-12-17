@@ -305,7 +305,7 @@ export function NewWorkflowDialog(
     >
       <DialogContent
         aria-busy={draft.pending || undefined}
-        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-2xl"
+        className="flex max-h-[calc(100dvh-2rem)] flex-col max-sm:inset-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:translate-0 max-sm:rounded-none sm:max-w-225 data-open:zoom-in-100"
       >
         <DialogHeader>
           <DialogTitle>{translate("library.workflow.new.title")}</DialogTitle>
@@ -315,7 +315,7 @@ export function NewWorkflowDialog(
         </DialogHeader>
         <form
           id="new-workflow-form"
-          className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1"
+          className="-mx-1 flex min-h-0 flex-1 flex-col px-1"
           noValidate
           data-testid="new-workflow-form"
           onSubmit={(event) => {
@@ -323,7 +323,7 @@ export function NewWorkflowDialog(
             void submit();
           }}
         >
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
             <FormField
               label={translate("library.workflow.new.name")}
               htmlFor="new-workflow-name"

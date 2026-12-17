@@ -23,12 +23,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { EditorSheet } from "./EditorPanel.tsx";
 import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
@@ -459,7 +453,23 @@ export function WorkflowDiagram(
             align="start"
             aria-label={addLabel}
             className="max-h-(--radix-popover-content-available-height) w-80 overflow-hidden"
+            collisionBoundary={open
+              ? document.querySelector('[data-ui-region="workflow-canvas"]')
+              : undefined}
             collisionPadding={16}
+            onKeyDown={(event) => {
+              if (event.key !== "Tab" || event.shiftKey) return;
+              const reachable = event.currentTarget.querySelectorAll<
+                HTMLElement
+              >(
+                "button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])",
+              );
+              if (document.activeElement !== reachable[reachable.length - 1]) {
+                return;
+              }
+              event.preventDefault();
+              onPickClose();
+            }}
           >
             {pickerBody}
           </PopoverContent>
@@ -600,18 +610,21 @@ export function WorkflowDiagram(
   );
 
   const codeMark = (): ReactNode =>
-    editedInCode === undefined ? undefined : (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span aria-label={editedInCode} role="img" tabIndex={0}>
-              <IconGlyph name={"code" as never} size="small" />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{editedInCode}</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    );
+    editedInCode === undefined
+      ? undefined
+      : (
+        <span className="group/code relative inline-flex">
+          <span aria-label={editedInCode} role="img">
+            <IconGlyph name={"code" as never} size="small" />
+          </span>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none invisible absolute top-full right-0 z-50 mt-1 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background group-hover/code:visible"
+          >
+            {editedInCode}
+          </span>
+        </span>
+      );
 
   const loopLimit = (loop: TreeLoop): string => {
     const ask = loop.allow === null

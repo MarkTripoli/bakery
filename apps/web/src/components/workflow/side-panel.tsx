@@ -40,8 +40,11 @@ function growthOf(element: Element): 1 | -1 {
   return getComputedStyle(element).direction === "rtl" ? 1 : -1;
 }
 
-function remInPixels(): number {
-  return parseFloat(getComputedStyle(document.documentElement).fontSize);
+const PANE_REM_SCALE = 0.875;
+
+function paneUnitInPixels(): number {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize) *
+    PANE_REM_SCALE;
 }
 
 function useMediaQuery(query: string): boolean {
@@ -79,14 +82,14 @@ export function SidePanel(
   useLayoutEffect(() => {
     const element = panel.current;
     if (element === null) return;
-    element.style.inlineSize = open ? `${width}rem` : "";
+    element.style.inlineSize = open ? `${width * PANE_REM_SCALE}rem` : "";
   }, [open, width]);
   const Chevron = minimized ? ChevronLeftIcon : ChevronRightIcon;
 
   const drag = (event: PointerEvent<HTMLDivElement>) => {
     const handle = event.currentTarget;
     const growth = growthOf(handle);
-    const unit = remInPixels();
+    const unit = paneUnitInPixels();
     const from = event.clientX;
     const start = width;
     handle.setPointerCapture(event.pointerId);

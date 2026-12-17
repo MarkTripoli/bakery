@@ -4,12 +4,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { HelpTip } from "@/components/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SearchField } from "@/components/search-field";
 import { FormField } from "@/components/form-field";
 import { SkillNotice } from "@/components/skills/skill-layout";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { Translator } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
@@ -186,45 +180,58 @@ function MoveButton(
   },
 ) {
   const blocked = atEnd && !locked;
+  const reasonId = useId();
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const shown = blocked && (focused || hovered) && !dismissed;
+  useEffect(() => {
+    if (!shown) return;
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      setDismissed(true);
+    };
+    globalThis.addEventListener("keydown", dismissOnEscape, true);
+    return () =>
+      globalThis.removeEventListener("keydown", dismissOnEscape, true);
+  }, [shown]);
   return (
-    <TooltipProvider>
-      <Tooltip open={shown} onOpenChange={() => undefined}>
-        <TooltipTrigger asChild>
-          <Button
-            aria-disabled={blocked || undefined}
-            disabled={locked}
-            onBlur={() => setFocused(false)}
-            onClick={blocked ? undefined : onMove}
-            onFocus={() => {
-              setDismissed(false);
-              setFocused(true);
-            }}
-            onPointerEnter={() => {
-              setDismissed(false);
-              setHovered(true);
-            }}
-            onPointerLeave={() => setHovered(false)}
-            variant="outline"
+    <span className="relative inline-flex">
+      <Button
+        aria-describedby={blocked ? reasonId : undefined}
+        aria-disabled={blocked || undefined}
+        disabled={locked}
+        onBlur={() => setFocused(false)}
+        onClick={blocked ? undefined : onMove}
+        onFocus={() => {
+          setDismissed(false);
+          setFocused(true);
+        }}
+        onPointerEnter={() => {
+          setDismissed(false);
+          setHovered(true);
+        }}
+        onPointerLeave={() => setHovered(false)}
+        variant="outline"
+      >
+        {label}
+      </Button>
+      {blocked
+        ? (
+          <span
+            className={shown
+              ? "absolute top-full left-0 z-50 mt-1 w-max max-w-[min(20rem,calc(100vw-2rem))] rounded-md bg-foreground px-3 py-1.5 text-xs text-background"
+              : "sr-only"}
+            id={reasonId}
+            role="tooltip"
           >
-            {label}
-          </Button>
-        </TooltipTrigger>
-        {blocked
-          ? (
-            <TooltipContent
-              align="start"
-              onEscapeKeyDown={() => setDismissed(true)}
-            >
-              {reason}
-            </TooltipContent>
-          )
-          : null}
-      </Tooltip>
-    </TooltipProvider>
+            {shown ? reason : null}
+          </span>
+        )
+        : null}
+    </span>
   );
 }
 
@@ -786,6 +793,7 @@ function SkillPicker(
         align="start"
         aria-label={t("picker.label")}
         className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto"
+        inline
         role="dialog"
       >
         <div className="flex flex-col gap-2" data-testid="skill-picker">
