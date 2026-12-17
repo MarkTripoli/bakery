@@ -761,7 +761,7 @@ test.describe("organization audit log", () => {
     await organizationAuditFixture(page, { items: [orgRow(3)] });
     await page.goto("/settings/audit");
     await expect(
-      page.locator('[data-slot="page-header"]').getByRole("button", {
+      page.locator('[data-slot="page-title"]').getByRole("button", {
         name: "Export",
       }),
     ).toBeVisible();
