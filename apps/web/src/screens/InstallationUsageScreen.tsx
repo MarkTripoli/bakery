@@ -41,6 +41,7 @@ import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 import { SegmentedChoice } from "./settings-kit/choices.tsx";
 import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
 import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
+import { StatTile } from "./settings-kit/stat-tile.tsx";
 
 export type InstallationUsageScreenProps = {
   readonly summary: UsageSummary | null;
@@ -343,29 +344,53 @@ export function InstallationUsageScreen(
               )
               : null}
             <div className="grid gap-4 md:grid-cols-3">
-              <StatFigure
+              <StatTile
                 detail={confirmed.noReceipts
                   ? translate("installation.usage.confirmed.noReceipts")
                   : translate("installation.usage.confirmed.detail")}
-                help={translate("installation.usage.confirmed.help")}
+                help={{
+                  text: translate("installation.usage.confirmed.help"),
+                  label: translate("installation.usage.confirmed.label"),
+                }}
+                aria-label={translate("installation.usage.confirmed.label")}
                 label={translate("installation.usage.confirmed.label")}
-                value={confirmed.noReceipts || summary === null
-                  ? "\u2014"
-                  : money(confirmed.value)}
+                value={
+                  <span className="text-2xl tracking-tight">
+                    {confirmed.noReceipts || summary === null
+                      ? "\u2014"
+                      : money(confirmed.value)}
+                  </span>
+                }
               />
-              <StatFigure
+              <StatTile
                 detail={translate("installation.usage.unverified.detail", {
                   records: records(summary?.unverifiedCount ?? 0),
                 })}
-                help={translate("installation.usage.unverified.help")}
+                help={{
+                  text: translate("installation.usage.unverified.help"),
+                  label: translate("installation.usage.unverified.label"),
+                }}
+                aria-label={translate("installation.usage.unverified.label")}
                 label={translate("installation.usage.unverified.label")}
-                value={summary ? money(summary.unverifiedCostUsd) : "\u2014"}
+                value={
+                  <span className="text-2xl tracking-tight">
+                    {summary ? money(summary.unverifiedCostUsd) : "\u2014"}
+                  </span>
+                }
               />
-              <StatFigure
+              <StatTile
                 detail={translate("installation.usage.unknownCount.detail")}
-                help={translate("installation.usage.unknownCount.help")}
+                help={{
+                  text: translate("installation.usage.unknownCount.help"),
+                  label: translate("installation.usage.unknownCount.label"),
+                }}
+                aria-label={translate("installation.usage.unknownCount.label")}
                 label={translate("installation.usage.unknownCount.label")}
-                value={summary ? records(summary.unknownCount) : "\u2014"}
+                value={
+                  <span className="text-2xl tracking-tight">
+                    {summary ? records(summary.unknownCount) : "\u2014"}
+                  </span>
+                }
               />
             </div>
             <Panel title={translate("installation.usage.byProvider.heading")}>
@@ -391,29 +416,6 @@ export function InstallationUsageScreen(
         )
         : null}
     </PageFrame>
-  );
-}
-
-function StatFigure(
-  { label, value, detail, help }: {
-    readonly label: string;
-    readonly value: string;
-    readonly detail: string;
-    readonly help: string;
-  },
-) {
-  return (
-    <section
-      aria-label={label}
-      className="flex min-w-0 flex-col gap-1 rounded-lg border bg-card p-4 text-card-foreground"
-    >
-      <div className="flex items-center gap-1 text-sm text-muted-foreground">
-        <span>{label}</span>
-        <HelpTip label={label}>{help}</HelpTip>
-      </div>
-      <div className="text-2xl font-semibold tracking-tight">{value}</div>
-      <div className="text-xs text-muted-foreground">{detail}</div>
-    </section>
   );
 }
 
