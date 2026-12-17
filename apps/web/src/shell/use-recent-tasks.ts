@@ -1,9 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import type * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
 import { tasksListQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+
+type RecentStatus = "waiting" | "running" | "queued" | "done" | "failed";
+
+type RecentItem = {
+  id: string;
+  label: string;
+  href: string;
+  status?: RecentStatus;
+  statusLabel?: string;
+  current?: boolean;
+};
 
 const RECENT_TASK_COUNT = 12;
 const REFRESH_MS = 30_000;
@@ -17,7 +27,7 @@ const RECENT_STATUS = {
   completed: "done",
   failed: "failed",
   blocked: "failed",
-} as const satisfies Record<string, UI.SidebarRecentStatus>;
+} as const satisfies Record<string, RecentStatus>;
 
 export function useRecentTasks(enabled: boolean, currentPath = "") {
   const { translate } = useI18n();
@@ -28,7 +38,7 @@ export function useRecentTasks(enabled: boolean, currentPath = "") {
     enabled,
     refetchInterval: REFRESH_MS,
   });
-  const items: UI.SidebarRecentItem[] = (tasks.data?.items ?? []).map(
+  const items: RecentItem[] = (tasks.data?.items ?? []).map(
     (task) => ({
       id: task.id,
       label: task.title,

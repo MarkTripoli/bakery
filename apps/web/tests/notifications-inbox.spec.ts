@@ -558,5 +558,29 @@ for (
       const after = await page.evaluate(() => globalThis.scrollY);
       expect(Math.abs(after - before)).toBeLessThan(200);
     });
+
+    test("the title counts the unread things that need you", async ({ page }) => {
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "3 things need you",
+      );
+    });
+
+    test("with nothing unread the title says nothing needs you", async ({ page }) => {
+      await inboxFixture(page, { unread: 0 });
+      await page.goto("/notifications");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "Nothing needs you",
+      );
+    });
+
+    test("before the count answers the title reads Inbox", async ({ page }) => {
+      await inboxFixture(page);
+      await page.route("**/v1/notifications/count*", () => {});
+      await page.goto("/notifications");
+      await expect(rowsOf(page).first()).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Inbox");
+    });
   });
 }

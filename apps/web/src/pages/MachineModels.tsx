@@ -1,11 +1,8 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
-import {
-  CellStack,
-  Combobox,
-  DataTable,
-  SearchField,
-  StackedRow,
-} from "@bakery/ui";
+import { SearchIcon, XIcon } from "lucide-react";
+import { Combobox } from "@/components/ui/combobox";
+import { CellStack, DataTable, StackedRow } from "@/components/ui/data-table";
+import { Input } from "@/components/ui/input";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
@@ -53,7 +50,7 @@ import type { CodingAgent } from "./machine-state.ts";
 import { MachineLoading } from "./MachineLoading.tsx";
 
 const MODEL_TONE_CLASS = {
-  success: "bg-success/10 text-success",
+  success: "bg-success/10 text-emerald-800 dark:text-emerald-300",
   warning:
     "border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-100",
   danger: "",
@@ -320,15 +317,39 @@ export function MachineModels(
             {filtering
               ? (
                 <FilterRow phone={phone}>
-                  <SearchField
-                    clearLabel={say("core.actions.clearSearch")}
-                    id="machine-models-search"
-                    name="machine-models-search"
-                    aria-label={say("machines.models.search")}
-                    placeholder={say("machines.models.search")}
-                    value={search}
-                    onChange={(event) => setSearch(event.currentTarget.value)}
-                  />
+                  <div
+                    className="relative flex min-w-0 flex-1 items-center"
+                    data-slot="search-field"
+                  >
+                    <SearchIcon
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
+                    />
+                    <Input
+                      className="pr-9 pl-8"
+                      id="machine-models-search"
+                      name="machine-models-search"
+                      aria-label={say("machines.models.search")}
+                      placeholder={say("machines.models.search")}
+                      type="search"
+                      value={search}
+                      onChange={(event) => setSearch(event.currentTarget.value)}
+                    />
+                    {search.length > 0
+                      ? (
+                        <Button
+                          aria-label={say("core.actions.clearSearch")}
+                          className="absolute right-0.5"
+                          onClick={() => setSearch("")}
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <XIcon aria-hidden="true" />
+                        </Button>
+                      )
+                      : null}
+                  </div>
                   <Combobox
                     appearance="filter"
                     label={say("machines.models.filterAgent")}

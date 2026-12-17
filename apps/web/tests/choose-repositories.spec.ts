@@ -202,6 +202,9 @@ for (
         .click();
       const sheet = page.getByRole("dialog", { name: "Choose repositories" });
       await expect(sheet).toBeVisible();
+      await sheet.evaluate((element) =>
+        Promise.all(element.getAnimations().map((motion) => motion.finished))
+      );
       return sheet;
     };
     test("lists the repositories Bakery works in, with a switch each, and says what the connection does not offer", async ({ page }) => {
@@ -413,7 +416,7 @@ for (
       // A change by someone else is a warning, not a failure of the person.
       await expect(
         sheet.locator(
-          '[data-ui-component="inlineNotice"][data-variant="warning"]',
+          '[data-slot="alert"][data-variant="warning"]',
         )
           .filter({ hasText: "Someone else changed this just now." }),
       ).toBeVisible();

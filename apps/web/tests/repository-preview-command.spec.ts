@@ -107,7 +107,7 @@ test.describe("the Preview card on a repository", () => {
     await page.goto(`/projects/repositories/${REPOSITORY_ID}`);
     await expect(card(page).getByTestId("preview-command-loading"))
       .toBeVisible({ timeout: 20_000 });
-    await expect(card(page).locator("[data-ui-component=skeleton]"))
+    await expect(card(page).locator("[data-slot=skeleton]"))
       .toHaveCount(1);
     await page.mouse.move(700, 700);
     await shot(page, "preview-card-loading");
@@ -178,7 +178,9 @@ test.describe("changing the preview command", () => {
     const command = sheet(page).getByLabel("Command");
     await expect(command).toHaveValue("pnpm dev");
     await command.fill("pnpm --filter web dev");
-    await sheet(page).locator("summary", { hasText: "Port" }).click();
+    await sheet(page).locator('[data-slot="collapsible-trigger"]', {
+      hasText: "Port",
+    }).click();
     await sheet(page).getByLabel("Port").fill("5173");
     const save =
       (await sheet(page).getByRole("button", { name: "Save", exact: true })
@@ -218,7 +220,9 @@ test.describe("changing the preview command", () => {
     await expect(sheet(page)).toContainText(
       "Empty uses the default: pnpm dev.",
     );
-    await sheet(page).locator("summary", { hasText: "Port" }).click();
+    await sheet(page).locator('[data-slot="collapsible-trigger"]', {
+      hasText: "Port",
+    }).click();
     await sheet(page).getByLabel("Port").fill("3000");
     await sheet(page).getByRole("button", { name: "Save", exact: true })
       .click();
@@ -229,7 +233,9 @@ test.describe("changing the preview command", () => {
   test("a port outside 1 to 65535 is refused in the field and nothing is sent", async ({ page }) => {
     const { seen } = await open(page);
     await change(page).click();
-    await sheet(page).locator("summary", { hasText: "Port" }).click();
+    await sheet(page).locator('[data-slot="collapsible-trigger"]', {
+      hasText: "Port",
+    }).click();
     await sheet(page).getByLabel("Port").fill("70000");
     await sheet(page).getByLabel("Command").fill("pnpm dev:web");
     await sheet(page).getByRole("button", { name: "Save", exact: true })

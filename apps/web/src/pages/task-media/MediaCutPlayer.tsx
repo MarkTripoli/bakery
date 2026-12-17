@@ -1,4 +1,4 @@
-import { MediaPoster } from "@bakery/ui";
+import { MediaPoster } from "./MediaPoster.tsx";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";

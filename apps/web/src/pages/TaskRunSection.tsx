@@ -9,7 +9,8 @@ import {
   useState,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { type RunTimelineEvent, shortReference } from "@bakery/ui";
+import type { RunTimelineEvent } from "@/lib/run-timeline-event";
+import { shortCommit } from "@/lib/short-reference";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Notice } from "./task-conversation/Notice.tsx";
@@ -2040,8 +2041,7 @@ export function TaskRunSection(
                         run.data.workspaceBaseSha ?? run.data.baseSha,
                       ])}
                       text={t("tasks.run.startedFrom", {
-                        sha: shortReference(
-                          "commit",
+                        sha: shortCommit(
                           (run.data.workspaceBaseSha ?? run.data.baseSha)!,
                         ),
                       })}

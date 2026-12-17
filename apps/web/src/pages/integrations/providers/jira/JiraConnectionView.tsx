@@ -1,5 +1,22 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import {
+  DetailItem,
+  DetailList,
+  Notice,
+  PageFrame,
+  PageTitle,
+} from "@/components/page-layout";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { InlineLink } from "@/components/ui/inline-link";
 import type { IntegrationConnection } from "../../../../api/client.ts";
 import { useI18n } from "../../../../i18n/I18nProvider.tsx";
 import { useShellViewport } from "../../../../app/responsive.ts";
@@ -9,6 +26,7 @@ import {
   ConnectionPanel,
 } from "../../ConnectionPanels.tsx";
 import { JiraReplaceTokenButton } from "./JiraReplaceTokenButton.tsx";
+import { DismissButton } from "../../connection-layout.tsx";
 import { jiraDetailsOf, jiraStateOf } from "./model.ts";
 
 export type JiraConnectionViewProps = {
@@ -45,38 +63,40 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
   const live = state !== "removed";
   const checkFailed = props.checkStatus !== "idle" &&
     props.checkStatus !== "checking";
+  const checking = props.checkStatus === "checking";
+  const removingNow = props.removeStatus === "removing";
   return (
-    <UI.SettingsContent
-      back={phone ? <BackToConnections /> : undefined}
-      data-testid="connection-page"
-    >
-      <UI.PageHeader
+    <PageFrame data-testid="connection-page">
+      {phone ? <BackToConnections /> : null}
+      <PageTitle
         actions={canManage && live
           ? (
-            <UI.Inline gap="compact">
-              <UI.Button
-                disabled={props.checkStatus === "checking"}
-                loading={props.checkStatus === "checking"}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                aria-busy={checking || undefined}
+                className="pointer-coarse:h-11"
+                disabled={checking}
                 onClick={props.onCheck}
                 type="button"
-                variant="secondary"
+                variant="outline"
               >
+                <Spinner busy={checking} />
                 {translate("settings.connections.action.checkNow")}
-              </UI.Button>
+              </Button>
               <JiraReplaceTokenButton
                 connection={connection}
                 onReplaced={props.onReplaced}
                 variant="secondary"
               />
-            </UI.Inline>
+            </div>
           )
           : undefined}
-        flush
-        heroActions
         subtitle={
           <ConnectionHeaderLine
             badge={
-              <UI.Badge tone={state === "connected" ? "success" : "danger"}>
+              <Badge
+                variant={state === "connected" ? "secondary" : "destructive"}
+              >
                 {translate(
                   state === "connected"
                     ? "settings.connections.other.connected"
@@ -84,104 +104,100 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
                     ? "settings.connections.badge.authRequired"
                     : "settings.connections.badge.removed",
                 )}
-              </UI.Badge>
+              </Badge>
             }
           >
             {translate("integrations.jira.page.purpose")}
           </ConnectionHeaderLine>
         }
         title={title}
-        variant="list"
       />
-      {canManage ? null : (
-        <UI.AlertBanner
-          data-testid="connection-read-only"
-          tone="information"
-        >
-          {translate("settings.connections.readOnly")}
-        </UI.AlertBanner>
-      )}
+      {canManage
+        ? null
+        : (
+          <Notice data-testid="connection-read-only" tone="information">
+            {translate("settings.connections.readOnly")}
+          </Notice>
+        )}
       {props.announcement === null ? null : (
-        <UI.AlertBanner
+        <Notice
+          action={<DismissButton onDismiss={props.onDismissAnnouncement} />}
           data-testid="connection-announcement"
-          onDismiss={props.onDismissAnnouncement}
           tone="success"
         >
           {props.announcement}
-        </UI.AlertBanner>
+        </Notice>
       )}
       {state === "needsToken"
         ? (
-          <UI.AlertBanner data-testid="connection-problem" tone="error">
+          <Notice data-testid="connection-problem" tone="error">
             {translate(
               canManage
                 ? "integrations.jira.page.needsToken"
                 : "integrations.jira.page.needsTokenMember",
             )}
-          </UI.AlertBanner>
+          </Notice>
         )
         : null}
       {props.checkedHealthy && props.checkStatus === "idle" &&
           state === "connected"
         ? (
-          <UI.AlertBanner tone="success">
+          <Notice tone="success">
             {translate("integrations.jira.check.healthy")}
-          </UI.AlertBanner>
+          </Notice>
         )
         : null}
       {checkFailed
         ? (
-          <UI.AlertBanner role="alert" tone="warning">
+          <Notice role="alert" tone="warning">
             {translate("integrations.jira.check.failed")}
-          </UI.AlertBanner>
+          </Notice>
         )
         : null}
       <ConnectionPanel
         testId="permissions"
         title={translate("integrations.jira.can")}
       >
-        <UI.Text>{translate("integrations.jira.permission.read")}</UI.Text>
+        <p className="m-0 text-sm">
+          {translate("integrations.jira.permission.read")}
+        </p>
       </ConnectionPanel>
       <ConnectionPanel
         testId="connection-details"
         title={translate("settings.connections.details.heading")}
       >
-        <UI.DescriptionList>
-          <UI.DescriptionItem
-            description={
-              <UI.Link
-                href={`https://${details.site}`}
-                rel="noreferrer"
-                target="_blank"
-                variant="sentence"
-              >
-                {details.site}
-              </UI.Link>
-            }
-            title={translate("integrations.jira.details.site")}
-          />
+        <DetailList>
+          <DetailItem title={translate("integrations.jira.details.site")}>
+            <InlineLink
+              href={`https://${details.site}`}
+              rel="noreferrer"
+              target="_blank"
+            >
+              {details.site}
+            </InlineLink>
+          </DetailItem>
           {details.connectedAs === null && details.email === null
             ? null
             : (
-              <UI.DescriptionItem
-                description={details.connectedAs !== null &&
-                    details.email !== null
+              <DetailItem
+                title={translate("integrations.jira.details.signedInAs")}
+              >
+                {details.connectedAs !== null && details.email !== null
                   ? `${details.connectedAs} (${details.email})`
                   : details.connectedAs ?? details.email ?? ""}
-                title={translate("integrations.jira.details.signedInAs")}
-              />
+              </DetailItem>
             )}
-          <UI.DescriptionItem
-            description={props.formatTime(connection.createdAt)}
-            title={translate("integrations.jira.details.connected")}
-          />
-          <UI.DescriptionItem
-            description={connection.lastCheckedAt === null
+          <DetailItem title={translate("integrations.jira.details.connected")}>
+            {props.formatTime(connection.createdAt)}
+          </DetailItem>
+          <DetailItem
+            title={translate("integrations.jira.details.lastChecked")}
+          >
+            {connection.lastCheckedAt === null
               ? translate("settings.connections.row.notChecked")
               : props.formatTime(connection.lastCheckedAt)}
-            title={translate("integrations.jira.details.lastChecked")}
-          />
-        </UI.DescriptionList>
+          </DetailItem>
+        </DetailList>
       </ConnectionPanel>
       {canManage && live
         ? (
@@ -189,62 +205,73 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
             testId="connection-remove"
             title={translate("integrations.jira.disconnect.panelTitle")}
           >
-            <UI.Text variant="hint">
+            <p className="m-0 text-sm text-muted-foreground">
               {translate("integrations.jira.disconnect.help")}
-            </UI.Text>
+            </p>
             {props.removeStatus === "failed"
               ? (
-                <UI.InlineNotice role="alert" tone="error">
+                <Notice role="alert" tone="error">
                   {translate("integrations.jira.disconnect.failed")}
-                </UI.InlineNotice>
+                </Notice>
               )
               : null}
-            <UI.Inline gap="compact">
-              <UI.Button
-                disabled={props.removeStatus === "removing"}
-                loading={props.removeStatus === "removing"}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                aria-busy={removingNow || undefined}
+                className="pointer-coarse:h-11"
+                disabled={removingNow}
                 onClick={() => setRemoving(true)}
                 type="button"
                 variant="destructive"
               >
+                <Spinner busy={removingNow} />
                 {translate("integrations.jira.disconnect.action")}
-              </UI.Button>
-            </UI.Inline>
-            <UI.AlertDialog
-              cancelAction={
-                <UI.Button
-                  onClick={() => setRemoving(false)}
-                  type="button"
-                  variant="secondary"
-                >
-                  {translate("core.actions.cancel")}
-                </UI.Button>
-              }
-              confirmAction={
-                <UI.Button
-                  onClick={() => {
-                    setRemoving(false);
-                    props.onRemove();
-                  }}
-                  type="button"
-                  variant="destructive"
-                >
-                  {translate("integrations.jira.disconnect.action")}
-                </UI.Button>
-              }
-              onOpenChange={setRemoving}
-              open={removing}
-              title={translate("integrations.jira.disconnect.title", {
-                name: title,
-              })}
-            >
-              <UI.Text>
-                {translate("integrations.jira.disconnect.body")}
-              </UI.Text>
-            </UI.AlertDialog>
+              </Button>
+            </div>
+            <Dialog onOpenChange={setRemoving} open={removing}>
+              <DialogContent role="alertdialog" showCloseButton={false}>
+                <DialogHeader>
+                  <DialogTitle>
+                    {translate("integrations.jira.disconnect.title", {
+                      name: title,
+                    })}
+                  </DialogTitle>
+                </DialogHeader>
+                <p className="m-0 text-sm">
+                  {translate("integrations.jira.disconnect.body")}
+                </p>
+                <DialogFooter>
+                  <Button
+                    className="pointer-coarse:h-11"
+                    onClick={() => setRemoving(false)}
+                    type="button"
+                    variant="outline"
+                  >
+                    {translate("core.actions.cancel")}
+                  </Button>
+                  <Button
+                    className="pointer-coarse:h-11"
+                    onClick={() => {
+                      setRemoving(false);
+                      props.onRemove();
+                    }}
+                    type="button"
+                    variant="destructive"
+                  >
+                    {translate("integrations.jira.disconnect.action")}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </ConnectionPanel>
         )
         : null}
-    </UI.SettingsContent>
+    </PageFrame>
   );
+}
+
+function Spinner({ busy }: { readonly busy: boolean }) {
+  return busy
+    ? <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+    : null;
 }

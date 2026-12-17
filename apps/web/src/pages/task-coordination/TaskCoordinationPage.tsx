@@ -3,14 +3,9 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
 import { ChevronLeftIcon, LoaderCircleIcon, WaypointsIcon } from "lucide-react";
-import {
-  Breadcrumbs,
-  DataTable,
-  PageHeader,
-  StackedRow,
-  StatusDot,
-  TopBar,
-} from "@bakery/ui";
+import { DataTable } from "@/components/task-data-table";
+import { StatusDot } from "../task-tools/tool-parts.tsx";
+import { Breadcrumbs, PageHeader, TopBar } from "./coordination-parts.tsx";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -77,21 +72,10 @@ type CancelPhase =
   | "conflict"
   | "error";
 
-/**
- * The coordination plan of a parent task: its current revision, one row per
- * lane (repository, status, prerequisites, declared and committed handoffs,
- * child task), the aggregate state including partial delivery, and the cancel
- * action. Every value is read from the server; events only trigger re-reads.
- */
 export function TaskCoordinationPage(
   { embedded = false, provenance = true, references, taskId }: {
     embedded?: boolean;
-    /**
-     * Show plan origin and digest. Always on in the app; a design fixture of
-     * Paper frames that do not draw them turns it off.
-     */
     provenance?: boolean;
-    /** Task reference text by id; a design fixture supplies Paper's keys. */
     references?: Readonly<Record<string, string>>;
     taskId: string;
   },
@@ -142,13 +126,10 @@ export function TaskCoordinationPage(
   const workflowId = origin?.kind === "saved_workflow"
     ? origin.workflowId
     : undefined;
-  // The name is a nicety: a failed or forbidden read falls back to the id.
   const workflow = useQuery({
     ...workflowQueryOptions(api, scope, workflowId ?? ""),
     enabled: enabled && workflowId !== undefined,
   });
-  // The version number and whether a newer version is in use are nicer to
-  // have: a failed or forbidden read leaves the short id and no badge.
   const versions = useQuery({
     ...workflowVersionsQueryOptions(api, scope, workflowId ?? ""),
     enabled: enabled && workflowId !== undefined,
@@ -196,8 +177,6 @@ export function TaskCoordinationPage(
       ? "committed"
       : "waiting";
   };
-  // The link to a lane's child task is that task's title. A design fixture
-  // supplies Paper's own text instead (it has no tasks to read).
   const childTasks = useQueries({
     queries: lanes.map((lane) => ({
       ...taskQueryOptions(api, scope, lane.childTaskId ?? ""),
@@ -224,12 +203,9 @@ export function TaskCoordinationPage(
     childTitle,
   });
 
-  // ---- cancel ------------------------------------------------------------
   const [phase, setPhase] = useState<CancelPhase>("idle");
   const cancelKey = useRef<{ planId: string; key: string } | null>(null);
   useEffect(() => {
-    // The safe choice takes focus when the confirmation replaces the button.
-    // A timer lets the key press that opened it finish activating first.
     if (phase !== "confirming") return;
     const timer = setTimeout(
       () =>
@@ -264,7 +240,6 @@ export function TaskCoordinationPage(
     void refresh();
   };
 
-  // ---- view --------------------------------------------------------------
   const failure = plans.error ?? task.error;
   const forbidden = failure?.kind === "problem" &&
     failure.problem.status === 403;
@@ -277,7 +252,6 @@ export function TaskCoordinationPage(
   const heading = t("tasks.coordination.heading");
   const emptyHeader = (
     <PageHeader
-      variant="split"
       title={heading}
       subtitle={task.data ? <span>{task.data.title}</span> : undefined}
     />
@@ -377,32 +351,10 @@ export function TaskCoordinationPage(
                 childTitle={childTitle}
                 handoff={handoff}
               />
-              {
-                /* The phone header keeps Paper's height, so origin and digest
-                  follow the lanes (frame 2JQJ-0 has blank space there). */
-              }
-              {provenance && hasProvenance(plan) &&
-                origin?.kind !== "saved_workflow" && (
-                <StackedRow
-                  data-ui-region="plan-provenance-phone"
-                  title={
-                    <PlanProvenance
-                      plan={plan}
-                      workflowName={workflow.data?.name}
-                      workflowVersion={workflowVersion}
-                      olderVersion={olderVersion}
-                    />
-                  }
-                >
-                  <PlanTicketClaim plan={plan} />
-                </StackedRow>
-              )}
             </>
           )
           : (
             <DataTable
-              variant="ruled"
-              inset="page"
               caption={t("tasks.coordination.lanes")}
               columns={laneColumns}
               rows={lanes}
@@ -543,13 +495,15 @@ export function TaskCoordinationPage(
       {!embedded && !phone && cancelAction && (
         <ShellSlot name="actions">{cancelAction}</ShellSlot>
       )}
-      <div data-ui-region="task-coordination">
+      <div
+        data-ui-region="task-coordination"
+        className="flex min-w-0 flex-col gap-4 overflow-x-clip px-4 py-4 md:px-8 md:py-6"
+      >
         {embedded && cancelAction && (
           <div className="flex justify-end">{cancelAction}</div>
         )}
         {!embedded && phone && (
           <TopBar
-            variant="compact"
             leading={
               <a
                 href={"/tasks/" + taskId}
@@ -580,10 +534,7 @@ export function TaskCoordinationPage(
         {plan
           ? (
             <PageHeader
-              variant="split"
               title={heading}
-              /* One explanation, once, under the heading (design-ux, O12): what
-                 a split and its lanes are, in plain view, no help button. */
               description={t("tasks.coordination.description")}
               subtitle={phone
                 ? (
@@ -593,14 +544,10 @@ export function TaskCoordinationPage(
                       t("tasks.coordination.revision", {
                         revision: String(plan.revision),
                       }),
-                    ].filter((part) => part !== undefined).join(" · ")}
-                    {
-                      /* A saved workflow's link, badge and tip are line 2 here too,
-                      under the revision and above the status. */
-                    }
-                    {origin?.kind === "saved_workflow" && provenance &&
-                      hasProvenance(plan) && (
+                    ].filter((part) => part !== undefined).join(" · ")}{" "}
+                    {provenance && hasProvenance(plan) && (
                       <PlanProvenance
+                        leadingSeparator
                         plan={plan}
                         workflowName={workflow.data?.name}
                         workflowVersion={workflowVersion}
@@ -613,9 +560,6 @@ export function TaskCoordinationPage(
                   origin?.kind === "saved_workflow" &&
                     provenance && hasProvenance(plan)
                     ? (
-                      // Line 1: the title and the plan's revision; line 2, under the
-                      // title: the workflow's link, badge and tip. One span, so the
-                      // break holds and the lane count stays at the end of line 1.
                       <div>
                         {task.data && <>{task.data.title}&nbsp;·&nbsp;</>}
                         {t("tasks.coordination.revision", {
@@ -631,12 +575,9 @@ export function TaskCoordinationPage(
                     )
                     : (
                       <>
-                        {task.data && <span>{task.data.title}</span>}
+                        {task.data && <span>{task.data.title}{" "}</span>}
                         {provenance && hasProvenance(plan)
                           ? (
-                            // One wrapping unit: the leading dot, revision, origin
-                            // and digest share the subtitle's text style and move
-                            // together, so no line ends in a lone dot.
                             <span>
                               {task.data && (
                                 <span aria-hidden="true">·&nbsp;</span>
@@ -666,68 +607,36 @@ export function TaskCoordinationPage(
                       </>
                     )
                 )}
-              summary={phone
-                ? (
-                  <>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusDot
-                        size="small"
-                        tone={planTone}
-                        data-plan-status={plan.status}
-                      >
-                        {t(`tasks.coordination.status.${plan.status}`)}
-                      </StatusDot>
-                      <span className="text-xs text-foreground/70">
-                        {t("tasks.coordination.progress", {
-                          completed: String(counts.completed),
-                          total: String(counts.total),
-                        })}
-                      </span>
-                    </div>
-                    {spendLimited && plan.budgetLimitUsd !== null && (
-                      <span className="text-xs text-foreground/70">
-                        {t("tasks.coordination.budget", {
+              summary={
+                <>
+                  <StatusDot
+                    size={phone ? "small" : "strong"}
+                    tone={planTone}
+                    data-plan-status={plan.status}
+                  >
+                    {t(`tasks.coordination.status.${plan.status}`)}
+                  </StatusDot>
+                  <span className="text-xs text-foreground/70">
+                    {[
+                      t("tasks.coordination.progress", {
+                        completed: String(counts.completed),
+                        total: String(counts.total),
+                      }),
+                      spendLimited && plan.budgetLimitUsd !== null
+                        ? t("tasks.coordination.budget", {
                           amount: Number.isFinite(Number(plan.budgetLimitUsd))
                             ? new Intl.NumberFormat(locale, {
                               style: "currency",
                               currency: "USD",
                             }).format(Number(plan.budgetLimitUsd))
                             : plan.budgetLimitUsd,
-                        })}
-                      </span>
-                    )}
-                  </>
-                )
-                : (
-                  <>
-                    <StatusDot
-                      size="strong"
-                      tone={planTone}
-                      data-plan-status={plan.status}
-                    >
-                      {t(`tasks.coordination.status.${plan.status}`)}
-                    </StatusDot>
-                    <span className="text-xs text-foreground/70">
-                      {[
-                        t("tasks.coordination.progress", {
-                          completed: String(counts.completed),
-                          total: String(counts.total),
-                        }),
-                        spendLimited && plan.budgetLimitUsd !== null
-                          ? t("tasks.coordination.budget", {
-                            amount: Number.isFinite(Number(plan.budgetLimitUsd))
-                              ? new Intl.NumberFormat(locale, {
-                                style: "currency",
-                                currency: "USD",
-                              }).format(Number(plan.budgetLimitUsd))
-                              : plan.budgetLimitUsd,
-                          })
-                          : null,
-                      ].filter((part) => part !== null).join(" · ")}
-                    </span>
-                    <PlanTicketClaim plan={plan} />
-                  </>
-                )}
+                        })
+                        : null,
+                    ].filter((part) => part !== null).join(" · ")}
+                  </span>
+                  <PlanTicketClaim plan={plan} />
+                </>
+              }
             />
           )
           : emptyHeader}
@@ -767,7 +676,6 @@ export function TaskCoordinationPage(
             <FingerprintRow
               fingerprint={plan.digest}
               helpText={t("tasks.coordination.digestHint")}
-              inset="page"
             />
           )
           : null}

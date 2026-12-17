@@ -1,5 +1,18 @@
 import { useEffect, useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { StackedRow } from "@/components/ui/data-table";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
   RepositoryResponse,
   RoleBindingResponse,
@@ -79,254 +92,314 @@ export function NamesSheet(
     if (saved) reset();
   };
 
+  const nameHint = translate(
+    "projects.repository.names.form.nameHelp" as never,
+  );
+  const nameError = writes.failure === "conflict" && editing === null
+    ? translate("projects.repository.names.form.used" as never, {
+      name: values.name.trim(),
+    })
+    : tried && problem === "empty"
+    ? translate("projects.repository.names.form.empty" as never)
+    : tried && problem === "tooLong"
+    ? translate("projects.repository.names.form.tooLong" as never)
+    : undefined;
+  const othersHint = translate(
+    "projects.repository.names.form.othersHelp" as never,
+  );
+  const othersError = refusedOthers === null
+    ? undefined
+    : refusedOthers.kind === "used"
+    ? translate("projects.repository.names.form.used" as never, {
+      name: refusedOthers.name,
+    })
+    : [
+      translate("projects.repository.names.form.refused" as never, {
+        name: refusedOthers.name,
+      }),
+      refusedOthers.reason,
+    ].filter((part) => part !== null).join(" ");
+  const noteHint = translate(
+    "projects.repository.names.form.noteHelp" as never,
+  );
+
   return (
-    <UI.Dialog
+    <Dialog
       open
       onOpenChange={(open) => !open && !writes.pending && onClose()}
-      state={writes.pending ? "submitting" : "open"}
-      title={translate("projects.repository.names.sheet" as never)}
-      variant="form"
-      footer={
-        <UI.Button
-          variant="secondary"
-          onClick={onClose}
-          disabled={writes.pending}
-        >
-          {translate("projects.repository.names.done")}
-        </UI.Button>
-      }
     >
-      <UI.Stack gap="standard">
-        <UI.Text variant="muted">
-          {translate("projects.repository.names.intro" as never)}
-        </UI.Text>
-        {!canManage
-          ? (
-            <UI.InlineNotice tone="information">
-              {translate("projects.repository.names.adminOnly" as never)}
-            </UI.InlineNotice>
-          )
-          : null}
-        {writes.failure === null ||
-            (writes.failure === "conflict" && editing === null)
-          ? null
-          : (
-            <UI.InlineNotice
-              role="alert"
-              tone={writes.failure === "conflict" ? "warning" : "error"}
-            >
-              {translate(
-                `projects.repository.names.failure.${writes.failure}` as never,
-              )}
-            </UI.InlineNotice>
-          )}
-        {names.length === 0 ? null : (
-          <UI.Stack
-            gap="compact"
-            role="list"
-            aria-label={translate(
-              "projects.repository.names.listLabel" as never,
-            )}
-          >
-            {names.map((binding) => (
-              <div key={binding.id} role="listitem">
-                <UI.StackedRow
-                  flush
-                  data-testid={`name-row-${binding.role}`}
-                  title={binding.role}
-                  status={isActive(binding)
-                    ? undefined
-                    : (
-                      <UI.Badge tone="neutral">
-                        {translate(
-                          "projects.repository.names.row.archived" as never,
-                        )}
-                      </UI.Badge>
-                    )}
+      <DialogContent
+        aria-busy={writes.pending || undefined}
+        aria-describedby={undefined}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg"
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {translate("projects.repository.names.sheet" as never)}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1">
+          <p className="text-sm text-muted-foreground">
+            {translate("projects.repository.names.intro" as never)}
+          </p>
+          {!canManage
+            ? (
+              <ArtifactNotice tone="information">
+                {translate("projects.repository.names.adminOnly" as never)}
+              </ArtifactNotice>
+            )
+            : null}
+          {writes.failure === null ||
+              (writes.failure === "conflict" && editing === null)
+            ? null
+            : (
+              <ArtifactNotice
+                tone={writes.failure === "conflict" ? "warning" : "error"}
+              >
+                <span
+                  role={writes.failure === "conflict" ? "alert" : undefined}
                 >
-                  {binding.alias === null ? null : (
-                    <UI.Text variant="muted">
-                      {translate("projects.repository.names.also" as never, {
-                        others: binding.alias,
-                      })}
-                    </UI.Text>
+                  {translate(
+                    `projects.repository.names.failure.${writes.failure}` as never,
                   )}
-                  {binding.provenance === null
-                    ? null
-                    : <UI.Text variant="muted">{binding.provenance}</UI.Text>}
-                  <UI.Inline gap="compact">
-                    {isActive(binding)
-                      ? (
-                        <UI.Button
-                          variant="quiet"
-                          disabled={disabled}
-                          aria-label={translate(
-                            "projects.repository.names.row.edit" as never,
-                            { name: binding.role },
-                          )}
-                          onClick={() => choose(binding)}
-                        >
+                </span>
+              </ArtifactNotice>
+            )}
+          {names.length === 0 ? null : (
+            <div
+              className="flex flex-col gap-2"
+              role="list"
+              aria-label={translate(
+                "projects.repository.names.listLabel" as never,
+              )}
+            >
+              {names.map((binding) => (
+                <div key={binding.id} role="listitem">
+                  <StackedRow
+                    flush
+                    data-testid={`name-row-${binding.role}`}
+                    title={binding.role}
+                    status={isActive(binding)
+                      ? undefined
+                      : (
+                        <Badge variant="secondary">
                           {translate(
-                            "projects.repository.names.row.editShort" as never,
+                            "projects.repository.names.row.archived" as never,
                           )}
-                        </UI.Button>
+                        </Badge>
+                      )}
+                  >
+                    {binding.alias === null
+                      ? null
+                      : (
+                        <p className="text-sm text-muted-foreground">
+                          {translate(
+                            "projects.repository.names.also" as never,
+                            {
+                              others: binding.alias,
+                            },
+                          )}
+                        </p>
+                      )}
+                    {binding.provenance === null
+                      ? null
+                      : (
+                        <p className="text-sm text-muted-foreground">
+                          {binding.provenance}
+                        </p>
+                      )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isActive(binding)
+                        ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={disabled}
+                            aria-label={translate(
+                              "projects.repository.names.row.edit" as never,
+                              { name: binding.role },
+                            )}
+                            onClick={() => choose(binding)}
+                          >
+                            {translate(
+                              "projects.repository.names.row.editShort" as never,
+                            )}
+                          </Button>
+                        )
+                        : null}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={disabled}
+                        aria-label={translate(
+                          (isActive(binding)
+                            ? "projects.repository.names.row.archive"
+                            : "projects.repository.names.row.restore") as never,
+                          { name: binding.role },
+                        )}
+                        onClick={() => void writes.archive(binding)}
+                      >
+                        {translate(
+                          (isActive(binding)
+                            ? "projects.repository.names.row.archiveShort"
+                            : "projects.repository.names.row.restoreShort") as never,
+                        )}
+                      </Button>
+                    </div>
+                  </StackedRow>
+                </div>
+              ))}
+            </div>
+          )}
+          {canManage && !adding && editing === null
+            ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={writes.pending}
+                  onClick={() => {
+                    writes.clearFailure();
+                    setAdding(true);
+                  }}
+                >
+                  {translate("projects.repository.names.add" as never)}
+                </Button>
+              </div>
+            )
+            : null}
+          {adding || editing !== null
+            ? (
+              <div className="flex flex-col gap-4" data-testid="names-form">
+                <FormField
+                  label={translate(
+                    "projects.repository.names.form.name" as never,
+                  )}
+                  htmlFor={`${id}-name`}
+                  required
+                  hint={nameHint}
+                  error={nameError}
+                >
+                  <Input
+                    type="text"
+                    id={`${id}-name`}
+                    name="name"
+                    autoComplete="off"
+                    disabled={disabled}
+                    aria-describedby={fieldDescription(
+                      `${id}-name`,
+                      nameError,
+                      nameHint,
+                    )}
+                    aria-invalid={(tried && problem !== null) ||
+                      (writes.failure === "conflict" && editing === null) ||
+                      undefined}
+                    aria-required="true"
+                    value={values.name}
+                    onChange={(event) =>
+                      set({ name: event.currentTarget.value })}
+                  />
+                </FormField>
+                <FormField
+                  label={translate(
+                    "projects.repository.names.form.others" as never,
+                  )}
+                  htmlFor={`${id}-others`}
+                  hint={othersHint}
+                  error={othersError}
+                >
+                  <Input
+                    type="text"
+                    id={`${id}-others`}
+                    name="others"
+                    autoComplete="off"
+                    disabled={disabled}
+                    aria-describedby={fieldDescription(
+                      `${id}-others`,
+                      othersError,
+                      othersHint,
+                    )}
+                    aria-invalid={refusedOthers !== null || undefined}
+                    value={values.others}
+                    onChange={(event) =>
+                      set({ others: event.currentTarget.value })}
+                  />
+                </FormField>
+                <FormField
+                  label={translate(
+                    "projects.repository.names.form.note" as never,
+                  )}
+                  htmlFor={`${id}-note`}
+                  hint={noteHint}
+                >
+                  <Input
+                    type="text"
+                    id={`${id}-note`}
+                    name="note"
+                    autoComplete="off"
+                    disabled={disabled}
+                    aria-describedby={fieldDescription(
+                      `${id}-note`,
+                      undefined,
+                      noteHint,
+                    )}
+                    value={values.note}
+                    onChange={(event) =>
+                      set({ note: event.currentTarget.value })}
+                  />
+                </FormField>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    disabled={disabled ||
+                      (editing !== null && !changed(editing, values))}
+                    aria-busy={writes.pending || undefined}
+                    onClick={() => void submit()}
+                  >
+                    {writes.pending
+                      ? (
+                        <Loader2Icon
+                          aria-hidden="true"
+                          className="animate-spin"
+                        />
                       )
                       : null}
-                    <UI.Button
-                      variant="quiet"
-                      disabled={disabled}
-                      aria-label={translate(
-                        (isActive(binding)
-                          ? "projects.repository.names.row.archive"
-                          : "projects.repository.names.row.restore") as never,
-                        { name: binding.role },
+                    {writes.pending
+                      ? translate(
+                        "projects.repository.names.form.saving" as never,
+                      )
+                      : translate(
+                        (editing === null
+                          ? "projects.repository.names.form.add"
+                          : "projects.repository.names.form.save") as never,
                       )}
-                      onClick={() => void writes.archive(binding)}
-                    >
-                      {translate(
-                        (isActive(binding)
-                          ? "projects.repository.names.row.archiveShort"
-                          : "projects.repository.names.row.restoreShort") as never,
-                      )}
-                    </UI.Button>
-                  </UI.Inline>
-                </UI.StackedRow>
-              </div>
-            ))}
-          </UI.Stack>
-        )}
-        {canManage && !adding && editing === null
-          ? (
-            <UI.Inline gap="compact">
-              <UI.Button
-                variant="secondary"
-                disabled={writes.pending}
-                onClick={() => {
-                  writes.clearFailure();
-                  setAdding(true);
-                }}
-              >
-                {translate("projects.repository.names.add" as never)}
-              </UI.Button>
-            </UI.Inline>
-          )
-          : null}
-        {adding || editing !== null
-          ? (
-            <UI.Stack gap="standard" data-testid="names-form">
-              <UI.Field
-                label={translate(
-                  "projects.repository.names.form.name" as never,
-                )}
-                htmlFor={`${id}-name`}
-                required
-                hint={translate(
-                  "projects.repository.names.form.nameHelp" as never,
-                )}
-                error={writes.failure === "conflict" && editing === null
-                  ? translate("projects.repository.names.form.used" as never, {
-                    name: values.name.trim(),
-                  })
-                  : tried && problem === "empty"
-                  ? translate("projects.repository.names.form.empty" as never)
-                  : tried && problem === "tooLong"
-                  ? translate("projects.repository.names.form.tooLong" as never)
-                  : undefined}
-              >
-                <UI.TextInput
-                  type="text"
-                  id={`${id}-name`}
-                  name="name"
-                  autoComplete="off"
-                  disabled={disabled}
-                  invalid={(tried && problem !== null) ||
-                    (writes.failure === "conflict" && editing === null)}
-                  value={values.name}
-                  onChange={(name) => set({ name })}
-                />
-              </UI.Field>
-              <UI.Field
-                label={translate(
-                  "projects.repository.names.form.others" as never,
-                )}
-                htmlFor={`${id}-others`}
-                hint={translate(
-                  "projects.repository.names.form.othersHelp" as never,
-                )}
-                error={refusedOthers === null
-                  ? undefined
-                  : refusedOthers.kind === "used"
-                  ? translate("projects.repository.names.form.used" as never, {
-                    name: refusedOthers.name,
-                  })
-                  : [
-                    translate(
-                      "projects.repository.names.form.refused" as never,
-                      { name: refusedOthers.name },
-                    ),
-                    refusedOthers.reason,
-                  ].filter((part) => part !== null).join(" ")}
-              >
-                <UI.TextInput
-                  type="text"
-                  id={`${id}-others`}
-                  name="others"
-                  autoComplete="off"
-                  disabled={disabled}
-                  invalid={refusedOthers !== null}
-                  value={values.others}
-                  onChange={(others) => set({ others })}
-                />
-              </UI.Field>
-              <UI.Field
-                label={translate(
-                  "projects.repository.names.form.note" as never,
-                )}
-                htmlFor={`${id}-note`}
-                hint={translate(
-                  "projects.repository.names.form.noteHelp" as never,
-                )}
-              >
-                <UI.TextInput
-                  type="text"
-                  id={`${id}-note`}
-                  name="note"
-                  autoComplete="off"
-                  disabled={disabled}
-                  value={values.note}
-                  onChange={(note) => set({ note })}
-                />
-              </UI.Field>
-              <UI.Inline gap="compact">
-                <UI.Button
-                  variant="primary"
-                  disabled={disabled ||
-                    (editing !== null && !changed(editing, values))}
-                  loading={writes.pending}
-                  onClick={() => void submit()}
-                >
-                  {writes.pending
-                    ? translate(
-                      "projects.repository.names.form.saving" as never,
-                    )
-                    : translate(
-                      (editing === null
-                        ? "projects.repository.names.form.add"
-                        : "projects.repository.names.form.save") as never,
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={writes.pending}
+                    onClick={reset}
+                  >
+                    {translate(
+                      "projects.repository.names.form.cancel" as never,
                     )}
-                </UI.Button>
-                <UI.Button
-                  variant="secondary"
-                  disabled={writes.pending}
-                  onClick={reset}
-                >
-                  {translate("projects.repository.names.form.cancel" as never)}
-                </UI.Button>
-              </UI.Inline>
-            </UI.Stack>
-          )
-          : null}
-      </UI.Stack>
-    </UI.Dialog>
+                  </Button>
+                </div>
+              </div>
+            )
+            : null}
+        </div>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={writes.pending}
+          >
+            {translate("projects.repository.names.done")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,5 +1,33 @@
-import { type FormEvent, type ReactNode, useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import {
+  type FormEvent,
+  type FormHTMLAttributes,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { ChevronDownIcon, Loader2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { InlineLink } from "@/components/ui/inline-link";
+import {
+  DetailItem,
+  DetailList,
+  Notice,
+  PageFrame,
+  PageTitle,
+  Panel,
+} from "@/components/page-layout";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { ProviderMark } from "@/components/provider-mark";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -9,6 +37,7 @@ import {
   type StoredSecretRevisions,
 } from "./ExistingGitHubAppForm.tsx";
 import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
+import { DismissButton } from "../pages/integrations/connection-layout.tsx";
 
 /** Coarse callback outcome the server carries in `?githubAppRegistration=`. */
 export type RegistrationOutcome =
@@ -161,6 +190,76 @@ const OUTCOME_COPY: Readonly<
   },
 };
 
+const NEW_TAB_HINT = " (opens in a new tab)";
+
+function PresetRadio(
+  { value, title, description, disabled }: Readonly<{
+    value: string;
+    title: ReactNode;
+    description?: ReactNode;
+    disabled: boolean;
+  }>,
+) {
+  const id = useId();
+  return (
+    <label
+      className="flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-primary has-disabled:cursor-not-allowed has-disabled:opacity-60 pointer-coarse:min-h-11"
+      htmlFor={`${id}-radio`}
+    >
+      <RadioGroupItem
+        aria-describedby={description ? `${id}-description` : undefined}
+        aria-labelledby={`${id}-title`}
+        className="mt-0.5"
+        disabled={disabled}
+        id={`${id}-radio`}
+        value={value}
+      />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm font-medium" id={`${id}-title`}>
+          {title}
+        </span>
+        {description
+          ? (
+            <span
+              className="text-xs text-muted-foreground"
+              id={`${id}-description`}
+            >
+              {description}
+            </span>
+          )
+          : null}
+      </span>
+    </label>
+  );
+}
+
+function ManifestHandoffForm(
+  { action, fields, ...props }:
+    & Omit<FormHTMLAttributes<HTMLFormElement>, "action" | "children">
+    & Readonly<{ action: string; fields: Readonly<Record<string, string>> }>,
+) {
+  const form = useRef<HTMLFormElement>(null);
+  const submitted = useRef(false);
+  useEffect(() => {
+    if (submitted.current) return;
+    submitted.current = true;
+    form.current?.submit();
+  }, []);
+  return (
+    <form
+      {...props}
+      action={action}
+      className="sr-only"
+      method="post"
+      ref={form}
+    >
+      {Object.entries(fields).map(([name, value]) => (
+        <Input key={name} name={name} type="hidden" value={value} />
+      ))}
+    </form>
+  );
+}
+
 export function InstallationIntegrationsScreen(
   {
     view,
@@ -227,11 +326,22 @@ export function InstallationIntegrationsScreen(
     : null;
   const canCreate = view === "unregistered";
   const githubHeading = (
-    <UI.Inline gap="compact">
-      <UI.ProviderMark name="GitHub" provider="github" size="header" />
+    <span className="inline-flex items-center gap-2">
+      <ProviderMark name="GitHub" provider="github" />
       {translate("settings.integrations.github.heading")}
-    </UI.Inline>
+    </span>
   );
+  const appNameError = appNameValid ? undefined : translate(
+    "settings.integrations.appName.invalid",
+    { max: APP_NAME_MAX_LENGTH },
+  );
+  const appNameHint = translate("settings.integrations.appName.hint", {
+    max: APP_NAME_MAX_LENGTH,
+  });
+  const organizationError = showOrganizationError
+    ? translate("settings.integrations.organization.missing")
+    : undefined;
+  const organizationHint = translate("settings.integrations.organization.hint");
   const createForm = (
     <form
       aria-busy={busy || undefined}
@@ -239,120 +349,122 @@ export function InstallationIntegrationsScreen(
       noValidate
       onSubmit={submitCreate}
     >
-      <UI.Stack gap="standard">
-        <UI.Field
-          error={appNameValid
-            ? undefined
-            : translate("settings.integrations.appName.invalid", {
-              max: APP_NAME_MAX_LENGTH,
-            })}
-          hint={translate("settings.integrations.appName.hint", {
-            max: APP_NAME_MAX_LENGTH,
-          })}
+      <div className="flex min-w-0 flex-col gap-4">
+        <FormField
+          error={appNameError}
+          hint={appNameHint}
           htmlFor={appNameId}
           label={translate("settings.integrations.appName")}
           required
-          state={appNameValid ? "default" : "invalid"}
         >
-          <UI.TextInput
+          <Input
+            aria-describedby={fieldDescription(
+              appNameId,
+              appNameError,
+              appNameHint,
+            )}
+            aria-invalid={!appNameValid || undefined}
             autoComplete="off"
             disabled={busy}
             id={appNameId}
-            invalid={!appNameValid}
             name="appName"
-            onChange={onAppNameChange}
+            onChange={(event) => onAppNameChange(event.target.value)}
             required
             type="text"
             value={appName}
           />
-        </UI.Field>
-        <UI.Stack
+        </FormField>
+        <RadioGroup
           aria-label={translate("settings.integrations.owner.question")}
-          gap="tight"
-          role="radiogroup"
+          className="flex min-w-0 flex-col gap-2"
+          name="github-app-owner"
+          onValueChange={(value) =>
+            ownerChoice.onOwnerChange(
+              value === "organization" ? "organization" : "account",
+            )}
+          value={forOrganization ? "organization" : "account"}
         >
-          <UI.Heading level="section">
+          <h3 className="m-0 text-sm font-medium">
             {translate("settings.integrations.owner.question")}
-          </UI.Heading>
-          <UI.PresetOption
-            checked={!forOrganization}
+          </h3>
+          <PresetRadio
             disabled={busy}
-            name="github-app-owner"
-            onChange={() => ownerChoice.onOwnerChange("account")}
             title={translate("settings.integrations.owner.yourAccount")}
             value="account"
           />
-          <UI.PresetOption
-            checked={forOrganization}
+          <PresetRadio
             disabled={busy}
-            name="github-app-owner"
-            onChange={() => ownerChoice.onOwnerChange("organization")}
             title={translate("settings.integrations.owner.anOrganization")}
             value="organization"
           />
           {forOrganization
             ? (
-              <UI.Field
-                error={showOrganizationError
-                  ? translate("settings.integrations.organization.missing")
-                  : undefined}
-                hint={translate("settings.integrations.organization.hint")}
+              <FormField
+                error={organizationError}
+                hint={organizationHint}
                 htmlFor={organizationId}
                 label={translate("settings.integrations.organization")}
                 required
-                state={showOrganizationError ? "invalid" : "default"}
               >
-                <UI.TextInput
+                <Input
+                  aria-describedby={fieldDescription(
+                    organizationId,
+                    organizationError,
+                    organizationHint,
+                  )}
+                  aria-invalid={showOrganizationError || undefined}
                   autoComplete="off"
                   disabled={busy}
                   id={organizationId}
-                  invalid={showOrganizationError}
                   name="organizationLogin"
-                  onChange={ownerChoice.onOrganizationLoginChange}
+                  onChange={(event) =>
+                    ownerChoice.onOrganizationLoginChange(event.target.value)}
                   required
                   type="text"
                   value={ownerChoice.organizationLogin}
                 />
-              </UI.Field>
+              </FormField>
             )
             : null}
-        </UI.Stack>
-        <UI.Stack
+        </RadioGroup>
+        <RadioGroup
           aria-label={translate("settings.integrations.install.question")}
-          gap="tight"
-          role="radiogroup"
+          className="flex min-w-0 flex-col gap-2"
+          name="github-app-install"
+          onValueChange={(value) =>
+            ownerChoice.onAnyAccountChange(value === "any")}
+          value={ownerChoice.anyAccount ? "any" : "only"}
         >
-          <UI.Heading level="section">
+          <h3 className="m-0 text-sm font-medium">
             {translate("settings.integrations.install.question")}
-          </UI.Heading>
-          <UI.PresetOption
-            checked={ownerChoice.anyAccount}
+          </h3>
+          <PresetRadio
             description={translate("settings.integrations.install.anyHint")}
             disabled={busy}
-            name="github-app-install"
-            onChange={() => ownerChoice.onAnyAccountChange(true)}
             title={translate("settings.integrations.install.any")}
             value="any"
           />
-          <UI.PresetOption
-            checked={!ownerChoice.anyAccount}
+          <PresetRadio
             description={translate("settings.integrations.install.onlyHint")}
             disabled={busy}
-            name="github-app-install"
-            onChange={() => ownerChoice.onAnyAccountChange(false)}
             title={translate("settings.integrations.install.only", {
               owner: ownerName,
             })}
             value="only"
           />
-        </UI.Stack>
+        </RadioGroup>
         {createStatus === "failed" || createStatus === "unavailable"
           ? (
-            <UI.InlineNotice
+            <Notice
               action={
-                <UI.Button onClick={onCreate} type="button" variant="secondary">
+                <Button
+                  className="pointer-coarse:h-11"
+                  onClick={onCreate}
+                  type="button"
+                  variant="outline"
+                >
                   {translate("settings.integrations.retry")}
-                </UI.Button>
+                </Button>
               }
               tone="error"
             >
@@ -361,185 +473,217 @@ export function InstallationIntegrationsScreen(
                   ? "settings.integrations.createFailed"
                   : "settings.integrations.setupUnavailable",
               )}
-            </UI.InlineNotice>
+            </Notice>
           )
           : null}
         <div>
-          <UI.Button
+          <Button
+            aria-busy={createStatus === "starting" || undefined}
+            className="pointer-coarse:h-11"
             disabled={busy || !appNameValid}
-            loading={createStatus === "starting"}
             type="submit"
           >
+            {createStatus === "starting"
+              ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+              : null}
             {translate(
               busy
                 ? "settings.integrations.creating"
                 : "settings.integrations.create",
             )}
-          </UI.Button>
+          </Button>
         </div>
-      </UI.Stack>
+      </div>
     </form>
   );
+  const tabs: readonly {
+    readonly id: IntegrationsTab;
+    readonly label: string;
+  }[] = [
+    { id: "app", label: translate("settings.integrations.tabs.app") },
+    ...(view === "registered"
+      ? [{
+        id: "replace" as const,
+        label: translate("settings.integrations.tabs.replace"),
+      }]
+      : []),
+    {
+      id: "providers",
+      label: translate("settings.integrations.tabs.providers"),
+    },
+    { id: "storage", label: translate("settings.integrations.tabs.storage") },
+  ];
+  const registrationState = view === "loading" && offline ? "offline" : view;
   return (
-    <UI.SettingsContent
+    <PageFrame
       data-page="installation-integrations"
       data-testid="installation-integrations"
     >
-      <UI.IntegrationAppRegistration
-        description={translate("settings.integrations.description")}
-        notices={
-          <>
-            {view === "loading"
-              ? (
-                <LoadingArea page>
-                  <UI.AlertBanner aria-busy="true" tone="information">
-                    {translate("settings.integrations.loading")}
-                  </UI.AlertBanner>
-                </LoadingArea>
-              )
-              : null}
-            {view === "forbidden"
-              ? (
-                <UI.AlertBanner tone="information">
-                  {translate("settings.integrations.forbidden")}
-                </UI.AlertBanner>
-              )
-              : null}
-            {view === "error"
-              ? (
-                <UI.AlertBanner
-                  action={
-                    <UI.Button onClick={onReload} type="button">
-                      {translate("settings.integrations.retry")}
-                    </UI.Button>
-                  }
-                  tone="error"
+      <div
+        aria-busy={registrationState === "loading" || undefined}
+        className="flex min-w-0 flex-col gap-6"
+        data-state={registrationState}
+      >
+        <PageTitle
+          subtitle={translate("settings.integrations.description")}
+          title={translate("settings.integrations.title")}
+        />
+        {view === "loading"
+          ? (
+            <LoadingArea page>
+              <Notice aria-busy="true" tone="information">
+                {translate("settings.integrations.loading")}
+              </Notice>
+            </LoadingArea>
+          )
+          : null}
+        {view === "forbidden"
+          ? (
+            <Notice tone="information">
+              {translate("settings.integrations.forbidden")}
+            </Notice>
+          )
+          : null}
+        {view === "error"
+          ? (
+            <Notice
+              action={
+                <Button
+                  className="pointer-coarse:h-11"
+                  onClick={onReload}
+                  type="button"
                 >
-                  {translate("settings.integrations.loadError")}
-                </UI.AlertBanner>
-              )
-              : null}
-            {outcome === "registered" && view === "registered"
-              ? (
-                <UI.AlertBanner
-                  onDismiss={onDismissOutcome}
-                  tone="success"
-                >
-                  {translate("settings.integrations.outcome.registered")}
-                </UI.AlertBanner>
-              )
-              : null}
-            {failed && view !== "loading" && view !== "forbidden" &&
-                view !== "error"
-              ? (
-                <UI.AlertBanner
-                  action={failed.retry && canCreate
+                  {translate("settings.integrations.retry")}
+                </Button>
+              }
+              tone="error"
+            >
+              {translate("settings.integrations.loadError")}
+            </Notice>
+          )
+          : null}
+        {outcome === "registered" && view === "registered"
+          ? (
+            <Notice
+              action={<DismissButton onDismiss={onDismissOutcome} />}
+              tone="success"
+            >
+              {translate("settings.integrations.outcome.registered")}
+            </Notice>
+          )
+          : null}
+        {failed && view !== "loading" && view !== "forbidden" &&
+            view !== "error"
+          ? (
+            <Notice
+              action={
+                <>
+                  {failed.retry && canCreate
                     ? (
-                      <UI.Button
+                      <Button
+                        className="pointer-coarse:h-11"
                         disabled={busy || !appNameValid}
                         onClick={onCreate}
                         type="button"
                       >
                         {translate("settings.integrations.outcome.retry")}
-                      </UI.Button>
+                      </Button>
                     )
-                    : undefined}
-                  onDismiss={onDismissOutcome}
-                  tone={failed.tone}
-                >
-                  {failed.title ? `${translate(failed.title)} ` : ""}
-                  {translate(failed.body)}
-                </UI.AlertBanner>
-              )
-              : null}
-            {createStatus === "handoff"
-              ? (
-                <UI.AlertBanner tone="information">
-                  {translate("settings.integrations.handoff")}
-                </UI.AlertBanner>
-              )
-              : null}
-            {existingApp.status === "saved"
-              ? (
-                <UI.AlertBanner tone="success">
-                  {translate("settings.integrations.existing.saved")}
-                </UI.AlertBanner>
-              )
-              : null}
-          </>
-        }
-        state={view === "loading" && offline ? "offline" : view}
-        title={translate("settings.integrations.title")}
-      >
+                    : null}
+                  <DismissButton onDismiss={onDismissOutcome} />
+                </>
+              }
+              tone={failed.tone}
+            >
+              {failed.title ? `${translate(failed.title)} ` : ""}
+              {translate(failed.body)}
+            </Notice>
+          )
+          : null}
+        {createStatus === "handoff"
+          ? (
+            <Notice tone="information">
+              {translate("settings.integrations.handoff")}
+            </Notice>
+          )
+          : null}
+        {existingApp.status === "saved"
+          ? (
+            <Notice tone="success">
+              {translate("settings.integrations.existing.saved")}
+            </Notice>
+          )
+          : null}
         {tabbed
           ? (
-            <UI.Tabs
-              aria-label={translate("settings.integrations.tabs.label")}
-              onSelect={(id) => {
+            <Tabs
+              onValueChange={(id) => {
                 const next = parseIntegrationsTab(id);
                 if (next) onTab(next);
               }}
-              selectedId={active}
-              tabs={[
-                {
-                  id: "app",
-                  label: translate("settings.integrations.tabs.app"),
-                  content: null,
-                },
-                ...(view === "registered"
-                  ? [{
-                    id: "replace",
-                    label: translate("settings.integrations.tabs.replace"),
-                    content: null,
-                  }]
-                  : []),
-                {
-                  id: "providers",
-                  label: translate("settings.integrations.tabs.providers"),
-                  content: null,
-                },
-                {
-                  id: "storage",
-                  label: translate("settings.integrations.tabs.storage"),
-                  content: null,
-                },
-              ]}
-              variant="route"
-            />
+              value={active}
+            >
+              <TabsList
+                aria-label={translate("settings.integrations.tabs.label")}
+                className="h-auto max-w-full justify-start overflow-x-auto overflow-y-hidden pb-2"
+                variant="line"
+              >
+                {tabs.map((item) => (
+                  <TabsTrigger
+                    className="flex-none border-transparent shadow-none transition-colors after:transition-none focus-visible:border-transparent focus-visible:outline-none data-active:border-transparent data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent"
+                    key={item.id}
+                    value={item.id}
+                  >
+                    {item.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              {tabs.map((item) => (
+                <TabsContent forceMount key={item.id} value={item.id} />
+              ))}
+            </Tabs>
           )
           : null}
         {showGithub && view === "unregistered"
           ? (
             <>
-              <UI.Panel>
-                <UI.PanelHead title={githubHeading} />
-                <UI.Stack gap="tight">
-                  <UI.Text variant="strong">
+              <Panel title={githubHeading}>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p className="m-0 text-sm font-medium">
                     {translate("settings.integrations.unregistered.title")}
-                  </UI.Text>
-                  <UI.Text variant="muted">
+                  </p>
+                  <p className="m-0 text-sm text-muted-foreground">
                     {translate(
                       "settings.integrations.unregistered.description",
                     )}
-                  </UI.Text>
-                </UI.Stack>
+                  </p>
+                </div>
                 {createForm}
-              </UI.Panel>
-              <UI.Panel>
-                <UI.Disclosure
-                  summary={translate("settings.integrations.existing.heading")}
-                >
-                  <ExistingGitHubAppForm
-                    heading={false}
-                    mode="register"
-                    onChange={existingApp.onChange}
-                    onSubmit={existingApp.onSubmit}
-                    status={existingApp.status}
-                    stored={null}
-                    values={existingApp.values}
-                  />
-                </UI.Disclosure>
-              </UI.Panel>
+              </Panel>
+              <Panel>
+                <Collapsible>
+                  <CollapsibleTrigger className="group flex w-full min-w-0 items-center justify-between gap-2 rounded-md py-1 text-left text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11">
+                    <span>
+                      {translate("settings.integrations.existing.heading")}
+                    </span>
+                    <ChevronDownIcon
+                      aria-hidden="true"
+                      className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180"
+                    />
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="pt-4">
+                    <ExistingGitHubAppForm
+                      heading={false}
+                      mode="register"
+                      onChange={existingApp.onChange}
+                      onSubmit={existingApp.onSubmit}
+                      status={existingApp.status}
+                      stored={null}
+                      values={existingApp.values}
+                    />
+                  </CollapsibleContent>
+                </Collapsible>
+              </Panel>
             </>
           )
           : null}
@@ -549,131 +693,145 @@ export function InstallationIntegrationsScreen(
               {active === "app"
                 ? (
                   <>
-                    <UI.Panel>
-                      <UI.PanelHead title={githubHeading} />
-                      <UI.DescriptionList>
-                        <UI.DescriptionItem
-                          description={app.name}
+                    <Panel title={githubHeading}>
+                      <DetailList>
+                        <DetailItem
                           title={translate(
                             "settings.integrations.registered.name",
                           )}
-                        />
-                        <UI.DescriptionItem
-                          description={String(app.appId)}
+                        >
+                          {app.name}
+                        </DetailItem>
+                        <DetailItem
                           title={translate(
                             "settings.integrations.registered.id",
                           )}
-                        />
-                        <UI.DescriptionItem
-                          description={app.slug}
+                        >
+                          {String(app.appId)}
+                        </DetailItem>
+                        <DetailItem
                           title={translate(
                             "settings.integrations.registered.slug",
                           )}
-                        />
-                        <UI.DescriptionItem
-                          description={translate(
+                        >
+                          {app.slug}
+                        </DetailItem>
+                        <DetailItem
+                          title={translate(
+                            "settings.integrations.registered.owner",
+                          )}
+                        >
+                          {translate(
                             "settings.integrations.registered.ownerType",
                             {
                               login: app.ownerLogin,
                               type: ownerType(app.ownerType),
                             },
                           )}
+                        </DetailItem>
+                        <DetailItem
                           title={translate(
-                            "settings.integrations.registered.owner",
+                            "settings.integrations.whoCanInstall",
                           )}
-                        />
-                        <UI.DescriptionItem
-                          description={
-                            <UI.Stack gap="tight">
-                              <UI.Text>
-                                {app.public === true
-                                  ? translate(
-                                    "settings.integrations.whoCanInstall.any",
-                                  )
-                                  : app.public === false
-                                  ? translate(
-                                    "settings.integrations.whoCanInstall.only",
-                                    {
-                                      owner: app.ownerType === "Organization"
-                                        ? app.ownerLogin
-                                        : translate(
-                                          "settings.integrations.install.yourAccount",
-                                        ),
-                                    },
-                                  )
-                                  : translate(
-                                    "settings.integrations.whoCanInstall.unknown",
-                                  )}
-                              </UI.Text>
-                              {app.public === true ? null : (
-                                <UI.Link
+                        >
+                          <span className="flex min-w-0 flex-col gap-1">
+                            <span>
+                              {app.public === true
+                                ? translate(
+                                  "settings.integrations.whoCanInstall.any",
+                                )
+                                : app.public === false
+                                ? translate(
+                                  "settings.integrations.whoCanInstall.only",
+                                  {
+                                    owner: app.ownerType === "Organization"
+                                      ? app.ownerLogin
+                                      : translate(
+                                        "settings.integrations.install.yourAccount",
+                                      ),
+                                  },
+                                )
+                                : translate(
+                                  "settings.integrations.whoCanInstall.unknown",
+                                )}
+                            </span>
+                            {app.public === true ? null : (
+                              <span>
+                                <InlineLink
                                   href={appAdvancedSettingsUrl(app)}
-                                  variant="external"
+                                  rel="noreferrer"
+                                  target="_blank"
                                 >
                                   {translate(
                                     "settings.integrations.whoCanInstall.change",
                                   )}
-                                </UI.Link>
-                              )}
-                            </UI.Stack>
-                          }
-                          title={translate(
-                            "settings.integrations.whoCanInstall",
-                          )}
-                        />
+                                  {NEW_TAB_HINT}
+                                </InlineLink>
+                              </span>
+                            )}
+                          </span>
+                        </DetailItem>
                         {app.registeredAt
                           ? (
-                            <UI.DescriptionItem
-                              description={date(app.registeredAt)}
+                            <DetailItem
                               title={translate(
                                 "settings.integrations.registered.registeredAt",
                               )}
-                            />
+                            >
+                              {date(app.registeredAt)}
+                            </DetailItem>
                           )
                           : null}
-                      </UI.DescriptionList>
-                    </UI.Panel>
-                    <UI.Panel>
-                      <UI.PanelHead
-                        title={translate(
-                          "settings.integrations.permissions.heading",
-                        )}
-                      />
+                      </DetailList>
+                    </Panel>
+                    <Panel
+                      title={translate(
+                        "settings.integrations.permissions.heading",
+                      )}
+                    >
                       {app.permissions.length === 0
                         ? (
-                          <UI.Text variant="muted">
+                          <p className="m-0 text-sm text-muted-foreground">
                             {translate(
                               "settings.integrations.permissions.empty",
                             )}
-                          </UI.Text>
+                          </p>
                         )
                         : (
-                          <UI.CapabilityList
+                          <ul
                             aria-label={translate(
                               "settings.integrations.permissions.label",
                             )}
-                            items={app.permissions.map(([name, level]) => ({
-                              id: name,
-                              title: name,
-                              value: level === "read" || level === "write" ||
-                                  level === "admin"
-                                ? translate(
-                                  `settings.integrations.permission.${level}`,
-                                )
-                                : level,
-                            }))}
-                            variant="access"
-                          />
+                            className="m-0 flex min-w-0 list-none flex-col divide-y p-0"
+                          >
+                            {app.permissions.map(([name, level]) => (
+                              <li
+                                className="flex min-w-0 items-center justify-between gap-4 py-2 text-sm first:pt-0 last:pb-0"
+                                key={name}
+                              >
+                                <span className="min-w-0 font-medium break-words">
+                                  {name}
+                                </span>
+                                <span className="shrink-0 text-muted-foreground">
+                                  {level === "read" || level === "write" ||
+                                      level === "admin"
+                                    ? translate(
+                                      `settings.integrations.permission.${level}`,
+                                    )
+                                    : level}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
                         )}
-                      <UI.Text variant="muted">
+                      <p className="m-0 text-sm text-muted-foreground">
                         {translate("settings.integrations.secrets.note")}
-                      </UI.Text>
-                    </UI.Panel>
+                      </p>
+                    </Panel>
                   </>
                 )
                 : (
-                  <UI.Panel>
-                    <UI.PanelHead title={githubHeading} />
+                  <Panel title={githubHeading}>
                     <ExistingGitHubAppForm
                       mode="replace"
                       onChange={existingApp.onChange}
@@ -682,7 +840,7 @@ export function InstallationIntegrationsScreen(
                       stored={app.secrets}
                       values={existingApp.values}
                     />
-                  </UI.Panel>
+                  </Panel>
                 )}
             </>
           )
@@ -691,21 +849,20 @@ export function InstallationIntegrationsScreen(
         {tabbed && active === "storage" ? storage : null}
         {handoff
           ? (
-            <UI.HandoffForm
+            <ManifestHandoffForm
               action={handoff.registrationUrl}
-              autoSubmit
               data-testid="github-manifest-handoff"
               fields={{ manifest: handoff.manifest, state: handoff.state }}
             />
           )
           : null}
-      </UI.IntegrationAppRegistration>
+      </div>
       {tabbed ? null : (
         <>
           {providerCredentials}
           {storage}
         </>
       )}
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }

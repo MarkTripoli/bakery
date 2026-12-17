@@ -1,7 +1,24 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import {
+  Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyDescription,
+} from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { RadioGroup } from "@/components/ui/radio-group";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { fieldDescription, FormField } from "../components/form-field.tsx";
+import { Notice, PageTitle } from "../components/page-layout.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   batchStartableQueryOptions,
@@ -32,6 +49,7 @@ import {
 } from "./batches/batch-refusal.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
+import { ChoiceRadio, TouchButton } from "./batches/batch-parts.tsx";
 import { SOURCE_PRESETS } from "./issue-sources.ts";
 import {
   composerLabels,
@@ -294,7 +312,7 @@ export function BatchStartPage() {
     min: number,
     max: number,
   ) => (
-    <UI.Field
+    <FormField
       htmlFor={`batch-${name}`}
       label={label}
       hint={hint}
@@ -302,8 +320,9 @@ export function BatchStartPage() {
         ? undefined
         : translate(shown[name] as never)}
     >
-      <UI.Inline gap="compact">
-        <UI.TextInput
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          className="w-24 pointer-coarse:h-11"
           autoComplete="off"
           id={`batch-${name}`}
           name={name}
@@ -312,68 +331,75 @@ export function BatchStartPage() {
           min={min}
           max={max}
           step={1}
-          invalid={shown[name] !== undefined}
+          aria-invalid={shown[name] !== undefined || undefined}
+          aria-describedby={fieldDescription(
+            `batch-${name}`,
+            shown[name],
+            hint,
+          )}
           value={form[name]}
-          onChange={(value) => change({ [name]: value })}
+          onChange={(event) => change({ [name]: event.target.value })}
         />
-        <UI.Text variant="muted">{unit}</UI.Text>
-      </UI.Inline>
-    </UI.Field>
+        <p className="m-0 text-sm text-muted-foreground">{unit}</p>
+      </div>
+    </FormField>
   );
 
-  /** "It would start with": the issues a batch would take now, or why none can (UX revision 3). */
   const startableSection = (() => {
     if (form.repositoryId === "") return null;
     if (startable.isPending) {
       return (
         <LoadingArea>
-          <UI.Stack
-            gap="tight"
+          <div
+            className="flex flex-col gap-1"
             aria-busy="true"
             aria-label={translate("batches.start.startable.loading" as never)}
             data-testid="batch-startable-loading"
           >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
         </LoadingArea>
       );
     }
     if (startable.isError) {
       return (
-        <UI.Stack gap="tight" data-testid="batch-startable-failed">
-          <UI.Text variant="error" role="alert">
+        <div
+          className="flex flex-col gap-1"
+          data-testid="batch-startable-failed"
+        >
+          <p className="m-0 text-sm text-destructive" role="alert">
             {translate("batches.start.startable.failed" as never)}
-          </UI.Text>
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="secondary"
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <TouchButton
+              variant="outline"
               onClick={() => void startable.refetch()}
             >
               {translate("batches.start.startable.retry" as never)}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
+            </TouchButton>
+          </div>
+        </div>
       );
     }
     if (view === null) return null;
     if (view.issues.length === 0) {
       return (
-        <UI.InlineNotice
+        <Notice
           tone="warning"
           data-testid="batch-startable-nothing"
         >
-          <UI.Stack gap="tight">
-            <UI.Text variant="strong">
+          <div className="flex flex-col gap-1">
+            <p className="m-0 text-sm font-medium">
               {translate("batches.start.startable.nothing.title" as never, {
                 repository: repositoryName ?? "",
               })}
-            </UI.Text>
-            <UI.Text>
+            </p>
+            <p className="m-0 text-sm">
               {translate("batches.start.startable.nothing.body" as never)}
-            </UI.Text>
-            <UI.Link
+            </p>
+            <InlineLink
               href="/tasks/issues"
               onClick={(event) => {
                 event.preventDefault();
@@ -386,33 +412,33 @@ export function BatchStartPage() {
               {translate("batches.start.startable.nothing.link" as never, {
                 repository: repositoryName ?? "",
               })}
-            </UI.Link>
-          </UI.Stack>
-        </UI.InlineNotice>
+            </InlineLink>
+          </div>
+        </Notice>
       );
     }
     const checked = view.checkedAt === null
       ? ""
       : timeAgo(view.checkedAt, Date.now(), locale);
     return (
-      <UI.Stack gap="tight" data-testid="batch-startable">
-        <UI.Text variant="strong" id="batch-startable-label">
+      <div className="flex flex-col gap-1" data-testid="batch-startable">
+        <p className="m-0 text-sm font-medium" id="batch-startable-label">
           {translate("batches.start.startable.label" as never)}
-        </UI.Text>
-        <UI.Stack
-          gap="tight"
+        </p>
+        <div
+          className="flex flex-col gap-1"
           role="list"
           aria-labelledby="batch-startable-label"
         >
           {view.issues.map((issue, index) => (
-            <UI.Inline
+            <div
+              className="flex flex-wrap items-center gap-2"
               key={issue.externalTicketId}
-              gap="compact"
               role="listitem"
             >
-              <UI.Text variant="muted">{index + 1}.</UI.Text>
-              <UI.Text truncate>
-                <UI.Link
+              <p className="m-0 text-sm text-muted-foreground">{index + 1}.</p>
+              <p className="m-0 text-sm min-w-0 truncate">
+                <InlineLink
                   href={`/tasks/issues/${issue.externalTicketId}`}
                   onClick={(event) => {
                     event.preventDefault();
@@ -426,20 +452,20 @@ export function BatchStartPage() {
                     issue.title ??
                       translate("batches.start.startable.untitled" as never)
                   }`}
-                </UI.Link>
-              </UI.Text>
-            </UI.Inline>
+                </InlineLink>
+              </p>
+            </div>
           ))}
-        </UI.Stack>
-        <UI.Text variant="hint">
+        </div>
+        <p className="m-0 text-xs text-muted-foreground">
           {translate(
             (view.more
               ? "batches.start.startable.more"
               : "batches.start.startable.checked") as never,
             { time: checked },
           )}
-        </UI.Text>
-      </UI.Stack>
+        </p>
+      </div>
     );
   })();
 
@@ -447,30 +473,19 @@ export function BatchStartPage() {
     value: ContinueMode,
     title: string,
     description: string,
-  ) => (
-    <UI.PresetOption
-      name="batch-continue-mode"
-      value={value}
-      checked={form.continueMode === value}
-      onChange={() => change({ continueMode: value })}
-      title={title}
-      description={description}
-    />
-  );
+  ) => <ChoiceRadio value={value} title={title} description={description} />;
 
   if (lookups.refused) {
     return (
       <>
         <ShellActiveNavigation id="work" />
         <BatchBreadcrumbs current={translate("batches.start.title" as never)} />
-        <UI.Stack gap="spacious" data-testid="batch-start-page">
-          <UI.PageHeader
-            variant="list"
-            flush
+        <div className="flex flex-col gap-6" data-testid="batch-start-page">
+          <PageTitle
             title={translate("batches.start.title" as never)}
           />
           <NoAccess page={translate("batches.title" as never)} />
-        </UI.Stack>
+        </div>
       </>
     );
   }
@@ -480,38 +495,48 @@ export function BatchStartPage() {
       <>
         <ShellActiveNavigation id="work" />
         <BatchBreadcrumbs current={translate("batches.start.title" as never)} />
-        <UI.Stack gap="spacious" data-testid="batch-start-page">
-          <UI.PageHeader
-            variant="list"
-            flush
+        <div className="flex flex-col gap-6" data-testid="batch-start-page">
+          <PageTitle
             title={translate("batches.start.title" as never)}
             subtitle={translate("batches.start.description" as never)}
           />
-          <UI.EmptyState
-            title={translate("batches.start.empty.title" as never)}
-            description={lookups.accessSettled
-              ? translate(
-                (lookups.isAdmin
-                  ? "batches.start.empty.description"
-                  : "batches.start.empty.descriptionMember") as never,
-              )
-              : undefined}
-            action={lookups.isAdmin
+          <Empty
+            data-state="empty"
+            className="gap-4 p-8 font-sans text-foreground"
+          >
+            <EmptyHeader>
+              <h2 className="m-0 text-lg font-medium tracking-tight">
+                {translate("batches.start.empty.title" as never)}
+              </h2>
+              {lookups.accessSettled
+                ? (
+                  <EmptyDescription>
+                    {translate(
+                      (lookups.isAdmin
+                        ? "batches.start.empty.description"
+                        : "batches.start.empty.descriptionMember") as never,
+                    )}
+                  </EmptyDescription>
+                )
+                : null}
+            </EmptyHeader>
+            {lookups.isAdmin
               ? (
-                <UI.Link
-                  href="/tasks/issues/settings"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    void navigate({ to: "/tasks/issues/settings" });
-                  }}
-                >
-                  {translate("batches.start.spend.blocked.link" as never)}
-                </UI.Link>
+                <EmptyContent>
+                  <InlineLink
+                    href="/tasks/issues/settings"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      void navigate({ to: "/tasks/issues/settings" });
+                    }}
+                  >
+                    {translate("batches.start.spend.blocked.link" as never)}
+                  </InlineLink>
+                </EmptyContent>
               )
-              : undefined}
-            variant="firstUse"
-          />
-        </UI.Stack>
+              : null}
+          </Empty>
+        </div>
       </>
     );
   }
@@ -526,22 +551,315 @@ export function BatchStartPage() {
         path={NEW_BATCH_PATH}
         copy={LEAVE_COPY}
       />
-      <UI.Stack gap="spacious" data-testid="batch-start-page">
-        <UI.PageHeader
-          variant="list"
-          flush
+      <div className="flex flex-col gap-6" data-testid="batch-start-page">
+        <PageTitle
           title={translate("batches.start.title" as never)}
           subtitle={translate("batches.start.description" as never)}
         />
         {lookups.unread ? <OfflineRead /> : null}
-        <UI.FormWithSummary
-          aside={
+        <div
+          data-testid="batch-start-form"
+          className="grid w-full max-w-155 gap-8 xl:max-w-none xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]"
+        >
+          <div className="flex min-w-0 flex-col gap-6">
+            <div className="flex flex-col gap-2">
+              <h2 className="m-0 text-base font-medium">
+                {translate("batches.start.repository.heading" as never)}
+              </h2>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="batch-repository" className="sr-only">
+                  {translate("batches.start.repository.label" as never)}
+                </Label>
+                <NativeSelect
+                  id="batch-repository"
+                  className="min-w-64"
+                  aria-describedby="batch-repository-note"
+                  aria-invalid={repositoryProblem !== null || undefined}
+                  value={form.repositoryId}
+                  onChange={(event) => {
+                    setRepositoryTouched(true);
+                    change({ repositoryId: event.target.value });
+                  }}
+                >
+                  <NativeSelectOption value="">
+                    {translate("batches.start.repository.placeholder" as never)}
+                  </NativeSelectOption>
+                  {choices.map((repository) => (
+                    <NativeSelectOption
+                      key={repository.id}
+                      value={repository.id}
+                    >
+                      {repository.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                <p
+                  id="batch-repository-note"
+                  className={repositoryProblem === null
+                    ? "m-0 text-xs text-muted-foreground"
+                    : "m-0 text-xs text-destructive"}
+                  role={repositoryProblem === null ? undefined : "alert"}
+                >
+                  {repositoryProblem ??
+                    translate("batches.start.repository.help" as never)}
+                </p>
+                {form.repositoryId !== "" && startable.isSuccess &&
+                    smallest === null && setupReasons.length === 0
+                  ? (
+                    <Notice tone="warning">
+                      <div className="flex flex-col gap-1">
+                        <p className="m-0 text-sm font-medium">
+                          {translate(
+                            "batches.start.spend.blocked.title" as never,
+                            { repository: repositoryName ?? "" },
+                          )}
+                        </p>
+                        <p className="m-0 text-sm">
+                          {translate(
+                            "batches.start.spend.blocked.body" as never,
+                          )}
+                        </p>
+                        <InlineLink
+                          href="/tasks/issues/settings"
+                          onClick={(event) => {
+                            event.preventDefault();
+                            void navigate({ to: "/tasks/issues/settings" });
+                          }}
+                        >
+                          {translate(
+                            "batches.start.spend.blocked.link" as never,
+                          )}
+                        </InlineLink>
+                      </div>
+                    </Notice>
+                  )
+                  : null}
+                {startableSection}
+              </div>
+            </div>
+            <Separator />
+            <div
+              className="flex flex-col gap-2"
+              data-testid="batch-workflow-choice"
+            >
+              <h2 className="m-0 text-base font-medium">
+                {translate("batches.start.workflow.heading" as never)}
+              </h2>
+              <WorkflowChoice
+                id="batch-workflow"
+                label={translate("batches.start.workflow.label" as never)}
+                labelHidden
+                items={SOURCE_PRESETS.map((id) => ({
+                  id,
+                  title: presetCopy(translate, id).title,
+                  description: presetCopy(translate, id).description,
+                }))}
+                value={form.presetId}
+                onChange={(id) => {
+                  setPresetTouched(true);
+                  change({ presetId: id });
+                }}
+                placeholder={translate(
+                  "batches.start.workflow.placeholder" as never,
+                )}
+                error={shown.presetId === undefined
+                  ? undefined
+                  : translate(shown.presetId as never)}
+              />
+              {setupReasons.length === 0 ? null : (
+                <Notice
+                  id="batch-workflow-setup"
+                  role="none"
+                  tabIndex={-1}
+                  tone="warning"
+                  title={setupLabels.setupHeading}
+                >
+                  {setupReasons.length === 1
+                    ? (
+                      <p className="m-0" data-reason={setupReasons[0]}>
+                        {setupLabels.setupRequired[setupReasons[0]!] ??
+                          setupLabels.setupUnknown}
+                      </p>
+                    )
+                    : (
+                      <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                        {setupReasons.map((reason) => (
+                          <li data-reason={reason} key={reason}>
+                            {setupLabels.setupRequired[reason] ??
+                              setupLabels.setupUnknown}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                </Notice>
+              )}
+              <p className="m-0 text-xs text-muted-foreground">
+                {workflowHint}
+              </p>
+            </div>
+            <Separator />
+            <div className="flex flex-col gap-2">
+              <h2 className="m-0 text-base font-medium">
+                {translate("batches.start.limits.heading" as never)}
+              </h2>
+              <div className="flex flex-wrap items-center gap-4">
+                {numberField(
+                  "maxIssues",
+                  translate("batches.start.limits.issues" as never),
+                  translate("batches.start.limits.issuesUnit" as never),
+                  translate("batches.start.limits.issuesHelp" as never),
+                  1,
+                  20,
+                )}
+                {numberField(
+                  "maxHours",
+                  translate("batches.start.limits.hours" as never),
+                  translate("batches.start.limits.hoursUnit" as never),
+                  translate("batches.start.limits.hoursHelp" as never),
+                  1,
+                  24,
+                )}
+                {spendRequired
+                  ? (
+                    <FormField
+                      htmlFor="batch-maxSpend"
+                      label={translate("batches.start.limits.spend" as never)}
+                      hint={smallestText === null
+                        ? translate("batches.start.limits.spendHelp" as never)
+                        : translate(
+                          "batches.start.limits.spendHelpFrom" as never,
+                          { amount: smallestText },
+                        )}
+                      error={spendProblem}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="m-0 text-sm text-muted-foreground">$</p>
+                        <Input
+                          className="w-28 pointer-coarse:h-11"
+                          autoComplete="off"
+                          id="batch-maxSpend"
+                          name="maxSpend"
+                          type="text"
+                          inputMode="decimal"
+                          aria-invalid={spendProblem !== undefined || undefined}
+                          aria-describedby={fieldDescription(
+                            "batch-maxSpend",
+                            spendProblem,
+                            true,
+                          )}
+                          value={form.maxSpend}
+                          onChange={(event) =>
+                            change({ maxSpend: event.target.value })}
+                        />
+                      </div>
+                    </FormField>
+                  )
+                  : null}
+              </div>
+              {!spendRequired || smallestText === null ||
+                  spendProblem !== undefined
+                ? null
+                : (
+                  <p className="m-0 text-xs text-muted-foreground">
+                    {translate("batches.start.limits.smallestNote" as never, {
+                      amount: smallestText,
+                    })}
+                  </p>
+                )}
+              <p className="m-0 text-sm text-muted-foreground">
+                {translate(
+                  (spendRequired
+                    ? "batches.start.limits.note"
+                    : "batches.start.limits.noteWithoutSpend") as never,
+                )}
+              </p>
+            </div>
+            <Separator />
+            <div className="flex flex-col gap-2">
+              <h2 className="m-0 text-base font-medium" id="batch-mode-heading">
+                {translate("batches.start.mode.heading" as never)}
+              </h2>
+              <RadioGroup
+                className="gap-2"
+                name="batch-continue-mode"
+                value={form.continueMode ?? ""}
+                onValueChange={(value) =>
+                  change({ continueMode: value as ContinueMode })}
+                aria-labelledby="batch-mode-heading"
+              >
+                {modeOption(
+                  "carry_on",
+                  translate("batches.start.mode.carryOn" as never),
+                  translate("batches.start.mode.carryOnHelp" as never),
+                )}
+                {modeOption(
+                  "ask_first",
+                  translate("batches.start.mode.askFirst" as never),
+                  translate("batches.start.mode.askFirstHelp" as never),
+                )}
+              </RadioGroup>
+              {shown.continueMode === undefined
+                ? null
+                : (
+                  <p className="m-0 text-sm text-destructive" role="alert">
+                    {translate(shown.continueMode as never)}
+                  </p>
+                )}
+            </div>
+            {refusal !== null && !refusalAtRepository && !refusalAtSpend
+              ? (
+                <Notice
+                  tone="error"
+                  action={refusal === "alreadyRunning"
+                    ? (
+                      <TouchButton
+                        variant="outline"
+                        onClick={() => void openRunning()}
+                      >
+                        {translate("batches.start.error.openIt" as never)}
+                      </TouchButton>
+                    )
+                    : undefined}
+                >
+                  {refusalText}
+                </Notice>
+              )
+              : null}
+            <div className="flex flex-wrap justify-end gap-2">
+              <>
+                <TouchButton
+                  variant="outline"
+                  disabled={start.isPending}
+                  onClick={() =>
+                    void navigate({
+                      to: BATCHES_PATH,
+                      search: { repository: undefined },
+                    })}
+                >
+                  {translate("batches.start.cancel" as never)}
+                </TouchButton>
+                <TouchButton
+                  variant="default"
+                  disabled={start.isPending || spendUnknown}
+                  aria-busy={start.isPending || undefined}
+                  onClick={submit}
+                >
+                  {translate(
+                    (start.isPending
+                      ? "batches.start.submitting"
+                      : "batches.start.submit") as never,
+                  )}
+                </TouchButton>
+              </>
+            </div>
+          </div>
+          <aside className="flex min-w-0 flex-col gap-6">
             <>
-              <UI.Stack gap="compact" data-testid="batch-plan">
-                <UI.Heading level="section">
+              <div className="flex flex-col gap-2" data-testid="batch-plan">
+                <h2 className="m-0 text-base font-medium">
                   {translate("batches.start.summary.title" as never)}
-                </UI.Heading>
-                <UI.Text>
+                </h2>
+                <p className="m-0 text-sm">
                   {plan.repository === null
                     ? translate(
                       "batches.start.summary.workNoRepository" as never,
@@ -554,11 +872,11 @@ export function BatchStartPage() {
                     : translate("batches.start.summary.work" as never, {
                       repository: plan.repository,
                     })}
-                </UI.Text>
+                </p>
                 {chosenPreset === null && shown.presetId !== undefined
                   ? null
                   : (
-                    <UI.Text>
+                    <p className="m-0 text-sm">
                       {chosenPreset === null
                         ? translate(
                           "batches.start.summary.workflowUnset" as never,
@@ -566,300 +884,42 @@ export function BatchStartPage() {
                         : translate("batches.start.summary.workflow" as never, {
                           workflow: presetCopy(translate, chosenPreset).title,
                         })}
-                    </UI.Text>
+                    </p>
                   )}
-                <UI.Text>
+                <p className="m-0 text-sm">
                   {translate(stopKey as never, {
                     issues: issuesPart,
                     hours: hoursPart,
                     spend: spendPart,
                   })}
-                </UI.Text>
+                </p>
                 {modeLabel === null && shown.continueMode !== undefined
                   ? null
                   : (
-                    <UI.Text>
+                    <p className="m-0 text-sm">
                       {modeLabel === null
                         ? translate("batches.start.summary.modeNone" as never)
                         : translate("batches.start.summary.mode" as never, {
                           mode: modeLabel,
                         })}
-                    </UI.Text>
+                    </p>
                   )}
-                <UI.Text>
+                <p className="m-0 text-sm">
                   {translate("batches.start.summary.approvals" as never)}
-                </UI.Text>
-              </UI.Stack>
-              <UI.Stack gap="compact">
-                <UI.Heading level="section">
+                </p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <h2 className="m-0 text-base font-medium">
                   {translate("batches.start.takes.title" as never)}
-                </UI.Heading>
-                <UI.Text>
+                </h2>
+                <p className="m-0 text-sm">
                   {translate("batches.start.takes.body" as never)}
-                </UI.Text>
-              </UI.Stack>
+                </p>
+              </div>
             </>
-          }
-          actions={
-            <>
-              <UI.Button
-                variant="secondary"
-                disabled={start.isPending}
-                onClick={() =>
-                  void navigate({
-                    to: BATCHES_PATH,
-                    search: { repository: undefined },
-                  })}
-              >
-                {translate("batches.start.cancel" as never)}
-              </UI.Button>
-              <UI.Button
-                variant="primary"
-                disabled={start.isPending || spendUnknown}
-                aria-busy={start.isPending || undefined}
-                onClick={submit}
-              >
-                {translate(
-                  (start.isPending
-                    ? "batches.start.submitting"
-                    : "batches.start.submit") as never,
-                )}
-              </UI.Button>
-            </>
-          }
-        >
-          <UI.Stack gap="compact">
-            <UI.Heading level="section">
-              {translate("batches.start.repository.heading" as never)}
-            </UI.Heading>
-            <UI.Stack gap="tight">
-              <UI.Combobox
-                id="batch-repository"
-                label={translate(
-                  "batches.start.repository.label" as never,
-                )}
-                labelHidden
-                aria-describedby="batch-repository-note"
-                aria-invalid={repositoryProblem !== null || undefined}
-                value={form.repositoryId}
-                onChange={(event) => {
-                  setRepositoryTouched(true);
-                  change({ repositoryId: event.target.value });
-                }}
-                options={[
-                  {
-                    value: "",
-                    label: translate(
-                      "batches.start.repository.placeholder" as never,
-                    ),
-                  },
-                  ...choices.map((repository) => ({
-                    value: repository.id,
-                    label: repository.name,
-                  })),
-                ]}
-              />
-              <UI.Text
-                id="batch-repository-note"
-                variant={repositoryProblem === null ? "hint" : "error"}
-                role={repositoryProblem === null ? undefined : "alert"}
-              >
-                {repositoryProblem ??
-                  translate("batches.start.repository.help" as never)}
-              </UI.Text>
-              {form.repositoryId !== "" && startable.isSuccess &&
-                  smallest === null && setupReasons.length === 0
-                ? (
-                  <UI.InlineNotice tone="warning">
-                    <UI.Stack gap="tight">
-                      <UI.Text variant="strong">
-                        {translate(
-                          "batches.start.spend.blocked.title" as never,
-                          { repository: repositoryName ?? "" },
-                        )}
-                      </UI.Text>
-                      <UI.Text>
-                        {translate(
-                          "batches.start.spend.blocked.body" as never,
-                        )}
-                      </UI.Text>
-                      <UI.Link
-                        href="/tasks/issues/settings"
-                        onClick={(event) => {
-                          event.preventDefault();
-                          void navigate({ to: "/tasks/issues/settings" });
-                        }}
-                      >
-                        {translate(
-                          "batches.start.spend.blocked.link" as never,
-                        )}
-                      </UI.Link>
-                    </UI.Stack>
-                  </UI.InlineNotice>
-                )
-                : null}
-              {startableSection}
-            </UI.Stack>
-          </UI.Stack>
-          <UI.Divider />
-          <UI.Stack gap="compact" data-testid="batch-workflow-choice">
-            <UI.Heading level="section">
-              {translate("batches.start.workflow.heading" as never)}
-            </UI.Heading>
-            <WorkflowChoice
-              id="batch-workflow"
-              label={translate("batches.start.workflow.label" as never)}
-              labelHidden
-              items={SOURCE_PRESETS.map((id) => ({
-                id,
-                title: presetCopy(translate, id).title,
-                description: presetCopy(translate, id).description,
-              }))}
-              value={form.presetId}
-              onChange={(id) => {
-                setPresetTouched(true);
-                change({ presetId: id });
-              }}
-              placeholder={translate(
-                "batches.start.workflow.placeholder" as never,
-              )}
-              error={shown.presetId === undefined
-                ? undefined
-                : translate(shown.presetId as never)}
-            />
-            {setupReasons.length === 0 ? null : (
-              <UI.TaskSetupNotice
-                heading={setupLabels.setupHeading}
-                id="batch-workflow-setup"
-                reasons={setupReasons.map((reason) => ({
-                  id: reason,
-                  content: setupLabels.setupRequired[reason] ??
-                    setupLabels.setupUnknown,
-                }))}
-              />
-            )}
-            <UI.Text variant="hint">{workflowHint}</UI.Text>
-          </UI.Stack>
-          <UI.Divider />
-          <UI.Stack gap="compact">
-            <UI.Heading level="section">
-              {translate("batches.start.limits.heading" as never)}
-            </UI.Heading>
-            <UI.Inline gap="standard">
-              {numberField(
-                "maxIssues",
-                translate("batches.start.limits.issues" as never),
-                translate("batches.start.limits.issuesUnit" as never),
-                translate("batches.start.limits.issuesHelp" as never),
-                1,
-                20,
-              )}
-              {numberField(
-                "maxHours",
-                translate("batches.start.limits.hours" as never),
-                translate("batches.start.limits.hoursUnit" as never),
-                translate("batches.start.limits.hoursHelp" as never),
-                1,
-                24,
-              )}
-              {spendRequired
-                ? (
-                  <UI.Field
-                    htmlFor="batch-maxSpend"
-                    label={translate("batches.start.limits.spend" as never)}
-                    hint={smallestText === null
-                      ? translate("batches.start.limits.spendHelp" as never)
-                      : translate(
-                        "batches.start.limits.spendHelpFrom" as never,
-                        { amount: smallestText },
-                      )}
-                    error={spendProblem}
-                  >
-                    <UI.Inline gap="compact">
-                      <UI.Text variant="muted">$</UI.Text>
-                      <UI.TextInput
-                        autoComplete="off"
-                        id="batch-maxSpend"
-                        name="maxSpend"
-                        type="text"
-                        inputMode="decimal"
-                        invalid={spendProblem !== undefined}
-                        value={form.maxSpend}
-                        onChange={(value) => change({ maxSpend: value })}
-                      />
-                    </UI.Inline>
-                  </UI.Field>
-                )
-                : null}
-            </UI.Inline>
-            {!spendRequired || smallestText === null ||
-                spendProblem !== undefined
-              ? null
-              : (
-                <UI.Text variant="hint">
-                  {translate("batches.start.limits.smallestNote" as never, {
-                    amount: smallestText,
-                  })}
-                </UI.Text>
-              )}
-            <UI.Text variant="muted">
-              {translate(
-                (spendRequired
-                  ? "batches.start.limits.note"
-                  : "batches.start.limits.noteWithoutSpend") as never,
-              )}
-            </UI.Text>
-          </UI.Stack>
-          <UI.Divider />
-          <UI.Stack gap="compact">
-            <UI.Heading level="section" id="batch-mode-heading">
-              {translate("batches.start.mode.heading" as never)}
-            </UI.Heading>
-            <UI.Stack
-              gap="compact"
-              role="radiogroup"
-              aria-labelledby="batch-mode-heading"
-            >
-              {modeOption(
-                "carry_on",
-                translate("batches.start.mode.carryOn" as never),
-                translate("batches.start.mode.carryOnHelp" as never),
-              )}
-              {modeOption(
-                "ask_first",
-                translate("batches.start.mode.askFirst" as never),
-                translate("batches.start.mode.askFirstHelp" as never),
-              )}
-            </UI.Stack>
-            {shown.continueMode === undefined
-              ? null
-              : (
-                <UI.Text variant="error" role="alert">
-                  {translate(shown.continueMode as never)}
-                </UI.Text>
-              )}
-          </UI.Stack>
-          {refusal !== null && !refusalAtRepository && !refusalAtSpend
-            ? (
-              <UI.InlineNotice
-                tone="error"
-                action={refusal === "alreadyRunning"
-                  ? (
-                    <UI.Button
-                      variant="secondary"
-                      onClick={() => void openRunning()}
-                    >
-                      {translate("batches.start.error.openIt" as never)}
-                    </UI.Button>
-                  )
-                  : undefined}
-              >
-                {refusalText}
-              </UI.InlineNotice>
-            )
-            : null}
-        </UI.FormWithSummary>
-      </UI.Stack>
+          </aside>
+        </div>
+      </div>
     </>
   );
 }

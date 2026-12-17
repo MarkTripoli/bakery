@@ -3,11 +3,16 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { LoaderCircleIcon, SearchIcon, XIcon } from "lucide-react";
-import { DataTable, Disclosure, ProviderMark } from "@bakery/ui";
+import {
+  ChevronDownIcon,
+  LoaderCircleIcon,
+  SearchIcon,
+  XIcon,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +25,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { FormField } from "@/components/form-field";
+import { DataTable } from "@/components/task-data-table";
+import { PROVIDER_MARKS } from "@/lib/provider-marks";
 import { cn } from "@/lib/utils";
 import { Notice } from "../task-conversation/Notice.tsx";
 import type { Translator } from "@bakery/i18n";
@@ -45,7 +52,111 @@ import {
   unavailableSummary,
 } from "./model.ts";
 
-/** How many models a provider shows before "Show all". */
+function Disclosure(
+  { summary, children, ...props }:
+    & Omit<React.HTMLAttributes<HTMLDetailsElement>, "children" | "onToggle">
+    & { summary: ReactNode; children: ReactNode },
+) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="group"
+      open={open}
+      {...props}
+      data-state={open ? "open" : "closed"}
+      data-ui-component="disclosure"
+      data-variant="default"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm text-sm text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+        <span>{summary}</span>
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="size-4 transition-transform group-open:rotate-180"
+        />
+      </summary>
+      <div className="pt-2">{children}</div>
+    </details>
+  );
+}
+
+function ProviderMark(
+  { provider, name }: Readonly<{ provider: string; name: string }>,
+) {
+  const element = useRef<HTMLSpanElement>(null);
+  const [darkTheme, setDarkTheme] = useState(false);
+  useLayoutEffect(() => {
+    const root = element.current;
+    if (!root) return;
+    const update = () =>
+      setDarkTheme(root.closest('[data-theme="dark"]') !== null);
+    const observer = new MutationObserver(update);
+    for (
+      let ancestor: Element | null = root;
+      ancestor;
+      ancestor = ancestor.parentElement
+    ) {
+      observer.observe(ancestor, {
+        attributes: true,
+        attributeFilter: ["data-theme"],
+      });
+    }
+    update();
+    return () => observer.disconnect();
+  }, []);
+  const files = Object.hasOwn(PROVIDER_MARKS, provider)
+    ? PROVIDER_MARKS[provider]
+    : undefined;
+  const clearSpace = files?.clearSpace === true;
+  const art = cn(
+    "object-contain",
+    clearSpace ? "absolute inset-1/2 size-10 -translate-1/2" : "size-5",
+  );
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "inline-flex size-6 flex-none items-center justify-center",
+        clearSpace && "pointer-events-none relative overflow-visible",
+      )}
+      data-provider={provider}
+      data-clear-space={clearSpace ? "true" : undefined}
+      data-state={files === undefined ? "tile" : "mark"}
+      data-ui-component="providerMark"
+      data-variant="row"
+      ref={element}
+    >
+      {files === undefined
+        ? (
+          <span className="inline-flex size-full items-center justify-center rounded-sm border border-border bg-muted text-xs font-medium text-foreground">
+            {name.trim().charAt(0)}
+          </span>
+        )
+        : files.crop === undefined
+        ? (
+          <img
+            alt=""
+            className={art}
+            src={darkTheme ? files.dark : files.light}
+          />
+        )
+        : (
+          <svg
+            aria-hidden="true"
+            className={art}
+            viewBox={files.crop.viewBox}
+          >
+            <image
+              height={files.crop.height}
+              href={darkTheme ? files.dark : files.light}
+              width={files.crop.width}
+            />
+          </svg>
+        )}
+    </span>
+  );
+}
+
 const FIRST_ROWS = 8;
 
 const BADGE_TONE = {
@@ -56,24 +167,12 @@ const BADGE_TONE = {
   neutral: "border-border bg-muted text-foreground",
 } as const;
 
-/**
- * The chooser under a waiting card (#70, slice 2, UX revision 3): providers on
- * the left (Suggested first), that provider's models in a table on the right,
- * a search across every provider, the routes that cannot be used as counts,
- * and an end bar that names the choice before it is made. On a phone it is a
- * full-height sheet in two steps: providers, then a provider's models.
- *
- * Nothing is chosen when it opens; Continue waits for a choice, and the parent
- * sends it once against this exact offer.
- */
 export function Chooser(
   { offer, stepName, phone, working, problem, onKeep, onContinue, t, money }: {
     readonly offer: Offer;
     readonly stepName: string;
-    /** True on a phone: a sheet in two steps instead of the in-page chooser. */
     readonly phone: boolean;
     readonly working: boolean;
-    /** The sentence for a refused choice, or null. */
     readonly problem: string | null;
     readonly onKeep: () => void;
     readonly onContinue: (target: Target) => void;
@@ -104,9 +203,6 @@ export function Chooser(
   });
   const group = `route-waiting-choice-${offer.runStepId}`;
 
-  // While the in-page chooser is open, Escape closes it and "/" puts the
-  // cursor in search from anywhere on the page (the sheet has its own Escape
-  // and contains focus, so its keys stay on it).
   useEffect(() => {
     if (phone) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
@@ -134,8 +230,6 @@ export function Chooser(
     if (phone) setPhoneStep("models");
   };
 
-  // In the sheet "/" puts the cursor in search; everywhere Up and Down move in
-  // the provider list.
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const inField = event.target instanceof HTMLInputElement &&
       event.target.type !== "radio";
@@ -225,7 +319,6 @@ export function Chooser(
     >
       <DataTable<ProviderEntry>
         caption={t("tasks.waiting.chooser.providers")}
-        captionHidden
         columns={[{
           id: "name",
           header: t("tasks.waiting.chooser.providers"),
@@ -251,7 +344,6 @@ export function Chooser(
         onSelectRow={(row) => pickProvider(row.key)}
         rows={entries}
         selectedRowKey={phone ? null : provider}
-        variant="ruled"
       />
     </div>
   );
@@ -298,7 +390,6 @@ export function Chooser(
             : t("tasks.waiting.chooser.models", {
               provider: entry?.name ?? "",
             })}
-          captionHidden
           columns={[
             {
               id: "model",
@@ -330,7 +421,7 @@ export function Chooser(
               ? [{
                 id: "provider",
                 header: t("tasks.waiting.chooser.column.provider"),
-                width: "30%",
+                className: "w-[30%]",
                 cell: (row: Target) => (
                   <span className="flex min-w-0 items-center gap-2 pr-4">
                     <ProviderMark
@@ -345,7 +436,7 @@ export function Chooser(
             {
               id: "payment",
               header: t("tasks.waiting.chooser.column.payment"),
-              width: searching ? "18%" : "30%",
+              className: searching ? "w-[18%]" : "w-[30%]",
               cell: (row) => (
                 <span
                   className={cn(
@@ -362,7 +453,7 @@ export function Chooser(
             {
               id: "state",
               header: t("tasks.waiting.chooser.column.state"),
-              width: searching ? "18%" : "28%",
+              className: searching ? "w-[18%]" : "w-[28%]",
               cell: (row) => {
                 const state = stateLabel(t, row);
                 return (
@@ -383,7 +474,6 @@ export function Chooser(
           })}
           getRowKey={(row) => row.routeId}
           rows={rows}
-          variant="ruled"
         />
         {listed.length > rows.length
           ? (

@@ -1,4 +1,4 @@
-import type { PromptChip } from "@bakery/ui";
+import type { PromptChip } from "../../lib/prompt-types.ts";
 import type { Translator } from "@bakery/i18n";
 import type { TaskReferenceItem } from "../../api/client.ts";
 import {

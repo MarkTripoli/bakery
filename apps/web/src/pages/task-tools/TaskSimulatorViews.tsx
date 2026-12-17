@@ -8,7 +8,7 @@ import {
   RefreshCwIcon,
   SmartphoneIcon,
 } from "lucide-react";
-import { CodeBlock, StatusDot } from "@bakery/ui";
+import { CodeBlock, StatusDot } from "./tool-parts.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {

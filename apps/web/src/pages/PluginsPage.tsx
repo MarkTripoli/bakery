@@ -1,7 +1,17 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import * as UI from "@bakery/ui";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { NothingHereState } from "@/components/states";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
@@ -55,12 +65,6 @@ type Dialog =
   | { readonly kind: "update"; readonly row: InstalledRow }
   | null;
 
-/**
- * `/settings/organization/plugins` (design-ux, #76 rev 3). The plugins published
- * to the organization: the ones installed, then the ones that can be. Installing
- * gives a plugin everything its version asks for, at once; the dialog lists it
- * first. Turning on and off, versions and removing are on the plugin's page.
- */
 export function PluginsPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -88,9 +92,7 @@ export function PluginsPage() {
   const changes = usePluginChanges();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [failure, setFailure] = useState<ChangeFailure | null>(null);
-  /** The version whose "Where it came from" is open over the update dialog. */
   const [origin, setOrigin] = useState<PluginVersion | null>(null);
-  /** Updates that did not start, by install, with the version that was tried. */
   const [failedUpdates, setFailedUpdates] = useState<
     ReadonlyMap<string, string>
   >(
@@ -119,8 +121,6 @@ export function PluginsPage() {
     failedUpdate: row.updateFailure?.versionName ??
       failedUpdates.get(row.installId) ?? null,
     mayChange: mayChangeInstall(row, actor),
-    // The server returns no display name for another person, so a private
-    // install reads as just "Private".
     ownerLabel: null,
   }));
   const available = availablePlugins(
@@ -144,14 +144,15 @@ export function PluginsPage() {
     installed.length === 0 && available.length === 0;
   const readOnly = access.data !== undefined && !mayInstall("personal", actor);
   const offline = connectivity === "offline";
-  const createWithAi = access.data === undefined || readOnly ? null : (
-    <UI.Button
-      onClick={() =>
-        void navigate({ to: "/settings/organization/plugins/create" })}
-    >
-      {translate("settings.plugins.create.action")}
-    </UI.Button>
-  );
+  const openCreate = () =>
+    void navigate({ to: "/settings/organization/plugins/create" });
+  const createWithAi = access.data === undefined || readOnly
+    ? null
+    : (
+      <Button className="pointer-coarse:h-11" onClick={openCreate}>
+        {translate("settings.plugins.create.action")}
+      </Button>
+    );
 
   const close = () => {
     setDialog(null);
@@ -215,12 +216,8 @@ export function PluginsPage() {
             : { approveCapabilities: [...approval] }),
         },
       });
-      // The server answers a refused update as the install with the failure
-      // recorded on it, so a 200 is not yet a success.
       const refused = updateFailureOf(result);
       if (refused?.versionId === row.update.versionId) {
-        // A changed list of new permissions keeps the dialog open with one line;
-        // any other refusal is the notice the page already has.
         setFailure(isApprovalRefusal(refused.reason) ? "changed" : "failed");
         return;
       }
@@ -250,24 +247,26 @@ export function PluginsPage() {
     <>
       <ShellActiveNavigation id="settings" />
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
-          items={[
-            {
-              href: SETTINGS_HOME,
-              label: translate("shell.states.settingsTitle"),
-            },
-            { label: translate("shell.navigation.plugins") },
-          ]}
-        />
+        <Breadcrumb aria-label={translate("shell.navigation.breadcrumb")}>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink href={SETTINGS_HOME}>
+                {translate("shell.states.settingsTitle")}
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>
+                {translate("shell.navigation.plugins")}
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
       </ShellSlot>
-      <UI.SettingsContent data-testid="plugins" variant="wide">
-        <UI.PageHeader
-          flush
-          heroActions
-          variant="list"
+      <PageFrame data-testid="plugins" wide>
+        <PageTitle
           title={translate("settings.plugins.title")}
-          description={refused
+          subtitle={refused
             ? undefined
             : translate("settings.plugins.description", {
               organization: organization.data?.name ?? "",
@@ -278,21 +277,21 @@ export function PluginsPage() {
           ? <NoAccess page={translate("settings.plugins.title")} />
           : readOnly
           ? (
-            <UI.AlertBanner tone="information">
+            <Notice tone="information">
               {translate("settings.plugins.readOnly")}
-            </UI.AlertBanner>
+            </Notice>
           )
           : null}
         {offline && !(loading && areaOffline)
           ? (
-            <UI.AlertBanner tone="warning">
+            <Notice tone="warning">
               {translate("settings.plugins.offline")}
-            </UI.AlertBanner>
+            </Notice>
           )
           : null}
         {failure !== null && dialog === null
           ? (
-            <UI.AlertBanner tone="error">
+            <Notice tone="error">
               {failure === "conflict"
                 ? translate("settings.plugins.conflict")
                 : failure === "offline"
@@ -300,75 +299,76 @@ export function PluginsPage() {
                 : translate("settings.plugins.changeFailed", {
                   what: translate("settings.plugins.action.turnOn"),
                 })}
-            </UI.AlertBanner>
+            </Notice>
           )
           : null}
         {refused
           ? null
           : loadFailure !== undefined
           ? (
-            <UI.Panel data-testid="plugins-error">
+            <Panel data-testid="plugins-error">
               <LoadFailed
                 error={loadFailure}
                 title={translate("settings.plugins.loadFailed.title")}
                 action={
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    variant="outline"
+                    className="pointer-coarse:h-11"
                     onClick={() => {
                       void packages.refetch();
                       void installs.refetch();
                     }}
                   >
                     {translate("settings.plugins.loadFailed.retry")}
-                  </UI.Button>
+                  </Button>
                 }
                 data-forbidden={isForbiddenFailure(loadFailure) || undefined}
               />
-            </UI.Panel>
+            </Panel>
           )
           : loading
           ? (
             <LoadingArea page>
-              <UI.Panel>
+              <Panel>
                 <LoadingRows
                   label={translate("settings.plugins.loading")}
                   rows={3}
                 />
-              </UI.Panel>
+              </Panel>
             </LoadingArea>
           )
           : showEmpty
           ? (
-            <UI.Panel data-testid="plugins-empty">
-              <UI.EmptyState
-                action={createWithAi ?? undefined}
-                layout="centered"
-                titleStyle="heading"
+            <Panel data-testid="plugins-empty">
+              <NothingHereState
+                size="panel"
+                {...(createWithAi === null ? {} : {
+                  action: {
+                    label: translate("settings.plugins.create.action"),
+                    onClick: openCreate,
+                  },
+                })}
                 title={translate("settings.plugins.empty.title")}
                 description={translate("settings.plugins.empty.description")}
               />
-            </UI.Panel>
+            </Panel>
           )
           : (
             <>
-              <UI.Panel
+              <Panel
                 data-testid="plugins-installed"
-                padding={installed.length === 0 ? "padded" : "flush"}
+                title={translate("settings.plugins.installed.heading")}
               >
-                <UI.PanelHead
-                  divided={installed.length > 0}
-                  title={translate("settings.plugins.installed.heading")}
-                />
                 {installed.length === 0
                   ? (
-                    <UI.Stack gap="tight">
-                      <UI.Text variant="strong">
+                    <div className="flex flex-col gap-1">
+                      <p className="text-sm font-medium">
                         {translate("settings.plugins.installed.empty")}
-                      </UI.Text>
-                      <UI.Text variant="hint">
+                      </p>
+                      <p className="text-sm text-muted-foreground">
                         {translate("settings.plugins.installed.emptyHelp")}
-                      </UI.Text>
-                    </UI.Stack>
+                      </p>
+                    </div>
                   )
                   : (
                     <InstalledList
@@ -382,31 +382,30 @@ export function PluginsPage() {
                       }}
                     />
                   )}
-              </UI.Panel>
-              {available.length === 0
-                ? null
-                : (
-                  <UI.Stack gap="tight" data-testid="plugins-available">
-                    <UI.Panel padding="flush">
-                      <UI.PanelHead
-                        divided
-                        title={translate("settings.plugins.available.heading")}
-                      />
-                      <AvailableList
-                        rows={available}
-                        phone={phone}
-                        mayInstall={mayInstall("personal", actor)}
-                        onInstall={openInstall}
-                      />
-                    </UI.Panel>
-                    <UI.Text variant="hint">
-                      {translate("settings.plugins.available.description")}
-                    </UI.Text>
-                  </UI.Stack>
-                )}
+              </Panel>
+              {available.length === 0 ? null : (
+                <div
+                  className="flex flex-col gap-2"
+                  data-testid="plugins-available"
+                >
+                  <Panel
+                    title={translate("settings.plugins.available.heading")}
+                  >
+                    <AvailableList
+                      rows={available}
+                      phone={phone}
+                      mayInstall={mayInstall("personal", actor)}
+                      onInstall={openInstall}
+                    />
+                  </Panel>
+                  <p className="text-sm text-muted-foreground">
+                    {translate("settings.plugins.available.description")}
+                  </p>
+                </div>
+              )}
             </>
           )}
-      </UI.SettingsContent>
+      </PageFrame>
       {installDialog === null ? null : (
         <InstallDialog
           plugin={installDialog}

@@ -834,7 +834,7 @@ for (
       const needsWorkflow = page.getByRole("alert").filter({
         hasText: "Start automatically needs a workflow.",
       });
-      await expect(needsWorkflow).toHaveAttribute("data-variant", "error");
+      await expect(needsWorkflow).toHaveAttribute("data-tone", "error");
       await expect(automaticSwitch(page)).toHaveAttribute(
         "aria-describedby",
         (await needsWorkflow.getAttribute("id")) ?? "",
@@ -868,7 +868,7 @@ for (
           hasText:
             "Start automatically was turned off because no workflow is chosen.",
         }),
-      ).toHaveAttribute("data-variant", "information");
+      ).toHaveAttribute("data-tone", "information");
       await still(page, "issue-settings-automatic-turned-off", undefined, {
         scrollTo: page.getByTestId("issue-settings-automatic"),
       });

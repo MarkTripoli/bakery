@@ -112,6 +112,7 @@ async function integrationsFixture(
   const state = {
     current: initial,
     beginAnswer: "ok" as "ok" | "conflict" | "forbidden" | "error",
+    storedOnConflict: null as Record<string, unknown> | null,
     putAnswer: "ok" as "ok" | PutRefusal,
     reads: 0,
     begins: [] as unknown[],
@@ -165,6 +166,7 @@ async function integrationsFixture(
     (route: Route) => {
       state.begins.push(route.request().postDataJSON());
       if (state.beginAnswer === "conflict") {
+        if (state.storedOnConflict) state.current = state.storedOnConflict;
         return route.fulfill(problem(409, "STATE_CONFLICT"));
       }
       if (state.beginAnswer === "forbidden") {
@@ -438,8 +440,8 @@ test("begin conflict with an App already stored shows the registered App", async
   const f: Fixture = await integrationsFixture(page);
   f.beginAnswer = "conflict";
   await page.goto(PAGE_PATH);
+  f.storedOnConflict = registered;
   await expect(createButton(page)).toBeVisible();
-  f.current = registered;
   await createButton(page).click();
   await expect(page.getByText("Bakery Test 912345")).toBeVisible();
   expect(f.githubPosts).toHaveLength(0);
@@ -586,7 +588,7 @@ for (
   );
 }
 
-test("every connection tab shows its whole name on a phone", async ({ page }) => {
+test("every connection tab shows its whole name in one scrollable row on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await integrationsFixture(page, registered);
   await page.goto(PAGE_PATH);
@@ -600,13 +602,22 @@ test("every connection tab shows its whole name on a phone", async ({ page }) =>
   ]);
   const list = page.getByRole("tablist", { name: "Connection sections" });
   const box = (await list.boundingBox())!;
+  const firstTop = (await tabs.first().boundingBox())!.y;
+  expect(await list.evaluate((node) => getComputedStyle(node).overflowX))
+    .toBe("auto");
   for (const tab of await tabs.all()) {
+    await tab.scrollIntoViewIfNeeded();
     const at = (await tab.boundingBox())!;
+    expect(at.y).toBeCloseTo(firstTop, 0);
     expect(at.x).toBeGreaterThanOrEqual(box.x - 1);
     expect(at.x + at.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    expect(await tab.evaluate((node) => node.scrollWidth <= node.clientWidth))
+      .toBe(true);
   }
-  expect(await list.evaluate((node) => node.scrollWidth <= node.clientWidth))
-    .toBe(true);
+  await list.evaluate((node) => {
+    node.scrollLeft = 0;
+  });
+  expect(await noHorizontalScroll(page)).toBe(true);
   await still(page, "integrations-tabs-phone");
 });
 
@@ -1146,6 +1157,10 @@ test("a registered App opens on its details and Replace credentials is its own t
   await expect(page.getByTestId("github-existing-app-replace")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Permissions" }))
     .toHaveCount(0);
+  await page.evaluate(() => {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement) focused.blur();
+  });
   await still(page, "integrations-replace");
 });
 

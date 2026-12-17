@@ -63,7 +63,14 @@ export function PageTitle(
           : null}
       </div>
       {actions
-        ? <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        ? (
+          <div
+            data-slot="page-title-actions"
+            className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center"
+          >
+            {actions}
+          </div>
+        )
         : null}
     </header>
   );
@@ -124,7 +131,7 @@ function NoticeIcon({ tone }: Readonly<{ tone: NoticeTone }>) {
 
 export function Notice(
   { tone = "information", title, action, children, role, className, ...props }:
-    & Omit<HTMLAttributes<HTMLDivElement>, "title">
+    & Omit<ComponentProps<"div">, "title">
     & Readonly<{
       tone?: NoticeTone;
       title?: ReactNode;
@@ -145,9 +152,24 @@ export function Notice(
     >
       <NoticeIcon tone={tone} />
       {title ? <AlertTitle>{title}</AlertTitle> : null}
-      <AlertDescription className="flex min-w-0 flex-col gap-3 text-current">
-        {children ? <div className="min-w-0">{children}</div> : null}
-        {action ? <div className="flex flex-wrap gap-2">{action}</div> : null}
+      <AlertDescription className="flex min-w-0 flex-col gap-3 text-current md:flex-row md:items-center md:justify-between">
+        {children
+          ? (
+            <div data-slot="notice-content" className="min-w-0 md:flex-1">
+              {children}
+            </div>
+          )
+          : null}
+        {action
+          ? (
+            <div
+              data-slot="notice-action"
+              className="flex flex-col gap-2 md:shrink-0 md:flex-row md:flex-wrap"
+            >
+              {action}
+            </div>
+          )
+          : null}
       </AlertDescription>
     </Alert>
   );

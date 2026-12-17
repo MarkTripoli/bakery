@@ -1,5 +1,5 @@
 import type { Translator } from "@bakery/i18n";
-import { CodeBlock } from "@bakery/ui";
+import { CodeBlock } from "@/components/ui/code-block";
 import { Button } from "@/components/ui/button";
 import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { clockText } from "./machine-add.ts";

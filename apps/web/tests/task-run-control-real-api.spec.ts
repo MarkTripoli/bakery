@@ -71,7 +71,7 @@ const message = (page: Page) =>
 const approve = (page: Page, n: number) =>
   page.getByRole("button", { name: `Approve plan, version ${n}`, exact: true });
 
-async function say(page: Page, intent: "Discuss" | "Ask agent", body: string) {
+async function say(page: Page, intent: "Team note" | "Agent", body: string) {
   await page.getByLabel(intent, { exact: true }).check({ force: true });
   await message(page).fill(body);
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -127,7 +127,7 @@ async function planned(browser: Browser) {
   const task = await created.json() as Task;
   script(task.conversationId, "fs26-plan");
   await page.goto(`/tasks/${task.id}`);
-  await say(page, "Ask agent", "Plan this one.");
+  await say(page, "Agent", "Plan this one.");
   await expect(approve(page, 1)).toBeEnabled({ timeout: 60_000 });
   return { context, page, task };
 }
@@ -145,7 +145,7 @@ async function started(page: Page, task: Task): Promise<string> {
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
-  await page.getByRole("button", { name: "Start run" }).click();
+  await page.getByRole("button", { name: "Start agent" }).click();
   await expect.poll(
     async () => (await api<Task>(page, `/v1/tasks/${task.id}`)).currentRunId,
     { timeout: 60_000 },
@@ -206,7 +206,7 @@ test("a requested change on the current revision keeps the gated run from starti
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
-  await page.getByRole("button", { name: "Start run" }).click();
+  await page.getByRole("button", { name: "Start agent" }).click();
   await expect(page.getByText("The server did not admit the run."))
     .toBeVisible({ timeout: 30_000 });
   await shot(page, "gate-request-changes-no-run");
@@ -320,7 +320,7 @@ test("a message during a run is kept and live steering is stated unsupported", a
 
   const body = "Mid-run: please keep the retry step small.";
   script(task.conversationId, "fs26-reply");
-  await say(page, "Ask agent", body);
+  await say(page, "Agent", body);
   const log = page.getByRole("log");
   await expect(log.getByText(body)).toBeVisible();
   await expect(page.getByText("I read the task.")).toBeVisible({
