@@ -174,3 +174,70 @@ test("a gate run that never finishes fails after the last check", async () => {
   );
   assertEquals([verdict.ok, verdict.pending, pauses], [false, true, 2]);
 });
+
+test("an edit made as the pull request opens waits for the gate run that has no jobs yet", async () => {
+  const queued: PriorRun = {
+    id: 49730853383,
+    createdAt: "2026-12-16T05:59:00Z",
+    conclusion: null,
+    jobs: [],
+  };
+  const edit = metadataRun(49730852662, "2026-12-16T05:59:00Z");
+  const reads = [
+    [queued, edit],
+    [{
+      ...queued,
+      jobs: [{
+        name: "route / changed files",
+        status: "in_progress",
+        conclusion: null,
+      }],
+    }, edit],
+    [gateRun(49730853383, "2026-12-16T05:59:00Z", "success"), edit],
+  ];
+  const seen: string[] = [];
+  let pauses = 0;
+  const verdict = await awaitPriorGateVerdict(
+    () => Promise.resolve(reads[Math.min(pauses, reads.length - 1)]!),
+    49730852662,
+    {
+      attempts: 5,
+      pause: () => Promise.resolve(void (pauses += 1)),
+      onPending: (pending) => seen.push(pending.reason),
+    },
+  );
+  assertEquals(seen, [
+    "run 49730853383 for this head has not been routed yet",
+    "run 49730853383 for this head has not been routed yet",
+  ]);
+  assertEquals([verdict.ok, verdict.reason], [
+    true,
+    "run 49730853383 for this head passed",
+  ]);
+});
+
+test("an edit made as the pull request opens stays red when that gate run fails", async () => {
+  const queued: PriorRun = {
+    id: 10,
+    createdAt: "2026-12-16T05:59:00Z",
+    conclusion: null,
+    jobs: [],
+  };
+  const edit = metadataRun(11, "2026-12-16T05:59:00Z");
+  let pauses = 0;
+  const verdict = await awaitPriorGateVerdict(
+    () =>
+      Promise.resolve(
+        pauses === 0
+          ? [queued, edit]
+          : [gateRun(10, "2026-12-16T05:59:00Z", "failure"), edit],
+      ),
+    11,
+    { attempts: 5, pause: () => Promise.resolve(void (pauses += 1)) },
+  );
+  assertEquals([verdict.ok, verdict.pending, verdict.reason], [
+    false,
+    false,
+    "run 10 for this head ended failure",
+  ]);
+});
