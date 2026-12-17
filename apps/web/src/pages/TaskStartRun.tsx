@@ -197,11 +197,13 @@ export function TaskStartRun(
     const picked = offered?.find((item) => item.id === id);
     if (!budgetTyped) setBudget(picked?.defaultBudgetLimitUsd ?? "");
   };
-  const preselectWanted = preselectPresetId ?? DEFAULT_PRESET_ID;
+  const fallbackPresetId = restart === undefined ? offered?.[0]?.id : undefined;
+  const preselectWanted = preselectPresetId ??
+    (restart === undefined ? DEFAULT_PRESET_ID : undefined);
   const preselectOffered =
     offered?.some((item) => item.id === preselectWanted) === true
       ? preselectWanted
-      : offered?.[0]?.id;
+      : fallbackPresetId;
   useEffect(() => {
     if (preselectOffered === undefined) return;
     setPresetId((current) => current === "" ? preselectOffered : current);
