@@ -142,6 +142,8 @@ function expectStatus(reply: Reply, status: number, what: string): void {
   expect(reply.status, `${what}: ${reply.status} ${reply.text}`).toBe(status);
 }
 
+const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"], dialog:modal';
+
 function ifMatch(version: unknown): Record<string, string> {
   return { "If-Match": `"v${version}"` };
 }
@@ -171,8 +173,6 @@ async function expectNoAxeViolations(page: Page): Promise<void> {
  * closed can still paint over the point for a frame or two; a refusal that
  * stays covered still fails.
  */
-const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"], dialog:modal';
-
 async function expectPerceivable(locator: Locator): Promise<void> {
   await expect(locator).toBeVisible();
   await expect.poll(() =>
