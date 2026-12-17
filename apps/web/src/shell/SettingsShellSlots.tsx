@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { MessageKey } from "@bakery/i18n";
-import { ShellBreadcrumbs } from "@/components/shell/top-bar";
+import { Breadcrumbs } from "@/components/ui/page-header";
 import { SECURITY_SETTINGS_PATH } from "../app/auth-paths.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { INSTALLATION_HOME, SETTINGS_HOME } from "./breadcrumb-paths.ts";
@@ -19,8 +19,8 @@ export function SettingsBreadcrumbs(
   const { translate } = useI18n();
   return (
     <ShellSlot name="breadcrumbs">
-      <ShellBreadcrumbs
-        label={translate("shell.navigation.breadcrumb")}
+      <Breadcrumbs
+        aria-label={translate("shell.navigation.breadcrumb")}
         items={[
           {
             href: SETTINGS_HOME,
@@ -59,8 +59,8 @@ export function OrganizationBreadcrumbs() {
   const { translate } = useI18n();
   return (
     <ShellSlot name="breadcrumbs">
-      <ShellBreadcrumbs
-        label={translate("shell.navigation.breadcrumb")}
+      <Breadcrumbs
+        aria-label={translate("shell.navigation.breadcrumb")}
         items={[
           {
             href: SETTINGS_HOME,
@@ -79,8 +79,8 @@ export function OrganizationSectionBreadcrumbs(
   const { translate } = useI18n();
   return (
     <ShellSlot name="breadcrumbs">
-      <ShellBreadcrumbs
-        label={translate("shell.navigation.breadcrumb")}
+      <Breadcrumbs
+        aria-label={translate("shell.navigation.breadcrumb")}
         items={[
           {
             href: SETTINGS_HOME,
@@ -105,8 +105,8 @@ export function InstallationBreadcrumbs(
   return (
     <>
       <ShellSlot name="breadcrumbs">
-        <ShellBreadcrumbs
-          label={translate("shell.navigation.breadcrumb")}
+        <Breadcrumbs
+          aria-label={translate("shell.navigation.breadcrumb")}
           items={[
             {
               href: INSTALLATION_HOME,
