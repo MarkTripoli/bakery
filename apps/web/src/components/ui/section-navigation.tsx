@@ -55,7 +55,7 @@ function isSelected(item: SectionNavigationItem, currentPath: string) {
 }
 
 const headingClass =
-  "px-7 pt-4 pb-1.5 text-sm font-medium text-muted-foreground wrap-anywhere";
+  "px-3 pt-4 pb-1.5 text-sm font-medium text-muted-foreground wrap-anywhere";
 
 const listClass = "m-0 grid list-none gap-1 p-0";
 
@@ -121,7 +121,7 @@ function linkItems(
       <li key={item.id}>
         <a
           aria-current={selected ? "page" : undefined}
-          className="flex min-h-9 items-center gap-2 rounded-md px-3 py-1.5 text-sm text-foreground no-underline outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-accent aria-[current=page]:font-semibold pointer-coarse:min-h-11"
+          className="flex min-h-9 items-center gap-2 rounded-md px-3 py-1.5 text-sm text-foreground no-underline outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold pointer-coarse:min-h-11"
           data-slot="section-navigation-link"
           href={item.href}
           onClick={onClick ? (event) => onClick(event, item) : undefined}
