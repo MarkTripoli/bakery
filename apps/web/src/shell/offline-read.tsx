@@ -1,3 +1,4 @@
+import { useTheme } from "@/app/theme-provider";
 import { onlineManager } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { type ReactNode, useSyncExternalStore } from "react";
@@ -28,6 +29,7 @@ export function OfflineRead(
     readonly page?: boolean;
   },
 ) {
+  const { resolvedTheme } = useTheme();
   const { translate } = useI18n();
   const line = (
     <UI.Inline
@@ -45,7 +47,7 @@ export function OfflineRead(
   return page
     ? (
       <UI.Stack gap="standard">
-        <UI.Scene scene="offline" />
+        <UI.Scene scene="offline" theme={resolvedTheme} />
         {line}
       </UI.Stack>
     )

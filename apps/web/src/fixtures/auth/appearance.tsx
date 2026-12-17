@@ -1,5 +1,5 @@
+import { useTheme } from "@/app/theme-provider";
 import type { JSX } from "react";
-import * as UI from "@bakery/ui";
 import { AppearanceScreen } from "../../screens/AppearanceScreen.tsx";
 import type { SecurityAsyncKind } from "../../screens/security-async.tsx";
 import { asyncKindFor, useAsyncHost } from "./security-suite.ts";
@@ -10,7 +10,7 @@ function AppearanceSpecimen(
     readonly long?: boolean;
   },
 ) {
-  const { resolvedTheme } = UI.useTheme();
+  const { resolvedTheme } = useTheme();
   const { async, settle } = useAsyncHost(initial);
   return (
     <AppearanceScreen

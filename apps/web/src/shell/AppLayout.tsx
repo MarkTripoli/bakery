@@ -1,3 +1,4 @@
+import { useTheme } from "@/app/theme-provider";
 import {
   type ErrorComponentProps,
   Outlet,
@@ -154,7 +155,7 @@ function ShellSidebar(
     ? fixtureProfile?.person ?? SHELL_FIXTURE_IDENTITY.person
     : fixturePerson ?? sessionIdentity?.displayName;
   const compact = variant === "compact";
-  const { resolvedTheme } = UI.useTheme();
+  const { resolvedTheme } = useTheme();
 
   const organizationName = fixture
     ? fixtureProfile?.workspace ?? SHELL_FIXTURE_IDENTITY.workspace
@@ -406,7 +407,7 @@ function ShellFrame() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const menuWidth = useMenuWidth(viewport !== "phone");
-  const { resolvedTheme } = UI.useTheme();
+  const { resolvedTheme } = useTheme();
   const { choose: chooseTheme } = useThemePreference();
   const ssoFixture = isSsoFixturePath(pathname);
   const fixture = isWorkFixturePath(pathname) || ssoFixture;

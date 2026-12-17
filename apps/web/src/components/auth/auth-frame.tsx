@@ -9,7 +9,8 @@ import {
   TriangleAlertIcon,
   UserIcon,
 } from "lucide-react";
-import { LogoMark, useTheme } from "@bakery/ui";
+import { LogoMark } from "@bakery/ui";
+import { useTheme } from "@/app/theme-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";

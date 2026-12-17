@@ -1,3 +1,4 @@
+import { useTheme } from "@/app/theme-provider";
 import type { MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -39,7 +40,7 @@ export function SettingsIndexPage() {
   const navigate = useNavigate();
   const api = useBakeryApi();
   const scope = useProtectedScope();
-  const { theme } = UI.useTheme();
+  const { theme } = useTheme();
   const inOrganization = identity !== null && scope.organizationId !== null;
   const access = useQuery({
     ...effectiveAccessQueryOptions(api, scope),

@@ -1,3 +1,4 @@
+import { useTheme } from "@/app/theme-provider";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
@@ -43,7 +44,7 @@ export function ServerPresentation() {
   const api = useBakeryApi();
   const session = useSession();
   const { applyServerPresentation } = useI18n();
-  const { setTheme, theme } = UI.useTheme();
+  const { setTheme, theme } = useTheme();
   const identity = session.status === "authenticated" ? session.identity : null;
   const presentationScope = usePresentationScope();
   const preferences = useQuery({
@@ -156,7 +157,7 @@ export function usePreferenceSaver(): (
  * then saved to the server so it follows the person to other devices.
  */
 export function useThemePreference() {
-  const { setTheme, theme } = UI.useTheme();
+  const { setTheme, theme } = useTheme();
   const save = usePreferenceSaver();
   const choose = useCallback((next: UI.Theme) => {
     setTheme(next);

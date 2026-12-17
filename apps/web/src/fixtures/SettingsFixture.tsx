@@ -1,3 +1,4 @@
+import { useTheme } from "@/app/theme-provider";
 import type { MouseEvent } from "react";
 import { useState } from "react";
 import * as UI from "@bakery/ui";
@@ -176,7 +177,7 @@ export function SettingsFixturePage(
 
 function AppearanceControls() {
   const { translate } = useI18n();
-  const { setTheme, theme } = UI.useTheme();
+  const { setTheme, theme } = useTheme();
   return (
     <UI.Stack gap="compact">
       <UI.Text>{translate("shell.states.appearanceDescription")}</UI.Text>

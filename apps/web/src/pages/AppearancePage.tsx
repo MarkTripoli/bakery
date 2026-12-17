@@ -1,9 +1,9 @@
+import { useTheme } from "@/app/theme-provider";
 import { useMemo, useState } from "react";
 import { useUnsavedChanges } from "../app/unsaved-changes.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supportedLocales } from "@bakery/i18n";
 import type { MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   organizationQueryOptions,
@@ -58,7 +58,7 @@ export function AppearancePage() {
   const scope = usePresentationScope();
   const queryClient = useQueryClient();
   const { locale, translate } = useI18n();
-  const { resolvedTheme } = UI.useTheme();
+  const { resolvedTheme } = useTheme();
   const { choose, theme } = useThemePreference();
   useRestoreOrganizationScope();
   const restoring = organizationSelection.hasRemembered();

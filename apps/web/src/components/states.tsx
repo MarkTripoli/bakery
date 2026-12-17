@@ -1,3 +1,4 @@
+import { useTheme } from "@/app/theme-provider";
 import type { ReactNode } from "react";
 import { LoaderCircleIcon } from "lucide-react";
 import { Scene, type SceneId } from "@bakery/ui";
@@ -42,13 +43,14 @@ const TITLE = {
 function StateBody(
   { title, description, action, icon, scene, size = "page" }: StateProps,
 ) {
+  const { resolvedTheme } = useTheme();
   return (
     <>
       <EmptyHeader>
         {scene
           ? (
             <EmptyMedia>
-              <Scene scene={scene} />
+              <Scene scene={scene} theme={resolvedTheme} />
             </EmptyMedia>
           )
           : icon
