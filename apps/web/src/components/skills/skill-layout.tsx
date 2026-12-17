@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ReactNode } from "react";
 import { PageTitle } from "../page-layout.tsx";
 
 export {
@@ -15,6 +15,14 @@ export {
   Panel as SkillPanel,
 } from "../page-layout.tsx";
 
-export function SkillPageHeader(props: ComponentProps<typeof PageTitle>) {
-  return <PageTitle {...props} className="border-b pb-4" />;
+export function SkillPageHeader(
+  { title, subtitle, actions }: Readonly<{
+    title: ReactNode;
+    subtitle?: ReactNode;
+    actions?: ReactNode;
+  }>,
+) {
+  return (
+    <PageTitle bordered title={title} subtitle={subtitle} actions={actions} />
+  );
 }

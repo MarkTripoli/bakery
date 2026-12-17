@@ -65,9 +65,11 @@ export function AccountMenu(
                     </a>
                   )
                   : (
-                    <button
+                    <Button
+                      variant="ghost"
                       className={cn(
                         ITEM,
+                        "h-auto justify-start font-normal",
                         item.tone === "danger" ? "text-destructive" : null,
                       )}
                       aria-describedby={item.describedBy}
@@ -83,7 +85,7 @@ export function AccountMenu(
                       type="button"
                     >
                       {item.label}
-                    </button>
+                    </Button>
                   )}
               </li>
             ))}
