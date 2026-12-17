@@ -32,7 +32,7 @@ export async function stillReadStates(
   );
   await page.goto(read.path);
   await expect(
-    page.locator(".ui-skeleton:visible").or(
+    page.locator(".ui-skeleton:visible, [data-slot='skeleton']:visible").or(
       page.getByRole("status").filter({ hasText: /^Loading/ }),
     ).first(),
   ).toBeVisible();

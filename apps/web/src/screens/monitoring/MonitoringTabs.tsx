@@ -1,4 +1,4 @@
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/page-layout";
 import { ToneBadge } from "@/components/tone-badge";
@@ -86,6 +86,7 @@ export function MonitoringTabs(
               : null}
           </TabsTrigger>
         </TabsList>
+        <TabsContent tabIndex={-1} value={selected} />
       </Tabs>
     </>
   );

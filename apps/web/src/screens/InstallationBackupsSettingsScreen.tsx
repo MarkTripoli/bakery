@@ -230,6 +230,7 @@ export function InstallationBackupsSettingsScreen(
     <PageFrame data-page="installation-backups-settings">
       <div className="flex">
         <ActionLink
+          className="text-foreground"
           href={BACKUPS_PATH}
           onActivate={() => props.onNavigate(BACKUPS_PATH)}
         >
@@ -555,6 +556,7 @@ function ScheduleSection(
         <div className="flex flex-wrap gap-2">
           <BusyButton
             busy={saving}
+            className="h-11 md:h-9"
             data-action="save-schedule"
             disabled={props.offline}
             type="submit"
@@ -811,6 +813,7 @@ function OffsiteSection(
         <div className="flex flex-wrap gap-2">
           <BusyButton
             busy={saving}
+            className="h-11 md:h-9"
             data-action="save-offsite"
             disabled={props.offline || testing}
             type="submit"
@@ -819,6 +822,7 @@ function OffsiteSection(
           </BusyButton>
           <BusyButton
             busy={testing}
+            className="h-11 md:h-9"
             data-action="test-offsite"
             disabled={props.offline || saving}
             onClick={props.onVerify}

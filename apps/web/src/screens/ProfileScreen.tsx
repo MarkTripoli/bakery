@@ -89,6 +89,7 @@ export function ProfileScreen(
     },
   ) => (
     <Input
+      className="pointer-coarse:h-11"
       aria-describedby={fieldDescription(
         PROFILE_FIELD_IDS[name],
         errors[name],
@@ -214,7 +215,8 @@ export function ProfileScreen(
               <Button
                 aria-busy={pending || undefined}
                 aria-disabled={!dirty || undefined}
-                className="aria-disabled:opacity-50"
+                className="aria-disabled:bg-primary/50 pointer-coarse:h-11"
+                data-state={pending ? "loading" : undefined}
                 disabled={isDisconnected(async)}
                 type="submit"
               >

@@ -12,7 +12,11 @@ export function PasswordNotSetNotice(
         {translate("settings.passwordNotSet.notice")}
       </Notice>
       <div>
-        <Button onClick={onSignOutThenSignIn} variant="outline">
+        <Button
+          className="pointer-coarse:h-11"
+          onClick={onSignOutThenSignIn}
+          variant="outline"
+        >
           {translate("settings.passwordNotSet.action")}
         </Button>
       </div>

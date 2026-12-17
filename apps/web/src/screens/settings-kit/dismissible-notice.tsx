@@ -58,6 +58,7 @@ export function DismissibleNotice(
         <Button
           aria-label={dismissLabel ?? translate("core.actions.dismiss")}
           onClick={onDismiss}
+          className="pointer-coarse:size-11"
           size="icon-sm"
           type="button"
           variant="ghost"

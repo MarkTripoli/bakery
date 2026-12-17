@@ -177,7 +177,7 @@ export function InstallationUsageScreen(
     )
     : null;
   const filters = (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:flex-nowrap">
       <SegmentedChoice
         label={periodWord}
         name="usage-period"
@@ -271,6 +271,7 @@ export function InstallationUsageScreen(
     <PageFrame data-page="installation-usage" wide>
       <PageTitle
         actions={filters}
+        className="md:*:data-[slot=page-title-actions]:shrink-0"
         subtitle={translate("installation.usage.description")}
         title={translate("installation.usage.title")}
       />

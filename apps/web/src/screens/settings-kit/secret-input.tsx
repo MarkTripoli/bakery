@@ -48,7 +48,7 @@ export function SecretInput(
         aria-controls={id}
         aria-label={revealed ? revealLabels.hide : revealLabels.show}
         aria-pressed={revealed}
-        className="absolute right-1 text-muted-foreground"
+        className="absolute right-1 text-muted-foreground pointer-coarse:size-11"
         disabled={disabled}
         onClick={() => setRevealed((current) => !current)}
         size="icon-sm"

@@ -3,15 +3,21 @@ import { InlineLink } from "@/components/ui/inline-link";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 export function ExternalLink(
-  { href, children, newTabHint = "spoken" }: Readonly<{
+  { href, children, newTabHint = "spoken", className }: Readonly<{
     href: string;
     children: ReactNode;
     newTabHint?: "shown" | "spoken";
+    className?: string;
   }>,
 ) {
   const { translate } = useI18n();
   return (
-    <InlineLink href={href} rel="noreferrer" target="_blank">
+    <InlineLink
+      className={className}
+      href={href}
+      rel="noreferrer"
+      target="_blank"
+    >
       {children}
       <span
         className={newTabHint === "shown"

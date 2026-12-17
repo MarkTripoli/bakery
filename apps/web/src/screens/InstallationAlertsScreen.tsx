@@ -224,7 +224,11 @@ export function InstallationAlertsScreen(
       id: "kind",
       header: translate(`${A}channels.column.kind`),
       width: "160px",
-      cell: () => translate(`${A}channels.kind.webhook`),
+      cell: () => (
+        <span className="inline-flex min-h-7 items-center">
+          {translate(`${A}channels.kind.webhook`)}
+        </span>
+      ),
     },
     {
       id: "state",
@@ -233,14 +237,16 @@ export function InstallationAlertsScreen(
       cell: (channel) => {
         const words = CHANNEL_STATE_WORDS[channel.state];
         return (
-          <ToneBadge
-            title={channel.state === "failing"
-              ? channel.lastAnswerReason ?? undefined
-              : undefined}
-            tone={words.tone}
-          >
-            {translate(words.key)}
-          </ToneBadge>
+          <span className="inline-flex min-h-7 items-center">
+            <ToneBadge
+              title={channel.state === "failing"
+                ? channel.lastAnswerReason ?? undefined
+                : undefined}
+              tone={words.tone}
+            >
+              {translate(words.key)}
+            </ToneBadge>
+          </span>
         );
       },
     },

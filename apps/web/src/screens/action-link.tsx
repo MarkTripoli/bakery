@@ -7,6 +7,7 @@ export type ActionLinkProps = {
   readonly onActivate: () => void;
   readonly children: ReactNode;
   readonly appearance?: "link" | "button";
+  readonly className?: string;
   readonly "aria-label"?: string;
   readonly "data-passkey-opener"?: string;
 };
@@ -19,7 +20,8 @@ function plainClick(event: MouseEvent<HTMLAnchorElement>) {
 }
 
 export function ActionLink(
-  { href, onActivate, children, appearance = "link", ...rest }: ActionLinkProps,
+  { href, onActivate, children, appearance = "link", className, ...rest }:
+    ActionLinkProps,
 ) {
   const activate = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!plainClick(event)) return;
@@ -30,7 +32,10 @@ export function ActionLink(
     ? (
       <a
         {...rest}
-        className={buttonVariants({ variant: "outline" })}
+        className={buttonVariants({
+          variant: "outline",
+          className: "pointer-coarse:h-11",
+        })}
         href={href}
         onClick={activate}
       >
@@ -38,7 +43,12 @@ export function ActionLink(
       </a>
     )
     : (
-      <InlineLink {...rest} href={href} onClick={activate}>
+      <InlineLink
+        {...rest}
+        className={className}
+        href={href}
+        onClick={activate}
+      >
         {children}
       </InlineLink>
     );

@@ -32,6 +32,7 @@
 @import "tw-animate-css";
 
 @source "../components";
+@source "../screens";
 @source "../fixtures/ComponentGallery.tsx";
 @source "../pages/task-conversation";
 @source "../pages/task-requests/RequestsForYou.tsx";
@@ -75,8 +76,6 @@
 @source "../pages/DeliveryReportMenu.tsx";
 @source "../pages/issues/DeliveryLine.tsx";
 @source "../fixtures/ArtifactFixture.tsx";
-@source "../screens/DeliveryScreen.tsx";
-@source "../screens/delivery/DeliveryChart.tsx";
 @source "../pages/EvaluationRunPage.tsx";
 @source "../pages/MachineAddPage.tsx";
 @source "../pages/MachineModels.tsx";
@@ -92,14 +91,12 @@
 @source "../pages/library/MemoryFactActions.tsx";
 @source "../pages/library/ApprovalPanel.tsx";
 @source "../pages/library/SeatEditor.tsx";
-@source "../screens/DefaultAgentsScreen.tsx";
 @source "../pages/library/SkillGrantRow.tsx";
 @source "../pages/library/NewWorkflowDialog.tsx";
 @source "../pages/library/RetireEntry.tsx";
 @source "../pages/MachineTabs.tsx";
 @source "../pages/library/LibraryListingNotice.tsx";
 @source "../pages/MachineDetailPage.tsx";
-@source "../screens/SkillStorageSection.tsx";
 @source "../pages/library/SeatMemorySection.tsx";
 @source "../pages/MachineAddParts.tsx";
 @source "../pages/library/SkillNewDialog.tsx";
@@ -182,7 +179,6 @@
 @source "../pages/BatchStartPage.tsx";
 @source "../pages/BatchesListPage.tsx";
 @source "../pages/integrations";
-@source "../screens/InstallationIntegrationsScreen.tsx";
 @source "../pages/plugins";
 @source "../pages/PluginAuthoringPage.tsx";
 @source "../pages/PluginFramePage.tsx";

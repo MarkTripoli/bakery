@@ -9,13 +9,13 @@ import {
 } from "@/components/page-layout";
 import { ProviderMark } from "@/components/provider-mark";
 import { Button } from "@/components/ui/button";
-import { InlineLink } from "@/components/ui/inline-link";
 import { Input } from "@/components/ui/input";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { CopyValueButton } from "../pages/CopyValueButton.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { ExternalLink } from "./settings-kit/external-link.tsx";
 import { SecretInput } from "./settings-kit/secret-input.tsx";
 import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
 
@@ -185,7 +185,9 @@ export function ProviderCredentialsSection(
     : secretAgain
     ? translate("settings.integrations.credentials.clientSecretAgain")
     : undefined;
-  const signingHint = translate(key("signingSecretHint"));
+  const signingHint = signingSecret
+    ? translate(key("signingSecretHint"))
+    : undefined;
   return (
     <Panel
       aria-labelledby={`${ids.clientId}-heading`}
@@ -280,13 +282,9 @@ export function ProviderCredentialsSection(
                   {guideUrl
                     ? (
                       <p className="m-0 text-sm">
-                        <InlineLink
-                          href={guideUrl}
-                          rel="noreferrer"
-                          target="_blank"
-                        >
-                          {translate(key("guide"))} (opens in a new tab)
-                        </InlineLink>
+                        <ExternalLink href={guideUrl}>
+                          {translate(key("guide"))}
+                        </ExternalLink>
                       </p>
                     )
                     : null}

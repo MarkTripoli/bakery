@@ -75,7 +75,7 @@ export function AddPasskeyScreen(props: AddPasskeyScreenProps) {
               {translate("passkeys.add.successNotice")}
             </Notice>
             <div>
-              <Button asChild>
+              <Button className="pointer-coarse:h-11" asChild>
                 <Link to={props.manageTo}>
                   {translate("passkeys.add.manage")}
                 </Link>
@@ -100,7 +100,7 @@ export function AddPasskeyScreen(props: AddPasskeyScreenProps) {
               {translate("passkeys.add.unsupportedNotice")}
             </Notice>
             <div>
-              <Button asChild variant="outline">
+              <Button className="pointer-coarse:h-11" asChild variant="outline">
                 <Link to={PASSKEYS_SETTINGS_PATH}>
                   {translate("passkeys.add.backToPasskeys")}
                 </Link>
@@ -129,7 +129,7 @@ export function AddPasskeyScreen(props: AddPasskeyScreenProps) {
         />
         <Panel>
           <div className="flex flex-col gap-4">
-            <Button onClick={props.onTryAgain}>
+            <Button className="pointer-coarse:h-11" onClick={props.onTryAgain}>
               {translate("passkeys.add.tryAgain")}
             </Button>
             <p className="text-sm">
@@ -165,7 +165,12 @@ export function AddPasskeyScreen(props: AddPasskeyScreenProps) {
               {translate("passkeys.add.promptNotice")}
             </Notice>
             <ButtonRow>
-              <Button onClick={props.onCancel} type="button" variant="ghost">
+              <Button
+                className="pointer-coarse:h-11"
+                onClick={props.onCancel}
+                type="button"
+                variant="ghost"
+              >
                 {translate("passkeys.add.promptCancel")}
               </Button>
             </ButtonRow>
@@ -295,6 +300,7 @@ export function AddPasskeyScreen(props: AddPasskeyScreenProps) {
                     )}
                   </BusyButton>
                   <Button
+                    className="pointer-coarse:h-11"
                     onClick={props.onCancel}
                     type="button"
                     variant="ghost"

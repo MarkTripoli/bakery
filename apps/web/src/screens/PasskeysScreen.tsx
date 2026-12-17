@@ -164,6 +164,7 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                       )}
                     </BusyButton>
                     <Button
+                      className="pointer-coarse:h-11"
                       onClick={props.onCancel}
                       type="button"
                       variant="ghost"
@@ -238,7 +239,11 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
               {blocked
                 ? (
                   <div>
-                    <Button asChild variant="outline">
+                    <Button
+                      className="pointer-coarse:h-11"
+                      asChild
+                      variant="outline"
+                    >
                       <Link data-passkey-back="" to={SECURITY_SETTINGS_PATH}>
                         {translate("passkeys.remove.backToMethods")}
                       </Link>
@@ -373,6 +378,7 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                           )}
                         </BusyButton>
                         <Button
+                          className="pointer-coarse:h-11"
                           onClick={props.onCancel}
                           type="button"
                           variant="ghost"
@@ -387,6 +393,7 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                 ? (
                   <ButtonRow>
                     <Button
+                      className="pointer-coarse:h-11"
                       onClick={props.onCancel}
                       type="button"
                       variant="ghost"
@@ -408,18 +415,20 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
       <PageTitle
         title={translate("passkeys.title")}
         subtitle={translate("passkeys.description")}
-        actions={props.passkeys.length === 0 ? undefined : (
-          <Button asChild>
-            <Link data-passkey-add="" to={props.addTo}>
-              {translate("passkeys.addAction")}
-            </Link>
-          </Button>
-        )}
+        actions={props.passkeys.length === 0
+          ? undefined
+          : (
+            <Button className="pointer-coarse:h-11" asChild>
+              <Link data-passkey-add="" to={props.addTo}>
+                {translate("passkeys.addAction")}
+              </Link>
+            </Button>
+          )}
       />
       <SecurityAsyncBoundary
         {...base}
         emptyAction={
-          <Button asChild>
+          <Button className="pointer-coarse:h-11" asChild>
             <Link to={props.addTo}>
               {translate("passkeys.addAction")}
             </Link>
@@ -434,7 +443,7 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
             <Panel>
               <SettingsEmpty
                 action={
-                  <Button asChild>
+                  <Button className="pointer-coarse:h-11" asChild>
                     <Link data-passkey-add="" to={props.addTo}>
                       {translate("passkeys.addAction")}
                     </Link>
@@ -458,6 +467,7 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                     actions={
                       <ButtonRow>
                         <Button
+                          className="pointer-coarse:h-11"
                           aria-label={translate("passkeys.renameAria", {
                             name: passkey.name,
                           })}
@@ -471,6 +481,7 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                           {translate("passkeys.renameLink")}
                         </Button>
                         <Button
+                          className="pointer-coarse:h-11"
                           variant="destructive"
                           aria-label={translate("passkeys.removeAria", {
                             name: passkey.name,

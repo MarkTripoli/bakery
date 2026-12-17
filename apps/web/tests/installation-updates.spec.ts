@@ -902,12 +902,16 @@ for (
         page.getByRole("heading", { name: "Updates are for administrators" }),
       )
         .toBeVisible();
-      await expect(
-        page.locator("[data-ui-component='emptyState']"),
-      ).toHaveAttribute("data-title-style", "heading");
-      const middle = await boxCentre(
-        page.locator("[data-ui-component='emptyState']"),
+      const administratorsOnly = page.locator(
+        "[data-state-name='administrators-only']",
       );
+      await expect(
+        administratorsOnly.getByRole("heading", {
+          name: "Updates are for administrators",
+          level: 1,
+        }),
+      ).toBeVisible();
+      const middle = await boxCentre(administratorsOnly);
       expect(Math.abs(
         await textCentre(
           page.getByRole("heading", { name: "Updates are for administrators" }),

@@ -137,7 +137,7 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
           </Notice>
         )
         : null}
-      <div className="flex min-w-0 flex-wrap items-center gap-6 flex-col items-stretch lg:flex-row lg:flex-nowrap lg:items-start [&>*]:min-w-0 [&>*]:lg:flex-1">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
           {hasLimit
             ? (

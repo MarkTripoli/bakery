@@ -83,7 +83,10 @@ export function ChangePasswordScreen(
           {translate("settings.password.successNotice")}
         </Notice>
         <p className="text-sm">
-          <InlineRouterLink to={SESSIONS_SETTINGS_PATH}>
+          <InlineRouterLink
+            className="text-primary-hover"
+            to={SESSIONS_SETTINGS_PATH}
+          >
             {translate("settings.password.reviewSessions")}
           </InlineRouterLink>
         </p>
@@ -234,6 +237,7 @@ export function ChangePasswordScreen(
                       )}
                     </BusyButton>
                     <Button
+                      className="pointer-coarse:h-11"
                       onClick={() =>
                         void navigate({ to: SECURITY_SETTINGS_PATH })}
                       type="button"

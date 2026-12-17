@@ -115,8 +115,8 @@ export function LineChart(
         {bands.map((band) => (
           <g key={band.gap.id}>
             <rect
-              className="fill-muted"
               data-gap-band={band.gap.id}
+              style={{ fill: "var(--color-muted)" }}
               height={plotHeight}
               width={band.width}
               x={band.left}
@@ -125,8 +125,9 @@ export function LineChart(
             {band.labelVisible
               ? (
                 <text
-                  className="fill-muted-foreground text-xs"
+                  className="text-xs text-muted-foreground"
                   dominantBaseline="middle"
+                  fill="currentColor"
                   textAnchor="middle"
                   x={band.left + band.width / 2}
                   y={PAD.top + plotHeight / 2}
@@ -141,17 +142,18 @@ export function LineChart(
           segment.length === 1
             ? (
               <circle
-                className="fill-foreground"
+                className="text-foreground"
                 cx={across(segment[0]!.at)}
                 cy={up(segment[0]!.value)}
                 data-chart-point={segment[0]!.at}
+                fill="currentColor"
                 key={segment[0]!.at}
                 r={3}
               />
             )
             : (
               <path
-                className="fill-none stroke-foreground stroke-2"
+                className="text-foreground"
                 d={segment
                   .map((point, index) =>
                     `${index === 0 ? "M" : "L"}${across(point.at)} ${
@@ -160,13 +162,17 @@ export function LineChart(
                   )
                   .join(" ")}
                 data-chart-line={segment[0]!.at}
+                fill="none"
                 key={segment[0]!.at}
+                stroke="currentColor"
+                strokeWidth={2}
               />
             )
         )}
         <text
-          className="fill-muted-foreground text-xs tabular-nums"
+          className="text-xs text-muted-foreground tabular-nums"
           data-chart-tick="max"
+          fill="currentColor"
           textAnchor="end"
           x={PAD.left - 8}
           y={up(maximum) + 4}

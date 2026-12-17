@@ -17,7 +17,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { InlineLink } from "@/components/ui/inline-link";
+import { ExternalLink } from "./settings-kit/external-link.tsx";
 import {
   DetailItem,
   DetailList,
@@ -189,8 +189,6 @@ const OUTCOME_COPY: Readonly<
     retry: true,
   },
 };
-
-const NEW_TAB_HINT = " (opens in a new tab)";
 
 function PresetRadio(
   { value, title, description, disabled }: Readonly<{
@@ -757,16 +755,13 @@ export function InstallationIntegrationsScreen(
                             </span>
                             {app.public === true ? null : (
                               <span>
-                                <InlineLink
+                                <ExternalLink
                                   href={appAdvancedSettingsUrl(app)}
-                                  rel="noreferrer"
-                                  target="_blank"
                                 >
                                   {translate(
                                     "settings.integrations.whoCanInstall.change",
                                   )}
-                                  {NEW_TAB_HINT}
-                                </InlineLink>
+                                </ExternalLink>
                               </span>
                             )}
                           </span>

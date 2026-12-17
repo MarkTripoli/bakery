@@ -286,6 +286,7 @@ function NoRunner(props: InstallationBackupsScreenProps) {
                 {translate("installation.backups.empty.makeKey")}
               </BusyButton>
               <ExternalLink
+                className="whitespace-nowrap"
                 href={BACKUPS_RUNNER_GUIDE_HREF}
                 newTabHint="spoken"
               >

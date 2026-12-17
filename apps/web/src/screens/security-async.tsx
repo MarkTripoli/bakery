@@ -75,7 +75,7 @@ export function SecurityAsyncBoundary(
         <LoadFailed
           page={!card && !framed}
           action={
-            <Button onClick={onRetry}>
+            <Button className="pointer-coarse:h-11" onClick={onRetry}>
               {translate("core.actions.retry")}
             </Button>
           }
@@ -105,7 +105,11 @@ export function SecurityAsyncBoundary(
         <>
           <Notice
             action={
-              <Button onClick={onReload} variant="outline">
+              <Button
+                className="pointer-coarse:h-11"
+                onClick={onReload}
+                variant="outline"
+              >
                 {translate("settings.async.reload")}
               </Button>
             }
@@ -122,7 +126,11 @@ export function SecurityAsyncBoundary(
         <>
           <Notice
             action={
-              <Button onClick={onRefresh} variant="outline">
+              <Button
+                className="pointer-coarse:h-11"
+                onClick={onRefresh}
+                variant="outline"
+              >
                 {translate("settings.async.refresh")}
               </Button>
             }

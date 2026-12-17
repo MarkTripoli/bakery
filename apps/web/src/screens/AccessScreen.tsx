@@ -144,7 +144,11 @@ export function AccessScreen(
           ? (
             <SettingsEmpty
               action={
-                <Button onClick={onRefresh} variant="outline">
+                <Button
+                  className="pointer-coarse:h-11"
+                  onClick={onRefresh}
+                  variant="outline"
+                >
                   {translate("access.refresh")}
                 </Button>
               }
@@ -206,7 +210,7 @@ export function AccessScreen(
                     {integrationsHref
                       ? (
                         <InlineLink
-                          className="inline-flex w-fit items-center gap-1"
+                          className="relative inline-flex w-fit items-center gap-1 text-primary-hover pointer-coarse:scroll-mb-24 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3"
                           href={integrationsHref}
                         >
                           {translate("access.external.link")}

@@ -35,6 +35,7 @@ import { BusyButton } from "./settings-kit/busy-button.tsx";
 import { RadioChoice } from "./settings-kit/choices.tsx";
 import { CodeText } from "./settings-kit/code-text.tsx";
 import { DismissibleNotice } from "./settings-kit/dismissible-notice.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
 import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
 
 export type UpdatesScreenState = "loading" | "error" | "notFound" | "ready";
@@ -615,14 +616,11 @@ function History(
         )
         : history.rows.length === 0
         ? (
-          <div className="flex flex-col gap-1 py-6 text-center">
-            <p className="m-0 text-sm font-medium text-foreground">
-              {translate("installation.updates.history.empty.title")}
-            </p>
-            <p className="m-0 text-sm text-muted-foreground">
-              {translate("installation.updates.history.empty.body")}
-            </p>
-          </div>
+          <SettingsEmpty
+            description={translate("installation.updates.history.empty.body")}
+            headingLevel={3}
+            title={translate("installation.updates.history.empty.title")}
+          />
         )
         : phone
         ? (

@@ -321,7 +321,7 @@ export function AppearanceScreen(
               <Button
                 aria-busy={pending || undefined}
                 aria-disabled={!dirty || undefined}
-                className="aria-disabled:opacity-50"
+                className="aria-disabled:opacity-50 pointer-coarse:h-11"
                 data-state={pending
                   ? "loading"
                   : dirty
@@ -335,6 +335,7 @@ export function AppearanceScreen(
                 )}
               </Button>
               <Button
+                className="pointer-coarse:h-11"
                 disabled={!dirty || pending}
                 onClick={onCancel}
                 type="button"
