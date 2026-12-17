@@ -1,6 +1,10 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
-import { RouterLink } from "../app/router-link.tsx";
+import { LoadingButton } from "@/components/loading-button";
+import { ConfirmDialog, Notice } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/data-table";
+import { InlineRouterLink } from "../app/router-link.tsx";
 import { type ReactNode, useState } from "react";
 import { useBakeryApi } from "../api/context.tsx";
 import type { ProviderSignIn } from "../api/client.ts";
@@ -131,19 +135,18 @@ export function SignInRows(
   const personOf = (row: ProviderSignIn) =>
     row.mine ? say("settings.signIns.you") : row.personName;
   const badge = (row: ProviderSignIn) => (
-    <UI.Badge tone={SIGN_IN_STATUS_TONE[row.status]}>
+    <ToneBadge tone={SIGN_IN_STATUS_TONE[row.status]}>
       {say(SIGN_IN_STATUS_KEY[row.status])}
-    </UI.Badge>
+    </ToneBadge>
   );
   const machineLink = (row: ProviderSignIn) => (
-    <RouterLink
+    <InlineRouterLink
       to="/machines/$machineId/accounts"
       params={{ machineId: row.workerHostId }}
       search={{}}
-      variant="sentence"
     >
       {row.machineName}
-    </RouterLink>
+    </InlineRouterLink>
   );
   const lineOf = (row: ProviderSignIn) => {
     const words = changeLine(row, me, time);
@@ -173,9 +176,9 @@ export function SignInRows(
         trigger={
           <>
             {say("machines.accounts.more")}
-            <UI.VisuallyHidden>
+            <span className="sr-only">
               {say("settings.signIns.moreAbout", named)}
-            </UI.VisuallyHidden>
+            </span>
           </>
         }
         items={items}
@@ -189,31 +192,44 @@ export function SignInRows(
 
   if (phone) {
     return (
-      <UI.Stack gap="none" role="list" aria-label={caption}>
+      <ul
+        aria-label={caption}
+        className="m-0 flex min-w-0 list-none flex-col divide-y p-0"
+      >
         {rows.map((row) => (
-          <div key={row.id} role="listitem" data-sign-in={row.id}>
-            <UI.StackedRow
-              flush
-              title={`${personOf(row)} · ${agentOf(row)}`}
-              status={badge(row)}
-            >
-              <UI.Text variant="caption">
-                {showMachine ? <>{machineLink(row)}{" · "}</> : null}
-                {planOf(row)}
-              </UI.Text>
-              {lineOf(row) === null
-                ? null
-                : <UI.Text variant="caption">{lineOf(row)}</UI.Text>}
-              <UI.Text variant="caption">{checkedLine(row)}</UI.Text>
-              {menu(row)}
-            </UI.StackedRow>
-          </div>
+          <li
+            key={row.id}
+            data-sign-in={row.id}
+            className="flex min-w-0 flex-col gap-1 py-3 text-sm"
+          >
+            <div className="flex min-w-0 items-start justify-between gap-3">
+              <span className="min-w-0 font-medium break-words">
+                {`${personOf(row)} · ${agentOf(row)}`}
+              </span>
+              {badge(row)}
+            </div>
+            <span className="text-xs text-muted-foreground">
+              {showMachine ? <>{machineLink(row)}{" · "}</> : null}
+              {planOf(row)}
+            </span>
+            {lineOf(row) === null
+              ? null
+              : (
+                <span className="text-xs text-muted-foreground">
+                  {lineOf(row)}
+                </span>
+              )}
+            <span className="text-xs text-muted-foreground">
+              {checkedLine(row)}
+            </span>
+            <div>{menu(row)}</div>
+          </li>
         ))}
-      </UI.Stack>
+      </ul>
     );
   }
   return (
-    <UI.DataTable<ProviderSignIn>
+    <DataTable<ProviderSignIn>
       caption={caption}
       captionHidden
       variant="ruled"
@@ -228,10 +244,16 @@ export function SignInRows(
           id: "person",
           header: say("settings.signIns.col.person"),
           cell: (row) => (
-            <UI.CellStack
-              title={personOf(row)}
-              detail={lineOf(row) ?? undefined}
-            />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-medium break-words">{personOf(row)}</span>
+              {lineOf(row) === null
+                ? null
+                : (
+                  <span className="text-xs text-muted-foreground">
+                    {lineOf(row)}
+                  </span>
+                )}
+            </div>
           ),
         },
         {
@@ -289,45 +311,44 @@ export function SignInChangeDialog(
     machine: pending.row.machineName,
   };
   return (
-    <UI.AlertDialog
+    <ConfirmDialog
       open
+      busy={busyId !== null}
       onOpenChange={(next) => !next && changes.dismiss()}
-      state={busyId === null ? "open" : "confirming"}
       title={say(`settings.signIns.${pending.kind}.title`, named)}
       cancelAction={
-        <UI.Button variant="secondary" onClick={changes.dismiss}>
+        <Button type="button" variant="outline" onClick={changes.dismiss}>
           {say("core.actions.cancel")}
-        </UI.Button>
+        </Button>
       }
       confirmAction={
-        <UI.Button
-          variant={pending.kind === "signOut" ? "destructive" : "primary"}
-          disabled={busyId !== null}
+        <LoadingButton
+          type="button"
+          variant={pending.kind === "signOut" ? "destructive" : "default"}
+          loading={busyId !== null}
           onClick={() => void changes.confirm()}
         >
           {say(`settings.signIns.${pending.kind}.confirm`)}
-        </UI.Button>
+        </LoadingButton>
       }
     >
-      <UI.Stack gap="compact">
-        <UI.Text>{say(`settings.signIns.${pending.kind}.body`, named)}</UI.Text>
+      <div className="flex flex-col gap-3">
+        <p className="text-foreground">
+          {say(`settings.signIns.${pending.kind}.body`, named)}
+        </p>
         {offline
           ? (
-            <UI.Text variant="muted">
+            <p>
               {say("machines.accounts.signOut.offline", {
                 machine: pending.row.machineName,
               })}
-            </UI.Text>
+            </p>
           )
           : null}
         {failed
-          ? (
-            <UI.InlineNotice tone="error">
-              {say("settings.signIns.actionFailed")}
-            </UI.InlineNotice>
-          )
+          ? <Notice tone="error">{say("settings.signIns.actionFailed")}</Notice>
           : null}
-      </UI.Stack>
-    </UI.AlertDialog>
+      </div>
+    </ConfirmDialog>
   );
 }

@@ -1,6 +1,12 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { AppDialog } from "@/components/app-dialog";
+import { LoadingButton } from "@/components/loading-button";
+import { Notice } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
+import { StackedRow } from "@/components/ui/data-table";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { EvaluationBatch } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { evaluationBatchesQueryOptions } from "../api/query.ts";
@@ -27,7 +33,7 @@ function RunChoices(
       new Date(iso),
     );
   return (
-    <UI.Stack gap="none" role="list">
+    <div className="flex flex-col" role="list">
       {runs.map(named).map((run) => {
         const words = pinTitle(run.candidate, run.candidateDefinition);
         const title = translate(words.key, words.values);
@@ -35,39 +41,40 @@ function RunChoices(
         const gate = gateLine(run);
         return (
           <div data-run={run.id} key={run.id} role="listitem">
-            <UI.StackedRow title={title}>
-              <UI.Stack gap="compact">
-                <UI.Inline gap="compact">
-                  <UI.Badge tone={badge.tone}>
+            <StackedRow title={title}>
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <ToneBadge tone={badge.tone}>
                     {translate(badge.words.key, badge.words.values)}
-                  </UI.Badge>
-                </UI.Inline>
-                <UI.Text variant="caption">
+                  </ToneBadge>
+                </div>
+                <p className="text-xs text-muted-foreground">
                   {translate("library.evaluations.rowLine", {
                     set: run.datasetName,
                     cases: run.caseCount,
                     started: when(run.createdAt),
                   })}
-                </UI.Text>
-                <UI.Text variant="caption">
+                </p>
+                <p className="text-xs text-muted-foreground">
                   {translate(gate.key, gate.values)}
-                </UI.Text>
-                <UI.Button
+                </p>
+                <Button
+                  className="self-start"
                   aria-label={translate("library.compare.picker.pickLabel", {
                     title,
                   })}
                   onClick={() => onPick(run)}
                   type="button"
-                  variant="secondary"
+                  variant="outline"
                 >
                   {translate("library.compare.picker.pick")}
-                </UI.Button>
-              </UI.Stack>
-            </UI.StackedRow>
+                </Button>
+              </div>
+            </StackedRow>
           </div>
         );
       })}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -83,21 +90,21 @@ function PickerBody(
   const runs = useInfiniteQuery(evaluationBatchesQueryOptions(api, scope));
   if (runs.isError) {
     return (
-      <UI.InlineNotice tone="error">
+      <Notice tone="error">
         {translate("library.compare.picker.error")}
-      </UI.InlineNotice>
+      </Notice>
     );
   }
   if (runs.isPending) {
     return (
       <LoadingArea>
-        <UI.Stack aria-busy="true" gap="standard">
-          <UI.Text variant="muted" role="status">
+        <div aria-busy="true" className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground" role="status">
             {translate("library.loading")}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+          </p>
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+        </div>
       </LoadingArea>
     );
   }
@@ -107,51 +114,59 @@ function PickerBody(
   );
   if (sections.sameSet.length === 0 && sections.otherSet.length === 0) {
     return (
-      <UI.Text variant="muted">
+      <p className="text-sm text-muted-foreground">
         {translate("library.compare.picker.empty")}
-      </UI.Text>
+      </p>
     );
   }
   return (
-    <UI.Stack gap="spacious" data-testid="evaluation-compare-picker">
+    <div
+      className="flex flex-col gap-6"
+      data-testid="evaluation-compare-picker"
+    >
       {sections.sameSet.length > 0
         ? (
-          <UI.Stack gap="standard">
-            <UI.Text>{translate("library.compare.picker.sameSet")}</UI.Text>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm">
+              {translate("library.compare.picker.sameSet")}
+            </p>
             <RunChoices
               onPick={onPick}
               runs={sections.sameSet}
             />
-          </UI.Stack>
+          </div>
         )
         : null}
       {sections.otherSet.length > 0
         ? (
-          <UI.Stack gap="standard">
-            <UI.Text>{translate("library.compare.picker.otherSet")}</UI.Text>
-            <UI.Text variant="caption">
+          <div className="flex flex-col gap-3">
+            <p className="text-sm">
+              {translate("library.compare.picker.otherSet")}
+            </p>
+            <p className="text-xs text-muted-foreground">
               {translate("library.compare.picker.otherSetHelp")}
-            </UI.Text>
+            </p>
             <RunChoices
               onPick={onPick}
               runs={sections.otherSet}
             />
-          </UI.Stack>
+          </div>
         )
         : null}
       {runs.hasNextPage
         ? (
-          <UI.Button
+          <LoadingButton
+            className="self-start"
             loading={runs.isFetchingNextPage}
             onClick={() => void runs.fetchNextPage()}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate("library.compare.picker.showMore")}
-          </UI.Button>
+          </LoadingButton>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -180,26 +195,25 @@ export function EvaluationComparePicker(
     });
   };
   return (
-    <UI.Dialog
-      dismissLabel={translate("library.compare.picker.cancel")}
+    <AppDialog
       onOpenChange={(next) => next ? onOpenChange(true) : dismiss()}
       open={open}
       title={translate("library.compare.picker.title")}
-      variant="form"
     >
-      <UI.Stack gap="spacious">
-        <UI.Text variant="muted">
+      <div className="flex flex-col gap-6">
+        <p className="text-sm text-muted-foreground">
           {translate("library.compare.picker.description")}
-        </UI.Text>
+        </p>
         {open ? <PickerBody current={current} onPick={pick} /> : null}
-        <UI.Button
+        <Button
+          className="self-start"
           onClick={dismiss}
           type="button"
-          variant="secondary"
+          variant="outline"
         >
           {translate("library.compare.picker.cancel")}
-        </UI.Button>
-      </UI.Stack>
-    </UI.Dialog>
+        </Button>
+      </div>
+    </AppDialog>
   );
 }

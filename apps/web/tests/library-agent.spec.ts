@@ -78,7 +78,7 @@ for (
         level: 1,
       });
       await expect(title).toBeVisible();
-      await expect(title).toHaveAttribute("data-tone", "muted");
+      await expect(title).toHaveClass(/text-muted-foreground/);
       await expect(
         page.getByText("This agent has no versions yet.", { exact: true }),
       )
@@ -109,7 +109,7 @@ for (
       await expect(details).toContainText("repo.read, repo.write");
       await expect(details).toContainText("system");
       await expect(page.getByTestId("agent-skills")).toBeVisible();
-      const rows = details.locator('[data-ui-component="detailRow"]');
+      const rows = details.locator('[data-slot="detail-row"]');
       await expect(rows).toHaveCount(4);
       const heights = await rows.evaluateAll((nodes) =>
         nodes.map((node) => Math.round(node.getBoundingClientRect().height))
@@ -127,7 +127,7 @@ for (
       // The identifiers say what they are: each label has its help.
       await details.getByRole("button", { name: "Tools it may use" }).click();
       await expect(
-        page.locator('[data-ui-component="helpTip"] .ui-help-tip__panel')
+        page.locator('[data-slot="popover-content"]')
           .filter({
             has: page.getByText(
               "What this agent is allowed to do in a repository.",
@@ -148,7 +148,7 @@ for (
       );
       await page.keyboard.press("Escape");
       await expect(
-        page.locator('[data-ui-component="helpTip"] .ui-help-tip__panel')
+        page.locator('[data-slot="popover-content"]')
           .filter({
             has: page.getByText(
               "What this agent is allowed to do in a repository.",
@@ -239,7 +239,7 @@ for (
     test("Turn off asks first and says what it does; Turn on is direct; both send the version they saw", async ({ page }) => {
       const seen = await open(page);
       await more(page).click();
-      await page.locator(".ui-popover__content").getByRole("button", {
+      await page.locator('[data-slot="popover-content"]').getByRole("button", {
         name: "Turn off",
         exact: true,
       }).click();
@@ -252,7 +252,7 @@ for (
       expect(seen.agentUpdates[0]?.body).toEqual({ enabled: false });
       expect(seen.agentUpdates[0]?.ifMatch).toContain("1");
       await more(page).click();
-      await page.locator(".ui-popover__content").getByRole("button", {
+      await page.locator('[data-slot="popover-content"]').getByRole("button", {
         name: "Turn on",
         exact: true,
       }).click();
@@ -266,7 +266,7 @@ for (
     test("Rename sends only the name", async ({ page }) => {
       const seen = await open(page);
       await more(page).click();
-      await page.locator(".ui-popover__content").getByRole("button", {
+      await page.locator('[data-slot="popover-content"]').getByRole("button", {
         name: "Rename",
       }).click();
       const form = page.getByRole("dialog", { name: "Rename agent" });
@@ -284,7 +284,7 @@ for (
         agents: [{ ...AGENT, activeVersionId: null }],
         agentVersions: VERSIONS,
       });
-      const banner = page.locator('[data-ui-component="alertBanner"]').filter({
+      const banner = page.locator('[data-slot="alert"]').filter({
         hasText: "No version is in use",
       });
       await expect(banner).toContainText("cannot be chosen for new tasks");

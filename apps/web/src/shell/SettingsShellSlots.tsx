@@ -93,20 +93,6 @@ export function OrganizationSectionBreadcrumbs(
   );
 }
 
-export function InOrganization(
-  { children, section }: {
-    readonly children: ReactNode;
-    readonly section: MessageKey;
-  },
-) {
-  return (
-    <>
-      <OrganizationSectionBreadcrumbs section={section} />
-      {children}
-    </>
-  );
-}
-
 export function InstallationBreadcrumbs(
   { children, leaf, section, sectionHref }: {
     readonly children: ReactNode;

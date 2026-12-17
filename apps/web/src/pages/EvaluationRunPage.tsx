@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Input } from "@/components/ui/input";
 import {
   useInfiniteQuery,
   useMutation,
@@ -6,21 +6,20 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useState } from "react";
+import { ChevronDownIcon, Loader2Icon } from "lucide-react";
+import { Notice, type NoticeTone } from "@/components/page-layout";
+import { Combobox } from "@/components/ui/combobox";
+import { StackedRow } from "@/components/ui/data-table";
 import {
-  Breadcrumbs,
-  Combobox,
   DescriptionItem,
   DescriptionList,
-  Disclosure,
-  InlineNotice,
+} from "@/components/ui/description-list";
+import {
+  Breadcrumbs,
   PageHeader,
-  SegmentedControl,
   SettingsContent,
-  StackedRow,
-  StatTile,
-  UsageMeter,
-} from "@bakery/ui";
-import { Loader2Icon } from "lucide-react";
+} from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -78,6 +77,7 @@ import {
   pendingMeasurements,
 } from "./library/evaluations-start.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { UsageMeter } from "./batches/batch-parts.tsx";
 
 const BADGE_VARIANT = {
   neutral: "secondary",
@@ -91,6 +91,71 @@ const BADGE_VARIANT = {
 >;
 
 /** Money in the page's words: an amount under a cent reads "Less than $0.01", never "$0.00". */
+
+const NOTICE_TONE: Readonly<Record<EvaluationTone, NoticeTone>> = {
+  neutral: "information",
+  information: "information",
+  success: "success",
+  warning: "warning",
+  danger: "error",
+};
+
+function StatTile(
+  { label, value, detail }: Readonly<{
+    label: string;
+    value: ReactNode;
+    detail?: ReactNode;
+  }>,
+) {
+  return (
+    <section className="flex min-w-0 flex-col gap-1 rounded-lg border p-4">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xl font-semibold tracking-tight break-words">
+        {value}
+      </p>
+      {detail
+        ? <p className="text-xs text-muted-foreground">{detail}</p>
+        : null}
+    </section>
+  );
+}
+
+type FilterOption = Readonly<{ label: string; value: string }>;
+
+function FilterChoices(
+  { label, name, onChange, options, value }: Readonly<{
+    label: string;
+    name: string;
+    onChange: (value: string) => void;
+    options: readonly FilterOption[];
+    value: string;
+  }>,
+) {
+  return (
+    <fieldset
+      aria-label={label}
+      className="m-0 flex min-w-0 flex-wrap gap-1 border-0 p-0"
+    >
+      {options.map((option) => (
+        <label
+          className="relative inline-flex cursor-pointer items-center rounded-md border px-2.5 py-1 text-xs font-medium text-muted-foreground has-checked:border-primary has-checked:bg-muted has-checked:text-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-coarse:min-h-11"
+          key={option.value}
+        >
+          <Input
+            checked={option.value === value}
+            className="absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-md border-0 p-0 opacity-0 shadow-none"
+            name={name}
+            onChange={(event) => onChange(event.target.value)}
+            type="radio"
+            value={option.value}
+          />
+          {option.label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 function useMoney(): (amount: string) => string {
   const { translate } = useI18n();
   return (amount) =>
@@ -268,9 +333,8 @@ function CostSection({ batch }: { readonly batch: EvaluationBatch }) {
             <UsageMeter
               label={translate("library.evaluation.cost.meter.label")}
               limit={Number(budget.limitUsd)}
-              state={budget.status === "exhausted"
-                ? "paused"
-                : budget.status === "unsettled"
+              state={budget.status === "exhausted" ||
+                  budget.status === "unsettled"
                 ? "warning"
                 : "ok"}
               value={Number(budget.settledUsd)}
@@ -374,13 +438,22 @@ function SampledSection(
       </p>
       {report.total > 0
         ? (
-          <Disclosure
+          <details
+            className="group flex flex-col"
             data-testid="evaluation-sampled-results"
-            onOpenChange={setOpened}
-            summary={translate("library.evaluation.sampled.show", {
-              count: report.total,
-            })}
+            onToggle={(event) => setOpened(event.currentTarget.open)}
           >
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md py-1 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+              <span>
+                {translate("library.evaluation.sampled.show", {
+                  count: report.total,
+                })}
+              </span>
+              <ChevronDownIcon
+                aria-hidden="true"
+                className="size-4 text-muted-foreground transition-transform group-open:rotate-180"
+              />
+            </summary>
             {read.isError
               ? (
                 <ArtifactNotice tone="error">
@@ -440,7 +513,7 @@ function SampledSection(
                 </Button>
               )
               : null}
-          </Disclosure>
+          </details>
         )
         : null}
     </Card>
@@ -717,13 +790,12 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
       />
     )
     : (
-      <SegmentedControl
-        aria-label={filterLabel}
+      <FilterChoices
+        label={filterLabel}
         name="evaluation-filter"
         onChange={chooseFilter}
         options={filterOptions}
         value={filter ?? ""}
-        variant="inline"
       />
     );
   const repeatsByCase = new Map(
@@ -1001,10 +1073,9 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
           : null}
         {measuringNotice}
         <div className="flex flex-col gap-6">
-          <InlineNotice
+          <Notice
             data-testid="evaluation-gate"
-            icon={gate.icon}
-            tone={gate.tone}
+            tone={NOTICE_TONE[gate.tone]}
             action={phone || gate.show === null ? undefined : showButton}
           >
             <div className="flex flex-col gap-2">
@@ -1014,7 +1085,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
               </div>
               {phone && gate.show !== null ? showButton : null}
             </div>
-          </InlineNotice>
+          </Notice>
 
           <Card className="px-6" data-testid="evaluation-results">
             <h2 className="m-0 flex items-center gap-1 text-base font-medium">
