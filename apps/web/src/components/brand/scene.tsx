@@ -9,12 +9,20 @@ const urls = import.meta.glob<string>(
 
 const HEIGHTS = {
   "not-found": 895,
-  forbidden: 899,
+  "not-found-pantry": 1021,
   "server-error": 983,
+  forbidden: 899,
   offline: 869,
   reconnecting: 999,
   maintenance: 914,
+  "empty-tasks": 960,
+  "empty-sessions": 960,
+  "empty-workers": 961,
+  "empty-search": 1009,
   loading: 1215,
+  success: 1043,
+  welcome: 1181,
+  "sign-in-hero": 1009,
 } as const;
 
 export type SceneId = keyof typeof HEIGHTS;

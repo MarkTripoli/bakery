@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Scene } from "@bakery/ui";
+import { Scene } from "@/components/brand/scene";
 import { Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
@@ -27,7 +27,6 @@ import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { useTheme } from "../../app/theme-provider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import { LibraryRows } from "./LibraryRows.tsx";
 import {
@@ -54,7 +53,6 @@ export function SkillsTab(
     readonly offline: boolean;
   },
 ) {
-  const { resolvedTheme } = useTheme();
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const navigate = useNavigate();
@@ -227,7 +225,7 @@ export function SkillsTab(
         <EmptyHeader>
           {q === undefined ? null : (
             <EmptyMedia>
-              <Scene scene="empty-search" theme={resolvedTheme} />
+              <Scene scene="empty-search" />
             </EmptyMedia>
           )}
           <h2 className="text-lg font-medium tracking-tight text-foreground">
