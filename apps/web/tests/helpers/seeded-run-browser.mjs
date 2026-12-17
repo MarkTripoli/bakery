@@ -176,7 +176,7 @@ async function proveIntake(page, baseUrl, organizationId) {
     .toBeVisible();
   // A draft task offers the fixed-preset start; its run state is the server's.
   await expect(page.getByText("Start a run", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+  await expect(page.getByRole("button", { name: "Start agent", exact: true }))
     .toBeVisible();
   // Activating another profile must not retarget the existing task's pins.
   await create(`/v1/repositories/${repo.id}/profiles`, {
