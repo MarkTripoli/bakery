@@ -52,6 +52,16 @@ function readServerTheme(): DocumentTheme {
   return "light";
 }
 
+const toastTone = {
+  success:
+    "border-success/50 bg-[color-mix(in_oklab,var(--color-success)_14%,var(--color-popover))] text-popover-foreground [&_[data-slot=toast-icon]]:text-success",
+  information: "border-border bg-popover text-popover-foreground",
+  warning:
+    "border-warning/60 bg-[color-mix(in_oklab,var(--color-warning)_16%,var(--color-popover))] text-popover-foreground [&_[data-slot=toast-icon]]:text-warning",
+  error:
+    "border-destructive/50 bg-[color-mix(in_oklab,var(--color-destructive)_14%,var(--color-popover))] text-popover-foreground [&_[data-slot=toast-icon]]:text-destructive",
+} as const;
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useSyncExternalStore(
     subscribeToDocumentTheme,
@@ -63,6 +73,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme}
       className="toaster group"
+      toastOptions={{
+        classNames: {
+          success: toastTone.success,
+          info: toastTone.information,
+          warning: toastTone.warning,
+          error: toastTone.error,
+        },
+      }}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -81,4 +99,4 @@ const Toaster = ({ ...props }: ToasterProps) => {
   );
 };
 
-export { Toaster };
+export { Toaster, toastTone };
