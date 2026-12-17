@@ -1,6 +1,7 @@
-import type { HTMLAttributes, ReactNode, Ref } from "react";
+import { type HTMLAttributes, type ReactNode, type Ref, useRef } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { Scene } from "../atoms/Scene.tsx";
+import { useDocumentTheme } from "../atoms/use-document-theme.ts";
 import type { SceneId } from "../brand/scene-assets.ts";
 import "../feedback.css";
 
@@ -47,6 +48,8 @@ export function EmptyState(
     ...props
   }: EmptyStateProps,
 ) {
+  const root = useRef<HTMLElement>(null);
+  const theme = useDocumentTheme(root);
   const Title = headingLevel === 1 ? "h1" : "h2";
   return (
     <section
@@ -56,6 +59,7 @@ export function EmptyState(
         layout === "centered" ? "ui-empty-state--centered" : "",
       ].filter(Boolean).join(" ")}
       {...props}
+      ref={root}
       data-align={align === "start" || (scene && align === undefined)
         ? "start"
         : undefined}
@@ -67,7 +71,7 @@ export function EmptyState(
       data-variant={variant}
     >
       {icon ? <div className="ui-empty-state__icon">{icon}</div> : null}
-      {scene ? <Scene scene={scene} /> : null}
+      {scene ? <Scene scene={scene} theme={theme} /> : null}
       <Title
         className="ui-feedback-title"
         ref={titleRef}

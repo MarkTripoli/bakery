@@ -2,10 +2,10 @@ export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
 export type ResolvedTheme = Exclude<Theme, "system">;
 
-export const THEME_STORAGE_KEY = "bakery.theme.v1";
+const THEME_STORAGE_KEY = "bakery.theme.v1";
 const DARK_SCHEME = "(prefers-color-scheme: dark)";
 
-export function parseTheme(value: unknown): Theme {
+function parseTheme(value: unknown): Theme {
   switch (value) {
     case "system":
     case "light":

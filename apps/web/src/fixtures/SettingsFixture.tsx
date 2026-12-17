@@ -1,10 +1,11 @@
-import { useTheme } from "@/app/theme-provider";
 import type { MouseEvent } from "react";
 import { useState } from "react";
 import * as UI from "@bakery/ui";
 import { I18nText, useI18n } from "../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../app/responsive.ts";
 import { securityHubSpecimens } from "./auth/security-hub.tsx";
+import { useTheme } from "../app/theme-provider.tsx";
+import { type Theme, THEMES } from "../app/theme.ts";
 
 export const settingsRoutes = [
   {
@@ -185,8 +186,8 @@ function AppearanceControls() {
         aria-label={translate("shell.states.themeLabel")}
         name="appearance-theme"
         onChange={(value) => {
-          if (UI.THEMES.includes(value as UI.Theme)) {
-            setTheme(value as UI.Theme);
+          if (THEMES.includes(value as Theme)) {
+            setTheme(value as Theme);
           }
         }}
         options={[

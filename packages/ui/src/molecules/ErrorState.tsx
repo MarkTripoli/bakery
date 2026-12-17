@@ -1,6 +1,7 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import { type HTMLAttributes, type ReactNode, useRef } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { Scene } from "../atoms/Scene.tsx";
+import { useDocumentTheme } from "../atoms/use-document-theme.ts";
 import type { SceneId } from "../brand/scene-assets.ts";
 import "../feedback.css";
 
@@ -32,6 +33,8 @@ export function ErrorState(
     ...props
   }: ErrorStateProps,
 ) {
+  const root = useRef<HTMLElement>(null);
+  const theme = useDocumentTheme(root);
   const Title = (headingLevel ?? (variant === "page" ? 1 : 2)) === 1
     ? "h1"
     : "h2";
@@ -43,12 +46,13 @@ export function ErrorState(
       ).join(" ")}
       role="alert"
       {...props}
+      ref={root}
       data-layout={layout === "centered" ? "centered" : undefined}
       data-ui-component="errorState"
       data-state={state}
       data-variant={variant}
     >
-      {scene ? <Scene scene={scene} /> : null}
+      {scene ? <Scene scene={scene} theme={theme} /> : null}
       <Title className="ui-feedback-title">{title}</Title>
       {description
         ? <div className="ui-feedback-description">{description}</div>

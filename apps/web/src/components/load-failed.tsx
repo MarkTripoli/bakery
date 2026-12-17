@@ -1,4 +1,3 @@
-import { useTheme } from "@/app/theme-provider";
 import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
 import { Scene, type SceneId } from "@bakery/ui";
 import { LoaderCircleIcon } from "lucide-react";
@@ -11,6 +10,7 @@ import {
   EmptyMedia,
 } from "@/components/ui/empty";
 import { cn } from "@/lib/utils";
+import { useTheme } from "../app/theme-provider.tsx";
 
 export type LoadFailedStateProps =
   & Omit<

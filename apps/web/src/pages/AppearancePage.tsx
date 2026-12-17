@@ -1,4 +1,3 @@
-import { useTheme } from "@/app/theme-provider";
 import { useMemo, useState } from "react";
 import { useUnsavedChanges } from "../app/unsaved-changes.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,6 +27,7 @@ import {
   AppearanceScreen,
 } from "../screens/AppearanceScreen.tsx";
 import type { SecurityAsyncKind } from "../screens/security-async.tsx";
+import { useTheme } from "../app/theme-provider.tsx";
 
 const LOCALE_NAME_KEYS: Readonly<Record<string, MessageKey>> = {
   en: "organizationSettings.language.name.en",

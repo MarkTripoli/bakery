@@ -1,4 +1,3 @@
-import { useTheme } from "@/app/theme-provider";
 import type { MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -33,6 +32,7 @@ import {
   serverSummary,
   type SettingsSummary,
 } from "./settings-index/summaries.ts";
+import { useTheme } from "../app/theme-provider.tsx";
 
 export function SettingsIndexPage() {
   const { identity } = useSession();

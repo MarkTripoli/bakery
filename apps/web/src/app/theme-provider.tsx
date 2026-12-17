@@ -16,7 +16,6 @@ import {
   type Theme,
   themeMediaQuery,
 } from "./theme.ts";
-export type { ResolvedTheme, Theme } from "./theme.ts";
 
 type ThemeContextValue = {
   resolvedTheme: ResolvedTheme;
@@ -25,58 +24,48 @@ type ThemeContextValue = {
 };
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-export type ThemeProviderProps = {
+type ThemeProviderProps = {
   children: ReactNode;
-  defaultTheme?: Theme;
   locale?: string;
   direction?: "ltr" | "rtl";
 };
 
-export function ThemeProvider({
-  children,
-  defaultTheme,
-  direction = "ltr",
-  locale,
-}: ThemeProviderProps) {
-  const ownsDocument = defaultTheme === undefined;
-  const [theme, setThemeState] = useState<Theme>(() =>
-    defaultTheme ?? readStoredTheme()
-  );
+export function ThemeProvider(
+  { children, direction = "ltr", locale }: ThemeProviderProps,
+) {
+  const [theme, setThemeState] = useState<Theme>(readStoredTheme);
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
-    resolveTheme(defaultTheme ?? readStoredTheme())
+    resolveTheme(readStoredTheme())
   );
 
   const setTheme = useCallback((nextTheme: Theme) => {
     persistTheme(nextTheme);
     setThemeState(nextTheme);
-    setResolvedTheme(
-      ownsDocument ? applyThemeToDocument(nextTheme) : resolveTheme(nextTheme),
-    );
-  }, [ownsDocument]);
+    setResolvedTheme(applyThemeToDocument(nextTheme));
+  }, []);
 
   useEffect(() => {
     const media = themeMediaQuery();
     if (!media || theme !== "system") return;
     const update = () => {
       setResolvedTheme(resolveTheme("system", media.matches));
-      if (ownsDocument) applyThemeToDocument("system");
+      applyThemeToDocument("system");
     };
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
-  }, [ownsDocument, theme]);
+  }, [theme]);
 
   useEffect(() => {
-    if (ownsDocument) applyThemeToDocument(theme);
-  }, [ownsDocument, theme]);
+    applyThemeToDocument(theme);
+  }, [theme]);
 
   useEffect(() => {
-    if (!ownsDocument) return;
     const root = globalThis.document?.documentElement;
     if (!root) return;
     if (locale) root.lang = locale;
     root.dir = direction;
-  }, [direction, locale, ownsDocument]);
+  }, [direction, locale]);
 
   const value = useMemo(() => ({ resolvedTheme, setTheme, theme }), [
     resolvedTheme,

@@ -10,12 +10,12 @@ import {
   UserIcon,
 } from "lucide-react";
 import { LogoMark } from "@bakery/ui";
-import { useTheme } from "@/app/theme-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { useTheme } from "../../app/theme-provider.tsx";
 
 function AuthThemeButton() {
   const { translate } = useI18n();

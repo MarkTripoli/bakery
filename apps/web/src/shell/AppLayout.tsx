@@ -1,4 +1,3 @@
-import { useTheme } from "@/app/theme-provider";
 import {
   type ErrorComponentProps,
   Outlet,
@@ -75,6 +74,7 @@ import {
 import { ShellSlotsProvider, useShellSlotTargets } from "./shell-slots.tsx";
 import { ErrorStatus, NotFoundStatus } from "./status-pages.tsx";
 import { preloadOfflineScenes } from "./status-scene-preload.ts";
+import { useTheme } from "../app/theme-provider.tsx";
 
 type ShellNavigate = (
   event: MouseEvent<HTMLAnchorElement>,

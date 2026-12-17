@@ -1,6 +1,7 @@
-import type { HTMLAttributes } from "react";
+import { type HTMLAttributes, useRef } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { Scene } from "../atoms/Scene.tsx";
+import { useDocumentTheme } from "../atoms/use-document-theme.ts";
 import "../feedback.css";
 import "./loading-screen.css";
 
@@ -11,8 +12,11 @@ export type LoadingScreenProps =
   };
 
 export function LoadingScreen({ message, ...props }: LoadingScreenProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const theme = useDocumentTheme(root);
   return (
     <div
+      ref={root}
       aria-busy="true"
       className="ui-loading-screen"
       role="status"
@@ -21,7 +25,7 @@ export function LoadingScreen({ message, ...props }: LoadingScreenProps) {
       data-state="loading"
       data-variant="default"
     >
-      <Scene scene="loading" size="page" />
+      <Scene scene="loading" size="page" theme={theme} />
       <p className="ui-loading-screen__message">{message}</p>
     </div>
   );

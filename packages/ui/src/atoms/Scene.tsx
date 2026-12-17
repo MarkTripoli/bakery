@@ -1,7 +1,6 @@
 import { type ImgHTMLAttributes, useState } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { scene, type SceneId } from "../brand/scene-assets.ts";
-import { useOptionalTheme } from "./ThemeProvider.tsx";
 import type { ResolvedTheme } from "./theme.ts";
 import { useHeldArt } from "./use-held-art.ts";
 import "./scene.css";
@@ -15,7 +14,7 @@ export type SceneProps =
     scene: SceneId;
     size?: "area" | "page";
     decorative?: boolean;
-    theme?: ResolvedTheme;
+    theme: ResolvedTheme;
   };
 
 export function Scene(
@@ -23,12 +22,10 @@ export function Scene(
     scene: sceneId,
     size = "area",
     decorative = true,
-    theme: themeOverride,
+    theme: resolvedTheme,
     ...props
   }: SceneProps,
 ) {
-  const contextTheme = useOptionalTheme()?.resolvedTheme;
-  const resolvedTheme = themeOverride ?? contextTheme ?? "light";
   const artFor = (theme: typeof resolvedTheme) => {
     const small = scene(sceneId, { theme, width: 600 });
     return { small, art: size === "page" ? scene(sceneId, { theme }) : small };

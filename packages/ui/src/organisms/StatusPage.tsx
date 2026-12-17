@@ -1,6 +1,7 @@
 import { type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { Scene } from "../atoms/Scene.tsx";
+import { useDocumentTheme } from "../atoms/use-document-theme.ts";
 import "./status-page.css";
 
 export type StatusPageScene =
@@ -26,19 +27,22 @@ export function StatusPage(
     StatusPageProps,
 ) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const root = useRef<HTMLElement>(null);
+  const theme = useDocumentTheme(root);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, []);
   return (
     <section
       {...props}
+      ref={root}
       className="ui-status-page"
       data-ui-component="statusPage"
       data-scene={sceneId}
       data-state="default"
       data-variant={sceneId}
     >
-      <Scene scene={sceneId} size="page" />
+      <Scene scene={sceneId} size="page" theme={theme} />
       <h1 className="ui-status-page__title" ref={heading} tabIndex={-1}>
         {title}
       </h1>

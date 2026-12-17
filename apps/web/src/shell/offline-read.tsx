@@ -1,4 +1,3 @@
-import { useTheme } from "@/app/theme-provider";
 import { onlineManager } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { type ReactNode, useSyncExternalStore } from "react";
@@ -8,6 +7,7 @@ import {
 } from "@/components/load-failed";
 import { isNetworkFailure } from "../app/async-state.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { useTheme } from "../app/theme-provider.tsx";
 
 export const waitsForConnection = (
   read: Readonly<{ isPending: boolean; isPaused: boolean }>,

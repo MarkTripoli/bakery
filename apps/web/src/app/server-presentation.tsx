@@ -1,4 +1,3 @@
-import { useTheme } from "@/app/theme-provider";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
@@ -12,6 +11,8 @@ import * as organizationSelection from "./organization-selection.ts";
 import { useProtectedScope } from "./query-scope-context.tsx";
 import type { ProtectedScope } from "./query-scope.ts";
 import { useSession } from "./session-context.tsx";
+import { useTheme } from "./theme-provider.tsx";
+import type { Theme } from "./theme.ts";
 
 /**
  * The scope presentation preferences are read under: the selected
@@ -159,7 +160,7 @@ export function usePreferenceSaver(): (
 export function useThemePreference() {
   const { setTheme, theme } = useTheme();
   const save = usePreferenceSaver();
-  const choose = useCallback((next: UI.Theme) => {
+  const choose = useCallback((next: Theme) => {
     setTheme(next);
     return save({ theme: next });
   }, [save, setTheme]);

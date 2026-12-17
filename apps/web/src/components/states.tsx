@@ -1,4 +1,3 @@
-import { useTheme } from "@/app/theme-provider";
 import type { ReactNode } from "react";
 import { LoaderCircleIcon } from "lucide-react";
 import { Scene, type SceneId } from "@bakery/ui";
@@ -12,6 +11,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { useTheme } from "../app/theme-provider.tsx";
 
 export type StateAction = Readonly<{
   label: string;

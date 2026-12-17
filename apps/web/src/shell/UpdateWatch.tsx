@@ -1,4 +1,3 @@
-import { useTheme } from "@/app/theme-provider";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef, useState } from "react";
 import * as UI from "@bakery/ui";
@@ -19,6 +18,7 @@ import {
   UPDATING_POLL_MS,
   updatingTooLong,
 } from "./update-watch.ts";
+import { useTheme } from "../app/theme-provider.tsx";
 
 type Watched = Readonly<{
   watch: UpdateWatchState;
