@@ -63,12 +63,33 @@ function clipBounds(card: HTMLElement) {
   return { bottom, left, right, top };
 }
 
+const SHEET_GAP = 16;
+
+function pinSheetToWindow(card: HTMLElement) {
+  card.style.left = "";
+  card.style.right = "";
+  card.style.bottom = "";
+  const style = globalThis.getComputedStyle(card);
+  const box = card.getBoundingClientRect();
+  const width = globalThis.document.documentElement.clientWidth;
+  const left = parseFloat(style.left) + SHEET_GAP - box.left;
+  const right = parseFloat(style.right) + box.right - (width - SHEET_GAP);
+  const bottom = parseFloat(style.bottom) + box.bottom -
+    (globalThis.innerHeight - SHEET_GAP);
+  card.style.left = `${left}px`;
+  card.style.right = `${right}px`;
+  card.style.bottom = `${bottom}px`;
+}
+
 function placeCard(card: HTMLElement) {
   card.style.insetInlineStart = "";
   card.style.maxInlineSize = "";
   card.style.insetBlockStart = "";
   card.style.insetBlockEnd = "";
-  if (globalThis.getComputedStyle(card).position === "fixed") return;
+  if (globalThis.getComputedStyle(card).position === "fixed") {
+    pinSheetToWindow(card);
+    return;
+  }
   const { bottom, left, right, top } = clipBounds(card);
   const room = right - left - 2 * EDGE_GAP;
   let box = card.getBoundingClientRect();
@@ -159,7 +180,11 @@ export function Reference(
     };
     place();
     globalThis.addEventListener("resize", place);
-    return () => globalThis.removeEventListener("resize", place);
+    globalThis.addEventListener("scroll", place, true);
+    return () => {
+      globalThis.removeEventListener("resize", place);
+      globalThis.removeEventListener("scroll", place, true);
+    };
   }, [open]);
 
   useEffect(() => {
