@@ -1,5 +1,9 @@
 import { useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ArtifactAlertDialog, ArtifactNotice } from "../ArtifactPublish.tsx";
 import type { RepositoryResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { NAME_LIMIT } from "./repository-state.ts";
@@ -31,6 +35,14 @@ export function EditRepositoryDialog(
     : null;
   const changed = branch.trim() !== repository.defaultBranch;
   const pending = change.pending;
+  const branchHint = translate("projects.repository.edit.branchHelp" as never);
+  const branchMessage = tried && branchError !== null
+    ? translate(
+      (branchError === "empty"
+        ? "projects.repository.edit.branchEmpty"
+        : "projects.repository.settings.branchesTooLong") as never,
+    )
+    : undefined;
   const save = () => {
     setTried(true);
     if (branchError === "tooLong") {
@@ -42,29 +54,37 @@ export function EditRepositoryDialog(
     });
   };
   return (
-    <UI.AlertDialog
+    <ArtifactAlertDialog
       open
       onOpenChange={(open) => !open && !pending && onClose()}
-      state={pending ? "confirming" : "open"}
+      busy={pending}
       title={translate("projects.repository.edit.title" as never)}
       cancelAction={
-        <UI.Button variant="secondary" disabled={pending} onClick={onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          onClick={onClose}
+        >
           {translate("core.actions.cancel" as never)}
-        </UI.Button>
+        </Button>
       }
       confirmAction={
-        <UI.Button
-          variant="primary"
+        <Button
+          type="button"
           disabled={!changed || pending}
-          loading={pending}
+          aria-busy={pending || undefined}
           onClick={save}
         >
+          {pending
+            ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+            : null}
           {translate(
             (pending
               ? "projects.repository.edit.saving"
               : "projects.repository.edit.save") as never,
           )}
-        </UI.Button>
+        </Button>
       }
     >
       <form
@@ -74,54 +94,54 @@ export function EditRepositoryDialog(
           save();
         }}
       >
-        <UI.Stack gap="standard">
-          <UI.Field
+        <div className="flex flex-col gap-4">
+          <FormField
             label={translate("projects.repository.edit.branch" as never)}
             htmlFor={`${id}-branch`}
             required
-            hint={translate("projects.repository.edit.branchHelp" as never)}
-            error={tried && branchError !== null
-              ? translate(
-                (branchError === "empty"
-                  ? "projects.repository.edit.branchEmpty"
-                  : "projects.repository.settings.branchesTooLong") as never,
-              )
-              : undefined}
+            hint={branchHint}
+            error={branchMessage}
           >
-            <UI.TextInput
+            <Input
               id={`${id}-branch`}
               name="defaultBranch"
               type="text"
               autoComplete="off"
               value={branch}
-              invalid={tried && branchError !== null || undefined}
-              onChange={setBranch}
+              aria-describedby={fieldDescription(
+                `${id}-branch`,
+                branchMessage,
+                branchHint,
+              )}
+              aria-invalid={tried && branchError !== null || undefined}
+              aria-required="true"
+              onChange={(event) => setBranch(event.currentTarget.value)}
             />
-          </UI.Field>
+          </FormField>
           {change.failure === "conflict"
             ? (
-              <UI.InlineNotice
+              <ArtifactNotice
                 tone="warning"
                 action={
-                  <UI.Button variant="quiet" onClick={change.reload}>
+                  <Button type="button" variant="ghost" onClick={change.reload}>
                     {translate("projects.repository.edit.reload" as never)}
-                  </UI.Button>
+                  </Button>
                 }
               >
                 {translate("projects.repository.edit.changed" as never)}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : change.failure !== null
             ? (
-              <UI.InlineNotice tone="error">
+              <ArtifactNotice tone="error">
                 {translate(
                   `projects.list.failure.${change.failure}` as never,
                 )}
-              </UI.InlineNotice>
+              </ArtifactNotice>
             )
             : null}
-        </UI.Stack>
+        </div>
       </form>
-    </UI.AlertDialog>
+    </ArtifactAlertDialog>
   );
 }

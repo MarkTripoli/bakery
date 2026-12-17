@@ -189,7 +189,7 @@ export function Notice(
       <AlertDescription className="flex min-w-0 flex-col gap-3 text-current md:flex-row md:items-center md:justify-between">
         {children
           ? (
-            <div data-slot="notice-content" className="min-w-0">
+            <div data-slot="notice-content" className="min-w-0 md:flex-1">
               {children}
             </div>
           )
@@ -316,33 +316,6 @@ export function PageCrumbs(
         })}
       </BreadcrumbList>
     </Breadcrumb>
-  );
-}
-
-export function PageHeader(
-  { title, subtitle, actions }: Readonly<{
-    title: ReactNode;
-    subtitle?: ReactNode;
-    actions?: ReactNode;
-  }>,
-) {
-  return (
-    <header
-      data-slot="page-header"
-      className="flex flex-col gap-3 border-b pb-4 md:flex-row md:items-start md:justify-between"
-    >
-      <div className="flex min-w-0 flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight break-words">
-          {title}
-        </h1>
-        {subtitle
-          ? <div className="text-sm text-muted-foreground">{subtitle}</div>
-          : null}
-      </div>
-      {actions
-        ? <div className="flex flex-wrap items-center gap-2">{actions}</div>
-        : null}
-    </header>
   );
 }
 

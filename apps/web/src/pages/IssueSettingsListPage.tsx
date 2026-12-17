@@ -1,7 +1,11 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Notice, PageFrame, PageTitle } from "@/components/page-layout";
+import { NothingHereState } from "@/components/states";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   connectionRepositoriesQueryOptions,
@@ -23,14 +27,14 @@ import {
 } from "./issues/settings-model.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
-const BADGE_TONE: Record<
+const BADGE_VARIANT: Record<
   SourceBadge,
-  "success" | "warning" | "danger" | "neutral"
+  "secondary" | "outline" | "destructive"
 > = {
-  working: "success",
-  trouble: "warning",
-  reconnecting: "danger",
-  notReadYet: "neutral",
+  working: "secondary",
+  trouble: "outline",
+  reconnecting: "destructive",
+  notReadYet: "outline",
 };
 
 export function IssueSettingsListPage() {
@@ -69,18 +73,16 @@ export function IssueSettingsListPage() {
   );
 
   return (
-    <UI.Stack gap="spacious" data-testid="issue-settings-list">
-      <UI.PageHeader
-        flush
+    <PageFrame data-testid="issue-settings-list">
+      <PageTitle
         title={translate("issues.settings.title")}
         subtitle={translate("issues.settings.description")}
-        variant="list"
       />
       {notAdmin && !refused && !notConnected
         ? (
-          <UI.InlineNotice tone="information">
+          <Notice tone="information">
             {translate("issues.settings.adminOnly")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
       {refused
@@ -88,7 +90,7 @@ export function IssueSettingsListPage() {
         : loading
         ? (
           <LoadingArea page>
-            <UI.Skeleton shape="row" />
+            <Skeleton className="h-9 w-full" data-shape="row" />
           </LoadingArea>
         )
         : failed
@@ -98,17 +100,18 @@ export function IssueSettingsListPage() {
             title={translate("issues.settings.error.title")}
             description={translate("issues.settings.error.description")}
             action={
-              <UI.Button
+              <Button
+                className="pointer-coarse:h-11"
                 onClick={() => {
                   void repositories.refetch();
                   void sources.refetch();
                   void connection.refetch();
                 }}
                 type="button"
-                variant="secondary"
+                variant="outline"
               >
                 {translate("issues.settings.error.retry")}
-              </UI.Button>
+              </Button>
             }
           />
         )
@@ -123,102 +126,100 @@ export function IssueSettingsListPage() {
         )
         : rows.length === 0
         ? (
-          <UI.EmptyState
+          <NothingHereState
             title={translate("issues.settings.empty.title")}
             description={translate("issues.settings.empty.description")}
             action={isAdmin
-              ? (
-                <UI.Button
-                  onClick={() =>
-                    void navigate({
-                      to: "/settings/organization/integrations",
-                    })}
-                  type="button"
-                >
-                  {translate("issues.settings.empty.open")}
-                </UI.Button>
-              )
+              ? {
+                label: translate("issues.settings.empty.open"),
+                onClick: () =>
+                  void navigate({
+                    to: "/settings/organization/integrations",
+                  }),
+              }
               : undefined}
-            variant="firstUse"
           />
         )
         : (
-          <UI.Stack gap="compact" data-testid="issue-settings-rows">
+          <ul
+            className="m-0 flex list-none flex-col divide-y rounded-lg border p-0"
+            data-testid="issue-settings-rows"
+          >
             {rows.map((row) => {
               const form = formOf(row.source);
               const badge = badgeOf(row.source);
               const age = readAgeOf(row.source, now);
               const name = `${row.repository.owner}/${row.repository.name}`;
               return (
-                <UI.Stack
+                <li
+                  className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between"
                   data-testid="issue-settings-row"
-                  gap="compact"
                   key={row.repository.id}
                 >
-                  <UI.Inline gap="standard" variant="between">
-                    <UI.Stack gap="tight">
-                      <UI.Text variant="strong">{name}</UI.Text>
-                      <UI.Text variant="muted">
-                        {form.enabled
-                          ? translate("issues.settings.row.taking", {
-                            label: form.start,
-                            automatic: translate(
-                              form.automatic
-                                ? "issues.settings.row.automatic"
-                                : "issues.settings.row.manual",
-                            ),
-                          })
-                          : translate("issues.settings.row.notTaking")}
-                      </UI.Text>
-                    </UI.Stack>
-                    <UI.Inline gap="compact">
-                      <UI.Badge tone={BADGE_TONE[badge]}>
-                        {translate(`issues.settings.badge.${badge}` as never)}
-                      </UI.Badge>
-                      {age === null ? null : (
-                        <UI.Text variant="muted">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="text-sm font-medium break-words">
+                      {name}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {form.enabled
+                        ? translate("issues.settings.row.taking", {
+                          label: form.start,
+                          automatic: translate(
+                            form.automatic
+                              ? "issues.settings.row.automatic"
+                              : "issues.settings.row.manual",
+                          ),
+                        })
+                        : translate("issues.settings.row.notTaking")}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={BADGE_VARIANT[badge]}>
+                      {translate(`issues.settings.badge.${badge}` as never)}
+                    </Badge>
+                    {age === null
+                      ? null
+                      : (
+                        <span className="text-sm text-muted-foreground">
                           {age === "now"
                             ? translate("issues.settings.read.now")
                             : translate(
                               `issues.settings.read.${age.unit}` as never,
                               { count: age.count },
                             )}
-                        </UI.Text>
+                        </span>
                       )}
-                      <UI.Button
-                        disabled={offline}
-                        onClick={() => {
-                          if (row.source === null) {
-                            // The Choose repositories sheet is where a
-                            // repository first takes issues: it asks for the
-                            // two labels a source cannot exist without.
-                            void navigate({
-                              to: "/tasks/issues",
-                              search: { choose: true },
-                            });
-                            return;
-                          }
+                    <Button
+                      className="pointer-coarse:h-11"
+                      disabled={offline}
+                      onClick={() => {
+                        if (row.source === null) {
                           void navigate({
-                            to: "/tasks/issues/settings/$sourceId",
-                            params: { sourceId: row.source.id },
+                            to: "/tasks/issues",
+                            search: { choose: true },
                           });
-                        }}
-                        type="button"
-                        variant={row.source === null ? "primary" : "secondary"}
-                      >
-                        {translate(
-                          row.source === null
-                            ? "issues.settings.row.setUp"
-                            : "issues.settings.row.open",
-                        )}
-                      </UI.Button>
-                    </UI.Inline>
-                  </UI.Inline>
-                </UI.Stack>
+                          return;
+                        }
+                        void navigate({
+                          to: "/tasks/issues/settings/$sourceId",
+                          params: { sourceId: row.source.id },
+                        });
+                      }}
+                      type="button"
+                      variant={row.source === null ? "default" : "outline"}
+                    >
+                      {translate(
+                        row.source === null
+                          ? "issues.settings.row.setUp"
+                          : "issues.settings.row.open",
+                      )}
+                    </Button>
+                  </div>
+                </li>
               );
             })}
-          </UI.Stack>
+          </ul>
         )}
-    </UI.Stack>
+    </PageFrame>
   );
 }

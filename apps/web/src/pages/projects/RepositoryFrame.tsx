@@ -1,7 +1,22 @@
 import { type ReactNode, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { ChevronLeftIcon } from "lucide-react";
+import {
+  Breadcrumbs,
+  PageHeader,
+  SettingsContent,
+} from "@/components/ui/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ArtifactAlertDialog, ArtifactNotice } from "../ArtifactPublish.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   applicationQueryOptions,
@@ -28,20 +43,20 @@ export function RepositoryBreadcrumbs({ name }: { name?: string }) {
   return (
     <>
       <ShellSlot name="back">
-        <UI.Link
-          variant="quiet"
+        <InlineLink
+          className="inline-flex items-center gap-1 text-foreground no-underline"
           href={PROJECTS_HOME}
           onClick={(event) => {
             event.preventDefault();
             void navigate({ to: PROJECTS_HOME });
           }}
         >
-          <UI.IconGlyph name="chevron-left" />
+          <ChevronLeftIcon aria-hidden="true" className="size-4" />
           {translate("projects.list.title" as never)}
-        </UI.Link>
+        </InlineLink>
       </ShellSlot>
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
+        <Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
           items={[
             settingsCrumb(translate("shell.states.settingsTitle")),
@@ -89,6 +104,7 @@ export function RepositoryFrame(
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
+  const menuTrigger = useRef<HTMLButtonElement | null>(null);
 
   const title = current === undefined
     ? translate("projects.repository.breadcrumb" as never)
@@ -100,94 +116,104 @@ export function RepositoryFrame(
     focusAfterPaint(() => opener.current);
   };
 
-  const actions = current === undefined
-    ? null
-    : (
-      <UI.Inline gap="compact" data-trailing-popover={phone ? "start" : ""}>
-        <UI.Link
-          variant="button"
+  const menuItems = [
+    ...(canManage && !archived
+      ? [{
+        id: "edit",
+        label: translate("projects.repository.edit.menu" as never),
+      }]
+      : []),
+    {
+      id: "test",
+      label: translate("projects.repository.test.menu" as never),
+    },
+    ...(canManage
+      ? [{
+        id: archived ? "restore" : "archive",
+        label: translate(
+          (archived
+            ? "projects.repository.restore"
+            : "projects.repository.archive") as never,
+        ),
+      }]
+      : []),
+  ];
+  const choose = (id: string) => {
+    const trigger = menuTrigger.current;
+    setMenuOpen(false);
+    if (id === "edit") {
+      opener.current = trigger;
+      setSaved(false);
+      setEditing(true);
+    } else if (id === "test") {
+      opener.current = trigger;
+      setTesting(true);
+    } else if (id === "archive") {
+      opener.current = trigger;
+      archiveChange.clearFailure();
+      setArchiving(true);
+    } else if (id === "restore") {
+      void archiveChange.run(false);
+    }
+  };
+
+  const actions = current === undefined ? null : (
+    <div
+      className="flex flex-wrap items-center gap-2"
+      data-trailing-popover={phone ? "start" : ""}
+    >
+      <Button asChild variant="outline">
+        <a
           href={`https://github.com/${current.owner}/${current.name}`}
           target="_blank"
           rel="noreferrer"
         >
           {translate("projects.repository.openExternal" as never)}
-          <UI.VisuallyHidden>
+          <span className="sr-only">
             {translate("projects.repository.openExternal.newTab" as never)}
-          </UI.VisuallyHidden>
-        </UI.Link>
-        <UI.Popover
-          label={translate("projects.repository.moreNamed" as never, {
+          </span>
+        </a>
+      </Button>
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+        <PopoverTrigger asChild>
+          <Button type="button" ref={menuTrigger} variant="outline">
+            {translate("projects.repository.more" as never)}
+            <span className="sr-only">
+              {translate("projects.repository.moreAbout" as never, {
+                name: title,
+              })}
+            </span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align={phone ? "start" : "end"}
+          aria-label={translate("projects.repository.moreNamed" as never, {
             name: title,
           })}
-          variant="interactive"
-          open={menuOpen}
-          onOpenChange={setMenuOpen}
-          triggerAppearance="toolbar"
-          trigger={
-            <>
-              {translate("projects.repository.more" as never)}
-              <UI.VisuallyHidden>
-                {translate("projects.repository.moreAbout" as never, {
-                  name: title,
-                })}
-              </UI.VisuallyHidden>
-            </>
-          }
+          className="w-auto min-w-48 p-1"
         >
-          <UI.Menu
-            aria-label={translate("projects.repository.moreNamed" as never, {
-              name: title,
-            })}
-            items={[
-              ...(canManage && !archived
-                ? [{
-                  id: "edit",
-                  label: translate("projects.repository.edit.menu" as never),
-                }]
-                : []),
-              {
-                id: "test",
-                label: translate("projects.repository.test.menu" as never),
-              },
-              ...(canManage
-                ? [{
-                  id: archived ? "restore" : "archive",
-                  label: translate(
-                    (archived
-                      ? "projects.repository.restore"
-                      : "projects.repository.archive") as never,
-                  ),
-                }]
-                : []),
-            ]}
-            onSelect={(id) => {
-              const trigger = document.querySelector<HTMLElement>(
-                `[data-testid="${testId}"] .ui-popover__trigger`,
-              );
-              setMenuOpen(false);
-              if (id === "edit") {
-                opener.current = trigger;
-                setSaved(false);
-                setEditing(true);
-              } else if (id === "test") {
-                opener.current = trigger;
-                setTesting(true);
-              } else if (id === "archive") {
-                opener.current = trigger;
-                archiveChange.clearFailure();
-                setArchiving(true);
-              } else if (id === "restore") {
-                void archiveChange.run(false);
-              }
-            }}
-          />
-        </UI.Popover>
-      </UI.Inline>
-    );
+          <ul className="flex flex-col">
+            {menuItems.map((item) => (
+              <li key={item.id}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full justify-start"
+                  onClick={() => choose(item.id)}
+                >
+                  {item.label}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
 
   const subtitle = (
-    <UI.Stack gap="compact">
-      <UI.Text variant="muted">
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted-foreground">
         {translate(
           (application.data === undefined
             ? "projects.repository.subtitle.branch"
@@ -197,26 +223,28 @@ export function RepositoryFrame(
             branch: current?.defaultBranch ?? "",
           },
         )}
-      </UI.Text>
-      {setup === null && status === undefined ? null : (
-        <UI.Inline gap="compact">
-          {setup !== null
-            ? (
-              <UI.Badge tone="neutral">
-                {translate(`projects.list.badge.${setup}` as never)}
-              </UI.Badge>
-            )
-            : status}
-        </UI.Inline>
-      )}
-    </UI.Stack>
+      </p>
+      {setup === null && status === undefined
+        ? null
+        : (
+          <div className="flex flex-wrap items-center gap-2">
+            {setup !== null
+              ? (
+                <Badge variant="secondary">
+                  {translate(`projects.list.badge.${setup}` as never)}
+                </Badge>
+              )
+              : status}
+          </div>
+        )}
+    </div>
   );
 
   return (
     <>
       <RepositoryBreadcrumbs name={current === undefined ? undefined : title} />
-      <UI.SettingsContent data-testid={testId} variant="wide">
-        <UI.PageHeader
+      <SettingsContent data-testid={testId} variant="wide">
+        <PageHeader
           variant="list"
           flush
           heroActions
@@ -226,16 +254,14 @@ export function RepositoryFrame(
         />
         {saved
           ? (
-            <UI.InlineNotice tone="success" role="status">
+            <ArtifactNotice tone="success">
               {translate("projects.repository.edit.saved" as never)}
-            </UI.InlineNotice>
+            </ArtifactNotice>
           )
           : null}
-        <UI.Tabs
-          aria-label={translate("projects.repository.tabs.label" as never)}
-          variant="route"
-          selectedId={tab}
-          onSelect={(id) =>
+        <Tabs
+          value={tab}
+          onValueChange={(id) =>
             void navigate(
               id === "rules"
                 ? {
@@ -248,19 +274,22 @@ export function RepositoryFrame(
                   search: { check: undefined, settings: undefined },
                 },
             )}
-          tabs={[
-            {
-              id: "overview",
-              label: translate("projects.repository.tabs.overview" as never),
-              content: tab === "overview" ? children : null,
-            },
-            {
-              id: "rules",
-              label: translate("projects.repository.rules" as never),
-              content: tab === "rules" ? children : null,
-            },
-          ]}
-        />
+        >
+          <TabsList
+            aria-label={translate("projects.repository.tabs.label" as never)}
+            variant="line"
+          >
+            <TabsTrigger value="overview">
+              {translate("projects.repository.tabs.overview" as never)}
+            </TabsTrigger>
+            <TabsTrigger value="rules">
+              {translate("projects.repository.rules" as never)}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent className="flex min-w-0 flex-col gap-4" value={tab}>
+            {children}
+          </TabsContent>
+        </Tabs>
         {current !== undefined && testing
           ? (
             <TestNameDialog
@@ -283,28 +312,30 @@ export function RepositoryFrame(
           : null}
         {archiving
           ? (
-            <UI.AlertDialog
+            <ArtifactAlertDialog
               open
               onOpenChange={(open) => {
                 if (!open) closeDialog(setArchiving);
               }}
-              state={archiveChange.pending ? "confirming" : "open"}
+              busy={archiveChange.pending}
               title={translate(
                 "projects.repository.archiveDialog.title" as never,
                 { name: title },
               )}
               cancelAction={
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={() => closeDialog(setArchiving)}
                 >
                   {translate("core.actions.cancel" as never)}
-                </UI.Button>
+                </Button>
               }
               confirmAction={
-                <UI.Button
-                  variant="primary"
+                <Button
+                  type="button"
                   disabled={archiveChange.pending}
+                  aria-busy={archiveChange.pending || undefined}
                   onClick={() =>
                     void archiveChange.run(true).then((done) => {
                       if (done) setArchiving(false);
@@ -313,32 +344,30 @@ export function RepositoryFrame(
                   {translate(
                     "projects.repository.archiveDialog.confirm" as never,
                   )}
-                </UI.Button>
+                </Button>
               }
             >
-              <UI.Stack gap="compact">
-                <UI.Text>
-                  {translate("projects.repository.archiveDialog.body" as never)}
-                </UI.Text>
-                <UI.Text variant="muted">
-                  {translate(
-                    "projects.repository.archiveDialog.restore" as never,
-                  )}
-                </UI.Text>
-                {archiveChange.failure !== null
-                  ? (
-                    <UI.InlineNotice tone="error">
-                      {translate(
-                        `projects.list.failure.${archiveChange.failure}` as never,
-                      )}
-                    </UI.InlineNotice>
-                  )
-                  : null}
-              </UI.Stack>
-            </UI.AlertDialog>
+              <p>
+                {translate("projects.repository.archiveDialog.body" as never)}
+              </p>
+              <p className="text-muted-foreground">
+                {translate(
+                  "projects.repository.archiveDialog.restore" as never,
+                )}
+              </p>
+              {archiveChange.failure !== null
+                ? (
+                  <ArtifactNotice tone="error">
+                    {translate(
+                      `projects.list.failure.${archiveChange.failure}` as never,
+                    )}
+                  </ArtifactNotice>
+                )
+                : null}
+            </ArtifactAlertDialog>
           )
           : null}
-      </UI.SettingsContent>
+      </SettingsContent>
     </>
   );
 }

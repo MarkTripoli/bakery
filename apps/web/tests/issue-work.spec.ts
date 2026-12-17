@@ -509,7 +509,7 @@ for (
       // Answer is the one next step: primary, beside the text on a desktop and
       // under it, the row's width and at least 44 high, on a phone.
       const answer = row.getByRole("button", { name: "Answer" });
-      await expect(answer).toHaveClass(/ui-button--primary/);
+      await expect(answer).toHaveAttribute("data-variant", "default");
       const box = (await answer.boundingBox())!;
       const rowBox = (await row.boundingBox())!;
       const asked = (await row.getByText(/^Asked /).boundingBox())!;

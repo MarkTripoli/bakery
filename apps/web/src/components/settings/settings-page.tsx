@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { PageCrumbs, PageFrame, PageHeader } from "@/components/page-layout";
+import { PageCrumbs, PageFrame, PageTitle } from "@/components/page-layout";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { SETTINGS_HOME } from "../../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../../shell/shell-slots.tsx";
@@ -42,7 +42,12 @@ export function SettingsPage(
         )
         : null}
       <PageFrame data-testid={testId} wide>
-        <PageHeader title={title} subtitle={description} actions={actions} />
+        <PageTitle
+          className="border-b pb-4"
+          title={title}
+          subtitle={description}
+          actions={actions}
+        />
         {children}
       </PageFrame>
     </>
