@@ -29,6 +29,7 @@ import {
 } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useShellViewport } from "../app/responsive.ts";
+import { isForbiddenFailure } from "../app/async-state.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   countFigure,
@@ -64,8 +65,13 @@ function TaskLink({ id, title }: { id: string; title: string }) {
   return <RowLink to="/tasks/$taskId" params={{ taskId: id }}>{title}</RowLink>;
 }
 
-function RailFailed({ onRetry }: { readonly onRetry: () => void }) {
+function RailFailed(
+  { error, onRetry }: { readonly error: unknown; readonly onRetry: () => void },
+) {
   const { translate: t } = useI18n();
+  if (isForbiddenFailure(error)) {
+    return <RailNote>{t("tasks.rails.denied")}</RailNote>;
+  }
   return (
     <RailError
       message={t("tasks.rails.failed")}
@@ -113,7 +119,12 @@ export function InboxRail() {
         {running.isPending
           ? <RailLoading label={t("tasks.rails.loading")} />
           : running.isError
-          ? <RailFailed onRetry={() => void running.refetch()} />
+          ? (
+            <RailFailed
+              error={running.error}
+              onRetry={() => void running.refetch()}
+            />
+          )
           : running.data.items.length === 0
           ? <RailNote>{t("tasks.rails.running.none")}</RailNote>
           : (
@@ -123,7 +134,9 @@ export function InboxRail() {
                   key={task.id}
                   icon={<TaskStateIcon state="running" />}
                   label={<TaskLink id={task.id} title={task.title} />}
-                  meta={relativeTime(task.createdAt, locale, now).label}
+                  meta={t("tasks.rails.running.started", {
+                    time: relativeTime(task.createdAt, locale, now).label,
+                  })}
                 />
               ))}
             </RailList>
@@ -141,7 +154,12 @@ export function InboxRail() {
         {inbox.isPending
           ? <RailLoading label={t("tasks.rails.loading")} />
           : inbox.isError
-          ? <RailFailed onRetry={() => void inbox.refetch()} />
+          ? (
+            <RailFailed
+              error={inbox.error}
+              onRetry={() => void inbox.refetch()}
+            />
+          )
           : answered.length === 0
           ? <RailNote>{t("tasks.rails.answered.none")}</RailNote>
           : (
@@ -151,7 +169,15 @@ export function InboxRail() {
                   key={row.id}
                   icon={<CheckIcon aria-hidden="true" />}
                   label={row.destination.available
-                    ? row.destination.title ?? t("notifications.row.untitled")
+                    ? (
+                      <RowLink
+                        to="/notifications"
+                        search={{ open: row.id, r: row.revision }}
+                      >
+                        {row.destination.title ??
+                          t("notifications.row.untitled")}
+                      </RowLink>
+                    )
                     : t("notifications.row.unavailable")}
                   meta={relativeTime(row.createdAt, locale, now).label}
                 />
@@ -222,9 +248,10 @@ export function TasksRail() {
     >
       {tasks.isPending || merged.isPending
         ? <RailLoading label={t("tasks.rails.loading")} />
-        : tasks.isError && merged.isError
+        : tasks.isError || merged.isError
         ? (
           <RailFailed
+            error={tasks.error ?? merged.error}
             onRetry={() =>
               void Promise.all([tasks.refetch(), merged.refetch()])}
           />
@@ -316,7 +343,12 @@ export function NewTaskRail(
         {recent.isPending
           ? <RailLoading label={t("tasks.rails.loading")} />
           : recent.isError
-          ? <RailFailed onRetry={() => void recent.refetch()} />
+          ? (
+            <RailFailed
+              error={recent.error}
+              onRetry={() => void recent.refetch()}
+            />
+          )
           : recent.data.items.length === 0
           ? <RailNote>{t("tasks.rails.recent.none")}</RailNote>
           : (
