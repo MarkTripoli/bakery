@@ -1,5 +1,10 @@
 import { useRouterState } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Notice } from "@/components/page-layout";
+import { LoadFailedState, NothingHereState } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   type ShellFixtureState,
@@ -39,71 +44,99 @@ export function ShellStateFixture() {
     : translate("shell.states.errorTitle");
 
   return (
-    <UI.Stack data-testid="synthetic-fixture" gap="spacious">
-      <UI.StatusLabel status="queued">
+    <div data-testid="synthetic-fixture" className="flex flex-col gap-6">
+      <Badge variant="secondary" className="self-start">
         {translate("shell.states.fixtureLabel")}
-      </UI.StatusLabel>
-      <UI.Heading level="page" tabIndex={-1}>{title}</UI.Heading>
+      </Badge>
+      <h1
+        tabIndex={-1}
+        className="m-0 text-2xl font-semibold tracking-tight text-foreground"
+      >
+        {title}
+      </h1>
       {state === "loading"
         ? (
           <>
-            <UI.Skeleton shape="text" />
-            <UI.Skeleton shape="surface" />
+            <Skeleton
+              data-state="loading"
+              className="h-4 w-3/4 motion-reduce:animate-none"
+            />
+            <Skeleton
+              data-state="loading"
+              className="h-40 w-full motion-reduce:animate-none"
+            />
           </>
         )
         : state === "empty"
         ? (
-          <UI.EmptyState
+          <NothingHereState
             description={translate("shell.states.emptyDescription")}
             title={translate("shell.states.emptyTitle")}
           />
         )
         : state === "error"
         ? (
-          <UI.ErrorState
+          <LoadFailedState
             description={translate("shell.states.errorDescription")}
             title={translate("shell.states.errorTitle")}
           />
         )
         : state === "forbidden"
         ? (
-          <UI.ErrorState
+          <LoadFailedState
             description={translate("shell.states.forbiddenDescription")}
             title={translate("shell.states.forbiddenTitle")}
           />
         )
         : state === "conflict"
         ? (
-          <UI.AlertBanner
-            action={<UI.Button>{translate("core.actions.retry")}</UI.Button>}
+          <Notice
+            action={
+              <Button variant="outline">
+                {translate("core.actions.retry")}
+              </Button>
+            }
             tone="warning"
           >
             {translate("shell.states.conflictDescription")}
-          </UI.AlertBanner>
+          </Notice>
         )
         : state === "stale"
         ? (
-          <UI.InlineNotice tone="warning">
+          <Notice tone="warning">
             {translate("shell.states.staleDescription")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : state === "offline"
         ? (
-          <UI.AlertBanner tone="error">
+          <Notice tone="error">
             {translate("shell.states.offlineDescription")}
-          </UI.AlertBanner>
+          </Notice>
         )
         : state === "reconnecting"
         ? (
-          <UI.InlineNotice tone="information">
+          <Notice tone="information">
             {translate("shell.states.reconnectingDescription")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : state === "busy"
-        ? <UI.Button busy>{translate("core.actions.open")}</UI.Button>
+        ? (
+          <Button className="self-start" aria-busy="true" disabled>
+            <LoaderCircleIcon aria-hidden="true" className="animate-spin" />
+            {translate("core.actions.open")}
+          </Button>
+        )
         : state === "long-copy"
-        ? <UI.Text>{translate("shell.states.worstCaseDescription")}</UI.Text>
-        : <UI.Text>{translate("shell.states.errorDescription")}</UI.Text>}
-    </UI.Stack>
+        ? (
+          <p className="m-0 text-sm break-words text-foreground">
+            {translate("shell.states.worstCaseDescription")}
+          </p>
+        )
+        : (
+          <p className="m-0 text-sm text-foreground">
+            {translate("shell.states.errorDescription")}
+          </p>
+        )}
+    </div>
   );
 }

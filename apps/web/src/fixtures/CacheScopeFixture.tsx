@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { DataText } from "@/components/page-layout";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   useProtectedScope,
   useQueryScopeController,
@@ -31,35 +33,39 @@ export function CacheScopeFixture() {
   });
 
   return (
-    <UI.Stack data-testid="synthetic-fixture" gap="spacious">
-      <UI.StatusLabel status="queued">
+    <div data-testid="synthetic-fixture" className="flex flex-col gap-6">
+      <Badge variant="secondary" className="self-start">
         {translate("shell.states.fixtureLabel")}
-      </UI.StatusLabel>
-      <UI.Heading level="page" tabIndex={-1}>
+      </Badge>
+      <h1
+        tabIndex={-1}
+        className="m-0 text-2xl font-semibold tracking-tight text-foreground"
+      >
         {translate("shell.states.cacheTitle")}
-      </UI.Heading>
-      <UI.DataText data-testid="cache-scope-generation">
+      </h1>
+      <DataText data-testid="cache-scope-generation">
         sessionGeneration={scope.sessionGeneration}
-      </UI.DataText>
-      <UI.DataText data-testid="cache-scope-value">
+      </DataText>
+      <DataText data-testid="cache-scope-value">
         {cached.data ?? "no cached value"}
-      </UI.DataText>
-      <UI.Inline>
+      </DataText>
+      <div className="flex flex-wrap gap-2">
         {ORGANIZATIONS.map((entry) => (
-          <UI.Button
+          <Button
             key={entry.id}
+            variant="outline"
             data-testid={`switch-organization-${entry.name}`}
             onClick={() => controller.setIdentity(entry.id)}
           >
             {entry.name}
-          </UI.Button>
+          </Button>
         ))}
-      </UI.Inline>
-      <UI.Text>
+      </div>
+      <p className="m-0 text-sm text-foreground">
         {translate("shell.states.currentOrganization", {
           organization: organization?.name ?? "none",
         })}
-      </UI.Text>
-    </UI.Stack>
+      </p>
+    </div>
   );
 }

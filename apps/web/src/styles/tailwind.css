@@ -236,6 +236,10 @@
 @source "../screens/RevokeSessionsScreen.tsx";
 @source "../screens/RevokeClientScreen.tsx";
 @source "../pages/shared";
+@source "../fixtures/ApiBoundaryFixture.tsx";
+@source "../fixtures/CacheScopeFixture.tsx";
+@source "../fixtures/OrganizationFixture.tsx";
+@source "../fixtures/ShellStateFixture.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
