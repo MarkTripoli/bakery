@@ -234,7 +234,7 @@ export function Reference(
         aria-controls={hasCard && open ? cardId : undefined}
         aria-expanded={hasCard ? open : undefined}
         className={cn(
-          "ui-reference__plain rounded-sm underline decoration-dotted underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          "rounded-sm underline decoration-dotted underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           COARSE_TARGET,
         )}
         onClick={hasCard ? () => setOpen((now) => !now) : undefined}
@@ -246,6 +246,7 @@ export function Reference(
             }
           }
           : undefined}
+        data-reference-trigger=""
         role={hasCard ? "button" : undefined}
         tabIndex={hasCard ? 0 : undefined}
       >
@@ -286,7 +287,7 @@ export function Reference(
           setOpen(false);
           if (inside) {
             const target = root.current?.querySelector<HTMLElement>(
-              "a, .ui-reference__plain",
+              "a, [data-reference-trigger]",
             );
             if (target) {
               handingBack.current = true;
