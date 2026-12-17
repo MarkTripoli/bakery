@@ -167,6 +167,8 @@
 @source "../pages/task-waiting/RouteWaiting.tsx";
 @source "../pages/task-waiting/WaitingFor.tsx";
 @source "../pages/TaskRunArchive.tsx";
+@source "../pages/integrations";
+@source "../screens/InstallationIntegrationsScreen.tsx";
 @source "../pages/plugins";
 @source "../pages/PluginAuthoringPage.tsx";
 @source "../pages/PluginFramePage.tsx";

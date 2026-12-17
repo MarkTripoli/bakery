@@ -163,7 +163,7 @@ export function Notice(
     className,
     ...props
   }:
-    & Omit<HTMLAttributes<HTMLDivElement>, "title">
+    & Omit<ComponentProps<"div">, "title">
     & Readonly<{
       tone?: NoticeTone;
       title?: ReactNode;

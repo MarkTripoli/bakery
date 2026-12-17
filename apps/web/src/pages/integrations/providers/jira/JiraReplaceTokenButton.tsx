@@ -1,5 +1,5 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import type { IntegrationConnection } from "../../../../api/client.ts";
 import { useI18n } from "../../../../i18n/I18nProvider.tsx";
 import { JiraConnectDialog } from "./JiraConnectDialog.tsx";
@@ -7,12 +7,13 @@ import { jiraDetailsOf } from "./model.ts";
 import { useJiraSave } from "./use-jira-save.ts";
 
 export function JiraReplaceTokenButton(
-  { connection, variant, onReplaced }: {
+  { connection, variant, size, onReplaced }: {
     readonly connection: Pick<
       IntegrationConnection,
       "id" | "version" | "config" | "externalAccountId"
     >;
     readonly variant: "primary" | "secondary";
+    readonly size?: "default" | "sm";
     readonly onReplaced: (message: string) => void;
   },
 ) {
@@ -26,13 +27,15 @@ export function JiraReplaceTokenButton(
   };
   return (
     <>
-      <UI.Button
+      <Button
+        className="pointer-coarse:h-11"
         onClick={() => setOpen(true)}
+        size={size}
         type="button"
-        variant={variant}
+        variant={variant === "primary" ? "default" : "outline"}
       >
         {translate("integrations.jira.row.replaceToken")}
-      </UI.Button>
+      </Button>
       {open
         ? (
           <JiraConnectDialog

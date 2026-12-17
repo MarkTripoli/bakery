@@ -1,5 +1,5 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "../../../../i18n/I18nProvider.tsx";
 import { ConnectionListRow } from "../../ConnectionListRow.tsx";
 import { JiraConnectDialog } from "./JiraConnectDialog.tsx";
@@ -24,14 +24,16 @@ export function JiraAvailableRow(
     <ConnectionListRow
       actions={canManage
         ? (
-          <UI.Button
+          <Button
             aria-label={translate("integrations.jira.connect")}
+            className="pointer-coarse:h-11"
             onClick={() => setOpen(true)}
+            size="sm"
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate("settings.connections.home.connect")}
-          </UI.Button>
+          </Button>
         )
         : undefined}
       below={open
