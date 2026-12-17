@@ -98,7 +98,7 @@ async function openEditor(page: Page, rule: string) {
  * confirms the choice really changed.
  */
 async function choose(page: Page, group: string, label: string) {
-  await page.getByRole("group", { name: group }).getByRole("radio", {
+  await page.getByRole("radiogroup", { name: group }).getByRole("radio", {
     name: label,
     exact: true,
   }).check({ force: true });
@@ -123,7 +123,7 @@ test.describe("organization repository rules: editing", () => {
     await shot(page, "rules-editor");
     await still(page, "rules-editor");
     await expect(
-      page.getByRole("group", { name: "Enforcement" }).getByRole("radio", {
+      page.getByRole("radiogroup", { name: "Enforcement" }).getByRole("radio", {
         name: "Require",
       }),
     ).toBeChecked();
@@ -167,7 +167,7 @@ test.describe("organization repository rules: editing", () => {
     // Open the same rule again: it starts from the draft, not the published rule.
     await openEditor(page, "Semantic commits");
     await expect(
-      page.getByRole("group", { name: "Enforcement" }).getByRole("radio", {
+      page.getByRole("radiogroup", { name: "Enforcement" }).getByRole("radio", {
         name: "Warn",
       }),
     ).toBeChecked();
@@ -290,10 +290,10 @@ test.describe("organization repository rules: editing", () => {
     });
     const add = page.getByRole("button", { name: "Add rule" });
     await expect(ruleRow(page, "Semantic commits")).toBeVisible();
-    await expect(add).toHaveAttribute("data-variant", "primary");
+    await expect(add).toHaveAttribute("data-variant", "default");
     await expect(
       page.locator(
-        '[data-testid="org-repository-rules"] [data-variant="primary"]',
+        '[data-testid="org-repository-rules"] [data-slot="button"][data-variant="default"]',
       ),
     ).toHaveCount(1);
     const box = async (locator: Locator) => {
@@ -411,12 +411,12 @@ test.describe("organization repository rules: editing", () => {
     await editingFixture(page, { entries: RULE_ENTRIES.slice(0, 4) });
     await page.goto(LIST_PATH);
     const add = page.getByRole("button", { name: "Add rule" });
-    await expect(add).toHaveAttribute("data-variant", "primary");
+    await expect(add).toHaveAttribute("data-variant", "default");
     await openEditor(page, "Magic numbers");
     await choose(page, "Enforcement", "Warn");
     await page.getByRole("button", { name: "Apply to draft" }).click();
     await expect(draftBar(page)).toBeVisible();
-    await expect(add).toHaveAttribute("data-variant", "secondary");
+    await expect(add).toHaveAttribute("data-variant", "outline");
     await still(page, "rules-add-secondary");
   });
 

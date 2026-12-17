@@ -1,5 +1,19 @@
 import { type ReactNode, useId, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { StackedRow } from "@/components/ui/data-table";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { ArtifactAlertDialog, ArtifactNotice } from "../ArtifactPublish.tsx";
 import type {
   RepositoryProfileResponse,
   RepositoryResponse,
@@ -133,7 +147,11 @@ export function WorkingSettingsSheet(
   // sentence about the folder, so it reads in the body face (design-ux, #475).
   const folderValue: ReactNode = folderText === ""
     ? translate("projects.repository.settings.folderWhole" as never)
-    : <UI.DataText>{folderText}</UI.DataText>;
+    : (
+      <span className="font-mono text-sm break-all" data-slot="data-text">
+        {folderText}
+      </span>
+    );
   // Putting a version in use that does not carry the rules in force switches
   // them off: said in the confirmation, whose button is then the danger kind.
   const rulesStopWith = (candidate: RepositoryProfileResponse) =>
@@ -178,128 +196,136 @@ export function WorkingSettingsSheet(
     if (saved) onClose();
   };
 
+  const branchesHint = translate(
+    "projects.repository.settings.branchesHelp" as never,
+  );
+  const folderHint = translate(
+    "projects.repository.settings.folderHelp" as never,
+  );
+
   return (
     <>
-      <UI.Dialog
+      <Dialog
         open
         onOpenChange={(open) => !open && !settings.pending && onClose()}
-        state={settings.pending ? "submitting" : "open"}
-        title={translate("projects.repository.settings.title" as never)}
-        variant="form"
-        footer={branchesFixed ? undefined : (
-          <>
-            <UI.Button
-              variant="secondary"
-              disabled={settings.pending}
-              onClick={onClose}
-            >
-              {translate("projects.repository.settings.cancel")}
-            </UI.Button>
-            <UI.Button
-              variant="primary"
-              disabled={disabled}
-              loading={settings.pending}
-              onClick={() => void submit()}
-            >
-              {settings.pending
-                ? translate("projects.repository.settings.saving")
-                : translate("projects.repository.settings.save")}
-            </UI.Button>
-          </>
-        )}
       >
-        <UI.Stack gap="standard">
-          <UI.Text variant="muted">
-            {translate("projects.repository.settings.intro" as never)}
-          </UI.Text>
-          {!canManage
-            ? (
-              <UI.InlineNotice tone="information">
-                {translate("projects.repository.adminOnly" as never)}
-              </UI.InlineNotice>
-            )
-            : null}
-          {archived
-            ? (
-              <UI.InlineNotice tone="information">
-                {translate("projects.repository.archivedNotice" as never)}
-              </UI.InlineNotice>
-            )
-            : null}
-          {settings.failure === null ? null : (
-            <UI.InlineNotice
-              role="alert"
-              tone={settings.failure.kind === "conflict" ? "warning" : "error"}
-            >
-              {failureText(
-                settings.failure.kind,
-                settings.failure.version ?? 0,
-              )}
-            </UI.InlineNotice>
-          )}
-          {branchesFixed
-            ? (
-              <>
-                <UI.InlineNotice
-                  tone="information"
-                  data-testid="branches-fixed"
-                >
-                  {fixedBranchesNotice}
-                </UI.InlineNotice>
-                <UI.Stack gap="compact">
-                  <UI.Text variant="strong">
-                    {translate(
-                      "projects.repository.settings.worksFrom" as never,
-                    )}
-                  </UI.Text>
-                  <UI.Stack gap="tight" role="list" data-testid="branches-text">
-                    {branchesOf(active?.config).map((branch) => (
-                      <div key={branch} role="listitem">
-                        <UI.DataText>{branch}</UI.DataText>
-                      </div>
-                    ))}
-                  </UI.Stack>
-                </UI.Stack>
-              </>
-            )
-            : (
-              <UI.Field
-                label={translate(
-                  "projects.repository.settings.branches" as never,
-                )}
-                htmlFor={`${id}-branches`}
-                variant="textarea"
-                required
-                hint={translate(
-                  "projects.repository.settings.branchesHelp" as never,
-                )}
-                error={branchError}
+        <DialogContent
+          aria-busy={settings.pending || undefined}
+          aria-describedby={undefined}
+          className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-lg"
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {translate("projects.repository.settings.title" as never)}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1">
+            <p className="text-sm text-muted-foreground">
+              {translate("projects.repository.settings.intro" as never)}
+            </p>
+            {!canManage
+              ? (
+                <ArtifactNotice tone="information">
+                  {translate("projects.repository.adminOnly" as never)}
+                </ArtifactNotice>
+              )
+              : null}
+            {archived
+              ? (
+                <ArtifactNotice tone="information">
+                  {translate("projects.repository.archivedNotice" as never)}
+                </ArtifactNotice>
+              )
+              : null}
+            {settings.failure === null ? null : (
+              <ArtifactNotice
+                tone={settings.failure.kind === "conflict"
+                  ? "warning"
+                  : "error"}
               >
-                <textarea
-                  id={`${id}-branches`}
-                  name="branches"
-                  rows={4}
-                  cols={40}
-                  spellCheck={false}
-                  autoComplete="off"
-                  aria-invalid={branchError === undefined ? undefined : true}
-                  disabled={disabled}
-                  value={branchText}
-                  onChange={(event) => setBranchText(event.target.value)}
-                />
-              </UI.Field>
+                <span
+                  role={settings.failure.kind === "conflict"
+                    ? "alert"
+                    : undefined}
+                >
+                  {failureText(
+                    settings.failure.kind,
+                    settings.failure.version ?? 0,
+                  )}
+                </span>
+              </ArtifactNotice>
             )}
-          {rulesBind || branchesFixed
-            ? (
-              <UI.Stack gap="compact" data-testid="folder-text">
-                <UI.Text variant="strong">
-                  {translate("projects.repository.settings.folder" as never)}
-                </UI.Text>
-                {folderValue}
-                {rulesBind
-                  ? (
-                    <>
-                      <UI.Text variant="muted">
+            {branchesFixed
+              ? (
+                <>
+                  <div data-testid="branches-fixed">
+                    <ArtifactNotice tone="information">
+                      {fixedBranchesNotice}
+                    </ArtifactNotice>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <p className="text-sm font-medium">
+                      {translate(
+                        "projects.repository.settings.worksFrom" as never,
+                      )}
+                    </p>
+                    <div
+                      className="flex flex-col gap-1"
+                      role="list"
+                      data-testid="branches-text"
+                    >
+                      {branchesOf(active?.config).map((branch) => (
+                        <div key={branch} role="listitem">
+                          <span className="font-mono text-sm break-all">
+                            {branch}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )
+              : (
+                <FormField
+                  label={translate(
+                    "projects.repository.settings.branches" as never,
+                  )}
+                  htmlFor={`${id}-branches`}
+                  required
+                  hint={branchesHint}
+                  error={branchError}
+                >
+                  <Textarea
+                    id={`${id}-branches`}
+                    name="branches"
+                    className="font-mono"
+                    rows={4}
+                    cols={40}
+                    spellCheck={false}
+                    autoComplete="off"
+                    aria-describedby={fieldDescription(
+                      `${id}-branches`,
+                      branchError,
+                      branchesHint,
+                    )}
+                    aria-invalid={branchError === undefined ? undefined : true}
+                    aria-required="true"
+                    disabled={disabled}
+                    value={branchText}
+                    onChange={(event) => setBranchText(event.target.value)}
+                  />
+                </FormField>
+              )}
+            {rulesBind || branchesFixed
+              ? (
+                <div className="flex flex-col gap-2" data-testid="folder-text">
+                  <p className="text-sm font-medium">
+                    {translate("projects.repository.settings.folder" as never)}
+                  </p>
+                  {folderValue}
+                  {rulesBind
+                    ? (
+                      <p className="text-sm text-muted-foreground">
                         {withLink(
                           translate(
                             "projects.repository.settings.folderSetByRules" as never,
@@ -307,218 +333,255 @@ export function WorkingSettingsSheet(
                           ),
                           rulesLink,
                         )}
-                      </UI.Text>
-                    </>
-                  )
-                  : null}
-              </UI.Stack>
-            )
-            : (
-              <>
-                <UI.Button
-                  variant="quiet"
-                  aria-expanded={advanced}
-                  aria-controls={`${id}-advanced`}
-                  onClick={() => setAdvanced(!advanced)}
-                >
-                  {translate("projects.repository.settings.advanced" as never)}
-                </UI.Button>
-                <div id={`${id}-advanced`} hidden={!advanced}>
-                  <UI.Field
-                    label={translate(
-                      "projects.repository.settings.folder" as never,
-                    )}
-                    htmlFor={`${id}-folder`}
-                    hint={translate(
-                      "projects.repository.settings.folderHelp" as never,
-                    )}
-                    error={folderError}
+                      </p>
+                    )
+                    : null}
+                </div>
+              )
+              : (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="self-start"
+                    aria-expanded={advanced}
+                    aria-controls={`${id}-advanced`}
+                    onClick={() => setAdvanced(!advanced)}
                   >
-                    <UI.TextInput
-                      type="text"
-                      id={`${id}-folder`}
-                      name="folder"
-                      invalid={folderError !== undefined}
-                      autoComplete="off"
-                      disabled={disabled}
-                      value={folder}
-                      onChange={setFolder}
-                    />
-                  </UI.Field>
+                    {translate(
+                      "projects.repository.settings.advanced" as never,
+                    )}
+                  </Button>
+                  <div id={`${id}-advanced`} hidden={!advanced}>
+                    <FormField
+                      label={translate(
+                        "projects.repository.settings.folder" as never,
+                      )}
+                      htmlFor={`${id}-folder`}
+                      hint={folderHint}
+                      error={folderError}
+                    >
+                      <Input
+                        type="text"
+                        id={`${id}-folder`}
+                        name="folder"
+                        className="font-mono"
+                        aria-describedby={fieldDescription(
+                          `${id}-folder`,
+                          folderError,
+                          folderHint,
+                        )}
+                        aria-invalid={folderError !== undefined || undefined}
+                        autoComplete="off"
+                        disabled={disabled}
+                        value={folder}
+                        onChange={(event) =>
+                          setFolder(event.currentTarget.value)}
+                      />
+                    </FormField>
+                  </div>
+                </>
+              )}
+            {branchesFixed
+              ? null
+              : (
+                <p className="text-sm text-muted-foreground">
+                  {active === null
+                    ? translate(
+                      "projects.repository.settings.savesFirst" as never,
+                      {
+                        next,
+                      },
+                    )
+                    : translate(
+                      (isCheckMade(active.config)
+                        ? "projects.repository.settings.savesAfterCheck"
+                        : "projects.repository.settings.saves") as never,
+                      { next, current: active.revision },
+                    )}
+                </p>
+              )}
+            {earlier.length === 0 ? null : (
+              <>
+                <h3 className="text-sm font-medium">
+                  {translate("projects.repository.versions.title" as never)}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {translate("projects.repository.versions.note" as never)}
+                </p>
+                <div className="flex flex-col gap-2">
+                  {earlier.map((profile) => (
+                    <StackedRow
+                      flush
+                      key={profile.id}
+                      data-testid={`profile-version-${profile.revision}`}
+                      title={translate(
+                        "projects.repository.earlier.row" as never,
+                        {
+                          version: profile.revision,
+                          date: date(profile.createdAt),
+                        },
+                      )}
+                      status={profile.id === active?.id
+                        ? (
+                          <Badge
+                            variant="secondary"
+                            className="bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                          >
+                            {translate(
+                              "projects.repository.earlier.inUse" as never,
+                            )}
+                          </Badge>
+                        )
+                        : madeForOtherBranch(profile) !== null
+                        ? undefined
+                        : activationWouldRefuse(profile)
+                        ? (
+                          <p className="text-sm text-muted-foreground">
+                            {translate(
+                              "projects.repository.earlier.otherBranches" as never,
+                            )}
+                          </p>
+                        )
+                        : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={disabled}
+                            onClick={() => setConfirming(profile)}
+                          >
+                            {translate(
+                              "projects.repository.earlier.use" as never,
+                              { version: profile.revision },
+                            )}
+                          </Button>
+                        )}
+                    >
+                      {madeForOtherBranch(profile) === null ? null : (
+                        <p
+                          className="text-sm text-muted-foreground"
+                          data-testid={`profile-version-${profile.revision}-branch`}
+                        >
+                          {translate(
+                            "projects.repository.earlier.madeFor" as never,
+                            {
+                              branch: madeForOtherBranch(profile),
+                              current: repository.defaultBranch,
+                            },
+                          )}
+                        </p>
+                      )}
+                    </StackedRow>
+                  ))}
                 </div>
               </>
             )}
+          </div>
           {branchesFixed ? null : (
-            <>
-              <UI.Text variant="muted">
-                {active === null
-                  ? translate(
-                    "projects.repository.settings.savesFirst" as never,
-                    {
-                      next,
-                    },
-                  )
-                  : translate(
-                    (isCheckMade(active.config)
-                      ? "projects.repository.settings.savesAfterCheck"
-                      : "projects.repository.settings.saves") as never,
-                    { next, current: active.revision },
-                  )}
-              </UI.Text>
-            </>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={settings.pending}
+                onClick={onClose}
+              >
+                {translate("projects.repository.settings.cancel")}
+              </Button>
+              <Button
+                type="button"
+                disabled={disabled}
+                aria-busy={settings.pending || undefined}
+                onClick={() => void submit()}
+              >
+                {settings.pending
+                  ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                  : null}
+                {settings.pending
+                  ? translate("projects.repository.settings.saving")
+                  : translate("projects.repository.settings.save")}
+              </Button>
+            </DialogFooter>
           )}
-          {earlier.length === 0 ? null : (
-            <>
-              <UI.Heading level="subsection">
-                {translate("projects.repository.versions.title" as never)}
-              </UI.Heading>
-              <UI.Text variant="muted">
-                {translate("projects.repository.versions.note" as never)}
-              </UI.Text>
-              <UI.Stack gap="compact">
-                {earlier.map((profile) => (
-                  <UI.StackedRow
-                    flush
-                    key={profile.id}
-                    data-testid={`profile-version-${profile.revision}`}
-                    title={translate(
-                      "projects.repository.earlier.row" as never,
-                      {
-                        version: profile.revision,
-                        date: date(profile.createdAt),
-                      },
-                    )}
-                    status={profile.id === active?.id
-                      ? (
-                        <UI.Badge tone="success">
-                          {translate(
-                            "projects.repository.earlier.inUse" as never,
-                          )}
-                        </UI.Badge>
-                      )
-                      : madeForOtherBranch(profile) !== null
-                      ? undefined
-                      : activationWouldRefuse(profile)
-                      ? (
-                        // The organization's rules fix the branches, so putting
-                        // this version in use would be refused: say so on the
-                        // row instead of offering a button that cannot work.
-                        <UI.Text variant="muted">
-                          {translate(
-                            "projects.repository.earlier.otherBranches" as never,
-                          )}
-                        </UI.Text>
-                      )
-                      : (
-                        <UI.Button
-                          variant="secondary"
-                          disabled={disabled}
-                          onClick={() => setConfirming(profile)}
-                        >
-                          {translate(
-                            "projects.repository.earlier.use" as never,
-                            { version: profile.revision },
-                          )}
-                        </UI.Button>
-                      )}
-                  >
-                    {madeForOtherBranch(profile) === null ? null : (
-                      <UI.Text
-                        data-testid={`profile-version-${profile.revision}-branch`}
-                        variant="muted"
-                      >
-                        {translate(
-                          "projects.repository.earlier.madeFor" as never,
-                          {
-                            branch: madeForOtherBranch(profile),
-                            current: repository.defaultBranch,
-                          },
-                        )}
-                      </UI.Text>
-                    )}
-                  </UI.StackedRow>
-                ))}
-              </UI.Stack>
-            </>
-          )}
-        </UI.Stack>
-      </UI.Dialog>
+        </DialogContent>
+      </Dialog>
       {confirming === null ? null : (
-        <UI.AlertDialog
+        <ArtifactAlertDialog
           open
           onOpenChange={(next) =>
             !next && !settings.pending && setConfirming(null)}
-          state={settings.pending ? "confirming" : "open"}
+          busy={settings.pending}
           title={translate("projects.repository.use.title" as never, {
             version: confirming.revision,
           })}
           cancelAction={
-            <UI.Button
-              variant="secondary"
+            <Button
+              type="button"
+              variant="outline"
               disabled={settings.pending}
               onClick={() => setConfirming(null)}
             >
               {translate("projects.repository.settings.cancel" as never)}
-            </UI.Button>
+            </Button>
           }
           confirmAction={
-            <UI.Button
-              variant={stopKey === null ? "primary" : "destructive"}
+            <Button
+              type="button"
+              variant={stopKey === null ? "default" : "destructive"}
               disabled={disabled}
-              loading={settings.pending}
+              aria-busy={settings.pending || undefined}
               onClick={() =>
                 void settings.use(confirming).then((used) => {
                   if (used) setConfirming(null);
                 })}
             >
+              {settings.pending
+                ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                : null}
               {translate("projects.repository.earlier.use" as never, {
                 version: confirming.revision,
               })}
-            </UI.Button>
+            </Button>
           }
         >
-          <UI.Stack gap="compact">
-            <UI.Text>
-              {active === null
-                ? translate("projects.repository.use.bodyFirst" as never, {
+          <p>
+            {active === null
+              ? translate("projects.repository.use.bodyFirst" as never, {
+                version: confirming.revision,
+              })
+              : translate("projects.repository.use.body" as never, {
+                version: confirming.revision,
+                current: active.revision,
+              })}
+            {isCheckMade(active?.config) && !isCheckMade(confirming.config)
+              ? ` ${translate("projects.repository.use.afterCheck" as never)}`
+              : ""}
+          </p>
+          {stopKey === null
+            ? null
+            : (
+              <p className="font-medium" data-testid="use-rules-stop">
+                {translate(stopKey as never, {
                   version: confirming.revision,
-                })
-                : translate("projects.repository.use.body" as never, {
-                  version: confirming.revision,
-                  current: active.revision,
                 })}
-              {
-                /* Leaving a check-made version for a person's drops the check's
-                   evidence until the check runs again. */
-              }
-              {isCheckMade(active?.config) && !isCheckMade(confirming.config)
-                ? ` ${translate("projects.repository.use.afterCheck" as never)}`
-                : ""}
-            </UI.Text>
-            {stopKey === null
-              ? null
-              : (
-                <UI.Text variant="strong" data-testid="use-rules-stop">
-                  {translate(stopKey as never, {
-                    version: confirming.revision,
-                  })}
-                </UI.Text>
-              )}
-            {settings.failure === null ? null : (
-              <UI.InlineNotice
-                role="alert"
-                tone={settings.failure.kind === "conflict"
-                  ? "warning"
-                  : "error"}
+              </p>
+            )}
+          {settings.failure === null ? null : (
+            <ArtifactNotice
+              tone={settings.failure.kind === "conflict" ? "warning" : "error"}
+            >
+              <span
+                role={settings.failure.kind === "conflict"
+                  ? "alert"
+                  : undefined}
               >
                 {failureText(
                   settings.failure.kind,
                   settings.failure.version ?? 0,
                 )}
-              </UI.InlineNotice>
-            )}
-          </UI.Stack>
-        </UI.AlertDialog>
+              </span>
+            </ArtifactNotice>
+          )}
+        </ArtifactAlertDialog>
       )}
     </>
   );

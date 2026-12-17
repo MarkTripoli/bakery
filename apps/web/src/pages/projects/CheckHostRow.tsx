@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { StackedRow } from "@/components/ui/data-table";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { type HostRow, sourceOf } from "./check-hosts-state.ts";
 
@@ -30,37 +31,40 @@ export function CheckHostRow(
     : null;
   const badge = source.kind === "default"
     ? (
-      <UI.Badge tone="neutral">
+      <Badge variant="secondary">
         {translate("projects.repository.hosts.source.default" as never)}
-      </UI.Badge>
+      </Badge>
     )
     : source.kind === "new"
     ? (
-      <UI.Badge tone="information">
+      <Badge
+        variant="secondary"
+        className="bg-sky-500/10 text-sky-900 dark:text-sky-200"
+      >
         {translate("projects.repository.hosts.source.new" as never)}
-      </UI.Badge>
+      </Badge>
     )
     : null;
   return (
     <div role="listitem">
-      <UI.StackedRow
+      <StackedRow
         flush
         data-testid={`check-host-${row.host}`}
-        title={
-          <UI.DataText variant="code" state="wrapped">{row.host}</UI.DataText>
-        }
+        title={<span className="font-mono text-sm break-all">{row.host}</span>}
         titleLines="wrap"
         status={badge === null && trailing === undefined
           ? undefined
           : (
-            <UI.Inline gap="compact">
+            <div className="flex flex-wrap items-center gap-2">
               {badge}
               {trailing}
-            </UI.Inline>
+            </div>
           )}
       >
-        {detail === null ? null : <UI.Text variant="muted">{detail}</UI.Text>}
-      </UI.StackedRow>
+        {detail === null
+          ? null
+          : <p className="text-sm text-muted-foreground">{detail}</p>}
+      </StackedRow>
     </div>
   );
 }

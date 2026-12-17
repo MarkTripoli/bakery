@@ -1,7 +1,21 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import {
+  Breadcrumbs,
+  PageHeader,
+  SettingsContent,
+} from "@/components/ui/page-header";
+import { NoAccessState, NothingHereState } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
+import { cn } from "@/lib/utils";
+import { ArtifactAlertDialog, ArtifactNotice } from "./ArtifactPublish.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   organizationRepositoryRulesQueryOptions,
@@ -114,36 +128,39 @@ export function OrganizationRepositoryRulesPage() {
     ].join(" · ");
   const addButton = !data ? null : missing.length > 0
     ? (
-      <UI.Button
+      <Button
         data-testid="org-rules-add"
         onClick={() => setAdding(true)}
         type="button"
-        variant={drafts.count > 0 ? "secondary" : "primary"}
+        variant={drafts.count > 0 ? "outline" : "default"}
       >
         {translate("settings.repositoryRules.add")}
-      </UI.Button>
+      </Button>
     )
     : (
-      <UI.Stack gap="tight">
-        <UI.Button
+      <div className="flex flex-col gap-1">
+        <Button
           aria-describedby="org-rules-add-none"
           data-testid="org-rules-add"
           disabled
           type="button"
-          variant="secondary"
+          variant="outline"
         >
           {translate("settings.repositoryRules.add")}
-        </UI.Button>
-        <UI.Text id="org-rules-add-none" variant="caption">
+        </Button>
+        <p className="text-xs text-muted-foreground" id="org-rules-add-none">
           {translate("settings.repositoryRules.add.none")}
-        </UI.Text>
-      </UI.Stack>
+        </p>
+      </div>
     );
   const currentText = data && data.revision > 0
     ? (
-      <UI.Text
+      <p
+        className={cn(
+          "text-muted-foreground",
+          phone ? "text-xs" : "text-sm",
+        )}
         data-testid="org-rules-current"
-        variant={phone ? "caption" : "muted"}
       >
         {translate("settings.repositoryRules.current", {
           revision: data.revision,
@@ -151,7 +168,7 @@ export function OrganizationRepositoryRulesPage() {
             ? when.format(new Date(data.createdAt))
             : "",
         })}
-      </UI.Text>
+      </p>
     )
     : null;
   const refusal = waiting && forbidden;
@@ -180,81 +197,90 @@ export function OrganizationRepositoryRulesPage() {
     : waiting && rules.isPending
     ? (
       <LoadingArea page>
-        <UI.Panel>
+        <div className="rounded-lg border bg-card p-4">
           <LoadingRows
             data-testid="org-rules-loading"
             label={translate("settings.repositoryRules.loading")}
             rows={5}
           />
-        </UI.Panel>
+        </div>
       </LoadingArea>
     )
     : refusal
     ? (
-      <UI.Panel data-testid="org-rules-forbidden">
-        <UI.EmptyState
-          layout="centered"
-          title={translate("settings.repositoryRules.forbidden")}
-          variant="filtered"
-        />
-      </UI.Panel>
+      <NoAccessState
+        data-testid="org-rules-forbidden"
+        size="panel"
+        title={translate("settings.repositoryRules.forbidden")}
+      />
     )
     : waiting && rules.isError
     ? (
-      <UI.Panel data-testid="org-rules-error">
+      <div className="rounded-lg border bg-card" data-testid="org-rules-error">
         <LoadFailed
           action={
-            <UI.Button
-              loading={rules.isFetching}
+            <Button
               onClick={() => void rules.refetch()}
+              aria-busy={rules.isFetching || undefined}
+              disabled={rules.isFetching}
               type="button"
-              variant="secondary"
+              variant="outline"
             >
+              {rules.isFetching
+                ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                : null}
               {translate("core.actions.retry")}
-            </UI.Button>
+            </Button>
           }
           error={rules.error}
           title={translate("settings.repositoryRules.loadError")}
         />
-      </UI.Panel>
+      </div>
     )
     : data && shown.length === 0
     ? (
-      <UI.Panel data-testid="org-rules-empty">
-        <UI.EmptyState
-          action={addButton}
-          description={translate("settings.repositoryRules.empty.description")}
-          layout="centered"
-          title={translate("settings.repositoryRules.empty.title")}
-        />
-      </UI.Panel>
+      <NothingHereState
+        data-testid="org-rules-empty"
+        description={
+          <span className="flex flex-col items-center gap-4">
+            <span>
+              {translate("settings.repositoryRules.empty.description")}
+            </span>
+            {addButton}
+          </span>
+        }
+        size="panel"
+        title={translate("settings.repositoryRules.empty.title")}
+      />
     )
     : data
     ? (
       <>
         {phone
           ? (
-            <UI.Disclosure
-              summary={translate("settings.repositoryRules.help.phoneSummary")}
-            >
-              <UI.Stack gap="compact">
-                <UI.Text>
+            <details className="rounded-lg border bg-card px-4 py-2">
+              <summary className="cursor-pointer py-1 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11">
+                {translate("settings.repositoryRules.help.phoneSummary")}
+              </summary>
+              <div className="flex flex-col gap-2">
+                <p className="text-sm">
                   {translate("repository.rules.column.enforcement.help")}
-                </UI.Text>
-                <UI.Text>
+                </p>
+                <p className="text-sm">
                   {translate("settings.repositoryRules.help.access")}
-                </UI.Text>
-              </UI.Stack>
-            </UI.Disclosure>
+                </p>
+              </div>
+            </details>
           )
           : null}
         {phone ? currentText : null}
-        <UI.Panel padding="flush">
-          <UI.PanelHead
-            action={phone ? undefined : currentText}
-            divided
-            title={translate("settings.repositoryRules.table.caption")}
-          />
+        <section className="rounded-lg border bg-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+            <h2 className="text-base font-medium">
+              {translate("settings.repositoryRules.table.caption")}
+            </h2>
+            {phone ? null : currentText}
+          </div>
           <RulesPanel
             changed={changedKeys}
             onEdit={openEditor}
@@ -262,7 +288,7 @@ export function OrganizationRepositoryRulesPage() {
             published={publishedBy}
             rows={shown}
           />
-        </UI.Panel>
+        </section>
         {data.revision > 0
           ? (
             <HistoryPanel
@@ -288,7 +314,7 @@ export function OrganizationRepositoryRulesPage() {
     <>
       <ShellActiveNavigation id="settings" />
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
+        <Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
           items={[
             { label: translate("shell.states.settingsTitle") },
@@ -296,8 +322,8 @@ export function OrganizationRepositoryRulesPage() {
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="org-repository-rules" variant="wide">
-        <UI.PageHeader
+      <SettingsContent data-testid="org-repository-rules" variant="wide">
+        <PageHeader
           actions={shown.length > 0 ? addButton : undefined}
           description={translate("settings.repositoryRules.description")}
           flush
@@ -308,77 +334,82 @@ export function OrganizationRepositoryRulesPage() {
         />
         {published !== null
           ? (
-            <UI.AlertBanner onDismiss={() => setPublished(null)} tone="success">
+            <ArtifactNotice onDismiss={() => setPublished(null)} tone="success">
               {translate("settings.repositoryRules.publish.done", {
                 revision: published,
               })}
-            </UI.AlertBanner>
+            </ArtifactNotice>
           )
           : null}
         {drafts.draft && drafts.draft.staleRevision !== null
           ? (
-            <UI.AlertBanner
-              data-testid="org-rules-stale"
-              onDismiss={drafts.conflicts.length === 0
-                ? () => drafts.acknowledge()
-                : undefined}
-              tone="warning"
-            >
-              <UI.Stack gap="tight">
-                <UI.Text variant="strong">
-                  {translate("settings.repositoryRules.stale.title", {
-                    revision: drafts.draft.staleRevision,
-                  })}
-                </UI.Text>
-                <UI.Text>
-                  {translate("settings.repositoryRules.stale.body")}
-                </UI.Text>
-              </UI.Stack>
-            </UI.AlertBanner>
+            <div data-testid="org-rules-stale">
+              <ArtifactNotice
+                onDismiss={drafts.conflicts.length === 0
+                  ? () => drafts.acknowledge()
+                  : undefined}
+                tone="warning"
+              >
+                <div className="flex flex-col gap-1">
+                  <p className="text-sm font-medium">
+                    {translate("settings.repositoryRules.stale.title", {
+                      revision: drafts.draft.staleRevision,
+                    })}
+                  </p>
+                  <p className="text-sm">
+                    {translate("settings.repositoryRules.stale.body")}
+                  </p>
+                </div>
+              </ArtifactNotice>
+            </div>
           )
           : null}
         {drafts.draft && drafts.conflicts.length > 0
           ? (
-            <UI.Stack data-testid="org-rules-conflicts">
+            <div
+              className="flex flex-col gap-4"
+              data-testid="org-rules-conflicts"
+            >
               {drafts.conflicts.map((key) => {
                 const mine = drafts.draft?.edited[key];
                 const theirs = publishedBy.get(key);
                 const name = translate(RULE_NAME[key]);
                 const revision = drafts.draft?.baseRevision ?? 0;
                 return (
-                  <UI.AccessCard
+                  <div
+                    className="flex flex-col gap-3 rounded-lg border bg-card p-4"
                     data-conflict-key={key}
                     key={key}
-                    title={name}
-                    trailing={
-                      <UI.Badge>
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-medium">{name}</span>
+                      <Badge variant="secondary">
                         {translate("settings.repositoryRules.stale.badge", {
                           revision,
                         })}
-                      </UI.Badge>
-                    }
-                  >
+                      </Badge>
+                    </div>
                     {mine && theirs
                       ? (
-                        <UI.DescriptionList>
-                          <UI.DescriptionItem
+                        <DescriptionList>
+                          <DescriptionItem
                             description={describe(mine)}
                             title={translate(
                               "settings.repositoryRules.stale.mine",
                             )}
                           />
-                          <UI.DescriptionItem
+                          <DescriptionItem
                             description={describe(theirs)}
                             title={translate(
                               "settings.repositoryRules.stale.theirs",
                               { revision },
                             )}
                           />
-                        </UI.DescriptionList>
+                        </DescriptionList>
                       )
                       : null}
-                    <UI.Inline variant="end">
-                      <UI.Button
+                    <div className="flex flex-wrap items-center gap-2 justify-end">
+                      <Button
                         aria-label={translate(
                           "settings.repositoryRules.stale.useTheirs.named",
                           { revision, rule: name },
@@ -388,13 +419,13 @@ export function OrganizationRepositoryRulesPage() {
                           focusAfterPaint(() => nextAfterConflict(key));
                         }}
                         type="button"
-                        variant="secondary"
+                        variant="outline"
                       >
                         {translate("settings.repositoryRules.stale.useTheirs", {
                           revision,
                         })}
-                      </UI.Button>
-                      <UI.Button
+                      </Button>
+                      <Button
                         aria-label={translate(
                           "settings.repositoryRules.stale.keepMine.named",
                           { rule: name },
@@ -404,51 +435,62 @@ export function OrganizationRepositoryRulesPage() {
                           focusAfterPaint(() => nextAfterConflict(key));
                         }}
                         type="button"
-                        variant="secondary"
+                        variant="outline"
                       >
                         {translate("settings.repositoryRules.stale.keepMine")}
-                      </UI.Button>
-                    </UI.Inline>
-                  </UI.AccessCard>
+                      </Button>
+                    </div>
+                  </div>
                 );
               })}
-            </UI.Stack>
+            </div>
           )
           : null}
         {pageBody}
         {drafts.count > 0 && drafts.draft
           ? (
-            <UI.DraftBar
-              detail={drafts.conflicts.length > 0
-                ? translate("settings.repositoryRules.draft.blocked", {
-                  count: drafts.conflicts.length,
-                })
-                : translate("settings.repositoryRules.draft.basis", {
-                  revision: drafts.draft.baseRevision,
-                })}
-              primaryAction={
-                <UI.Button
+            <div
+              className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg"
+              data-slot="draft-bar"
+            >
+              <div
+                aria-live="polite"
+                className="flex min-w-0 flex-[1_1_16rem] flex-col gap-0.5"
+                role="status"
+              >
+                <span className="text-sm font-medium">
+                  {translate("settings.repositoryRules.draft.summary", {
+                    count: drafts.count,
+                  })}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {drafts.conflicts.length > 0
+                    ? translate("settings.repositoryRules.draft.blocked", {
+                      count: drafts.conflicts.length,
+                    })
+                    : translate("settings.repositoryRules.draft.basis", {
+                      revision: drafts.draft.baseRevision,
+                    })}
+                </span>
+              </div>
+              <div className="grid flex-[1_1_auto] grid-cols-2 gap-2 sm:flex sm:flex-none sm:justify-end">
+                <Button
+                  onClick={() => setDiscarding(true)}
+                  type="button"
+                  variant="outline"
+                >
+                  {translate("settings.repositoryRules.draft.discard")}
+                </Button>
+                <Button
                   data-testid="org-rules-review"
                   disabled={drafts.conflicts.length > 0}
                   onClick={() => setReviewing(true)}
                   type="button"
                 >
                   {translate("settings.repositoryRules.draft.review")}
-                </UI.Button>
-              }
-              secondaryAction={
-                <UI.Button
-                  onClick={() => setDiscarding(true)}
-                  type="button"
-                  variant="secondary"
-                >
-                  {translate("settings.repositoryRules.draft.discard")}
-                </UI.Button>
-              }
-              summary={translate("settings.repositoryRules.draft.summary", {
-                count: drafts.count,
-              })}
-            />
+                </Button>
+              </div>
+            </div>
           )
           : null}
         {drafts.draft
@@ -456,7 +498,16 @@ export function OrganizationRepositoryRulesPage() {
             <ReviewPublishDialog
               baseRevision={drafts.draft.baseRevision}
               entries={drafts.entries}
-              onOpenChange={setReviewing}
+              onOpenChange={(next) => {
+                setReviewing(next);
+                if (!next) {
+                  focusAfterPaint(() =>
+                    document.querySelector<HTMLElement>(
+                      '[data-testid="org-rules-review"]',
+                    )
+                  );
+                }
+              }}
               onStale={() => setReviewing(false)}
               onPublished={(revision) => {
                 setReviewing(false);
@@ -470,25 +521,32 @@ export function OrganizationRepositoryRulesPage() {
           : null}
         <AddRuleDialog
           missing={missing}
-          onClose={() => setAdding(false)}
+          onClose={() => {
+            setAdding(false);
+            focusAfterPaint(() =>
+              document.querySelector<HTMLElement>(
+                '[data-testid="org-rules-add"]',
+              )
+            );
+          }}
           onSelect={(key) => {
             setAdding(false);
             openEditor(key);
           }}
           open={adding}
         />
-        <UI.AlertDialog
+        <ArtifactAlertDialog
           cancelAction={
-            <UI.Button
+            <Button
               onClick={() => setDiscarding(false)}
               type="button"
-              variant="secondary"
+              variant="outline"
             >
               {translate("settings.repositoryRules.draft.keepEditing")}
-            </UI.Button>
+            </Button>
           }
           confirmAction={
-            <UI.Button
+            <Button
               onClick={() => {
                 drafts.discard();
                 setDiscarding(false);
@@ -498,21 +556,20 @@ export function OrganizationRepositoryRulesPage() {
               variant="destructive"
             >
               {translate("settings.repositoryRules.draft.discardConfirm")}
-            </UI.Button>
+            </Button>
           }
           onOpenChange={(open) => !open && setDiscarding(false)}
           open={discarding}
           title={translate("settings.repositoryRules.draft.discardTitle", {
             count: drafts.count,
           })}
-          variant="destructive"
         >
-          <UI.Text>
+          <p className="text-sm">
             {translate("settings.repositoryRules.draft.discardBody")}
-          </UI.Text>
-        </UI.AlertDialog>
+          </p>
+        </ArtifactAlertDialog>
         <LeaveGuard count={drafts.count} discard={drafts.discard} />
-      </UI.SettingsContent>
+      </SettingsContent>
     </>
   );
 }

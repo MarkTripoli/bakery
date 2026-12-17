@@ -1,5 +1,6 @@
 import { useBlocker } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { ArtifactAlertDialog } from "../ArtifactPublish.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 /** The rules list and every rule's editor live under this path. */
@@ -43,36 +44,33 @@ export function LeaveGuard(
     withResolver: true,
   });
   return (
-    <UI.AlertDialog
+    <ArtifactAlertDialog
       cancelAction={
-        <UI.Button
+        <Button
           onClick={() => blocker.reset?.()}
           type="button"
-          variant={safest ? "primary" : "secondary"}
+          variant={safest ? "default" : "outline"}
         >
           {translate(copy.stay as never)}
-        </UI.Button>
+        </Button>
       }
       confirmAction={
-        <UI.Button
+        <Button
           onClick={() => {
             discard();
             blocker.proceed?.();
           }}
           type="button"
-          variant={safest ? "secondary" : "destructive"}
+          variant={safest ? "outline" : "destructive"}
         >
           {translate(copy.confirm as never)}
-        </UI.Button>
+        </Button>
       }
       onOpenChange={(open) => !open && blocker.reset?.()}
       open={blocker.status === "blocked"}
       title={translate(copy.title as never)}
-      variant="destructive"
     >
-      <UI.Text>
-        {translate(copy.body as never, { count })}
-      </UI.Text>
-    </UI.AlertDialog>
+      <p>{translate(copy.body as never, { count })}</p>
+    </ArtifactAlertDialog>
   );
 }

@@ -204,7 +204,7 @@ test.describe("organization repository rules against the real API", () => {
   }
   const chooseMode =
     (mode: string) => async (page: import("@playwright/test").Page) => {
-      await page.getByRole("group", { name: "Enforcement" }).getByRole(
+      await page.getByRole("radiogroup", { name: "Enforcement" }).getByRole(
         "radio",
         {
           name: mode,
