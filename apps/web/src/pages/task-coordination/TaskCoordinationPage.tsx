@@ -583,7 +583,9 @@ export function TaskCoordinationPage(
                           )
                           : (
                             <>
-                              {task.data && <span aria-hidden="true">·</span>}
+                              {task.data && (
+                                <span aria-hidden="true">·&nbsp;</span>
+                              )}
                               <span>
                                 {t("tasks.coordination.revision", {
                                   revision: String(plan.revision),

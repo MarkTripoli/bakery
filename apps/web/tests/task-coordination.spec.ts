@@ -531,6 +531,9 @@ test("shows the current revision with lanes as rows", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Split" }))
     .toBeVisible();
   await expect(root(page)).toContainText("Split, version 2");
+  if (!onPhone(page)) {
+    await expect(root(page)).toContainText("· Split, version 2");
+  }
   await expect(root(page)).toContainText("1 of 3 lanes completed");
   await expect(root(page)).toContainText(
     "Shared budget ceiling: $12.50",
