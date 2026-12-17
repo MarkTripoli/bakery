@@ -527,7 +527,7 @@ test.describe("page rails", () => {
   });
 
   test("This week says so when nothing was measured", async ({ page }) => {
-    await deliveryFixture(page, { nothingMeasured: true });
+    await deliveryFixture(page, { nothingMeasured: true, merged: 0, runs: 0 });
     await mockList(page);
     await page.goto("/tasks");
     await openOnPhone(page, "This week");
