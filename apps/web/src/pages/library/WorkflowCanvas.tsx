@@ -403,6 +403,7 @@ function Surface(props: WorkflowCanvasProps) {
           panOnDrag={mode === "editor" || sideways}
           panOnScroll={mode === "editor"}
           preventScrolling={mode === "editor"}
+          proOptions={{ hideAttribution: true }}
           zoomOnDoubleClick={false}
           zoomOnPinch={mode === "editor"}
           zoomOnScroll={false}
