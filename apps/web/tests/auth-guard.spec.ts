@@ -237,6 +237,7 @@ test.describe("route guard", () => {
     ] as const
   ) {
     test(`the ${refusal.state} notice is one heading in the auth card with no action`, async ({ page }) => {
+      await mockBootstrappedInstallation(page);
       await page.goto(`/__fixtures__/auth/refusal-${refusal.state}`);
       const notice = page.locator('[data-slot="auth-frame"]').getByTestId(
         refusal.testId,
