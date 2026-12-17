@@ -1,6 +1,5 @@
 import { type FormEvent, useId } from "react";
 import { Loader2Icon } from "lucide-react";
-import { PasswordInput } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +14,7 @@ import { ArtifactNotice } from "../pages/ArtifactPublish.tsx";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
+import { SecretInput } from "./settings-kit/secret-input.tsx";
 
 /** What the administrator typed. Credentials are never filled from the server. */
 export type SkillStorageValues = {
@@ -421,19 +421,20 @@ export function SkillStorageSection(
                       label={translate("settings.storage.accessKeyId.label")}
                       required={!credentialsStored}
                     >
-                      <PasswordInput
+                      <SecretInput
                         autoComplete="new-password"
-                        describedBy={fieldDescription(
+                        aria-describedby={fieldDescription(
                           ids.accessKeyId,
                           accessError,
                           credentialsHint,
                         )}
                         disabled={saving}
                         id={ids.accessKeyId}
-                        invalid={accessTooLong ||
-                          (half && values.accessKeyId === "")}
+                        aria-invalid={(accessTooLong ||
+                          (half && values.accessKeyId === "")) || undefined}
                         name="accessKeyId"
-                        onChange={(value) => onChange("accessKeyId", value)}
+                        onChange={(event) =>
+                          onChange("accessKeyId", event.currentTarget.value)}
                         required={!credentialsStored}
                         revealLabels={reveal}
                         value={values.accessKeyId}
@@ -447,19 +448,23 @@ export function SkillStorageSection(
                       )}
                       required={!credentialsStored}
                     >
-                      <PasswordInput
+                      <SecretInput
                         autoComplete="new-password"
-                        describedBy={fieldDescription(
+                        aria-describedby={fieldDescription(
                           ids.secretAccessKey,
                           secretError,
                           undefined,
                         )}
                         disabled={saving}
                         id={ids.secretAccessKey}
-                        invalid={secretTooLong ||
-                          (half && values.secretAccessKey === "")}
+                        aria-invalid={(secretTooLong ||
+                          (half && values.secretAccessKey === "")) || undefined}
                         name="secretAccessKey"
-                        onChange={(value) => onChange("secretAccessKey", value)}
+                        onChange={(event) =>
+                          onChange(
+                            "secretAccessKey",
+                            event.currentTarget.value,
+                          )}
                         required={!credentialsStored}
                         revealLabels={reveal}
                         value={values.secretAccessKey}

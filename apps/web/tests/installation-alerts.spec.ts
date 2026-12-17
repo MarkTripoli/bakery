@@ -492,7 +492,7 @@ test.describe("channels", () => {
     const field = (await page.getByRole("textbox", { name: "Name" })
       .boundingBox())!;
     const panel = (await page.getByRole("textbox", { name: "Name" })
-      .locator('xpath=ancestor::*[@data-ui-component="panel"][1]')
+      .locator('xpath=ancestor::*[@data-slot="card-content"][1]')
       .boundingBox())!;
     for (const name of ["Save", "Cancel"]) {
       const button = (await page.getByRole("button", { name, exact: true })

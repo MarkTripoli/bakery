@@ -1,25 +1,25 @@
 import type { MouseEvent } from "react";
-import * as UI from "@bakery/ui";
+import {
+  type SectionNavigationItem,
+  SectionNavigation,
+} from "@/components/ui/section-navigation";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../app/responsive.ts";
 
-/**
- * The organization section's navigation (Paper E16 mocks): Access, Custom
- * roles, Audit log, Single sign-on and SCIM.
- */
 export function OrganizationSettingsNavigation(
   { currentPath, onNavigate, viewport }: {
     readonly currentPath: string;
     readonly onNavigate: (
       event: MouseEvent<HTMLAnchorElement>,
-      item: UI.SectionNavigationItem,
+      item: SectionNavigationItem,
     ) => void;
     readonly viewport: ShellViewport;
   },
 ) {
   const { translate } = useI18n();
   return (
-    <UI.SectionNavigation
+    <SectionNavigation
+      surface="page"
       heading={viewport === "desktop"
         ? translate("shell.navigation.organization")
         : undefined}

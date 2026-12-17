@@ -236,7 +236,7 @@ test(
     await integrationsFixture(page);
     await page.goto(PAGE_PATH);
     await expect(
-      page.locator('.bakery-section-navigation a[href$="/integrations"]'),
+      page.locator('[data-slot="section-navigation"] a[href$="/integrations"]'),
     ).toHaveAttribute("aria-current", "page");
     const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
     await expect(breadcrumb).toContainText("Server");
@@ -518,7 +518,7 @@ test(
     await page.goto(PAGE_PATH);
     await expect(createButton(page)).toBeVisible();
     const current = page.locator(
-      '.bakery-section-navigation a[aria-current="page"]',
+      '[data-slot="section-navigation"] a[aria-current="page"]',
     );
     await current.focus();
     const seen: string[] = [];
@@ -553,7 +553,9 @@ test(
     await page.goto(`${PAGE_PATH}?githubAppRegistration=registered`);
     const dismiss = page.getByRole("button", { name: /dismiss/i });
     await expect(dismiss).toBeVisible();
-    await page.locator('.bakery-section-navigation a[aria-current="page"]')
+    await page.locator(
+      '[data-slot="section-navigation"] a[aria-current="page"]',
+    )
       .focus();
     for (let step = 0; step < 40; step += 1) {
       await page.keyboard.press("Tab");

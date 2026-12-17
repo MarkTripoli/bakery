@@ -4,7 +4,7 @@ import { useState } from "react";
 import {
   type SectionNavigationItem,
   SectionNavigation as SectionNavigationList,
-} from "@bakery/ui";
+} from "@/components/ui/section-navigation";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { NoAccessState, NothingHereState } from "@/components/states";

@@ -1,5 +1,22 @@
 import { type ReactNode, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { SwitchField, CheckboxField } from "./settings-kit/toggle-field.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
+import { ConfirmDialog } from "./settings-kit/confirm-dialog.tsx";
+import { SecretInput } from "./settings-kit/secret-input.tsx";
+import {
+  Panel,
+  Notice,
+  DetailList,
+  DetailItem,
+} from "@/components/page-layout";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { ToneBadge } from "@/components/tone-badge";
+import { ProviderMark } from "@/components/provider-mark";
+import { SettingsContent, PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@bakery/i18n";
 import type { MessageKey } from "@bakery/i18n";
 import type {
@@ -89,65 +106,51 @@ export function MonitoringDestinationScreen(
 
   if (state === "notFound") {
     return (
-      <UI.EmptyState
+      <SettingsEmpty
         headingLevel={1}
         description={translate(
           "installation.monitoring.destinationNotFound.body",
         )}
-        inset="page"
-        layout="centered"
         title={translate("installation.monitoring.destinationNotFound.title")}
-        titleStyle="heading"
         action={
-          <UI.Button onClick={props.onBack} type="button" variant="secondary">
+          <Button onClick={props.onBack} type="button" variant="outline">
             {translate("installation.monitoring.destinationNotFound.back")}
-          </UI.Button>
+          </Button>
         }
-        variant="filtered"
       />
     );
   }
   if (state === "loading") {
     return (
-      <UI.SettingsContent data-page="installation-monitoring-destination">
+      <SettingsContent data-page="installation-monitoring-destination">
         <LoadingArea page>
-          <UI.Stack aria-busy="true" gap="compact">
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <SkeletonRows rows={2} />
         </LoadingArea>
-      </UI.SettingsContent>
+      </SettingsContent>
     );
   }
   if (state === "ready" && kind !== null && draft === null) {
     // The query is ready and the draft follows on the next effect: the form's
     // skeleton shows, not an error that flashes before the form.
     return (
-      <UI.SettingsContent data-page="installation-monitoring-destination">
-        <UI.Stack aria-busy="true" gap="compact">
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
-      </UI.SettingsContent>
+      <SettingsContent data-page="installation-monitoring-destination">
+        <SkeletonRows rows={2} />
+      </SettingsContent>
     );
   }
   if (state === "error" || kind === null || draft === null) {
     return (
-      <UI.SettingsContent data-page="installation-monitoring-destination">
+      <SettingsContent data-page="installation-monitoring-destination">
         <LoadFailed
           headingLevel={1}
           action={
-            <UI.Button
-              onClick={props.onRetry}
-              type="button"
-              variant="secondary"
-            >
+            <Button onClick={props.onRetry} type="button" variant="outline">
               {translate("installation.monitoring.retry")}
-            </UI.Button>
+            </Button>
           }
           title={translate("installation.monitoring.destinationError")}
         />
-      </UI.SettingsContent>
+      </SettingsContent>
     );
   }
 
@@ -183,7 +186,7 @@ export function MonitoringDestinationScreen(
       : field.help;
     const id = `monitoring-field-${field.name}`;
     return (
-      <UI.Field
+      <FormField
         error={message}
         hint={saved ? undefined : help}
         htmlFor={id}
@@ -192,8 +195,8 @@ export function MonitoringDestinationScreen(
       >
         {saved
           ? (
-            <UI.Inline gap="compact">
-              <UI.Text>
+            <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+              <p className="m-0 break-words text-sm text-foreground">
                 {translate("installation.monitoring.form.savedSecret", {
                   date: editing?.credentialUpdatedAt === null ||
                       editing?.credentialUpdatedAt === undefined
@@ -207,19 +210,19 @@ export function MonitoringDestinationScreen(
                       },
                     ),
                 })}
-              </UI.Text>
-              <UI.Button
+              </p>
+              <Button
                 onClick={() =>
                   props.onChange({
                     ...draft,
                     touchedSecrets: [...draft.touchedSecrets, field.name],
                   })}
                 type="button"
-                variant="secondary"
+                variant="outline"
               >
                 {translate("installation.monitoring.form.replace")}
-              </UI.Button>
-              <UI.Button
+              </Button>
+              <Button
                 onClick={() =>
                   props.onChange({
                     ...draft,
@@ -231,20 +234,25 @@ export function MonitoringDestinationScreen(
                   { field: field.label },
                 )}
                 type="button"
-                variant="secondary"
+                variant="outline"
               >
                 {translate("installation.monitoring.form.removeSecret")}
-              </UI.Button>
-            </UI.Inline>
+              </Button>
+            </div>
           )
           : field.secret
           ? (
-            <UI.PasswordInput
+            <SecretInput
+              aria-describedby={fieldDescription(
+                id,
+                message,
+                saved ? undefined : help,
+              )}
               autoComplete="new-password"
               id={id}
               invalid={message !== undefined}
               name={field.name}
-              onChange={(value) =>
+              onValueChange={(value) =>
                 props.onChange({
                   ...draft,
                   values: { ...draft.values, [field.name]: value },
@@ -260,21 +268,27 @@ export function MonitoringDestinationScreen(
             />
           )
           : (
-            <UI.TextInput
+            <Input
+              aria-describedby={fieldDescription(
+                id,
+                message,
+                saved ? undefined : help,
+              )}
               autoComplete="off"
               id={id}
-              invalid={message !== undefined}
+              aria-invalid={message !== undefined || undefined}
               name={field.name}
-              onChange={(value) =>
+              onChange={({ currentTarget: { value } }) =>
                 props.onChange({
                   ...draft,
                   values: { ...draft.values, [field.name]: value },
                 })}
               type="text"
               value={draft.values[field.name] ?? ""}
+              className="pointer-coarse:h-11"
             />
           )}
-      </UI.Field>
+      </FormField>
     );
   };
   const toggleMeasurement = (id: string, on: boolean) =>
@@ -286,34 +300,33 @@ export function MonitoringDestinationScreen(
     });
 
   const testSection = (
-    <UI.Panel>
-      <UI.PanelHead title={translate("installation.monitoring.test.heading")} />
-      <UI.Text variant="muted">
+    <Panel title={translate("installation.monitoring.test.heading")}>
+      <p className="m-0 break-words text-sm text-muted-foreground">
         {translate("installation.monitoring.test.line")}
-      </UI.Text>
-      <UI.Inline gap="standard">
-        <UI.Button
+      </p>
+      <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
+        <Button
           disabled={props.test?.state === "sending" || needsValues}
           onClick={props.onTest}
           type="button"
-          variant="secondary"
+          variant="outline"
         >
           {translate(
             props.test?.state === "sending"
               ? "installation.monitoring.test.sending"
               : "installation.monitoring.test.button",
           )}
-        </UI.Button>
-      </UI.Inline>
+        </Button>
+      </div>
       {needsValues
         ? (
-          <UI.Text variant="muted">
+          <p className="m-0 break-words text-sm text-muted-foreground">
             {missingValues
               ? translate("installation.monitoring.test.needsValues")
               : translate("installation.monitoring.test.needsSecret", {
                 field: (savedSecret?.label ?? "").toLocaleLowerCase(locale),
               })}
-          </UI.Text>
+          </p>
         )
         : null}
       {/* One live region stays mounted, so a result of either kind is announced. */}
@@ -324,7 +337,7 @@ export function MonitoringDestinationScreen(
           words={DESTINATION_TEST_WORDS}
         />
       </div>
-    </UI.Panel>
+    </Panel>
   );
 
   const measurementList = (
@@ -332,26 +345,26 @@ export function MonitoringDestinationScreen(
       {props.measurements.map((info) => {
         const reason = unavailableFor(kind, info);
         return (
-          <UI.Stack gap="none" key={info.kind}>
-            <UI.Checkbox
+          <div className="flex min-w-0 flex-col gap-0" key={info.kind}>
+            <CheckboxField
               checked={draft.measurements.includes(info.kind)}
               disabled={reason !== null}
-              onChange={(event) =>
-                toggleMeasurement(info.kind, event.currentTarget.checked)}
+              onCheckedChange={(checked) =>
+                toggleMeasurement(info.kind, checked)}
             >
               {info.label}
-            </UI.Checkbox>
-            <UI.Text variant="muted">
+            </CheckboxField>
+            <p className="m-0 break-words text-sm text-muted-foreground">
               {reason === null || reason === "" ? info.help : reason}
-            </UI.Text>
-          </UI.Stack>
+            </p>
+          </div>
         );
       })}
       {issues?.measurements !== undefined
         ? (
-          <UI.InlineNotice tone="error">
+          <Notice tone="error">
             {issues.measurements}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
     </>
@@ -361,10 +374,7 @@ export function MonitoringDestinationScreen(
     .map((info) => info.label)
     .join(", ");
   const measurementsSection = (
-    <UI.Panel>
-      <UI.PanelHead
-        title={translate("installation.monitoring.form.measurements")}
-      />
+    <Panel title={translate("installation.monitoring.form.measurements")}>
       {editing === null
         ? (
           <WhatToSend
@@ -379,16 +389,13 @@ export function MonitoringDestinationScreen(
           </WhatToSend>
         )
         : measurementList}
-    </UI.Panel>
+    </Panel>
   );
   const plainFields = kind.fields.filter((field) => !field.secret);
   const secretFields = kind.fields.filter((field) => field.secret);
   const connectionSection = (
-    <UI.Panel>
-      <UI.PanelHead
-        title={translate("installation.monitoring.form.connection")}
-      />
-      <UI.Field
+    <Panel title={translate("installation.monitoring.form.connection")}>
+      <FormField
         error={issues?.name ??
           (props.notice === "nameTaken"
             ? translate("installation.monitoring.notice.nameTaken")
@@ -397,30 +404,44 @@ export function MonitoringDestinationScreen(
         htmlFor="monitoring-name"
         label={translate("installation.monitoring.form.name")}
       >
-        <UI.TextInput
+        <Input
+          aria-describedby={fieldDescription(
+            "monitoring-name",
+            issues?.name ??
+              (props.notice === "nameTaken"
+                ? translate("installation.monitoring.notice.nameTaken")
+                : undefined),
+            translate("installation.monitoring.form.nameHelp"),
+          )}
           autoComplete="off"
           id="monitoring-name"
-          invalid={issues?.name !== undefined}
+          aria-invalid={issues?.name !== undefined || undefined}
           name="name"
-          onChange={(value) => props.onChange({ ...draft, name: value })}
+          onChange={({ currentTarget: { value } }) =>
+            props.onChange({ ...draft, name: value })}
           type="text"
           value={draft.name}
+          className="pointer-coarse:h-11"
         />
-      </UI.Field>
+      </FormField>
       {plainFields.map(fieldInput)}
-    </UI.Panel>
+    </Panel>
   );
-  const secretSection = secretFields.length === 0 ? null : (
-    <UI.Panel>
-      <UI.PanelHead title={translate("installation.monitoring.form.secret")} />
-      {secretFields.map(fieldInput)}
-    </UI.Panel>
-  );
+  const secretSection = secretFields.length === 0
+    ? null
+    : (
+      <Panel title={translate("installation.monitoring.form.secret")}>
+        {secretFields.map(fieldInput)}
+      </Panel>
+    );
   const actions = (
-    <UI.Inline data-form-actions gap="compact">
-      <UI.Button
+    <div
+      className="flex min-w-0 flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch"
+      data-form-actions
+    >
+      <BusyButton
         disabled={problem !== null}
-        loading={props.saving}
+        busy={props.saving}
         onClick={props.onSave}
         type="button"
       >
@@ -429,88 +450,85 @@ export function MonitoringDestinationScreen(
             ? "installation.monitoring.form.saveAdd"
             : "installation.monitoring.form.save",
         )}
-      </UI.Button>
-      <UI.Button
-        onClick={props.onCancel}
-        type="button"
-        variant="quiet"
-      >
+      </BusyButton>
+      <Button onClick={props.onCancel} type="button" variant="ghost">
         {translate("installation.monitoring.form.cancel")}
-      </UI.Button>
-    </UI.Inline>
+      </Button>
+    </div>
   );
-  const removeSection = editing === null ? null : (
-    <UI.Panel>
-      <UI.PanelHead
-        title={translate("installation.monitoring.form.removeHeading")}
-      />
-      <UI.Text variant="muted">
-        {translate("installation.monitoring.remove.body")}
-      </UI.Text>
-      <UI.Inline gap="standard">
-        <UI.Button
-          onClick={() => props.onRemoveAsk(true)}
-          type="button"
-          variant="destructive-quiet"
-        >
-          {translate("installation.monitoring.form.remove")}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Panel>
-  );
-  const statusSection = editing === null ? null : (
-    <UI.Panel>
-      <UI.PanelHead
-        title={translate("installation.monitoring.status.heading")}
-      />
-      {editing.lastAcceptedAt === null && editing.lastAnswerReason === null &&
-          editing.dropped === 0
-        ? (
-          <UI.Text variant="muted">
-            {translate("installation.monitoring.status.empty")}
-          </UI.Text>
-        )
-        : (
-          <UI.DescriptionList>
-            <UI.DescriptionItem
-              description={editing.lastAcceptedAt === null
-                ? translate("installation.monitoring.status.never")
-                : when(editing.lastAcceptedAt)}
-              title={translate("installation.monitoring.column.lastSent")}
-            />
-            <UI.DescriptionItem
-              description={editing.lastAnswerReason ??
-                translate("installation.monitoring.status.noAnswer")}
-              title={translate("installation.monitoring.status.answer")}
-            />
-            <UI.DescriptionItem
-              description={editing.dropped === 0
-                ? "0"
-                : editing.droppedSince === null
-                ? translate(
-                  "installation.monitoring.status.droppedCount",
-                  {
+  const removeSection = editing === null
+    ? null
+    : (
+      <Panel title={translate("installation.monitoring.form.removeHeading")}>
+        <p className="m-0 break-words text-sm text-muted-foreground">
+          {translate("installation.monitoring.remove.body")}
+        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
+          <Button
+            onClick={() => props.onRemoveAsk(true)}
+            type="button"
+            variant="destructive"
+          >
+            {translate("installation.monitoring.form.remove")}
+          </Button>
+        </div>
+      </Panel>
+    );
+  const statusSection = editing === null
+    ? null
+    : (
+      <Panel title={translate("installation.monitoring.status.heading")}>
+        {editing.lastAcceptedAt === null && editing.lastAnswerReason === null &&
+            editing.dropped === 0
+          ? (
+            <p className="m-0 break-words text-sm text-muted-foreground">
+              {translate("installation.monitoring.status.empty")}
+            </p>
+          )
+          : (
+            <DetailList>
+              <DetailItem
+                title={translate("installation.monitoring.column.lastSent")}
+              >
+                {editing.lastAcceptedAt === null
+                  ? translate("installation.monitoring.status.never")
+                  : when(editing.lastAcceptedAt)}
+              </DetailItem>
+              <DetailItem
+                title={translate("installation.monitoring.status.answer")}
+              >
+                {editing.lastAnswerReason ??
+                  translate("installation.monitoring.status.noAnswer")}
+              </DetailItem>
+              <DetailItem
+                title={translate("installation.monitoring.column.dropped")}
+              >
+                {editing.dropped === 0
+                  ? "0"
+                  : editing.droppedSince === null
+                  ? translate(
+                    "installation.monitoring.status.droppedCount",
+                    {
+                      count: editing.dropped,
+                    },
+                  )
+                  : translate("installation.monitoring.status.dropped", {
                     count: editing.dropped,
-                  },
-                )
-                : translate("installation.monitoring.status.dropped", {
-                  count: editing.dropped,
-                  since: when(editing.droppedSince),
-                })}
-              title={translate("installation.monitoring.column.dropped")}
-            />
-          </UI.DescriptionList>
-        )}
-    </UI.Panel>
-  );
+                    since: when(editing.droppedSince),
+                  })}
+              </DetailItem>
+            </DetailList>
+          )}
+      </Panel>
+    );
   return (
-    <UI.SettingsContent data-page="installation-monitoring-destination">
-      <UI.PageHeader
+    <SettingsContent data-page="installation-monitoring-destination">
+      <PageHeader
         subtitle={editing === null ? undefined : (
           <>
             {words === null
               ? null
-              : <UI.Badge tone={words.tone}>{translate(words.key)}</UI.Badge>}
+              : <ToneBadge tone={words.tone}>{translate(words.key)}</ToneBadge>}
             <span>
               {translate("installation.monitoring.kindLine", {
                 kind: providerName,
@@ -519,21 +537,21 @@ export function MonitoringDestinationScreen(
           </>
         )}
         summary={editing === null ? undefined : (
-          <UI.Switch
+          <SwitchField
             checked={editing.enabled}
             disabled={props.togglePending}
-            onChange={(event) => props.onToggle(event.currentTarget.checked)}
+            onCheckedChange={(checked) => props.onToggle(checked)}
             pending={props.togglePending}
           >
             {translate("installation.monitoring.sendingLabel")}
-          </UI.Switch>
+          </SwitchField>
         )}
         title={
           <>
-            <UI.ProviderMark
+            <ProviderMark
               name={providerName}
               provider={providerKey}
-              size="header"
+              className="size-8"
             />
             {editing === null
               ? translate("installation.monitoring.form.addTitle", {
@@ -546,7 +564,7 @@ export function MonitoringDestinationScreen(
       />
       {editing?.state === "failing"
         ? (
-          <UI.InlineNotice tone="error">
+          <Notice tone="error">
             <strong>
               {translate("installation.monitoring.failing.title", {
                 name: editing.name,
@@ -554,43 +572,44 @@ export function MonitoringDestinationScreen(
             </strong>{" "}
             {editing.lastAnswerReason ?? ""}{" "}
             {translate("installation.monitoring.failing.notAffected")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
       {props.notice !== null
         ? (
-          <UI.InlineNotice
+          <Notice
             action={props.notice === "conflict"
               ? (
-                <UI.Button
+                <Button
                   onClick={props.onReload}
                   type="button"
-                  variant="secondary"
+                  variant="outline"
                 >
                   {translate("installation.monitoring.notice.reload")}
-                </UI.Button>
+                </Button>
               )
               : undefined}
             tone="error"
           >
             {translate(NOTICE_KEYS[props.notice])}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
       {editing === null
         ? (
-          <UI.Inline gap="spacious" variant="split">
-            <UI.Stack gap="spacious">
+          <div className="flex min-w-0 flex-wrap items-center gap-6 flex-col items-stretch lg:flex-row lg:flex-nowrap lg:items-start [&>*]:min-w-0 [&>*]:lg:flex-1">
+            <div className="flex min-w-0 flex-col gap-6">
               {connectionSection}
               {secretSection}
               {measurementsSection}
               {actions}
               {testBelowForm ? testSection : null}
-            </UI.Stack>
+            </div>
             {testBelowForm
               ? null
-              : <UI.Stack gap="spacious">{testSection}</UI.Stack>}
-          </UI.Inline>
+              : <div className="flex min-w-0 flex-col gap-6">{testSection}
+              </div>}
+          </div>
         )
         : (
           <ViewTabs
@@ -605,47 +624,47 @@ export function MonitoringDestinationScreen(
                     : "installation.monitoring.tabs.settings",
                 ),
                 content: (
-                  <UI.Stack gap="spacious">
+                  <div className="flex min-w-0 flex-col gap-6">
                     {connectionSection}
                     {secretSection}
                     {measurementsSection}
                     {actions}
                     {removeSection}
-                  </UI.Stack>
+                  </div>
                 ),
               },
               {
                 id: "test",
                 label: translate("installation.monitoring.tabs.test"),
                 content: (
-                  <UI.Stack gap="spacious">
+                  <div className="flex min-w-0 flex-col gap-6">
                     {statusSection}
                     {testSection}
-                  </UI.Stack>
+                  </div>
                 ),
               },
             ]}
           />
         )}
-      <UI.AlertDialog
+      <ConfirmDialog
         cancelAction={
-          <UI.Button
+          <Button
             onClick={() => props.onRemoveAsk(false)}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate("installation.monitoring.remove.cancel")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <BusyButton
             disabled={props.togglePending}
-            loading={props.togglePending}
+            busy={props.togglePending}
             onClick={props.onRemove}
             type="button"
           >
             {translate("installation.monitoring.remove.confirm")}
-          </UI.Button>
+          </BusyButton>
         }
         onOpenChange={(open) => {
           if (!open) props.onRemoveAsk(false);
@@ -654,11 +673,10 @@ export function MonitoringDestinationScreen(
         title={translate("installation.monitoring.remove.title", {
           name: editing?.name ?? "",
         })}
-        variant="destructive"
       >
         {translate("installation.monitoring.remove.body")}
-      </UI.AlertDialog>
-    </UI.SettingsContent>
+      </ConfirmDialog>
+    </SettingsContent>
   );
 }
 
@@ -681,15 +699,11 @@ function WhatToSend(
   const [open, setOpen] = useState(false);
   if (open) return <>{children}</>;
   return (
-    <UI.Inline gap="standard">
-      <UI.Text>{summary}</UI.Text>
-      <UI.Button
-        onClick={() => setOpen(true)}
-        type="button"
-        variant="secondary"
-      >
+    <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
+      <p className="m-0 break-words text-sm text-foreground">{summary}</p>
+      <Button onClick={() => setOpen(true)} type="button" variant="outline">
         {changeLabel}
-      </UI.Button>
-    </UI.Inline>
+      </Button>
+    </div>
   );
 }

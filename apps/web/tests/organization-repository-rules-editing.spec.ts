@@ -429,7 +429,7 @@ test.describe("organization repository rules: editing", () => {
     await expect(draftBar(page)).toContainText("1 unpublished change");
 
     const leave = async () => {
-      const menu = page.locator(".bakery-section-navigation__summary");
+      const menu = page.locator("[data-slot=section-navigation-summary]");
       if (await menu.isVisible()) await menu.click();
       await page.getByRole("navigation", { name: "Settings sections" })
         .getByRole("link", { name: "Appearance" }).click();

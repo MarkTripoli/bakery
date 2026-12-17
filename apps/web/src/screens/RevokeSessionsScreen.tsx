@@ -101,7 +101,6 @@ export function RevokeSessionsScreen(
   return (
     <SettingsContent data-testid="revoke-sessions">
       <PageHeader
-        titleScale="settings"
         description={success
           ? translate("auth.settings.sessions.revoke.successDescription")
           : translate("auth.settings.sessions.revoke.confirmDescription", {

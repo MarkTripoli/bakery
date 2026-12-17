@@ -23,15 +23,19 @@ export function sceneArt(
   id: SceneId,
   theme: "light" | "dark",
 ): { readonly src: string; readonly srcSet: string; readonly ratio: number } {
-  const small = art(id, theme, true);
+  const small = sceneFile(id, theme, true);
   return {
     src: small,
-    srcSet: `${small} 600w, ${art(id, theme, false)} 1200w`,
+    srcSet: `${small} 600w, ${sceneFile(id, theme, false)} 1200w`,
     ratio: HEIGHTS[id] / 1200,
   };
 }
 
-function art(id: SceneId, theme: "light" | "dark", small: boolean) {
+export function sceneFile(
+  id: SceneId,
+  theme: "light" | "dark",
+  small: boolean,
+) {
   const name = `${id}-${theme}${small ? "-600" : ""}.webp`;
   return urls[`../../../../../assets/brand/scenes/${id}/${name}`] ?? "";
 }
@@ -48,10 +52,10 @@ export function Scene(
   const dark = useDarkTheme(anchor);
   const theme = dark ? "dark" : "light";
   const other = dark ? "light" : "dark";
-  const small = art(scene, theme, true);
-  const large = art(scene, theme, false);
+  const small = sceneFile(scene, theme, true);
+  const large = sceneFile(scene, theme, false);
   const src = size === "page" ? large : small;
-  useHeldArt(art(scene, other, size !== "page"));
+  useHeldArt(sceneFile(scene, other, size !== "page"));
   const [failed, setFailed] = useState<string | null>(null);
   const width = size === "page" ? 1200 : 600;
   const height = Math.round(HEIGHTS[scene] * width / 1200);

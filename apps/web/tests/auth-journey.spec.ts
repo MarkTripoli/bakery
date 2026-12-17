@@ -1077,7 +1077,7 @@ test.describe("auth journey", () => {
     await expect(
       page.getByRole("heading", { name: "Connect your authenticator" }),
     ).toBeVisible();
-    const setupKey = await page.locator('[data-ui-component="setupKey"]')
+    const setupKey = await page.locator('[data-slot="setup-key"]')
       .innerText();
     const totpSecret = setupKey.replace(/\s+/g, "");
     expect(totpSecret).toMatch(/^[A-Z2-7]{16,}$/);
@@ -1108,7 +1108,7 @@ test.describe("auth journey", () => {
     ).toBeVisible();
     await expectNoAxeViolations(page);
     const enrollCodes = page.locator(
-      '[data-ui-component="backupCodeList"] code',
+      '[data-slot="backup-code-list"] code',
     );
     await expect(enrollCodes).toHaveCount(10);
     let backupCodes = await enrollCodes.allTextContents();
@@ -1249,7 +1249,7 @@ test.describe("auth journey", () => {
       ),
     ).toBeVisible();
     const regenerateCodes = page.locator(
-      '[data-ui-component="backupCodeList"] code',
+      '[data-slot="backup-code-list"] code',
     );
     await expect(regenerateCodes).toHaveCount(10);
     const regeneratedCodes = await regenerateCodes.allTextContents();

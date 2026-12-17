@@ -373,7 +373,7 @@ for (
           return range.getBoundingClientRect().left;
         });
       const panelLeft = (locator: Locator) =>
-        locator.locator('xpath=ancestor::*[@data-ui-component="panel"][1]')
+        locator.locator('xpath=ancestor::*[@data-slot="card"][1]')
           .evaluate((element) => element.getBoundingClientRect().left);
       await page.goto(`${LIST}/${E2B_ID}`);
       const title = page.getByRole("heading", { name: "E2B", level: 1 });
@@ -408,7 +408,7 @@ for (
         "Every sandbox provider is already added",
       );
       await expect(allAdded).toBeVisible();
-      const emptyState = page.locator("[data-ui-component='emptyState']");
+      const emptyState = page.locator("[data-slot='empty']");
       expect(Math.abs(await textCentre(allAdded) - await boxCentre(emptyState)))
         .toBeLessThanOrEqual(1);
     });
@@ -438,7 +438,7 @@ for (
         await expect(line).toHaveText(
           "You’re offline. This loads when the connection is back.",
         );
-        await expect(main.locator("[data-ui-component=skeleton]"))
+        await expect(main.locator("[data-slot=skeleton]"))
           .toHaveCount(0);
         await expectScene(main, "offline");
         if (viewport.name === "desktop") {
