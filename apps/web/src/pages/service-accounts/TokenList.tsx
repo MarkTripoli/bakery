@@ -1,4 +1,15 @@
-import * as UI from "@bakery/ui";
+import { RowItem, RowList } from "@/components/row-list";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type { AccessTokenRecord } from "../../api/access-client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { dayFirstDateLocale } from "../people/people-shared.ts";
@@ -34,126 +45,131 @@ export function TokenList(props: TokenListProps) {
   const expired = (token: AccessTokenRecord) =>
     Date.parse(token.expiresAt) <= Date.now()
       ? (
-        <UI.StatusBadge status="degraded">
+        <Badge className="border-warning/40 text-warning" variant="outline">
           {translate("settings.orgAccess.token.expired")}
-        </UI.StatusBadge>
+        </Badge>
       )
       : null;
   const revoke = (token: AccessTokenRecord) => (
-    <UI.Button
+    <Button
       aria-label={translate("settings.orgAccess.token.revokeNamed", {
         name: token.name,
       })}
+      className="text-destructive pointer-coarse:h-11"
       data-testid={props.revokeTestId(token)}
       disabled={props.busy}
       onClick={() => props.onRevoke(token)}
+      size="sm"
       type="button"
-      variant="destructive-quiet"
+      variant="ghost"
     >
       {translate("settings.orgAccess.token.revoke")}
-    </UI.Button>
+    </Button>
   );
 
   if (phone) {
     return (
-      <UI.Stack aria-label={caption} gap="none" role="list">
+      <RowList label={caption}>
         {rows.map((token) => (
-          <div
+          <RowItem
             data-testid={props.rowTestId(token)}
             key={token.id}
-            role="listitem"
+            title={token.name}
           >
-            <UI.StackedRow flush title={token.name} titleLines="wrap">
-              {ownerOf
-                ? <UI.Text variant="caption">{ownerOf(token)}</UI.Text>
-                : null}
-              <UI.Text variant="caption">
-                {`${ending(token)} · ${
-                  tokenScopesLabel(translate, token.scopes)
-                }`}
-              </UI.Text>
-              <UI.Inline gap="compact">
-                <UI.Text variant="caption">
-                  {`${
-                    translate("settings.orgAccess.token.expiresOn", {
-                      date: date(token.expiresAt),
+            {ownerOf
+              ? (
+                <p className="text-xs text-muted-foreground">
+                  {ownerOf(token)}
+                </p>
+              )
+              : null}
+            <p className="text-xs text-muted-foreground">
+              {`${ending(token)} · ${
+                tokenScopesLabel(translate, token.scopes)
+              }`}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs text-muted-foreground">
+                {`${
+                  translate("settings.orgAccess.token.expiresOn", {
+                    date: date(token.expiresAt),
+                  })
+                } · ${
+                  token.lastUsedAt === null
+                    ? translate("settings.orgAccess.token.neverUsedLine")
+                    : translate("settings.orgAccess.token.lastUsedOn", {
+                      date: date(token.lastUsedAt),
                     })
-                  } · ${
-                    token.lastUsedAt === null
-                      ? translate("settings.orgAccess.token.neverUsedLine")
-                      : translate("settings.orgAccess.token.lastUsedOn", {
-                        date: date(token.lastUsedAt),
-                      })
-                  }`}
-                </UI.Text>
-                {expired(token)}
-              </UI.Inline>
-              <UI.Inline gap="compact">{revoke(token)}</UI.Inline>
-            </UI.StackedRow>
-          </div>
+                }`}
+              </p>
+              {expired(token)}
+            </div>
+            <div className="flex flex-wrap gap-2">{revoke(token)}</div>
+          </RowItem>
         ))}
-      </UI.Stack>
+      </RowList>
     );
   }
 
   return (
-    <UI.DataTable<AccessTokenRecord>
-      caption={caption}
-      captionHidden
-      columns={[
-        {
-          id: "token",
-          header: translate("settings.orgAccess.column.token"),
-          width: "30%",
-          cell: (token) => (
-            <UI.Stack gap="none">
-              <span>{token.name}</span>
-              <UI.Text variant="caption">{ending(token)}</UI.Text>
-            </UI.Stack>
-          ),
-        },
-        ...(ownerOf
-          ? [{
-            id: "owner",
-            header: translate("settings.orgAccess.column.owner"),
-            cell: ownerOf,
-          }]
-          : []),
-        {
-          id: "scope",
-          header: translate("settings.orgAccess.token.scope"),
-          cell: (token) => tokenScopesLabel(translate, token.scopes),
-        },
-        {
-          id: "expires",
-          header: translate("settings.orgAccess.column.expires"),
-          cell: (token) => (
-            <UI.Inline gap="compact">
-              <span>{date(token.expiresAt)}</span>
-              {expired(token)}
-            </UI.Inline>
-          ),
-        },
-        {
-          id: "lastUsed",
-          header: translate("settings.orgAccess.column.lastUsed"),
-          cell: lastUsed,
-        },
-        {
-          id: "actions",
-          header: translate("settings.orgAccess.column.actions"),
-          align: "end",
-          cell: revoke,
-        },
-      ]}
-      getRowAttributes={(token) => ({
-        "data-testid": props.rowTestId(token),
-      })}
-      getRowKey={(token) => token.id}
-      rowSize="double"
-      rows={[...rows]}
-      state="ready"
-      variant="ruled"
-    />
+    <Table>
+      <TableCaption className="sr-only">{caption}</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-[30%]">
+            {translate("settings.orgAccess.column.token")}
+          </TableHead>
+          {ownerOf
+            ? (
+              <TableHead>
+                {translate("settings.orgAccess.column.owner")}
+              </TableHead>
+            )
+            : null}
+          <TableHead>{translate("settings.orgAccess.token.scope")}</TableHead>
+          <TableHead>
+            {translate("settings.orgAccess.column.expires")}
+          </TableHead>
+          <TableHead>
+            {translate("settings.orgAccess.column.lastUsed")}
+          </TableHead>
+          <TableHead className="text-right">
+            {translate("settings.orgAccess.column.actions")}
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((token) => (
+          <TableRow data-testid={props.rowTestId(token)} key={token.id}>
+            <TableCell className="whitespace-normal">
+              <div className="flex min-w-0 flex-col">
+                <span className="break-words">{token.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {ending(token)}
+                </span>
+              </div>
+            </TableCell>
+            {ownerOf
+              ? (
+                <TableCell className="whitespace-normal">
+                  {ownerOf(token)}
+                </TableCell>
+              )
+              : null}
+            <TableCell className="whitespace-normal">
+              {tokenScopesLabel(translate, token.scopes)}
+            </TableCell>
+            <TableCell>
+              <span className="flex flex-wrap items-center gap-2">
+                <span>{date(token.expiresAt)}</span>
+                {expired(token)}
+              </span>
+            </TableCell>
+            <TableCell>{lastUsed(token)}</TableCell>
+            <TableCell className="text-right">{revoke(token)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }

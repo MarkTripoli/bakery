@@ -1,6 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { LoadingButton } from "@/components/loading-button";
+import { ConfirmDialog, Notice, Panel } from "@/components/page-layout";
+import { SettingsPage } from "@/components/settings/settings-page";
+import {
+  LoadFailedState,
+  LoadingRows,
+  NoAccessState,
+  NothingHereState,
+} from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   AccessTokenRecord,
   PrincipalRecord,
@@ -18,14 +29,11 @@ import { useShellViewport } from "../../app/responsive.ts";
 import { useRestoreOrganizationScope } from "../../app/restore-organization.ts";
 import { useSession } from "../../app/session-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { SETTINGS_HOME } from "../../shell/breadcrumb-paths.ts";
-import { LoadingRows } from "../../shell/loading-rows.tsx";
 import {
   LoadingArea,
   OfflineRead,
   useOffline,
 } from "../../shell/offline-read.tsx";
-import { ShellActiveNavigation, ShellSlot } from "../../shell/shell-slots.tsx";
 import {
   bindingLine,
   PAGE_LIMIT,
@@ -279,56 +287,60 @@ export function ServiceAccountsPage() {
   };
 
   const skeleton = (testId: string, label: string) => (
-    <UI.Panel>
-      <LoadingRows data-testid={testId} label={label} rows={3} />
-    </UI.Panel>
+    <Panel>
+      <div data-testid={testId}>
+        <LoadingRows label={label} />
+      </div>
+    </Panel>
   );
   const regionSkeleton = (testId: string) => (
     <LoadingArea>
       {skeleton(testId, translate("settings.orgAccess.regionLoading"))}
     </LoadingArea>
   );
-  const footnote = (text: string) => <UI.Text variant="muted">{text}</UI.Text>;
+  const footnote = (text: string) => (
+    <p className="text-sm text-muted-foreground">{text}</p>
+  );
 
   const accountPanel = (account: PrincipalRecord) => {
     const own = liveTokens.filter((token) => token.principalId === account.id);
     return (
-      <UI.Panel
+      <Panel
+        action={
+          <Button
+            aria-label={translate("settings.orgAccess.token.newFor", {
+              account: account.displayName,
+            })}
+            className="pointer-coarse:h-11"
+            data-testid={`org-access-new-token-${account.id}`}
+            onClick={() =>
+              openToken({ id: account.id, name: account.displayName })}
+            size="sm"
+            type="button"
+            variant="secondary"
+          >
+            {translate("settings.orgAccess.token.new")}
+          </Button>
+        }
         data-testid={`org-access-account-${account.id}`}
         key={account.id}
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="break-words">{account.displayName}</span>
+            {account.disabledAt === null ? null : (
+              <Badge variant="outline">
+                {translate("settings.orgAccess.member.inactive")}
+              </Badge>
+            )}
+          </span>
+        }
       >
-        <UI.PanelHead
-          action={
-            <UI.Button
-              aria-label={translate("settings.orgAccess.token.newFor", {
-                account: account.displayName,
-              })}
-              data-testid={`org-access-new-token-${account.id}`}
-              onClick={() =>
-                openToken({ id: account.id, name: account.displayName })}
-              type="button"
-              variant="secondary"
-            >
-              {translate("settings.orgAccess.token.new")}
-            </UI.Button>
-          }
-          title={
-            <UI.Inline gap="compact">
-              <span>{account.displayName}</span>
-              {account.disabledAt === null ? null : (
-                <UI.Badge>
-                  {translate("settings.orgAccess.member.inactive")}
-                </UI.Badge>
-              )}
-            </UI.Inline>
-          }
-        />
-        <UI.Text variant="muted">{accessLine(account)}</UI.Text>
+        <p className="text-sm text-muted-foreground">{accessLine(account)}</p>
         {own.length === 0
           ? (
-            <UI.Text variant="muted">
+            <p className="text-sm text-muted-foreground">
               {translate("settings.orgAccess.token.none")}
-            </UI.Text>
+            </p>
           )
           : (
             <TokenList
@@ -343,23 +355,26 @@ export function ServiceAccountsPage() {
               rowTestId={(token) => `org-access-token-${token.id}`}
             />
           )}
-      </UI.Panel>
+      </Panel>
     );
   };
 
   const accountsBody = (
-    <UI.Stack data-testid="org-access-accounts" gap="standard">
+    <div
+      className="flex min-w-0 flex-col gap-4"
+      data-testid="org-access-accounts"
+    >
       {pending(principals, tokens, members)
         ? regionSkeleton("org-access-accounts-loading")
         : serviceAccounts.length === 0
         ? (
-          <UI.Panel>
-            <UI.EmptyState
+          <Panel>
+            <NothingHereState
               description={translate("settings.orgAccess.help.accounts")}
-              layout="centered"
+              size="panel"
               title={translate("settings.orgAccess.accounts.none")}
             />
-          </UI.Panel>
+          </Panel>
         )
         : (
           <>
@@ -370,22 +385,25 @@ export function ServiceAccountsPage() {
       {isAdmin
         ? null
         : footnote(translate("settings.orgAccess.accounts.memberScope"))}
-    </UI.Stack>
+    </div>
   );
 
   const personalBody = (
-    <UI.Stack data-testid="org-access-personal-tokens" gap="standard">
+    <div
+      className="flex min-w-0 flex-col gap-4"
+      data-testid="org-access-personal-tokens"
+    >
       {pending(principals, tokens)
         ? regionSkeleton("org-access-personal-tokens-loading")
         : (
-          <UI.Panel>
+          <Panel>
             {personalTokens.length === 0
               ? (
-                <UI.EmptyState
+                <NothingHereState
                   description={translate(
                     "settings.orgAccess.personal.emptyHelp",
                   )}
-                  layout="centered"
+                  size="panel"
                   title={translate("settings.orgAccess.personal.none")}
                 />
               )
@@ -411,42 +429,43 @@ export function ServiceAccountsPage() {
                   rowTestId={(token) => `org-access-personal-token-${token.id}`}
                 />
               )}
-          </UI.Panel>
+          </Panel>
         )}
       {footnote(translate(
         isAdmin
           ? "settings.orgAccess.personal.helpAdmin"
           : "settings.orgAccess.personal.help",
       ))}
-    </UI.Stack>
+    </div>
   );
 
   const dialogOpen = accountDraft !== null || tokenDraft !== null;
   const dialogNotice = notice?.tone === "error" ? notice : null;
 
   const tabs = (
-    <UI.Tabs
-      aria-label={translate("settings.orgAccess.serviceAccounts.title")}
-      onSelect={(id) => setTab(id === "personal" ? "personal" : "accounts")}
-      selectedId={tab}
-      tabs={[
-        {
-          id: "accounts",
-          label: translate("settings.orgAccess.serviceAccounts.tab"),
-          content: accountsBody,
-        },
-        {
-          id: "personal",
-          label: translate(
+    <Tabs
+      onValueChange={(id) =>
+        setTab(id === "personal" ? "personal" : "accounts")}
+      value={tab}
+    >
+      <TabsList
+        aria-label={translate("settings.orgAccess.serviceAccounts.title")}
+        variant="line"
+      >
+        <TabsTrigger value="accounts">
+          {translate("settings.orgAccess.serviceAccounts.tab")}
+        </TabsTrigger>
+        <TabsTrigger value="personal">
+          {translate(
             isAdmin
               ? "settings.orgAccess.personal.titleAdmin"
               : "settings.orgAccess.personal.title",
-          ),
-          content: personalBody,
-        },
-      ]}
-      variant="view"
-    />
+          )}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="accounts">{accountsBody}</TabsContent>
+      <TabsContent value="personal">{personalBody}</TabsContent>
+    </Tabs>
   );
 
   const body = waitingOffline
@@ -462,109 +481,96 @@ export function ServiceAccountsPage() {
     )
     : refused
     ? (
-      <UI.Panel>
+      <Panel>
         <NoAccess
           page={translate("settings.orgAccess.serviceAccounts.title")}
         />
-      </UI.Panel>
+      </Panel>
     )
     : forbidden
     ? (
-      <UI.Panel data-testid="org-access-forbidden">
-        <UI.EmptyState
+      <Panel data-testid="org-access-forbidden">
+        <NoAccessState
           description={translate("settings.orgAccess.forbidden")}
-          layout="centered"
+          size="panel"
           title={translate("settings.orgAccess.forbiddenTitle")}
-          variant="filtered"
         />
-      </UI.Panel>
+      </Panel>
     )
     : failed
     ? (
-      <UI.Panel data-testid="org-access-error">
-        <UI.ErrorState
-          action={
-            <UI.Button onClick={reloadAll} type="button" variant="secondary">
-              {translate("settings.orgAccess.error.retry")}
-            </UI.Button>
-          }
+      <Panel data-testid="org-access-error">
+        <LoadFailedState
+          action={{
+            label: translate("settings.orgAccess.error.retry"),
+            onClick: reloadAll,
+          }}
           description={members.isError
             ? translate("settings.orgAccess.error.membersDescription")
             : translate("settings.orgAccess.error.description")}
-          layout="centered"
+          size="panel"
           title={members.isError
             ? translate("settings.orgAccess.error.membersTitle")
             : translate("settings.orgAccess.error.title")}
         />
-      </UI.Panel>
+      </Panel>
     )
     : (
-      <UI.Stack gap="standard">
+      <div className="flex min-w-0 flex-col gap-4">
         {notice && !dialogOpen
           ? (
-            <UI.InlineNotice
+            <Notice
               data-testid="org-access-notice"
-              onDismiss={() => setNotice(null)}
+              dismiss={{
+                label: translate("core.actions.dismiss"),
+                onDismiss: () => setNotice(null),
+              }}
               tone={notice.tone}
             >
               {notice.text}
-            </UI.InlineNotice>
+            </Notice>
           )
           : null}
         {tabs}
-      </UI.Stack>
+      </div>
     );
 
   return (
     <>
-      <ShellActiveNavigation id="settings" />
-      <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
-          items={[
-            {
-              href: SETTINGS_HOME,
-              label: translate("shell.states.settingsTitle"),
-            },
-            { label: translate("settings.orgAccess.serviceAccounts.title") },
-          ]}
-        />
-      </ShellSlot>
-      <UI.SettingsContent data-testid="org-access" variant="wide">
-        <UI.PageHeader
-          actions={ready
-            ? tab === "accounts"
-              ? (
-                <UI.Button
-                  data-testid="org-access-new-account"
-                  onClick={openAccount}
-                  type="button"
-                >
-                  {translate("settings.orgAccess.account.new")}
-                </UI.Button>
-              )
-              : (
-                <UI.Button
-                  data-testid="org-access-new-personal-token"
-                  onClick={() => openToken(null)}
-                  type="button"
-                >
-                  {translate("settings.orgAccess.personal.new")}
-                </UI.Button>
-              )
-            : undefined}
-          description={organization.data
-            ? translate("settings.orgAccess.serviceAccounts.description", {
-              organization: organization.data.name,
-            })
-            : undefined}
-          flush
-          heroActions
-          title={translate("settings.orgAccess.serviceAccounts.title")}
-          variant="list"
-        />
+      <SettingsPage
+        actions={ready
+          ? tab === "accounts"
+            ? (
+              <Button
+                className="pointer-coarse:h-11"
+                data-testid="org-access-new-account"
+                onClick={openAccount}
+                type="button"
+              >
+                {translate("settings.orgAccess.account.new")}
+              </Button>
+            )
+            : (
+              <Button
+                className="pointer-coarse:h-11"
+                data-testid="org-access-new-personal-token"
+                onClick={() => openToken(null)}
+                type="button"
+              >
+                {translate("settings.orgAccess.personal.new")}
+              </Button>
+            )
+          : undefined}
+        data-testid="org-access"
+        description={organization.data
+          ? translate("settings.orgAccess.serviceAccounts.description", {
+            organization: organization.data.name,
+          })
+          : undefined}
+        title={translate("settings.orgAccess.serviceAccounts.title")}
+      >
         {body}
-      </UI.SettingsContent>
+      </SettingsPage>
       <NewAccountDialog
         busy={busy}
         draft={accountDraft}
@@ -584,18 +590,20 @@ export function ServiceAccountsPage() {
         onCreate={() => void createToken()}
       />
       <CopyTokenDialog onDone={() => setSecret(null)} secret={secret} />
-      <UI.AlertDialog
+      <ConfirmDialog
+        busy={busy}
         cancelAction={
-          <UI.Button
+          <Button
+            className="pointer-coarse:h-11"
             onClick={() => setRevocation(null)}
             type="button"
-            variant="quiet"
+            variant="ghost"
           >
             {translate("settings.orgAccess.cancel")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <LoadingButton
             data-testid="org-access-confirm-action"
             loading={busy}
             onClick={() => void revoke()}
@@ -603,14 +611,13 @@ export function ServiceAccountsPage() {
             variant="destructive"
           >
             {translate("settings.orgAccess.token.revokeLong")}
-          </UI.Button>
+          </LoadingButton>
         }
         data-testid="org-access-confirm"
         onOpenChange={(open) => {
           if (!open) setRevocation(null);
         }}
         open={revocation !== null}
-        state={busy ? "confirming" : "open"}
         title={revocation?.owner === undefined
           ? translate("settings.orgAccess.confirm.revokeToken.title", {
             name: revocation?.token.name ?? "",
@@ -623,7 +630,7 @@ export function ServiceAccountsPage() {
         {revocation?.owner === undefined
           ? translate("settings.orgAccess.confirm.revokeToken.body")
           : translate("settings.orgAccess.confirm.revokePersonalToken.body")}
-      </UI.AlertDialog>
+      </ConfirmDialog>
     </>
   );
 }

@@ -406,13 +406,17 @@ test.describe("workflow editor: what publishing changes", () => {
     });
     const dialog = await openPublish(page);
     await dialog.getByRole("button", { name: "Publish only" }).click();
-    const message = page.locator('[data-ui-component="toast"]');
+    const message = page.locator('[data-slot="toast"]');
     await expect(message).toContainText(
       "Version 2 is published. It is not used until you choose Use this version.",
     );
     await still(page, "publish-only-message");
     await message.getByRole("button", { name: "Use this version" }).click();
-    await expect(message).toContainText("Version 2 is published and in use.");
+    await expect(
+      message.filter({ hasText: "Version 2 is published and in use." }),
+    )
+      .toBeVisible();
+    await expect(message).toHaveCount(1);
     expect(activations).toHaveLength(1);
   });
 
@@ -433,7 +437,7 @@ test.describe("workflow editor: what publishing changes", () => {
     await editor(page, { draftSteps: LINE, ...seen, ...setup });
     const dialog = await openPublish(page);
     await dialog.getByRole("button", { name: "Publish only" }).click();
-    const message = page.locator('[data-ui-component="toast"]');
+    const message = page.locator('[data-slot="toast"]');
     await expect(message).toContainText("Version 2 is published.");
     await page.locator("[data-card='research']").getByRole("button").first()
       .focus();
@@ -447,7 +451,11 @@ test.describe("workflow editor: what publishing changes", () => {
     const { message, seen } = await publishOnlyThenEdit(page, {
       activationWorks: true,
     });
-    await expect(message).toContainText("Version 2 is published and in use.");
+    await expect(
+      message.filter({ hasText: "Version 2 is published and in use." }),
+    )
+      .toBeVisible();
+    await expect(message).toHaveCount(1);
     expect(seen.publishes).toEqual([uuid(1002)]);
     expect(seen.activations).toMatchObject([{ versionId: uuid(1002) }]);
     await still(page, "publish-only-then-edit-used");
@@ -455,9 +463,14 @@ test.describe("workflow editor: what publishing changes", () => {
 
   test("a refused use after an edit says so and Try again never publishes", async ({ page }) => {
     const { message, seen } = await publishOnlyThenEdit(page, {});
-    await expect(message).toContainText(
-      "Version 2 is published, but Bakery could not start using it. Try again.",
-    );
+    await expect(
+      message.filter({
+        hasText:
+          "Version 2 is published, but Bakery could not start using it. Try again.",
+      }),
+    )
+      .toBeVisible();
+    await expect(message).toHaveCount(1);
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await still(page, "publish-only-then-edit-refused");
     await message.getByRole("button", { name: "Try again" }).click();
@@ -470,34 +483,49 @@ test.describe("workflow editor: what publishing changes", () => {
   });
 
   for (const width of [360, 430]) {
-    test(`at ${width} wide the message keeps words, action and dismiss in one row`, async ({ page, isMobile }) => {
+    test(`at ${width} wide the message keeps words, action and dismiss inside the screen`, async ({ page, isMobile }) => {
       await page.setViewportSize({ width, height: 844 });
       await editor(page, { draftSteps: LINE });
       const dialog = await openPublish(page);
       await dialog.getByRole("button", { name: "Publish only" }).click();
-      const message = page.locator('[data-ui-component="toast"]');
+      const message = page.locator('[data-slot="toast"]');
       await expect(message).toContainText("Version 2 is published.");
-      const words =
-        (await message.locator(".ui-toast__content").boundingBox())!;
-      const dismiss = (await message.getByRole("button", {
-        name: "Dismiss notification",
-      }).boundingBox())!;
       const action = message.getByRole("button", { name: "Use this version" });
-      const use = (await action.boundingBox())!;
-      expect(use.height).toBeGreaterThanOrEqual(isMobile ? 44 : 34);
-      await expect(action).toHaveCSS("font-weight", "600");
-      await expect(action).toHaveCSS("padding-left", "12px");
-      const middle = (box: { y: number; height: number }) =>
-        box.y + box.height / 2;
-      expect(use.x).toBeGreaterThanOrEqual(words.x + words.width - 1);
+      const [words, use, dismiss] = await message.evaluate((toast) => {
+        const box = (element: Element | null | undefined) => {
+          const rect = element!.getBoundingClientRect();
+          return {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+          };
+        };
+        const buttons = [...toast.querySelectorAll("button")];
+        return [
+          box(toast.querySelector("p")),
+          box(
+            buttons.find((button) => button.textContent === "Use this version"),
+          ),
+          box(
+            buttons.find((button) =>
+              button.getAttribute("aria-label") === "Dismiss"
+            ),
+          ),
+        ];
+      });
+      expect(use.height).toBeGreaterThanOrEqual(isMobile ? 44 : 32);
+      for (const box of [words, use, dismiss]) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      expect(use.y).toBeGreaterThanOrEqual(words.y + words.height - 1);
+      expect(dismiss.x).toBeGreaterThanOrEqual(words.x + words.width - 1);
       expect(dismiss.x).toBeGreaterThanOrEqual(use.x + use.width - 1);
-      expect(Math.abs(middle(use) - middle(words))).toBeLessThanOrEqual(1);
-      expect(Math.abs(middle(dismiss) - middle(words))).toBeLessThanOrEqual(1);
-      await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await windowStill(page, `publish-message-${width}`);
       await page.keyboard.press("Tab");
       await action.focus();
-      await expect(action).toHaveCSS("outline-style", "solid");
+      await expect(action).not.toHaveCSS("box-shadow", "none");
       await action.hover();
       await expect(action).not.toHaveCSS(
         "background-color",
@@ -516,18 +544,27 @@ test.describe("workflow editor: what publishing changes", () => {
     });
     const dialog = await openPublish(page);
     await dialog.getByRole("button", { name: "Publish only" }).click();
-    const message = page.locator('[data-ui-component="toast"]');
+    const message = page.locator('[data-slot="toast"]');
     await expect(message).toContainText("Version 2 is published.");
     await context.setOffline(true);
     await message.getByRole("button", { name: "Use this version" }).click();
-    await expect(message).toContainText(
-      "Version 2 is published, but Bakery could not start using it. Try again.",
-    );
+    await expect(
+      message.filter({
+        hasText:
+          "Version 2 is published, but Bakery could not start using it. Try again.",
+      }),
+    )
+      .toBeVisible();
+    await expect(message).toHaveCount(1);
     await context.setOffline(false);
     await page.clock.runFor(1_000);
     expect(activations).toHaveLength(0);
     await message.getByRole("button", { name: "Try again" }).click();
-    await expect(message).toContainText("Version 2 is published and in use.");
+    await expect(
+      message.filter({ hasText: "Version 2 is published and in use." }),
+    )
+      .toBeVisible();
+    await expect(message).toHaveCount(1);
     expect(activations).toHaveLength(1);
   });
 

@@ -1,4 +1,14 @@
-import * as UI from "@bakery/ui";
+import { RowItem, RowList } from "@/components/row-list";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type { Invitation } from "../../api/access-client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { dayFirstDateLocale, roleLabel } from "./people-shared.ts";
@@ -37,86 +47,85 @@ export function InvitationsPanel(
     return [sentBy, expiry].filter((part) => part !== null).join(" · ");
   };
   const cancelButton = (invitation: Invitation) => (
-    <UI.Button
+    <Button
       aria-label={translate("settings.orgAccess.invitation.cancelNamed", {
         email: invitation.email,
       })}
+      className="text-destructive pointer-coarse:h-11"
       data-testid={`org-access-cancel-${invitation.id}`}
       disabled={busy}
       onClick={() => onCancel(invitation)}
+      size="sm"
       type="button"
-      variant="destructive-quiet"
+      variant="ghost"
     >
       {translate("settings.orgAccess.invitation.cancelLong")}
-    </UI.Button>
+    </Button>
   );
 
   if (phone) {
     return (
-      <UI.Stack
-        aria-label={translate("settings.orgAccess.invitations.title")}
-        gap="none"
-        role="list"
-      >
+      <RowList label={translate("settings.orgAccess.invitations.title")}>
         {rows.map((invitation) => (
-          <div
+          <RowItem
             data-testid={`org-access-invitation-${invitation.id}`}
             key={invitation.id}
-            role="listitem"
+            title={invitation.email}
           >
-            <UI.StackedRow title={invitation.email}>
-              <UI.Text variant="caption">{roleOf(invitation)}</UI.Text>
-              <UI.Text variant="caption">{sentLine(invitation)}</UI.Text>
-              <UI.Inline gap="compact">{cancelButton(invitation)}</UI.Inline>
-            </UI.StackedRow>
-          </div>
+            <p className="text-xs text-muted-foreground">
+              {roleOf(invitation)}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {sentLine(invitation)}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {cancelButton(invitation)}
+            </div>
+          </RowItem>
         ))}
-      </UI.Stack>
+      </RowList>
     );
   }
 
   return (
-    <UI.DataTable<Invitation>
-      caption={translate("settings.orgAccess.invitations.title")}
-      captionHidden
-      columns={[
-        {
-          id: "email",
-          header: translate("settings.orgAccess.column.email"),
-          cell: (invitation) => invitation.email,
-        },
-        {
-          id: "role",
-          header: translate("settings.orgAccess.column.role"),
-          cell: roleOf,
-        },
-        {
-          id: "sentBy",
-          header: translate("settings.orgAccess.column.sentBy"),
-          cell: (invitation) =>
-            nameOf(invitation.inviterPrincipalId) ||
-            translate("settings.orgAccess.invitation.inviterUnknown"),
-        },
-        {
-          id: "expires",
-          header: translate("settings.orgAccess.column.expires"),
-          cell: expires,
-        },
-        {
-          id: "actions",
-          header: translate("settings.orgAccess.column.actions"),
-          align: "end",
-          cell: cancelButton,
-        },
-      ]}
-      getRowAttributes={(invitation) => ({
-        "data-testid": `org-access-invitation-${invitation.id}`,
-      })}
-      getRowKey={(invitation) => invitation.id}
-      rowSize="double"
-      rows={[...rows]}
-      state="ready"
-      variant="ruled"
-    />
+    <Table>
+      <TableCaption className="sr-only">
+        {translate("settings.orgAccess.invitations.title")}
+      </TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{translate("settings.orgAccess.column.email")}</TableHead>
+          <TableHead>{translate("settings.orgAccess.column.role")}</TableHead>
+          <TableHead>{translate("settings.orgAccess.column.sentBy")}</TableHead>
+          <TableHead>
+            {translate("settings.orgAccess.column.expires")}
+          </TableHead>
+          <TableHead className="text-right">
+            {translate("settings.orgAccess.column.actions")}
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((invitation) => (
+          <TableRow
+            data-testid={`org-access-invitation-${invitation.id}`}
+            key={invitation.id}
+          >
+            <TableCell className="whitespace-normal break-all">
+              {invitation.email}
+            </TableCell>
+            <TableCell>{roleOf(invitation)}</TableCell>
+            <TableCell className="whitespace-normal">
+              {nameOf(invitation.inviterPrincipalId) ||
+                translate("settings.orgAccess.invitation.inviterUnknown")}
+            </TableCell>
+            <TableCell>{expires(invitation)}</TableCell>
+            <TableCell className="text-right">
+              {cancelButton(invitation)}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
