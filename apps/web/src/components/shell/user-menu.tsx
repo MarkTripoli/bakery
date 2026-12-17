@@ -26,7 +26,6 @@ export function UserMenu(
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={name}
         data-slot="user-menu"
         className={cn(
           "box-border flex min-h-10 min-w-0 flex-1 cursor-pointer flex-nowrap items-center gap-3 rounded-lg border-0 bg-transparent px-2 text-left text-sidebar-foreground outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring",

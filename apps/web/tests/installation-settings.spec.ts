@@ -202,7 +202,7 @@ for (
     expect(menuBox.x).toBeGreaterThanOrEqual(0);
     expect(menuBox.y).toBeGreaterThanOrEqual(0);
     expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width);
-    await expect(menu.getByRole("button", { name: "Sign out" }))
+    await expect(menu.getByRole("menuitem", { name: "Sign out" }))
       .toBeInViewport();
     await still(page, "installation-account-menu");
   });

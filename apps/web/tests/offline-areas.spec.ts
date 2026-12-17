@@ -162,11 +162,11 @@ test("the sidebar draws no placeholder for an organization it cannot read offlin
   await asked;
   await revealShellNavigation(page);
   const rail = page.locator('[data-slot="shell-sidebar"]:visible');
-  await expect(rail.locator("[data-ui-component=skeleton]")).not.toHaveCount(0);
+  await expect(rail.locator('[data-slot="skeleton"]')).not.toHaveCount(0);
   await goOffline(page);
   release();
   await expect(rail.getByText("Organization", { exact: true })).toBeVisible();
-  await expect(rail.locator("[data-ui-component=skeleton]")).toHaveCount(0);
+  await expect(rail.locator('[data-slot="skeleton"]')).toHaveCount(0);
   await context.setOffline(false);
   await expect(rail.getByText("Fixture Org", { exact: true })).toBeVisible();
 });

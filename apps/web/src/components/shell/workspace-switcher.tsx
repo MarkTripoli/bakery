@@ -39,9 +39,6 @@ export function WorkspaceSwitcher(
   },
 ) {
   const [open, setOpen] = useState(false);
-  const visibleName = typeof workspace === "string"
-    ? [workspace, product].filter(Boolean).join(" ")
-    : undefined;
   return (
     <DropdownMenu
       open={open}
@@ -51,7 +48,6 @@ export function WorkspaceSwitcher(
       }}
     >
       <DropdownMenuTrigger
-        aria-label={visibleName ? `${visibleName}, ${label}` : label}
         data-slot="workspace-switcher"
         title={typeof workspace === "string" ? workspace : undefined}
         className={cn(
@@ -71,6 +67,7 @@ export function WorkspaceSwitcher(
           >
             {workspace}
           </span>
+          <span className="sr-only">{label}</span>
           {product
             ? (
               <span className="truncate text-xs text-muted-foreground">
