@@ -1,12 +1,5 @@
-import type { ReactNode } from "react";
-import {
-  CursorControls,
-  DataTable,
-  type DataTableColumn,
-  type MenuItem,
-  SegmentedBar,
-  StatTile,
-} from "@bakery/ui";
+import type { ComponentProps, ReactNode } from "react";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,6 +19,9 @@ import { cn } from "@/lib/utils";
 import { MenuPicker } from "./MenuPicker.tsx";
 import { formatDate, formatNumber } from "@bakery/i18n";
 import { DeliveryChart } from "./delivery/DeliveryChart.tsx";
+import { LoadMore } from "./delivery/load-more.tsx";
+import { SegmentedBar } from "./delivery/segmented-bar.tsx";
+import { StatTile } from "./settings-kit/stat-tile.tsx";
 import { NoAccess } from "../app/no-access.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -51,7 +47,6 @@ import {
 import {
   LoadFailed,
   LoadingArea,
-  /** The measurement revision the rows were counted under, for the rule line. */
   OfflineRead,
   useOffline,
 } from "../shell/offline-read.tsx";
@@ -69,7 +64,6 @@ export type DeliveryRecords = {
   readonly revision: string | null;
 };
 
-/** Records the reader may not open; the line shows only above zero. */
 export type DeliveryScreenProps = {
   readonly state:
     | "loading"
@@ -77,7 +71,6 @@ export type DeliveryScreenProps = {
     | "ready"
     | "noRepository"
     | "emptyPeriod"
-    /** The window the figures were asked for, for the empty-period sentence. */
     | "badPeriod"
     | "noAccess";
   readonly figures: Readonly<Record<(typeof FIGURES)[number]["show"], Figure>>;
@@ -85,7 +78,6 @@ export type DeliveryScreenProps = {
   readonly offline: boolean;
   readonly lastUpdated: string | null;
   readonly quality: SizeAndQuality;
-  /** How long tasks took and where the time went; null when no task was delivered. */
   readonly hiddenCount: number;
   readonly repositories: readonly DeliveryRepository[];
   readonly repositoryId: string | null;
@@ -93,7 +85,6 @@ export type DeliveryScreenProps = {
   readonly period: DeliveryPeriod;
   readonly periodProblem: DeliveryPeriodProblem | null;
   readonly custom: { readonly from: string; readonly to: string };
-  /** Admins are sent to reconnect; everyone else is told who can. */
   readonly window: { readonly from: Date; readonly to: Date };
   readonly show: DeliveryShow | null;
   readonly missingOnly: boolean;
@@ -276,7 +267,7 @@ function DeliveryHeader() {
       <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">
         {translate("delivery.title")}
       </h1>
-      <p className="m-0 text-sm text-foreground/70">
+      <p className="m-0 text-sm text-muted-foreground">
         {translate("delivery.description")}
       </p>
     </header>
@@ -311,6 +302,8 @@ function Notice(
     </Alert>
   );
 }
+type MenuItem = ComponentProps<typeof MenuPicker>["items"][number];
+
 function Filters(props: DeliveryScreenProps) {
   const { translate } = useI18n();
   const repository = props.repositories.find((r) =>
@@ -525,7 +518,7 @@ function Ready(props: DeliveryScreenProps) {
             )}
           {props.hiddenCount > 0
             ? (
-              <p className="m-0 text-sm text-foreground/70">
+              <p className="m-0 text-sm text-muted-foreground">
                 {translate("delivery.hidden", { count: props.hiddenCount })}
               </p>
             )
@@ -548,7 +541,7 @@ function OfflineLine(props: DeliveryScreenProps) {
   const { translate } = useI18n();
   return props.offline && props.lastUpdated !== null
     ? (
-      <p className="m-0 text-sm text-foreground/70">
+      <p className="m-0 text-sm text-muted-foreground">
         {translate("delivery.lastUpdated", { time: props.lastUpdated })}
       </p>
     )
@@ -700,11 +693,6 @@ function SizeAndQualitySection(props: DeliveryScreenProps) {
           <DetailRow
             label={translate("delivery.quality.openToMerge.label")}
           >
-            /** * How long a task took, and where the time went. * * The bar's
-            parts add up to the total. Time no record covers is its own hatched
-            * part, "Not accounted for", and Blocked is one line under the bar
-            while Bakery * keeps no history of it: unknown, never a part of zero
-            width. */
             <p className="m-0 text-sm text-foreground">
               {translate("delivery.quality.openToMerge.unknown")}
             </p>
@@ -859,7 +847,7 @@ function TimeWent({ lead }: { readonly lead: LeadTime }) {
                 )}
             </div>
           )}
-        <p className="m-0 text-sm text-foreground/70">{sentence}</p>
+        <p className="m-0 text-sm text-muted-foreground">{sentence}</p>
         {tooFew || parts.length === 0
           ? null
           : (
@@ -870,7 +858,7 @@ function TimeWent({ lead }: { readonly lead: LeadTime }) {
         {tooFew || parts.length === 0
           ? null
           : (
-            <p className="m-0 text-sm text-foreground/70">
+            <p className="m-0 text-sm text-muted-foreground">
               {translate("delivery.time.measure", { count: lead.count })}
               {lead.leftOut > 0
                 ? ` ${
@@ -892,7 +880,7 @@ function TimeWent({ lead }: { readonly lead: LeadTime }) {
         {tooFew || !hasUnaccounted
           ? null
           : (
-            <p className="m-0 text-sm text-foreground/70">
+            <p className="m-0 text-sm text-muted-foreground">
               <strong>{translate("delivery.time.unaccounted.name")}</strong>
               {" "}
               {translate("delivery.time.unaccounted.text")}
@@ -901,7 +889,7 @@ function TimeWent({ lead }: { readonly lead: LeadTime }) {
         {tooFew || lead.blockedKnown
           ? null
           : (
-            <p className="m-0 text-sm text-foreground/70">
+            <p className="m-0 text-sm text-muted-foreground">
               <strong>{translate("delivery.time.blockedUnknown.name")}</strong>
               {" "}
               {translate("delivery.time.blockedUnknown.text")}
@@ -960,7 +948,7 @@ function FreshnessNotice(props: DeliveryScreenProps) {
             </Button>
           )
           : (
-            <p className="m-0 text-sm text-foreground/70">
+            <p className="m-0 text-sm text-muted-foreground">
               {translate("delivery.fresh.disconnected.askAdmin")}
             </p>
           )}
@@ -1137,7 +1125,7 @@ function RecordsSection(
         <div className="flex flex-col">
           {title(row)}
           {row.kind === "task" && row.missing !== null && row.value === null
-            ? <p className="m-0 text-sm text-foreground/70">{reason(row)}</p>
+            ? <p className="m-0 text-sm text-muted-foreground">{reason(row)}</p>
             : null}
         </div>
       ),
@@ -1166,7 +1154,7 @@ function RecordsSection(
               {row.deliveryPoint === null
                 ? null
                 : (
-                  <p className="m-0 text-sm text-foreground/70">
+                  <p className="m-0 text-sm text-muted-foreground">
                     {translate(`delivery.point.${row.deliveryPoint}` as never)}
                   </p>
                 )}
@@ -1294,7 +1282,7 @@ function RecordsSection(
                 ? (
                   rows.length === 0
                     ? (
-                      <p className="m-0 text-sm text-foreground/70">
+                      <p className="m-0 text-sm text-muted-foreground">
                         {translate("delivery.records.empty")}
                       </p>
                     )
@@ -1315,14 +1303,14 @@ function RecordsSection(
                                       className="flex flex-col"
                                       key={column.id}
                                     >
-                                      <p className="m-0 text-xs text-foreground/70">
+                                      <p className="m-0 text-xs text-muted-foreground">
                                         {column.header}:{" "}
                                         {dayAndTime(row.deliveredAt)}
                                       </p>
                                       {row.deliveryPoint === null
                                         ? null
                                         : (
-                                          <p className="m-0 text-xs text-foreground/70">
+                                          <p className="m-0 text-xs text-muted-foreground">
                                             {translate(
                                               `delivery.point.${row.deliveryPoint}` as never,
                                             )}
@@ -1332,7 +1320,7 @@ function RecordsSection(
                                   )
                                   : (
                                     <p
-                                      className="m-0 text-xs text-foreground/70"
+                                      className="m-0 text-xs text-muted-foreground"
                                       key={column.id}
                                     >
                                       {column.header}: {column.cell(row)}
@@ -1357,26 +1345,19 @@ function RecordsSection(
                 )}
               {records.hasMore
                 ? (
-                  <CursorControls
-                    labels={{
-                      controls: translate("delivery.records.caption"),
-                      end: "",
-                      loadMore: translate("delivery.records.loadMore"),
-                      loading: translate("delivery.records.loading"),
-                      next: translate("delivery.records.loadMore"),
-                      previous: "",
-                      retry: translate("delivery.retry"),
-                    }}
+                  <LoadMore
+                    controlsLabel={translate("delivery.records.caption")}
+                    label={translate("delivery.records.loadMore")}
+                    loading={records.loadingMore}
+                    loadingLabel={translate("delivery.records.loading")}
                     name="delivery-records"
-                    onNext={props.onLoadMore}
-                    state={records.loadingMore ? "loading" : "ready"}
-                    variant="loadMore"
+                    onLoadMore={props.onLoadMore}
                   />
                 )
                 : null}
             </>
           )}
-        <p className="m-0 text-sm text-foreground/70">
+        <p className="m-0 text-sm text-muted-foreground">
           {version === null
             ? translate(ruleKey(shown, null), { zone: timeZone })
             : translate(ruleKey(shown, version), { zone: timeZone, version })}

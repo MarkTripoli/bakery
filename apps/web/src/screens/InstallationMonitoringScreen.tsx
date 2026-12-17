@@ -1,4 +1,16 @@
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { SwitchField } from "./settings-kit/toggle-field.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
+import { Panel, Notice } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
+import { ProviderMark } from "@/components/provider-mark";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { SearchField } from "./monitoring/search-field.tsx";
+import { ChoicePopover } from "./monitoring/choice-popover.tsx";
+import { StackedRow } from "./monitoring/stacked-row.tsx";
+import { SettingsContent, PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@bakery/i18n";
 import type { MessageKey } from "@bakery/i18n";
 import type { TelemetryDestination } from "../api/client.ts";
@@ -106,12 +118,9 @@ export function InstallationMonitoringScreen(
 
   if (state === "notFound") {
     return (
-      <UI.EmptyState
+      <SettingsEmpty
         description={translate("installation.monitoring.notFound.body")}
-        inset="page"
-        layout="centered"
         title={translate("installation.monitoring.notFound.title")}
-        variant="filtered"
       />
     );
   }
@@ -128,14 +137,14 @@ export function InstallationMonitoringScreen(
     filters.provider !== null;
 
   const addControl = (
-    <UI.Button
+    <Button
       disabled={limit}
       onClick={props.onAdd}
       type="button"
-      variant="primary"
+      variant="default"
     >
       {translate("installation.monitoring.add")}
-    </UI.Button>
+    </Button>
   );
 
   const stateWord = translate("installation.monitoring.filter.state");
@@ -149,31 +158,27 @@ export function InstallationMonitoringScreen(
   }`;
 
   const sendingSwitch = (row: TelemetryDestination) => (
-    <UI.Switch
+    <SwitchField
       checked={row.enabled}
       disabled={props.pendingIds.includes(row.id)}
-      onChange={(event) => props.onToggle(row, event.currentTarget.checked)}
+      onCheckedChange={(checked) => props.onToggle(row, checked)}
       pending={props.pendingIds.includes(row.id)}
     >
-      <UI.VisuallyHidden>
+      <span className="sr-only">
         {translate("installation.monitoring.row.switchName", {
           name: row.name,
         })}
-      </UI.VisuallyHidden>
-    </UI.Switch>
+      </span>
+    </SwitchField>
   );
   const rowAction = (row: TelemetryDestination) => (
-    <UI.Button
-      onClick={() => props.onOpen(row)}
-      type="button"
-      variant="secondary"
-    >
+    <Button onClick={() => props.onOpen(row)} type="button" variant="outline">
       {translate(
         row.state === "failing"
           ? "installation.monitoring.row.fix"
           : "installation.monitoring.row.open",
       )}
-    </UI.Button>
+    </Button>
   );
   /** A phone row's one detail line: what it is, when it last sent, what it lost. */
   const rowLine = (row: TelemetryDestination) => {
@@ -193,13 +198,13 @@ export function InstallationMonitoringScreen(
       : line;
   };
 
-  const columns: UI.DataTableColumn<TelemetryDestination>[] = [
+  const columns: DataTableColumn<TelemetryDestination>[] = [
     {
       id: "name",
       header: translate("installation.monitoring.column.name"),
       cell: (row) => (
-        <UI.Inline gap="compact">
-          <UI.ProviderMark
+        <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+          <ProviderMark
             name={providerOf(row).name}
             provider={providerOf(row).key}
           />
@@ -211,7 +216,7 @@ export function InstallationMonitoringScreen(
           >
             {row.name}
           </RouterLink>
-        </UI.Inline>
+        </div>
       ),
     },
     {
@@ -226,7 +231,7 @@ export function InstallationMonitoringScreen(
       width: "140px",
       cell: (row) => {
         const words = stateWords(row.state);
-        return <UI.Badge tone={words.tone}>{translate(words.key)}</UI.Badge>;
+        return <ToneBadge tone={words.tone}>{translate(words.key)}</ToneBadge>;
       },
     },
     {
@@ -235,7 +240,7 @@ export function InstallationMonitoringScreen(
       width: "180px",
       cell: (row) =>
         row.lastAcceptedAt === null
-          ? <UI.Text variant="muted">—</UI.Text>
+          ? <p className="m-0 break-words text-sm text-muted-foreground">—</p>
           : when(row.lastAcceptedAt),
     },
     {
@@ -246,7 +251,7 @@ export function InstallationMonitoringScreen(
       cell: (row) =>
         row.dropped > 0
           ? row.dropped.toLocaleString(locale)
-          : <UI.Text variant="muted">0</UI.Text>,
+          : <p className="m-0 break-words text-sm text-muted-foreground">0</p>,
     },
     {
       id: "sending",
@@ -257,9 +262,9 @@ export function InstallationMonitoringScreen(
     {
       id: "action",
       header: (
-        <UI.VisuallyHidden>
+        <span className="sr-only">
           {translate("installation.monitoring.column.action")}
-        </UI.VisuallyHidden>
+        </span>
       ),
       width: "104px",
       cell: rowAction,
@@ -267,8 +272,8 @@ export function InstallationMonitoringScreen(
   ];
 
   return (
-    <UI.SettingsContent data-page="installation-monitoring" variant="wide">
-      <UI.PageHeader
+    <SettingsContent data-page="installation-monitoring" variant="wide">
+      <PageHeader
         actions={state === "ready" && (counts?.all ?? 0) > 0
           ? addControl
           : undefined}
@@ -288,10 +293,7 @@ export function InstallationMonitoringScreen(
       {state === "loading"
         ? (
           <LoadingArea page>
-            <UI.Stack aria-busy="true" gap="compact">
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <SkeletonRows rows={2} />
           </LoadingArea>
         )
         : null}
@@ -299,9 +301,9 @@ export function InstallationMonitoringScreen(
         ? (
           <LoadFailed
             action={
-              <UI.Button onClick={props.onRetry} type="button">
+              <Button onClick={props.onRetry} type="button">
                 {translate("installation.monitoring.retry")}
-              </UI.Button>
+              </Button>
             }
             title={translate("installation.monitoring.error")}
           />
@@ -312,15 +314,15 @@ export function InstallationMonitoringScreen(
           <>
             {failingCount === 1 && failing.length === 1
               ? (
-                <UI.InlineNotice
+                <Notice
                   action={
-                    <UI.Button
+                    <Button
                       onClick={() => props.onOpen(failing[0])}
                       type="button"
-                      variant="secondary"
+                      variant="outline"
                     >
                       {translate("installation.monitoring.row.fix")}
-                    </UI.Button>
+                    </Button>
                   }
                   tone="error"
                 >
@@ -342,152 +344,120 @@ export function InstallationMonitoringScreen(
                     })
                     : ""}{" "}
                   {translate("installation.monitoring.failing.notAffected")}
-                </UI.InlineNotice>
+                </Notice>
               )
               : failingCount > 1
               ? (
-                <UI.InlineNotice
+                <Notice
                   action={
-                    <UI.Button
+                    <Button
                       onClick={() =>
                         props.onFiltersChange({
                           ...filters,
                           state: "failing",
                         })}
                       type="button"
-                      variant="secondary"
+                      variant="outline"
                     >
                       {translate("installation.monitoring.failing.show")}
-                    </UI.Button>
+                    </Button>
                   }
                   tone="error"
                 >
                   {translate("installation.monitoring.failing.several", {
                     count: failingCount,
                   })}
-                </UI.InlineNotice>
+                </Notice>
               )
               : null}
             {props.rowNotice !== null
               ? (
-                <UI.InlineNotice tone="error">
+                <Notice tone="error">
                   {translate(NOTICE_KEYS[props.rowNotice])}
-                </UI.InlineNotice>
+                </Notice>
               )
               : null}
             {counts !== null && counts.all === 0
               ? (
-                <UI.EmptyState
+                <SettingsEmpty
                   action={
-                    <UI.Button onClick={props.onAdd} type="button">
+                    <Button onClick={props.onAdd} type="button">
                       {translate("installation.monitoring.add")}
-                    </UI.Button>
+                    </Button>
                   }
                   description={translate("installation.monitoring.empty.body")}
                   title={translate("installation.monitoring.empty.title")}
-                  variant="firstUse"
                 />
               )
               : (
                 <>
-                  <UI.Inline gap="compact">
-                    <UI.SearchField
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+                    <SearchField
                       clearLabel={translate("core.actions.clearSearch")}
                       aria-label={translate(
                         "installation.monitoring.search.label",
                       )}
                       name="q"
-                      onChange={(event) =>
-                        props.onFiltersChange({
-                          ...filters,
-                          q: event.currentTarget.value,
-                        })}
+                      onValueChange={(q) =>
+                        props.onFiltersChange({ ...filters, q })}
                       placeholder={translate(
                         "installation.monitoring.search.label",
                       )}
                       value={filters.q}
                     />
-                    <UI.Popover
-                      align="start"
+                    <ChoicePopover
                       label={stateWord}
-                      trigger={
-                        <>
-                          {stateLabel}
-                          <UI.IconGlyph name="chevron-down" size="small" />
-                        </>
-                      }
-                      triggerAppearance="toolbar"
                       triggerLabel={stateLabel}
-                      variant="interactive"
-                    >
-                      <UI.Menu
-                        aria-label={stateWord}
-                        items={STATE_FILTERS.map((choice) => ({
-                          id: choice,
-                          label: translate(STATE_LABEL[choice]),
-                          selected: choice === filters.state,
-                        }))}
-                        onSelect={(id) => {
-                          if (isStateFilter(id)) {
-                            props.onFiltersChange({ ...filters, state: id });
-                          }
-                        }}
-                        variant="selection"
-                      />
-                    </UI.Popover>
+                      items={STATE_FILTERS.map((choice) => ({
+                        id: choice,
+                        label: translate(STATE_LABEL[choice]),
+                        selected: choice === filters.state,
+                      }))}
+                      onSelect={(id) => {
+                        if (isStateFilter(id)) {
+                          props.onFiltersChange({ ...filters, state: id });
+                        }
+                      }}
+                    />
                     {props.providers.length >= 2
                       ? (
-                        <UI.Popover
-                          align="start"
+                        <ChoicePopover
                           label={providerWord}
-                          trigger={
-                            <>
-                              {providerText}
-                              <UI.IconGlyph name="chevron-down" size="small" />
-                            </>
-                          }
-                          triggerAppearance="toolbar"
                           triggerLabel={providerText}
-                          variant="interactive"
-                        >
-                          <UI.Menu
-                            aria-label={providerWord}
-                            items={[
-                              {
-                                id: "all",
-                                label: translate(
-                                  "installation.monitoring.filter.allProviders",
-                                ),
-                                selected: filters.provider === null,
-                              },
-                              ...props.providers.map((entry) => ({
-                                id: entry.key,
-                                label: entry.name,
-                                selected: entry.key === filters.provider,
-                              })),
-                            ]}
-                            onSelect={(id) =>
-                              props.onFiltersChange({
-                                ...filters,
-                                provider: id === "all" ? null : id,
-                              })}
-                            variant="selection"
-                          />
-                        </UI.Popover>
+                          items={[
+                            {
+                              id: "all",
+                              label: translate(
+                                "installation.monitoring.filter.allProviders",
+                              ),
+                              selected: filters.provider === null,
+                            },
+                            ...props.providers.map((entry) => ({
+                              id: entry.key,
+                              label: entry.name,
+                              selected: entry.key === filters.provider,
+                            })),
+                          ]}
+                          onSelect={(id) =>
+                            props.onFiltersChange({
+                              ...filters,
+                              provider: id === "all" ? null : id,
+                            })}
+                        />
                       )
                       : null}
-                    <UI.Text variant="muted">
+                    <p className="m-0 break-words text-sm text-muted-foreground">
                       {translate("installation.monitoring.count", {
                         count: props.total,
                       })}
-                    </UI.Text>
-                  </UI.Inline>
+                    </p>
+                  </div>
                   {shown.length === 0
                     ? (
-                      <UI.EmptyState
+                      <SettingsEmpty
                         action={filtered
                           ? (
-                            <UI.Button
+                            <Button
                               onClick={() =>
                                 props.onFiltersChange({
                                   q: "",
@@ -495,29 +465,28 @@ export function InstallationMonitoringScreen(
                                   provider: null,
                                 })}
                               type="button"
-                              variant="secondary"
+                              variant="outline"
                             >
                               {translate(
                                 "installation.monitoring.filter.clear",
                               )}
-                            </UI.Button>
+                            </Button>
                           )
                           : undefined}
                         description=""
                         title={translate(
                           "installation.monitoring.filter.none",
                         )}
-                        variant="filtered"
                       />
                     )
                     : phone
                     ? (
-                      <UI.Panel padding="flush">
-                        <UI.Stack
+                      <Panel className="gap-0 py-0 *:data-[slot=card-content]:gap-0 *:data-[slot=card-content]:px-0">
+                        <div
+                          className="flex min-w-0 flex-col gap-0"
                           aria-label={translate(
                             "installation.monitoring.title",
                           )}
-                          gap="none"
                           role="list"
                         >
                           {shown.map((row) => {
@@ -528,15 +497,15 @@ export function InstallationMonitoringScreen(
                                 key={row.id}
                                 role="listitem"
                               >
-                                <UI.StackedRow
+                                <StackedRow
                                   status={
-                                    <UI.Badge tone={words.tone}>
+                                    <ToneBadge tone={words.tone}>
                                       {translate(words.key)}
-                                    </UI.Badge>
+                                    </ToneBadge>
                                   }
                                   title={
-                                    <UI.Inline gap="compact">
-                                      <UI.ProviderMark
+                                    <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+                                      <ProviderMark
                                         name={providerOf(row).name}
                                         provider={providerOf(row).key}
                                       />
@@ -548,67 +517,64 @@ export function InstallationMonitoringScreen(
                                       >
                                         {row.name}
                                       </RouterLink>
-                                    </UI.Inline>
+                                    </div>
                                   }
                                 >
-                                  <UI.Inline gap="standard">
-                                    <UI.Text variant="caption">
+                                  <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
+                                    <p className="m-0 break-words text-xs text-muted-foreground">
                                       {rowLine(row)}
-                                    </UI.Text>
+                                    </p>
                                     {sendingSwitch(row)}
-                                  </UI.Inline>
-                                </UI.StackedRow>
+                                  </div>
+                                </StackedRow>
                               </div>
                             );
                           })}
-                        </UI.Stack>
-                      </UI.Panel>
+                        </div>
+                      </Panel>
                     )
                     : (
-                      <UI.Panel padding="flush">
-                        <UI.DataTable
+                      <Panel className="gap-0 py-0 *:data-[slot=card-content]:gap-0 *:data-[slot=card-content]:px-0">
+                        <DataTable
                           caption={translate("installation.monitoring.title")}
-                          captionHidden
                           columns={columns}
                           getRowAttributes={(row) => ({
                             "data-destination": row.id,
                           })}
                           getRowKey={(row) => row.id}
-                          inset="edge"
                           rows={[...shown]}
-                          variant="ruled"
                         />
-                      </UI.Panel>
+                      </Panel>
                     )}
                   {props.hasMore || shown.length < props.total
                     ? (
-                      <UI.Inline gap="standard" variant="between">
-                        <UI.Text variant="muted">
+                      <div className="flex min-w-0 flex-wrap items-center gap-3 justify-between max-sm:flex-col max-sm:items-stretch">
+                        <p className="m-0 break-words text-sm text-muted-foreground">
                           {translate("installation.monitoring.showing", {
                             shown: shown.length,
                             total: props.total,
                           })}
-                        </UI.Text>
+                        </p>
                         {props.hasMore
                           ? (
-                            <UI.Button
-                              loading={props.loadingMore}
+                            <BusyButton
+                              busy={props.loadingMore}
                               onClick={props.onLoadMore}
                               type="button"
-                              variant="secondary"
+                              variant="outline"
                             >
                               {translate("installation.monitoring.loadMore")}
-                            </UI.Button>
+                            </BusyButton>
                           )
                           : null}
-                      </UI.Inline>
+                      </div>
                     )
                     : null}
                   {limit
                     ? (
-                      <UI.Text variant="muted">
+                      <p className="m-0 break-words text-sm text-muted-foreground">
                         {translate("installation.monitoring.limit")}
-                      </UI.Text>
+                      </p>
                     )
                     : null}
                 </>
@@ -616,6 +582,6 @@ export function InstallationMonitoringScreen(
           </>
         )
         : null}
-    </UI.SettingsContent>
+    </SettingsContent>
   );
 }

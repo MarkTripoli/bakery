@@ -5,7 +5,26 @@ import {
   useId,
   useState,
 } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { Switch } from "@/components/ui/switch";
+import { ToneBadge } from "@/components/tone-badge";
+import { LoadFailedAction } from "@/components/load-failed";
+import {
+  DataText,
+  DetailItem,
+  DetailList,
+  Notice,
+  PageFrame,
+  PageTitle,
+  Panel,
+} from "@/components/page-layout";
 import type { MessageKey } from "@bakery/i18n";
 import type {
   BackupOffsite,
@@ -42,6 +61,13 @@ import {
 } from "./backups/RunnerKeyDialog.tsx";
 import { useFormatters } from "./InstallationBackupsScreen.tsx";
 import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
+import { ActionLink } from "./action-link.tsx";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { ConfirmDialog } from "./settings-kit/confirm-dialog.tsx";
+import { DismissibleNotice } from "./settings-kit/dismissible-notice.tsx";
+import { ExternalLink } from "./settings-kit/external-link.tsx";
+import { SecretInput } from "./settings-kit/secret-input.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
 
 export const BACKUPS_PATH = "/installation/backups";
 
@@ -166,7 +192,7 @@ function SaveToast(
   };
   const ok = status === "saved";
   return (
-    <UI.Toast
+    <DismissibleNotice
       data-result={ok ? "saved" : status}
       onDismiss={onDismiss}
       tone={ok ? "success" : "error"}
@@ -175,7 +201,7 @@ function SaveToast(
         section: translate(SECTION_NAME[section]),
       })}
       {extra}
-    </UI.Toast>
+    </DismissibleNotice>
   );
 }
 
@@ -201,58 +227,45 @@ export function InstallationBackupsSettingsScreen(
     );
   }
   return (
-    <UI.SettingsContent data-page="installation-backups-settings">
-      <UI.Stack gap="standard">
-        <UI.Link
+    <PageFrame data-page="installation-backups-settings">
+      <div className="flex">
+        <ActionLink
           href={BACKUPS_PATH}
-          onClick={(event) => {
-            if (
-              event.defaultPrevented || event.button !== 0 || event.metaKey ||
-              event.ctrlKey || event.shiftKey || event.altKey
-            ) return;
-            event.preventDefault();
-            props.onNavigate(BACKUPS_PATH);
-          }}
-          variant="internal"
+          onActivate={() => props.onNavigate(BACKUPS_PATH)}
         >
           {translate("installation.backups.settings.page.back")}
-        </UI.Link>
-        <UI.PageHeader
-          description={translate(
-            "installation.backups.settings.page.description",
-          )}
-          flush
-          title={translate("installation.backups.settings.page.title")}
-          variant="list"
-        />
-        {props.offline && !(disconnected && nothingYet)
-          ? (
-            <UI.InlineNotice data-result="offline" role="status" tone="warning">
-              {translate("installation.backups.settings.offline")}
-            </UI.InlineNotice>
-          )
-          : null}
-        {everyReadFailed
-          ? (
-            <UI.Panel>
-              <LoadFailed
-                action={
-                  <UI.Button
-                    disabled={props.offline}
-                    onClick={() => SECTIONS.forEach(props.onRetry)}
-                    variant="secondary"
-                  >
-                    {translate("core.actions.retry")}
-                  </UI.Button>
-                }
-                data-result="load-failed"
-                title={translate("installation.backups.settings.error")}
-              />
-            </UI.Panel>
-          )
-          : <BackupSettingsSections {...props} />}
-      </UI.Stack>
-    </UI.SettingsContent>
+        </ActionLink>
+      </div>
+      <PageTitle
+        subtitle={translate(
+          "installation.backups.settings.page.description",
+        )}
+        title={translate("installation.backups.settings.page.title")}
+      />
+      {props.offline && !(disconnected && nothingYet)
+        ? (
+          <Notice data-result="offline" role="status" tone="warning">
+            {translate("installation.backups.settings.offline")}
+          </Notice>
+        )
+        : null}
+      {everyReadFailed
+        ? (
+          <LoadFailed
+            action={
+              <LoadFailedAction
+                disabled={props.offline}
+                onClick={() => SECTIONS.forEach(props.onRetry)}
+              >
+                {translate("core.actions.retry")}
+              </LoadFailedAction>
+            }
+            data-result="load-failed"
+            title={translate("installation.backups.settings.error")}
+          />
+        )
+        : <BackupSettingsSections {...props} />}
+    </PageFrame>
   );
 }
 
@@ -337,41 +350,41 @@ function SectionPlaceholder(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.Panel data-section={props.section} data-section-load={props.load}>
-      <UI.PanelHead title={props.title} />
+    <Panel
+      data-section={props.section}
+      data-section-load={props.load}
+      title={props.title}
+    >
       {props.load === "error"
         ? (
-          <UI.InlineNotice
+          <Notice
             action={
-              <UI.Button
+              <Button
                 disabled={props.offline}
                 onClick={props.onRetry}
-                variant="secondary"
+                type="button"
+                variant="outline"
               >
                 {translate("core.actions.retry")}
-              </UI.Button>
+              </Button>
             }
             data-result="load-failed"
             role="alert"
             tone="error"
           >
             {translate("installation.backups.settings.error")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : (
           <LoadingArea>
-            <UI.Stack
-              aria-busy="true"
-              aria-label={translate("installation.backups.settings.loading")}
-              gap="standard"
+            <SkeletonRows
+              label={translate("installation.backups.settings.loading")}
+              rows={2}
               role="status"
-            >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            />
           </LoadingArea>
         )}
-    </UI.Panel>
+    </Panel>
   );
 }
 
@@ -386,6 +399,7 @@ function ScheduleSection(
     interval: useId(),
     time: useId(),
     days: useId(),
+    enabled: useId(),
   };
   const { draft, status } = props;
   const saving = status === "saving";
@@ -416,32 +430,51 @@ function ScheduleSection(
     document.getElementById(firstInvalid)?.focus();
   };
   const timeError = hourly ? problems.minute : problems.time;
+  const timeErrorText = timeError === undefined
+    ? undefined
+    : translate(timeError);
+  const timeHint = hourly
+    ? translate("installation.backups.settings.schedule.minute.hint")
+    : localHint;
+  const daysError = problems.daysToKeep === undefined
+    ? undefined
+    : translate(problems.daysToKeep);
+  const daysHint = translate(
+    "installation.backups.settings.schedule.days.hint",
+  );
   return (
-    <UI.Panel data-section="schedule">
-      <UI.PanelHead
-        title={translate("installation.backups.settings.schedule")}
-      />
+    <Panel
+      data-section="schedule"
+      title={translate("installation.backups.settings.schedule")}
+    >
       <form
         aria-busy={saving || undefined}
+        className="flex min-w-0 flex-col gap-4"
         data-form="schedule"
         noValidate
         onSubmit={submit}
       >
-        <UI.Stack gap="standard">
-          <UI.Switch
+        <div className="flex items-center gap-3">
+          <Switch
             checked={draft.enabled}
             data-field="schedule-enabled"
             disabled={saving || props.offline}
-            onChange={(event) =>
-              props.onChange({ enabled: event.target.checked })}
-          >
+            id={ids.enabled}
+            onCheckedChange={(checked) => props.onChange({ enabled: checked })}
+          />
+          <Label htmlFor={ids.enabled}>
             {translate("installation.backups.settings.schedule.enabled")}
-          </UI.Switch>
-          <UI.Combobox
+          </Label>
+        </div>
+        <div className="flex w-full max-w-xs flex-col gap-2">
+          <Label htmlFor={ids.interval}>
+            {translate("installation.backups.settings.schedule.interval")}
+          </Label>
+          <NativeSelect
+            className="w-full"
             data-field="interval"
             disabled={saving || props.offline}
             id={ids.interval}
-            label={translate("installation.backups.settings.schedule.interval")}
             onChange={(event) => {
               const interval = event.target.value as ScheduleDraft["interval"];
               props.onChange({
@@ -449,95 +482,98 @@ function ScheduleSection(
                 ...(hourly && interval !== "hourly" ? { time: "03:00" } : {}),
               });
             }}
-            options={[
-              {
-                value: "hourly",
-                label: translate("installation.backups.interval.hourly"),
-              },
-              {
-                value: "daily",
-                label: translate("installation.backups.interval.daily"),
-              },
-              {
-                value: "weekly",
-                label: translate("installation.backups.interval.weekly"),
-              },
-            ]}
             value={draft.interval}
-            width="short"
-          />
-          <UI.Field
-            error={timeError === undefined ? undefined : translate(timeError)}
-            hint={hourly
-              ? translate("installation.backups.settings.schedule.minute.hint")
-              : localHint}
+          >
+            <NativeSelectOption value="hourly">
+              {translate("installation.backups.interval.hourly")}
+            </NativeSelectOption>
+            <NativeSelectOption value="daily">
+              {translate("installation.backups.interval.daily")}
+            </NativeSelectOption>
+            <NativeSelectOption value="weekly">
+              {translate("installation.backups.interval.weekly")}
+            </NativeSelectOption>
+          </NativeSelect>
+        </div>
+        <div className="w-full max-w-xs">
+          <FormField
+            error={timeErrorText}
+            hint={timeHint}
             htmlFor={ids.time}
             label={translate(
               hourly
                 ? "installation.backups.settings.schedule.minute"
                 : "installation.backups.settings.schedule.time",
             )}
-            width="short"
           >
-            <UI.TextInput
+            <Input
+              aria-describedby={fieldDescription(
+                ids.time,
+                timeErrorText,
+                timeHint,
+              )}
+              aria-invalid={timeErrorText === undefined ? undefined : true}
               autoComplete="off"
               disabled={saving || props.offline}
               id={ids.time}
               inputMode="numeric"
-              invalid={timeError !== undefined}
               name={hourly ? "minute" : "time"}
-              onChange={(value) =>
-                props.onChange(hourly ? { minute: value } : { time: value })}
+              onChange={(event) =>
+                props.onChange(
+                  hourly
+                    ? { minute: event.target.value }
+                    : { time: event.target.value },
+                )}
               placeholder={hourly ? "0" : "03:00"}
               type="text"
               value={hourly ? draft.minute : draft.time}
             />
-          </UI.Field>
-          <UI.Field
-            error={problems.daysToKeep === undefined
-              ? undefined
-              : translate(problems.daysToKeep)}
-            hint={translate("installation.backups.settings.schedule.days.hint")}
+          </FormField>
+        </div>
+        <div className="w-full max-w-xs">
+          <FormField
+            error={daysError}
+            hint={daysHint}
             htmlFor={ids.days}
             label={translate("installation.backups.settings.schedule.days")}
-            width="short"
           >
-            <UI.TextInput
+            <Input
+              aria-describedby={fieldDescription(ids.days, daysError, daysHint)}
+              aria-invalid={daysError === undefined ? undefined : true}
               autoComplete="off"
               disabled={saving || props.offline}
               id={ids.days}
               inputMode="numeric"
-              invalid={problems.daysToKeep !== undefined}
               name="daysToKeep"
-              onChange={(value) => props.onChange({ daysToKeep: value })}
+              onChange={(event) =>
+                props.onChange({ daysToKeep: event.target.value })}
               type="text"
               value={draft.daysToKeep}
             />
-          </UI.Field>
-          <UI.Inline gap="compact" variant="actions">
-            <UI.Button
-              data-action="save-schedule"
-              disabled={props.offline}
-              loading={saving}
-              type="submit"
-              variant="primary"
-            >
-              {translate(
-                saving
-                  ? "installation.backups.settings.schedule.saving"
-                  : "installation.backups.settings.schedule.save",
-              )}
-            </UI.Button>
-          </UI.Inline>
-          <SaveToast
-            onDismiss={props.onDismiss}
-            saved="installation.backups.settings.saved.schedule"
-            section="schedule"
-            status={status}
-          />
-        </UI.Stack>
+          </FormField>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <BusyButton
+            busy={saving}
+            data-action="save-schedule"
+            disabled={props.offline}
+            type="submit"
+          >
+            {translate(
+              saving
+                ? "installation.backups.settings.schedule.saving"
+                : "installation.backups.settings.schedule.save",
+            )}
+          </BusyButton>
+        </div>
+        <SaveToast
+          onDismiss={props.onDismiss}
+          saved="installation.backups.settings.saved.schedule"
+          section="schedule"
+          status={status}
+        />
       </form>
-    </UI.Panel>
+    </Panel>
   );
 }
 
@@ -546,9 +582,9 @@ function VerifyResult({ verify }: { readonly verify: VerifyView }) {
   if (verify.state === "idle" || verify.state === "running") return null;
   if (verify.state === "failed") {
     return (
-      <UI.InlineNotice data-result="verify" role="alert" tone="error">
+      <Notice data-result="verify" role="alert" tone="error">
         {translate("installation.backups.settings.verify.failed")}
-      </UI.InlineNotice>
+      </Notice>
     );
   }
   const { outcome, detail, checkedAt } = verify.result;
@@ -559,34 +595,36 @@ function VerifyResult({ verify }: { readonly verify: VerifyView }) {
       timeZone: "UTC",
     }).format(new Date(checkedAt));
     return (
-      <UI.Inline data-result="verify" data-outcome={outcome} gap="compact">
-        <UI.Badge tone="success">
-          {translate(VERIFY_KEYS.verified)}
-        </UI.Badge>
-        <UI.Text variant="caption">
+      <div
+        className="flex flex-wrap items-center gap-2"
+        data-outcome={outcome}
+        data-result="verify"
+      >
+        <ToneBadge tone="success">{translate(VERIFY_KEYS.verified)}</ToneBadge>
+        <p className="m-0 text-xs text-muted-foreground">
           {translate("installation.backups.utc", {
             time: translate("installation.backups.settings.verify.checked", {
               time,
             }),
           })}
-        </UI.Text>
-      </UI.Inline>
+        </p>
+      </div>
     );
   }
   return (
-    <UI.InlineNotice
+    <Notice
       data-outcome={outcome}
       data-result="verify"
       role="status"
       tone={outcome === "not_configured" ? "information" : "error"}
     >
-      <UI.Stack gap="tight">
+      <div className="flex min-w-0 flex-col gap-1">
         <span>{translate(VERIFY_KEYS[outcome])}</span>
         {outcome === "destination_refused" && detail !== null && detail !== ""
-          ? <UI.DataText data-value="verify-detail">{detail}</UI.DataText>
+          ? <DataText data-value="verify-detail">{detail}</DataText>
           : null}
-      </UI.Stack>
-    </UI.InlineNotice>
+      </div>
+    </Notice>
   );
 }
 
@@ -665,141 +703,156 @@ function OffsiteSection(
     const problem = field === "endpoint"
       ? problems.endpoint ?? props.endpointRefusal ?? undefined
       : problems[field];
+    const errorText = problem === undefined ? undefined : translate(problem);
+    const hintText = hint === undefined ? undefined : translate(hint);
     return (
-      <UI.Field
-        error={problem === undefined ? undefined : translate(problem)}
-        hint={hint === undefined ? undefined : translate(hint)}
-        htmlFor={ids[field]}
-        label={translate(label)}
-        required={field !== "prefix"}
-      >
-        <UI.TextInput
-          autoComplete="off"
-          disabled={saving || props.offline}
-          id={ids[field]}
-          inputMode={field === "endpoint" ? "url" : "text"}
-          invalid={problem !== undefined}
-          name={field}
-          onChange={(value) => props.onChange(field, value)}
-          type="text"
-          value={draft[field]}
-        />
-      </UI.Field>
+      <div className="w-full">
+        <FormField
+          error={errorText}
+          hint={hintText}
+          htmlFor={ids[field]}
+          label={translate(label)}
+          required={field !== "prefix"}
+        >
+          <Input
+            aria-describedby={fieldDescription(ids[field], errorText, hintText)}
+            aria-invalid={errorText === undefined ? undefined : true}
+            aria-required={field !== "prefix" || undefined}
+            autoComplete="off"
+            disabled={saving || props.offline}
+            id={ids[field]}
+            inputMode={field === "endpoint" ? "url" : "text"}
+            name={field}
+            onChange={(event) => props.onChange(field, event.target.value)}
+            required={field !== "prefix"}
+            type="text"
+            value={draft[field]}
+          />
+        </FormField>
+      </div>
     );
   };
   return (
-    <UI.Panel data-section="offsite">
-      <UI.PanelHead
-        title={translate("installation.backups.settings.offsite")}
-      />
+    <Panel
+      data-section="offsite"
+      title={translate("installation.backups.settings.offsite")}
+    >
       <form
         aria-busy={saving || undefined}
+        className="flex min-w-0 flex-col gap-4"
         data-form="offsite"
         noValidate
         onSubmit={submit}
       >
-        <UI.Stack gap="standard">
-          {text(
-            "endpoint",
-            "installation.backups.settings.offsite.endpoint",
-            "installation.backups.settings.offsite.endpoint.hint",
-          )}
-          {text("region", "installation.backups.settings.offsite.region")}
-          {text("bucket", "installation.backups.settings.offsite.bucket")}
-          {text("prefix", "installation.backups.settings.offsite.prefix")}
-          <UI.Field
-            error={accessError}
-            hint={keyHint}
-            htmlFor={ids.accessKeyId}
-            label={translate(
-              "installation.backups.settings.offsite.accessKeyId",
+        {text(
+          "endpoint",
+          "installation.backups.settings.offsite.endpoint",
+          "installation.backups.settings.offsite.endpoint.hint",
+        )}
+        {text("region", "installation.backups.settings.offsite.region")}
+        {text("bucket", "installation.backups.settings.offsite.bucket")}
+        {text("prefix", "installation.backups.settings.offsite.prefix")}
+        <FormField
+          error={accessError}
+          hint={keyHint}
+          htmlFor={ids.accessKeyId}
+          label={translate("installation.backups.settings.offsite.accessKeyId")}
+        >
+          <SecretInput
+            aria-describedby={fieldDescription(
+              ids.accessKeyId,
+              accessError,
+              keyHint,
             )}
-          >
-            <UI.PasswordInput
-              autoComplete="new-password"
-              disabled={saving || props.offline}
-              id={ids.accessKeyId}
-              invalid={accessError !== undefined}
-              name="accessKeyId"
-              onChange={(value) => props.onChange("accessKeyId", value)}
-              revealLabels={reveal}
-              value={draft.accessKeyId}
-            />
-          </UI.Field>
-          <UI.Field
-            error={secretError}
-            hint={keyHint}
-            htmlFor={ids.secretAccessKey}
-            label={translate(
-              "installation.backups.settings.offsite.secretAccessKey",
-            )}
-          >
-            <UI.PasswordInput
-              autoComplete="new-password"
-              disabled={saving || props.offline}
-              id={ids.secretAccessKey}
-              invalid={secretError !== undefined}
-              name="secretAccessKey"
-              onChange={(value) => props.onChange("secretAccessKey", value)}
-              revealLabels={reveal}
-              value={draft.secretAccessKey}
-            />
-          </UI.Field>
-          {problems.keys !== undefined && draft.accessKeyId !== "" &&
-              draft.secretAccessKey !== ""
-            ? (
-              <UI.Text role="alert" variant="error">
-                {translate(problems.keys)}
-              </UI.Text>
-            )
-            : null}
-          <UI.Inline gap="compact" variant="actions">
-            <UI.Button
-              data-action="save-offsite"
-              disabled={props.offline || testing}
-              loading={saving}
-              type="submit"
-              variant="primary"
-            >
-              {translate("installation.backups.settings.offsite.save")}
-            </UI.Button>
-            <UI.Button
-              data-action="test-offsite"
-              disabled={props.offline || saving || testing}
-              loading={testing}
-              onClick={props.onVerify}
-              type="button"
-              variant="secondary"
-            >
-              {translate(
-                testing
-                  ? "installation.backups.settings.offsite.testing"
-                  : "installation.backups.settings.offsite.test",
-              )}
-            </UI.Button>
-          </UI.Inline>
-          <VerifyResult verify={verify} />
-          <SaveToast
-            extra={status === "unavailable"
-              ? (
-                <>
-                  {" "}
-                  <UI.Link href={BACKUPS_GUIDE_HREF} variant="external">
-                    {translate("installation.backups.empty.guide")}
-                  </UI.Link>
-                </>
-              )
-              : props.keysCleared && status !== "saved"
-              ? ` ${translate("installation.backups.settings.offsite.cleared")}`
-              : undefined}
-            onDismiss={props.onDismiss}
-            saved="installation.backups.settings.saved.offsite"
-            section="offsite"
-            status={status}
+            autoComplete="new-password"
+            disabled={saving || props.offline}
+            id={ids.accessKeyId}
+            invalid={accessError !== undefined}
+            name="accessKeyId"
+            onChange={(event) =>
+              props.onChange("accessKeyId", event.target.value)}
+            revealLabels={reveal}
+            value={draft.accessKeyId}
           />
-        </UI.Stack>
+        </FormField>
+        <FormField
+          error={secretError}
+          hint={keyHint}
+          htmlFor={ids.secretAccessKey}
+          label={translate(
+            "installation.backups.settings.offsite.secretAccessKey",
+          )}
+        >
+          <SecretInput
+            aria-describedby={fieldDescription(
+              ids.secretAccessKey,
+              secretError,
+              keyHint,
+            )}
+            autoComplete="new-password"
+            disabled={saving || props.offline}
+            id={ids.secretAccessKey}
+            invalid={secretError !== undefined}
+            name="secretAccessKey"
+            onChange={(event) =>
+              props.onChange("secretAccessKey", event.target.value)}
+            revealLabels={reveal}
+            value={draft.secretAccessKey}
+          />
+        </FormField>
+        {problems.keys !== undefined && draft.accessKeyId !== "" &&
+            draft.secretAccessKey !== ""
+          ? (
+            <p className="m-0 text-sm text-destructive" role="alert">
+              {translate(problems.keys)}
+            </p>
+          )
+          : null}
+        <div className="flex flex-wrap gap-2">
+          <BusyButton
+            busy={saving}
+            data-action="save-offsite"
+            disabled={props.offline || testing}
+            type="submit"
+          >
+            {translate("installation.backups.settings.offsite.save")}
+          </BusyButton>
+          <BusyButton
+            busy={testing}
+            data-action="test-offsite"
+            disabled={props.offline || saving}
+            onClick={props.onVerify}
+            type="button"
+            variant="outline"
+          >
+            {translate(
+              testing
+                ? "installation.backups.settings.offsite.testing"
+                : "installation.backups.settings.offsite.test",
+            )}
+          </BusyButton>
+        </div>
+        <VerifyResult verify={verify} />
+        <SaveToast
+          extra={status === "unavailable"
+            ? (
+              <>
+                {" "}
+                <ExternalLink href={BACKUPS_GUIDE_HREF}>
+                  {translate("installation.backups.empty.guide")}
+                </ExternalLink>
+              </>
+            )
+            : props.keysCleared && status !== "saved"
+            ? ` ${translate("installation.backups.settings.offsite.cleared")}`
+            : undefined}
+          onDismiss={props.onDismiss}
+          saved="installation.backups.settings.saved.offsite"
+          section="offsite"
+          status={status}
+        />
       </form>
-    </UI.Panel>
+    </Panel>
   );
 }
 
@@ -810,6 +863,7 @@ function PointInTimeSection(
   },
 ) {
   const { translate, locale } = useI18n();
+  const switchId = useId();
   const format = useFormatters();
   const { saved, status } = props;
   const saving = status === "saving";
@@ -821,85 +875,94 @@ function PointInTimeSection(
       timeZone: "UTC",
     }).format(new Date(iso));
   return (
-    <UI.Panel data-section="pitr">
-      <UI.PanelHead title={translate("installation.backups.settings.pitr")} />
-      <UI.Stack gap="standard">
-        <UI.Switch
+    <Panel
+      data-section="pitr"
+      title={translate("installation.backups.settings.pitr")}
+    >
+      <div className="flex items-center gap-3">
+        <Switch
+          aria-busy={saving || undefined}
           checked={saved.enabled}
           data-field="pitr-enabled"
           disabled={props.offline}
-          onChange={(event) => {
-            if (event.target.checked) props.onTurnOn();
+          id={switchId}
+          onCheckedChange={(checked) => {
+            if (saving) return;
+            if (checked) props.onTurnOn();
             else props.onAskOff();
           }}
-          pending={saving}
-        >
-          {translate("installation.backups.settings.pitr.label")}
-        </UI.Switch>
-        {view.kind === "window"
-          ? (
-            <UI.Stack data-result="pitr-window" gap="tight">
-              <UI.Text>
-                {translate("installation.backups.settings.pitr.window", {
-                  earliest: minute(view.earliest),
-                  latest: minute(view.latest),
-                })}
-              </UI.Text>
-              <UI.Text variant="muted">
-                {translate("installation.backups.settings.pitr.reported", {
-                  ago: format.ago(spanSince(view.reportedAt, props.nowMs)),
-                })}
-              </UI.Text>
-            </UI.Stack>
-          )
-          : view.kind === "waiting"
-          ? (
-            <UI.Text data-result="pitr-waiting" variant="muted">
-              {translate("installation.backups.settings.pitr.pending")}
-            </UI.Text>
-          )
-          : null}
-        <SaveToast
-          onDismiss={props.onDismiss}
-          saved={props.lastChange
-            ? "installation.backups.settings.saved.pitrOn"
-            : "installation.backups.settings.saved.pitrOff"}
-          section="pitr"
-          status={status}
         />
-      </UI.Stack>
-      <UI.AlertDialog
+        <Label htmlFor={switchId}>
+          {translate("installation.backups.settings.pitr.label")}
+        </Label>
+      </div>
+      {view.kind === "window"
+        ? (
+          <div className="flex flex-col gap-1" data-result="pitr-window">
+            <p className="m-0 text-sm">
+              {translate("installation.backups.settings.pitr.window", {
+                earliest: minute(view.earliest),
+                latest: minute(view.latest),
+              })}
+            </p>
+            <p className="m-0 text-sm text-muted-foreground">
+              {translate("installation.backups.settings.pitr.reported", {
+                ago: format.ago(spanSince(view.reportedAt, props.nowMs)),
+              })}
+            </p>
+          </div>
+        )
+        : view.kind === "waiting"
+        ? (
+          <p
+            className="m-0 text-sm text-muted-foreground"
+            data-result="pitr-waiting"
+          >
+            {translate("installation.backups.settings.pitr.pending")}
+          </p>
+        )
+        : null}
+      <SaveToast
+        onDismiss={props.onDismiss}
+        saved={props.lastChange
+          ? "installation.backups.settings.saved.pitrOn"
+          : "installation.backups.settings.saved.pitrOff"}
+        section="pitr"
+        status={status}
+      />
+      <ConfirmDialog
+        busy={saving}
         cancelAction={
-          <UI.Button
+          <Button
             data-action="pitr-cancel"
             onClick={props.onCancelOff}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate("installation.backups.settings.pitr.confirm.cancel")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <BusyButton
+            busy={saving}
             data-action="pitr-confirm"
-            loading={saving}
             onClick={props.onConfirmOff}
             type="button"
+            variant="destructive"
           >
             {translate("installation.backups.settings.pitr.confirm.turnOff")}
-          </UI.Button>
+          </BusyButton>
         }
         data-dialog="pitr-off"
         onOpenChange={(open) => {
           if (!open) props.onCancelOff();
         }}
         open={props.confirmingOff}
-        state={saving ? "confirming" : "open"}
         title={translate("installation.backups.settings.pitr.confirm.title")}
       >
         {translate("installation.backups.settings.pitr.confirm.body")}
-      </UI.AlertDialog>
-    </UI.Panel>
+      </ConfirmDialog>
+    </Panel>
   );
 }
 
@@ -916,12 +979,16 @@ function ServiceSection(
   const lastUsed = status.runnerLastUsedAt;
   const issuing = props.runnerKey.phase === "issuing";
   return (
-    <UI.Panel data-section="service">
-      <UI.PanelHead title={translate("installation.backups.service.title")} />
-      <UI.DescriptionList labels="quiet">
-        <UI.DescriptionItem
+    <Panel
+      data-section="service"
+      title={translate("installation.backups.service.title")}
+    >
+      <DetailList>
+        <DetailItem
           data-fact="key"
-          description={!configured
+          title={translate("installation.backups.settings.service.key")}
+        >
+          {!configured
             ? translate("installation.backups.settings.service.none")
             : lastUsed === null
             ? (
@@ -929,11 +996,11 @@ function ServiceSection(
                 {translate(
                   "installation.backups.settings.service.madeNotUsed.lead",
                 )}
-                <UI.Link href={BACKUPS_RUNNER_GUIDE_HREF} variant="external">
+                <ExternalLink href={BACKUPS_RUNNER_GUIDE_HREF}>
                   {translate(
                     "installation.backups.settings.service.madeNotUsed.guide",
                   )}
-                </UI.Link>
+                </ExternalLink>
                 {translate(
                   "installation.backups.settings.service.madeNotUsed.tail",
                 )}
@@ -942,61 +1009,61 @@ function ServiceSection(
             : translate("installation.backups.settings.service.inUse", {
               ago: format.ago(spanSince(lastUsed, props.nowMs)),
             })}
-          title={translate("installation.backups.settings.service.key")}
-        />
-      </UI.DescriptionList>
+        </DetailItem>
+      </DetailList>
       {props.runnerKey.phase === "failed"
         ? (
-          <UI.InlineNotice data-result="key-failed" role="alert" tone="error">
+          <Notice data-result="key-failed" role="alert" tone="error">
             {translate("installation.backups.key.failed")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
-      <UI.Inline gap="compact" variant="actions">
+      <div className="flex flex-wrap gap-2">
         {configured
           ? (
-            <UI.Button
+            <Button
               data-action="replace-key"
               disabled={props.offline || issuing}
               onClick={props.onAskReplace}
               type="button"
-              variant="secondary"
+              variant="outline"
             >
               {translate("installation.backups.settings.service.replace")}
-            </UI.Button>
+            </Button>
           )
           : (
-            <UI.Button
+            <BusyButton
+              busy={issuing}
               data-action="make-key"
-              disabled={props.offline || issuing}
-              loading={issuing}
+              disabled={props.offline}
               onClick={props.onMake}
               type="button"
-              variant="secondary"
+              variant="outline"
             >
               {translate("installation.backups.empty.makeKey")}
-            </UI.Button>
+            </BusyButton>
           )}
-      </UI.Inline>
-      <UI.AlertDialog
+      </div>
+      <ConfirmDialog
         cancelAction={
-          <UI.Button
+          <Button
             data-action="replace-cancel"
             onClick={props.onCancelReplace}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate("installation.backups.settings.service.replace.cancel")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <Button
             data-action="replace-confirm"
             onClick={props.onReplace}
             type="button"
+            variant="destructive"
           >
             {translate("installation.backups.settings.service.replace.confirm")}
-          </UI.Button>
+          </Button>
         }
         data-dialog="replace-key"
         onOpenChange={(open) => {
@@ -1004,11 +1071,10 @@ function ServiceSection(
         }}
         open={props.confirmingReplace}
         title={translate("installation.backups.settings.service.replace.title")}
-        variant="security"
       >
         {translate("installation.backups.settings.service.replace.body")}
-      </UI.AlertDialog>
+      </ConfirmDialog>
       <RunnerKeyDialog onDone={props.onKeyDone} runnerKey={props.runnerKey} />
-    </UI.Panel>
+    </Panel>
   );
 }

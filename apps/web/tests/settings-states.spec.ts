@@ -425,7 +425,7 @@ test.describe("security suite states are honest", () => {
         await expect(submit, `${screen}-${state}`).toBeDisabled();
         await expect(
           page.locator(
-            '[data-ui-component="inlineNotice"][data-variant="success"]',
+            '[data-ui-component="inlineNotice"][data-variant="success"], [data-slot="alert"][data-tone="success"]',
           ),
         ).toHaveCount(0);
       }
@@ -792,7 +792,7 @@ test.describe("security suite locales", () => {
         test.setTimeout(MATRIX_CASE_TIMEOUT_MS);
         await page.setViewportSize(viewport);
         await open(page, "security-hub", "default", `?locale=${locale}`);
-        await expect(page.locator("main a.ui-settings-index-row"))
+        await expect(page.locator('main a[data-slot="settings-row"]'))
           .toHaveCount(4);
         await expectNoHorizontalOverflow(page);
       });
@@ -882,7 +882,7 @@ test.describe("security suite rendering preferences", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, "security-hub", "loading");
     const skeleton = page.locator(
-      '[data-ui-component="skeleton"][data-state="loading"]',
+      '[data-slot="skeleton"]',
     ).last();
     await expect(skeleton).toBeVisible();
     await expect.poll(() =>
@@ -1036,7 +1036,7 @@ test.describe("security suite coarse pointer targets", () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/settings/appearance");
       await expect(page.locator("main h1")).toHaveText("Appearance");
-      const cards = page.locator(".ui-theme-choice");
+      const cards = page.locator('[data-slot="theme-choice"]');
       await expect(cards).toHaveCount(3);
       // The radio input is not the target: the whole card is.
       const heights = await cards.evaluateAll((elements) =>
@@ -1780,7 +1780,7 @@ test.describe("profile page", () => {
       "default",
       `?photo=${encodeURIComponent(photo)}`,
     );
-    const avatar = page.locator('main [data-ui-component="avatar"]').first();
+    const avatar = page.locator('main [data-slot="person-avatar"]').first();
     await expect(avatar.locator("img")).toHaveAttribute("src", photo);
 
     const broken = "https://photos.example/broken.png";
@@ -1814,7 +1814,7 @@ test.describe("profile page", () => {
         route.fulfill({ status: 200, contentType: "image/png", body: png }),
     );
     await page.goto("/settings/profile");
-    const avatar = page.locator('main [data-ui-component="avatar"]').first();
+    const avatar = page.locator('main [data-slot="person-avatar"]').first();
     await expect(avatar.locator("img")).toHaveAttribute("src", photo);
     await expect(avatar).toHaveAttribute("data-state", "default");
   });
@@ -1824,7 +1824,7 @@ test.describe("profile page", () => {
     await mockProfile(page, { image: photo });
     await page.route(photo, (route) => route.fulfill({ status: 404 }));
     await page.goto("/settings/profile");
-    const avatar = page.locator('main [data-ui-component="avatar"]').first();
+    const avatar = page.locator('main [data-slot="person-avatar"]').first();
     await expect(avatar).toHaveAttribute("data-state", "fallback");
     await expect(avatar).toHaveText("AM");
     await expect(avatar).toHaveAttribute("aria-label", "Alex Morgan");

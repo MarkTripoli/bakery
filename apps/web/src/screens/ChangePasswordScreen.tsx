@@ -1,11 +1,12 @@
-import * as UI from "@bakery/ui";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
+import { InlineRouterLink } from "@/app/router-link";
 import { useNavigate } from "@tanstack/react-router";
 import { PASSWORD_POLICY } from "@bakery/contracts/auth-provider-client";
 import {
   SECURITY_SETTINGS_PATH,
   SESSIONS_SETTINGS_PATH,
 } from "../app/auth-paths.ts";
-import { RouterLink } from "../app/router-link.tsx";
 import type { SecurityFailure } from "../app/security-failures.ts";
 import { formatWait } from "../app/retry-wait.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -14,19 +15,20 @@ import {
   SecurityAsyncBoundary,
   type SecurityAsyncKind,
 } from "./security-async.tsx";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { ButtonRow } from "./settings-kit/button-row.tsx";
+import { SecretInput } from "./settings-kit/secret-input.tsx";
 
-/** Exported so the container can focus the field a failure rejected. */
 export const PASSWORD_CURRENT_INPUT_ID = "change-password-current";
 export const PASSWORD_NEW_INPUT_ID = "change-password-new";
 export const PASSWORD_CONFIRM_INPUT_ID = "change-password-confirm";
 
 export type ChangePasswordScreenProps = {
-  /** `form` is Paper `default`/`invalid`/`loading`; `success` the done state. */
   readonly state: "form" | "success";
   readonly currentPassword: string;
   readonly newPassword: string;
   readonly confirmPassword: string;
-  /** The confirmation was submitted and does not match the new password. */
   readonly confirmMismatch: boolean;
   readonly pending: boolean;
   readonly failure: SecurityFailure | null;
@@ -40,12 +42,6 @@ export type ChangePasswordScreenProps = {
   readonly onRefresh: () => void;
 };
 
-/**
- * `/settings/security/password` presenter — Paper V-0 `password` (auth.js
- * `password`): the heading, the form-level error, current and new password
- * fields, "Save password" and Cancel; or, once saved, the "Password changed"
- * confirmation with a link on to the active sessions.
- */
 export function ChangePasswordScreen(
   {
     async,
@@ -79,26 +75,24 @@ export function ChangePasswordScreen(
   const content = state === "success"
     ? (
       <>
-        <UI.PageHeader
-          flush
-          variant="list"
-          description={translate("settings.password.successDescription")}
+        <PageTitle
+          subtitle={translate("settings.password.successDescription")}
           title={translate("settings.password.successTitle")}
         />
-        <UI.InlineNotice tone="success">
+        <Notice tone="success">
           {translate("settings.password.successNotice")}
-        </UI.InlineNotice>
-        <RouterLink to={SESSIONS_SETTINGS_PATH}>
-          {translate("settings.password.reviewSessions")}
-        </RouterLink>
+        </Notice>
+        <p className="text-sm">
+          <InlineRouterLink to={SESSIONS_SETTINGS_PATH}>
+            {translate("settings.password.reviewSessions")}
+          </InlineRouterLink>
+        </p>
       </>
     )
     : (
       <>
-        <UI.PageHeader
-          flush
-          variant="list"
-          description={translate("settings.password.description")}
+        <PageTitle
+          subtitle={translate("settings.password.description")}
           title={translate("settings.password.title")}
         />
         <SecurityAsyncBoundary
@@ -110,33 +104,33 @@ export function ChangePasswordScreen(
           onReload={onReload}
           onRetry={onRetry}
         >
-          <UI.Panel>
-            <UI.Stack gap="standard">
+          <Panel>
+            <div className="flex flex-col gap-4">
               {failure === null
                 ? null
                 : failure.kind === "notice"
                 ? (
-                  <UI.InlineNotice tone="error">
+                  <Notice tone="error">
                     {failure.retryAfterSeconds === null
                       ? translate(failure.messageKey)
                       : translate(failure.messageKey, {
                         wait: formatWait(failure.retryAfterSeconds, locale),
                       })}
-                  </UI.InlineNotice>
+                  </Notice>
                 )
                 : failure.kind === "offline"
                 ? (
-                  <UI.InlineNotice tone="warning">
+                  <Notice tone="warning">
                     {translate("settings.async.offlineNotice")}
-                  </UI.InlineNotice>
+                  </Notice>
                 )
                 : failure.kind === "invalidPassword" ||
                     failure.kind === "weakPassword"
                 ? null
                 : (
-                  <UI.InlineNotice tone="error">
+                  <Notice tone="error">
                     {translate("settings.password.formError")}
-                  </UI.InlineNotice>
+                  </Notice>
                 )}
               <form
                 onSubmit={(event) => {
@@ -144,28 +138,35 @@ export function ChangePasswordScreen(
                   onSubmit();
                 }}
               >
-                <UI.Stack gap="standard">
-                  <UI.Field
+                <div className="flex flex-col gap-4">
+                  <FormField
                     error={failure?.kind === "invalidPassword"
                       ? translate("settings.password.currentError")
                       : undefined}
                     htmlFor={PASSWORD_CURRENT_INPUT_ID}
                     label={translate("settings.password.currentLabel")}
                   >
-                    <UI.PasswordInput
+                    <SecretInput
+                      aria-describedby={fieldDescription(
+                        PASSWORD_CURRENT_INPUT_ID,
+                        failure?.kind === "invalidPassword"
+                          ? translate("settings.password.currentError")
+                          : undefined,
+                        undefined,
+                      )}
                       autoComplete="current-password"
                       id={PASSWORD_CURRENT_INPUT_ID}
                       invalid={failure?.kind === "invalidPassword"}
                       name="current-password"
-                      onChange={onCurrentChange}
+                      onValueChange={onCurrentChange}
                       placeholder={translate(
                         "settings.password.currentPlaceholder",
                       )}
                       revealLabels={revealLabels}
                       value={currentPassword}
                     />
-                  </UI.Field>
-                  <UI.Field
+                  </FormField>
+                  <FormField
                     error={failure?.kind === "weakPassword"
                       ? translate("settings.password.newError", rule)
                       : undefined}
@@ -173,43 +174,57 @@ export function ChangePasswordScreen(
                     htmlFor={PASSWORD_NEW_INPUT_ID}
                     label={translate("settings.password.newLabel")}
                   >
-                    <UI.PasswordInput
+                    <SecretInput
+                      aria-describedby={fieldDescription(
+                        PASSWORD_NEW_INPUT_ID,
+                        failure?.kind === "weakPassword"
+                          ? translate("settings.password.newError", rule)
+                          : undefined,
+                        translate("settings.password.rule", rule),
+                      )}
                       autoComplete="new-password"
                       id={PASSWORD_NEW_INPUT_ID}
                       invalid={failure?.kind === "weakPassword"}
                       name="new-password"
-                      onChange={onNewChange}
+                      onValueChange={onNewChange}
                       placeholder={translate(
                         "settings.password.newPlaceholder",
                       )}
                       revealLabels={revealLabels}
                       value={newPassword}
                     />
-                  </UI.Field>
-                  <UI.Field
+                  </FormField>
+                  <FormField
                     error={confirmMismatch
                       ? translate("settings.password.confirmMismatch")
                       : undefined}
                     htmlFor={PASSWORD_CONFIRM_INPUT_ID}
                     label={translate("settings.password.confirmLabel")}
                   >
-                    <UI.PasswordInput
+                    <SecretInput
+                      aria-describedby={fieldDescription(
+                        PASSWORD_CONFIRM_INPUT_ID,
+                        confirmMismatch
+                          ? translate("settings.password.confirmMismatch")
+                          : undefined,
+                        undefined,
+                      )}
                       autoComplete="new-password"
                       id={PASSWORD_CONFIRM_INPUT_ID}
                       invalid={confirmMismatch}
                       name="confirm-password"
-                      onChange={onConfirmChange}
+                      onValueChange={onConfirmChange}
                       placeholder={translate(
                         "settings.password.confirmPlaceholder",
                       )}
                       revealLabels={revealLabels}
                       value={confirmPassword}
                     />
-                  </UI.Field>
-                  <UI.Inline gap="compact">
-                    <UI.Button
+                  </FormField>
+                  <ButtonRow>
+                    <BusyButton
                       disabled={isDisconnected(async)}
-                      loading={pending}
+                      busy={pending}
                       type="submit"
                     >
                       {translate(
@@ -217,27 +232,27 @@ export function ChangePasswordScreen(
                           ? "auth.common.pendingAction"
                           : "settings.password.save",
                       )}
-                    </UI.Button>
-                    <UI.Button
+                    </BusyButton>
+                    <Button
                       onClick={() =>
                         void navigate({ to: SECURITY_SETTINGS_PATH })}
                       type="button"
-                      variant="quiet"
+                      variant="ghost"
                     >
                       {translate("settings.password.cancel")}
-                    </UI.Button>
-                  </UI.Inline>
-                </UI.Stack>
+                    </Button>
+                  </ButtonRow>
+                </div>
               </form>
-            </UI.Stack>
-          </UI.Panel>
+            </div>
+          </Panel>
         </SecurityAsyncBoundary>
       </>
     );
 
   return (
-    <UI.SettingsContent data-testid="change-password">
+    <PageFrame data-testid="change-password">
       {content}
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }

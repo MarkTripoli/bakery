@@ -1,16 +1,20 @@
-import * as UI from "@bakery/ui";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
 import { TWO_FACTOR_SETTINGS_PATH } from "../app/auth-paths.ts";
 import type { TwoFactorFailure } from "../app/two-factor-failures.ts";
 import { formatWait } from "../app/retry-wait.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { ButtonRow } from "./settings-kit/button-row.tsx";
+import { SecretInput } from "./settings-kit/secret-input.tsx";
+import { OneTimeCodeInput } from "./settings-kit/two-factor.tsx";
 
-/** Exported so the container can focus the field a failure rejected. */
 export const TOTP_DISABLE_PASSWORD_INPUT_ID = "totp-disable-password";
 export const TOTP_DISABLE_CODE_INPUT_ID = "totp-disable-code";
 
 export type TotpDisableScreenProps = {
-  /** `confirm` is Paper `default`/`invalid`; `disabled` the done state. */
   readonly state: "confirm" | "disabled";
   readonly password: string;
   readonly code: string;
@@ -19,16 +23,9 @@ export type TotpDisableScreenProps = {
   readonly onPasswordChange: (password: string) => void;
   readonly onCodeChange: (code: string) => void;
   readonly onSubmit: () => void;
-  /** `disabled`'s "Back to security" secondary (Paper renders a button). */
   readonly onBackToSecurity: () => void;
 };
 
-/**
- * `/settings/security/two-factor/disable` presenter — Paper `totp-disable`
- * (auth.js `protectionScreen`): the warning about the backup codes going
- * with it, the password + authenticator confirmation, and the state that
- * reports protection is off with the way back to the account overview.
- */
 export function TotpDisableScreen(
   {
     code,
@@ -47,59 +44,55 @@ export function TotpDisableScreen(
 
   if (state === "disabled") {
     return (
-      <UI.SettingsContent data-testid="totp-disable">
-        <UI.PageHeader
-          flush
-          variant="list"
-          description={translate(
-            "auth.settings.twoFactor.disable.disabledDescription",
-          )}
+      <PageFrame data-testid="totp-disable">
+        <PageTitle
           title={translate(
             "auth.settings.twoFactor.disable.disabledTitle",
           )}
+          subtitle={translate(
+            "auth.settings.twoFactor.disable.disabledDescription",
+          )}
         />
-        <UI.Panel>
-          <UI.Stack gap="standard">
-            <UI.InlineNotice tone="information">
+        <Panel>
+          <div className="flex flex-col gap-4">
+            <Notice tone="information">
               {translate(
                 "auth.settings.twoFactor.disable.stillConnectedNotice",
               )}
-            </UI.InlineNotice>
-            <UI.Button onClick={onBackToSecurity} variant="secondary">
+            </Notice>
+            <Button onClick={onBackToSecurity} variant="outline">
               {translate("auth.settings.twoFactor.disable.backToSecurity")}
-            </UI.Button>
-          </UI.Stack>
-        </UI.Panel>
-      </UI.SettingsContent>
+            </Button>
+          </div>
+        </Panel>
+      </PageFrame>
     );
   }
 
   const invalidCode = failure?.kind === "invalidCode" ||
     failure?.kind === "factorProofRequired";
   return (
-    <UI.SettingsContent data-testid="totp-disable">
-      <UI.PageHeader
-        flush
-        variant="list"
-        description={translate(
+    <PageFrame data-testid="totp-disable">
+      <PageTitle
+        title={translate("auth.settings.twoFactor.disable.confirmTitle")}
+        subtitle={translate(
           "auth.settings.twoFactor.disable.confirmDescription",
         )}
-        title={translate("auth.settings.twoFactor.disable.confirmTitle")}
       />
-      <UI.Panel>
-        <UI.Stack gap="standard">
-          <UI.InlineNotice tone="warning">
+      <Panel>
+        <div className="flex flex-col gap-4">
+          <Notice tone="warning">
             {translate("auth.settings.twoFactor.disable.backupCodesWarning")}
-          </UI.InlineNotice>
+          </Notice>
           {failure?.kind === "notice"
             ? (
-              <UI.InlineNotice tone="error">
+              <Notice tone="error">
                 {failure.retryAfterSeconds === null
                   ? translate(failure.messageKey)
                   : translate(failure.messageKey, {
                     wait: formatWait(failure.retryAfterSeconds, locale),
                   })}
-              </UI.InlineNotice>
+              </Notice>
             )
             : null}
           <form
@@ -108,20 +101,29 @@ export function TotpDisableScreen(
               onSubmit();
             }}
           >
-            <UI.Stack gap="standard">
-              <UI.Field
+            <div className="flex flex-col gap-4">
+              <FormField
                 error={failure?.kind === "invalidPassword"
                   ? translate("auth.settings.twoFactor.disable.passwordError")
                   : undefined}
                 htmlFor={TOTP_DISABLE_PASSWORD_INPUT_ID}
                 label={translate("auth.twoFactor.confirmPassword")}
               >
-                <UI.PasswordInput
+                <SecretInput
+                  aria-describedby={fieldDescription(
+                    TOTP_DISABLE_PASSWORD_INPUT_ID,
+                    failure?.kind === "invalidPassword"
+                      ? translate(
+                        "auth.settings.twoFactor.disable.passwordError",
+                      )
+                      : undefined,
+                    undefined,
+                  )}
                   autoComplete="current-password"
                   id={TOTP_DISABLE_PASSWORD_INPUT_ID}
                   invalid={failure?.kind === "invalidPassword"}
                   name="password"
-                  onChange={onPasswordChange}
+                  onValueChange={onPasswordChange}
                   placeholder={translate(
                     "auth.twoFactor.currentPasswordPlaceholder",
                   )}
@@ -131,8 +133,8 @@ export function TotpDisableScreen(
                   }}
                   value={password}
                 />
-              </UI.Field>
-              <UI.Field
+              </FormField>
+              <FormField
                 error={invalidCode
                   ? translate("auth.settings.twoFactor.disable.invalidCode")
                   : undefined}
@@ -140,7 +142,14 @@ export function TotpDisableScreen(
                 htmlFor={TOTP_DISABLE_CODE_INPUT_ID}
                 label={translate("auth.twoFactor.code")}
               >
-                <UI.OneTimeCodeInput
+                <OneTimeCodeInput
+                  describedBy={fieldDescription(
+                    TOTP_DISABLE_CODE_INPUT_ID,
+                    invalidCode
+                      ? translate("auth.settings.twoFactor.disable.invalidCode")
+                      : undefined,
+                    translate("auth.twoFactor.codeHint"),
+                  )}
                   id={TOTP_DISABLE_CODE_INPUT_ID}
                   invalid={invalidCode}
                   kind="totp"
@@ -151,10 +160,10 @@ export function TotpDisableScreen(
                   )}
                   value={code}
                 />
-              </UI.Field>
-              <UI.Inline gap="compact">
-                <UI.Button
-                  loading={pending}
+              </FormField>
+              <ButtonRow>
+                <BusyButton
+                  busy={pending}
                   type="submit"
                   variant="destructive"
                 >
@@ -163,20 +172,20 @@ export function TotpDisableScreen(
                       ? "auth.common.pendingAction"
                       : "auth.twoFactor.disableTitle",
                   )}
-                </UI.Button>
-                <UI.Button
+                </BusyButton>
+                <Button
                   onClick={() =>
                     void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
                   type="button"
-                  variant="quiet"
+                  variant="ghost"
                 >
                   {translate("auth.settings.twoFactor.disable.cancel")}
-                </UI.Button>
-              </UI.Inline>
-            </UI.Stack>
+                </Button>
+              </ButtonRow>
+            </div>
           </form>
-        </UI.Stack>
-      </UI.Panel>
-    </UI.SettingsContent>
+        </div>
+      </Panel>
+    </PageFrame>
   );
 }

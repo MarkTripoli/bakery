@@ -1,6 +1,16 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { formatDate, type MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { PlugIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DescriptionItem } from "@/components/ui/description-list";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Notice,
+  type NoticeTone as PanelNoticeTone,
+  Panel,
+} from "@/components/page-layout";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { ConfirmDialog } from "./settings-kit/confirm-dialog.tsx";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
@@ -26,6 +36,12 @@ export type SlackLinkStatus =
   };
 
 type NoticeTone = "success" | "neutral" | "error";
+
+const PANEL_TONE: Readonly<Record<NoticeTone, PanelNoticeTone>> = {
+  success: "success",
+  neutral: "information",
+  error: "error",
+};
 
 const NOTICES = {
   linked: ["success", "settings.security.linked.slack.result.linked"],
@@ -84,43 +100,42 @@ export type LinkedSlackSectionProps = {
 export function LinkedSlackSection(props: LinkedSlackSectionProps) {
   const { translate } = useI18n();
   return (
-    <UI.Panel data-testid="linked-accounts">
-      <UI.Stack gap="standard">
-        <UI.PanelHead title={translate("settings.security.linked.title")} />
-        <UI.Text variant="muted">
-          {translate("settings.security.linked.description")}
-        </UI.Text>
-        <ResultNotice {...props} />
-        <SlackRow {...props} />
-      </UI.Stack>
-      <UI.AlertDialog
+    <Panel
+      data-testid="linked-accounts"
+      description={translate("settings.security.linked.description")}
+      title={translate("settings.security.linked.title")}
+    >
+      <ResultNotice {...props} />
+      <SlackRow {...props} />
+      <ConfirmDialog
+        busy={props.unlinking}
         cancelAction={
-          <UI.Button
+          <Button
             onClick={() => props.onConfirmingUnlinkChange(false)}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate("settings.security.linked.slack.dialog.cancel")}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <BusyButton
             disabled={props.unlinking}
-            loading={props.unlinking}
+            busy={props.unlinking}
             onClick={props.onUnlink}
             type="button"
             variant="destructive"
           >
             {translate("settings.security.linked.slack.unlink")}
-          </UI.Button>
+          </BusyButton>
         }
         onOpenChange={props.onConfirmingUnlinkChange}
         open={props.confirmingUnlink}
         title={translate("settings.security.linked.slack.dialog.title")}
       >
         {translate("settings.security.linked.slack.dialog.body")}
-      </UI.AlertDialog>
-    </UI.Panel>
+      </ConfirmDialog>
+    </Panel>
   );
 }
 
@@ -134,13 +149,13 @@ function ResultNotice(
   const [tone, key] = NOTICES[notice];
   const workspace = status.kind === "ready" ? status.workspaceName : null;
   return (
-    <UI.InlineNotice ref={ref} tabIndex={-1} tone={tone}>
+    <Notice ref={ref} tabIndex={-1} tone={PANEL_TONE[tone]}>
       {translate(key, {
         organization: organizationName,
         workspace: workspace ?? "none",
         name: workspace ?? "",
       })}
-    </UI.InlineNotice>
+    </Notice>
   );
 }
 
@@ -148,11 +163,11 @@ function SlackRow(props: LinkedSlackSectionProps) {
   const { translate } = useI18n();
   const { action, description } = useSlackRow(props);
   return (
-    <UI.DescriptionItem
+    <DescriptionItem
       action={action}
       actionPlacement="below"
       description={description}
-      icon={<UI.IconGlyph name="plug" size="large" />}
+      icon={<PlugIcon aria-hidden="true" className="size-5" />}
       id="slack"
       title={translate("integrations.slack.name")}
       titleStyle="item"
@@ -173,7 +188,7 @@ function useSlackRow(
     return {
       description: (
         <LoadingArea>
-          <UI.Skeleton />
+          <Skeleton className="h-4 w-48" />
         </LoadingArea>
       ),
     };
@@ -182,9 +197,9 @@ function useSlackRow(
     return {
       description: translate("settings.security.linked.slack.loadFailed"),
       action: (
-        <UI.Button onClick={props.onRetry} type="button" variant="secondary">
+        <Button onClick={props.onRetry} type="button" variant="outline">
           {translate("settings.security.linked.slack.retry")}
-        </UI.Button>
+        </Button>
       ),
     };
   }
@@ -202,14 +217,14 @@ function useSlackRow(
         },
       ),
       action: (
-        <UI.Button
+        <Button
           aria-label={translate("settings.security.linked.slack.unlinkAria")}
           onClick={() => props.onConfirmingUnlinkChange(true)}
           type="button"
-          variant="secondary"
+          variant="outline"
         >
           {translate("settings.security.linked.slack.unlink")}
-        </UI.Button>
+        </Button>
       ),
     };
   }
@@ -251,14 +266,14 @@ function useSlackRow(
       })
       : translate("settings.security.linked.slack.notLinked"),
     action: (
-      <UI.Button
+      <BusyButton
         disabled={linking}
-        loading={linking}
+        busy={linking}
         onClick={props.onLink}
         type="button"
       >
         {translate("settings.security.linked.slack.link")}
-      </UI.Button>
+      </BusyButton>
     ),
   };
 }

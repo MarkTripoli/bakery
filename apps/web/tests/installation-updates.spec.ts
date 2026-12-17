@@ -885,9 +885,10 @@ for (
         .toBeVisible();
       const alertBox = (await loadFailed(page)
         .boundingBox())!;
-      const cardBox =
-        (await page.locator("[data-page='installation-updates'] .ui-panel")
-          .first().boundingBox())!;
+      const cardBox = (await page.locator(
+        "[data-page='installation-updates'] [data-slot='card']",
+      )
+        .first().boundingBox())!;
       expect(Math.abs(
         (alertBox.x - cardBox.x) -
           (cardBox.x + cardBox.width - alertBox.x - alertBox.width),

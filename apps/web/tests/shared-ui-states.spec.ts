@@ -56,11 +56,14 @@ test.describe("shared states", () => {
   test("the neutral notice draws the same information glyph", async ({ page }) => {
     await mockAuthenticatedSession(page);
     await page.goto("/settings/sessions");
-    // "There are no other active sessions." is a neutral-tone notice.
-    const notice = page.locator(".ui-inline-notice--neutral").first();
+    const notice = page.locator(
+      '[data-slot="alert"][data-tone="information"]',
+      {
+        hasText: "There are no other active sessions.",
+      },
+    );
     await expect(notice).toBeVisible();
-    await expect(notice.locator('[data-ui-component="iconGlyph"]'))
-      .toHaveAttribute("data-variant", "info");
+    await expect(notice.locator('svg[class*="lucide-info"]')).toHaveCount(1);
     await shot(page, "neutral-notice");
   });
 

@@ -1,7 +1,16 @@
-import * as UI from "@bakery/ui";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
 import type { SandboxProvider } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { SecretInput } from "./settings-kit/secret-input.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
 import {
   MAX_SPEND_CAP_USD,
   MAX_TIME_LIMIT_HOURS,
@@ -80,31 +89,64 @@ function TestLine({ test }: { readonly test: SandboxTest }) {
   if (test === null) return null;
   if (test.state === "testing") {
     return (
-      <UI.Text aria-live="polite" variant="muted">
+      <p aria-live="polite" className="m-0 text-sm text-muted-foreground">
         {translate(`${S}test.testing`)}
-      </UI.Text>
+      </p>
     );
   }
   if (test.state === "failed") {
     return (
-      <UI.InlineNotice tone="error">
+      <Notice tone="error">
         {translate(SANDBOX_NOTICE_KEYS[test.notice])}
-      </UI.InlineNotice>
+      </Notice>
     );
   }
   if (test.outcome.kind === "worked") {
     return (
-      <UI.InlineNotice tone="success">
+      <Notice tone="success">
         {translate(`${S}test.worked`, { seconds: test.outcome.seconds })}
-      </UI.InlineNotice>
+      </Notice>
     );
   }
   return (
-    <UI.InlineNotice tone="error">
+    <Notice tone="error">
       {test.outcome.reason === ""
         ? translate(`${S}test.noReason`)
         : test.outcome.reason}
-    </UI.InlineNotice>
+    </Notice>
+  );
+}
+
+function NumberField(
+  { id, name, label, hint, error, value, onValueChange, ...limits }: {
+    readonly id: string;
+    readonly name: string;
+    readonly label: string;
+    readonly hint: string;
+    readonly error: string | undefined;
+    readonly value: string;
+    readonly onValueChange: (value: string) => void;
+    readonly inputMode: "numeric" | "decimal";
+    readonly max: number;
+    readonly min: number;
+    readonly step: number;
+  },
+) {
+  return (
+    <FormField error={error} hint={hint} htmlFor={id} label={label}>
+      <Input
+        {...limits}
+        aria-describedby={fieldDescription(id, error, hint)}
+        aria-invalid={error !== undefined || undefined}
+        autoComplete="off"
+        className="md:max-w-xs"
+        id={id}
+        name={name}
+        onChange={(event) => onValueChange(event.target.value)}
+        type="number"
+        value={value}
+      />
+    </FormField>
   );
 }
 
@@ -115,52 +157,42 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
   if (state !== "loading" && state !== "error" && state !== "ready") {
     const copy = EMPTY_COPY[state];
     return (
-      <UI.SettingsContent data-page="installation-sandbox-provider">
-        <UI.EmptyState
+      <PageFrame data-page="installation-sandbox-provider">
+        <SettingsEmpty
           action={
-            <UI.Button onClick={props.onBack} type="button" variant="secondary">
+            <Button onClick={props.onBack} type="button" variant="outline">
               {translate(`${S}back`)}
-            </UI.Button>
+            </Button>
           }
           description={translate(copy.body)}
           headingLevel={1}
-          layout="centered"
           title={translate(copy.title)}
-          titleStyle="heading"
-          variant="filtered"
         />
-      </UI.SettingsContent>
+      </PageFrame>
     );
   }
   if (state === "loading") {
     return (
-      <UI.SettingsContent data-page="installation-sandbox-provider">
+      <PageFrame data-page="installation-sandbox-provider">
         <LoadingArea page>
-          <UI.Stack aria-busy="true" gap="compact">
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <SkeletonRows rows={2} />
         </LoadingArea>
-      </UI.SettingsContent>
+      </PageFrame>
     );
   }
   if (state === "error") {
     return (
-      <UI.SettingsContent data-page="installation-sandbox-provider">
+      <PageFrame data-page="installation-sandbox-provider">
         <LoadFailed
           action={
-            <UI.Button
-              onClick={props.onRetry}
-              type="button"
-              variant="secondary"
-            >
+            <Button onClick={props.onRetry} type="button" variant="outline">
               {translate(`${S}retry`)}
-            </UI.Button>
+            </Button>
           }
           headingLevel={1}
           title={translate(`${S}provider.error`)}
         />
-      </UI.SettingsContent>
+      </PageFrame>
     );
   }
 
@@ -171,12 +203,15 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
   const set = (field: SandboxField, value: string) =>
     props.onChange({ ...draft, [field]: value });
   const words = editing === null ? null : SANDBOX_STATUS_WORDS[editing.status];
+  const regionHint = translate(`${S}form.regionHelp`);
+  const keyHint = keySaved
+    ? translate(`${S}form.apiKeySaved`)
+    : translate(`${S}form.apiKeyHelp`);
 
   const providerSection = editing === null
     ? (
-      <UI.Panel>
-        <UI.PanelHead title={translate(`${S}form.heading`)} />
-        <UI.Combobox
+      <Panel title={translate(`${S}form.heading`)}>
+        <Combobox
           error={issues.provider}
           id="sandbox-provider"
           label={translate(`${S}form.provider`)}
@@ -192,139 +227,134 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
           value={draft.provider}
           width="short"
         />
-      </UI.Panel>
+      </Panel>
     )
     : null;
   const limitsSection = (
-    <UI.Panel>
-      <UI.PanelHead title={translate(`${S}form.limits`)} />
-      <UI.Field
+    <Panel title={translate(`${S}form.limits`)}>
+      <FormField
         error={issues.region}
-        hint={translate(`${S}form.regionHelp`)}
+        hint={regionHint}
         htmlFor="sandbox-region"
         label={translate(`${S}form.region`)}
       >
-        <UI.TextInput
+        <Input
+          aria-describedby={fieldDescription(
+            "sandbox-region",
+            issues.region,
+            regionHint,
+          )}
+          aria-invalid={issues.region !== undefined || undefined}
           autoComplete="off"
+          className="md:max-w-xs"
           id="sandbox-region"
-          invalid={issues.region !== undefined}
           name="region"
-          onChange={(value) => set("region", value)}
+          onChange={(event) => set("region", event.target.value)}
           type="text"
           value={draft.region}
         />
-      </UI.Field>
-      <UI.Field
+      </FormField>
+      <NumberField
         error={issues.timeLimitHours}
         hint={translate(`${S}form.timeLimitHelp`, {
           max: MAX_TIME_LIMIT_HOURS,
         })}
-        htmlFor="sandbox-time-limit"
+        id="sandbox-time-limit"
+        inputMode="numeric"
         label={translate(`${S}form.timeLimit`)}
-      >
-        <UI.TextInput
-          autoComplete="off"
-          id="sandbox-time-limit"
-          inputMode="numeric"
-          invalid={issues.timeLimitHours !== undefined}
-          max={MAX_TIME_LIMIT_HOURS}
-          min={1}
-          name="timeLimitHours"
-          onChange={(value) => set("timeLimitHours", value)}
-          step={1}
-          type="number"
-          value={draft.timeLimitHours}
-        />
-      </UI.Field>
-      <UI.Field
+        max={MAX_TIME_LIMIT_HOURS}
+        min={1}
+        name="timeLimitHours"
+        onValueChange={(value) => set("timeLimitHours", value)}
+        step={1}
+        value={draft.timeLimitHours}
+      />
+      <NumberField
         error={issues.spendCapUsd}
         hint={translate(`${S}form.spendCapHelp`)}
-        htmlFor="sandbox-spend-cap"
+        id="sandbox-spend-cap"
+        inputMode="decimal"
         label={translate(`${S}form.spendCap`)}
-      >
-        <UI.TextInput
-          autoComplete="off"
-          id="sandbox-spend-cap"
-          inputMode="decimal"
-          invalid={issues.spendCapUsd !== undefined}
-          max={MAX_SPEND_CAP_USD}
-          min={0.01}
-          name="spendCapUsd"
-          onChange={(value) => set("spendCapUsd", value)}
-          step={0.01}
-          type="number"
-          value={draft.spendCapUsd}
-        />
-      </UI.Field>
-    </UI.Panel>
+        max={MAX_SPEND_CAP_USD}
+        min={0.01}
+        name="spendCapUsd"
+        onValueChange={(value) => set("spendCapUsd", value)}
+        step={0.01}
+        value={draft.spendCapUsd}
+      />
+    </Panel>
   );
   const actions = (
-    <UI.Inline data-form-actions gap="compact">
-      <UI.Button
+    <div className="flex flex-wrap gap-2" data-form-actions>
+      <BusyButton
+        busy={props.saving}
         disabled={editing !== null && !props.dirty}
-        loading={props.saving}
         onClick={props.onSave}
         type="button"
       >
         {translate(`${S}form.save`)}
-      </UI.Button>
-      <UI.Button onClick={props.onCancel} type="button" variant="quiet">
+      </BusyButton>
+      <Button onClick={props.onCancel} type="button" variant="ghost">
         {translate(`${S}form.cancel`)}
-      </UI.Button>
-    </UI.Inline>
+      </Button>
+    </div>
   );
   const credentialsSection = showKey || editing !== null
     ? (
-      <UI.Panel>
-        <UI.PanelHead
-          title={translate(
-            showKey ? `${S}form.credentials` : `${S}test.heading`,
-          )}
-        />
+      <Panel
+        title={translate(
+          showKey ? `${S}form.credentials` : `${S}test.heading`,
+        )}
+      >
         {showKey
           ? (
-            <UI.Field
+            <FormField
               error={issues.apiKey}
-              hint={keySaved
-                ? translate(`${S}form.apiKeySaved`)
-                : translate(`${S}form.apiKeyHelp`)}
+              hint={keyHint}
               htmlFor="sandbox-api-key"
               label={translate(`${S}form.apiKey`)}
             >
-              <UI.PasswordInput
+              <SecretInput
+                aria-describedby={fieldDescription(
+                  "sandbox-api-key",
+                  issues.apiKey,
+                  keyHint,
+                )}
                 autoComplete="new-password"
                 id="sandbox-api-key"
                 invalid={issues.apiKey !== undefined}
                 name="apiKey"
-                onChange={(value) => set("apiKey", value)}
+                onValueChange={(value) => set("apiKey", value)}
                 revealLabels={{
                   hide: translate(`${S}form.hide`),
                   show: translate(`${S}form.show`),
                 }}
                 value={draft.apiKey}
               />
-            </UI.Field>
+            </FormField>
           )
           : null}
         {editing === null ? null : (
           <>
-            <UI.Text variant="muted">{translate(`${S}test.line`)}</UI.Text>
-            <UI.Inline gap="standard">
-              <UI.Button
-                disabled={props.test?.state === "testing" || props.dirty}
-                loading={props.test?.state === "testing"}
+            <p className="m-0 text-sm text-muted-foreground">
+              {translate(`${S}test.line`)}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <BusyButton
+                busy={props.test?.state === "testing"}
+                disabled={props.dirty}
                 onClick={props.onTest}
                 type="button"
-                variant="secondary"
+                variant="outline"
               >
                 {translate(`${S}test.button`)}
-              </UI.Button>
-            </UI.Inline>
+              </BusyButton>
+            </div>
             {props.dirty
               ? (
-                <UI.Text variant="muted">
+                <p className="m-0 text-sm text-muted-foreground">
                   {translate(`${S}test.needsSave`)}
-                </UI.Text>
+                </p>
               )
               : null}
             <div aria-live="polite" role="status">
@@ -332,49 +362,46 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
             </div>
           </>
         )}
-      </UI.Panel>
+      </Panel>
     )
     : null;
 
   return (
-    <UI.SettingsContent data-page="installation-sandbox-provider">
-      <UI.PageHeader
+    <PageFrame data-page="installation-sandbox-provider">
+      <PageTitle
         subtitle={words === null
           ? undefined
-          : <UI.Badge tone={words.tone}>{translate(words.key)}</UI.Badge>}
-        flush
-        ruled={false}
+          : <ToneBadge tone={words.tone}>{translate(words.key)}</ToneBadge>}
         title={editing === null
           ? translate(`${S}form.titleNew`)
           : editing.providerName}
-        variant="list"
       />
       {props.notice !== null
         ? (
-          <UI.InlineNotice
+          <Notice
             action={props.notice === "conflict"
               ? (
-                <UI.Button
+                <Button
                   onClick={props.onReload}
                   type="button"
-                  variant="secondary"
+                  variant="outline"
                 >
                   {translate(`${S}reload`)}
-                </UI.Button>
+                </Button>
               )
               : undefined}
             tone="error"
           >
             {translate(SANDBOX_NOTICE_KEYS[props.notice])}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
-      <UI.Stack gap="spacious">
+      <div className="flex min-w-0 flex-col gap-6">
         {providerSection}
         {credentialsSection}
         {limitsSection}
         {actions}
-      </UI.Stack>
-    </UI.SettingsContent>
+      </div>
+    </PageFrame>
   );
 }

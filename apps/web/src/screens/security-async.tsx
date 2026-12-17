@@ -1,44 +1,34 @@
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { LoadFailedState } from "@/components/load-failed";
+import { Notice, Panel } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
+import { InlineRouterLink } from "@/app/router-link";
 import type { AsyncKind } from "../app/async-state.ts";
 import { PERSONAL_SETTINGS_PATH } from "../app/auth-paths.ts";
-import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
 
-/**
- * The shared async states every security screen renders (design R12).
- * `loading`, `empty`, `error` and `forbidden` replace the screen body;
- * `conflict`, `stale`, `offline` and `reconnecting` put a notice above the
- * body so a draft survives. `offline` and `reconnecting` also tell the screen
- * to withhold its save action, so nothing is reported as saved.
- */
 export type SecurityAsyncKind = AsyncKind;
 
-/** True while the connection cannot confirm a change. */
 export function isDisconnected(kind: SecurityAsyncKind | null): boolean {
   return kind === "offline" || kind === "reconnecting";
 }
 
 export type SecurityAsyncBoundaryProps = {
   readonly kind: SecurityAsyncKind | null;
-  /** Copy for `empty`: what is missing on this screen. */
   readonly emptyTitle: string;
   readonly emptyDescription: string;
-  /** Optional `empty` action, e.g. "Add a passkey". */
   readonly emptyAction?: ReactNode;
-  /** "Try again" on `error`. */
   readonly onRetry: () => void;
-  /** "Reload" on `conflict`; the draft stays until the person reloads. */
   readonly onReload: () => void;
-  /** "Refresh" on `stale`. */
   readonly onRefresh: () => void;
   readonly children: ReactNode;
   readonly card?: boolean;
   readonly framed?: boolean;
 };
 
-/** Renders the async state around a screen body; `null` means ready. */
 export function SecurityAsyncBoundary(
   {
     children,
@@ -54,33 +44,29 @@ export function SecurityAsyncBoundary(
   }: SecurityAsyncBoundaryProps,
 ) {
   const { translate } = useI18n();
-  const inPanel = (body: ReactNode) =>
-    framed ? <UI.Panel>{body}</UI.Panel> : body;
+  const inPanel = (body: ReactNode) => framed ? <Panel>{body}</Panel> : body;
   switch (kind) {
     case "loading":
       return inPanel(
         <LoadingArea page={!card && !framed}>
-          <UI.Stack
+          <div
             aria-busy="true"
+            className="flex flex-col gap-2"
             data-testid="security-loading"
-            gap="compact"
           >
-            <UI.Text role="status" variant="muted">
+            <p className="text-sm text-muted-foreground" role="status">
               {translate("settings.async.loading")}
-            </UI.Text>
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+            </p>
+            <SkeletonRows rows={3} />
+          </div>
         </LoadingArea>,
       );
     case "empty":
       return inPanel(
-        <UI.EmptyState
+        <SettingsEmpty
           action={emptyAction}
           data-testid="security-empty"
           description={emptyDescription}
-          layout={framed ? "centered" : undefined}
           title={emptyTitle}
         />,
       );
@@ -89,9 +75,9 @@ export function SecurityAsyncBoundary(
         <LoadFailed
           page={!card && !framed}
           action={
-            <UI.Button onClick={onRetry}>
+            <Button onClick={onRetry}>
               {translate("core.actions.retry")}
-            </UI.Button>
+            </Button>
           }
           data-testid="security-error"
           description={translate("settings.async.errorDescription")}
@@ -101,71 +87,71 @@ export function SecurityAsyncBoundary(
       );
     case "forbidden":
       return inPanel(
-        <UI.ErrorState
+        <LoadFailedState
           scene={card || framed ? undefined : "forbidden"}
           action={
-            <RouterLink to={PERSONAL_SETTINGS_PATH}>
+            <InlineRouterLink to={PERSONAL_SETTINGS_PATH}>
               {translate("settings.async.forbiddenAction")}
-            </RouterLink>
+            </InlineRouterLink>
           }
           data-testid="security-forbidden"
           description={translate("settings.async.forbiddenDescription")}
           title={translate("settings.async.forbiddenTitle")}
-          variant="region"
+          size={card || framed ? "panel" : "page"}
         />,
       );
     case "conflict":
       return (
         <>
-          <UI.InlineNotice
+          <Notice
             action={
-              <UI.Button onClick={onReload} variant="secondary">
+              <Button onClick={onReload} variant="outline">
                 {translate("settings.async.reload")}
-              </UI.Button>
+              </Button>
             }
             data-testid="security-conflict"
             tone="warning"
           >
             {translate("settings.async.conflictNotice")}
-          </UI.InlineNotice>
+          </Notice>
           {children}
         </>
       );
     case "stale":
       return (
         <>
-          <UI.InlineNotice
+          <Notice
             action={
-              <UI.Button onClick={onRefresh} variant="secondary">
+              <Button onClick={onRefresh} variant="outline">
                 {translate("settings.async.refresh")}
-              </UI.Button>
+              </Button>
             }
             data-testid="security-stale"
             tone="information"
           >
             {translate("settings.async.staleNotice")}
-          </UI.InlineNotice>
+          </Notice>
           {children}
         </>
       );
     case "offline":
       return (
         <>
-          <UI.InlineNotice data-testid="security-offline" tone="warning">
+          <Notice data-testid="security-offline" tone="warning">
             {translate("settings.async.offlineNotice")}
-          </UI.InlineNotice>
+          </Notice>
           {children}
         </>
       );
     case "reconnecting":
       return (
         <>
-          <UI.InlineNotice
+          <Notice
             data-testid="security-reconnecting"
             tone="information"
           >
             {translate("settings.async.reconnectingNotice")}
-          </UI.InlineNotice>
+          </Notice>
           {children}
         </>
       );

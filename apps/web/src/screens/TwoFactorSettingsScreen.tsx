@@ -1,122 +1,114 @@
-import * as UI from "@bakery/ui";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { KeyRoundIcon, ShieldIcon } from "lucide-react";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
 import {
   BACKUP_CODES_PATH,
   TWO_FACTOR_DISABLE_PATH,
 } from "../app/auth-paths.ts";
-import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { ButtonRow } from "./settings-kit/button-row.tsx";
+import { SettingsRowList, SettingsRow } from "./settings-kit/settings-row.tsx";
 
 export type TwoFactorSettingsScreenProps = {
   readonly enabled: boolean;
-  /**
-   * Unused backup codes; `null` while two-factor is off. Zero is the
-   * artboard's `no-codes` state: the row says so and a warning asks for a
-   * new set.
-   */
   readonly backupCodesRemaining: number | null;
-  /** Opens authenticator setup (Paper's `.btn.primary` on the off state). */
   readonly onSetUp: () => void;
 };
 
-/**
- * `/settings/security/two-factor` presenter — Paper `two-factor`
- * (auth.js `protectionScreen`): the authenticator row with its On/Off badge,
- * and below it either the recovery block (backup-code count, a link to a new
- * set, the warning when none are left, and the link that turns protection
- * off) or, while protection is off, the "keep your codes available" notice
- * and the setup button.
- */
 export function TwoFactorSettingsScreen(
   { backupCodesRemaining, enabled, onSetUp }: TwoFactorSettingsScreenProps,
 ) {
   const { translate } = useI18n();
   const navigate = useNavigate();
   const remaining = backupCodesRemaining ?? 0;
+  const title = translate("auth.twoFactor.sectionTitle");
   return (
-    <UI.SettingsContent data-testid="two-factor-settings">
-      <UI.PageHeader
-        description={translate("auth.settings.twoFactor.description")}
-        flush
-        title={translate("auth.twoFactor.sectionTitle")}
-        variant="list"
+    <PageFrame data-testid="two-factor-settings">
+      <PageTitle
+        title={title}
+        subtitle={translate("auth.settings.twoFactor.description")}
       />
-      <UI.Panel padding="flush">
-        <UI.SettingsIndexRow
-          description={translate(
-            enabled
-              ? "auth.settings.twoFactor.authenticatorAppOn"
-              : "auth.settings.twoFactor.authenticatorAppOff",
-          )}
-          icon={<UI.IconGlyph name="shield" size="large" />}
-          summary={
-            <UI.Badge tone={enabled ? "success" : "neutral"}>
-              {translate(
-                enabled ? "auth.twoFactor.enabled" : "auth.twoFactor.disabled",
-              )}
-            </UI.Badge>
-          }
-          title={translate("auth.settings.twoFactor.authenticatorAppTitle")}
-        />
-      </UI.Panel>
+      <Panel>
+        <SettingsRowList label={title}>
+          <SettingsRow
+            description={translate(
+              enabled
+                ? "auth.settings.twoFactor.authenticatorAppOn"
+                : "auth.settings.twoFactor.authenticatorAppOff",
+            )}
+            icon={<ShieldIcon />}
+            summary={
+              <ToneBadge tone={enabled ? "success" : "neutral"}>
+                {translate(
+                  enabled
+                    ? "auth.twoFactor.enabled"
+                    : "auth.twoFactor.disabled",
+                )}
+              </ToneBadge>
+            }
+            title={translate("auth.settings.twoFactor.authenticatorAppTitle")}
+          />
+        </SettingsRowList>
+      </Panel>
       {enabled
         ? (
           <>
-            <UI.Panel padding="flush">
-              <UI.PanelHead
-                divided
-                title={translate("auth.settings.twoFactor.recoveryHeading")}
-              />
-              <UI.SettingsIndexRow
-                actions={
-                  <RouterLink
-                    search={{ regenerate: true }}
-                    to={BACKUP_CODES_PATH}
-                    variant="button"
-                  >
-                    {translate("auth.settings.twoFactor.generateNewCodes")}
-                  </RouterLink>
-                }
-                description={remaining === 0
-                  ? translate("auth.settings.twoFactor.noCodesRemaining")
-                  : translate("auth.settings.twoFactor.codesRemaining", {
-                    count: remaining,
-                  })}
-                icon={<UI.IconGlyph name="key" size="large" />}
-                title={translate("auth.settings.twoFactor.backupCodesTitle")}
-              />
+            <Panel title={translate("auth.settings.twoFactor.recoveryHeading")}>
+              <SettingsRowList
+                label={translate("auth.settings.twoFactor.recoveryHeading")}
+              >
+                <SettingsRow
+                  actions={
+                    <Button asChild variant="outline">
+                      <Link
+                        search={{ regenerate: true }}
+                        to={BACKUP_CODES_PATH}
+                      >
+                        {translate("auth.settings.twoFactor.generateNewCodes")}
+                      </Link>
+                    </Button>
+                  }
+                  description={remaining === 0
+                    ? translate("auth.settings.twoFactor.noCodesRemaining")
+                    : translate("auth.settings.twoFactor.codesRemaining", {
+                      count: remaining,
+                    })}
+                  icon={<KeyRoundIcon />}
+                  title={translate("auth.settings.twoFactor.backupCodesTitle")}
+                />
+              </SettingsRowList>
               {remaining === 0
                 ? (
-                  <UI.InlineNotice tone="warning">
+                  <Notice tone="warning">
                     {translate("auth.settings.twoFactor.noCodesWarning")}
-                  </UI.InlineNotice>
+                  </Notice>
                 )
                 : null}
-            </UI.Panel>
-            <UI.Inline>
-              <UI.Button
+            </Panel>
+            <ButtonRow>
+              <Button
+                variant="destructive"
                 onClick={() => void navigate({ to: TWO_FACTOR_DISABLE_PATH })}
-                variant="destructive-quiet"
               >
                 {translate("auth.twoFactor.disableTitle")}
-              </UI.Button>
-            </UI.Inline>
+              </Button>
+            </ButtonRow>
           </>
         )
         : (
-          <UI.Panel>
-            <UI.Stack gap="standard">
-              <UI.InlineNotice tone="information">
-                {translate("auth.settings.twoFactor.keepAvailableNotice")}
-              </UI.InlineNotice>
-              <UI.Inline>
-                <UI.Button onClick={onSetUp}>
-                  {translate("auth.settings.twoFactor.setUpAuthenticator")}
-                </UI.Button>
-              </UI.Inline>
-            </UI.Stack>
-          </UI.Panel>
+          <Panel>
+            <Notice tone="information">
+              {translate("auth.settings.twoFactor.keepAvailableNotice")}
+            </Notice>
+            <ButtonRow>
+              <Button onClick={onSetUp}>
+                {translate("auth.settings.twoFactor.setUpAuthenticator")}
+              </Button>
+            </ButtonRow>
+          </Panel>
         )}
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }

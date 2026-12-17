@@ -1,10 +1,16 @@
-import * as UI from "@bakery/ui";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   isDisconnected,
   SecurityAsyncBoundary,
   type SecurityAsyncKind,
 } from "./security-async.tsx";
+import { PersonAvatar } from "./settings-kit/person-avatar.tsx";
 
 export type ProfileField =
   | "name"
@@ -12,11 +18,7 @@ export type ProfileField =
   | "lastName"
   | "title"
   | "image";
-
-/** What the person is editing: every field is text, `""` means cleared. */
 export type ProfileDraft = Readonly<Record<ProfileField, string>>;
-
-/** Exported so the container can move focus to the control a failure names. */
 export const PROFILE_FIELD_IDS: Readonly<Record<ProfileField, string>> = {
   name: "profile-name",
   firstName: "profile-first-name",
@@ -26,21 +28,14 @@ export const PROFILE_FIELD_IDS: Readonly<Record<ProfileField, string>> = {
 };
 
 export type ProfileScreenProps = {
-  /** Shared async state; `null` renders the settled screen. */
   readonly async: SecurityAsyncKind | null;
-  /** The name the page and avatar show; the saved name, not the draft. */
   readonly displayName: string;
   readonly email: string;
-  /** The saved photo URL, or empty. A photo that fails to load shows initials. */
   readonly image: string;
-  /** Only `true` shows the Verified badge; never guessed. */
   readonly emailVerified: boolean;
   readonly draft: ProfileDraft;
-  /** Already-translated validation message per field. */
   readonly errors: Readonly<Partial<Record<ProfileField, string>>>;
-  /** A save succeeded and nothing has changed since. */
   readonly saved: boolean;
-  /** A save failed for a reason other than a conflict. */
   readonly saveFailed: boolean;
   readonly dirty: boolean;
   readonly pending: boolean;
@@ -51,11 +46,17 @@ export type ProfileScreenProps = {
   readonly onRefresh: () => void;
 };
 
-/**
- * `/settings/profile`: the person's own name, job title and photo, shared
- * across organizations, with the sign-in email shown read-only. Built from
- * catalog components in the `personal` settings layout.
- */
+function OptionalLabel(
+  { label, note }: { readonly label: ReactNode; readonly note: ReactNode },
+) {
+  return (
+    <>
+      {label}
+      <span className="font-normal text-muted-foreground">{note}</span>
+    </>
+  );
+}
+
 export function ProfileScreen(
   {
     async,
@@ -84,29 +85,35 @@ export function ProfileScreen(
       readonly placeholder?: string;
       readonly inputMode?: "text" | "url";
       readonly required?: boolean;
+      readonly hint?: ReactNode;
     },
   ) => (
-    <UI.TextInput
+    <Input
+      aria-describedby={fieldDescription(
+        PROFILE_FIELD_IDS[name],
+        errors[name],
+        options.hint,
+      )}
+      aria-invalid={Boolean(errors[name]) || undefined}
       autoComplete={options.autoComplete}
       disabled={false}
       id={PROFILE_FIELD_IDS[name]}
       inputMode={options.inputMode}
-      invalid={Boolean(errors[name])}
       name={name}
-      onChange={(value) => onChange(name, value)}
+      onChange={(event) => onChange(name, event.currentTarget.value)}
       placeholder={options.placeholder}
       required={options.required}
       type="text"
       value={draft[name]}
     />
   );
+  const nameHint = translate("profile.nameHint");
+  const photoHint = translate("profile.photoHint");
   return (
-    <UI.SettingsContent data-testid="profile-settings">
-      <UI.PageHeader
-        description={translate("profile.description")}
-        flush
+    <PageFrame data-testid="profile-settings">
+      <PageTitle
+        subtitle={translate("profile.description")}
         title={translate("profile.title")}
-        variant="list"
       />
       <SecurityAsyncBoundary
         emptyDescription={translate("profile.empty.description")}
@@ -124,93 +131,101 @@ export function ProfileScreen(
             onSave();
           }}
         >
-          <UI.Panel>
-            <UI.Stack gap="standard">
-              <UI.Identity
-                avatar={{
-                  alt: displayName,
-                  size: "xlarge",
-                  src: image === "" ? undefined : image,
-                }}
-                detail={
-                  <UI.Inline gap="standard">
-                    <UI.Text data-testid="profile-email">{email}</UI.Text>
-                    {emailVerified
-                      ? (
-                        <UI.Badge tone="success">
-                          {translate("profile.emailVerified")}
-                        </UI.Badge>
-                      )
-                      : null}
-                  </UI.Inline>
-                }
+          <Panel>
+            <div className="flex min-w-0 items-center gap-4">
+              <PersonAvatar
                 name={displayName}
-                showType={false}
-                type="person"
+                size="large"
+                src={image === "" ? undefined : image}
               />
-              {saved
-                ? (
-                  <UI.InlineNotice tone="success">
-                    {translate("profile.saved")}
-                  </UI.InlineNotice>
-                )
-                : null}
-              {saveFailed
-                ? (
-                  <UI.InlineNotice tone="error">
-                    {translate("profile.saveError")}
-                  </UI.InlineNotice>
-                )
-                : null}
-              <UI.Field
-                error={errors.name}
-                hint={translate("profile.nameHint")}
-                htmlFor={PROFILE_FIELD_IDS.name}
-                label={translate("profile.displayName")}
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-base font-medium break-words text-foreground">
+                  {displayName}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className="text-sm break-all text-muted-foreground"
+                    data-testid="profile-email"
+                  >
+                    {email}
+                  </span>
+                  {emailVerified
+                    ? (
+                      <ToneBadge tone="success">
+                        {translate("profile.emailVerified")}
+                      </ToneBadge>
+                    )
+                    : null}
+                </div>
+              </div>
+            </div>
+            {saved
+              ? <Notice tone="success">{translate("profile.saved")}</Notice>
+              : null}
+            {saveFailed
+              ? <Notice tone="error">{translate("profile.saveError")}</Notice>
+              : null}
+            <FormField
+              error={errors.name}
+              hint={nameHint}
+              htmlFor={PROFILE_FIELD_IDS.name}
+              label={translate("profile.displayName")}
+            >
+              {field("name", {
+                autoComplete: "name",
+                hint: nameHint,
+                required: true,
+              })}
+            </FormField>
+            <FormField
+              error={errors.title}
+              htmlFor={PROFILE_FIELD_IDS.title}
+              label={
+                <OptionalLabel
+                  label={translate("profile.jobTitle")}
+                  note={translate("profile.optional")}
+                />
+              }
+            >
+              {field("title", {
+                autoComplete: "organization-title",
+                placeholder: translate("profile.jobTitlePlaceholder"),
+              })}
+            </FormField>
+            <FormField
+              error={errors.image}
+              hint={photoHint}
+              htmlFor={PROFILE_FIELD_IDS.image}
+              label={
+                <OptionalLabel
+                  label={translate("profile.photoUrl")}
+                  note={translate("profile.optional")}
+                />
+              }
+            >
+              {field("image", {
+                autoComplete: "photo",
+                hint: photoHint,
+                inputMode: "url",
+                placeholder: translate("profile.photoPlaceholder"),
+              })}
+            </FormField>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                aria-busy={pending || undefined}
+                aria-disabled={!dirty || undefined}
+                className="aria-disabled:opacity-50"
+                disabled={isDisconnected(async)}
+                type="submit"
               >
-                {field("name", { autoComplete: "name", required: true })}
-              </UI.Field>
-              <UI.Field
-                error={errors.title}
-                htmlFor={PROFILE_FIELD_IDS.title}
-                label={translate("profile.jobTitle")}
-                note={translate("profile.optional")}
-              >
-                {field("title", {
-                  autoComplete: "organization-title",
-                  placeholder: translate("profile.jobTitlePlaceholder"),
-                })}
-              </UI.Field>
-              <UI.Field
-                error={errors.image}
-                hint={translate("profile.photoHint")}
-                htmlFor={PROFILE_FIELD_IDS.image}
-                label={translate("profile.photoUrl")}
-                note={translate("profile.optional")}
-              >
-                {field("image", {
-                  autoComplete: "photo",
-                  inputMode: "url",
-                  placeholder: translate("profile.photoPlaceholder"),
-                })}
-              </UI.Field>
-              <UI.Inline gap="compact">
-                <UI.Button
-                  aria-busy={pending || undefined}
-                  aria-disabled={!dirty || undefined}
-                  disabled={isDisconnected(async)}
-                  state={pending ? "loading" : dirty ? undefined : "disabled"}
-                  type="submit"
-                >
-                  {translate(
-                    pending ? "auth.common.pendingAction" : "profile.save",
-                  )}
-                </UI.Button>
-              </UI.Inline>
-            </UI.Stack>
-          </UI.Panel>
+                {translate(
+                  pending ? "auth.common.pendingAction" : "profile.save",
+                )}
+              </Button>
+            </div>
+          </Panel>
         </form>
       </SecurityAsyncBoundary>
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }

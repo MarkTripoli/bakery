@@ -189,7 +189,7 @@ for (
       await expect(loading).toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "usage-loading");
-      await expect(loading.locator("[data-ui-component=skeleton]")).toHaveCount(
+      await expect(loading.locator("[data-slot=skeleton]")).toHaveCount(
         7,
       );
       await expect(page.getByRole("heading", { name: "By provider" }))

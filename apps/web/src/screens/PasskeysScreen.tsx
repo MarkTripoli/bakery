@@ -1,7 +1,14 @@
+import { Link } from "@tanstack/react-router";
+import { KeyRoundIcon } from "lucide-react";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
+import { Input } from "@/components/ui/input";
 import { useEffect, useRef } from "react";
-import * as UI from "@bakery/ui";
 import { SECURITY_SETTINGS_PATH } from "../app/auth-paths.ts";
-import { RouterLink } from "../app/router-link.tsx";
 import type { SecurityFailure } from "../app/security-failures.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -11,17 +18,21 @@ import {
 } from "./security-async.tsx";
 import { ActionLink } from "./action-link.tsx";
 import { PasswordNotSetNotice } from "./password-not-set.tsx";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { ButtonRow } from "./settings-kit/button-row.tsx";
+import { SecretInput } from "./settings-kit/secret-input.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
+import { SettingsRowList, SettingsRow } from "./settings-kit/settings-row.tsx";
+import { OneTimeCodeInput } from "./settings-kit/two-factor.tsx";
 
 export const PASSKEY_RENAME_INPUT_ID = "passkey-rename-name";
 export const PASSKEY_REMOVE_PASSWORD_INPUT_ID = "passkey-remove-password";
 export const PASSKEY_REMOVE_CODE_INPUT_ID = "passkey-remove-code";
 
-/** One registered passkey as the list renders it. */
 export type PasskeyRow = {
   readonly id: string;
-  /** Person-chosen label, or the localized "Unnamed passkey". */
   readonly name: string;
-  /** Already-formatted "Added …" hint. */
   readonly description: string;
 };
 
@@ -33,61 +44,38 @@ export type PasskeysView =
 export type PasskeysScreenProps = {
   readonly view: PasskeysView;
   readonly passkeys: readonly PasskeyRow[];
-  /** A one-line confirmation of the last change, announced politely. */
   readonly notice: string | null;
-  /** Draft name while renaming. */
   readonly nameDraft: string;
-  /** Password draft while confirming a removal. */
   readonly passwordDraft: string;
-  /** The server asked for the authenticator code before removing a passkey. */
   readonly factorRequired: boolean;
-  /** Which code the in-place factor proof takes. */
   readonly codeKind: "totp" | "backup";
-  /** The server said the account has no password: the field is not needed. */
   readonly passwordless: boolean;
-  /** Swaps between the authenticator code and a backup code. */
   readonly onToggleCodeKind: () => void;
-  /** Authenticator code draft while proving the factor in place. */
   readonly codeDraft: string;
   readonly pending: boolean;
-  /** Why the last rename or removal did not happen. */
   readonly failure: SecurityFailure | "failed" | null;
   readonly async: SecurityAsyncKind | null;
-  /** "Add a passkey": the add-passkey page this link navigates to. */
   readonly addTo: string;
   readonly onRename: (passkeyId: string) => void;
   readonly onRemove: (passkeyId: string) => void;
   readonly onNameChange: (value: string) => void;
   readonly onPasswordChange: (value: string) => void;
   readonly onCodeChange: (value: string) => void;
-  /** Passwordless accounts: ends the session and returns to sign-in. */
   readonly onSignOutThenSignIn: () => void;
   readonly onSubmitRename: () => void;
   readonly onSubmitRemove: () => void;
-  /** Leaves rename/remove and returns to the list. */
   readonly onCancel: () => void;
   readonly onRetry: () => void;
   readonly onReload: () => void;
   readonly onRefresh: () => void;
 };
 
-/**
- * `/settings/security/passkeys` presenter — Paper V-0 `passkeys` (auth.js
- * `passkeys`): the list (or the "no passkeys yet" notice) with Rename and
- * Remove per passkey and "Add a passkey"; then the rename page and the
- * remove page, whose `blocked` (last sign-in method) and `failed` variants
- * explain why the passkey is still connected. Every control names the
- * device it acts on; focus returns to the row's control after a view closes.
- */
 export function PasskeysScreen(props: PasskeysScreenProps) {
   const { translate } = useI18n();
   const { async, failure, view } = props;
   const target = view.kind === "list"
     ? null
     : props.passkeys.find((passkey) => passkey.id === view.passkeyId) ?? null;
-
-  // Moves focus into a view when it opens and back to the control that
-  // opened it when it closes.
   const openerRef = useRef<string | null>(null);
   const previousView = useRef<PasskeysView["kind"]>(view.kind);
   useEffect(() => {
@@ -100,8 +88,6 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
       (document.getElementById(PASSKEY_REMOVE_PASSWORD_INPUT_ID) ??
         document.querySelector<HTMLElement>("[data-passkey-back]"))?.focus();
     } else {
-      // Back on the list: the control that opened the view, or — when its
-      // passkey is gone — the next remaining control, then "Add a passkey".
       (document.querySelector<HTMLElement>(
         `[data-passkey-opener="${CSS.escape(openerRef.current ?? "")}"]`,
       ) ?? document.querySelector<HTMLElement>("[data-passkey-opener]") ??
@@ -122,20 +108,18 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
   if (view.kind === "rename") {
     const name = target?.name ?? "";
     return (
-      <UI.SettingsContent data-testid="passkeys-rename">
-        <UI.PageHeader
-          flush
-          variant="list"
-          description={translate("passkeys.rename.description")}
+      <PageFrame data-testid="passkeys-rename">
+        <PageTitle
           title={translate("passkeys.rename.title")}
+          subtitle={translate("passkeys.rename.description")}
         />
         <SecurityAsyncBoundary {...base}>
-          <UI.Panel>
-            <UI.Stack gap="standard">
+          <Panel>
+            <div className="flex flex-col gap-4">
               {failure === null ? null : (
-                <UI.InlineNotice tone="error">
+                <Notice tone="error">
                   {translate("passkeys.rename.failed")}
-                </UI.InlineNotice>
+                </Notice>
               )}
               <form
                 onSubmit={(event) => {
@@ -143,27 +127,34 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                   props.onSubmitRename();
                 }}
               >
-                <UI.Stack gap="standard">
-                  <UI.Field
+                <div className="flex flex-col gap-4">
+                  <FormField
                     htmlFor={PASSKEY_RENAME_INPUT_ID}
                     label={translate("passkeys.rename.nameLabel")}
                   >
-                    <UI.TextInput
+                    <Input
+                      aria-describedby={fieldDescription(
+                        PASSKEY_RENAME_INPUT_ID,
+                        undefined,
+                        undefined,
+                      )}
+                      className="min-h-(--target-min)"
                       autoComplete="off"
                       id={PASSKEY_RENAME_INPUT_ID}
                       name="passkey-name"
-                      onChange={props.onNameChange}
+                      onChange={(event) =>
+                        props.onNameChange(event.target.value)}
                       type="text"
                       value={props.nameDraft}
                     />
-                  </UI.Field>
-                  <UI.Inline gap="compact">
-                    <UI.Button
+                  </FormField>
+                  <ButtonRow>
+                    <BusyButton
                       aria-label={translate("passkeys.rename.saveAria", {
                         name,
                       })}
                       disabled={isDisconnected(async)}
-                      loading={props.pending}
+                      busy={props.pending}
                       type="submit"
                     >
                       {translate(
@@ -171,21 +162,21 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                           ? "auth.common.pendingAction"
                           : "passkeys.rename.save",
                       )}
-                    </UI.Button>
-                    <UI.Button
+                    </BusyButton>
+                    <Button
                       onClick={props.onCancel}
                       type="button"
-                      variant="quiet"
+                      variant="ghost"
                     >
                       {translate("passkeys.rename.cancel")}
-                    </UI.Button>
-                  </UI.Inline>
-                </UI.Stack>
+                    </Button>
+                  </ButtonRow>
+                </div>
               </form>
-            </UI.Stack>
-          </UI.Panel>
+            </div>
+          </Panel>
         </SecurityAsyncBoundary>
-      </UI.SettingsContent>
+      </PageFrame>
     );
   }
 
@@ -198,23 +189,23 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
     const signInRequired = failureKind === "passwordNotSet";
     const codeInvalid = failureKind === "invalidCode";
     return (
-      <UI.SettingsContent data-testid="passkeys-remove">
-        <UI.PageHeader
-          flush
-          variant="list"
-          description={translate("passkeys.remove.description", { name })}
+      <PageFrame data-testid="passkeys-remove">
+        <PageTitle
           title={translate("passkeys.remove.title")}
+          subtitle={translate("passkeys.remove.description", { name })}
         />
         <SecurityAsyncBoundary {...base}>
-          <UI.Panel>
-            <UI.Stack gap="standard">
-              <UI.DescriptionItem
-                description={target?.description}
-                icon={<UI.IconGlyph name="key" size="large" />}
-                title={name}
-              />
+          <Panel>
+            <div className="flex flex-col gap-4">
+              <DescriptionList>
+                <DescriptionItem
+                  description={target?.description}
+                  icon={<KeyRoundIcon aria-hidden="true" className="size-5" />}
+                  title={name}
+                />
+              </DescriptionList>
               {signInRequired ? null : (
-                <UI.InlineNotice
+                <Notice
                   tone={blocked || failure === null || props.factorRequired &&
                       failureKind === "factorRequired"
                     ? "warning"
@@ -235,7 +226,7 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                     : failureKind === "invalidPassword"
                     ? translate("passkeys.remove.passwordError")
                     : translate("passkeys.remove.failed")}
-                </UI.InlineNotice>
+                </Notice>
               )}
               {signInRequired
                 ? (
@@ -246,13 +237,13 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                 : null}
               {blocked
                 ? (
-                  <RouterLink
-                    data-passkey-back=""
-                    to={SECURITY_SETTINGS_PATH}
-                    variant="button"
-                  >
-                    {translate("passkeys.remove.backToMethods")}
-                  </RouterLink>
+                  <div>
+                    <Button asChild variant="outline">
+                      <Link data-passkey-back="" to={SECURITY_SETTINGS_PATH}>
+                        {translate("passkeys.remove.backToMethods")}
+                      </Link>
+                    </Button>
+                  </div>
                 )
                 : signInRequired
                 ? null
@@ -263,15 +254,15 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                       props.onSubmitRemove();
                     }}
                   >
-                    <UI.Stack gap="standard">
+                    <div className="flex flex-col gap-4">
                       {props.passwordless
                         ? (
-                          <UI.InlineNotice tone="neutral">
+                          <Notice tone="information">
                             {translate("settings.passwordless.note")}
-                          </UI.InlineNotice>
+                          </Notice>
                         )
                         : (
-                          <UI.Field
+                          <FormField
                             error={failure !== null && failure !== "failed" &&
                                 failure.kind === "invalidPassword"
                               ? translate("passkeys.remove.passwordError")
@@ -279,14 +270,22 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                             htmlFor={PASSKEY_REMOVE_PASSWORD_INPUT_ID}
                             label={translate("passkeys.remove.passwordLabel")}
                           >
-                            <UI.PasswordInput
+                            <SecretInput
+                              aria-describedby={fieldDescription(
+                                PASSKEY_REMOVE_PASSWORD_INPUT_ID,
+                                failure !== null && failure !== "failed" &&
+                                  failure.kind === "invalidPassword"
+                                  ? translate("passkeys.remove.passwordError")
+                                  : undefined,
+                                undefined,
+                              )}
                               autoComplete="current-password"
                               id={PASSKEY_REMOVE_PASSWORD_INPUT_ID}
                               invalid={failure !== null &&
                                 failure !== "failed" &&
                                 failure.kind === "invalidPassword"}
                               name="current-password"
-                              onChange={props.onPasswordChange}
+                              onValueChange={props.onPasswordChange}
                               placeholder={translate(
                                 "passkeys.remove.passwordPlaceholder",
                               )}
@@ -296,11 +295,11 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                               }}
                               value={props.passwordDraft}
                             />
-                          </UI.Field>
+                          </FormField>
                         )}
                       {props.factorRequired
                         ? (
-                          <UI.Field
+                          <FormField
                             error={codeInvalid
                               ? translate("passkeys.remove.codeError")
                               : undefined}
@@ -316,7 +315,18 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                                 : "auth.twoFactor.code",
                             )}
                           >
-                            <UI.OneTimeCodeInput
+                            <OneTimeCodeInput
+                              describedBy={fieldDescription(
+                                PASSKEY_REMOVE_CODE_INPUT_ID,
+                                codeInvalid
+                                  ? translate("passkeys.remove.codeError")
+                                  : undefined,
+                                translate(
+                                  props.codeKind === "backup"
+                                    ? "auth.twoFactor.backup.hint"
+                                    : "auth.twoFactor.codeHint",
+                                ),
+                              )}
                               id={PASSKEY_REMOVE_CODE_INPUT_ID}
                               invalid={codeInvalid}
                               kind={props.codeKind}
@@ -329,7 +339,7 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                               )}
                               value={props.codeDraft}
                             />
-                          </UI.Field>
+                          </FormField>
                         )
                         : null}
                       {props.factorRequired
@@ -346,13 +356,13 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                           </ActionLink>
                         )
                         : null}
-                      <UI.Inline gap="compact">
-                        <UI.Button
+                      <ButtonRow>
+                        <BusyButton
                           aria-label={translate("passkeys.remove.confirmAria", {
                             name,
                           })}
                           disabled={isDisconnected(async)}
-                          loading={props.pending}
+                          busy={props.pending}
                           type="submit"
                           variant="destructive"
                         >
@@ -361,139 +371,132 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                               ? "auth.common.pendingAction"
                               : "passkeys.remove.confirm",
                           )}
-                        </UI.Button>
-                        <UI.Button
+                        </BusyButton>
+                        <Button
                           onClick={props.onCancel}
                           type="button"
-                          variant="quiet"
+                          variant="ghost"
                         >
                           {translate("passkeys.remove.cancel")}
-                        </UI.Button>
-                      </UI.Inline>
-                    </UI.Stack>
+                        </Button>
+                      </ButtonRow>
+                    </div>
                   </form>
                 )}
               {blocked || signInRequired
                 ? (
-                  <UI.Inline gap="compact">
-                    <UI.Button
+                  <ButtonRow>
+                    <Button
                       onClick={props.onCancel}
                       type="button"
-                      variant="quiet"
+                      variant="ghost"
                     >
                       {translate("passkeys.remove.cancel")}
-                    </UI.Button>
-                  </UI.Inline>
+                    </Button>
+                  </ButtonRow>
                 )
                 : null}
-            </UI.Stack>
-          </UI.Panel>
+            </div>
+          </Panel>
         </SecurityAsyncBoundary>
-      </UI.SettingsContent>
+      </PageFrame>
     );
   }
 
   return (
-    <UI.SettingsContent data-testid="passkeys-list">
-      <UI.PageHeader
-        actions={props.passkeys.length === 0 ? undefined : (
-          <RouterLink
-            data-passkey-add=""
-            to={props.addTo}
-            variant="primaryButton"
-          >
-            {translate("passkeys.addAction")}
-          </RouterLink>
-        )}
-        description={translate("passkeys.description")}
-        flush
-        heroActions
+    <PageFrame data-testid="passkeys-list">
+      <PageTitle
         title={translate("passkeys.title")}
-        variant="list"
+        subtitle={translate("passkeys.description")}
+        actions={props.passkeys.length === 0 ? undefined : (
+          <Button asChild>
+            <Link data-passkey-add="" to={props.addTo}>
+              {translate("passkeys.addAction")}
+            </Link>
+          </Button>
+        )}
       />
       <SecurityAsyncBoundary
         {...base}
         emptyAction={
-          <RouterLink to={props.addTo} variant="primaryButton">
-            {translate("passkeys.addAction")}
-          </RouterLink>
+          <Button asChild>
+            <Link to={props.addTo}>
+              {translate("passkeys.addAction")}
+            </Link>
+          </Button>
         }
       >
         {props.notice === null
           ? null
-          : <UI.InlineNotice tone="success">{props.notice}</UI.InlineNotice>}
+          : <Notice tone="success">{props.notice}</Notice>}
         {props.passkeys.length === 0
           ? (
-            <UI.Panel>
-              <UI.EmptyState
+            <Panel>
+              <SettingsEmpty
                 action={
-                  <RouterLink
-                    data-passkey-add=""
-                    to={props.addTo}
-                    variant="primaryButton"
-                  >
-                    {translate("passkeys.addAction")}
-                  </RouterLink>
+                  <Button asChild>
+                    <Link data-passkey-add="" to={props.addTo}>
+                      {translate("passkeys.addAction")}
+                    </Link>
+                  </Button>
                 }
                 data-testid="passkeys-none"
                 description={translate("passkeys.emptyDescription")}
-                layout="centered"
                 title={translate("passkeys.emptyTitle")}
               />
-            </UI.Panel>
+            </Panel>
           )
           : (
-            <UI.Panel padding="flush">
-              <UI.Stack
-                aria-label={translate("passkeys.listLabel")}
+            <Panel>
+              <SettingsRowList
                 data-testid="passkeys-rows"
-                gap="none"
-                role="list"
+                label={translate("passkeys.listLabel")}
               >
                 {props.passkeys.map((passkey) => (
-                  <div key={passkey.id} role="listitem">
-                    <UI.SettingsIndexRow
-                      actions={
-                        <UI.Inline gap="standard">
-                          <UI.Button
-                            aria-label={translate("passkeys.renameAria", {
-                              name: passkey.name,
-                            })}
-                            data-passkey-opener={`rename:${passkey.id}`}
-                            onClick={() => {
-                              openerRef.current = `rename:${passkey.id}`;
-                              props.onRename(passkey.id);
-                            }}
-                            variant="quiet"
-                          >
-                            {translate("passkeys.renameLink")}
-                          </UI.Button>
-                          <UI.Button
-                            aria-label={translate("passkeys.removeAria", {
-                              name: passkey.name,
-                            })}
-                            data-passkey-opener={`remove:${passkey.id}`}
-                            onClick={() => {
-                              openerRef.current = `remove:${passkey.id}`;
-                              props.onRemove(passkey.id);
-                            }}
-                            variant="destructive-quiet"
-                          >
-                            {translate("passkeys.removeLink")}
-                          </UI.Button>
-                        </UI.Inline>
-                      }
-                      description={passkey.description}
-                      icon={<UI.IconGlyph name="key" size="large" />}
-                      title={passkey.name}
-                    />
-                  </div>
+                  <SettingsRow
+                    key={passkey.id}
+                    actions={
+                      <ButtonRow>
+                        <Button
+                          aria-label={translate("passkeys.renameAria", {
+                            name: passkey.name,
+                          })}
+                          data-passkey-opener={`rename:${passkey.id}`}
+                          onClick={() => {
+                            openerRef.current = `rename:${passkey.id}`;
+                            props.onRename(passkey.id);
+                          }}
+                          variant="ghost"
+                        >
+                          {translate("passkeys.renameLink")}
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          aria-label={translate("passkeys.removeAria", {
+                            name: passkey.name,
+                          })}
+                          data-passkey-opener={`remove:${passkey.id}`}
+                          onClick={() => {
+                            openerRef.current = `remove:${passkey.id}`;
+                            props.onRemove(passkey.id);
+                          }}
+                        >
+                          {translate("passkeys.removeLink")}
+                        </Button>
+                      </ButtonRow>
+                    }
+                    description={passkey.description}
+                    icon={<KeyRoundIcon />}
+                    title={passkey.name}
+                  />
                 ))}
-              </UI.Stack>
-            </UI.Panel>
+              </SettingsRowList>
+            </Panel>
           )}
-        <UI.Text variant="hint">{translate("passkeys.privacyHint")}</UI.Text>
+        <p className="text-xs text-muted-foreground">
+          {translate("passkeys.privacyHint")}
+        </p>
       </SecurityAsyncBoundary>
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }

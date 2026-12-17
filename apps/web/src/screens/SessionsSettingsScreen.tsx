@@ -1,28 +1,26 @@
+import { MonitorIcon, SmartphoneIcon } from "lucide-react";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
 import { SESSION_REVOKE_PATH } from "../app/auth-paths.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
+import { SettingsRowList, SettingsRow } from "./settings-kit/settings-row.tsx";
 
 export type OtherSession = {
   readonly id: string;
-  /** Picks the row glyph; derived from the recorded user agent. */
   readonly device: "desktop" | "phone";
-  /** The device label — the recorded user agent, or the "unknown" fallback. */
   readonly title: string;
-  /** Already-formatted "Last active …" hint. */
   readonly description: string;
 };
 
 export type SessionsSettingsScreenProps = {
   readonly state: "loading" | "ready" | "error";
-  /** `ready` only: every session other than this device's, newest first. */
   readonly others: readonly OtherSession[];
-  /** A session was just signed out, so the page opens with the notice. */
   readonly revoked: boolean;
-  /** Retries the session list query (`error`). */
   readonly onRetry: () => void;
-  /** "Sign out all other sessions". */
   readonly onRevokeOthers: () => void;
 };
 
@@ -33,47 +31,41 @@ export function SessionsSettingsScreen(
   const { translate } = useI18n();
   const navigate = useNavigate();
   return (
-    <UI.SettingsContent data-testid="sessions-settings">
-      <UI.PageHeader
+    <PageFrame data-testid="sessions-settings">
+      <PageTitle
+        title={translate("auth.sessions.title")}
+        subtitle={translate("auth.settings.sessions.description")}
         actions={state === "ready" && others.length > 0
           ? (
-            <UI.Button onClick={onRevokeOthers} variant="secondary">
+            <Button onClick={onRevokeOthers} variant="outline">
               {translate("auth.sessions.revokeOthers")}
-            </UI.Button>
+            </Button>
           )
           : undefined}
-        description={translate("auth.settings.sessions.description")}
-        flush
-        heroActions
-        title={translate("auth.sessions.title")}
-        variant="list"
       />
       {revoked
         ? (
-          <UI.InlineNotice tone="success">
+          <Notice tone="success">
             {translate("auth.sessions.revoked")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
       {state === "loading"
         ? (
-          <UI.Panel>
+          <Panel>
             <LoadingArea>
-              <UI.Stack data-testid="sessions-loading" gap="compact">
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+              <SkeletonRows data-testid="sessions-loading" rows={2} />
             </LoadingArea>
-          </UI.Panel>
+          </Panel>
         )
         : state === "error"
         ? (
-          <UI.Panel>
+          <Panel>
             <LoadFailed
               action={
-                <UI.Button onClick={onRetry} variant="secondary">
+                <Button onClick={onRetry} variant="outline">
                   {translate("core.actions.retry")}
-                </UI.Button>
+                </Button>
               }
               data-testid="sessions-error"
               description={translate("problems.UNKNOWN.description")}
@@ -81,71 +73,61 @@ export function SessionsSettingsScreen(
               title={translate("shell.states.errorTitle")}
               variant="region"
             />
-          </UI.Panel>
+          </Panel>
         )
         : (
           <>
-            <UI.Panel padding="flush">
-              <UI.Stack
-                aria-label={translate("auth.sessions.title")}
-                gap="none"
-                role="list"
+            <Panel>
+              <SettingsRowList
+                label={translate("auth.sessions.title")}
               >
-                <div role="listitem">
-                  <UI.SettingsIndexRow
-                    data-testid="sessions-current"
-                    description={translate(
-                      "auth.settings.sessions.thisDeviceCaption",
-                    )}
-                    icon={<UI.IconGlyph name="computer" size="large" />}
-                    summary={
-                      <UI.Badge tone="success">
-                        {translate("auth.sessions.current")}
-                      </UI.Badge>
-                    }
-                    title={translate("auth.settings.sessions.thisDevice")}
-                  />
-                </div>
+                <SettingsRow
+                  data-testid="sessions-current"
+                  description={translate(
+                    "auth.settings.sessions.thisDeviceCaption",
+                  )}
+                  icon={<MonitorIcon />}
+                  summary={
+                    <ToneBadge tone="success">
+                      {translate("auth.sessions.current")}
+                    </ToneBadge>
+                  }
+                  title={translate("auth.settings.sessions.thisDevice")}
+                />
                 {others.map((session) => (
-                  <div key={session.id} role="listitem">
-                    <UI.SettingsIndexRow
-                      actions={
-                        <UI.Button
-                          onClick={() =>
-                            void navigate({
-                              search: { session: session.id },
-                              to: SESSION_REVOKE_PATH,
-                            })}
-                          variant="destructive-quiet"
-                        >
-                          {translate("auth.sessions.revoke")}
-                        </UI.Button>
-                      }
-                      data-testid="sessions-other"
-                      description={session.description}
-                      icon={
-                        <UI.IconGlyph
-                          name={session.device === "phone"
-                            ? "phone"
-                            : "computer"}
-                          size="large"
-                        />
-                      }
-                      title={session.title}
-                    />
-                  </div>
+                  <SettingsRow
+                    key={session.id}
+                    actions={
+                      <Button
+                        variant="destructive"
+                        onClick={() =>
+                          void navigate({
+                            search: { session: session.id },
+                            to: SESSION_REVOKE_PATH,
+                          })}
+                      >
+                        {translate("auth.sessions.revoke")}
+                      </Button>
+                    }
+                    data-testid="sessions-other"
+                    description={session.description}
+                    icon={session.device === "phone"
+                      ? <SmartphoneIcon />
+                      : <MonitorIcon />}
+                    title={session.title}
+                  />
                 ))}
-              </UI.Stack>
-            </UI.Panel>
+              </SettingsRowList>
+            </Panel>
             {others.length === 0
               ? (
-                <UI.InlineNotice tone="neutral">
+                <Notice tone="information">
                   {translate("auth.settings.sessions.emptyNotice")}
-                </UI.InlineNotice>
+                </Notice>
               )
               : null}
           </>
         )}
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }

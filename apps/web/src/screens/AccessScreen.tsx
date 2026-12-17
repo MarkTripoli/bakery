@@ -1,8 +1,17 @@
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { ArrowRightIcon, LockIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { InlineLink } from "@/components/ui/inline-link";
+import { PageFrame, PageTitle } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
 import { ORGANIZATIONS_PATH } from "../app/auth-paths.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { PersonAvatar } from "./settings-kit/person-avatar.tsx";
+import { SectionHeading } from "./settings-kit/section-heading.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
 import {
   SecurityAsyncBoundary,
   type SecurityAsyncKind,
@@ -12,11 +21,9 @@ export type AccessGroup = {
   readonly id: string;
   readonly title: string;
   readonly description: string;
-  /** Already-translated level, e.g. "Manage". */
   readonly level: string;
 };
 
-/** One external grant shown as a card; only the design sample supplies these. */
 export type ExternalAction = {
   readonly id: string;
   readonly title: string;
@@ -26,29 +33,55 @@ export type ExternalAction = {
 };
 
 export type AccessScreenProps = {
-  /** Shared async state; `null` renders the settled screen. */
   readonly async: SecurityAsyncKind | null;
   readonly organizationName: string;
-  /** The person's name, for the role card's avatar. */
   readonly displayName: string;
-  /** Already-translated role name; `null` when the person holds no role. */
   readonly roleLabel: string | null;
-  /** True when there is neither a role nor any grant. */
   readonly noGrant: boolean;
   readonly groups: readonly AccessGroup[];
   readonly externalActions?: readonly ExternalAction[];
-  /** Where "View in Integrations" goes; omitted when there is no such page. */
   readonly integrationsHref?: string;
   readonly onRetry: () => void;
   readonly onReload: () => void;
   readonly onRefresh: () => void;
 };
 
-/**
- * `/settings/access`: what the person's role and grants let them do in the
- * selected organization. Read-only; it never offers to change access, only
- * to ask an admin.
- */
+function AccessCard(
+  { leading, title, description, trailing, children }: Readonly<{
+    leading?: ReactNode;
+    title: ReactNode;
+    description?: ReactNode;
+    trailing?: ReactNode;
+    children?: ReactNode;
+  }>,
+) {
+  return (
+    <Card className="gap-3" data-slot="access-card" size="sm">
+      <div className="flex min-w-0 items-center gap-3 px-(--card-spacing)">
+        {leading}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm font-medium text-foreground">{title}</span>
+          {description
+            ? (
+              <span className="text-sm text-muted-foreground">
+                {description}
+              </span>
+            )
+            : null}
+        </span>
+        {trailing}
+      </div>
+      {children
+        ? (
+          <div className="flex min-w-0 flex-col gap-2 px-(--card-spacing)">
+            {children}
+          </div>
+        )
+        : null}
+    </Card>
+  );
+}
+
 export function AccessScreen(
   {
     async,
@@ -66,24 +99,33 @@ export function AccessScreen(
 ) {
   const { translate } = useI18n();
   const help: ReactNode = (
-    <UI.DescriptionItem
+    <div
+      className="flex min-w-0 items-start gap-3 rounded-lg border p-4"
       data-testid="access-help"
-      description={translate("access.help.description")}
-      icon={<UI.IconGlyph name="lock" />}
-      title={translate("access.help.title")}
-    />
+    >
+      <LockIcon
+        aria-hidden="true"
+        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+      />
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="text-sm font-medium text-foreground">
+          {translate("access.help.title")}
+        </div>
+        <div className="text-sm text-muted-foreground">
+          {translate("access.help.description")}
+        </div>
+      </div>
+    </div>
   );
   return (
-    <UI.SettingsContent data-testid="access-settings" variant="access">
-      <UI.PageHeader
-        description={organizationName === ""
+    <PageFrame data-testid="access-settings">
+      <PageTitle
+        subtitle={organizationName === ""
           ? translate("access.description.noOrganization")
           : translate("access.description", {
             organization: organizationName,
           })}
-        flush
         title={translate("access.title")}
-        variant="list"
       />
       <SecurityAsyncBoundary
         emptyAction={
@@ -100,11 +142,11 @@ export function AccessScreen(
       >
         {noGrant
           ? (
-            <UI.EmptyState
+            <SettingsEmpty
               action={
-                <UI.Button onClick={onRefresh} variant="secondary">
+                <Button onClick={onRefresh} variant="outline">
                   {translate("access.refresh")}
-                </UI.Button>
+                </Button>
               }
               data-testid="access-no-grant"
               description={translate("access.noGrant.description")}
@@ -113,64 +155,91 @@ export function AccessScreen(
           )
           : (
             <>
-              <UI.AccessCard
+              <AccessCard
                 description={translate("access.role.description")}
-                leading={<UI.Avatar alt={displayName} size="large" />}
+                leading={<PersonAvatar name={displayName} size="large" />}
                 title={roleLabel ?? translate("access.role.none")}
                 trailing={roleLabel === null
                   ? undefined
                   : (
-                    <UI.Badge tone="success">
+                    <ToneBadge tone="success">
                       {translate("access.role.active")}
-                    </UI.Badge>
+                    </ToneBadge>
                   )}
               />
-              <UI.SettingsSection title={translate("access.groups.heading")}>
-                <UI.CapabilityList
-                  aria-label={translate("access.groups.label")}
-                  items={groups.map((group) => ({
-                    id: group.id,
-                    title: group.title,
-                    description: group.description,
-                    value: group.level,
-                  }))}
-                  variant="access"
-                />
-              </UI.SettingsSection>
+              <section className="flex min-w-0 flex-col gap-2">
+                <SectionHeading>
+                  {translate("access.groups.heading")}
+                </SectionHeading>
+                <Card className="gap-0 py-0" size="sm">
+                  <ul
+                    aria-label={translate("access.groups.label")}
+                    className="m-0 flex list-none flex-col p-0"
+                  >
+                    {groups.map((group) => (
+                      <li
+                        className="flex min-w-0 items-center gap-3 border-b px-4 py-3 last:border-b-0"
+                        key={group.id}
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="text-sm font-medium text-foreground">
+                            {group.title}
+                          </span>
+                          <span className="text-sm text-muted-foreground">
+                            {group.description}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-sm text-muted-foreground">
+                          {group.level}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              </section>
               {externalActions.length > 0
                 ? (
-                  <UI.SettingsSection
-                    title={translate("access.external.heading")}
-                  >
+                  <section className="flex min-w-0 flex-col gap-2">
+                    <SectionHeading>
+                      {translate("access.external.heading")}
+                    </SectionHeading>
                     {integrationsHref
                       ? (
-                        <UI.Link href={integrationsHref}>
+                        <InlineLink
+                          className="inline-flex w-fit items-center gap-1"
+                          href={integrationsHref}
+                        >
                           {translate("access.external.link")}
-                          <UI.IconGlyph name="arrow" />
-                        </UI.Link>
+                          <ArrowRightIcon
+                            aria-hidden="true"
+                            className="size-4"
+                          />
+                        </InlineLink>
                       )
                       : null}
                     {externalActions.map((action) => (
-                      <UI.AccessCard
+                      <AccessCard
                         description={action.connection}
                         key={action.id}
                         title={action.title}
                       >
-                        <UI.Inline gap="compact">
+                        <div className="flex flex-wrap gap-2">
                           {action.actions.map((name) => (
-                            <UI.Badge key={name}>{name}</UI.Badge>
+                            <Badge key={name} variant="secondary">{name}</Badge>
                           ))}
-                        </UI.Inline>
-                        <UI.Text variant="hint">{action.note}</UI.Text>
-                      </UI.AccessCard>
+                        </div>
+                        <p className="m-0 text-xs text-muted-foreground">
+                          {action.note}
+                        </p>
+                      </AccessCard>
                     ))}
-                  </UI.SettingsSection>
+                  </section>
                 )
                 : null}
               {help}
             </>
           )}
       </SecurityAsyncBoundary>
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }
