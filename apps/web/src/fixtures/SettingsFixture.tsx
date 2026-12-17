@@ -1,7 +1,6 @@
 import type { MouseEvent } from "react";
 import { Notice } from "@/components/page-layout";
 import { useState } from "react";
-import { type Theme, THEMES, useTheme } from "@bakery/ui";
 import {
   type SectionNavigationItem,
   SectionNavigation as SectionNavigationList,
@@ -13,6 +12,8 @@ import { LoadingButton } from "@/components/loading-button";
 import { I18nText, useI18n } from "../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../app/responsive.ts";
 import { securityHubSpecimens } from "./auth/security-hub.tsx";
+import { useTheme } from "../app/theme-provider.tsx";
+import { type Theme, THEMES } from "../app/theme.ts";
 
 export const settingsRoutes = [
   {

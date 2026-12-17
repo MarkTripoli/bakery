@@ -227,7 +227,7 @@ test("exact two bindings retain 40 full UI detail cases and all 126 worker cases
 test("profile integration verifies every original; unused odd/even predictions and V0 stay pinned", async () => {
   assert.equal(
     (await computeSourceIdentity(baselines)).digest,
-    "6931f806eafd0d0fb96d5ef7e76e832070334eaa9870b2f1dd8473e99c53e4bd",
+    "49b0b304713e42b9a5d622dfc51a7d250597a92daadf757a264ddbac2b375afe",
   );
   const entries = baselines.cases.filter((entry) =>
     entry.sourceProfile === "K-0"

@@ -1,6 +1,7 @@
 import * as UI from "@bakery/ui";
 import { ORGANIZATIONS_PATH } from "../app/auth-paths.ts";
 import { RouterLink } from "../app/router-link.tsx";
+import type { Theme } from "../app/theme.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -27,7 +28,7 @@ export type AppearanceScreenProps = {
   readonly async: SecurityAsyncKind | null;
   /** Name of the organization the preferences belong to; `""` when unknown. */
   readonly organizationName: string;
-  readonly theme: UI.Theme;
+  readonly theme: Theme;
   /** The theme the device currently shows. */
   readonly resolvedTheme: "light" | "dark";
   readonly languageOptions: readonly AppearanceOption[];
@@ -48,7 +49,7 @@ export type AppearanceScreenProps = {
   readonly saveFailed: boolean;
   /** Saving the theme to the account failed; it still applies here. */
   readonly themeSaveFailed: boolean;
-  readonly onTheme: (theme: UI.Theme) => void;
+  readonly onTheme: (theme: Theme) => void;
   readonly onLanguage: (value: string) => void;
   readonly onTimeZone: (value: string) => void;
   readonly onSave: () => void;

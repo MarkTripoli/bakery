@@ -1,4 +1,5 @@
-import { type HTMLAttributes, useLayoutEffect, useRef, useState } from "react";
+import { type HTMLAttributes, useRef } from "react";
+import { useDocumentTheme } from "./use-document-theme.ts";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { PROVIDER_MARKS } from "./provider-marks.ts";
 import "./atoms.css";
@@ -34,27 +35,7 @@ export function ProviderMark(
     ProviderMarkProps,
 ) {
   const element = useRef<HTMLSpanElement>(null);
-  const [darkTheme, setDarkTheme] = useState(false);
-  useLayoutEffect(() => {
-    const root = element.current;
-    if (!root) return;
-    // Follow DOM themes too, as LogoMark does: no ThemeProvider is needed.
-    const update = () =>
-      setDarkTheme(root.closest('[data-theme="dark"]') !== null);
-    const observer = new MutationObserver(update);
-    for (
-      let ancestor: Element | null = root;
-      ancestor;
-      ancestor = ancestor.parentElement
-    ) {
-      observer.observe(ancestor, {
-        attributes: true,
-        attributeFilter: ["data-theme"],
-      });
-    }
-    update();
-    return () => observer.disconnect();
-  }, []);
+  const darkTheme = useDocumentTheme(element) === "dark";
   const files = Object.hasOwn(PROVIDER_MARKS, provider)
     ? PROVIDER_MARKS[provider]
     : undefined;

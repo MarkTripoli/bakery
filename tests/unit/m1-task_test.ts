@@ -58,10 +58,10 @@ test("the task text names the file, the function and the one-paragraph limit", (
 });
 
 const COMMENT_ONLY_PATCH = [
-  "diff --git a/packages/ui/src/atoms/theme.ts b/packages/ui/src/atoms/theme.ts",
+  "diff --git a/apps/web/src/app/theme.ts b/apps/web/src/app/theme.ts",
   "index 1111111..2222222 100644",
-  "--- a/packages/ui/src/atoms/theme.ts",
-  "+++ b/packages/ui/src/atoms/theme.ts",
+  "--- a/apps/web/src/app/theme.ts",
+  "+++ b/apps/web/src/app/theme.ts",
   '@@ -5,6 +5,10 @@ const DARK_SCHEME = "(prefers-color-scheme: dark)";',
   " ",
   "+/**",
@@ -188,10 +188,10 @@ test("each funded run has its own task over undocumented, distinct functions", a
 
 // ---- the patch check pins the function, not a hunk header (review F6) ---------------------
 const THEME_ABOVE_PARSE = [
-  "diff --git a/packages/ui/src/atoms/theme.ts b/packages/ui/src/atoms/theme.ts",
+  "diff --git a/apps/web/src/app/theme.ts b/apps/web/src/app/theme.ts",
   "index 1111111..2222222 100644",
-  "--- a/packages/ui/src/atoms/theme.ts",
-  "+++ b/packages/ui/src/atoms/theme.ts",
+  "--- a/apps/web/src/app/theme.ts",
+  "+++ b/apps/web/src/app/theme.ts",
   '@@ -5,6 +5,9 @@ const DARK_SCHEME = "(prefers-color-scheme: dark)";',
   " ",
   "+/**",
@@ -203,9 +203,9 @@ const THEME_ABOVE_PARSE = [
 ].join("\n");
 
 const THEME_ABOVE_RESOLVE = [
-  "diff --git a/packages/ui/src/atoms/theme.ts b/packages/ui/src/atoms/theme.ts",
-  "--- a/packages/ui/src/atoms/theme.ts",
-  "+++ b/packages/ui/src/atoms/theme.ts",
+  "diff --git a/apps/web/src/app/theme.ts b/apps/web/src/app/theme.ts",
+  "--- a/apps/web/src/app/theme.ts",
+  "+++ b/apps/web/src/app/theme.ts",
   "@@ -18,6 +18,9 @@ export function parseTheme(value: unknown): Theme {",
   "   }",
   " }",
