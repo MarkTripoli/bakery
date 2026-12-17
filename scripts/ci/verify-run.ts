@@ -55,18 +55,6 @@ const normalizeGithubApiPath = (value: string): string => {
   return `${url.pathname}${url.search}`;
 };
 
-// Paths that define what runs, what counts as passing, and what produces the
-// artifacts the evaluator trusts. A candidate diff touching any of these
-// cannot be allowed to authorize itself — see gate-drift spec. No allowlist,
-// label, or env override may exempt a path from this list; the single
-// content-shaped exemption is `isWorkspaceLinkOnlyPatch` below, which admits
-// nothing but `workspace:*` links between this repository's own packages.
-// `scripts/` deliberately supersedes `scripts/ci/`: it also covers the
-// scripts every lane's `package.json` task indirects through
-// (`run-tests.ts`,
-// `generate-*.ts`, `lint/`, `lib/`). `docs/technical-design/ui-baselines/paper/` is the Paper
-// baseline image directory (the baseline-replacement attack); the sibling
-// `components.json` catalog file is deliberately NOT gated here.
 export const GATE_PATH_PREFIXES = [
   ".github/workflows/",
   "scripts/",

@@ -1,5 +1,5 @@
 import type { Language } from "@codemirror/language";
-import { CODE_LANGUAGES, type CodeLanguage } from "@/lib/code-language";
+import { CODE_LANGUAGES, type CodeLanguage } from "../../lib/code-language.ts";
 
 const LOADERS: Readonly<
   Record<typeof CODE_LANGUAGES[number], () => Promise<Language>>
