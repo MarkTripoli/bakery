@@ -123,7 +123,7 @@ export function AppShell(
               side="left"
               showCloseButton={false}
               aria-label={navigationDismissLabel}
-              className="w-[min(18rem,86vw)] gap-0 overflow-y-auto border-sidebar-border bg-sidebar p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] frost reduced-transparency:bg-background"
+              className="data-[side=left]:w-[min(18rem,86vw)] gap-0 overflow-y-auto border-sidebar-border bg-sidebar p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] frost reduced-transparency:bg-background"
             >
               <SheetTitle className="sr-only">{navigationLabel}</SheetTitle>
               <SheetDescription className="sr-only">

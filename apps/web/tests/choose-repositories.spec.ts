@@ -519,8 +519,9 @@ for (
       await revealShellNavigation(page);
       const drawer = page.locator("[data-slot=app-shell-drawer]");
       await expect(drawer).toBeVisible();
+      await expect.poll(async () => Math.abs((await drawer.boundingBox())!.x))
+        .toBeLessThanOrEqual(1);
       const box = (await drawer.boundingBox())!;
-      expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(box.width - 288)).toBeLessThanOrEqual(1);
       await page.mouse.move(380, 700);
       await shot(page, "navigation-drawer", [], { windowOnly: true });
