@@ -57,9 +57,7 @@ test("a failed Work load is one error block with a content-width secondary butto
   // Nothing to filter, so no search or filter controls above the error.
   await expect(page.getByRole("searchbox", { name: "Search tasks" }))
     .toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: "Only mine" })).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("button", { name: /^Filter/ })).toHaveCount(0);
   await expectScene(error, "server-error");
   await still(page, "work-error");
 });

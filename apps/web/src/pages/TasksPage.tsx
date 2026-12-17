@@ -9,7 +9,17 @@ import {
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createLink, useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
-import { XIcon } from "lucide-react";
+import { ListFilterIcon, XIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -598,7 +608,6 @@ export function TaskListScreen(
   },
 ) {
   const { translate: t } = useI18n();
-  const mineId = useId();
   const viewLabel = (view: WorkView) => {
     const label = t(`tasks.list.view.${view}`);
     const count = toolbar?.counts[view];
@@ -665,20 +674,79 @@ export function TaskListScreen(
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id={mineId}
-                checked={toolbar.mine}
-                onCheckedChange={(checked) => toolbar.onMine(checked === true)}
-              />
-              <Label htmlFor={mineId}>{t("tasks.list.mine")}</Label>
-            </div>
+            <TaskFilter toolbar={toolbar} />
           </>
         )
         : undefined}
     >
       {children}
     </TaskList>
+  );
+}
+
+function TaskFilter({ toolbar }: { toolbar: TaskListToolbar }) {
+  const { translate: t } = useI18n();
+  const mineId = useId();
+  const repositoryId = useId();
+  const active = (toolbar.mine ? 1 : 0) + (toolbar.repository ? 1 : 0);
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" className="pointer-coarse:h-11">
+          <ListFilterIcon aria-hidden="true" />
+          {t("tasks.list.filter")}
+          {active === 0
+            ? null
+            : (
+              <Badge variant="secondary" className="tabular-nums">
+                {active}
+              </Badge>
+            )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex w-72 flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={repositoryId}>{t("tasks.list.repository")}</Label>
+          <NativeSelect
+            id={repositoryId}
+            className="w-full"
+            value={toolbar.repository ?? ""}
+            onChange={(event) =>
+              toolbar.onRepository(event.target.value || undefined)}
+          >
+            <NativeSelectOption value="">
+              {t("tasks.list.anyRepository")}
+            </NativeSelectOption>
+            {toolbar.repositories.map((repository) => (
+              <NativeSelectOption key={repository.id} value={repository.id}>
+                {repository.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={mineId}
+            checked={toolbar.mine}
+            onCheckedChange={(checked) => toolbar.onMine(checked === true)}
+          />
+          <Label htmlFor={mineId}>{t("tasks.list.mine")}</Label>
+        </div>
+        {active === 0 ? null : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="self-start pointer-coarse:h-11"
+            onClick={() => {
+              toolbar.onRepository(undefined);
+              toolbar.onMine(false);
+            }}
+          >
+            {t("tasks.list.clearFilters")}
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -777,6 +845,8 @@ function TaskListPage(
     ? t(`tasks.list.none.${list.view}`)
     : list.toolbar.mine
     ? t("tasks.list.none.mine")
+    : list.toolbar.repository
+    ? t("tasks.list.none.repository")
     : null;
   const nothing = list.firstUse
     ? (
