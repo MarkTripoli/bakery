@@ -1,5 +1,9 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { AppDialog } from "@/components/app-dialog";
+import { LoadingButton } from "@/components/loading-button";
+import { Notice } from "@/components/page-layout";
+import { SelectField } from "@/components/select-field";
+import { Button } from "@/components/ui/button";
 import type { MessageKey } from "@bakery/i18n";
 import { useBakeryApi } from "../api/context.tsx";
 import { useSingleFlightSubmit } from "../app/auth-form.ts";
@@ -56,24 +60,42 @@ export function AuditExportDialog({ organizationId }: {
 
   return (
     <div>
-      <UI.Button
+      <Button
         type="button"
         variant="secondary"
         onClick={() => setOpen(true)}
       >
         {translate("settings.audit.export.action")}
-      </UI.Button>
-      <UI.Dialog
-        open={open}
+      </Button>
+      <AppDialog
+        busy={exporting}
+        dismissDisabled={exporting}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+            >
+              {translate("settings.audit.export.cancel")}
+            </Button>
+            <LoadingButton
+              type="button"
+              loading={exporting}
+              onClick={() => void runExport()}
+            >
+              {translate("settings.audit.export.download")}
+            </LoadingButton>
+          </>
+        }
         onOpenChange={setOpen}
-        state={exporting ? "submitting" : exportNotice ? "error" : "open"}
+        open={open}
         title={translate("settings.audit.export.title")}
-        variant="form"
       >
-        <UI.Text variant="muted">
+        <p className="text-sm text-muted-foreground">
           {translate("settings.audit.export.description")}
-        </UI.Text>
-        <UI.Combobox
+        </p>
+        <SelectField
           label={translate("settings.audit.export.range")}
           value={String(range)}
           onChange={(event) =>
@@ -83,29 +105,19 @@ export function AuditExportDialog({ organizationId }: {
             label: translate(RANGE_KEYS[value]),
           }))}
         />
-        <UI.Text>
+        <p className="text-sm">
           {translate("settings.audit.export.format")}
           {": "}
           {translate("settings.audit.export.format.value")}
-        </UI.Text>
+        </p>
         {exportNotice
           ? (
-            <UI.AlertBanner tone="error">
+            <Notice tone="error">
               {translate(exportNotice)}
-            </UI.AlertBanner>
+            </Notice>
           )
           : null}
-        <UI.Button type="button" onClick={() => setOpen(false)}>
-          {translate("settings.audit.export.cancel")}
-        </UI.Button>
-        <UI.Button
-          type="button"
-          loading={exporting}
-          onClick={() => void runExport()}
-        >
-          {translate("settings.audit.export.download")}
-        </UI.Button>
-      </UI.Dialog>
+      </AppDialog>
     </div>
   );
 }

@@ -80,6 +80,11 @@ export const NOTIFICATION_COPY: Readonly<
     headline: "notifications.kind.documentVersion",
     destination: "notifications.kind.documentVersion.subtitle",
   },
+  label_hold: {
+    lane: "event",
+    tile: "question",
+    headline: "notifications.kind.labelHold",
+  },
 });
 
 export function versionOfAnchor(anchor: string | null): string | null {

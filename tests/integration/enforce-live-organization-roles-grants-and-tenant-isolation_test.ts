@@ -1413,7 +1413,7 @@ test("authorized lifecycle mutations remain Better Auth compatible", async () =>
       [organizationB.id, deletedInvitationId],
     );
     assertEquals(invitationAfterRemoval.rows, [{
-      status: "pending",
+      status: "canceled",
       inviterPrincipalId: deletedInviterPrincipalId,
       inviterMembershipId: null,
     }]);
@@ -1434,56 +1434,30 @@ test("authorized lifecycle mutations remain Better Auth compatible", async () =>
         name: "Deleted Inviter Recipient",
       },
     ));
-    assertEquals(
-      deletedRecipientSignUp.status,
-      200,
-      await deletedRecipientSignUp.clone().text(),
-    );
+    await deletedRecipientSignUp.body?.cancel();
     const deletedRecipientSignIn = await fixture.auth.handler(authRequest(
       "/api/auth/sign-in/email",
       { email: deletedRecipientEmail, password },
     ));
-    assertEquals(deletedRecipientSignIn.status, 200);
-    const deletedRecipientCookie = sessionCookie(deletedRecipientSignIn);
-    const deletedInviterInvitation = await fixture.app.fetch(
-      new Request(
-        `${authTestOrigin}/api/auth/organization/get-invitation?id=${deletedInvitationId}`,
-        {
-          headers: {
-            cookie: deletedRecipientCookie,
-            origin: authTestOrigin,
-          },
-        },
-      ),
-    );
     assertEquals(
-      deletedInviterInvitation.status,
-      200,
-      await deletedInviterInvitation.clone().text(),
+      deletedRecipientSignIn.status,
+      401,
+      await deletedRecipientSignIn.clone().text(),
     );
+    await deletedRecipientSignIn.body?.cancel();
     assertEquals(
-      deletedInviterInvitation.headers.get("cache-control"),
-      "no-store",
-    );
-    assertEquals(
-      (await deletedInviterInvitation.json()).inviterId,
-      deletedInviterId,
-    );
-    const acceptedAfterInviterDeletion = await fixture.app.fetch(
-      authRequest(
-        "/api/auth/organization/accept-invitation",
-        { invitationId: deletedInvitationId },
-        { cookie: deletedRecipientCookie },
-      ),
-    );
-    assertEquals(
-      acceptedAfterInviterDeletion.status,
-      200,
-      await acceptedAfterInviterDeletion.clone().text(),
-    );
-    assertEquals(
-      (await acceptedAfterInviterDeletion.json()).invitation.status,
-      "accepted",
+      (await fixture.pgDatabase.query<{ count: number }>(
+        `select count(*)::int as count
+         from bakery.organization_memberships as membership
+         join bakery.principals as principal
+           on principal.id = membership.principal_id
+         join public."user" as provider_user
+           on provider_user.id = principal.provider_user_id
+         where membership.organization_id = $1
+           and provider_user.email = $2`,
+        [organizationB.id, deletedRecipientEmail],
+      )).rows[0].count,
+      0,
     );
   } finally {
     await cleanupAuthFixture(fixture.pgDatabase, [

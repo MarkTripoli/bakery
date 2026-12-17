@@ -2994,6 +2994,101 @@
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/label-rules",
+      "action": "labelRules.list",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "input": "CursorQuery",
+      "output": "Page<LabelRule>",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/label-rules/{id}",
+      "action": "labelRules.get",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "input": "IdPath",
+      "output": "LabelRule",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "POST",
+      "path": "/v1/label-rules",
+      "action": "labelRules.create",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "input": "LabelRuleCreate",
+      "output": "LabelRule",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "PATCH",
+      "path": "/v1/label-rules/{id}",
+      "action": "labelRules.update",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "input": "LabelRuleUpdate",
+      "output": "LabelRule",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; If-Match required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
       "method": "POST",
       "path": "/v1/agents/{id}/versions",
       "action": "agentVersions.create",
@@ -17337,6 +17432,10 @@
     "spendSettings.put",
     "accountSwitchingRules.get",
     "accountSwitchingRules.put",
+    "labelRules.list",
+    "labelRules.get",
+    "labelRules.create",
+    "labelRules.update",
     "providerRoutes.list",
     "providerRoutes.get",
     "providerRoutes.health",
@@ -26450,6 +26549,262 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AccountSwitchingRulesPut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/label-rules": {
+        "get": {
+          "operationId": "labelRules.list",
+          "parameters": [
+            {
+              "name": "cursor",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "description": "Opaque continuation token from a prior page of the same list operation; rejected if replayed against a different operation, principal, or scope. CursorQuery.cursor must contain at most 512 UTF-8 bytes.",
+                "type": "string",
+                "maxLength": 65536,
+                "x-utf8-max-bytes": 512
+              }
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "description": "Maximum rows returned per page for whichever list operation this shared query is used with; defaults to 25 and cannot exceed 100. CursorQuery.limit must be at least 1. CursorQuery.limit must be at most 100.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Page<LabelRule>"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (INVALID_CURSOR, MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          }
+        },
+        "post": {
+          "operationId": "labelRules.create",
+          "parameters": [
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/LabelRule"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT)."
+            },
+            "422": {
+              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelRuleCreate"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/label-rules/{id}": {
+        "get": {
+          "operationId": "labelRules.get",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/LabelRule"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          }
+        },
+        "patch": {
+          "operationId": "labelRules.update",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/LabelRule"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT)."
+            },
+            "412": {
+              "description": "Precondition failed (PRECONDITION_FAILED)."
+            },
+            "422": {
+              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelRuleUpdate"
                 }
               }
             }
@@ -73430,6 +73785,10 @@
                 "spendSettings.put",
                 "accountSwitchingRules.get",
                 "accountSwitchingRules.put",
+                "labelRules.list",
+                "labelRules.get",
+                "labelRules.create",
+                "labelRules.update",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -103720,6 +104079,305 @@
           "additionalProperties": false,
           "description": "Replaces the organization's account switching rules. With no rule Bakery never moves a task to another account."
         },
+        "LabelRuleCreate": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "\\S",
+              "description": "The label name the rule reacts to, such as priority:high; matched without regard to case or surrounding spaces and unique in the workspace. LabelRuleCreate.name must contain at most 100 characters."
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "\\S",
+              "description": "One plain sentence saying what the label does, shown wherever its behaviour applies. LabelRuleCreate.description must contain at most 500 characters."
+            },
+            "behaviours": {
+              "minItems": 1,
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "route",
+                        "description": "Sends the labelled item to a team or an agent."
+                      },
+                      "to": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "Stable key of the team, agent or workflow the behaviour points at."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "to"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Routes the labelled item to one team or agent."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "priority",
+                        "description": "Moves the labelled item within its queue."
+                      },
+                      "rank": {
+                        "type": "string",
+                        "enum": [
+                          "top",
+                          "high",
+                          "low",
+                          "bottom"
+                        ],
+                        "description": "Where the item goes in its queue: top, high, low or bottom."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "rank"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Ranks the labelled item in its queue."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "mergeGate",
+                        "description": "A change request merges only while it carries the label."
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Holds a merge until the label is present."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "needsOwnerInput",
+                        "description": "Stops the labelled item and tells the owner it needs an answer; removing the label resumes it."
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Holds the labelled item for the owner."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "triggerWorkflow",
+                        "description": "Starts a workflow when the label is added."
+                      },
+                      "workflow": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "Stable key of the team, agent or workflow the behaviour points at."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "workflow"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Starts one workflow for the labelled item."
+                  }
+                ],
+                "description": "One thing Bakery does when an item carries the label."
+              },
+              "description": "What the label does: route, priority, mergeGate, needsOwnerInput or triggerWorkflow, each kind at most once. LabelRuleCreate.behaviours must contain at most 16384 UTF-8 bytes.",
+              "x-utf8-max-bytes": 16384
+            },
+            "trustedActors": {
+              "description": "Logins on linked hosts whose label may merge-gate or start a workflow; workspace members are always trusted. LabelRuleCreate.trustedActors must contain at most 16384 UTF-8 bytes.",
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[^\\p{Cc}]*$",
+                "description": "A GitHub or GitLab login."
+              },
+              "x-utf8-max-bytes": 16384
+            }
+          },
+          "required": [
+            "name",
+            "description",
+            "behaviours"
+          ],
+          "additionalProperties": false,
+          "description": "Creates a workspace label rule that gives one label a meaning Bakery acts on. It starts enabled."
+        },
+        "LabelRuleUpdate": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "name": {
+              "description": "The label name the rule reacts to, such as priority:high; matched without regard to case or surrounding spaces and unique in the workspace. LabelRuleUpdate.name must contain at most 100 characters.",
+              "type": "string",
+              "maxLength": 100,
+              "pattern": "\\S"
+            },
+            "description": {
+              "description": "One plain sentence saying what the label does, shown wherever its behaviour applies. LabelRuleUpdate.description must contain at most 500 characters.",
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "\\S"
+            },
+            "behaviours": {
+              "description": "What the label does: route, priority, mergeGate, needsOwnerInput or triggerWorkflow, each kind at most once. LabelRuleUpdate.behaviours must contain at most 16384 UTF-8 bytes.",
+              "minItems": 1,
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "route",
+                        "description": "Sends the labelled item to a team or an agent."
+                      },
+                      "to": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "Stable key of the team, agent or workflow the behaviour points at."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "to"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Routes the labelled item to one team or agent."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "priority",
+                        "description": "Moves the labelled item within its queue."
+                      },
+                      "rank": {
+                        "type": "string",
+                        "enum": [
+                          "top",
+                          "high",
+                          "low",
+                          "bottom"
+                        ],
+                        "description": "Where the item goes in its queue: top, high, low or bottom."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "rank"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Ranks the labelled item in its queue."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "mergeGate",
+                        "description": "A change request merges only while it carries the label."
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Holds a merge until the label is present."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "needsOwnerInput",
+                        "description": "Stops the labelled item and tells the owner it needs an answer; removing the label resumes it."
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Holds the labelled item for the owner."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "triggerWorkflow",
+                        "description": "Starts a workflow when the label is added."
+                      },
+                      "workflow": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "Stable key of the team, agent or workflow the behaviour points at."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "workflow"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Starts one workflow for the labelled item."
+                  }
+                ],
+                "description": "One thing Bakery does when an item carries the label."
+              },
+              "x-utf8-max-bytes": 16384
+            },
+            "trustedActors": {
+              "description": "Logins on linked hosts whose label may merge-gate or start a workflow; workspace members are always trusted. LabelRuleUpdate.trustedActors must contain at most 16384 UTF-8 bytes.",
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[^\\p{Cc}]*$",
+                "description": "A GitHub or GitLab login."
+              },
+              "x-utf8-max-bytes": 16384
+            },
+            "enabled": {
+              "description": "False keeps the rule but stops Bakery acting on the label; true turns it back on.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Changes, disables or re-enables one label rule; fields left out keep their value."
+        },
         "SandboxProviderListQuery": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -130930,6 +131588,10 @@
                 "spendSettings.put",
                 "accountSwitchingRules.get",
                 "accountSwitchingRules.put",
+                "labelRules.list",
+                "labelRules.get",
+                "labelRules.create",
+                "labelRules.update",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -131719,6 +132381,10 @@
                 "spendSettings.put",
                 "accountSwitchingRules.get",
                 "accountSwitchingRules.put",
+                "labelRules.list",
+                "labelRules.get",
+                "labelRules.create",
+                "labelRules.update",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -132508,6 +133174,10 @@
                 "spendSettings.put",
                 "accountSwitchingRules.get",
                 "accountSwitchingRules.put",
+                "labelRules.list",
+                "labelRules.get",
+                "labelRules.create",
+                "labelRules.update",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -176511,6 +177181,246 @@
           ],
           "description": "JSON value node."
         },
+        "Page<LabelRule>": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "items": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Stable UUID identifying the rule."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The label name the rule reacts to."
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "One plain sentence saying what the label does."
+                  },
+                  "behaviours": {
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "route",
+                              "description": "Sends the labelled item to a team or an agent."
+                            },
+                            "to": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "description": "Stable key of the team, agent or workflow the behaviour points at."
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "to"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Routes the labelled item to one team or agent."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "priority",
+                              "description": "Moves the labelled item within its queue."
+                            },
+                            "rank": {
+                              "type": "string",
+                              "enum": [
+                                "top",
+                                "high",
+                                "low",
+                                "bottom"
+                              ],
+                              "description": "Where the item goes in its queue: top, high, low or bottom."
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "rank"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Ranks the labelled item in its queue."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "mergeGate",
+                              "description": "A change request merges only while it carries the label."
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Holds a merge until the label is present."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "needsOwnerInput",
+                              "description": "Stops the labelled item and tells the owner it needs an answer; removing the label resumes it."
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Holds the labelled item for the owner."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "triggerWorkflow",
+                              "description": "Starts a workflow when the label is added."
+                            },
+                            "workflow": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "description": "Stable key of the team, agent or workflow the behaviour points at."
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "workflow"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Starts one workflow for the labelled item."
+                        }
+                      ],
+                      "description": "One thing Bakery does when an item carries the label."
+                    },
+                    "description": "What the label does, each kind of behaviour at most once."
+                  },
+                  "trustedActors": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "pattern": "^[^\\p{Cc}]*$",
+                      "description": "A GitHub or GitLab login."
+                    },
+                    "description": "Logins on linked hosts whose label may merge-gate or start a workflow."
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Whether Bakery acts on the label."
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "UTC timestamp when the rule was created."
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "UTC timestamp when the rule was last changed."
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Optimistic-concurrency version to send as If-Match when updating."
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "description",
+                  "behaviours",
+                  "trustedActors",
+                  "enabled",
+                  "createdAt",
+                  "updatedAt",
+                  "version"
+                ],
+                "additionalProperties": false,
+                "description": "A workspace rule that gives one label a meaning Bakery acts on: routing, priority, a merge gate, a hold for the owner or a workflow start."
+              },
+              "description": "LabelRule items in this cursor page. Page<LabelRule>.items must contain at most 100 items."
+            },
+            "nextCursor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512,
+                  "description": "Opaque continuation cursor value."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that no continuation page remains."
+                }
+              ],
+              "description": "Opaque continuation cursor, or null at the end."
+            },
+            "prevCursor": {
+              "description": "Page<LabelRule>.prevCursor may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<LabelRule>.prevCursor must contain at most 512 UTF-8 bytes.",
+                  "x-utf8-max-bytes": 512
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "highwater": {
+              "description": "Page<LabelRule>.highwater may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]*)$",
+                  "description": "Page<LabelRule>.highwater is a bounded decimal string.",
+                  "x-bigint-minimum": "0"
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            }
+          },
+          "required": [
+            "items",
+            "nextCursor"
+          ],
+          "additionalProperties": false,
+          "description": "Cursor page of LabelRule."
+        },
         "Page<ArtifactKind>": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -182439,6 +183349,10 @@
                       "spendSettings.put",
                       "accountSwitchingRules.get",
                       "accountSwitchingRules.put",
+                      "labelRules.list",
+                      "labelRules.get",
+                      "labelRules.create",
+                      "labelRules.update",
                       "agentVersions.create",
                       "agents.activateVersion",
                       "agentVersions.list",
@@ -295303,7 +296217,8 @@
                 "step_failed",
                 "approval_requested",
                 "question_asked",
-                "document_version"
+                "document_version",
+                "label_hold"
               ],
               "description": "Stable event code that selects the wording; never a rendered sentence and never an internal workflow action name."
             },
@@ -295316,7 +296231,9 @@
                 "approval",
                 "question",
                 "document_version",
-                "comment"
+                "comment",
+                "task",
+                "ticket"
               ],
               "description": "The typed kind of destination this row opens: a conversation message, run, run step, approval, question, document version or comment."
             },
@@ -295791,7 +296708,8 @@
                       "step_failed",
                       "approval_requested",
                       "question_asked",
-                      "document_version"
+                      "document_version",
+                      "label_hold"
                     ],
                     "description": "Stable event code that selects the wording; never a rendered sentence and never an internal workflow action name."
                   },
@@ -295804,7 +296722,9 @@
                       "approval",
                       "question",
                       "document_version",
-                      "comment"
+                      "comment",
+                      "task",
+                      "ticket"
                     ],
                     "description": "The typed kind of destination this row opens: a conversation message, run, run step, approval, question, document version or comment."
                   },
@@ -296203,7 +297123,9 @@
                 "approval",
                 "question",
                 "document_version",
-                "comment"
+                "comment",
+                "task",
+                "ticket"
               ],
               "description": "The typed kind of the resolved destination, echoed so the client can pick the right view."
             },
@@ -331735,6 +332657,186 @@
           "additionalProperties": false,
           "description": "The account switching rules of an organization and its pipelines. An empty list, the default, means Bakery never moves a task to another account."
         },
+        "LabelRule": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Stable UUID identifying the rule."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The label name the rule reacts to."
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "One plain sentence saying what the label does."
+            },
+            "behaviours": {
+              "minItems": 1,
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "route",
+                        "description": "Sends the labelled item to a team or an agent."
+                      },
+                      "to": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "Stable key of the team, agent or workflow the behaviour points at."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "to"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Routes the labelled item to one team or agent."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "priority",
+                        "description": "Moves the labelled item within its queue."
+                      },
+                      "rank": {
+                        "type": "string",
+                        "enum": [
+                          "top",
+                          "high",
+                          "low",
+                          "bottom"
+                        ],
+                        "description": "Where the item goes in its queue: top, high, low or bottom."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "rank"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Ranks the labelled item in its queue."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "mergeGate",
+                        "description": "A change request merges only while it carries the label."
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Holds a merge until the label is present."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "needsOwnerInput",
+                        "description": "Stops the labelled item and tells the owner it needs an answer; removing the label resumes it."
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Holds the labelled item for the owner."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "triggerWorkflow",
+                        "description": "Starts a workflow when the label is added."
+                      },
+                      "workflow": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "description": "Stable key of the team, agent or workflow the behaviour points at."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "workflow"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Starts one workflow for the labelled item."
+                  }
+                ],
+                "description": "One thing Bakery does when an item carries the label."
+              },
+              "description": "What the label does, each kind of behaviour at most once."
+            },
+            "trustedActors": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[^\\p{Cc}]*$",
+                "description": "A GitHub or GitLab login."
+              },
+              "description": "Logins on linked hosts whose label may merge-gate or start a workflow."
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "Whether Bakery acts on the label."
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC timestamp when the rule was created."
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC timestamp when the rule was last changed."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Optimistic-concurrency version to send as If-Match when updating."
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "description",
+            "behaviours",
+            "trustedActors",
+            "enabled",
+            "createdAt",
+            "updatedAt",
+            "version"
+          ],
+          "additionalProperties": false,
+          "description": "A workspace rule that gives one label a meaning Bakery acts on: routing, priority, a merge gate, a hold for the owner or a workflow start."
+        },
         "SandboxProvider": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -345604,6 +346706,10 @@
             "spendSettings.put",
             "accountSwitchingRules.get",
             "accountSwitchingRules.put",
+            "labelRules.list",
+            "labelRules.get",
+            "labelRules.create",
+            "labelRules.update",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -375988,6 +377094,305 @@
       "additionalProperties": false,
       "description": "Replaces the organization's account switching rules. With no rule Bakery never moves a task to another account."
     },
+    "LabelRuleCreate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "\\S",
+          "description": "The label name the rule reacts to, such as priority:high; matched without regard to case or surrounding spaces and unique in the workspace. LabelRuleCreate.name must contain at most 100 characters."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "\\S",
+          "description": "One plain sentence saying what the label does, shown wherever its behaviour applies. LabelRuleCreate.description must contain at most 500 characters."
+        },
+        "behaviours": {
+          "minItems": 1,
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "route",
+                    "description": "Sends the labelled item to a team or an agent."
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Stable key of the team, agent or workflow the behaviour points at."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "to"
+                ],
+                "additionalProperties": false,
+                "description": "Routes the labelled item to one team or agent."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "priority",
+                    "description": "Moves the labelled item within its queue."
+                  },
+                  "rank": {
+                    "type": "string",
+                    "enum": [
+                      "top",
+                      "high",
+                      "low",
+                      "bottom"
+                    ],
+                    "description": "Where the item goes in its queue: top, high, low or bottom."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "rank"
+                ],
+                "additionalProperties": false,
+                "description": "Ranks the labelled item in its queue."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "mergeGate",
+                    "description": "A change request merges only while it carries the label."
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false,
+                "description": "Holds a merge until the label is present."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "needsOwnerInput",
+                    "description": "Stops the labelled item and tells the owner it needs an answer; removing the label resumes it."
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false,
+                "description": "Holds the labelled item for the owner."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "triggerWorkflow",
+                    "description": "Starts a workflow when the label is added."
+                  },
+                  "workflow": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Stable key of the team, agent or workflow the behaviour points at."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "workflow"
+                ],
+                "additionalProperties": false,
+                "description": "Starts one workflow for the labelled item."
+              }
+            ],
+            "description": "One thing Bakery does when an item carries the label."
+          },
+          "description": "What the label does: route, priority, mergeGate, needsOwnerInput or triggerWorkflow, each kind at most once. LabelRuleCreate.behaviours must contain at most 16384 UTF-8 bytes.",
+          "x-utf8-max-bytes": 16384
+        },
+        "trustedActors": {
+          "description": "Logins on linked hosts whose label may merge-gate or start a workflow; workspace members are always trusted. LabelRuleCreate.trustedActors must contain at most 16384 UTF-8 bytes.",
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[^\\p{Cc}]*$",
+            "description": "A GitHub or GitLab login."
+          },
+          "x-utf8-max-bytes": 16384
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "behaviours"
+      ],
+      "additionalProperties": false,
+      "description": "Creates a workspace label rule that gives one label a meaning Bakery acts on. It starts enabled."
+    },
+    "LabelRuleUpdate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The label name the rule reacts to, such as priority:high; matched without regard to case or surrounding spaces and unique in the workspace. LabelRuleUpdate.name must contain at most 100 characters.",
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "\\S"
+        },
+        "description": {
+          "description": "One plain sentence saying what the label does, shown wherever its behaviour applies. LabelRuleUpdate.description must contain at most 500 characters.",
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "\\S"
+        },
+        "behaviours": {
+          "description": "What the label does: route, priority, mergeGate, needsOwnerInput or triggerWorkflow, each kind at most once. LabelRuleUpdate.behaviours must contain at most 16384 UTF-8 bytes.",
+          "minItems": 1,
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "route",
+                    "description": "Sends the labelled item to a team or an agent."
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Stable key of the team, agent or workflow the behaviour points at."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "to"
+                ],
+                "additionalProperties": false,
+                "description": "Routes the labelled item to one team or agent."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "priority",
+                    "description": "Moves the labelled item within its queue."
+                  },
+                  "rank": {
+                    "type": "string",
+                    "enum": [
+                      "top",
+                      "high",
+                      "low",
+                      "bottom"
+                    ],
+                    "description": "Where the item goes in its queue: top, high, low or bottom."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "rank"
+                ],
+                "additionalProperties": false,
+                "description": "Ranks the labelled item in its queue."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "mergeGate",
+                    "description": "A change request merges only while it carries the label."
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false,
+                "description": "Holds a merge until the label is present."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "needsOwnerInput",
+                    "description": "Stops the labelled item and tells the owner it needs an answer; removing the label resumes it."
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false,
+                "description": "Holds the labelled item for the owner."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "triggerWorkflow",
+                    "description": "Starts a workflow when the label is added."
+                  },
+                  "workflow": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Stable key of the team, agent or workflow the behaviour points at."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "workflow"
+                ],
+                "additionalProperties": false,
+                "description": "Starts one workflow for the labelled item."
+              }
+            ],
+            "description": "One thing Bakery does when an item carries the label."
+          },
+          "x-utf8-max-bytes": 16384
+        },
+        "trustedActors": {
+          "description": "Logins on linked hosts whose label may merge-gate or start a workflow; workspace members are always trusted. LabelRuleUpdate.trustedActors must contain at most 16384 UTF-8 bytes.",
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[^\\p{Cc}]*$",
+            "description": "A GitHub or GitLab login."
+          },
+          "x-utf8-max-bytes": 16384
+        },
+        "enabled": {
+          "description": "False keeps the rule but stops Bakery acting on the label; true turns it back on.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Changes, disables or re-enables one label rule; fields left out keep their value."
+    },
     "SandboxProviderListQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -403292,6 +404697,10 @@
             "spendSettings.put",
             "accountSwitchingRules.get",
             "accountSwitchingRules.put",
+            "labelRules.list",
+            "labelRules.get",
+            "labelRules.create",
+            "labelRules.update",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -404081,6 +405490,10 @@
             "spendSettings.put",
             "accountSwitchingRules.get",
             "accountSwitchingRules.put",
+            "labelRules.list",
+            "labelRules.get",
+            "labelRules.create",
+            "labelRules.update",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -404870,6 +406283,10 @@
             "spendSettings.put",
             "accountSwitchingRules.get",
             "accountSwitchingRules.put",
+            "labelRules.list",
+            "labelRules.get",
+            "labelRules.create",
+            "labelRules.update",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -449005,6 +450422,246 @@
         }
       }
     },
+    "Page<LabelRule>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable UUID identifying the rule."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The label name the rule reacts to."
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "One plain sentence saying what the label does."
+              },
+              "behaviours": {
+                "minItems": 1,
+                "maxItems": 5,
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "route",
+                          "description": "Sends the labelled item to a team or an agent."
+                        },
+                        "to": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "description": "Stable key of the team, agent or workflow the behaviour points at."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "to"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Routes the labelled item to one team or agent."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "priority",
+                          "description": "Moves the labelled item within its queue."
+                        },
+                        "rank": {
+                          "type": "string",
+                          "enum": [
+                            "top",
+                            "high",
+                            "low",
+                            "bottom"
+                          ],
+                          "description": "Where the item goes in its queue: top, high, low or bottom."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "rank"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Ranks the labelled item in its queue."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "mergeGate",
+                          "description": "A change request merges only while it carries the label."
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Holds a merge until the label is present."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "needsOwnerInput",
+                          "description": "Stops the labelled item and tells the owner it needs an answer; removing the label resumes it."
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Holds the labelled item for the owner."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "triggerWorkflow",
+                          "description": "Starts a workflow when the label is added."
+                        },
+                        "workflow": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "description": "Stable key of the team, agent or workflow the behaviour points at."
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "workflow"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Starts one workflow for the labelled item."
+                    }
+                  ],
+                  "description": "One thing Bakery does when an item carries the label."
+                },
+                "description": "What the label does, each kind of behaviour at most once."
+              },
+              "trustedActors": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[^\\p{Cc}]*$",
+                  "description": "A GitHub or GitLab login."
+                },
+                "description": "Logins on linked hosts whose label may merge-gate or start a workflow."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether Bakery acts on the label."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "UTC timestamp when the rule was created."
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "UTC timestamp when the rule was last changed."
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Optimistic-concurrency version to send as If-Match when updating."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "behaviours",
+              "trustedActors",
+              "enabled",
+              "createdAt",
+              "updatedAt",
+              "version"
+            ],
+            "additionalProperties": false,
+            "description": "A workspace rule that gives one label a meaning Bakery acts on: routing, priority, a merge gate, a hold for the owner or a workflow start."
+          },
+          "description": "LabelRule items in this cursor page. Page<LabelRule>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<LabelRule>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<LabelRule>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<LabelRule>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<LabelRule>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of LabelRule."
+    },
     "Page<ArtifactKind>": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -454951,6 +456608,10 @@
                   "spendSettings.put",
                   "accountSwitchingRules.get",
                   "accountSwitchingRules.put",
+                  "labelRules.list",
+                  "labelRules.get",
+                  "labelRules.create",
+                  "labelRules.update",
                   "agentVersions.create",
                   "agents.activateVersion",
                   "agentVersions.list",
@@ -567957,7 +569618,8 @@
             "step_failed",
             "approval_requested",
             "question_asked",
-            "document_version"
+            "document_version",
+            "label_hold"
           ],
           "description": "Stable event code that selects the wording; never a rendered sentence and never an internal workflow action name."
         },
@@ -567970,7 +569632,9 @@
             "approval",
             "question",
             "document_version",
-            "comment"
+            "comment",
+            "task",
+            "ticket"
           ],
           "description": "The typed kind of destination this row opens: a conversation message, run, run step, approval, question, document version or comment."
         },
@@ -568445,7 +570109,8 @@
                   "step_failed",
                   "approval_requested",
                   "question_asked",
-                  "document_version"
+                  "document_version",
+                  "label_hold"
                 ],
                 "description": "Stable event code that selects the wording; never a rendered sentence and never an internal workflow action name."
               },
@@ -568458,7 +570123,9 @@
                   "approval",
                   "question",
                   "document_version",
-                  "comment"
+                  "comment",
+                  "task",
+                  "ticket"
                 ],
                 "description": "The typed kind of destination this row opens: a conversation message, run, run step, approval, question, document version or comment."
               },
@@ -568857,7 +570524,9 @@
             "approval",
             "question",
             "document_version",
-            "comment"
+            "comment",
+            "task",
+            "ticket"
           ],
           "description": "The typed kind of the resolved destination, echoed so the client can pick the right view."
         },
@@ -604438,6 +606107,186 @@
       ],
       "additionalProperties": false,
       "description": "The account switching rules of an organization and its pipelines. An empty list, the default, means Bakery never moves a task to another account."
+    },
+    "LabelRule": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID identifying the rule."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The label name the rule reacts to."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "One plain sentence saying what the label does."
+        },
+        "behaviours": {
+          "minItems": 1,
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "route",
+                    "description": "Sends the labelled item to a team or an agent."
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Stable key of the team, agent or workflow the behaviour points at."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "to"
+                ],
+                "additionalProperties": false,
+                "description": "Routes the labelled item to one team or agent."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "priority",
+                    "description": "Moves the labelled item within its queue."
+                  },
+                  "rank": {
+                    "type": "string",
+                    "enum": [
+                      "top",
+                      "high",
+                      "low",
+                      "bottom"
+                    ],
+                    "description": "Where the item goes in its queue: top, high, low or bottom."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "rank"
+                ],
+                "additionalProperties": false,
+                "description": "Ranks the labelled item in its queue."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "mergeGate",
+                    "description": "A change request merges only while it carries the label."
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false,
+                "description": "Holds a merge until the label is present."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "needsOwnerInput",
+                    "description": "Stops the labelled item and tells the owner it needs an answer; removing the label resumes it."
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false,
+                "description": "Holds the labelled item for the owner."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "triggerWorkflow",
+                    "description": "Starts a workflow when the label is added."
+                  },
+                  "workflow": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "description": "Stable key of the team, agent or workflow the behaviour points at."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "workflow"
+                ],
+                "additionalProperties": false,
+                "description": "Starts one workflow for the labelled item."
+              }
+            ],
+            "description": "One thing Bakery does when an item carries the label."
+          },
+          "description": "What the label does, each kind of behaviour at most once."
+        },
+        "trustedActors": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[^\\p{Cc}]*$",
+            "description": "A GitHub or GitLab login."
+          },
+          "description": "Logins on linked hosts whose label may merge-gate or start a workflow."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether Bakery acts on the label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "UTC timestamp when the rule was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "UTC timestamp when the rule was last changed."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Optimistic-concurrency version to send as If-Match when updating."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "behaviours",
+        "trustedActors",
+        "enabled",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "A workspace rule that gives one label a meaning Bakery acts on: routing, priority, a merge gate, a hold for the owner or a workflow start."
     },
     "SandboxProvider": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

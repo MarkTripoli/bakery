@@ -347,7 +347,7 @@
   gap: var(--space-2);
 }
 .ui-cursor-controls button,
-.ui-data-table button {
+.ui-data-table button:not([data-slot="button"]) {
   background: var(--muted);
   border: var(--border-none);
   border-radius: var(--radius-sm);

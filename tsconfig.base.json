@@ -91,6 +91,9 @@
       "@bakery/contracts/behaviour-rules": [
         "./packages/contracts/src/behaviour-rules.ts"
       ],
+      "@bakery/contracts/label-rules": [
+        "./packages/contracts/src/label-rules.ts"
+      ],
       "@bakery/contracts/provider-incidents": [
         "./packages/contracts/src/provider-incidents.ts"
       ],

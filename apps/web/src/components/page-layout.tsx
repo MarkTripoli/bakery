@@ -1,11 +1,21 @@
 import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   CircleAlertIcon,
   CircleCheckIcon,
   InfoIcon,
   TriangleAlertIcon,
+  XIcon,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import {
   Card,
   CardAction,
@@ -14,6 +24,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
 
 export function PageFrame(
@@ -37,12 +58,13 @@ export function PageFrame(
 }
 
 export function PageTitle(
-  { title, subtitle, actions, className, ...props }:
+  { title, subtitle, actions, bordered = false, className, ...props }:
     & Omit<HTMLAttributes<HTMLElement>, "title">
     & Readonly<{
       title: ReactNode;
       subtitle?: ReactNode;
       actions?: ReactNode;
+      bordered?: boolean;
     }>,
 ) {
   return (
@@ -51,6 +73,7 @@ export function PageTitle(
       data-slot="page-title"
       className={cn(
         "flex flex-col gap-3 md:flex-row md:items-start md:justify-between",
+        bordered ? "border-b pb-4" : null,
         className,
       )}
     >
@@ -129,13 +152,25 @@ function NoticeIcon({ tone }: Readonly<{ tone: NoticeTone }>) {
   return <InfoIcon aria-hidden="true" />;
 }
 
+export type NoticeDismiss = Readonly<{ label: string; onDismiss: () => void }>;
+
 export function Notice(
-  { tone = "information", title, action, children, role, className, ...props }:
+  {
+    tone = "information",
+    title,
+    action,
+    dismiss,
+    children,
+    role,
+    className,
+    ...props
+  }:
     & Omit<ComponentProps<"div">, "title">
     & Readonly<{
       tone?: NoticeTone;
       title?: ReactNode;
       action?: ReactNode;
+      dismiss?: NoticeDismiss;
       children?: ReactNode;
     }>,
 ) {
@@ -147,6 +182,7 @@ export function Notice(
       variant={tone === "error" ? "destructive" : "default"}
       className={cn(
         tone === "warning" ? "border-warning/40 text-warning" : null,
+        dismiss ? "pr-12" : null,
         className,
       )}
     >
@@ -171,6 +207,20 @@ export function Notice(
           )
           : null}
       </AlertDescription>
+      {dismiss
+        ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={dismiss.label}
+            onClick={dismiss.onDismiss}
+            className="absolute top-2 right-2 text-current pointer-coarse:size-11"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        )
+        : null}
     </Alert>
   );
 }
@@ -192,10 +242,11 @@ export function DetailList(
 }
 
 export function DetailItem(
-  { title, children, action, className, ...props }:
+  { title, description, children, action, className, ...props }:
     & Omit<HTMLAttributes<HTMLDivElement>, "title">
     & Readonly<{
       title: ReactNode;
+      description?: ReactNode;
       children?: ReactNode;
       action?: ReactNode;
     }>,
@@ -209,7 +260,9 @@ export function DetailItem(
       )}
     >
       <dt className="text-sm text-muted-foreground">{title}</dt>
-      <dd className="m-0 min-w-0 text-sm break-words">{children}</dd>
+      <dd className="m-0 min-w-0 text-sm break-words">
+        {children ?? description}
+      </dd>
       {action ? <dd className="m-0 min-w-0">{action}</dd> : null}
     </div>
   );
@@ -223,9 +276,163 @@ export function DataText(
   return (
     <span
       {...props}
+      data-slot="data-text"
       className={cn("font-mono text-xs break-all", className)}
     >
       {children}
     </span>
+  );
+}
+
+export type PageCrumb = Readonly<{ href?: string; label: ReactNode }>;
+
+function crumbKey(item: PageCrumb, index: number) {
+  return item.href ??
+    (typeof item.label === "string" ? item.label : `crumb-${index}`);
+}
+
+export function PageCrumbs(
+  { label, items }: Readonly<{ label: string; items: readonly PageCrumb[] }>,
+) {
+  return (
+    <Breadcrumb aria-label={label}>
+      <BreadcrumbList>
+        {items.map((item, index) => {
+          const last = index === items.length - 1;
+          return (
+            <BreadcrumbItem key={crumbKey(item, index)}>
+              {last || item.href === undefined
+                ? (
+                  <BreadcrumbPage aria-current={last ? "page" : undefined}>
+                    {item.label}
+                  </BreadcrumbPage>
+                )
+                : (
+                  <BreadcrumbLink asChild>
+                    <Link to={item.href}>{item.label}</Link>
+                  </BreadcrumbLink>
+                )}
+              {last ? null : <BreadcrumbSeparator />}
+            </BreadcrumbItem>
+          );
+        })}
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
+}
+
+export function ChoiceOption(
+  { title, description, unavailable, className, ...item }:
+    & Omit<ComponentProps<typeof RadioGroupItem>, "title">
+    & Readonly<{
+      title: ReactNode;
+      description?: ReactNode;
+      unavailable?: ReactNode;
+    }>,
+) {
+  return (
+    <Label
+      className={cn(
+        "flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm leading-normal font-normal has-data-[state=checked]:border-primary has-data-[state=checked]:bg-muted has-disabled:cursor-not-allowed has-disabled:opacity-60",
+        className,
+      )}
+    >
+      <RadioGroupItem {...item} className="mt-0.5" />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-medium">{title}</span>
+        {description
+          ? <span className="text-muted-foreground">{description}</span>
+          : null}
+        {unavailable
+          ? <span className="text-muted-foreground">{unavailable}</span>
+          : null}
+      </span>
+    </Label>
+  );
+}
+
+export function ConfirmDialog(
+  {
+    open,
+    onOpenChange,
+    title,
+    children,
+    cancelAction,
+    confirmAction,
+    busy = false,
+    "data-testid": testId,
+  }: Readonly<{
+    busy?: boolean;
+    "data-testid"?: string;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    title: ReactNode;
+    children: ReactNode;
+    cancelAction: ReactNode;
+    confirmAction: ReactNode;
+  }>,
+) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        role="alertdialog"
+        showCloseButton={false}
+        aria-busy={busy || undefined}
+        data-testid={testId}
+        onEscapeKeyDown={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        onInteractOutside={(event) => {
+          if (busy) event.preventDefault();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription asChild>
+            <div className="text-sm text-muted-foreground">{children}</div>
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          {cancelAction}
+          {confirmAction}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function RowList(
+  { label, children }: Readonly<{ label: string; children: ReactNode }>,
+) {
+  return (
+    <ul
+      aria-label={label}
+      className="flex min-w-0 flex-col divide-y"
+      data-slot="row-list"
+    >
+      {children}
+    </ul>
+  );
+}
+
+export function RowItem(
+  { title, children, "data-testid": testId, "aria-describedby": describedBy }:
+    Readonly<{
+      title: ReactNode;
+      children?: ReactNode;
+      "data-testid"?: string;
+      "aria-describedby"?: string;
+    }>,
+) {
+  return (
+    <li
+      aria-describedby={describedBy}
+      className="flex min-w-0 flex-col gap-2 py-3 text-sm first:pt-0 last:pb-0"
+      data-slot="row-item"
+      data-testid={testId}
+    >
+      <div className="min-w-0 font-medium break-words">{title}</div>
+      {children}
+    </li>
   );
 }

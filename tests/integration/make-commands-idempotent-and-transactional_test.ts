@@ -922,6 +922,9 @@ nodeTest(
     const providerUserId = crypto.randomUUID();
     const principalId = crypto.randomUUID();
     const organizationId = crypto.randomUUID();
+    const inviterProviderUserId = crypto.randomUUID();
+    const inviterPrincipalId = crypto.randomUUID();
+    const inviterMembershipId = crypto.randomUUID();
     const adminPool = openPgDatabase(adminDatabaseUrl, 1);
     const admin = await adminPool.connect();
     const invitationId = `aaaaaaaa-aaaa-4aaa-8aaa-${
@@ -958,16 +961,46 @@ nodeTest(
         ],
       );
       await fixture.pgDatabase.query(
+        `insert into public."user" (
+           id, name, email, "emailVerified", "createdAt", "updatedAt"
+         ) values ($1, $2, $3, true, $4, $4)`,
+        [
+          inviterProviderUserId,
+          "Concurrent Invitation Sender",
+          `sender-${inviterProviderUserId}@example.test`,
+          now,
+        ],
+      );
+      await fixture.pgDatabase.query(
+        `insert into bakery.principals (
+           id, provider_user_id, display_name, principal_type
+         ) values ($1, $2, $3, 'human')`,
+        [
+          inviterPrincipalId,
+          inviterProviderUserId,
+          "Concurrent Invitation Sender",
+        ],
+      );
+      await fixture.pgDatabase.query(
+        `insert into bakery.organization_memberships (
+           id, organization_id, principal_id, role, status,
+           joined_at, created_at, updated_at, version
+         ) values ($1, $2, $3, 'admin', 'active', $4, $4, $4, 1)`,
+        [inviterMembershipId, organizationId, inviterPrincipalId, now],
+      );
+      await fixture.pgDatabase.query(
         `insert into bakery.organization_invitations (
            id, organization_id, email, role, status, expires_at,
            inviter_principal_id, inviter_membership_id,
            created_at, updated_at, version
-         ) values ($1, $2, $3, 'developer', 'pending', $4, null, null, $5, $5, 1)`,
+         ) values ($1, $2, $3, 'developer', 'pending', $4, $5, $6, $7, $7, 1)`,
         [
           invitationId,
           organizationId,
           email,
           new Date(now.getTime() + 3_600_000),
+          inviterPrincipalId,
+          inviterMembershipId,
           now,
         ],
       );
@@ -1133,20 +1166,24 @@ nodeTest(
         [principalId],
       );
       await fixture.pgDatabase.query(
+        `delete from bakery.organization_memberships where organization_id = $1`,
+        [organizationId],
+      );
+      await fixture.pgDatabase.query(
         `delete from bakery.organizations where id = $1`,
         [organizationId],
       );
       await fixture.pgDatabase.query(
-        `delete from bakery.principals where id = $1`,
-        [principalId],
+        `delete from bakery.principals where id = any($1::uuid[])`,
+        [[principalId, inviterPrincipalId]],
       );
       await fixture.pgDatabase.query(
         `delete from public.session where token = $1`,
         [sessionToken],
       );
       await fixture.pgDatabase.query(
-        `delete from public."user" where id = $1`,
-        [providerUserId],
+        `delete from public."user" where id = any($1::uuid[])`,
+        [[providerUserId, inviterProviderUserId]],
       );
       admin.release();
       await closePgDatabase(adminPool);

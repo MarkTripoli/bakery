@@ -66,6 +66,7 @@ export function landingSearch(search: Record<string, unknown>): LandingSearch {
 
 export type LandingRoute =
   | Readonly<{ to: "/tasks/$taskId"; params: { taskId: string } }>
+  | Readonly<{ to: "/tasks/issues/$issueId"; params: { issueId: string } }>
   | Readonly<
     {
       to: "/tasks/$taskId/artifacts/$artifactId";
@@ -89,6 +90,7 @@ export type LandingRoute =
 
 const TASK_PATH =
   /^\/tasks\/([0-9a-f-]{36})(?:\/artifacts\/([0-9a-f-]{36}))?$/i;
+const ISSUE_PATH = /^\/tasks\/issues\/([0-9a-f-]{36})$/i;
 const SHARED_DOCUMENT_PATH = /^\/shared\/documents\/([0-9a-f-]{36})$/i;
 const SHARED_CONVERSATION_PATH = /^\/shared\/conversations\/([0-9a-f-]{36})$/i;
 
@@ -123,6 +125,12 @@ export function landingRoute(path: string | null): LandingRoute | null {
         params: { conversationId: conversation[1]! },
         own: { message: uuidParam(params, "message") },
       }
+      : null;
+  }
+  const issue = ISSUE_PATH.exec(pathname);
+  if (issue !== null) {
+    return UUID.test(issue[1]!)
+      ? { to: "/tasks/issues/$issueId", params: { issueId: issue[1]! } }
       : null;
   }
   const match = TASK_PATH.exec(pathname);

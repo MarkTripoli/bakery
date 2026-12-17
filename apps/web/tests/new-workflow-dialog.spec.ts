@@ -224,20 +224,20 @@ test.describe("new workflow dialog", () => {
   });
 
   test("each template has its own glyph, the same one on its Library tile", async ({ page }) => {
-    await open(page);
+    await libraryFixture(page, WORLD);
+    await page.goto("/library");
     const builtIn = page.getByTestId("library-built-in");
     for (const [title, glyph] of TEMPLATE_GLYPHS) {
       await expect(
-        dialog(page).getByRole("radio", { name: title }).locator(
+        builtIn.getByRole("link", { name: new RegExp(title) }).locator(
           `[data-ui-component="iconGlyph"][data-variant="${glyph}"]`,
         ),
       ).toHaveCount(1);
     }
-    await page.keyboard.press("Escape");
-    await expect(dialog(page)).toBeHidden();
+    await page.getByRole("button", { name: "New workflow" }).first().click();
     for (const [title, glyph] of TEMPLATE_GLYPHS) {
       await expect(
-        builtIn.getByRole("link", { name: new RegExp(title) }).locator(
+        dialog(page).getByRole("radio", { name: title }).locator(
           `[data-ui-component="iconGlyph"][data-variant="${glyph}"]`,
         ),
       ).toHaveCount(1);

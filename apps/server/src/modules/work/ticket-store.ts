@@ -701,10 +701,18 @@ export async function listRotationNumbers(
     exclude: readonly number[];
     limit: number;
   },
-): Promise<number[]> {
-  const result = await transaction.query<{ number: number }>(
-    `select ticket.number::int as number
+): Promise<{ number: number; priorityOrdinal: number | null }[]> {
+  const result = await transaction.query<
+    { number: number; priorityOrdinal: number | null }
+  >(
+    `select ticket.number::int as number,
+            min(state.priority_ordinal) as "priorityOrdinal"
        from bakery.external_tickets as ticket
+       left join bakery.label_rule_item_states as state
+         on state.organization_id = ticket.organization_id
+        and state.item_kind = 'linked_issue'
+        and state.item_ref =
+          ticket.ticket_source_id::text || '#' || ticket.number::int::text
       where ticket.organization_id = $1 and ticket.ticket_source_id = $2
         and ticket.number is not null
         and ticket.number::int <> all($5::int[])
@@ -735,7 +743,7 @@ export async function listRotationNumbers(
       request.limit,
     ],
   );
-  return result.rows.map((row) => row.number);
+  return result.rows;
 }
 
 /** A readiness report row as stored. */

@@ -82,3 +82,59 @@ where the organization already enforces them.
 - Who may write organization rules: proposed Admins, as with repository rules.
 - Provider terms on moving work between accounts must be checked before a
   switch to a subscription is turned on for anyone.
+
+## Label rules
+
+A label rule gives one label a meaning Bakery acts on (#1757). The orchestrator
+chose the starting set for the first slice: label names are free-form, and each
+rule maps one name to one or more of five behaviours. `route` sends the item to
+a team or agent, `priority` ranks it top, high, low or bottom, `mergeGate`
+holds a merge until the label is present, `needsOwnerInput` stops the item
+until the label is removed, and `triggerWorkflow` starts a workflow.
+
+Rules live in `bakery.label_rules`, one row per label name per organization,
+compared without case. An admin lists them a cursor page at a time with
+`GET /v1/label-rules`, reads one with `GET /v1/label-rules/{id}`, creates one
+with `POST /v1/label-rules`, and changes or disables one with
+`PATCH /v1/label-rules/{id}` (If-Match). Creates and changes are audited.
+
+`evaluateLabels` in `@bakery/contracts/label-rules` turns the labels on an
+item into what Bakery does and names the rule behind each effect.
+`checkLabelMergeGates` fails a merge for each merge-gate rule whose label is
+missing, naming the rule. A label added by a workspace member always counts. A
+label added on a linked host counts for `mergeGate` and `triggerWorkflow`
+only when its login is in the rule's `trustedActors`; otherwise the behaviour
+is ignored and listed with the reason `actor_not_trusted`.
+
+### Applying label rules
+
+`applyLabelRules` (`apps/server/src/modules/agents/label-rule-apply.ts`)
+evaluates an item's labels and keeps what the rules did in
+`bakery.label_rule_item_states`, one row per item: the labels with who
+applied them, the effects, a priority ordinal and whether the item is held.
+Each change from the stored effects is one `labelRule.applied` domain event
+naming the item, the action, the rule and the label. That event is the run
+history entry. The actions are `ranked`, `rank_cleared`, `held`,
+`resumed`, `routed`, `route_cleared`, `workflow_triggered`,
+`merge_gate_passed`, `merge_gate_failed` and `behaviour_ignored`.
+
+- Linked issues are applied on every ticket sync step, before admission or
+  recheck. Who applied a gating label is read from the issue's events, so a
+  login outside the rule's trusted actors cannot gate or start anything.
+- `priority` orders the known tickets a sync step looks at: top, high,
+  unranked, low, bottom.
+- `needsOwnerInput` makes the ticket's `not_held` readiness check wait with
+  the label and rule as evidence, so the existing recheck pauses the request,
+  and removing the label resumes it. A `held` event tells the organization's
+  admins through a `label_hold` notification on the task's latest run.
+- `triggerWorkflow` fires the named workflow's live `work_item.labeled`
+  start through the workflow start firing (#36). The event records the outcome.
+- `mergeGate` is checked when a merge entry is admitted: a missing label on
+  the run's task or its linked tickets refuses the entry with
+  `label_gate_missing` and the rule names.
+- `route` is recorded on the item. Label routing (#31) still picks
+  repositories by provider label id.
+
+Not built yet: label writes on Bakery's own tasks (tasks carry no labels
+today), two-way label sync with GitHub and GitLab, and the settings screen and
+board marks.

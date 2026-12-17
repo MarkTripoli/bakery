@@ -12,6 +12,7 @@ import {
   stubNotification,
   type Target,
 } from "./helpers/notification-world.ts";
+import { issuesFixture, ready, uuid } from "./helpers/issues-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { openRunTool } from "./helpers/run-view.ts";
 import { still } from "./helpers/stills.ts";
@@ -442,7 +443,7 @@ test.describe("Opening a notification", () => {
       anchor: null,
     });
     await open(page);
-    const notice = page.locator(".ui-inline-notice", {
+    const notice = page.getByRole("status").filter({
       hasText: "The part this notification was about is no longer here.",
     });
     await expect(notice).toBeVisible();
@@ -473,5 +474,43 @@ test.describe("Opening a notification", () => {
     expect(reads).toEqual([]);
     await page.getByRole("button", { name: "Back to notifications" }).click();
     await expect(page).toHaveURL(/\/notifications$/);
+  });
+
+  test("an issue: the page opens and the notification is read", async ({ page }) => {
+    const issue = {
+      number: 301,
+      title: "Label the export issues",
+      verdict: "ready" as const,
+      checks: ready,
+      body: "Apply the export label.",
+      links: {
+        parent: null,
+        subIssuesTotal: 0,
+        blockedBy: [],
+        blockingTotal: 0,
+      },
+    };
+    const issueId = uuid(issue.number);
+    await issuesFixture(page, { open: [issue] });
+    const { reads } = await stubNotification(page, {
+      status: "available",
+      targetKind: "ticket",
+      path: `/tasks/issues/${issueId}`,
+      anchor: null,
+    }, { taskId: issueId, title: issue.title });
+    await open(page);
+    await expect(page).toHaveURL(new RegExp(`/tasks/issues/${issueId}`));
+    await expect(
+      page.getByRole("heading", {
+        name: `#${issue.number} ${issue.title}`,
+        level: 1,
+      }),
+    ).toBeVisible();
+    await expect.poll(() => reads).toEqual([{
+      id: N,
+      read: true,
+      expectedCasVersion: REVISION,
+    }]);
+    await expect(page).not.toHaveURL(/[?&](n|r)=/);
   });
 });

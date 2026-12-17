@@ -1,4 +1,4 @@
-import { networkInterfaces } from "node:os";
+import { constants, networkInterfaces } from "node:os";
 import process from "node:process";
 import {
   applyDraftEditCandidate,
@@ -270,8 +270,22 @@ function confined(): boolean {
 
 const WORKER_NETWORK_EXIT_CODE = 77;
 
-function reachesOutside(): boolean {
-  return Object.values(networkInterfaces()).some((addresses) =>
+function addressFamilyRefused(error: unknown): boolean {
+  const info = (error as { info?: { errno?: unknown } } | null)?.info;
+  return Math.abs(Number(info?.errno)) === constants.errno.EAFNOSUPPORT;
+}
+
+function reachesOutside(
+  readInterfaces: typeof networkInterfaces = networkInterfaces,
+): boolean {
+  let interfaces: ReturnType<typeof networkInterfaces>;
+  try {
+    interfaces = readInterfaces();
+  } catch (error) {
+    if (addressFamilyRefused(error)) return false;
+    throw error;
+  }
+  return Object.values(interfaces).some((addresses) =>
     addresses?.some((address) => !address.internal)
   );
 }

@@ -31,6 +31,12 @@ import {
   putAccountSwitchingRules,
 } from "./account-switching-rules.ts";
 import {
+  createLabelRule,
+  createLabelRulesListHandler,
+  getLabelRule,
+  updateLabelRule,
+} from "./label-rules.ts";
+import {
   assertMayPublishDefinition,
   DefinitionKind,
 } from "../auth/application/definition-publish-grants.ts";
@@ -616,6 +622,10 @@ export function createAgentsHandlers(secret: string): AgentsActionHandlers {
     putSpendSettings,
     getAccountSwitchingRules,
     putAccountSwitchingRules,
+    listLabelRules: createLabelRulesListHandler(secret),
+    getLabelRule,
+    createLabelRule,
+    updateLabelRule,
     createAgent: createAgentDefinition,
     updateAgent: updateAgentDefinition,
     activateVersion: activateAgentVersion,

@@ -753,6 +753,14 @@
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/bakery/0100_organization_roles.sql"
       },
+      "label_rules": {
+        "module": "agents",
+        "migration": "apps/server/src/modules/agents/migrations/bakery/0452_label_rules.sql"
+      },
+      "label_rule_item_states": {
+        "module": "agents",
+        "migration": "apps/server/src/modules/agents/migrations/bakery/0453_label_rule_item_states.sql"
+      },
       "organization_account_switching_rules": {
         "module": "agents",
         "migration": "apps/server/src/modules/agents/migrations/bakery/0450_organization_account_switching_rules.sql"
@@ -1234,8 +1242,11 @@
     "tests/unit/worker-sandbox-keeps-the-install-root-out_test.ts": {
       "reason": "Reads the Linux launcher's permission set, so it is skipped on other platforms and always runs on Linux."
     },
-    "tests/unit/repository-inspection-child_test.ts": {
-      "reason": "The real type-check case needs a Deno binary on the host; the other cases use stand-ins and always run."
+    "tests/unit/draft-network-namespace_test.ts": {
+      "reason": "The refusal case needs a route past loopback on the host; the address-family cases use stand-ins and always run."
+    },
+    "tests/security/draft-worker-network-namespace_test.ts": {
+      "reason": "Needs unprivileged network namespaces on the host to start the worker in its own namespace."
     },
     "tests/provider/real-cli-conformance_test.ts": {
       "reason": "Runs against a real provider CLI only when the host opts in; owner credentials never enter tests."

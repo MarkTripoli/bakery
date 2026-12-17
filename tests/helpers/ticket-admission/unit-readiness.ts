@@ -440,6 +440,28 @@ test("issue 82 unit readiness: not_held waits on the hold label whatever else is
   assertEquals(outcome(clear, "not_held"), ["pass", "ok"], "exact names only");
 });
 
+test("issue 1757 unit readiness: a needs-owner-input label rule holds the ticket until it is removed", async () => {
+  const held = await evaluate(readyInput({
+    issue: presentIssue({ labels: ["ready for agent", "needs-owner-input"] }),
+    labelRuleHold: {
+      label: "needs-owner-input",
+      ruleName: "needs-owner-input",
+    },
+  }));
+  assertEquals(outcome(held, "not_held"), ["wait", "held"]);
+  assertEquals(
+    held.checks.find(({ id }) => id === "not_held")?.evidence.map(({ ref }) =>
+      ref
+    ),
+    ["label:needs-owner-input", "labelRule:needs-owner-input"],
+  );
+  const resumed = await evaluate(readyInput({
+    issue: presentIssue({ labels: ["ready for agent"] }),
+    labelRuleHold: null,
+  }));
+  assertEquals(outcome(resumed, "not_held"), ["pass", "ok"]);
+});
+
 test("issue 82 unit readiness: intent_authorized by label basis", async () => {
   const manual = await evaluate(
     readyInput({ issue: presentIssue({ labels: [] }) }),
