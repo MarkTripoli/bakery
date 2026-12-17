@@ -607,7 +607,7 @@ test("a label workflow skips the starts that already started and tries only the 
     organizationId: "55555555-5555-4555-8555-555555555555",
     item,
     workflow: WORKFLOW,
-    startedStarts: ["any-label"],
+    startedStarts: [`${VERSION}/any-label`],
   });
   assertEquals(locked.length, 1);
   assertEquals(retried.pending, true);
@@ -617,7 +617,7 @@ test("a label workflow skips the starts that already started and tries only the 
     organizationId: "55555555-5555-4555-8555-555555555555",
     item,
     workflow: WORKFLOW,
-    startedStarts: ["any-label", "this-issue"],
+    startedStarts: [`${VERSION}/any-label`, `${VERSION}/this-issue`],
   });
   assertEquals(none.length, 0);
   assertEquals(done, {
@@ -625,6 +625,28 @@ test("a label workflow skips the starts that already started and tries only the 
     pending: false,
     outcome: "already_started",
   });
+});
+
+test("a start recorded under an earlier workflow version fires again under the active version", async () => {
+  const locked: unknown[][] = [];
+  const outcome = await triggerLabelWorkflow(workflowTransaction(locked), {
+    organizationId: "55555555-5555-4555-8555-555555555555",
+    item: {
+      kind: "linked_issue",
+      ref: "66666666-6666-4666-8666-666666666666#13",
+      taskId: null,
+      repositoryId: "77777777-7777-4777-8777-777777777777",
+      eventFields: labeledEventFields({ externalRepositoryId: "4242" }, 13),
+    },
+    workflow: WORKFLOW,
+    startedStarts: [
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/any-label",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/this-issue",
+      "any-label",
+    ],
+  });
+  assertEquals(locked.length, 2);
+  assertEquals(outcome.pending, true);
 });
 
 test("the labelled event carries the issue number and the provider repository id when it is numeric", () => {

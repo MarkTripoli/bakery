@@ -8,6 +8,12 @@ import { liveStartsFor } from "./start-match.ts";
 
 export const LABELED_EVENT_KIND = "work_item.labeled";
 
+export function startedStartKey(
+  start: Readonly<{ versionId: string; startId: string }>,
+): string {
+  return `${start.versionId}/${start.startId}`;
+}
+
 function outcomeName(outcome: StartFiringOutcome): string {
   return outcome.code === undefined
     ? outcome.result
@@ -35,7 +41,7 @@ export async function triggerLabelWorkflow(
     return { started: [], pending: true, outcome: "no_live_start" };
   }
   const remaining = matching.filter((start) =>
-    !startedStarts.includes(start.startId)
+    !startedStarts.includes(startedStartKey(start))
   );
   if (remaining.length === 0) {
     return { started: [], pending: false, outcome: "already_started" };
@@ -54,7 +60,7 @@ export async function triggerLabelWorkflow(
     );
   }
   const started = outcomes.filter((outcome) => outcome.result === "started")
-    .map((outcome) => outcome.startId);
+    .map(startedStartKey);
   return {
     started,
     pending: started.length < remaining.length,
