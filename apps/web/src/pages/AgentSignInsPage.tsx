@@ -1,5 +1,7 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
-import { Combobox, PageHeader, SearchField, SettingsContent } from "@bakery/ui";
+import { Combobox } from "@/components/ui/combobox";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
+import { SearchField } from "@/components/search-field";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -201,14 +203,12 @@ export function AgentSignInsPage() {
   const filters = (
     <>
       <SearchField
-        clearLabel={say("core.actions.clearSearch")}
         id="agent-sign-ins-search"
-        name="agent-sign-ins-search"
-        aria-label={say("settings.signIns.search")}
+        label={say("settings.signIns.search")}
         placeholder={say("settings.signIns.searchPlaceholder")}
         maxLength={200}
         value={search}
-        onChange={(event) => setSearch(event.currentTarget.value)}
+        onChange={setSearch}
       />
       <Combobox
         appearance="filter"

@@ -425,7 +425,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
 
   return frame(
     <div className="flex flex-col gap-4">
-      <Card className="py-0">
+      <Card className="px-6 py-0">
         <StepList label={translate("machines.add.stepsLabel" as never)}>
           <StepItem
             number={1}

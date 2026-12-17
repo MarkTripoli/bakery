@@ -295,7 +295,7 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
 
   return frame(
     <div className="flex flex-col gap-4">
-      <Card className="gap-0 py-0">
+      <Card className="gap-0 px-6 py-0">
         <StepList label={title}>
           <StepItem
             number={1}

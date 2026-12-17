@@ -4,10 +4,10 @@ import type {
   ParsedLocation,
 } from "@tanstack/react-router";
 import { redirect, useNavigate, useRouterState } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
 import { isUuid } from "@bakery/contracts/contracts";
 import { authProblemCode, RouteAuthProblem } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadFailedState } from "../components/load-failed.tsx";
 import { RouteError } from "../shell/AppLayout.tsx";
 import { ForbiddenStatus, useWorkPath } from "../shell/status-pages.tsx";
 import { AuthButton } from "../components/auth/auth-controls.tsx";
@@ -104,7 +104,7 @@ export function leaveWhenSignedIn(
 export function AuthRequiredNotice() {
   const { translate } = useI18n();
   return (
-    <UI.ErrorState
+    <LoadFailedState
       data-testid="auth-required"
       description={translate("problems.AUTH_REQUIRED.description")}
       title={translate("problems.AUTH_REQUIRED.title")}
@@ -117,7 +117,7 @@ export function AuthRequiredNotice() {
 export function FactorRequiredNotice() {
   const { translate } = useI18n();
   return (
-    <UI.ErrorState
+    <LoadFailedState
       data-testid="auth-factor-required"
       description={translate("problems.AUTH_FACTOR_REQUIRED.description")}
       title={translate("problems.AUTH_FACTOR_REQUIRED.title")}

@@ -1,6 +1,8 @@
 import { type ReactNode, useState } from "react";
 import {
+  ActivityIcon,
   BotIcon,
+  CpuIcon,
   FileTextIcon,
   FolderIcon,
   InboxIcon,
@@ -12,6 +14,34 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import {
+  EntityList,
+  EntityRow,
+  MiniStats,
+  RailRow,
+  StatRow,
+} from "@/components/ui/entity-row";
+import {
+  FilterButton,
+  SearchField,
+  Segmented,
+} from "@/components/ui/list-controls";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingRows,
+  NoAccessState,
+} from "@/components/ui/list-state";
+import {
+  Delta,
+  Meter,
+  Panel,
+  PanelHead,
+  Ring,
+  StatCard,
+  StatusDot,
+  Tag,
+} from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -93,6 +123,12 @@ const SIDEBAR_ITEMS = [
   { label: "Settings", icon: SettingsIcon, active: false },
 ] as const;
 
+const PERIODS = [
+  { value: "week", label: "7 days" },
+  { value: "month", label: "30 days" },
+  { value: "quarter", label: "90 days" },
+] as const;
+
 function GallerySection(
   { title, children }: { title: string; children: ReactNode },
 ) {
@@ -104,6 +140,124 @@ function GallerySection(
   );
 }
 
+function RedesignParts() {
+  const [query, setQuery] = useState("");
+  const [period, setPeriod] = useState<"week" | "month" | "quarter">("week");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-6" data-slot="redesign-parts">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={<ActivityIcon />} label="Runs this week" value="128">
+          <Delta direction="up">12%</Delta> since last week
+        </StatCard>
+        <StatCard icon={<CpuIcon />} label="Machines ready" value="4">
+          <StatusDot tone="success">All answering</StatusDot>
+        </StatCard>
+        <StatCard label="Waiting for you" value="2">
+          <StatusDot tone="warning">Approve a merge</StatusDot>
+        </StatCard>
+        <StatCard label="Failed checks" value="1">
+          <Delta direction="down">3</Delta> since yesterday
+        </StatCard>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchField
+          className="min-w-60 flex-1"
+          label="Search tasks"
+          onValueChange={setQuery}
+          placeholder="Search tasks"
+          shortcut="Ctrl K"
+          value={query}
+        />
+        <FilterButton
+          expanded={filtersOpen}
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          Filter
+        </FilterButton>
+        <Segmented
+          label="Period"
+          onValueChange={setPeriod}
+          options={PERIODS}
+          value={period}
+        />
+      </div>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+        <Panel className="xl:col-span-2" label="Tasks">
+          <PanelHead divided title="Tasks" />
+          <EntityList label="Tasks">
+            <EntityRow
+              description="Add Apple Pay to the checkout page and its tests."
+              meta={["mini1-build", "Started 12 min ago"]}
+              status={<StatusDot tone="warning">Waiting for you</StatusDot>}
+              tag={<Tag tone="warning">Needs approval</Tag>}
+              title="Add Apple Pay to checkout"
+            />
+            <EntityRow
+              description="Upgrade the payment client to the new major version."
+              meta={["mini2-build", "Finished 1 h ago"]}
+              status={<StatusDot tone="success">Merged</StatusDot>}
+              tag={<Tag tone="success">Passed</Tag>}
+              title="Upgrade the payment client"
+            />
+            <EntityRow
+              description="Rename the billing tables and move the reads."
+              meta={["mini1-build", "Failed 3 h ago"]}
+              status={<StatusDot tone="danger">Checks failed</StatusDot>}
+              tag={<Tag tone="danger">Problem</Tag>}
+              title="Rename the billing tables"
+            />
+          </EntityList>
+        </Panel>
+        <Panel label="This month">
+          <PanelHead divided title="This month" />
+          <div className="flex flex-col gap-5 px-5 py-4">
+            <div className="flex justify-center">
+              <Ring caption="Budget used" label="Budget used: 62%" value={62} />
+            </div>
+            <Meter label="Agent time used" value={48} />
+            <ul className="flex flex-col">
+              <StatRow
+                delta={{ direction: "up", text: "4" }}
+                icon={<BotIcon />}
+                label="Agents"
+                value="9"
+              />
+              <RailRow lead={<FileTextIcon />} value="14">
+                Files changed
+              </RailRow>
+              <RailRow lead={<FolderIcon />} value="3">Repositories</RailRow>
+            </ul>
+            <MiniStats
+              items={[
+                { label: "Runs", value: "128", note: "this week" },
+                { label: "Merged", value: "41", note: "this week" },
+              ]}
+            />
+          </div>
+        </Panel>
+      </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <EmptyState
+          body="Tasks you start or are asked to review show up here."
+          title="No tasks yet"
+        />
+        <ErrorState
+          body="The server did not answer. Nothing was changed."
+          onRetry={() => toast("Trying again")}
+          retryLabel="Try again"
+          title="Tasks did not load"
+        />
+        <NoAccessState
+          body="Ask an organization owner to give you access."
+          title="You do not have access"
+        />
+        <LoadingRows label="Loading tasks" />
+      </div>
+    </div>
+  );
+}
+
 export function ComponentGallery() {
   const [draft, setDraft] = useState("");
 
@@ -111,7 +265,7 @@ export function ComponentGallery() {
     <TooltipProvider>
       <div
         data-slot="component-gallery"
-        className="flex flex-col gap-6 bg-background p-4 font-sans text-foreground md:p-6"
+        className="bg-ambient flex flex-col gap-6 bg-background p-4 font-sans text-foreground md:p-6"
       >
         <header className="flex flex-col gap-1">
           <h1 className="text-xl font-semibold">Components</h1>
@@ -120,6 +274,7 @@ export function ComponentGallery() {
             with, in the neutral theme.
           </p>
         </header>
+        <RedesignParts />
         <div className="grid gap-6 lg:grid-cols-2">
           <GallerySection title="Buttons and badges">
             <div className="flex flex-wrap items-center gap-2">

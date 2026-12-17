@@ -11,7 +11,9 @@
   flex-direction: column;
   min-inline-size: 0;
 }
-.ui-panel:has(.ui-help-tip) {
+.ui-panel:has(.ui-help-tip),
+.ui-panel:has([data-reference-sheet]),
+[data-ui-region="task-content"] > .ui-session-pane:has([data-reference-sheet]) {
   backdrop-filter: none;
 }
 .ui-panel > .ui-description-list:last-child > .ui-description-item:last-child {
