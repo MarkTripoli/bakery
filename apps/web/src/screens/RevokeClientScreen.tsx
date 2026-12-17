@@ -40,6 +40,7 @@ export function RevokeClientScreen(
   return (
     <SettingsContent data-testid="revoke-client">
       <PageHeader
+        titleScale="settings"
         description={translate("auth.settings.clients.revoke.description", {
           client: clientName,
           organization: organizationName,
