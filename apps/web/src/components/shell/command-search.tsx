@@ -1,4 +1,5 @@
 import { SearchIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const APPLE_PLATFORM = /Mac|iPhone|iPad/;
 
@@ -11,17 +12,18 @@ export function CommandSearch(
   { label, onOpen }: { readonly label: string; readonly onOpen: () => void },
 ) {
   return (
-    <button
+    <Button
+      variant="ghost"
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       data-slot="command-search"
       onClick={onOpen}
       type="button"
-      className="flex h-9 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-full border border-border bg-smoke px-4 text-sm text-muted-foreground frost-smoke outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring reduced-transparency:bg-solid"
+      className="h-9 w-full min-w-0 justify-start gap-2.5 rounded-full border-border bg-smoke px-4 font-normal text-muted-foreground frost-smoke hover:text-foreground reduced-transparency:bg-solid"
     >
       <SearchIcon aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       <kbd className="shrink-0 font-sans text-xs">{shortcutLabel()}</kbd>
-    </button>
+    </Button>
   );
 }

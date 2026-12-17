@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import {
   Sheet,
   SheetContent,
@@ -8,6 +8,11 @@ import {
 import { cn } from "@/lib/utils";
 
 export const APP_SHELL_MAIN_ID = "bakery-main";
+
+function setShellWidth(node: HTMLElement, name: string, value: string | null) {
+  if (value === null) node.style.removeProperty(name);
+  else node.style.setProperty(name, value);
+}
 
 export type AppShellVariant = "sheet" | "pane" | "rail";
 export type InspectorSize = "standard" | "medium" | "wide";
@@ -89,12 +94,15 @@ export function AppShell(
   const sheet = variant === "sheet";
   const rail = variant === "rail";
   const sized = inspectorWidth !== undefined && !inspectorMinimized;
-  const style = {
-    ...(sidebarWidth === undefined
-      ? {}
-      : { "--shell-menu-w": `${sidebarWidth}px` }),
-    ...(sized ? { "--shell-tools-w": `${inspectorWidth}px` } : {}),
-  } as CSSProperties;
+  const root = useRef<HTMLDivElement>(null);
+  const menuWidth = sidebarWidth === undefined ? null : `${sidebarWidth}px`;
+  const toolsWidth = sized ? `${inspectorWidth}px` : null;
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    setShellWidth(node, "--shell-menu-w", menuWidth);
+    setShellWidth(node, "--shell-tools-w", toolsWidth);
+  }, [menuWidth, toolsWidth]);
   return (
     <div
       aria-busy={state === "loading" || undefined}
@@ -104,7 +112,7 @@ export function AppShell(
       data-main-inset={mainInset}
       data-state={state}
       data-variant={variant}
-      style={style}
+      ref={root}
       className="relative isolate flex min-h-dvh min-w-0 flex-wrap items-stretch bg-background bg-ambient font-sans text-foreground"
     >
       {sheet
