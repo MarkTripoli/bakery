@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef, useState } from "react";
 import * as UI from "@bakery/ui";
+import { sceneArt } from "@/components/brand/scene";
+import { useDarkTheme } from "@/components/brand/use-dark-theme";
 import {
   Empty,
   EmptyDescription,
@@ -114,13 +116,14 @@ export function useUpdateWatch(): UpdateWatch {
  */
 export function UpdatingPage({ update }: { readonly update: UpdateWatch }) {
   const { locale, timeZone, translate } = useI18n();
-  const { resolvedTheme } = UI.useTheme();
+  const artAnchor = useRef<HTMLSpanElement>(null);
+  const dark = useDarkTheme(artAnchor);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const tick = globalThis.setInterval(() => setNow(Date.now()), 1000);
     return () => globalThis.clearInterval(tick);
   }, []);
-  const art = UI.scene("maintenance", { theme: resolvedTheme, width: 600 });
+  const art = sceneArt("maintenance", dark ? "dark" : "light");
   const since = update.watch.since ?? now;
   const tooLong = updatingTooLong(update.watch, now);
   const line = tooLong
@@ -134,9 +137,10 @@ export function UpdatingPage({ update }: { readonly update: UpdateWatch }) {
     <Empty data-testid="updating-page" className="font-sans">
       <EmptyHeader>
         <EmptyMedia>
+          <span className="contents" ref={artAnchor} />
           <img
             alt=""
-            height={Math.round(art.height * ART_WIDTH / art.width)}
+            height={Math.round(art.ratio * ART_WIDTH)}
             sizes={`${ART_WIDTH}px`}
             src={art.src}
             srcSet={art.srcSet}
@@ -164,7 +168,6 @@ export function UpdatingPage({ update }: { readonly update: UpdateWatch }) {
   );
 }
 
-/** The maintenance art is drawn this wide, as in the design. */
 const ART_WIDTH = 240;
 
 /**

@@ -1,4 +1,4 @@
-import { Scene } from "@bakery/ui";
+import { Scene } from "@/components/brand/scene";
 
 export function LoadingScreen({ message }: { readonly message: string }) {
   return (

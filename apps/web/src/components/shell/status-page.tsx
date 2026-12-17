@@ -1,5 +1,5 @@
 import { type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
-import { Scene, type SceneId } from "@bakery/ui";
+import { Scene, type SceneId } from "@/components/brand/scene";
 
 export type StatusPageProps =
   & Omit<HTMLAttributes<HTMLElement>, "title" | "className" | "style">

@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
-import { LogoMark } from "@bakery/ui";
+import { LogoMark } from "@/components/brand/logo-mark";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,7 +60,7 @@ export function WorkspaceSwitcher(
         )}
       >
         <span aria-hidden="true" className="flex shrink-0">
-          <LogoMark variant="rail" />
+          <LogoMark />
         </span>
         <span
           className={compact ? "sr-only" : "flex min-w-0 flex-1 flex-col"}

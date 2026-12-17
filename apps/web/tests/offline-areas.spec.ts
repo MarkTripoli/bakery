@@ -223,8 +223,9 @@ test.describe("desktop: a sidebar area never read, opened offline", () => {
         `You’re offline. ${area.said} when the connection is back.`,
       );
       await expectScene(main, "offline");
-      const art = (await main.locator('[data-ui-component="scene"]')
-        .boundingBox())!;
+      const art =
+        (await main.locator('[data-ui-component="scene"], [data-slot="scene"]')
+          .boundingBox())!;
       const words = (await line.boundingBox())!;
       expect(Math.round(art.width)).toBe(160);
       expect(Math.abs(art.x - words.x)).toBeLessThanOrEqual(1);
@@ -383,7 +384,9 @@ for (
         await expectScene(main, "offline");
         expect(
           Math.round(
-            (await main.locator('[data-ui-component="scene"]').boundingBox())!
+            (await main.locator(
+              '[data-ui-component="scene"], [data-slot="scene"]',
+            ).boundingBox())!
               .width,
           ),
         ).toBe(viewport.name === "phone" ? 128 : 160);

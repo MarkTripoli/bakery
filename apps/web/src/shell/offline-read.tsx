@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { Scene } from "@bakery/ui";
+import { Scene } from "@/components/brand/scene";
 import { WifiOffIcon } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import {
