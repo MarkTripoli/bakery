@@ -111,7 +111,7 @@ test("problems are one button in the check line that opens each with Show me", a
 test("View as code sits in More beside Publish and History sits on the dock", async ({ page }) => {
   await open(page);
   await head(page).getByRole("button", { name: "More", exact: true }).click();
-  const menu = page.locator('[data-ui-component="menu"]');
+  const menu = page.getByRole("group", { name: "More workflow actions" });
   await expect(menu.getByRole("button", { name: "History", exact: true }))
     .toHaveCount(0);
   await expect(menu.getByRole("button", { name: "View as code", exact: true }))

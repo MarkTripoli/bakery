@@ -146,6 +146,7 @@ export function StartPanelBody(props: StartPanelProps) {
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   aria-label={copy("removeNamed", { number: index + 1 })}
+                  className="pointer-coarse:h-11"
                   onClick={() =>
                     onChange(starts.filter((one) => one.id !== start.id))}
                   variant="ghost"

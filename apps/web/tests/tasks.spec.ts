@@ -1235,8 +1235,7 @@ test("controls preserve uncertain receipt through a failed parent task refresh",
   // While the task could not be refreshed nothing can be sent: no menu.
   await expect(runActionsTrigger(page)).toHaveCount(0);
   failedTask = false;
-  // The refresh of the task failed: the warning notice about it has the retry.
-  await page.locator('[data-ui-component="inlineNotice"]', {
+  await page.locator('[data-slot="alert"]', {
     hasText: "This task could not be refreshed.",
   }).getByRole("button", { name: "Try again", exact: true }).click();
   await openRunActions(page);
