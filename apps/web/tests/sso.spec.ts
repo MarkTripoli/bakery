@@ -270,7 +270,7 @@ test.describe("single sign-on settings", () => {
     // SectionNavigation draws a sidebar and, for a phone, a separate
     // `<details>` menu; only the presentation this viewport shows is
     // reachable by role.
-    const menu = page.locator(".bakery-section-navigation__summary");
+    const menu = page.locator("[data-slot=section-navigation-summary]");
     if (await menu.isVisible()) await menu.click();
     await page
       .getByRole("navigation", { name: "Settings sections" })
@@ -282,7 +282,7 @@ test.describe("single sign-on settings", () => {
     ).toBeVisible();
     await expect(
       page.locator(
-        '.bakery-section-navigation a[aria-current="page"][href="/settings/organization/sso"]',
+        '[data-slot="section-navigation"] a[aria-current="page"][href="/settings/organization/sso"]',
       ),
     ).toHaveCount(1);
   });

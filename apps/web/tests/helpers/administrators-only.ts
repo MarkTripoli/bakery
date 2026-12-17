@@ -18,7 +18,7 @@ export async function expectAdministratorsOnly(
   await expect(back).toHaveAttribute("href", "/installation/settings");
   await expect(back).toHaveAttribute("data-variant", "button");
   if (phone) {
-    await expect(page.locator(".bakery-section-navigation__summary"))
+    await expect(page.locator("[data-slot=section-navigation-summary]"))
       .toContainText(pageName);
   } else {
     await expect(

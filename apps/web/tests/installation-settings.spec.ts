@@ -132,7 +132,7 @@ test("development fixture alias preserves controller states and phone navigation
     .toBeVisible();
   await expect(
     page.locator(
-      '.bakery-section-navigation a[href="/installation/settings"]',
+      '[data-slot="section-navigation"] a[href="/installation/settings"]',
     ),
   ).toHaveAttribute("aria-current", "page");
 
@@ -140,7 +140,7 @@ test("development fixture alias preserves controller states and phone navigation
     .boundingBox();
   expect(menu?.width).toBeGreaterThanOrEqual(44);
   expect(menu?.height).toBeGreaterThanOrEqual(44);
-  const section = await page.locator(".bakery-section-navigation__summary")
+  const section = await page.locator("[data-slot=section-navigation-summary]")
     .boundingBox();
   expect(section?.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('[data-slot="top-bar-title"]')).toHaveText(

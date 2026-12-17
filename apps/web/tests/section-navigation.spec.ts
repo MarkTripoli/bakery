@@ -51,13 +51,13 @@ test.describe("routed Settings navigation", () => {
     await mockBootstrappedInstallation(page);
     await page.setViewportSize({ width: 640, height: 844 });
     await page.goto("/__fixtures__/settings");
-    await expect(page.locator("nav.bakery-section-navigation__narrow-index"))
+    await expect(page.locator("[data-slot=section-navigation-index]"))
       .toBeVisible();
-    await expect(page.locator("details.bakery-section-navigation__mobile"))
+    await expect(page.locator("[data-slot=section-navigation-menu]"))
       .toHaveCount(0);
 
     await page.goto("/__fixtures__/settings/profile");
-    await expect(page.locator("details.bakery-section-navigation__mobile"))
+    await expect(page.locator("[data-slot=section-navigation-menu]"))
       .toBeVisible();
   });
 
@@ -65,7 +65,7 @@ test.describe("routed Settings navigation", () => {
     await mockBootstrappedInstallation(page);
     await page.setViewportSize({ width: 640, height: 844 });
     await page.goto("/__fixtures__/settings/security?draft=dirty");
-    const details = page.locator("details.bakery-section-navigation__mobile");
+    const details = page.locator("[data-slot=section-navigation-menu]");
     const summary = details.locator("summary");
     await summary.click();
     await details.getByRole("link", { name: "Profile" }).click();
@@ -83,7 +83,7 @@ test.describe("routed Settings navigation", () => {
     await mockBootstrappedInstallation(page);
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto("/__fixtures__/settings/security/password");
-    const details = page.locator("details.bakery-section-navigation__mobile");
+    const details = page.locator("[data-slot=section-navigation-menu]");
     const summary = details.locator("summary");
     await summary.focus();
     await summary.press("Enter");
@@ -119,7 +119,7 @@ test.describe("coarse Settings targets", () => {
     await mockBootstrappedInstallation(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/__fixtures__/settings/profile");
-    const details = page.locator("details.bakery-section-navigation__mobile");
+    const details = page.locator("[data-slot=section-navigation-menu]");
     await details.locator("summary").click();
     const heights = await details.locator("summary, a").evaluateAll((
       elements,

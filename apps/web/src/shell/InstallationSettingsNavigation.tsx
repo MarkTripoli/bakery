@@ -1,6 +1,10 @@
 import type { MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { ToneBadge } from "@/components/tone-badge";
+import {
+  type SectionNavigationItem,
+  SectionNavigation,
+} from "@/components/ui/section-navigation";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   backupStatusQueryOptions,
@@ -12,7 +16,6 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../app/responsive.ts";
 
-/** Where the GitHub manifest callback returns the administrator (server contract). */
 export const INSTALLATION_INTEGRATIONS_PATH =
   "/settings/installation/integrations";
 
@@ -21,7 +24,7 @@ export function InstallationSettingsNavigation(
     readonly currentPath: string;
     readonly onNavigate: (
       event: MouseEvent<HTMLAnchorElement>,
-      item: UI.SectionNavigationItem,
+      item: SectionNavigationItem,
     ) => void;
     readonly viewport: ShellViewport;
   },
@@ -29,13 +32,8 @@ export function InstallationSettingsNavigation(
   const { translate } = useI18n();
   const api = useBakeryApi();
   const scope = useProtectedScope();
-  // Only an installation administrator can read a restore; for anyone else the
-  // read is refused and the item simply is not there. The item shows while a
-  // restore exists, and wears a mark only while it still holds Bakery.
   const restore = useQuery(installationRestoreQueryOptions(api, scope)).data ??
     null;
-  // Updates is for installation administrators only: for anyone else the read
-  // is refused and the item is not in the list.
   const updates = useQuery(installationUpdateStatusQueryOptions(api, scope));
   const updatesRefused = updates.isError &&
     isForbiddenFailure(updates.error as never);
@@ -46,7 +44,8 @@ export function InstallationSettingsNavigation(
   const onPage = (href: string) =>
     currentPath === href || currentPath.startsWith(`${href}/`);
   return (
-    <UI.SectionNavigation
+    <SectionNavigation
+      surface="page"
       loading={resolving}
       loadingLabel={translate("shell.navigation.installationLoading")}
       heading={viewport === "desktop"
@@ -69,16 +68,16 @@ export function InstallationSettingsNavigation(
           id: "installation-restore",
           href: "/installation/restore",
           label: (
-            <UI.Inline gap="compact">
+            <span className="inline-flex items-center gap-2">
               <span>{translate("installation.restore.nav")}</span>
               {restore.releasedAt === null
                 ? (
-                  <UI.Badge tone="warning">
+                  <ToneBadge tone="warning">
                     {translate("installation.restore.nav.held")}
-                  </UI.Badge>
+                  </ToneBadge>
                 )
                 : null}
-            </UI.Inline>
+            </span>
           ),
         }]),
         ...(updatesRefused && !onPage("/installation/updates") ? [] : [{
@@ -102,9 +101,6 @@ export function InstallationSettingsNavigation(
           label: translate("installation.sandbox.title"),
         },
         {
-          // Below the settings it reports on, above the audit trail: usage is
-          // what the installation spent, and an administrator looking for it
-          // looks here first.
           id: "installation-usage",
           href: "/installation/usage",
           label: translate("installation.usage.title"),
