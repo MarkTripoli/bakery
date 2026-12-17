@@ -609,7 +609,9 @@ test.describe("settings routes and navigation", () => {
       );
       // One content width on every settings page (the personal pages used to
       // fill the main and Appearance was narrower).
-      const width = await page.locator("main .ui-settings-content").first()
+      const width = await page.locator(
+        'main :is(.ui-settings-content, [data-slot="settings-content"])',
+      ).first()
         .evaluate((node) => Math.round(node.getBoundingClientRect().width));
       columns.push(`${width}`);
     }

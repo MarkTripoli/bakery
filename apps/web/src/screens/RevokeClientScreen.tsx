@@ -1,4 +1,7 @@
-import * as UI from "@bakery/ui";
+import { LoadingButton } from "@/components/loading-button";
+import { Notice, Panel } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   isDisconnected,
@@ -8,13 +11,9 @@ import {
 
 export type RevokeClientScreenProps = {
   readonly async: SecurityAsyncKind | null;
-  /** The client being revoked; named in the heading copy. */
   readonly clientName: string;
-  /** The organization the grant is bound to; named beside the client. */
   readonly organizationName: string;
-  /** The revocation is in flight. */
   readonly pending: boolean;
-  /** The last attempt failed and may be retried. */
   readonly failed: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
@@ -23,11 +22,6 @@ export type RevokeClientScreenProps = {
   readonly onRefresh: () => void;
 };
 
-/**
- * Revoke-client confirmation presenter — V-0 `revoke-client`: the
- * heading naming the client and its organization, one notice (warning, or an
- * error after a failed attempt) and the Cancel / "Revoke access" pair.
- */
 export function RevokeClientScreen(
   {
     async,
@@ -44,8 +38,8 @@ export function RevokeClientScreen(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.SettingsContent data-testid="revoke-client">
-      <UI.PageHeader
+    <SettingsContent data-testid="revoke-client">
+      <PageHeader
         description={translate("auth.settings.clients.revoke.description", {
           client: clientName,
           organization: organizationName,
@@ -63,34 +57,32 @@ export function RevokeClientScreen(
         onReload={onReload}
         onRetry={onRetry}
       >
-        <UI.Panel>
-          <UI.Stack gap="standard">
-            <UI.InlineNotice tone={failed ? "error" : "warning"}>
-              {translate(
-                failed
-                  ? "auth.settings.clients.revoke.failed"
-                  : "auth.settings.clients.revoke.warning",
-              )}
-            </UI.InlineNotice>
-            <UI.Inline gap="compact">
-              <UI.Button
-                data-testid="revoke-client-confirm"
-                disabled={isDisconnected(async)}
-                loading={pending}
-                onClick={onConfirm}
-                variant="destructive"
-              >
-                {pending
-                  ? translate("auth.common.pendingAction")
-                  : translate("auth.settings.clients.revoke.confirm")}
-              </UI.Button>
-              <UI.Button onClick={onCancel} variant="quiet">
-                {translate("auth.settings.clients.revoke.cancel")}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
-        </UI.Panel>
+        <Panel>
+          <Notice tone={failed ? "error" : "warning"}>
+            {translate(
+              failed
+                ? "auth.settings.clients.revoke.failed"
+                : "auth.settings.clients.revoke.warning",
+            )}
+          </Notice>
+          <div className="flex flex-wrap gap-2">
+            <LoadingButton
+              data-testid="revoke-client-confirm"
+              disabled={isDisconnected(async)}
+              loading={pending}
+              onClick={onConfirm}
+              variant="destructive"
+            >
+              {pending
+                ? translate("auth.common.pendingAction")
+                : translate("auth.settings.clients.revoke.confirm")}
+            </LoadingButton>
+            <Button onClick={onCancel} variant="ghost">
+              {translate("auth.settings.clients.revoke.cancel")}
+            </Button>
+          </div>
+        </Panel>
       </SecurityAsyncBoundary>
-    </UI.SettingsContent>
+    </SettingsContent>
   );
 }

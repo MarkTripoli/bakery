@@ -220,6 +220,10 @@
 @source "../pages/repository-rules/ReviewPublishDialog.tsx";
 @source "../pages/repository-rules/RulesPanel.tsx";
 @source "../pages/repository-rules/leave-guard.tsx";
+@source "../screens/SessionsSettingsScreen.tsx";
+@source "../screens/RevokeSessionsScreen.tsx";
+@source "../screens/RevokeClientScreen.tsx";
+@source "../pages/shared";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
