@@ -177,8 +177,6 @@ async function expectSelectedParent(page: Page, path: string) {
       path.startsWith(`${authFixture}${screen}-`)
     )
   ) {
-    // Sidebar list at desktop, `<details>` menu on phone — the container
-    // class is the one thing both modes share.
     await expect(page.locator("[data-slot=section-navigation]").first())
       .toBeAttached();
     await expect(
