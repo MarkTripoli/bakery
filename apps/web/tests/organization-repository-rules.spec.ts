@@ -686,7 +686,7 @@ test.describe("organization repository rules", () => {
     await rulesFixture(page);
     await page.goto("/settings/appearance");
     await page.locator("main#bakery-main").waitFor();
-    const menu = page.locator(".bakery-section-navigation__summary");
+    const menu = page.locator("[data-slot=section-navigation-summary]");
     if (await menu.isVisible()) await menu.click();
     await page
       .getByRole("navigation", { name: "Settings sections" })

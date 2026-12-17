@@ -1,9 +1,14 @@
-import * as UI from "@bakery/ui";
+import { ResizeHandle } from "@/components/ui/resize-handle";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import {
+  MENU_COLLAPSE_BELOW,
+  MENU_RAIL,
+  useSidebars,
+} from "./sidebar-widths.ts";
 
 export function useMenuWidth(active: boolean) {
   const { translate: t } = useI18n();
-  const sidebars = UI.useSidebars();
+  const sidebars = useSidebars();
   const menu = sidebars.menu;
   const width = String(menu.width);
   const resizable = active && menu.resizable;
@@ -20,7 +25,7 @@ export function useMenuWidth(active: boolean) {
     width: resizable && !menu.collapsed ? menu.width : undefined,
     handle: resizable
       ? (
-        <UI.ResizeHandle
+        <ResizeHandle
           label={t("shell.navigation.resizeMenu")}
           title={t("shell.navigation.resize.hint")}
           edge="right"
@@ -32,8 +37,8 @@ export function useMenuWidth(active: boolean) {
             : t("shell.navigation.resize.valueText", { width })}
           chipText={chip}
           collapsed={menu.collapsed}
-          collapseBelow={UI.MENU_COLLAPSE_BELOW}
-          railWidth={UI.MENU_RAIL}
+          collapseBelow={MENU_COLLAPSE_BELOW}
+          railWidth={MENU_RAIL}
           onResize={sidebars.resizeMenu}
           onReset={sidebars.resetMenu}
           onToggle={sidebars.toggleMenu}

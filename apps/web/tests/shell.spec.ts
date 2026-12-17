@@ -96,7 +96,7 @@ async function expectSelectedParent(page: Page, path: string) {
     path === "/settings" ||
     path.startsWith("/__fixtures__/auth/section-index-")
   ) {
-    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+    await expect(page.locator("[data-slot=section-navigation]")).toHaveCount(0);
     return;
   }
   if (path === "/settings/machines" || path.startsWith("/settings/machines/")) {
@@ -104,7 +104,7 @@ async function expectSelectedParent(page: Page, path: string) {
     await expect(page).toHaveURL((url) =>
       decodeURIComponent(url.pathname) === machinesPath
     );
-    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+    await expect(page.locator("[data-slot=section-navigation]")).toHaveCount(0);
     return;
   }
   if (
@@ -154,7 +154,7 @@ async function expectSelectedParent(page: Page, path: string) {
       : "/settings/appearance";
     await expect(
       page.locator(
-        `.bakery-section-navigation a[aria-current="page"][href="${expectedHref}"]`,
+        `[data-slot="section-navigation"] a[aria-current="page"][href="${expectedHref}"]`,
       ),
     ).toHaveCount(1);
     return;
@@ -162,7 +162,7 @@ async function expectSelectedParent(page: Page, path: string) {
   if (path === "/machines" || path.startsWith("/machines/")) {
     // Machines is a main rail destination, not a settings section: these pages
     // use the frame Work uses, so there is no settings navigation at all.
-    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+    await expect(page.locator("[data-slot=section-navigation]")).toHaveCount(0);
     return;
   }
   // Paper `settingsShell` fixtures (`isSettingsPath` in `auth-paths.ts`):
@@ -179,10 +179,10 @@ async function expectSelectedParent(page: Page, path: string) {
   ) {
     // Sidebar list at desktop, `<details>` menu on phone — the container
     // class is the one thing both modes share.
-    await expect(page.locator(".bakery-section-navigation").first())
+    await expect(page.locator("[data-slot=section-navigation]").first())
       .toBeAttached();
     await expect(
-      page.locator('.bakery-section-navigation a[aria-current="page"]'),
+      page.locator('[data-slot="section-navigation"] a[aria-current="page"]'),
     ).toHaveCount(0);
     return;
   }
@@ -209,7 +209,7 @@ async function expectSelectedParent(page: Page, path: string) {
 
   if (expected) {
     await expect(
-      page.locator('.bakery-section-navigation a[aria-current="page"]', {
+      page.locator('[data-slot="section-navigation"] a[aria-current="page"]', {
         hasText: expected,
       }).first(),
     ).toHaveAttribute("aria-current", "page");
@@ -303,7 +303,7 @@ async function assertRouteCase(
     await expect(page.locator("main h1")).toHaveCount(1, { timeout });
   });
   await expect(
-    page.locator(".bakery-section-navigation")
+    page.locator("[data-slot=section-navigation]")
       .getByRole("link", { name: "Settings", exact: true }),
   ).toHaveCount(0);
   await expectSelectedParent(page, route.path);
@@ -437,7 +437,7 @@ test.describe("settings routes and navigation", () => {
       await expect(page.locator("main h1")).toHaveText(route.heading);
       await expect(
         page.locator(
-          `.bakery-section-navigation a[aria-current="page"][href="${route.selected}"]`,
+          `[data-slot="section-navigation"] a[aria-current="page"][href="${route.selected}"]`,
         ),
       ).toHaveCount(1);
       await expect(page).toHaveURL(route.path);
@@ -631,7 +631,7 @@ test.describe("settings routes and navigation", () => {
       name: "Settings sections",
     }).first();
     // Two groups, in order, each a list named by its heading.
-    await expect(navigation.locator(".bakery-section-navigation__heading"))
+    await expect(navigation.locator("[data-slot=section-navigation-heading]"))
       .toHaveText(["Your account", "Organization"]);
     await expect(
       navigation.getByRole("list", { name: "Your account" }).getByRole("link"),
@@ -673,15 +673,15 @@ test.describe("settings routes and navigation", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/settings/sessions");
     await expect(page.getByText("This device")).toBeVisible();
-    await page.locator(".bakery-section-navigation__summary").click();
-    const sheet = page.locator(".bakery-section-navigation__mobile");
-    await expect(sheet.locator(".bakery-section-navigation__heading"))
+    await page.locator("[data-slot=section-navigation-summary]").click();
+    const sheet = page.locator("[data-slot=section-navigation-menu]");
+    await expect(sheet.locator("[data-slot=section-navigation-heading]"))
       .toHaveText(["Your account", "Organization"]);
     await shot(page, "settings-navigation-sheet");
     // Headings are not controls, and every link is reachable and not truncated.
     await expect(
       sheet.locator(
-        ".bakery-section-navigation__heading a, .bakery-section-navigation__heading button",
+        "[data-slot=section-navigation-heading] a, [data-slot=section-navigation-heading] button",
       ),
     )
       .toHaveCount(0);
@@ -726,7 +726,7 @@ test.describe("settings routes and navigation", () => {
     await expect(page).toHaveURL("/settings");
     await expect(page.locator("main h1")).toHaveText("Settings");
     await expect(page.locator("main h1")).toBeFocused();
-    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+    await expect(page.locator("[data-slot=section-navigation]")).toHaveCount(0);
   });
 
   for (const [width, labelled] of [[1100, true], [1099, false]] as const) {
@@ -767,7 +767,7 @@ test.describe("settings routes and navigation", () => {
     await expect(page).toHaveURL("/organization/settings");
     await expect(page.locator("main h1")).toHaveText("Organization settings");
     await expect(page.locator("main h1")).toBeFocused();
-    await expect(page.locator(".bakery-section-navigation")).toHaveCount(1);
+    await expect(page.locator("[data-slot=section-navigation]")).toHaveCount(1);
     const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
     await expect(breadcrumb).toContainText("Settings");
     await expect(breadcrumb).toContainText("Organization settings");

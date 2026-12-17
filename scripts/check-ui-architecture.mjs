@@ -638,6 +638,13 @@ export function discoverUiIdentities(
   const sectionNavigationSource = resolveRelative(
     join(uiSrcDir, "organisms/SectionNavigation"),
   );
+  const appSectionNavigationSource = resolveRelative(
+    join(shadcnLibraryDir, "section-navigation"),
+  );
+  const sectionNavigationSources = new Set([
+    sectionNavigationSource,
+    appSectionNavigationSource,
+  ]);
   const packageByDepth = [...packages].sort((a, b) => b.length - a.length);
   const project = new TypeScriptProject({ cwd: root, files });
   const ts = project.ts;
@@ -993,6 +1000,14 @@ export function discoverUiIdentities(
           const bakeryUiTarget = declarations.length > 0 &&
             Boolean(underPath(declarations[0].file, uiSrcDir));
           const tailwindTarget = tailwind && !bakeryUiTarget;
+          if (
+            declarations.some((declaration) =>
+              declaration.file === appSectionNavigationSource &&
+              declaration.node?.name?.text === "SectionNavigation"
+            )
+          ) {
+            sectionNavigationUses.add(file);
+          }
           for (const attribute of child.attributes.properties) {
             if (ts.isJsxAttribute(attribute)) {
               const name = attribute.name.text;
@@ -1269,7 +1284,7 @@ export function discoverUiIdentities(
   }
 
   function isContractDeclaration(declaration) {
-    return declaration.file === sectionNavigationSource &&
+    return sectionNavigationSources.has(declaration.file) &&
       ts.isTypeAliasDeclaration(declaration.node) &&
       declaration.node.name?.text === CONTRACT_TYPE_NAME;
   }

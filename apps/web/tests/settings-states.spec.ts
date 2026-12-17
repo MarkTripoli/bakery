@@ -2192,7 +2192,7 @@ test.describe("connected clients and consent", () => {
     // clients item of its own.
     await page.setViewportSize({ width: 1280, height: 960 });
     await expect(
-      page.locator(".bakery-section-navigation").getByRole("link", {
+      page.locator("[data-slot=section-navigation]").getByRole("link", {
         name: "Connected clients",
       }),
     ).toHaveCount(0);

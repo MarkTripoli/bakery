@@ -160,8 +160,8 @@ test("away after the pause: the being-updated page, typed text kept, then Bakery
   await expect(updating(page)).toBeVisible();
   // The phone and tablet section picker is not drawn while Bakery is being
   // updated; the desktop list stays, as part of the frame (design-ux, #59).
-  const picker = page.locator('[data-ui-component="sectionNavigation"]');
-  const shown = page.locator('[data-ui-component="sectionNavigation"]:visible');
+  const picker = page.locator('[data-slot^="section-navigation"]');
+  const shown = page.locator('[data-slot^="section-navigation"]:visible');
   if (test.info().project.name === "mobile") {
     await expect(picker).toHaveCount(0);
   } else await expect(shown.first()).toBeVisible();
