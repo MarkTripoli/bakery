@@ -7,6 +7,7 @@ import { LoadingButton } from "@/components/loading-button";
 import {
   ConfirmDialog,
   Notice as NoticeBanner,
+  PageCrumbs,
   PageFrame,
   PageTitle,
   Panel,
@@ -39,8 +40,8 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import * as organizationSelection from "../app/organization-selection.ts";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { OrganizationSectionBreadcrumbs } from "../shell/SettingsShellSlots.tsx";
-import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
+import { SETTINGS_HOME } from "../shell/breadcrumb-paths.ts";
+import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { DomainVerificationRecord } from "./DomainVerificationRecord.tsx";
 import {
   type RemovalProblem,
@@ -343,8 +344,19 @@ export function SsoPage() {
   return (
     <>
       <ShellActiveNavigation id="settings" />
-      <OrganizationSectionBreadcrumbs section="settings.sso.section" />
-      <PageFrame className="max-w-190" data-testid="organization-sso">
+      <ShellSlot name="breadcrumbs">
+        <PageCrumbs
+          label={translate("shell.navigation.breadcrumb")}
+          items={[
+            {
+              href: SETTINGS_HOME,
+              label: translate("shell.states.settingsTitle"),
+            },
+            { label: translate("settings.sso.section") },
+          ]}
+        />
+      </ShellSlot>
+      <PageFrame wide data-testid="organization-sso">
         <PageTitle
           bordered
           title={heading}

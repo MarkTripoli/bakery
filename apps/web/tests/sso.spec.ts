@@ -996,16 +996,16 @@ test.describe("single sign-on settings", () => {
     await expect(idHint).toHaveCount(0);
   });
 
-  test("sits in the same column and uses the same buttons as the SCIM page", async ({ page, isMobile }) => {
+  test("fills the settings column like Custom roles and uses one button height", async ({ page, isMobile }) => {
     if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
     await ssoFixture(page, { providers: [VERIFIED] });
     await page.goto("/settings/organization/sso");
     await expect(page.getByRole("button", { name: "okta · OIDC" }))
       .toBeVisible();
     await shot(page, "sso-list");
-    const column = (await page.getByTestId("organization-sso").boundingBox())!;
-    // The settings column every settings page shares: 760 px on a wide screen.
-    if (!isMobile) expect(Math.round(column.width)).toBe(760);
+    const frame = page.getByTestId("organization-sso");
+    const column = (await frame.boundingBox())!;
+    if (!isMobile) expect(column.width).toBeGreaterThan(760);
     const buttons = page.getByTestId("organization-sso").locator(
       '[data-slot="button"]',
     );
