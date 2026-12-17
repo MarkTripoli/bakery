@@ -1,3 +1,4 @@
+import { SimulatorFrame } from "./tool-parts.tsx";
 import { SimulatorReady } from "./TaskSimulatorReady.tsx";
 import {
   SimulatorEmpty,
@@ -15,9 +16,9 @@ import { useTaskSimulator } from "./use-task-simulator.ts";
 export function TaskSimulatorTool({ taskId }: Readonly<{ taskId: string }>) {
   const simulator = useTaskSimulator(taskId);
   return (
-    <div data-ui-region="tool-simulator">
+    <SimulatorFrame>
       <SimulatorPanel simulator={simulator} taskId={taskId} />
-    </div>
+    </SimulatorFrame>
   );
 }
 
