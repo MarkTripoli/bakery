@@ -1,15 +1,25 @@
 import { SearchIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const APPLE_PLATFORM = /Mac|iPhone|iPad/;
+const APPLE_PLATFORM = /Mac|iPhone|iPad/i;
 
-function shortcutLabel(): string {
-  const platform = globalThis.navigator?.platform ?? "";
-  return APPLE_PLATFORM.test(platform) ? "⌘K" : "Ctrl K";
+type PlatformNavigator = Navigator & {
+  readonly userAgentData?: { readonly platform?: string };
+};
+
+export function isApplePlatform(): boolean {
+  const navigator = globalThis.navigator as PlatformNavigator | undefined;
+  const platform = navigator?.userAgentData?.platform ||
+    navigator?.userAgent || "";
+  return APPLE_PLATFORM.test(platform);
 }
 
 export function CommandSearch(
-  { label, onOpen }: { readonly label: string; readonly onOpen: () => void },
+  { label, shortcut, onOpen }: {
+    readonly label: string;
+    readonly shortcut: string;
+    readonly onOpen: () => void;
+  },
 ) {
   return (
     <Button
@@ -23,7 +33,7 @@ export function CommandSearch(
     >
       <SearchIcon aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-      <kbd className="shrink-0 font-sans text-xs">{shortcutLabel()}</kbd>
+      <kbd className="shrink-0 font-sans text-xs">{shortcut}</kbd>
     </Button>
   );
 }

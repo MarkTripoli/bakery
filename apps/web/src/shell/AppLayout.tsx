@@ -33,7 +33,10 @@ import { roleMessageKey } from "../app/organization-role.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import "../styles/legacy/index.css";
 import { AppShell } from "@/components/shell/app-shell";
-import { CommandSearch } from "@/components/shell/command-search";
+import {
+  CommandSearch,
+  isApplePlatform,
+} from "@/components/shell/command-search";
 import { ServerPanes } from "./server-panes.tsx";
 import {
   ChevronRightIcon,
@@ -541,9 +544,8 @@ function ShellFrame() {
   }, [pathname]);
 
   const toolPanel = useToolPanelWidth(
-    viewport === "desktop" &&
-      (slots?.inspectorSize === "tool" || slots?.inspectorSize === "wide") &&
-      slots.claimed.has("inspector"),
+    viewport === "desktop" && slots?.claimed.has("inspector") === true,
+    destinations.primary.find((item) => item.id === "inbox")?.badgeLabel,
   );
 
   if (isAuthEntryPath(pathname)) {
@@ -811,6 +813,11 @@ function ShellFrame() {
           search={viewport === "phone" ? undefined : (
             <CommandSearch
               label={translate("shell.navigation.commandSearch")}
+              shortcut={translate(
+                isApplePlatform()
+                  ? "shell.navigation.commandShortcutApple"
+                  : "shell.navigation.commandShortcutOther",
+              )}
               onOpen={openCommand}
             />
           )}
