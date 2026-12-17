@@ -413,10 +413,10 @@ test(
     await mockComposer(page);
     await page.goto("/tasks");
     await (testInfo.project.name === "mobile"
-      ? page.locator(".bakery-bottom-nav").getByRole("link", {
+      ? page.locator('[data-slot="bottom-nav"]').getByRole("link", {
         name: "New task",
       })
-      : page.locator(".bakery-sidebar").getByRole("button", {
+      : page.locator('[data-slot="shell-sidebar"]').getByRole("button", {
         name: "New task",
       })).click();
     await expect(page).toHaveURL(/\/tasks\/new$/);
@@ -1606,7 +1606,7 @@ test(
     await page.goto("/tasks");
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))
       .toBe(true);
-    const tab = page.locator(".bakery-bottom-nav").getByRole("link", {
+    const tab = page.locator('[data-slot="bottom-nav"]').getByRole("link", {
       name: "New task",
     });
     const box = await tab.boundingBox();

@@ -1,5 +1,6 @@
 import { onlineManager } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Scene } from "@bakery/ui";
+import { WifiOffIcon } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 import {
   LoadFailedState,
@@ -30,24 +31,24 @@ export function OfflineRead(
 ) {
   const { translate } = useI18n();
   const line = (
-    <UI.Inline
+    <div
+      className="flex flex-wrap items-center gap-2 font-sans text-sm text-muted-foreground"
       data-line="status"
       data-testid="offline-read"
       data-tone="muted"
-      gap="compact"
     >
-      <UI.IconGlyph name="offline" />
-      <UI.Text role="status" variant="muted">
+      <WifiOffIcon aria-hidden="true" className="size-4 shrink-0" />
+      <p className="m-0" role="status">
         {message ?? translate("shell.states.areaOffline")}
-      </UI.Text>
-    </UI.Inline>
+      </p>
+    </div>
   );
   return page
     ? (
-      <UI.Stack gap="standard">
-        <UI.Scene scene="offline" />
+      <div className="flex flex-col gap-4">
+        <Scene scene="offline" />
         {line}
-      </UI.Stack>
+      </div>
     )
     : line;
 }

@@ -1,6 +1,14 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { LoadFailedState } from "@/components/load-failed";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@/components/ui/empty";
+import { InlineLink } from "@/components/ui/inline-link";
 import { authProblemCode } from "../api/client.ts";
 import { asyncKindForError } from "../app/async-state.ts";
 import {
@@ -39,14 +47,18 @@ function RefusalCard(
     );
   }, []);
   return (
-    <UI.EmptyState
-      action={action}
+    <Empty
       data-testid="startup-error"
-      description={description}
-      headingLevel={1}
-      title={title}
-      variant="firstUse"
-    />
+      className="bg-card font-sans text-card-foreground"
+    >
+      <EmptyHeader>
+        <h1 className="m-0 text-lg font-medium tracking-tight text-foreground">
+          {title}
+        </h1>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>{action}</EmptyContent>
+    </Empty>
   );
 }
 
@@ -59,9 +71,13 @@ function AccountOffCard({ onSignOut }: { readonly onSignOut: () => void }) {
   return (
     <RefusalCard
       action={
-        <UI.Button onClick={onSignOut} type="button">
+        <Button
+          className="pointer-coarse:h-11"
+          onClick={onSignOut}
+          type="button"
+        >
           {translate("core.actions.signOut")}
-        </UI.Button>
+        </Button>
       }
       description={translate("shell.startup.accountOff.body")}
       title={translate("shell.startup.accountOff.title")}
@@ -181,7 +197,8 @@ export function StartupGate(
       });
     };
     const signOut = offline ? null : (
-      <UI.Link
+      <InlineLink
+        className="text-sm"
         href={signOutHref}
         onClick={(event) => {
           event.preventDefault();
@@ -189,7 +206,7 @@ export function StartupGate(
         }}
       >
         {translate("core.actions.signOut")}
-      </UI.Link>
+      </InlineLink>
     );
     if (forbidden) return <AccountOffCard onSignOut={onSignOut} />;
     if (authRequired) {
@@ -198,16 +215,18 @@ export function StartupGate(
       return (
         <RefusalCard
           action={
-            <UI.Inline gap="compact">
-              <UI.Button
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Button
+                className="pointer-coarse:h-11"
                 onClick={() => recover(factor ? TWO_FACTOR_PATH : SIGN_IN_PATH)}
                 type="button"
               >
                 {translate(`shell.startup.${kind}.action` as never)}
-              </UI.Button>
+              </Button>
               {factor
                 ? (
-                  <UI.Link
+                  <InlineLink
+                    className="text-sm"
                     href={RECOVERY_CODE_PATH}
                     onClick={(event) => {
                       event.preventDefault();
@@ -215,10 +234,10 @@ export function StartupGate(
                     }}
                   >
                     {translate("auth.twoFactor.useBackupCode")}
-                  </UI.Link>
+                  </InlineLink>
                 )
                 : null}
-            </UI.Inline>
+            </div>
           }
           description={translate(`shell.startup.${kind}.body` as never)}
           title={translate(`shell.startup.${kind}.title` as never)}
@@ -226,15 +245,20 @@ export function StartupGate(
       );
     }
     return (
-      <UI.ErrorState
+      <LoadFailedState
         scene={offline ? "offline" : "server-error"}
         action={
-          <UI.Inline gap="compact">
-            <UI.Button onClick={onRetry} type="button" variant="secondary">
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Button
+              className="pointer-coarse:h-11"
+              onClick={onRetry}
+              type="button"
+              variant="outline"
+            >
               {translate("core.actions.retry")}
-            </UI.Button>
+            </Button>
             {signOut}
-          </UI.Inline>
+          </div>
         }
         data-testid="startup-error"
         description={translate(
@@ -259,9 +283,9 @@ export function StartupGate(
           <RouteSkeleton pathname={location.pathname} />
           {phase === "slow"
             ? (
-              <UI.Text role="status" variant="muted">
+              <p role="status" className="m-0 text-sm text-muted-foreground">
                 {translate("shell.startup.slow")}
-              </UI.Text>
+              </p>
             )
             : null}
         </div>

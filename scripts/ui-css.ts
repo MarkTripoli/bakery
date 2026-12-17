@@ -183,6 +183,17 @@ const tailwindSourceDirectories = [
 ];
 
 const tailwindSourceFiles = new Set([
+  "apps/web/src/shell/AppLayout.tsx",
+  "apps/web/src/shell/HeldBanner.tsx",
+  "apps/web/src/shell/OrganizationSwitchGuard.tsx",
+  "apps/web/src/shell/RouteSkeleton.tsx",
+  "apps/web/src/shell/StartupGate.tsx",
+  "apps/web/src/shell/UpdateWatch.tsx",
+  "apps/web/src/shell/loading-rows.tsx",
+  "apps/web/src/shell/offline-read.tsx",
+  "apps/web/src/shell/route-title.tsx",
+  "apps/web/src/shell/settings-crumb.tsx",
+  "apps/web/src/shell/status-pages.tsx",
   "apps/web/src/pages/projects/AddRepositoryDialog.tsx",
   "apps/web/src/pages/projects/ApplicationDialog.tsx",
   "apps/web/src/pages/projects/CheckHostRow.tsx",

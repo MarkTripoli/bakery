@@ -1,4 +1,4 @@
-import * as UI from "@bakery/ui";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function LoadingRows(
   { label, rows = 2, ...hooks }: {
@@ -8,17 +8,17 @@ export function LoadingRows(
   },
 ) {
   return (
-    <UI.Stack
+    <div
       {...hooks}
       aria-busy="true"
       aria-label={label}
-      gap="standard"
+      className="flex flex-col gap-4"
       role="status"
     >
       {Array.from(
         { length: rows },
-        (_, row) => <UI.Skeleton key={row} shape="row" />,
+        (_, row) => <Skeleton key={row} className="h-11 w-full" />,
       )}
-    </UI.Stack>
+    </div>
   );
 }

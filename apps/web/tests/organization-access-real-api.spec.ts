@@ -220,12 +220,12 @@ function comparable(reply: Reply, ids: string[]): unknown {
  * `openAccess`, this keeps full Vite dev loads in one browser to a minimum.
  */
 async function selectOrganization(page: Page, name: string): Promise<void> {
-  const switcher = page.locator('[data-ui-component="workspaceSwitcher"]');
+  const switcher = page.locator('[data-slot="workspace-switcher"]');
   if (await switcher.isVisible()) {
-    await switcher.locator("button[aria-expanded]").click();
-    const option = page.getByRole("navigation", { name: "Switch organization" })
-      .getByRole("button", { name });
-    if (await option.getAttribute("aria-pressed") === "true") {
+    await switcher.click();
+    const option = page.getByRole("menu", { name: "Switch organization" })
+      .getByRole("menuitem", { name });
+    if (await option.getAttribute("aria-current") === "true") {
       await page.keyboard.press("Escape");
       await page.getByRole("link", { name: "Tasks", exact: true }).first()
         .click();

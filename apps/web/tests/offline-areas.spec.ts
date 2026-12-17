@@ -161,7 +161,7 @@ test("the sidebar draws no placeholder for an organization it cannot read offlin
   await page.goto("/notifications");
   await asked;
   await revealShellNavigation(page);
-  const rail = page.locator('[data-ui-component="sidebarNav"]:visible');
+  const rail = page.locator('[data-slot="shell-sidebar"]:visible');
   await expect(rail.locator("[data-ui-component=skeleton]")).not.toHaveCount(0);
   await goOffline(page);
   release();

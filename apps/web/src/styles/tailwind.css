@@ -217,6 +217,17 @@
 @source "../pages/repository-rules/ReviewPublishDialog.tsx";
 @source "../pages/repository-rules/RulesPanel.tsx";
 @source "../pages/repository-rules/leave-guard.tsx";
+@source "../shell/AppLayout.tsx";
+@source "../shell/HeldBanner.tsx";
+@source "../shell/OrganizationSwitchGuard.tsx";
+@source "../shell/RouteSkeleton.tsx";
+@source "../shell/StartupGate.tsx";
+@source "../shell/UpdateWatch.tsx";
+@source "../shell/loading-rows.tsx";
+@source "../shell/offline-read.tsx";
+@source "../shell/route-title.tsx";
+@source "../shell/settings-crumb.tsx";
+@source "../shell/status-pages.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

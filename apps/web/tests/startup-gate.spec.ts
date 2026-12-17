@@ -196,7 +196,7 @@ for (
       });
       await page.goto("/settings/profile");
       const skeleton = page.getByTestId("startup-skeleton").locator(
-        '[data-ui-component="skeleton"]',
+        '[data-slot="skeleton"]',
       ).first();
       await expect(skeleton).toBeVisible();
       const [fill, ground] = await skeleton.evaluate((node) => {
@@ -328,12 +328,10 @@ for (
       });
       await page.goto("/settings/profile");
       await revealShellNavigation(page);
-      const workspace = page.locator('[data-ui-component="workspaceSwitcher"]');
-      // The lookup is slow: the rail shows a skeleton line, not a generic word.
-      await expect(workspace.locator('[data-ui-component="skeleton"]'))
+      const workspace = page.locator('[data-slot="workspace-switcher"]');
+      await expect(workspace.locator('[data-slot="skeleton"]'))
         .toBeVisible();
       await expect(workspace).not.toContainText("Organization");
-      // Then the organization's own name.
       await expect(workspace).toContainText("Fixture Org");
       await shot(page, "rail-organization-name", [], { windowOnly: true });
     });

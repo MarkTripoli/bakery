@@ -1,6 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef, useState } from "react";
 import * as UI from "@bakery/ui";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+} from "@/components/ui/empty";
 import { useBakeryApi } from "../api/context.tsx";
 import type { ApiFailure } from "../api/client.ts";
 import { installationUpdateQueryOptions } from "../api/query.ts";
@@ -125,35 +131,36 @@ export function UpdatingPage({ update }: { readonly update: UpdateWatch }) {
       seconds: secondsUntilNextCheck(update.lastCheck, now),
     });
   return (
-    <UI.EmptyState
-      data-testid="updating-page"
-      description={
-        <UI.Stack gap="comfortable">
-          <UI.Text variant="muted">
+    <Empty data-testid="updating-page" className="font-sans">
+      <EmptyHeader>
+        <EmptyMedia>
+          <img
+            alt=""
+            height={Math.round(art.height * ART_WIDTH / art.width)}
+            sizes={`${ART_WIDTH}px`}
+            src={art.src}
+            srcSet={art.srcSet}
+            width={ART_WIDTH}
+          />
+        </EmptyMedia>
+        <h1 className="m-0 text-[1.375rem]/7 font-medium text-foreground">
+          {translate("shell.states.updatingTitle")}
+        </h1>
+        <div className="flex flex-col gap-4">
+          <EmptyDescription>
             {translate("shell.states.updatingDescription")}
-          </UI.Text>
-          <UI.Text
+          </EmptyDescription>
+          <p
+            className={tooLong
+              ? "m-0 text-sm text-foreground"
+              : "m-0 text-xs text-muted-foreground"}
             data-testid="updating-check"
-            variant={tooLong ? "body" : "caption"}
           >
             {line}
-          </UI.Text>
-        </UI.Stack>
-      }
-      icon={
-        <img
-          alt=""
-          height={Math.round(art.height * ART_WIDTH / art.width)}
-          sizes={`${ART_WIDTH}px`}
-          src={art.src}
-          srcSet={art.srcSet}
-          width={ART_WIDTH}
-        />
-      }
-      layout="centered"
-      title={translate("shell.states.updatingTitle")}
-      titleStyle="heading"
-    />
+          </p>
+        </div>
+      </EmptyHeader>
+    </Empty>
   );
 }
 
@@ -201,14 +208,14 @@ export function UpdateNotices({ update }: { readonly update: UpdateWatch }) {
   }, [ended, outcome, person, release, translate]);
   return (
     <>
-      <UI.VisuallyHidden
+      <div
         aria-live="polite"
-        as="div"
+        className="sr-only"
         data-testid="update-announcement"
         role="status"
       >
         {spoken}
-      </UI.VisuallyHidden>
+      </div>
       {toast === null
         ? null
         : (
