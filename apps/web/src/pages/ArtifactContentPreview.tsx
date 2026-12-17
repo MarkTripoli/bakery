@@ -57,8 +57,6 @@ export function ArtifactMismatchNotice(): ReactNode {
       </Alert>
       <p className="m-0 text-sm text-foreground/70">
         {t("files.preview.state.mismatchDescription")}
-        /** The artifact page's own preview: the body of the viewer, with its
-        title. */
       </p>
     </div>
   );

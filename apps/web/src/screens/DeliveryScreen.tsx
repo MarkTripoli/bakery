@@ -700,11 +700,6 @@ function SizeAndQualitySection(props: DeliveryScreenProps) {
           <DetailRow
             label={translate("delivery.quality.openToMerge.label")}
           >
-            /** * How long a task took, and where the time went. * * The bar's
-            parts add up to the total. Time no record covers is its own hatched
-            * part, "Not accounted for", and Blocked is one line under the bar
-            while Bakery * keeps no history of it: unknown, never a part of zero
-            width. */
             <p className="m-0 text-sm text-foreground">
               {translate("delivery.quality.openToMerge.unknown")}
             </p>
