@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { useTheme } from "../app/theme-provider.tsx";
 
 export type StateAction = Readonly<{
   label: string;
@@ -42,13 +43,14 @@ const TITLE = {
 function StateBody(
   { title, description, action, icon, scene, size = "page" }: StateProps,
 ) {
+  const { resolvedTheme } = useTheme();
   return (
     <>
       <EmptyHeader className="max-w-md">
         {scene
           ? (
             <EmptyMedia>
-              <Scene scene={scene} />
+              <Scene scene={scene} theme={resolvedTheme} />
             </EmptyMedia>
           )
           : icon

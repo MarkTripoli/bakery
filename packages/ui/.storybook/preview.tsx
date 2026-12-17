@@ -1,6 +1,5 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useLayoutEffect } from "react";
 import type { Decorator, Preview } from "@storybook/react-vite";
-import * as UI from "@bakery/ui";
 import "@bakery/ui";
 import "./preview.css";
 
@@ -11,7 +10,15 @@ const decorator: Decorator = (Story, context) => {
     context.title === "Bakery/Templates/WorkerEnrollmentInstructions" ||
     context.title === "Bakery/Templates/WorkerCatalog" ||
     context.title === "Bakery/Templates/WorkerReadOnlyDetail";
-  const theme = UI.parseTheme(context.globals.theme);
+  const theme = context.globals.theme === "dark" ||
+      (context.globals.theme === "system" &&
+        globalThis.matchMedia("(prefers-color-scheme: dark)").matches)
+    ? "dark"
+    : "light";
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
   const direction = context.globals.direction === "rtl" ? "rtl" : "ltr";
   const locale = context.globals.locale === "pseudo" ? "en-XA" : "en-US";
   const viewportMode = ["narrow", "pane", "desktop", "zoom-200"].includes(
@@ -31,11 +38,11 @@ const decorator: Decorator = (Story, context) => {
     zoom: viewportMode === "zoom-200" ? 2 : 1,
   };
   return (
-    <UI.ThemeProvider
-      defaultTheme={theme}
-      direction={direction}
-      key={theme}
-      locale={locale}
+    <div
+      data-theme={theme}
+      dir={direction}
+      lang={locale}
+      style={{ colorScheme: theme }}
     >
       <div
         aria-label={ownsTopLevelLandmark ? undefined : "Component specimen"}
@@ -51,7 +58,7 @@ const decorator: Decorator = (Story, context) => {
       >
         <Story />
       </div>
-    </UI.ThemeProvider>
+    </div>
   );
 };
 

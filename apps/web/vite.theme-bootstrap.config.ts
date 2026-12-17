@@ -6,7 +6,7 @@ export default defineConfig({
   publicDir: false,
   build: {
     lib: {
-      entry: "../../packages/ui/src/atoms/theme-bootstrap.ts",
+      entry: "src/app/theme-bootstrap.ts",
       formats: ["iife"],
       name: "BakeryThemeBootstrap",
       fileName: () => "theme-bootstrap.js",

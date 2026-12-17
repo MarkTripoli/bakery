@@ -1,4 +1,75 @@
 {
   "schemaVersion": 1,
-  "records": []
+  "records": [
+    {
+      "kind": "catalog-id",
+      "identity": "ui.themeProvider",
+      "baseSha": "96b6ab7731f270047c919f96434ef708544c4e60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.themeToggle",
+      "baseSha": "96b6ab7731f270047c919f96434ef708544c4e60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.themeProvider:contract",
+      "baseSha": "96b6ab7731f270047c919f96434ef708544c4e60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.themeToggle:contract",
+      "baseSha": "96b6ab7731f270047c919f96434ef708544c4e60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.themeProvider.contract.dark:desktop-dark-fine",
+      "baseSha": "96b6ab7731f270047c919f96434ef708544c4e60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.themeProvider.contract.desktop-light-fine:paper-theme-light-fine",
+      "baseSha": "96b6ab7731f270047c919f96434ef708544c4e60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.themeProvider.contract.system:system-dark",
+      "baseSha": "96b6ab7731f270047c919f96434ef708544c4e60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.themeToggle.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "96b6ab7731f270047c919f96434ef708544c4e60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "visual-baseline",
+      "identity": "ui.themeProvider.paper",
+      "baseSha": "96b6ab7731f270047c919f96434ef708544c4e60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-context",
+      "identity": "paper-theme-light-fine",
+      "baseSha": "96b6ab7731f270047c919f96434ef708544c4e60",
+      "rationale": "ThemeProvider and ThemeToggle are deleted from @bakery/ui: apps/web owns the theme provider and its toggle, so these components, their stories and cases have nothing left to describe (#1427).",
+      "retired": true
+    }
+  ]
 }

@@ -66,7 +66,7 @@ test("optional K-0 preserves V-0 bytes, digest, URL, lookup, selectors, inputs a
   assert.deepEqual(await computeSourceIdentity(mixed), identity);
   assert.equal(
     identity.digest,
-    "6931f806eafd0d0fb96d5ef7e76e832070334eaa9870b2f1dd8473e99c53e4bd",
+    "49b0b304713e42b9a5d622dfc51a7d250597a92daadf757a264ddbac2b375afe",
   );
   assert.deepEqual(resolveSourceProfile(mixed), resolveSourceProfile(baseline));
   assert.deepEqual(resolveSourceProfile(mixed).render, {
