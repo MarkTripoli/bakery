@@ -376,49 +376,70 @@ export function LaneMap(
           `tasks.coordination.stage.${stageKey(index, stages.length)}`,
         );
         return (
-          <div className="flex min-w-0 flex-col gap-3" key={stage[0]!.key}>
-            <div
-              aria-hidden="true"
-              className="flex items-center gap-3 ps-1 text-sm text-subtle"
-            >
-              {stage.length > 1
-                ? t("tasks.coordination.stage.parallel", { stage: name })
-                : name}
-              <span className="h-px flex-1 bg-line" />
+          <div
+            className="flex min-w-0 flex-col gap-3"
+            key={stage[0]!.key}
+            role="listitem"
+          >
+            <div className="flex items-center gap-3 ps-1">
+              <h2
+                className="text-sm font-normal text-subtle"
+                id={`lane-stage-${stage[0]!.key}`}
+              >
+                {stage.length > 1
+                  ? t("tasks.coordination.stage.parallel", { stage: name })
+                  : name}
+              </h2>
+              <span aria-hidden="true" className="h-px flex-1 bg-line" />
               {index < stages.length - 1
-                ? <span className="text-faint rtl:-scale-x-100">→</span>
+                ? (
+                  <span
+                    aria-hidden="true"
+                    className="text-faint rtl:-scale-x-100"
+                  >
+                    →
+                  </span>
+                )
                 : null}
             </div>
-            {stage.map((lane) => (
-              <div
-                className="min-w-0"
-                data-lane-key={lane.key}
-                data-lane-status={lane.status}
-                key={lane.key}
-                role="listitem"
-              >
-                <Panel>
-                  <div className="flex flex-col gap-3 px-5 py-4 wrap-anywhere">
-                    <LaneStatusBadge status={lane.status} />
-                    {cell("lane", lane)}
-                    <div className="text-sm">{cell("prerequisites", lane)}</div>
-                    {lane.outputs.length > 0
-                      ? (
-                        <div className="flex flex-col gap-1">
-                          <span className="text-xs text-faint">
-                            {t("tasks.coordination.lane.outputs")}
-                          </span>
-                          {cell("outputs", lane)}
-                        </div>
-                      )
-                      : null}
-                    <div className="flex items-center gap-2 border-t border-line pt-3 text-xs text-subtle">
-                      {cell("child", lane)}
+            <div
+              aria-labelledby={`lane-stage-${stage[0]!.key}`}
+              className="flex min-w-0 flex-col gap-3"
+              role="list"
+            >
+              {stage.map((lane) => (
+                <div
+                  className="min-w-0"
+                  data-lane-key={lane.key}
+                  data-lane-status={lane.status}
+                  key={lane.key}
+                  role="listitem"
+                >
+                  <Panel>
+                    <div className="flex flex-col gap-3 px-5 py-4 wrap-anywhere">
+                      <LaneStatusBadge status={lane.status} />
+                      {cell("lane", lane)}
+                      <div className="text-sm">
+                        {cell("prerequisites", lane)}
+                      </div>
+                      {lane.outputs.length > 0
+                        ? (
+                          <div className="flex flex-col gap-1">
+                            <span className="text-xs text-faint">
+                              {t("tasks.coordination.lane.outputs")}
+                            </span>
+                            {cell("outputs", lane)}
+                          </div>
+                        )
+                        : null}
+                      <div className="flex items-center gap-2 border-t border-line pt-3 text-xs text-subtle">
+                        {cell("child", lane)}
+                      </div>
                     </div>
-                  </div>
-                </Panel>
-              </div>
-            ))}
+                  </Panel>
+                </div>
+              ))}
+            </div>
           </div>
         );
       })}
