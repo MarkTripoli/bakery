@@ -21,8 +21,6 @@ import { type PaneSize, SidePanel } from "@/components/ui/side-panel";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../../app/responsive.ts";
 
-const DISMISS_LABEL = "Close sheet";
-
 export type EditorPanelHost = {
   readonly viewport: ShellViewport;
   readonly size: PaneSize | undefined;
@@ -41,11 +39,53 @@ export function panelTitleElement(panelId: string): HTMLElement | null {
   ) ?? null;
 }
 
-function panelBodyElement(): HTMLDivElement {
+type PanelBody = {
+  readonly element: HTMLDivElement;
+  lastFocused: HTMLElement | null;
+};
+
+function panelBody(): PanelBody {
   const element = document.createElement("div");
   element.className = "flex flex-col gap-4";
   element.dataset.uiRegion = "editor-panel-body";
-  return element;
+  const body: PanelBody = { element, lastFocused: null };
+  element.addEventListener("focusin", (event) => {
+    body.lastFocused = event.target instanceof HTMLElement
+      ? event.target
+      : null;
+  });
+  return body;
+}
+
+function openerOf(
+  panelId: string,
+  remembered: HTMLElement | null,
+): HTMLElement | null {
+  if (remembered?.isConnected) return remembered;
+  return document.querySelector<HTMLElement>(
+    `[aria-haspopup="dialog"][aria-controls="${CSS.escape(panelId)}"]`,
+  );
+}
+
+const PanelPlacementContext = createContext(0);
+
+export function useEditorPanelPlacement(): number {
+  return useContext(PanelPlacementContext);
+}
+
+function focusWasDropped(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body;
+}
+
+function moveBody(body: PanelBody, host: HTMLElement): boolean {
+  if (body.element.parentNode === host) return false;
+  host.appendChild(body.element);
+  const kept = body.lastFocused;
+  if (kept !== null && body.element.contains(kept) && focusWasDropped()) {
+    kept.focus({ preventScroll: true });
+  }
+  return true;
 }
 
 export const EditorPanelContext = createContext<EditorPanelHost | null>(null);
@@ -74,10 +114,14 @@ export function EditorPanel(
   if (sheetModal.current.shown !== sheetShown) {
     sheetModal.current = { shown: sheetShown, modal: !host?.covered };
   }
-  const [mount] = useState(panelBodyElement);
+  const [panel] = useState(panelBody);
+  const mount = panel.element;
+  const [placement, setPlacement] = useState(0);
   const place = useCallback((node: HTMLDivElement | null) => {
-    if (node !== null && mount.parentNode !== node) node.appendChild(mount);
-  }, [mount]);
+    if (node !== null && moveBody(panel, node)) {
+      setPlacement((count) => count + 1);
+    }
+  }, [panel]);
 
   useEffect(() => {
     if (!wide || !latest.current?.focusTitle()) return;
@@ -91,11 +135,11 @@ export function EditorPanel(
   }
 
   const body = createPortal(
-    <>
+    <PanelPlacementContext.Provider value={placement}>
       {lead}
       {children}
       {footer}
-    </>,
+    </PanelPlacementContext.Provider>,
     mount,
   );
   const slot = <div className="contents" ref={place} />;
@@ -148,12 +192,12 @@ export function EditorPanel(
         <SheetContent
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            if (returnFocus.current?.isConnected) returnFocus.current.focus();
+            openerOf(id, returnFocus.current)?.focus();
           }}
           onOpenAutoFocus={() => {
-            returnFocus.current = document.activeElement instanceof HTMLElement
-              ? document.activeElement
-              : null;
+            const active = document.activeElement;
+            if (active instanceof HTMLElement && mount.contains(active)) return;
+            returnFocus.current = active instanceof HTMLElement ? active : null;
           }}
           onInteractOutside={(event) => {
             if (
@@ -182,7 +226,7 @@ export function EditorPanel(
             <SheetTitle>{title}</SheetTitle>
             <SheetClose asChild>
               <Button
-                aria-label={DISMISS_LABEL}
+                aria-label={translate("library.editor.panel.close")}
                 size="icon-sm"
                 type="button"
                 variant="ghost"

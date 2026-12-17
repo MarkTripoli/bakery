@@ -117,6 +117,7 @@ export type ArtifactRetrievalViewProps = {
     readonly linkedCommentId?: string | null;
   };
   readonly testId?: string;
+  readonly breadcrumbs?: ReactNode;
 };
 
 export function ArtifactRetrievalView(props: ArtifactRetrievalViewProps) {
@@ -142,6 +143,9 @@ export function ArtifactRetrievalView(props: ArtifactRetrievalViewProps) {
   return (
     <>
       <ShellActiveNavigation id="work" />
+      {props.breadcrumbs === undefined
+        ? null
+        : <ShellSlot name="breadcrumbs">{props.breadcrumbs}</ShellSlot>}
       <ArtifactLayout
         data-testid={props.testId}
         data-artifact-retrieval-detail="true"

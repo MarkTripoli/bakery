@@ -202,5 +202,12 @@ export async function shot(
       }
     }
   }
-  if (original) await page.setViewportSize(original);
+  if (original) {
+    await page.setViewportSize(original);
+    await page.evaluate(() =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      )
+    );
+  }
 }

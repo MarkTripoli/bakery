@@ -342,10 +342,13 @@ export function ArtifactViewer(
     ? preview(content, typeof label === "string" ? label : "", size)
     : null;
   const Frame = withinRegion ? "div" : "section";
+  const headingShown = size === "panel" && frame !== "bare";
+  const named = headingShown || typeof label !== "string";
   return (
     <Frame
       role={withinRegion ? "group" : undefined}
-      aria-labelledby={titleId}
+      aria-labelledby={named ? titleId : undefined}
+      aria-label={named ? undefined : label}
       aria-busy={state === "loading" || undefined}
       data-testid={testId}
       data-slot="artifact-viewer"
@@ -360,13 +363,17 @@ export function ArtifactViewer(
           "rounded-lg border border-border bg-card p-4 md:p-6",
       )}
     >
-      <h2
-        id={titleId}
-        hidden={size !== "panel" || frame === "bare"}
-        className="m-0 text-base font-medium"
-      >
-        {label}
-      </h2>
+      {named
+        ? (
+          <h2
+            id={titleId}
+            hidden={!headingShown}
+            className="m-0 text-base font-medium"
+          >
+            {label}
+          </h2>
+        )
+        : null}
       {toolbar}
       {size === "fill"
         ? (

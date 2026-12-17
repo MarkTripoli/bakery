@@ -46,13 +46,34 @@ export function liveProblems(
   }));
 }
 
+export function licenceProblems(licence: string): readonly DraftProblem[] {
+  return licence.trim() === "" ? [MISSING_LICENCE] : [];
+}
+
+const MISSING_LICENCE: DraftProblem = {
+  file: null,
+  line: null,
+  column: null,
+  severity: "error",
+  params: {},
+  code: "license",
+  message: "Add a licence.",
+  missingPath: null,
+};
+
 export function shownProblems(
   live: readonly DraftProblem[],
   checked: readonly DraftProblem[] | null,
   entryPath: string,
 ): readonly DraftProblem[] {
+  const localCodes = new Set(
+    live.filter((problem) => problem.file === null).map((problem) =>
+      problem.code
+    ),
+  );
   const server = (checked ?? []).filter((problem) =>
-    !(problem.file === entryPath && SKILL_MD_RULE_CODES.has(problem.code))
+    !(problem.file === entryPath && SKILL_MD_RULE_CODES.has(problem.code)) &&
+    !(problem.file === null && localCodes.has(problem.code))
   );
   return [...live, ...server].map((problem, index) => ({ problem, index }))
     .sort((a, b) =>

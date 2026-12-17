@@ -1,4 +1,25 @@
-import { DataTable, HelpTip, Popover, SearchField } from "@bakery/ui";
+import { SearchIcon, XIcon } from "lucide-react";
+import { HelpTip } from "@/components/help-tip";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,6 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FormField } from "@/components/form-field";
 import { SkillNotice } from "@/components/skills/skill-layout";
 import { useEffect, useId, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Translator } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
@@ -18,7 +40,7 @@ import {
 import { NotifyPanelBody, type NotifyPanelProps } from "./NotifyPanel.tsx";
 import { StartPanelBody, type StartPanelProps } from "./StartPanel.tsx";
 import { TaskPanelBody, type TaskPanelProps } from "./TaskPanel.tsx";
-import { EditorPanel } from "./EditorPanel.tsx";
+import { EditorPanel, useEditorPanelPlacement } from "./EditorPanel.tsx";
 import { SeatEditor } from "./SeatEditor.tsx";
 import type { SeatCatalog } from "./seat-catalog.ts";
 import type { SeatFill, SeatProblem } from "./seat-call.ts";
@@ -174,48 +196,72 @@ function MoveButton(
 ) {
   const blocked = atEnd && !locked;
   const reasonId = useId();
+  const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null);
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const shown = blocked && (focused || hovered) && !dismissed;
+  const placement = useEditorPanelPlacement();
+  useEffect(() => {
+    if (!shown) return;
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      flushSync(() => setDismissed(true));
+    };
+    globalThis.addEventListener("keydown", dismissOnEscape, true);
+    return () =>
+      globalThis.removeEventListener("keydown", dismissOnEscape, true);
+  }, [shown]);
   return (
-    <span
-      className="relative inline-flex"
-      data-escape-owner={shown || undefined}
-      onPointerEnter={() => {
-        setDismissed(false);
-        setHovered(true);
-      }}
-      onPointerLeave={() => setHovered(false)}
-    >
-      <Button
-        aria-describedby={blocked ? reasonId : undefined}
-        aria-disabled={blocked || undefined}
-        disabled={locked}
-        onBlur={() => setFocused(false)}
-        onClick={blocked ? undefined : onMove}
-        onFocus={() => {
-          setDismissed(false);
-          setFocused(true);
+    <TooltipProvider>
+      <Tooltip
+        onOpenChange={(open) => {
+          if (!open) setDismissed(true);
         }}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || !shown) return;
-          event.preventDefault();
-          setDismissed(true);
-        }}
-        variant="outline"
+        open={shown}
       >
-        {label}
-      </Button>
-      <span
-        className="absolute start-0 bottom-full z-10 mb-2 w-max max-w-[min(18rem,calc(100vw-2rem))] rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md"
-        hidden={!shown}
-        id={reasonId}
-        role="tooltip"
-      >
-        {blocked ? reason : ""}
-      </span>
-    </span>
+        <span
+          className="relative inline-flex"
+          data-escape-owner={shown || undefined}
+          onPointerEnter={() => {
+            setDismissed(false);
+            setHovered(true);
+          }}
+          onPointerLeave={() => setHovered(false)}
+          ref={setAnchor}
+        >
+          <TooltipTrigger asChild>
+            <Button
+              aria-describedby={blocked ? reasonId : undefined}
+              aria-disabled={blocked || undefined}
+              disabled={locked}
+              onBlur={() => setFocused(false)}
+              onClick={blocked ? undefined : onMove}
+              onFocus={() => {
+                setDismissed(false);
+                setFocused(true);
+              }}
+              variant="outline"
+            >
+              {label}
+            </Button>
+          </TooltipTrigger>
+        </span>
+        <TooltipContent
+          align="start"
+          collisionPadding={16}
+          container={anchor}
+          id={reasonId}
+          key={placement}
+          side="top"
+          sideOffset={8}
+        >
+          {reason}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
@@ -731,6 +777,8 @@ function SkillPicker(
   const { translate } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null);
+  const placement = useEditorPanelPlacement();
   const needle = query.trim().toLocaleLowerCase();
   const matches = (choice: SkillChoice) =>
     needle === "" ||
@@ -763,50 +811,78 @@ function SkillPicker(
   const personal = optionsOf("private");
   return (
     <Popover
-      label={t("picker.label")}
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) setQuery("");
       }}
       open={open}
-      trigger={trigger}
-      triggerAppearance="toolbar"
-      variant="interactive"
     >
-      <div className="flex flex-col gap-2" data-testid="skill-picker">
-        <SearchField
-          clearLabel={translate("core.actions.clearSearch")}
-          aria-label={t("picker.find")}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-          placeholder={t("picker.find")}
-          value={query}
-        />
-        <div className="flex flex-col gap-2" data-picker-list="true">
-          {organization.length === 0 && personal.length === 0
-            ? (
-              <p className="text-sm text-foreground/70">
-                {t("picker.noMatch", { text: query })}
-              </p>
-            )
-            : null}
-          {organization.length === 0 ? null : (
-            <>
-              <p className="text-sm font-medium">
-                {t("picker.groupOrganization")}
-              </p>
-              {organization}
-            </>
-          )}
-          {personal.length === 0 ? null : (
-            <>
-              <p className="text-sm font-medium">
-                {t("picker.groupPrivate")}
-              </p>
-              {personal}
-            </>
-          )}
+      <span className="inline-flex" ref={setAnchor}>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="outline">{trigger}</Button>
+        </PopoverTrigger>
+      </span>
+      <PopoverContent
+        align="start"
+        aria-label={t("picker.label")}
+        className="w-80 max-w-[calc(100vw-2rem)]"
+        container={anchor}
+        key={placement}
+      >
+        <div className="flex flex-col gap-2" data-testid="skill-picker">
+          <div className="relative flex items-center">
+            <SearchIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute start-2.5 size-4 text-muted-foreground"
+            />
+            <Input
+              aria-label={t("picker.find")}
+              className="ps-8 pe-9 [&::-webkit-search-cancel-button]:hidden"
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              placeholder={t("picker.find")}
+              type="search"
+              value={query}
+            />
+            {query === "" ? null : (
+              <Button
+                aria-label={translate("core.actions.clearSearch")}
+                className="absolute end-1"
+                onClick={() => setQuery("")}
+                size="icon-xs"
+                type="button"
+                variant="ghost"
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+          <div className="flex flex-col gap-2" data-picker-list="true">
+            {organization.length === 0 && personal.length === 0
+              ? (
+                <p className="text-sm text-foreground/70">
+                  {t("picker.noMatch", { text: query })}
+                </p>
+              )
+              : null}
+            {organization.length === 0 ? null : (
+              <>
+                <p className="text-sm font-medium">
+                  {t("picker.groupOrganization")}
+                </p>
+                {organization}
+              </>
+            )}
+            {personal.length === 0 ? null : (
+              <>
+                <p className="text-sm font-medium">
+                  {t("picker.groupPrivate")}
+                </p>
+                {personal}
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      </PopoverContent>
     </Popover>
   );
 }
@@ -982,79 +1058,86 @@ export function TeamPanelBody(
             )
             : null}
         </div>
-        <DataTable<TeamSeatRow>
-          caption={say("library.editor.team.panel.seats")}
-          captionHidden
-          columns={[
-            {
-              id: "seat",
-              header: say("library.editor.team.panel.seat"),
-              cell: (row) => (
-                <div className="flex flex-col gap-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {row.seat}
-                    {row.entry
-                      ? (
-                        <Badge variant="secondary">
-                          {say("library.editor.team.startsHere")}
-                        </Badge>
-                      )
-                      : null}
-                  </div>
-                  {row.onlyAfter === say("library.editor.team.panel.noGate")
-                    ? null
-                    : (
-                      <p className="text-sm text-foreground/70">
-                        {translate("library.editor.team.seatGated" as never, {
-                          seats: row.onlyAfter,
-                        } as never)}
-                      </p>
-                    )}
-                  {row.capacity === undefined && row.waits === undefined
-                    ? null
-                    : (
-                      <p className="text-sm text-foreground/70">
-                        {[row.capacity, row.waits].filter(Boolean).join(" · ")}
-                      </p>
-                    )}
-                  {edit === undefined
-                    ? null
-                    : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          aria-label={translate(
-                            "library.editor.seat.editLabel" as never,
-                            { seat: row.seat } as never,
+        <Table>
+          <TableCaption className="sr-only">
+            {say("library.editor.team.panel.seats")}
+          </TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{say("library.editor.team.panel.seat")}</TableHead>
+              <TableHead>{say("library.editor.team.panel.filledBy")}</TableHead>
+              <TableHead>{say("library.editor.team.panel.handsTo")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {target.seats.map((row) => (
+              <TableRow
+                className="hover:bg-[var(--muted)]"
+                data-seat={row.id}
+                key={row.id}
+              >
+                <TableCell className="whitespace-normal">
+                  <div className="flex flex-col gap-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {row.seat}
+                      {row.entry
+                        ? (
+                          <Badge variant="secondary">
+                            {say("library.editor.team.startsHere")}
+                          </Badge>
+                        )
+                        : null}
+                    </div>
+                    {row.onlyAfter === say("library.editor.team.panel.noGate")
+                      ? null
+                      : (
+                        <p className="text-sm text-foreground/70">
+                          {translate("library.editor.team.seatGated" as never, {
+                            seats: row.onlyAfter,
+                          } as never)}
+                        </p>
+                      )}
+                    {row.capacity === undefined && row.waits === undefined
+                      ? null
+                      : (
+                        <p className="text-sm text-foreground/70">
+                          {[row.capacity, row.waits].filter(Boolean).join(
+                            " · ",
                           )}
-                          className="-ms-2.5 justify-start text-foreground/70 hover:bg-[var(--accent-wash)] hover:text-foreground dark:hover:bg-[var(--accent-wash)]"
-                          onClick={() => {
-                            setSaved(null);
-                            setOpen(row.id);
-                          }}
-                          variant="ghost"
-                        >
-                          {say("library.editor.seat.edit")}
-                        </Button>
-                      </div>
-                    )}
-                </div>
-              ),
-            },
-            {
-              id: "filledBy",
-              header: say("library.editor.team.panel.filledBy"),
-              cell: (row) => row.filledBy,
-            },
-            {
-              id: "handsTo",
-              header: say("library.editor.team.panel.handsTo"),
-              cell: (row) => row.handsTo,
-            },
-          ]}
-          getRowAttributes={(row) => ({ "data-seat": row.id })}
-          getRowKey={(row) => row.id}
-          rows={[...target.seats]}
-        />
+                        </p>
+                      )}
+                    {edit === undefined
+                      ? null
+                      : (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            aria-label={translate(
+                              "library.editor.seat.editLabel" as never,
+                              { seat: row.seat } as never,
+                            )}
+                            className="-ms-2.5 justify-start text-foreground/70 hover:bg-[var(--accent-wash)] hover:text-foreground dark:hover:bg-[var(--accent-wash)]"
+                            onClick={() => {
+                              setSaved(null);
+                              setOpen(row.id);
+                            }}
+                            variant="ghost"
+                          >
+                            {say("library.editor.seat.edit")}
+                          </Button>
+                        </div>
+                      )}
+                  </div>
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  {row.filledBy}
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  {row.handsTo}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
         {edit === undefined || opened === undefined ? null : (
           <SeatEditor
             catalog={edit.catalog}
@@ -1082,29 +1165,35 @@ export function TeamPanelBody(
         <p className="text-sm font-medium">
           {say("library.editor.team.panel.exits")}
         </p>
-        <DataTable<TeamExitRow>
-          caption={say("library.editor.team.panel.exits")}
-          captionHidden
-          columns={[
-            {
-              id: "exit",
-              header: say("library.editor.team.panel.exit"),
-              cell: (row) => row.exit,
-            },
-            {
-              id: "reachedFrom",
-              header: say("library.editor.team.panel.reachedFrom"),
-              cell: (row) => row.reachedFrom,
-            },
-            {
-              id: "onlyAfter",
-              header: say("library.editor.team.panel.onlyAfter"),
-              cell: (row) => row.onlyAfter,
-            },
-          ]}
-          getRowKey={(row) => row.exit}
-          rows={[...target.exits]}
-        />
+        <Table>
+          <TableCaption className="sr-only">
+            {say("library.editor.team.panel.exits")}
+          </TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{say("library.editor.team.panel.exit")}</TableHead>
+              <TableHead>
+                {say("library.editor.team.panel.reachedFrom")}
+              </TableHead>
+              <TableHead>
+                {say("library.editor.team.panel.onlyAfter")}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {target.exits.map((row) => (
+              <TableRow className="hover:bg-[var(--muted)]" key={row.exit}>
+                <TableCell className="whitespace-normal">{row.exit}</TableCell>
+                <TableCell className="whitespace-normal">
+                  {row.reachedFrom}
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  {row.onlyAfter}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium">

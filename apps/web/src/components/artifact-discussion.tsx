@@ -54,7 +54,7 @@ export function CommentRail(
 
 export type ArtifactDiscussionProps = {
   readonly id?: string;
-  readonly title: ReactNode;
+  readonly title?: ReactNode;
   readonly count?: ReactNode;
   readonly location: ReactNode;
   readonly author: ReactNode;
@@ -104,13 +104,15 @@ export function ArtifactDiscussion(
       data-state={state}
       data-variant="thread"
     >
-      <header
-        className="flex min-w-0 flex-wrap items-center justify-between gap-3"
-        data-slot="artifact-discussion-heading"
-      >
-        <h2 className="m-0 text-base font-medium">{title}</h2>
-        {count !== undefined ? <span className={CHIP}>{count}</span> : null}
-      </header>
+      {title === undefined ? null : (
+        <header
+          className="flex min-w-0 flex-wrap items-center justify-between gap-3"
+          data-slot="artifact-discussion-heading"
+        >
+          <h2 className="m-0 text-base font-medium">{title}</h2>
+          {count !== undefined ? <span className={CHIP}>{count}</span> : null}
+        </header>
+      )}
       <div className={CAPTION}>{location}</div>
       {notice ? <div role="status">{notice}</div> : null}
       <div className="flex min-w-0 flex-wrap items-center gap-3">

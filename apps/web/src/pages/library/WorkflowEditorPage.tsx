@@ -2465,6 +2465,7 @@ export function WorkflowEditorPage(
             {phone && !reading && !historyOpen && panelName !== null
               ? (
                 <Button
+                  aria-controls="editor-step-panel"
                   aria-haspopup="dialog"
                   data-testid="editor-step-bar"
                   data-ui-region="workflow-step-bar"
