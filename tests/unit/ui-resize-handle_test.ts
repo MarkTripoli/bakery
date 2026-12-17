@@ -11,7 +11,7 @@ import {
   MENU_RAIL,
   parseSidebars,
   TOOLS_DEFAULT,
-} from "../../packages/ui/src/atoms/sidebar-widths.ts";
+} from "../../apps/web/src/shell/sidebar-widths.ts";
 
 test("arrow keys move the tool panel's left edge one step, inside the limits", () => {
   assertEquals(

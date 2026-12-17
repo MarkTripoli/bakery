@@ -1,38 +1,55 @@
 import type { MouseEvent, ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { buttonVariants } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
 
 export type ActionLinkProps = {
-  /** Where the link would go without script; kept so it stays a real link. */
   readonly href: string;
-  /** Runs on a plain click or Enter instead of following `href`. */
   readonly onActivate: () => void;
   readonly children: ReactNode;
+  readonly appearance?: "link" | "button";
+  readonly className?: string;
   readonly "aria-label"?: string;
   readonly "data-passkey-opener"?: string;
 };
 
-/**
- * A `UI.Link` that performs an in-page action (open the rename view, cancel
- * a form) while keeping link styling and semantics, as Paper draws these
- * (auth.js `link('Rename', …)`). Modified clicks fall through to the browser.
- */
-export function ActionLink(
-  { href, onActivate, children, ...rest }: ActionLinkProps,
-) {
-  return (
-    <UI.Link
-      {...rest}
-      href={href}
-      onClick={(event: MouseEvent<HTMLAnchorElement>) => {
-        if (
-          event.defaultPrevented || event.button !== 0 || event.metaKey ||
-          event.ctrlKey || event.shiftKey || event.altKey
-        ) return;
-        event.preventDefault();
-        onActivate();
-      }}
-    >
-      {children}
-    </UI.Link>
+function plainClick(event: MouseEvent<HTMLAnchorElement>) {
+  return !(
+    event.defaultPrevented || event.button !== 0 || event.metaKey ||
+    event.ctrlKey || event.shiftKey || event.altKey
   );
+}
+
+export function ActionLink(
+  { href, onActivate, children, appearance = "link", className, ...rest }:
+    ActionLinkProps,
+) {
+  const activate = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!plainClick(event)) return;
+    event.preventDefault();
+    onActivate();
+  };
+  return appearance === "button"
+    ? (
+      <a
+        {...rest}
+        className={buttonVariants({
+          variant: "outline",
+          className: "no-underline pointer-coarse:h-11",
+        })}
+        href={href}
+        onClick={activate}
+      >
+        {children}
+      </a>
+    )
+    : (
+      <InlineLink
+        {...rest}
+        className={className}
+        href={href}
+        onClick={activate}
+      >
+        {children}
+      </InlineLink>
+    );
 }

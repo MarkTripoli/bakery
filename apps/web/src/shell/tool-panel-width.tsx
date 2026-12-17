@@ -1,9 +1,10 @@
-import * as UI from "@bakery/ui";
+import { ResizeHandle } from "@/components/ui/resize-handle";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { useSidebars } from "./sidebar-widths.ts";
 
 export function useToolPanelWidth(active: boolean) {
   const { translate: t } = useI18n();
-  const sidebars = UI.useSidebars();
+  const sidebars = useSidebars();
   const tools = sidebars.tools;
   const width = String(tools.width);
   const chip = tools.width <= tools.min
@@ -15,7 +16,7 @@ export function useToolPanelWidth(active: boolean) {
     width: active && tools.resizable ? tools.width : undefined,
     handle: active && tools.resizable
       ? (
-        <UI.ResizeHandle
+        <ResizeHandle
           label={t("shell.navigation.resizeToolPanel")}
           title={t("shell.navigation.resize.hint")}
           edge="left"

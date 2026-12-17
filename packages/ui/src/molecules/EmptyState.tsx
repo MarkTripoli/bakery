@@ -1,6 +1,8 @@
-import type { HTMLAttributes, ReactNode, Ref } from "react";
+import { type HTMLAttributes, type ReactNode, type Ref, useRef } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { Scene } from "../atoms/Scene.tsx";
+import { useDocumentTheme } from "../atoms/use-document-theme.ts";
+import { useMergedRefs } from "../atoms/use-merged-refs.ts";
 import type { SceneId } from "../brand/scene-assets.ts";
 import "../feedback.css";
 
@@ -21,6 +23,7 @@ export type EmptyStateProps =
     /** `centered` fills its container with a quiet centered message. */
     layout?: "block" | "centered";
     headingLevel?: 1 | 2;
+    ref?: Ref<HTMLElement>;
     /** `heading` makes the centered title a headline; `quiet` is the default. */
     titleStyle?: "quiet" | "heading";
     title: ReactNode;
@@ -38,6 +41,7 @@ export function EmptyState(
     icon,
     inset = "none",
     layout = "block",
+    ref,
     scene,
     span = "content",
     title,
@@ -47,6 +51,9 @@ export function EmptyState(
     ...props
   }: EmptyStateProps,
 ) {
+  const root = useRef<HTMLElement>(null);
+  const theme = useDocumentTheme(root);
+  const mergedRef = useMergedRefs(root, ref);
   const Title = headingLevel === 1 ? "h1" : "h2";
   return (
     <section
@@ -56,6 +63,7 @@ export function EmptyState(
         layout === "centered" ? "ui-empty-state--centered" : "",
       ].filter(Boolean).join(" ")}
       {...props}
+      ref={mergedRef}
       data-align={align === "start" || (scene && align === undefined)
         ? "start"
         : undefined}
@@ -67,7 +75,7 @@ export function EmptyState(
       data-variant={variant}
     >
       {icon ? <div className="ui-empty-state__icon">{icon}</div> : null}
-      {scene ? <Scene scene={scene} /> : null}
+      {scene ? <Scene scene={scene} theme={theme} /> : null}
       <Title
         className="ui-feedback-title"
         ref={titleRef}

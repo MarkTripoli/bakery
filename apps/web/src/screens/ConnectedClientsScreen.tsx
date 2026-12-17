@@ -1,5 +1,10 @@
-import * as UI from "@bakery/ui";
+import { TerminalIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { SettingsRow, SettingsRowList } from "./settings-kit/settings-row.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
 import {
   isDisconnected,
   SecurityAsyncBoundary,
@@ -10,59 +15,46 @@ export type ConnectedClientRow = {
   readonly id: string;
   readonly clientName: string;
   readonly organizationName: string;
-  /** The plain description of each scope, in grant order. */
   readonly scopes: readonly string[];
 };
 
 export type ConnectedClientsScreenProps = {
   readonly async: SecurityAsyncKind | null;
   readonly clients: readonly ConnectedClientRow[];
-  /** A grant was just revoked, so the page opens with the notice. */
   readonly revoked: boolean;
-  /** "Revoke access" on one row; opens the confirmation for that grant. */
   readonly onRevoke: (grantId: string) => void;
   readonly onRetry: () => void;
   readonly onReload: () => void;
   readonly onRefresh: () => void;
 };
 
-/**
- * `/settings/clients` presenter — V-0 `clients`: heading, the
- * optional "revoked" notice and one row per grant naming the client, its
- * organization and scopes, each with a Revoke access button that names both
- * for assistive technology. The `empty` async state is the "no clients"
- * notice.
- */
 export function ConnectedClientsScreen(
   { async, clients, onRefresh, onReload, onRetry, onRevoke, revoked }:
     ConnectedClientsScreenProps,
 ) {
   const { translate } = useI18n();
   return (
-    <UI.SettingsContent data-testid="connected-clients">
-      <UI.PageHeader
-        description={translate("auth.settings.clients.description")}
-        flush
+    <PageFrame data-testid="connected-clients" className="max-w-[760px]">
+      <PageTitle
+        subtitle={translate("auth.settings.clients.description")}
         title={translate("auth.settings.clients.title")}
-        variant="list"
       />
       {revoked
         ? (
-          <UI.InlineNotice tone="success">
+          <Notice tone="success">
             {translate("auth.settings.clients.revokedNotice")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
       {async === "empty"
         ? (
-          <UI.Panel>
-            <UI.EmptyState
+          <Panel>
+            <SettingsEmpty
               data-testid="security-empty"
               description={translate("auth.settings.clients.emptyDescription")}
-              layout="centered"
               title={translate("auth.settings.clients.emptyTitle")}
             />
-          </UI.Panel>
+          </Panel>
         )
         : null}
       <SecurityAsyncBoundary
@@ -75,51 +67,44 @@ export function ConnectedClientsScreen(
         onRetry={onRetry}
       >
         {clients.length === 0 ? null : (
-          <UI.Panel padding="flush">
-            <UI.Stack
-              aria-label={translate("auth.settings.clients.title")}
-              gap="none"
-              role="list"
-            >
+          <Card className="gap-0 py-0" size="sm">
+            <SettingsRowList label={translate("auth.settings.clients.title")}>
               {clients.map((client) => (
-                <div key={client.id} role="listitem">
-                  <UI.SettingsIndexRow
-                    actions={
-                      <UI.Button
-                        aria-label={translate(
-                          "auth.settings.clients.revokeNamed",
-                          {
-                            client: client.clientName,
-                            organization: client.organizationName,
-                          },
-                        )}
-                        disabled={isDisconnected(async)}
-                        onClick={() => onRevoke(client.id)}
-                        variant="destructive-quiet"
-                      >
-                        {translate("auth.settings.clients.revoke")}
-                      </UI.Button>
-                    }
-                    data-testid="clients-row"
-                    description={client.organizationName}
-                    icon={<UI.IconGlyph name="terminal" size="large" />}
-                    meta={
-                      <UI.Stack gap="tight">
-                        {client.scopes.map((scope) => (
-                          <UI.Text key={scope} variant="caption">
-                            {scope}
-                          </UI.Text>
-                        ))}
-                      </UI.Stack>
-                    }
-                    title={client.clientName}
-                  />
-                </div>
+                <SettingsRow
+                  key={client.id}
+                  actions={
+                    <Button
+                      aria-label={translate(
+                        "auth.settings.clients.revokeNamed",
+                        {
+                          client: client.clientName,
+                          organization: client.organizationName,
+                        },
+                      )}
+                      disabled={isDisconnected(async)}
+                      onClick={() => onRevoke(client.id)}
+                      variant="destructive"
+                    >
+                      {translate("auth.settings.clients.revoke")}
+                    </Button>
+                  }
+                  data-testid="clients-row"
+                  description={client.organizationName}
+                  icon={<TerminalIcon />}
+                  meta={
+                    <span className="flex flex-col gap-0.5">
+                      {client.scopes.map((scope) => (
+                        <span key={scope}>{scope}</span>
+                      ))}
+                    </span>
+                  }
+                  title={client.clientName}
+                />
               ))}
-            </UI.Stack>
-          </UI.Panel>
+            </SettingsRowList>
+          </Card>
         )}
       </SecurityAsyncBoundary>
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }

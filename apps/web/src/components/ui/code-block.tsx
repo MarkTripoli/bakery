@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from "react";
 
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { CodeDiff } from "@/components/ui/code/code-diff-view";
 import { markedNodes } from "@/components/ui/code/invisible-marks";
 

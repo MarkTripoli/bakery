@@ -1,6 +1,13 @@
 import type { MouseEvent, ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { PageFrame, PageTitle } from "@/components/page-layout";
+import { Card } from "@/components/ui/card";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { SectionHeading } from "./settings-kit/section-heading.tsx";
+import {
+  SettingsRow,
+  SettingsRowList,
+  type SettingsRowTone,
+} from "./settings-kit/settings-row.tsx";
 
 export type SettingsIndexItem = Readonly<{
   id: string;
@@ -9,7 +16,7 @@ export type SettingsIndexItem = Readonly<{
   title: string;
   description: string;
   summary?: string;
-  tone?: UI.SettingsIndexRowTone;
+  tone?: SettingsRowTone;
 }>;
 
 export type SettingsIndexGroup = Readonly<{
@@ -29,42 +36,39 @@ export function SettingsIndexScreen(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.SettingsContent data-testid="settings-index" variant="wide">
-      <UI.PageHeader
-        flush
+    <PageFrame data-testid="settings-index" wide>
+      <PageTitle
         subtitle={translate("settings.landing.intro")}
         title={translate("shell.states.settingsTitle")}
-        variant="list"
       />
       {groups.map((group) => (
-        <UI.Stack gap="compact" key={group.id}>
-          <UI.Heading level="section">
+        <section className="flex min-w-0 flex-col gap-2" key={group.id}>
+          <SectionHeading>
             {group.note === undefined
               ? group.title
               : translate("settings.landing.groupHeading", {
                 title: group.title,
                 note: group.note,
               })}
-          </UI.Heading>
-          <UI.Panel padding="flush">
-            <UI.Stack aria-label={group.title} gap="none" role="list">
+          </SectionHeading>
+          <Card className="gap-0 py-0" size="sm">
+            <SettingsRowList label={group.title}>
               {group.items.map((item) => (
-                <div key={item.id} role="listitem">
-                  <UI.SettingsIndexRow
-                    description={item.description}
-                    href={item.href}
-                    icon={item.icon}
-                    onClick={(event) => onNavigate(event, item.href)}
-                    summary={item.summary}
-                    title={item.title}
-                    tone={item.tone}
-                  />
-                </div>
+                <SettingsRow
+                  key={item.id}
+                  description={item.description}
+                  href={item.href}
+                  icon={item.icon}
+                  onClick={(event) => onNavigate(event, item.href)}
+                  summary={item.summary}
+                  title={item.title}
+                  tone={item.tone}
+                />
               ))}
-            </UI.Stack>
-          </UI.Panel>
-        </UI.Stack>
+            </SettingsRowList>
+          </Card>
+        </section>
       ))}
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }

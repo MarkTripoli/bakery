@@ -99,6 +99,7 @@ import {
 import { ShellSlotsProvider, useShellSlotTargets } from "./shell-slots.tsx";
 import { ErrorStatus, NotFoundStatus } from "./status-pages.tsx";
 import { preloadOfflineScenes } from "./status-scene-preload.ts";
+import { useTheme } from "../app/theme-provider.tsx";
 
 function isMachinesPath(pathname: string): boolean {
   return pathname === "/machines" || pathname.startsWith("/machines/");
@@ -174,7 +175,7 @@ function ShellSidebar(
     ? fixtureProfile?.person ?? SHELL_FIXTURE_IDENTITY.person
     : fixturePerson ?? sessionIdentity?.displayName;
   const compact = variant === "compact";
-  const { resolvedTheme } = UI.useTheme();
+  const { resolvedTheme } = useTheme();
 
   const organizationName = fixture
     ? fixtureProfile?.workspace ?? SHELL_FIXTURE_IDENTITY.workspace
@@ -426,7 +427,7 @@ function ShellFrame() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const menuWidth = useMenuWidth(viewport !== "phone");
-  const { resolvedTheme } = UI.useTheme();
+  const { resolvedTheme } = useTheme();
   const { choose: chooseTheme } = useThemePreference();
   const ssoFixture = isSsoFixturePath(pathname);
   const fixture = isWorkFixturePath(pathname) || ssoFixture;

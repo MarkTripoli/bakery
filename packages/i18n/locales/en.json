@@ -1463,7 +1463,7 @@
   "tasks.rails.loading": "Loading",
   "tasks.rails.failed": "Bakery couldn't load this.",
   "tasks.rails.retry": "Try again",
-  "tasks.rails.retryLabel": "Try {panel} again",
+  "tasks.rails.retryLabel": "Try again: {panel}",
   "tasks.rails.denied": "You don't have access to this.",
   "tasks.rails.running.title": "Running on their own",
   "tasks.rails.running.all": "See tasks",

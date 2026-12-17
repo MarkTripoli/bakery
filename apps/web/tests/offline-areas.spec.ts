@@ -31,7 +31,7 @@ for (
       const providers = page.getByRole("heading", { name: "By provider" });
       await expect(providers).toBeVisible();
       await goOffline(page);
-      const period = page.getByRole("group", { name: "Period" });
+      const period = page.getByRole("radiogroup", { name: "Period" });
       await period.getByText("Last 7 days", { exact: true }).click();
       const line = page.getByTestId("offline-read");
       await expect(line).toHaveText(OFFLINE_LINE);

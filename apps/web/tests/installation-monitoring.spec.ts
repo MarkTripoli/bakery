@@ -52,11 +52,11 @@ for (
       // Each row leads with its provider's mark: a vendor's own file where
       // Bakery may show it, a letter tile where not, never a guess.
       await expect(
-        page.locator('[data-provider="sentry"] .ui-provider-mark__art').first(),
+        page.locator('[data-provider="sentry"][data-state="mark"]').first(),
       )
         .toBeVisible();
       await expect(
-        page.locator('[data-provider="grafana"] .ui-provider-mark__tile')
+        page.locator('[data-provider="grafana"][data-state="tile"]')
           .first(),
       ).toHaveText("G");
       // The provider is named in plain text beside its mark: a column on a

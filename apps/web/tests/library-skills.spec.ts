@@ -896,6 +896,37 @@ for (
       await still(page, "skill-copied");
     });
 
+    test("a copy never shows the toast twice while the new skill loads", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.writingGuide));
+      await page.getByRole("button", { name: "Make a copy" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Name").fill("Writing guide for me");
+      await page.evaluate(() => {
+        const most = { count: 0 };
+        Object.assign(globalThis, { skillToastMost: most });
+        new MutationObserver(() => {
+          most.count = Math.max(
+            most.count,
+            document.querySelectorAll('[data-testid="skill-toast"]').length,
+          );
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      await dialog.getByRole("button", { name: "Make a copy" }).click();
+      await expect(
+        page.getByRole("heading", { name: "Writing guide for me" }),
+      ).toBeVisible();
+      await expect(page.getByTestId("skill-toast")).toContainText(
+        "Copied. Writing guide for me starts at version 1.",
+      );
+      expect(
+        await page.evaluate(() =>
+          (globalThis as unknown as { skillToastMost: { count: number } })
+            .skillToastMost.count
+        ),
+      ).toBe(1);
+    });
+
     test("an administrator's copy defaults to the organization", async ({ page }) => {
       const { seen } = await skillsFixture(page, { role: "admin" });
       await page.goto(skillPage(IDS.writingGuide));

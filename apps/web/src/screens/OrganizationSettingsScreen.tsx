@@ -1,4 +1,13 @@
-import * as UI from "@bakery/ui";
+import { CircleAlertIcon, CircleCheckIcon, FileTextIcon } from "lucide-react";
+import { Combobox } from "@/components/ui/combobox";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
 import { ORGANIZATIONS_PATH } from "../app/auth-paths.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -9,37 +18,25 @@ import {
 } from "./security-async.tsx";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
-/** Exported so the container can move focus to the control a failure names. */
 export const ORGANIZATION_LOCALE_FIELD_ID = "organization-default-locale";
 
 export type OrganizationLocaleOption = {
-  /** Locale tag, or `""` for "Bakery default" (clears the organization default). */
   readonly value: string;
-  /** Already-translated language name. */
   readonly label: string;
 };
 
 export type OrganizationSettingsScreenProps = {
-  /** Shared async state; `null` renders the settled screen. */
   readonly async: SecurityAsyncKind | null;
-  /** The organization's name, shown in the description. */
   readonly organizationName: string;
-  /** Admins edit the default language; everyone else sees it read-only. */
   readonly canEdit: boolean;
-  /** Installed languages plus the "Bakery default" entry first. */
   readonly localeOptions: readonly OrganizationLocaleOption[];
-  /** The saved default (`""` for none). */
   readonly savedLocale: string;
-  /** The draft the Admin is editing. */
   readonly draftLocale: string;
-  /** What the feature flags currently allow; `null` while unknown. */
   readonly availability: {
     readonly signups: boolean;
     readonly organizationCreation: boolean;
   } | null;
-  /** A save succeeded and nothing has changed since. */
   readonly saved: boolean;
-  /** A save failed for a reason other than a conflict. */
   readonly saveFailed: boolean;
   readonly pending: boolean;
   readonly onDraftChange: (value: string) => void;
@@ -49,13 +46,6 @@ export type OrganizationSettingsScreenProps = {
   readonly onRefresh: () => void;
 };
 
-/**
- * `/organization/settings`: the organization's default language (editable by
- * an Admin with an optimistic-concurrency save, read-only for everyone else)
- * and the installation's feature availability (read-only for everyone).
- * There is no Paper artboard for this page; it is built only from catalog
- * components in the `settings` composition.
- */
 export function OrganizationSettingsScreen(
   {
     async,
@@ -81,21 +71,16 @@ export function OrganizationSettingsScreen(
     localeOptions.find((option) => option.value === savedLocale)?.label ??
       savedLocale;
   return (
-    <UI.SettingsContent data-testid="organization-settings">
-      <UI.PageHeader
-        description={organizationName === ""
+    <PageFrame data-testid="organization-settings">
+      <PageTitle
+        subtitle={organizationName === ""
           ? translate("organizationSettings.description")
           : `${organizationName} · ${
             translate("organizationSettings.description")
           }`}
-        flush
         title={translate("organizationSettings.title")}
-        variant="list"
       />
-      <UI.Panel>
-        <UI.PanelHead
-          title={translate("organizationSettings.language.heading")}
-        />
+      <Panel title={translate("organizationSettings.language.heading")}>
         <SecurityAsyncBoundary
           card
           emptyAction={
@@ -118,22 +103,22 @@ export function OrganizationSettingsScreen(
                   onSave();
                 }}
               >
-                <UI.Stack gap="standard">
+                <div className="flex flex-col gap-4">
                   {saved
                     ? (
-                      <UI.InlineNotice tone="success">
+                      <Notice tone="success">
                         {translate("organizationSettings.language.saved")}
-                      </UI.InlineNotice>
+                      </Notice>
                     )
                     : null}
                   {saveFailed
                     ? (
-                      <UI.InlineNotice tone="error">
+                      <Notice tone="error">
                         {translate("organizationSettings.language.saveError")}
-                      </UI.InlineNotice>
+                      </Notice>
                     )
                     : null}
-                  <UI.Combobox
+                  <Combobox
                     id={ORGANIZATION_LOCALE_FIELD_ID}
                     label={translate("organizationSettings.language.label")}
                     labelHidden
@@ -143,14 +128,14 @@ export function OrganizationSettingsScreen(
                     options={[...localeOptions]}
                     value={draftLocale}
                   />
-                  <UI.Text variant="muted">
+                  <p className="m-0 text-sm text-muted-foreground">
                     {translate("organizationSettings.language.hint")}
-                  </UI.Text>
-                  <UI.Inline gap="compact" variant="end">
-                    <UI.Button
+                  </p>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <BusyButton
                       disabled={isDisconnected(async) ||
                         draftLocale === savedLocale}
-                      loading={pending}
+                      busy={pending}
                       type="submit"
                     >
                       {translate(
@@ -158,32 +143,33 @@ export function OrganizationSettingsScreen(
                           ? "auth.common.pendingAction"
                           : "organizationSettings.language.save",
                       )}
-                    </UI.Button>
-                  </UI.Inline>
-                </UI.Stack>
+                    </BusyButton>
+                  </div>
+                </div>
               </form>
             )
             : (
-              <UI.DescriptionList>
-                <UI.DescriptionItem
+              <DescriptionList>
+                <DescriptionItem
                   data-testid="organization-locale-readonly"
                   description={translate(
                     "organizationSettings.language.readOnlyHint",
                   )}
-                  icon={<UI.IconGlyph name="document" size="large" />}
+                  icon={<FileTextIcon aria-hidden="true" className="size-5" />}
                   title={savedLabel}
                 />
-              </UI.DescriptionList>
+              </DescriptionList>
             )}
         </SecurityAsyncBoundary>
-      </UI.Panel>
-      <UI.Panel>
-        <UI.PanelHead title={translate("features.heading")} />
-        <UI.Text variant="muted">{translate("features.description")}</UI.Text>
+      </Panel>
+      <Panel
+        description={translate("features.description")}
+        title={translate("features.heading")}
+      >
         {offline && availability === null
           ? <OfflineRead />
           : (
-            <UI.DescriptionList data-testid="feature-availability">
+            <DescriptionList data-testid="feature-availability">
               <FeatureRow
                 available={availability?.signups ?? null}
                 availableKey="features.signups.available"
@@ -196,10 +182,10 @@ export function OrganizationSettingsScreen(
                 pausedKey="features.organizationCreation.paused"
                 titleKey="features.organizationCreation.title"
               />
-            </UI.DescriptionList>
+            </DescriptionList>
           )}
-      </UI.Panel>
-    </UI.SettingsContent>
+      </Panel>
+    </PageFrame>
   );
 }
 
@@ -219,17 +205,19 @@ function FeatureRow(
 ) {
   const { translate } = useI18n();
   if (available === null) {
-    return <UI.Skeleton shape="row" />;
+    return <Skeleton className="h-12 w-full" />;
   }
   return (
-    <UI.DescriptionItem
+    <DescriptionItem
       action={
-        <UI.Badge tone={available ? "success" : "neutral"}>
+        <ToneBadge tone={available ? "success" : "neutral"}>
           {translate(available ? "features.available" : "features.paused")}
-        </UI.Badge>
+        </ToneBadge>
       }
       description={translate(available ? availableKey : pausedKey)}
-      icon={<UI.IconGlyph name={available ? "check" : "alert"} size="large" />}
+      icon={available
+        ? <CircleCheckIcon aria-hidden="true" className="size-5" />
+        : <CircleAlertIcon aria-hidden="true" className="size-5" />}
       title={translate(titleKey)}
     />
   );

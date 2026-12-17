@@ -24,7 +24,7 @@ for (
       await page.goto("/installation/usage");
       await expect(page.getByRole("heading", { name: "Usage", level: 1 }))
         .toBeVisible();
-      await expect(page.getByRole("group", { name: "Period" }))
+      await expect(page.getByRole("radiogroup", { name: "Period" }))
         .toBeVisible();
       await expect(page.getByRole("button", { name: /^Provider:/ }))
         .toBeVisible();
@@ -48,7 +48,7 @@ for (
           level: 1,
         })
           .boundingBox();
-        const period = await page.getByRole("group", { name: "Period" })
+        const period = await page.getByRole("radiogroup", { name: "Period" })
           .boundingBox();
         const provider = await page.getByRole("button", { name: /^Provider:/ })
           .boundingBox();
@@ -109,9 +109,12 @@ for (
     test("Custom puts From and To on one row on a wide screen and a full row each on a phone", async ({ page }) => {
       await usageFixture(page);
       await page.goto("/installation/usage");
-      await page.getByRole("group", { name: "Period" }).getByText("Custom", {
-        exact: true,
-      }).click();
+      await page.getByRole("radiogroup", { name: "Period" }).getByText(
+        "Custom",
+        {
+          exact: true,
+        },
+      ).click();
       const from = (await page.getByRole("textbox", {
         name: "From",
         exact: true,
@@ -189,7 +192,7 @@ for (
       await expect(loading).toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "usage-loading");
-      await expect(loading.locator("[data-ui-component=skeleton]")).toHaveCount(
+      await expect(loading.locator("[data-slot=skeleton]")).toHaveCount(
         7,
       );
       await expect(page.getByRole("heading", { name: "By provider" }))
@@ -242,9 +245,12 @@ for (
       await page.goto("/installation/usage");
       await expect(page.getByRole("heading", { name: "By provider" }))
         .toBeVisible();
-      await page.getByRole("group", { name: "Period" }).getByText("Custom", {
-        exact: true,
-      }).click();
+      await page.getByRole("radiogroup", { name: "Period" }).getByText(
+        "Custom",
+        {
+          exact: true,
+        },
+      ).click();
       const from = page.getByRole("textbox", { name: "From", exact: true });
       const to = page.getByRole("textbox", { name: "To", exact: true });
       await expect(from).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
@@ -302,11 +308,16 @@ for (
       await expect(
         page.getByRole("heading", { name: "Usage is for administrators" }),
       ).toBeVisible();
-      await expect(page.locator("[data-ui-component='emptyState']"))
-        .toHaveAttribute("data-title-style", "heading");
-      const middle = await boxCentre(
-        page.locator("[data-ui-component='emptyState']"),
+      const administratorsOnly = page.locator(
+        "[data-state-name='administrators-only']",
       );
+      await expect(
+        administratorsOnly.getByRole("heading", {
+          name: "Usage is for administrators",
+          level: 1,
+        }),
+      ).toBeVisible();
+      const middle = await boxCentre(administratorsOnly);
       expect(Math.abs(
         await textCentre(
           page.getByRole("heading", { name: "Usage is for administrators" }),

@@ -1,6 +1,15 @@
+import {
+  KeyRoundIcon,
+  MonitorIcon,
+  LockIcon,
+  PlugIcon,
+  ShieldIcon,
+} from "lucide-react";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
 import {
   CONNECTED_CLIENTS_PATH,
   PASSKEYS_SETTINGS_PATH,
@@ -13,17 +22,24 @@ import {
   SecurityAsyncBoundary,
   type SecurityAsyncKind,
 } from "./security-async.tsx";
+import { SettingsRowList, SettingsRow } from "./settings-kit/settings-row.tsx";
+import { PersonIdentity } from "./settings-kit/person-avatar.tsx";
+
+const ROW_ICONS = {
+  computer: MonitorIcon,
+  key: KeyRoundIcon,
+  lock: LockIcon,
+  plug: PlugIcon,
+  shield: ShieldIcon,
+} as const;
 
 export type SecurityHubScreenProps = {
   readonly displayName: string;
   readonly email: string;
   readonly passkeyCount: number;
   readonly twoFactorEnabled: boolean;
-  /** Unused backup codes; only shown while two-factor is on. */
   readonly backupCodesRemaining: number;
-  /** Opens with "Your identity was confirmed." after re-authentication. */
   readonly confirmed: boolean;
-  /** Shared async state; `null` renders the settled screen. */
   readonly async: SecurityAsyncKind | null;
   readonly onRetry: () => void;
   readonly onReload: () => void;
@@ -31,13 +47,6 @@ export type SecurityHubScreenProps = {
   readonly linkedAccounts?: ReactNode;
 };
 
-/**
- * The account-and-security hub: who you are, then one list of the ways you
- * sign in and where you are signed in (password, passkeys, two-factor, active
- * sessions, connected apps). Each row is the control, with an arrow showing it
- * opens; two-factor, while off, offers its own "Turn on" button. Signing out
- * lives in the account menu.
- */
 export function SecurityHubScreen(
   {
     async,
@@ -55,20 +64,21 @@ export function SecurityHubScreen(
 ) {
   const { translate } = useI18n();
   const navigate = useNavigate();
-  const SecurityRow = (
+  const HubRow = (
     { description, icon, summary, title, to }: {
       readonly description: string;
-      readonly icon: "lock" | "key" | "computer" | "plug" | "shield";
+      readonly icon: keyof typeof ROW_ICONS;
       readonly summary?: ReactNode;
       readonly title: string;
       readonly to: string;
     },
-  ) => (
-    <div role="listitem">
-      <UI.SettingsIndexRow
+  ) => {
+    const Icon = ROW_ICONS[icon];
+    return (
+      <SettingsRow
         description={description}
         href={to}
-        icon={<UI.IconGlyph name={icon} size="large" />}
+        icon={<Icon />}
         onClick={(event) => {
           if (
             event.defaultPrevented || event.button !== 0 || event.metaKey ||
@@ -80,15 +90,13 @@ export function SecurityHubScreen(
         summary={summary}
         title={title}
       />
-    </div>
-  );
+    );
+  };
   return (
-    <UI.SettingsContent data-testid="security-hub">
-      <UI.PageHeader
-        description={translate("auth.settings.security.description")}
-        flush
+    <PageFrame data-testid="security-hub">
+      <PageTitle
         title={translate("auth.settings.security.title")}
-        variant="list"
+        subtitle={translate("auth.settings.security.description")}
       />
       <SecurityAsyncBoundary
         emptyDescription={translate("settings.security.emptyDescription")}
@@ -101,37 +109,25 @@ export function SecurityHubScreen(
       >
         {confirmed
           ? (
-            <UI.InlineNotice tone="success">
+            <Notice tone="success">
               {translate("auth.settings.security.identityConfirmed")}
-            </UI.InlineNotice>
+            </Notice>
           )
           : null}
-        <UI.Panel>
-          <UI.Identity
-            avatar={{ alt: displayName, size: "large" }}
-            detail={email}
-            name={displayName}
-            showType={false}
-            type="person"
-          />
-        </UI.Panel>
-        <UI.Panel padding="flush">
-          <UI.PanelHead
-            divided
-            title={translate("settings.security.signInMethods")}
-          />
-          <UI.Stack
-            aria-label={translate("settings.security.signInMethods")}
-            gap="none"
-            role="list"
+        <Panel>
+          <PersonIdentity detail={email} name={displayName} />
+        </Panel>
+        <Panel title={translate("settings.security.signInMethods")}>
+          <SettingsRowList
+            label={translate("settings.security.signInMethods")}
           >
-            <SecurityRow
+            <HubRow
               description={translate("settings.security.passwordDescription")}
               icon="lock"
               title={translate("settings.security.passwordTitle")}
               to={PASSWORD_SETTINGS_PATH}
             />
-            <SecurityRow
+            <HubRow
               description={passkeyCount === 0
                 ? translate("settings.security.passkeysNone")
                 : translate("settings.security.passkeysCount", {
@@ -143,62 +139,54 @@ export function SecurityHubScreen(
             />
             {twoFactorEnabled
               ? (
-                <SecurityRow
+                <HubRow
                   description={translate(
                     "auth.settings.security.twoFactorDescriptionOn",
                     { count: backupCodesRemaining },
                   )}
                   icon="shield"
                   summary={
-                    <UI.Badge tone="success">
+                    <ToneBadge tone="success">
                       {translate("auth.twoFactor.enabled")}
-                    </UI.Badge>
+                    </ToneBadge>
                   }
                   title={translate("auth.settings.security.twoFactorTitle")}
                   to={TWO_FACTOR_SETTINGS_PATH}
                 />
               )
               : (
-                <div role="listitem">
-                  <UI.SettingsIndexRow
-                    action={
-                      <UI.Button
-                        aria-label={translate(
-                          "settings.security.setUpTwoFactorAria",
-                        )}
-                        onClick={() =>
-                          void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
-                        variant="secondary"
-                      >
-                        {translate("auth.settings.security.turnOn")}
-                      </UI.Button>
-                    }
-                    description={translate(
-                      "auth.settings.security.twoFactorDescriptionOff",
-                    )}
-                    icon={<UI.IconGlyph name="shield" size="large" />}
-                    summary={
-                      <UI.Badge tone="neutral">
-                        {translate("auth.settings.security.twoFactorOff")}
-                      </UI.Badge>
-                    }
-                    title={translate("auth.settings.security.twoFactorTitle")}
-                  />
-                </div>
+                <SettingsRow
+                  actions={
+                    <Button
+                      aria-label={translate(
+                        "settings.security.setUpTwoFactorAria",
+                      )}
+                      onClick={() =>
+                        void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
+                      variant="outline"
+                    >
+                      {translate("auth.settings.security.turnOn")}
+                    </Button>
+                  }
+                  description={translate(
+                    "auth.settings.security.twoFactorDescriptionOff",
+                  )}
+                  icon={<ShieldIcon />}
+                  summary={
+                    <ToneBadge tone="neutral">
+                      {translate("auth.settings.security.twoFactorOff")}
+                    </ToneBadge>
+                  }
+                  title={translate("auth.settings.security.twoFactorTitle")}
+                />
               )}
-          </UI.Stack>
-        </UI.Panel>
-        <UI.Panel padding="flush">
-          <UI.PanelHead
-            divided
-            title={translate("settings.security.whereSignedIn")}
-          />
-          <UI.Stack
-            aria-label={translate("settings.security.whereSignedIn")}
-            gap="none"
-            role="list"
+          </SettingsRowList>
+        </Panel>
+        <Panel title={translate("settings.security.whereSignedIn")}>
+          <SettingsRowList
+            label={translate("settings.security.whereSignedIn")}
           >
-            <SecurityRow
+            <HubRow
               description={translate(
                 "auth.settings.security.activeSessionsDescription",
               )}
@@ -206,16 +194,16 @@ export function SecurityHubScreen(
               title={translate("auth.sessions.title")}
               to={SESSIONS_SETTINGS_PATH}
             />
-            <SecurityRow
+            <HubRow
               description={translate("settings.security.clientsDescription")}
               icon="plug"
               title={translate("auth.settings.clients.title")}
               to={CONNECTED_CLIENTS_PATH}
             />
-          </UI.Stack>
-        </UI.Panel>
+          </SettingsRowList>
+        </Panel>
         {linkedAccounts}
       </SecurityAsyncBoundary>
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }

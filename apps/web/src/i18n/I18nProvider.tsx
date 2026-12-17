@@ -14,7 +14,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import * as UI from "@bakery/ui";
+import { persistLocale, readStoredLocale } from "../app/locale-cache.ts";
 import {
   browserTimeZone,
   initialLocale,
@@ -50,7 +50,7 @@ function fixtureLocaleOverride(): string | null {
 type PresentationState = Presentation;
 
 function initialPresentation(): PresentationState {
-  const cached = UI.readStoredLocale();
+  const cached = readStoredLocale();
   const locale = initialLocale({
     fixtureLocale: fixtureLocaleOverride(),
     cachedLocale: cached?.locale ?? null,
@@ -78,7 +78,7 @@ export function I18nProvider({ children }: { readonly children: ReactNode }) {
     // Only a settled answer is cached; a provisional one (the organization's
     // preferences are still loading) must not replace a better cached value.
     if (options.persist !== false) {
-      UI.persistLocale({ locale: next.locale, dir: next.direction });
+      persistLocale({ locale: next.locale, dir: next.direction });
     }
     setPresentation((current) =>
       current.locale === next.locale &&

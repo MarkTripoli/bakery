@@ -1,5 +1,18 @@
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import {
+  DataText,
+  Notice,
+  PageFrame,
+  PageTitle,
+  Panel,
+} from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
+import { DataTable, StackedRow } from "@/components/ui/data-table";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
 import type {
   InstallationUncertainActions,
   InstallationUpdateStatus,
@@ -18,16 +31,22 @@ import {
   type UpdateRow,
 } from "./updates/update-history.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { RadioGroup } from "@/components/ui/radio-group";
+import { RadioChoice } from "./settings-kit/choices.tsx";
+import { CodeText } from "./settings-kit/code-text.tsx";
+import { DismissibleNotice } from "./settings-kit/dismissible-notice.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
 
 export type UpdatesScreenState = "loading" | "error" | "notFound" | "ready";
 export type UpdatePolicyValue = "go_back" | "ask";
 
 export type UpdatePolicyForm = {
-  /** The choice shown, or null until the settings are read. */
   readonly value: UpdatePolicyValue | null;
   readonly dirty: boolean;
   readonly saving: boolean;
-  /** Why the choice cannot be changed now: a restore holds Bakery, or an update runs. */
+
   readonly lock: "held" | "paused" | null;
   readonly problem: "conflict" | "failed" | null;
   readonly saved: boolean;
@@ -45,9 +64,9 @@ export type InstallationUpdatesScreenProps = {
   readonly uncertain: InstallationUncertainActions | null;
   readonly policy: UpdatePolicyForm;
   readonly dismissing: boolean;
-  /** The last Dismiss was refused or did not arrive: the notice stays, and says why. */
+
   readonly dismissFailed: boolean;
-  /** The held outside actions could not be read: said, not hidden. */
+
   readonly uncertainFailed: boolean;
   readonly onRetry: () => void;
   readonly onRetryUncertain: () => void;
@@ -60,13 +79,10 @@ export type InstallationUpdatesScreenProps = {
   readonly onOpenRestore: () => void;
 };
 
-/** The id of the held outside actions section, so "See them" can move there. */
 const HELD_SECTION = "installation-updates-held";
 
-/** Draws one slot; `after` is punctuation that must stay on its line. */
 type SlotNode = (after: string) => ReactNode;
 
-/** A sentence whose slots are nodes: a release with its full id, a command. */
 function Sentence(
   { text, nodes }: {
     readonly text: string;
@@ -103,7 +119,6 @@ function Release(
   );
 }
 
-/** A release slot, or nothing when the event has no such release. */
 function releaseNode(id: string | null): SlotNode | null {
   return id === null ? null : (after) => <Release after={after} id={id} />;
 }
@@ -114,18 +129,9 @@ function Command(
     readonly after?: string;
   },
 ) {
-  return (
-    <UI.DataText fit trailing={after} variant="code">
-      {children}
-    </UI.DataText>
-  );
+  return <CodeText after={after}>{children}</CodeText>;
 }
 
-/**
- * Updates (#59 slice 4, design-ux revisions 3 and 4): which version runs, the
- * one Bakery can go back to, what happens when an update fails, and the
- * history. Updates themselves are started on the server, never here.
- */
 export function InstallationUpdatesScreen(
   props: InstallationUpdatesScreenProps,
 ) {
@@ -153,86 +159,75 @@ export function InstallationUpdatesScreen(
   }
 
   return (
-    <UI.SettingsContent data-page="installation-updates" variant="wide">
-      <UI.Stack gap="standard">
-        <UI.PageHeader
-          description={translate("installation.updates.description")}
-          flush
-          title={translate("installation.updates.title")}
-          variant="list"
-        />
-        {state === "loading"
-          ? (
-            <LoadingArea page>
-              <UI.Panel>
-                <UI.Stack
-                  aria-busy="true"
-                  aria-label={translate("installation.updates.loading")}
-                  gap="standard"
+    <PageFrame data-page="installation-updates" wide>
+      <PageTitle
+        subtitle={translate("installation.updates.description")}
+        title={translate("installation.updates.title")}
+      />
+      {state === "loading"
+        ? (
+          <LoadingArea page>
+            <Panel>
+              <SkeletonRows
+                label={translate("installation.updates.loading")}
+                className="gap-4"
+                rows={4}
+              />
+            </Panel>
+          </LoadingArea>
+        )
+        : state === "error" || status === null
+        ? (
+          <Panel>
+            <LoadFailed
+              action={
+                <Button
+                  onClick={props.onRetry}
+                  type="button"
+                  variant="outline"
                 >
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                </UI.Stack>
-              </UI.Panel>
-            </LoadingArea>
-          )
-          : state === "error" || status === null
-          ? (
-            <UI.Panel>
-              <LoadFailed
-                action={
-                  <UI.Button onClick={props.onRetry} variant="secondary">
-                    {translate("core.actions.retry")}
-                  </UI.Button>
-                }
-                data-span="column"
-                title={translate("installation.updates.error")}
-              />
-            </UI.Panel>
-          )
-          : (
-            <>
-              <FailureNotice
-                dateTime={dateTime}
-                dismissing={props.dismissing}
-                onDismiss={props.onDismiss}
-                status={status}
-              />
-              {props.dismissFailed
-                ? (
-                  <UI.InlineNotice
-                    data-result="dismiss-failed"
-                    role="alert"
-                    tone="error"
-                  >
-                    {translate("installation.updates.notice.dismissFailed")}
-                  </UI.InlineNotice>
-                )
-                : null}
-              <Facts date={date} status={status} />
-              <Held
-                date={date}
-                failed={props.uncertainFailed}
-                onRetry={props.onRetryUncertain}
-                uncertain={props.uncertain}
-              />
-              <Policy {...props} />
-              <History {...props} dateTime={dateTime} />
-            </>
-          )}
-      </UI.Stack>
-    </UI.SettingsContent>
+                  {translate("core.actions.retry")}
+                </Button>
+              }
+              data-span="column"
+              title={translate("installation.updates.error")}
+            />
+          </Panel>
+        )
+        : (
+          <>
+            <FailureNotice
+              dateTime={dateTime}
+              dismissing={props.dismissing}
+              onDismiss={props.onDismiss}
+              status={status}
+            />
+            {props.dismissFailed
+              ? (
+                <Notice
+                  data-result="dismiss-failed"
+                  role="alert"
+                  tone="error"
+                >
+                  {translate("installation.updates.notice.dismissFailed")}
+                </Notice>
+              )
+              : null}
+            <Facts date={date} status={status} />
+            <Held
+              date={date}
+              failed={props.uncertainFailed}
+              onRetry={props.onRetryUncertain}
+              uncertain={props.uncertain}
+            />
+            <Policy {...props} />
+            <History {...props} dateTime={dateTime} />
+          </>
+        )}
+    </PageFrame>
   );
 }
 
-/**
- * The one notice slot at the top (design revision 6). While Bakery is not
- * healthy it holds the health notice, which cannot be dismissed; the notice for
- * the last update that did not go through comes back with Dismiss when health
- * does.
- */
 function FailureNotice(
   { status, dismissing, onDismiss, dateTime }: {
     readonly status: InstallationUpdateStatus;
@@ -263,12 +258,14 @@ function FailureNotice(
       ),
     };
     return (
-      <UI.InlineNotice data-notice="not-healthy" role="alert" tone="error">
-        <UI.Stack gap="tight">
-          <UI.Text variant="strong">
-            {translate("installation.updates.notHealthy.title")}
-          </UI.Text>
-          <UI.Text>
+      <Notice
+        data-notice="not-healthy"
+        role="alert"
+        title={translate("installation.updates.notHealthy.title")}
+        tone="error"
+      >
+        <div className="flex flex-col gap-1">
+          <p className="m-0">
             <Sentence
               nodes={nodes}
               text={translate("installation.updates.notHealthy.body", {
@@ -276,10 +273,10 @@ function FailureNotice(
                 command: slot("command"),
               })}
             />
-          </UI.Text>
+          </p>
           {stayed
             ? (
-              <UI.Text>
+              <p className="m-0">
                 <Sentence
                   nodes={stayNodes}
                   text={translate(
@@ -293,11 +290,11 @@ function FailureNotice(
                     },
                   )}
                 />
-              </UI.Text>
+              </p>
             )
             : null}
-        </UI.Stack>
-      </UI.InlineNotice>
+        </div>
+      </Notice>
     );
   }
   const notice = failureNotice(failure);
@@ -321,32 +318,27 @@ function FailureNotice(
     when: when(failure.at),
   };
   return (
-    <UI.InlineNotice
+    <Notice
       action={
-        <UI.Inline gap="compact" variant={phone ? "actions" : "flow"}>
-          <UI.Button
-            loading={dismissing}
-            onClick={() => onDismiss(failure.id)}
-            variant="secondary"
-          >
-            {translate("installation.updates.notice.dismiss")}
-          </UI.Button>
-        </UI.Inline>
+        <BusyButton
+          busy={dismissing}
+          className={phone ? "w-full" : undefined}
+          onClick={() => onDismiss(failure.id)}
+          type="button"
+          variant="outline"
+        >
+          {translate("installation.updates.notice.dismiss")}
+        </BusyButton>
       }
-      actionLayout="below"
       data-failure={failure.kind}
       role="status"
+      title={<Sentence nodes={nodes} text={translate(notice.title, values)} />}
       tone={notice.tone}
     >
-      <UI.Stack gap="tight">
-        <UI.Text variant="strong">
-          <Sentence nodes={nodes} text={translate(notice.title, values)} />
-        </UI.Text>
-        <UI.Text>
-          <Sentence nodes={nodes} text={translate(notice.body, values)} />
-        </UI.Text>
-      </UI.Stack>
-    </UI.InlineNotice>
+      <p className="m-0">
+        <Sentence nodes={nodes} text={translate(notice.body, values)} />
+      </p>
+    </Notice>
   );
 }
 
@@ -360,18 +352,20 @@ function Facts(
   const running = runningFact(status);
   const previous = previousFact(status);
   return (
-    <UI.Panel data-section="facts">
-      <UI.PanelHead title={translate("installation.updates.facts.title")} />
-      <UI.DescriptionList labels="quiet">
-        <UI.DescriptionItem
+    <Panel
+      data-section="facts"
+      title={translate("installation.updates.facts.title")}
+    >
+      <DescriptionList labels="quiet">
+        <DescriptionItem
           action={
-            <UI.Badge tone={status.healthy ? "success" : "danger"}>
+            <ToneBadge tone={status.healthy ? "success" : "danger"}>
               {translate(
                 status.healthy
                   ? "installation.updates.facts.healthy"
                   : "installation.updates.facts.notHealthy",
               )}
-            </UI.Badge>
+            </ToneBadge>
           }
           data-fact="running"
           description={
@@ -389,7 +383,7 @@ function Facts(
           }
           title={translate("installation.updates.facts.running")}
         />
-        <UI.DescriptionItem
+        <DescriptionItem
           data-fact="previous"
           description={previous.key ===
               "installation.updates.facts.previousNone"
@@ -410,7 +404,7 @@ function Facts(
             )}
           title={translate("installation.updates.facts.previous")}
         />
-        <UI.DescriptionItem
+        <DescriptionItem
           data-fact="started"
           description={
             <Sentence
@@ -426,9 +420,13 @@ function Facts(
           }
           title={translate("installation.updates.facts.started")}
         />
-      </UI.DescriptionList>
-    </UI.Panel>
+      </DescriptionList>
+    </Panel>
   );
+}
+
+function Hint({ children }: { readonly children: ReactNode }) {
+  return <p className="m-0 text-sm text-muted-foreground">{children}</p>;
 }
 
 function Policy(props: InstallationUpdatesScreenProps) {
@@ -452,21 +450,24 @@ function Policy(props: InstallationUpdatesScreenProps) {
   const saved = choices.find((choice) => choice.value === policy.value) ??
     choices[0]!;
   return (
-    <UI.Panel data-section="policy">
-      <UI.PanelHead title={translate("installation.updates.policy.title")} />
+    <Panel
+      data-section="policy"
+      title={translate("installation.updates.policy.title")}
+    >
       {locked
         ? (
           <>
-            <UI.DescriptionList labels="quiet">
-              <UI.DescriptionItem
+            <DescriptionList labels="quiet">
+              <DescriptionItem
                 action={policy.lock === "held"
                   ? (
-                    <UI.Button
+                    <Button
                       onClick={props.onOpenRestore}
-                      variant="secondary"
+                      type="button"
+                      variant="outline"
                     >
                       {translate("installation.updates.policy.heldLink")}
-                    </UI.Button>
+                    </Button>
                   )
                   : undefined}
                 actionPlacement="below"
@@ -474,71 +475,69 @@ function Policy(props: InstallationUpdatesScreenProps) {
                 description={translate(saved.description)}
                 title={translate(saved.label)}
               />
-            </UI.DescriptionList>
-            <UI.Text variant="hint">
+            </DescriptionList>
+            <Hint>
               {translate(
                 policy.lock === "held"
                   ? "installation.updates.policy.lockedHeld"
                   : "installation.updates.policy.lockedPaused",
               )}
-            </UI.Text>
+            </Hint>
           </>
         )
         : (
-          <UI.Stack
+          <RadioGroup
             aria-label={translate("installation.updates.policy.title")}
-            gap="tight"
-            role="radiogroup"
+            className="flex flex-col gap-2"
+            disabled={disabled}
+            name="update-failure-policy"
+            onValueChange={(value) => {
+              const choice = choices.find((entry) => entry.value === value);
+              if (choice) props.onPolicyChange(choice.value);
+            }}
+            value={policy.value}
           >
             {choices.map((choice) => (
-              <UI.Stack gap="none" key={choice.value}>
-                <UI.Radio
-                  checked={policy.value === choice.value}
-                  disabled={disabled}
-                  name="update-failure-policy"
-                  onChange={() => props.onPolicyChange(choice.value)}
-                  value={choice.value}
-                >
-                  {translate(choice.label)}
-                </UI.Radio>
-                <UI.Text variant="hint">
-                  {translate(choice.description)}
-                </UI.Text>
-              </UI.Stack>
+              <RadioChoice
+                description={translate(choice.description)}
+                disabled={disabled}
+                key={choice.value}
+                label={translate(choice.label)}
+                value={choice.value}
+              />
             ))}
-          </UI.Stack>
+          </RadioGroup>
         )}
-      <UI.Text variant="hint">
-        {translate("installation.updates.policy.help")}
-      </UI.Text>
+      <Hint>{translate("installation.updates.policy.help")}</Hint>
       {!locked && (policy.dirty || policy.saving)
         ? (
-          <UI.Inline>
-            <UI.Button
+          <div className="flex flex-wrap gap-2">
+            <BusyButton
+              busy={policy.saving}
               data-action="save-policy"
               disabled={disabled}
-              loading={policy.saving}
               onClick={props.onSave}
+              type="button"
             >
               {translate("installation.updates.policy.save")}
-            </UI.Button>
-          </UI.Inline>
+            </BusyButton>
+          </div>
         )
         : null}
-      {/* Every result of pressing Save shows here, right under the button. */}
       {policy.saved
         ? (
-          <UI.Toast
+          <DismissibleNotice
+            autoDismiss
             data-result="saved"
+            dismissLabel="Dismiss notification"
             onDismiss={props.onSavedShown}
-            tone="success"
           >
             {translate("installation.updates.policy.saved")}
-          </UI.Toast>
+          </DismissibleNotice>
         )
         : null}
       {policy.problem === null ? null : (
-        <UI.InlineNotice
+        <Notice
           data-result={policy.problem}
           role="alert"
           tone={policy.problem === "conflict" ? "warning" : "error"}
@@ -548,9 +547,9 @@ function Policy(props: InstallationUpdatesScreenProps) {
               ? "installation.updates.policy.conflict"
               : "installation.updates.policy.failed",
           )}
-        </UI.InlineNotice>
+        </Notice>
       )}
-    </UI.Panel>
+    </Panel>
   );
 }
 
@@ -585,54 +584,53 @@ function History(
   };
   const by = (row: UpdateRow) => translate(row.by, { by: row.event.by ?? "" });
   const badge = (row: UpdateRow) => (
-    <UI.Badge tone={row.tone}>{translate(row.result)}</UI.Badge>
+    <ToneBadge tone={row.tone}>{translate(row.result)}</ToneBadge>
   );
   return (
-    <UI.Panel data-section="history">
-      <UI.PanelHead title={translate("installation.updates.history.title")} />
+    <Panel
+      data-section="history"
+      title={translate("installation.updates.history.title")}
+    >
       {history.state === "loading"
         ? (
           <LoadingArea>
-            <UI.Stack
-              aria-busy="true"
-              aria-label={translate("installation.updates.loading")}
-              gap="tight"
-            >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <SkeletonRows
+              label={translate("installation.updates.loading")}
+              rows={5}
+            />
           </LoadingArea>
         )
         : history.state === "error" && history.rows.length === 0
         ? (
-          <UI.InlineNotice
+          <Notice
             action={
-              <UI.Button onClick={props.onRetryHistory} variant="secondary">
+              <Button
+                onClick={props.onRetryHistory}
+                type="button"
+                variant="outline"
+              >
                 {translate("core.actions.retry")}
-              </UI.Button>
+              </Button>
             }
             role="alert"
             tone="error"
           >
             {translate("installation.updates.history.error")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : history.rows.length === 0
         ? (
-          <UI.EmptyState
+          <SettingsEmpty
             description={translate("installation.updates.history.empty.body")}
-            span="column"
+            headingLevel={3}
             title={translate("installation.updates.history.empty.title")}
           />
         )
         : phone
         ? (
-          <UI.Stack gap="none">
+          <div className="flex flex-col">
             {history.rows.map((row) => (
-              <UI.StackedRow
+              <StackedRow
                 data-event={row.event.id}
                 flush
                 key={row.event.id}
@@ -640,14 +638,14 @@ function History(
                 title={dateTime(row.event.at)}
                 titleLines="wrap"
               >
-                <UI.Text>{what(row)}</UI.Text>
-                <UI.Text variant="caption">{by(row)}</UI.Text>
-              </UI.StackedRow>
+                <span>{what(row)}</span>
+                <span className="text-xs text-muted-foreground">{by(row)}</span>
+              </StackedRow>
             ))}
-          </UI.Stack>
+          </div>
         )
         : (
-          <UI.DataTable
+          <DataTable
             caption={translate("installation.updates.history.title")}
             captionHidden
             columns={[
@@ -683,41 +681,42 @@ function History(
         )}
       {history.state === "error" && history.rows.length > 0
         ? (
-          <UI.InlineNotice
+          <Notice
             action={
-              <UI.Button
+              <Button
                 data-paged-retry="updates"
                 onClick={props.onLoadMore}
-                variant="secondary"
+                type="button"
+                variant="outline"
               >
                 {translate("core.actions.retry")}
-              </UI.Button>
+              </Button>
             }
             data-result="history-more-failed"
             role="alert"
             tone="error"
           >
             {translate("installation.updates.history.moreError")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
       {history.hasMore &&
           !(history.state === "error" && history.rows.length > 0)
         ? (
-          <UI.Inline>
-            <UI.Button
+          <div className="flex flex-wrap gap-2">
+            <BusyButton
+              busy={history.loadingMore}
               data-paged-more="updates"
-              loading={history.loadingMore}
               onClick={props.onLoadMore}
               type="button"
-              variant="secondary"
+              variant="outline"
             >
               {translate("installation.updates.history.loadMore")}
-            </UI.Button>
-          </UI.Inline>
+            </BusyButton>
+          </div>
         )
         : null}
-    </UI.Panel>
+    </Panel>
   );
 }
 
@@ -731,66 +730,63 @@ function Held(
 ) {
   const { translate } = useI18n();
   const phone = useShellViewport() === "phone";
+  const title = translate("installation.updates.held.title");
   if (failed) {
     return (
-      <UI.Panel data-section="held" id={HELD_SECTION}>
-        <UI.PanelHead title={translate("installation.updates.held.title")} />
-        <UI.InlineNotice
+      <Panel data-section="held" id={HELD_SECTION} title={title}>
+        <Notice
           action={
-            <UI.Button onClick={onRetry} variant="secondary">
+            <Button onClick={onRetry} type="button" variant="outline">
               {translate("core.actions.retry")}
-            </UI.Button>
+            </Button>
           }
           data-result="held-failed"
           role="alert"
           tone="error"
         >
           {translate("installation.updates.held.error")}
-        </UI.InlineNotice>
-      </UI.Panel>
+        </Notice>
+      </Panel>
     );
   }
   if (uncertain === null || uncertain.total === 0) return null;
   return (
-    <UI.Panel data-section="held" id={HELD_SECTION}>
-      <UI.PanelHead title={translate("installation.updates.held.title")} />
-      <UI.Text variant="muted">
+    <Panel data-section="held" id={HELD_SECTION} title={title}>
+      <p className="m-0 text-sm text-muted-foreground">
         {translate("installation.updates.held.body", {
           count: uncertain.total,
         })}
-      </UI.Text>
+      </p>
       {phone
         ? (
-          <UI.Stack gap="none">
+          <div className="flex flex-col">
             {uncertain.kinds.map((row) => (
-              <UI.StackedRow
+              <StackedRow
                 data-held={row.operation}
                 flush
                 key={row.operation}
                 title={row.operation}
                 titleLines="wrap"
               >
-                <UI.Text variant="caption">
+                <span className="text-xs text-muted-foreground">
                   {translate("installation.updates.held.row", {
                     count: row.count,
                     date: date(row.since),
                   })}
-                </UI.Text>
-              </UI.StackedRow>
+                </span>
+              </StackedRow>
             ))}
-          </UI.Stack>
+          </div>
         )
         : (
-          <UI.DataTable
-            caption={translate("installation.updates.held.title")}
+          <DataTable
+            caption={title}
             captionHidden
             columns={[
               {
                 id: "action",
                 header: translate("installation.updates.held.action"),
-                cell: (row) => (
-                  <UI.DataText fit variant="code">{row.operation}</UI.DataText>
-                ),
+                cell: (row) => <DataText>{row.operation}</DataText>,
               },
               {
                 id: "count",
@@ -810,6 +806,6 @@ function Held(
             state="ready"
           />
         )}
-    </UI.Panel>
+    </Panel>
   );
 }
