@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import type { ReactNode } from "react";
 import {
   CircleAlertIcon,
@@ -188,7 +189,8 @@ export function SidebarNav(
         : null}
       {newTask
         ? (
-          <button
+          <Button
+            variant="ghost"
             aria-current={newTask.selected ? "page" : undefined}
             aria-label={compact ? newTask.label : undefined}
             data-slot="sidebar-new-task"
@@ -196,7 +198,7 @@ export function SidebarNav(
             title={compact ? newTask.label : undefined}
             type="button"
             className={cn(
-              "mt-3 box-border flex min-h-[max(2.25rem,2.3125rem)] w-full shrink-0 cursor-pointer items-center gap-3 rounded-lg border border-border bg-foreground/[0.04] px-2.5 text-left text-base/6 font-medium text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-sidebar-accent pointer-coarse:min-h-11",
+              "mt-3 box-border flex h-auto min-h-[max(2.25rem,2.3125rem)] justify-start whitespace-normal active:not-aria-[haspopup]:translate-y-0 w-full shrink-0 cursor-pointer items-center gap-3 rounded-lg border border-border bg-foreground/[0.04] px-2.5 text-left text-base/6 font-medium text-sidebar-foreground outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-sidebar-accent pointer-coarse:min-h-11",
               compact && "justify-center px-0",
             )}
           >
@@ -214,7 +216,7 @@ export function SidebarNav(
                 </kbd>
               )
               : null}
-          </button>
+          </Button>
         )
         : null}
       <div

@@ -1418,6 +1418,7 @@ a.bakery-application-rail__link:hover {
   > [data-slot="shell-sidebar"] {
   block-size: 100dvb;
   inset-block-start: 0;
+  min-block-size: 0;
   position: sticky;
 }
 

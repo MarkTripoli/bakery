@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { isFile, TypeScriptProject } from "./lib/typescript-project.mjs";
 import { parseRouteReferenceLedger } from "../packages/ui/catalog/route-references.ts";
+import { isTailwindSource } from "./ui-css.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const UI_PACKAGE_NAME = "@bakery/ui";
@@ -712,10 +713,11 @@ export function discoverUiIdentities(
       tailwindModules.set(
         file,
         !inShadcnLibrary(file) &&
-          moduleTargets(source).some(({ specifier }) => {
-            const resolved = resolver.resolveModule(file, specifier);
-            return Boolean(resolved?.path && inShadcnLibrary(resolved.path));
-          }),
+          (isTailwindSource(relative(root, file).split(sep).join("/")) ||
+            moduleTargets(source).some(({ specifier }) => {
+              const resolved = resolver.resolveModule(file, specifier);
+              return Boolean(resolved?.path && inShadcnLibrary(resolved.path));
+            })),
       );
     }
     return tailwindModules.get(file);

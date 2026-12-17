@@ -185,6 +185,11 @@ const tailwindSourceDirectories = [
   "apps/web/src/pages/shared/",
 ];
 
+export function isTailwindSource(path: string): boolean {
+  return tailwindSourceFiles.has(path) ||
+    tailwindSourceDirectories.some((directory) => path.startsWith(directory));
+}
+
 const tailwindSourceFiles = new Set([
   "apps/web/src/shell/AppLayout.tsx",
   "apps/web/src/shell/HeldBanner.tsx",

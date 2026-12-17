@@ -1,3 +1,5 @@
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
@@ -63,7 +65,7 @@ export function CommandMenu(
           <DialogPrimitive.Title className="sr-only">
             {inputLabel}
           </DialogPrimitive.Title>
-          <input
+          <Input
             aria-activedescendant={shown.length === 0
               ? undefined
               : optionId(current)}
@@ -73,7 +75,7 @@ export function CommandMenu(
             aria-label={inputLabel}
             autoComplete="off"
             data-slot="command-input"
-            className="h-11 w-full shrink-0 border-0 border-b border-border bg-transparent px-4 text-sm text-foreground outline-0 placeholder:text-muted-foreground"
+            className="h-11 w-full shrink-0 rounded-none border-0 border-b border-border bg-transparent px-4 text-sm text-foreground shadow-none outline-0 placeholder:text-muted-foreground focus-visible:border-border focus-visible:ring-0 md:text-sm dark:bg-transparent"
             onChange={(event) => {
               setActive(0);
               onQueryChange(event.target.value);
@@ -113,10 +115,11 @@ export function CommandMenu(
                         ? null
                         : (
                           <li key={item.id} role="presentation">
-                            <button
+                            <Button
+                              variant="ghost"
                               aria-selected={index === current}
                               className={cn(
-                                "flex h-[2.125rem] w-full cursor-pointer items-center justify-between gap-3 rounded-md border-0 bg-transparent px-3 text-left text-sm text-foreground outline-none pointer-coarse:h-11",
+                                "flex h-[2.125rem] w-full cursor-pointer items-center justify-between font-normal whitespace-normal active:not-aria-[haspopup]:translate-y-0 gap-3 rounded-md border-0 bg-transparent px-3 text-left text-sm text-foreground outline-none pointer-coarse:h-11",
                                 index === current && "bg-muted",
                               )}
                               id={optionId(index)}
@@ -137,7 +140,7 @@ export function CommandMenu(
                                   </kbd>
                                 )
                                 : null}
-                            </button>
+                            </Button>
                           </li>
                         )
                     )}

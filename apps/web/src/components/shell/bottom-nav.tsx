@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
@@ -69,16 +70,20 @@ export function BottomNav(
           </li>
         ))}
         <li className="flex min-w-0 flex-1">
-          <button
+          <Button
+            variant="ghost"
             aria-expanded={more.expanded}
             aria-haspopup="dialog"
-            className={TAB}
+            className={cn(
+              TAB,
+              "h-auto rounded-none border-0 font-normal whitespace-normal active:not-aria-[haspopup]:translate-y-0",
+            )}
             onClick={more.onSelect}
             type="button"
           >
             {more.icon}
             <TabLabel>{more.label}</TabLabel>
-          </button>
+          </Button>
         </li>
       </ul>
       {note
