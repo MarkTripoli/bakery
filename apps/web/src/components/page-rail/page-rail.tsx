@@ -152,16 +152,24 @@ export function RailNote({ children }: { readonly children: ReactNode }) {
 }
 
 export function RailError(
-  { message, onRetry, retry }: {
+  { message, onRetry, retry, retryLabel }: {
     readonly message: string;
     readonly retry: string;
+    readonly retryLabel: string;
     readonly onRetry: () => void;
   },
 ) {
   return (
     <div className="flex flex-col items-start gap-2">
       <RailNote>{message}</RailNote>
-      <Button size="sm" variant="outline" onClick={onRetry}>{retry}</Button>
+      <Button
+        size="sm"
+        variant="outline"
+        aria-label={retryLabel}
+        onClick={onRetry}
+      >
+        {retry}
+      </Button>
     </div>
   );
 }

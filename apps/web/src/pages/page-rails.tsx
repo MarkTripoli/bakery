@@ -66,7 +66,11 @@ function TaskLink({ id, title }: { id: string; title: string }) {
 }
 
 function RailFailed(
-  { error, onRetry }: { readonly error: unknown; readonly onRetry: () => void },
+  { error, onRetry, panel }: {
+    readonly error: unknown;
+    readonly panel: string;
+    readonly onRetry: () => void;
+  },
 ) {
   const { translate: t } = useI18n();
   if (isForbiddenFailure(error)) {
@@ -76,6 +80,7 @@ function RailFailed(
     <RailError
       message={t("tasks.rails.failed")}
       retry={t("tasks.rails.retry")}
+      retryLabel={t("tasks.rails.retryLabel", { panel })}
       onRetry={onRetry}
     />
   );
@@ -122,6 +127,7 @@ export function InboxRail() {
           ? (
             <RailFailed
               error={running.error}
+              panel={t("tasks.rails.running.title")}
               onRetry={() => void running.refetch()}
             />
           )
@@ -157,6 +163,7 @@ export function InboxRail() {
           ? (
             <RailFailed
               error={inbox.error}
+              panel={t("tasks.rails.answered.title")}
               onRetry={() => void inbox.refetch()}
             />
           )
@@ -252,6 +259,7 @@ export function TasksRail() {
         ? (
           <RailFailed
             error={tasks.error ?? merged.error}
+            panel={t("tasks.rails.week.title")}
             onRetry={() =>
               void Promise.all([tasks.refetch(), merged.refetch()])}
           />
@@ -346,6 +354,7 @@ export function NewTaskRail(
           ? (
             <RailFailed
               error={recent.error}
+              panel={t("tasks.rails.recent.title")}
               onRetry={() => void recent.refetch()}
             />
           )

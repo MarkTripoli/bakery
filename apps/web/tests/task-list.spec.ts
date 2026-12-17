@@ -562,7 +562,7 @@ test.describe("page rails", () => {
       url.pathname === "/v1/metrics" &&
       url.searchParams.get("metric") === "prs.merged"
     );
-    await week.getByRole("button", { name: "Try again" }).click();
+    await week.getByRole("button", { name: "Try This week again" }).click();
     await expect(week.getByText("Pull requests merged")).toBeVisible();
   });
 
