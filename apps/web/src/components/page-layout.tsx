@@ -276,6 +276,7 @@ export function DataText(
   return (
     <span
       {...props}
+      data-slot="data-text"
       className={cn("font-mono text-xs break-all", className)}
     >
       {children}
