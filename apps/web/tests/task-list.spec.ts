@@ -494,14 +494,19 @@ test.describe("page rails", () => {
   const rail = (page: Page, name: string) =>
     page.getByRole("region", { name, exact: true });
   const openOnPhone = async (page: Page, name: string) => {
-    const trigger = rail(page, name).getByRole("button", { name });
-    if (await trigger.count() > 0) await trigger.click();
+    if (test.info().project.name !== "mobile") return;
+    await rail(page, name).getByRole("button", { name, exact: true }).click();
   };
-  const failMetric = (page: Page, metric: string, status: number) =>
+  const metricUrl = (metric: string) => (url: URL) =>
+    url.pathname === "/v1/metrics" &&
+    url.searchParams.get("metric") === metric;
+  const failMetric = (
+    page: Page,
+    matcher: (url: URL) => boolean,
+    status: number,
+  ) =>
     page.route(
-      (url) =>
-        url.pathname === "/v1/metrics" &&
-        url.searchParams.get("metric") === metric,
+      matcher,
       (route) =>
         route.fulfill({
           status,
@@ -553,15 +558,13 @@ test.describe("page rails", () => {
   test("one failed metric shows the error, and Try again loads it", async ({ page }) => {
     await deliveryFixture(page);
     await mockList(page);
-    await failMetric(page, "prs.merged", 500);
+    const merged = metricUrl("prs.merged");
+    await failMetric(page, merged, 500);
     await page.goto("/tasks");
     await openOnPhone(page, "This week");
     const week = rail(page, "This week");
     await expect(week.getByText("Bakery couldn't load this.")).toBeVisible();
-    await page.unroute((url) =>
-      url.pathname === "/v1/metrics" &&
-      url.searchParams.get("metric") === "prs.merged"
-    );
+    await page.unroute(merged);
     await week.getByRole("button", { name: "Try This week again" }).click();
     await expect(week.getByText("Pull requests merged")).toBeVisible();
   });
@@ -569,7 +572,7 @@ test.describe("page rails", () => {
   test("a refused metric says access is missing, with no Try again", async ({ page }) => {
     await deliveryFixture(page);
     await mockList(page);
-    await failMetric(page, "tasks.leadTimeHours", 403);
+    await failMetric(page, metricUrl("tasks.leadTimeHours"), 403);
     await page.goto("/tasks");
     await openOnPhone(page, "This week");
     const week = rail(page, "This week");

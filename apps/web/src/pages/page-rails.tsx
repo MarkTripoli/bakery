@@ -228,12 +228,14 @@ export function TasksRail() {
   });
   const lead = leadTimeOf(tasks.data);
   const mergedFigure = countFigure(merged.data);
-  const stats = [
-    ...(lead === null ? [] : [{
+  const delivered = lead?.count ?? 0;
+  const mergedCount = mergedFigure.kind === "value" ? mergedFigure.value : 0;
+  const stats = delivered === 0 && mergedCount === 0 ? [] : [
+    {
       icon: <CircleCheckIcon aria-hidden="true" />,
       label: t("tasks.rails.week.delivered"),
-      value: String(lead.count),
-    }]),
+      value: String(delivered),
+    },
     ...(mergedFigure.kind === "value"
       ? [{
         icon: <GitMergeIcon aria-hidden="true" />,
