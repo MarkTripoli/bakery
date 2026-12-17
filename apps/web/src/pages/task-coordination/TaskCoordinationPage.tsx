@@ -3,8 +3,6 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
 import { ChevronLeftIcon, LoaderCircleIcon, WaypointsIcon } from "lucide-react";
-import { DataTable } from "@/components/task-data-table";
-import { StatusDot } from "../task-tools/tool-parts.tsx";
 import { Breadcrumbs, PageHeader, TopBar } from "./coordination-parts.tsx";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +33,8 @@ import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { commandFailure } from "../task-conversation/model.ts";
-import { LaneCards, useLaneColumns } from "./LaneRow.tsx";
+import { LaneCards, LaneMap } from "./LaneRow.tsx";
+import { Panel, StatusDot, type Tone } from "@/components/ui/panel";
 import { PlanProvenance, PlanTicketClaim } from "./PlanProvenance.tsx";
 import { FingerprintRow } from "../FingerprintRow.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
@@ -193,16 +192,6 @@ export function TaskCoordinationPage(
   });
   const childTitle = (id: string): string | undefined =>
     references === undefined ? childTitles.get(id) : references[id];
-  const laneColumns = useLaneColumns({
-    handoff,
-    titles: new Map(lanes.map((lane) => [lane.key, lane.title])),
-    artifacts: (lane) => {
-      const index = lanes.indexOf(lane);
-      return artifactReads[index]?.data?.items;
-    },
-    childTitle,
-  });
-
   const [phase, setPhase] = useState<CancelPhase>("idle");
   const cancelKey = useRef<{ planId: string; key: string } | null>(null);
   useEffect(() => {
@@ -256,17 +245,17 @@ export function TaskCoordinationPage(
       subtitle={task.data ? <span>{task.data.title}</span> : undefined}
     />
   );
-  const planTone = !plan
-    ? "information"
+  const planTone: Tone = !plan
+    ? "info"
     : plan.status === "completed"
     ? "success"
     : plan.status === "failed"
-    ? "destructive"
+    ? "danger"
     : plan.status === "partially_delivered"
     ? "warning"
     : plan.status === "canceled" || plan.status === "superseded"
     ? "neutral"
-    : "information";
+    : "info";
   const body = missing
     ? (
       <p className="text-sm text-foreground">
@@ -342,7 +331,7 @@ export function TaskCoordinationPage(
         )}
         {phone
           ? (
-            <>
+            <Panel>
               <LaneCards
                 lanes={lanes}
                 titles={new Map(lanes.map((lane) => [lane.key, lane.title]))}
@@ -351,18 +340,16 @@ export function TaskCoordinationPage(
                 childTitle={childTitle}
                 handoff={handoff}
               />
-            </>
+            </Panel>
           )
           : (
-            <DataTable
-              caption={t("tasks.coordination.lanes")}
-              columns={laneColumns}
-              rows={lanes}
-              getRowKey={(lane) => lane.key}
-              getRowAttributes={(lane) => ({
-                "data-lane-key": lane.key,
-                "data-lane-status": lane.status,
-              })}
+            <LaneMap
+              lanes={lanes}
+              titles={new Map(lanes.map((lane) => [lane.key, lane.title]))}
+              artifacts={(lane) =>
+                artifactReads[lanes.indexOf(lane)]?.data?.items}
+              childTitle={childTitle}
+              handoff={handoff}
             />
           )}
         {cancelable(plan) && phase !== "idle" && (
@@ -596,7 +583,9 @@ export function TaskCoordinationPage(
                           )
                           : (
                             <>
-                              {task.data && <span aria-hidden="true">·</span>}
+                              {task.data && (
+                                <span aria-hidden="true">·&nbsp;</span>
+                              )}
                               <span>
                                 {t("tasks.coordination.revision", {
                                   revision: String(plan.revision),
@@ -609,13 +598,14 @@ export function TaskCoordinationPage(
                 )}
               summary={
                 <>
-                  <StatusDot
-                    size={phone ? "small" : "strong"}
-                    tone={planTone}
+                  <span
+                    className={phone ? "text-xs" : "text-sm font-medium"}
                     data-plan-status={plan.status}
                   >
-                    {t(`tasks.coordination.status.${plan.status}`)}
-                  </StatusDot>
+                    <StatusDot tone={planTone}>
+                      {t(`tasks.coordination.status.${plan.status}`)}
+                    </StatusDot>
+                  </span>
                   <span className="text-xs text-foreground/70">
                     {[
                       t("tasks.coordination.progress", {

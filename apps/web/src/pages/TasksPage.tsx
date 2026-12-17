@@ -96,7 +96,6 @@ import {
   useTaskList,
 } from "./task-list/use-task-list.ts";
 import { WORK_VIEWS, type WorkView } from "./work-address.ts";
-import { ShellSlot } from "../shell/shell-slots.tsx";
 import { WorkTabs } from "./WorkTabs.tsx";
 import { PageWithRail } from "@/components/page-rail/page-rail";
 import { TasksRail } from "./page-rails.tsx";
@@ -598,7 +597,8 @@ function TaskLiveReads(
 }
 
 export function TaskListScreen(
-  { busy, children, groups, older, onOpen, shown, tabs, toolbar }: {
+  { actions, busy, children, groups, older, onOpen, shown, tabs, toolbar }: {
+    actions?: ReactNode;
     busy?: boolean;
     tabs?: ReactNode;
     shown?: number;
@@ -617,6 +617,7 @@ export function TaskListScreen(
   };
   return (
     <TaskList
+      actions={actions}
       busy={busy}
       data-testid="task-list"
       footer={older
@@ -637,6 +638,7 @@ export function TaskListScreen(
       summary={shown === undefined
         ? undefined
         : t("tasks.list.shown", { count: shown })}
+      lead={t("tasks.queue.lead")}
       title={t("tasks.queue.title")}
       toolbar={toolbar
         ? (
@@ -889,6 +891,12 @@ function TaskListPage(
   const bare = list.broken || list.firstUse;
   const screen = (
     <TaskListScreen
+      actions={bare ? undefined : (
+        <>
+          {phone ? null : newTask}
+          <DeliveryReportMenu />
+        </>
+      )}
       tabs={<WorkTabs selected="tasks" />}
       busy={list.refreshing}
       groups={list.groups}
@@ -900,21 +908,9 @@ function TaskListPage(
       {block}
     </TaskListScreen>
   );
-  return (
-    <>
-      {bare ? null : (
-        <ShellSlot name="actions">
-          <div className="flex flex-wrap items-center gap-2">
-            {phone ? null : newTask}
-            <DeliveryReportMenu />
-          </div>
-        </ShellSlot>
-      )}
-      {bare
-        ? screen
-        : <PageWithRail rail={<TasksRail />}>{screen}</PageWithRail>}
-    </>
-  );
+  return bare
+    ? screen
+    : <PageWithRail rail={<TasksRail />}>{screen}</PageWithRail>;
 }
 
 function TaskOutputLink(

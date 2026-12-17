@@ -531,16 +531,29 @@ test("shows the current revision with lanes as rows", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Split" }))
     .toBeVisible();
   await expect(root(page)).toContainText("Split, version 2");
+  if (!onPhone(page)) {
+    await expect(root(page)).toContainText("· Split, version 2");
+  }
   await expect(root(page)).toContainText("1 of 3 lanes completed");
   await expect(root(page)).toContainText(
     "Shared budget ceiling: $12.50",
   );
   await expect(
-    page.getByRole(onPhone(page) ? "list" : "table", {
-      name: "Lanes",
+    page.getByRole("list", {
+      name: onPhone(page) ? "Lanes" : "Stages",
       exact: true,
     }),
   ).toBeVisible();
+  if (!onPhone(page)) {
+    await expect(
+      page.getByRole("list", { name: "First, in parallel", exact: true })
+        .locator("[data-lane-key]"),
+    ).toHaveCount(2);
+    await expect(
+      page.getByRole("list", { name: "Last", exact: true })
+        .locator("[data-lane-key]"),
+    ).toHaveCount(1);
+  }
   await expect(page.locator("[data-lane-key]")).toHaveCount(3);
   await page.mouse.move(700, 700);
   await shot(page, "task-split-lanes");

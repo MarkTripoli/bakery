@@ -3,6 +3,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./mock-session.ts";
+import { fulfillTasks } from "./task-list-reads.ts";
 
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -243,6 +244,7 @@ export async function inboxFixture(page: Page, options: InboxOptions = {}) {
     row.revision += 1;
     return json(route, row);
   });
+  await page.route("**/v1/tasks?*", (route) => fulfillTasks(route, []));
   await page.route("**/v1/notifications?*", (route) => {
     const url = new URL(route.request().url());
     if (control.failList) {

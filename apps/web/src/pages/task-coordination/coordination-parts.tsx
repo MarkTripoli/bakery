@@ -40,18 +40,24 @@ export function PageHeader(
 ) {
   return (
     <div
-      className="flex flex-col gap-2 border-b border-border pb-4"
+      className="flex flex-col gap-3 pt-2"
       data-state="default"
       data-ui-component="pageHeader"
       data-variant="split"
     >
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="m-0 text-xl font-semibold text-foreground">{title}</h1>
+        <h1 className="m-0 text-3xl leading-9 font-semibold tracking-tight text-foreground wrap-anywhere">
+          {title}
+        </h1>
         {description
-          ? <p className="m-0 text-sm text-foreground/70">{description}</p>
+          ? (
+            <p className="m-0 max-w-2xl text-lg leading-8 text-subtle">
+              {description}
+            </p>
+          )
           : null}
         {subtitle
-          ? <p className="m-0 text-sm text-foreground/70">{subtitle}</p>
+          ? <div className="m-0 text-sm text-subtle">{subtitle}</div>
           : null}
       </div>
       {summary

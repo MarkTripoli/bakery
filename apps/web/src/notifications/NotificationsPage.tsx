@@ -277,6 +277,7 @@ export function NotificationsPage(
   const heading = (
     <InboxHeader
       action={phone ? markAllButton : null}
+      lead={translate("notifications.lead")}
       title={unreadCount === null
         ? translate("shell.navigation.inbox")
         : translate("notifications.headline", { count: unreadCount })}
