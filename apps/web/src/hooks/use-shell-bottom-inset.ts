@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export const SHELL_BOTTOM_SELECTOR = ".bakery-app-shell__bottom";
+const SHELL_BOTTOM_SELECTOR = ".bakery-app-shell__bottom";
 const INSET = "--shell-bottom-inset";
 
 export function shellBottomOf(document: Document): HTMLElement | null {
