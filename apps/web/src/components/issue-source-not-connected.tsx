@@ -1,4 +1,4 @@
-import { Scene } from "@bakery/ui";
+import { PlugIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -25,8 +25,8 @@ export function IssueSourceNotConnectedState(
       {...rest}
     >
       <EmptyHeader>
-        <EmptyMedia>
-          <Scene scene="welcome" />
+        <EmptyMedia variant="icon">
+          <PlugIcon aria-hidden="true" />
         </EmptyMedia>
         <h2 className="text-lg font-medium tracking-tight text-foreground">
           {translate("issues.notConnected.title")}

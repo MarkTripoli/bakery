@@ -1,7 +1,21 @@
 import { type ReactNode, useRef, useState } from "react";
+import { ChevronLeftIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { InlineLink } from "@/components/ui/inline-link";
+import { Skeleton } from "@/components/ui/skeleton";
+import { HelpTip } from "../components/help-tip.tsx";
+import { DetailItem, DetailList, Notice } from "../components/page-layout.tsx";
+import { ToneBadge } from "@/components/tone-badge";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import type { TicketRequestIntent } from "../api/client.ts";
@@ -71,11 +85,16 @@ function ReasonButton(
   },
 ) {
   return (
-    <UI.Inline gap="compact">
-      <UI.Button variant="secondary" disabled={disabled} onClick={onClick}>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        className="pointer-coarse:h-11"
+        variant="outline"
+        disabled={disabled}
+        onClick={onClick}
+      >
         {children}
-      </UI.Button>
-    </UI.Inline>
+      </Button>
+    </div>
   );
 }
 
@@ -146,9 +165,9 @@ function ReasonNext(
         </ReasonButton>
       )
       : (
-        <UI.Text variant="muted">
+        <p className="m-0 text-sm text-muted-foreground">
           {translate("issues.next.askAdmin" as never)}
-        </UI.Text>
+        </p>
       );
   }
   if (action.kind === "defaultAgents") {
@@ -162,29 +181,28 @@ function ReasonNext(
         </ReasonButton>
       )
       : (
-        <UI.Text variant="muted">
+        <p className="m-0 text-sm text-muted-foreground">
           {translate("issues.next.askAdminDefaultAgents" as never)}
-        </UI.Text>
+        </p>
       );
   }
   if (action.kind === "askAdmin") {
     return (
-      <UI.Text variant="muted">
+      <p className="m-0 text-sm text-muted-foreground">
         {translate("issues.next.askAdmin" as never)}
-      </UI.Text>
+      </p>
     );
   }
   if (action.kind === "github") {
     return (
-      <UI.Link
+      <InlineLink
         href={row.safeUrl}
-        variant="quiet"
         target="_blank"
         rel="noreferrer"
       >
         {translate(`issues.next.${action.label}` as never)}
         <span aria-hidden="true">↗</span>
-      </UI.Link>
+      </InlineLink>
     );
   }
   if (action.kind !== "integrations" && repositoryId !== null) {
@@ -204,11 +222,6 @@ function ReasonNext(
   );
 }
 
-/**
- * One issue: what it says, what it depends on and, in the side card, whether
- * Bakery can start it and why not. The card holds the answer and the button, so
- * on a phone it comes first.
- */
 export function IssuePage({ issueId }: { readonly issueId: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -220,7 +233,6 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
   const wellFormed = isUuid(issueId);
   const ticket = useQuery({
     ...externalTicketQueryOptions(api, scope, issueId),
-    // An address that is not an issue id is not asked about: it is "not found".
     enabled: wellFormed && Boolean(scope.organizationId),
   });
   const refuses = useAccessRefusal();
@@ -232,7 +244,6 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
   const [refusal, setRefusal] = useState<StartRefusal | null>(null);
   const [started, setStarted] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  // The control that opened the confirmation, so focus can return to it.
   const opener = useRef<HTMLElement | null>(null);
   const openDialog = (intent: TicketRequestIntent) => {
     opener.current = document.activeElement instanceof HTMLElement
@@ -280,56 +291,58 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
   const notFound = !wellFormed ||
     (!refused && ticket.isError && failureStatus(ticket.error) === 404);
   const back = (
-    <UI.Link
+    <InlineLink
       href="/tasks/issues"
-      variant="back"
+      className="inline-flex w-fit items-center gap-1 no-underline pointer-coarse:min-h-11"
       onClick={(event) => {
         event.preventDefault();
         void navigate({ to: "/tasks/issues", search: { choose: undefined } });
       }}
     >
+      <ChevronLeftIcon aria-hidden="true" className="size-4" />
       {translate("issues.back" as never)}
-    </UI.Link>
+    </InlineLink>
   );
 
   if (ticket.isPending && wellFormed) {
     return (
       <>
-        <UI.Stack gap="standard">
-          <UI.Heading level="page">
+        <div className="flex min-w-0 flex-col gap-4">
+          <h1 className="m-0 text-2xl font-semibold tracking-tight break-words">
             {translate("issues.title" as never)}
-          </UI.Heading>
+          </h1>
           {back}
           <LoadingArea page>
-            <UI.Stack gap="standard" aria-busy="true">
-              <UI.Text variant="muted" role="status">
+            <div className="flex min-w-0 flex-col gap-4" aria-busy="true">
+              <p className="m-0 text-sm text-muted-foreground" role="status">
                 {translate("issues.loading" as never)}
-              </UI.Text>
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="surface" />
-            </UI.Stack>
+              </p>
+              <Skeleton className="h-6 w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
           </LoadingArea>
-        </UI.Stack>
+        </div>
       </>
     );
   }
   if (ticket.isError || row === undefined) {
     return (
       <>
-        <UI.Stack gap="standard">
-          <UI.Heading level="page">
+        <div className="flex min-w-0 flex-col gap-4">
+          <h1 className="m-0 text-2xl font-semibold tracking-tight break-words">
             {translate("issues.title" as never)}
-          </UI.Heading>
+          </h1>
           {notFound || refused ? null : back}
           {refused
             ? <NoAccess page={translate("issues.title" as never)} />
             : notFound
             ? (
-              <UI.AlertBanner
+              <Notice
                 tone="information"
                 action={
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    className="pointer-coarse:h-11"
+                    variant="outline"
                     onClick={() =>
                       void navigate(leaveDeadEnd({
                         to: "/tasks/issues",
@@ -337,11 +350,11 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                       }))}
                   >
                     {translate("issues.back" as never)}
-                  </UI.Button>
+                  </Button>
                 }
               >
                 {translate("issues.notFound" as never)}
-              </UI.AlertBanner>
+              </Notice>
             )
             : (
               <LoadFailed
@@ -349,16 +362,17 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                 title={translate("issues.error.title" as never)}
                 description={translate("issues.error.description" as never)}
                 action={
-                  <UI.Button
-                    variant="secondary"
+                  <Button
+                    className="pointer-coarse:h-11"
+                    variant="outline"
                     onClick={() => void ticket.refetch()}
                   >
                     {translate("issues.retry" as never)}
-                  </UI.Button>
+                  </Button>
                 }
               />
             )}
-        </UI.Stack>
+        </div>
       </>
     );
   }
@@ -393,12 +407,10 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
       reason: checkReason(entry) ?? entry.reason,
     }));
   const passing = verdictHidden ? 0 : checks.length - failing.length;
-  // The reason line the card shows when no check names one itself.
   const cardReasonLine = failing.length === 0 && status !== "canStart" &&
       status !== "closed" && status !== "waitingToStart" && reason !== null
     ? reason
     : null;
-  // Every reason the card already says, so Bakery's work does not say it again.
   const cardReasons = [
     ...failing.map((entry) => entry.reason),
     ...(cardReasonLine === null ? [] : [cardReasonLine]),
@@ -409,19 +421,18 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
   const checkedAge = verdictHidden ? null : ageOf(checkedAt, Date.now());
   const headerRefresh = isAdmin && trouble === "degraded"
     ? (
-      <UI.Button
-        variant="secondary"
+      <Button
+        className="pointer-coarse:h-11"
+        variant="outline"
         disabled={refresh.isPending || offline}
         onClick={() => refresh.mutate()}
       >
         {translate("issues.refresh" as never)}
-      </UI.Button>
+      </Button>
     )
     : null;
   const canAsk = !offline && !check.isPending && policyRevision !== null &&
     !closed;
-  // A refused start because the issue changed leaves nothing started and the
-  // buttons off until the person reloads and reviews it.
   const startLocked = refusal === "changed";
   const waitingOn = (() => {
     const open = links.dependencies.filter((dependency) =>
@@ -431,10 +442,6 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
       .map((dependency) => `${dependency.repository}#${dependency.number}`)
       .join(", ");
   })();
-  // The dependency is said once: by the line above when it is known by name
-  // ("Bakery will start this when … is done", #61 revision 9), and by the Start
-  // when ready note whether or not it is (revision 10). It is not said again
-  // as "Depends on".
   const dependsOnSaid = (code: string) =>
     code === "predecessor_open" &&
     (waitingOn !== "" || offer === "startWhenReady");
@@ -442,48 +449,52 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
     links.subIssues > 0;
 
   const cardHeader = (
-    <UI.Inline gap="compact">
-      <UI.Heading level="section">
+    <div className="flex flex-wrap items-center gap-2">
+      <h2 className="m-0 text-base font-semibold">
         {translate("issues.card.title" as never)}
-      </UI.Heading>
-      <UI.HelpTip label={translate("issues.card.title" as never)}>
+      </h2>
+      <HelpTip label={translate("issues.card.title" as never)}>
         {translate("issues.card.help" as never)}
-      </UI.HelpTip>
-    </UI.Inline>
+      </HelpTip>
+    </div>
   );
   const cardContent = (
-    <UI.Stack gap="standard">
-      <UI.Stack gap="compact" aria-live="polite">
-        <UI.Inline gap="compact">
-          <UI.Badge tone={BADGE_TONE[shown]}>
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-2" aria-live="polite">
+        <div className="flex flex-wrap items-center gap-2">
+          <ToneBadge tone={BADGE_TONE[shown]}>
             {translate(`issues.status.${shown}`)}
-          </UI.Badge>
-        </UI.Inline>
+          </ToneBadge>
+        </div>
         {shown === "inProgress" && !lineShown
-          ? <UI.Text>{translate("issues.line.inProgress" as never)}</UI.Text>
+          ? (
+            <p className="m-0 text-sm">
+              {translate("issues.line.inProgress" as never)}
+            </p>
+          )
           : null}
         {status === "waitingToStart" && waitingOn !== ""
           ? (
-            <UI.Text>
+            <p className="m-0 text-sm">
               {translate("issues.card.startsWhen" as never, {
                 dependency: waitingOn,
               })}
-            </UI.Text>
+            </p>
           )
           : null}
         {offer === "startWhenReady"
           ? (
-            <UI.Text variant="muted">
+            <p className="m-0 text-sm text-muted-foreground">
               {translate("issues.card.startWhenReadyNote" as never)}
-            </UI.Text>
+            </p>
           )
           : null}
         {failing.map((entry) => (
-          <UI.Stack gap="compact" key={entry.id}>
+          <div className="flex min-w-0 flex-col gap-2" key={entry.id}>
             {dependsOnSaid(entry.reason) ? null : (
-              <UI.Text>
+              <p className="m-0 text-sm">
                 {reasonSentence(row, entry.reason, translate)}
-              </UI.Text>
+              </p>
             )}
             <ReasonNext
               code={entry.reason}
@@ -491,22 +502,28 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
               disabled={!canAsk}
               isAdmin={isAdmin}
               repositoryId={source?.repositoryId ?? null}
-              onCheck={() => check.mutate()}
-              onStart={() => openDialog("start")}
+              onCheck={() =>
+                check.mutate()}
+              onStart={() =>
+                openDialog("start")}
             />
-          </UI.Stack>
+          </div>
         ))}
         {cardReasonLine !== null && !dependsOnSaid(cardReasonLine)
-          ? <UI.Text>{reasonSentence(row, cardReasonLine, translate)}</UI.Text>
+          ? (
+            <p className="m-0 text-sm">
+              {reasonSentence(row, cardReasonLine, translate)}
+            </p>
+          )
           : null}
         {status === "repositoryOff"
           ? (
-            <UI.Stack gap="compact">
-              <UI.Text>
+            <div className="flex min-w-0 flex-col gap-2">
+              <p className="m-0 text-sm">
                 {translate("issues.card.repositoryOff" as never, {
                   repository: snapshot.repository,
                 })}
-              </UI.Text>
+              </p>
               <ReasonNext
                 code="source_disabled"
                 row={row}
@@ -516,16 +533,17 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                 onCheck={() => check.mutate()}
                 onStart={() => openDialog("start")}
               />
-            </UI.Stack>
+            </div>
           )
           : null}
-      </UI.Stack>
+      </div>
       {offer !== "none"
         ? (
-          <UI.Stack gap="compact">
-            <UI.Inline gap="compact">
-              <UI.Button
-                variant="primary"
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                className="pointer-coarse:h-11"
+                variant="default"
                 disabled={startLocked}
                 onClick={() => openDialog("start")}
               >
@@ -534,27 +552,28 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                     ? "issues.start.button"
                     : "issues.start.whenReady") as never,
                 )}
-              </UI.Button>
+              </Button>
               {offer === "start"
                 ? (
                   <>
-                    <UI.Button
-                      variant="secondary"
+                    <Button
+                      className="pointer-coarse:h-11"
+                      variant="outline"
                       disabled={startLocked}
                       onClick={() => openDialog("plan")}
                     >
                       {translate("issues.start.planFirst" as never)}
-                    </UI.Button>
-                    <UI.HelpTip
+                    </Button>
+                    <HelpTip
                       label={translate("issues.start.planHelpLabel" as never)}
                     >
                       {translate("issues.start.planHelp" as never)}
-                    </UI.HelpTip>
+                    </HelpTip>
                   </>
                 )
                 : null}
-            </UI.Inline>
-            <UI.Text variant="caption">
+            </div>
+            <p className="m-0 text-xs text-muted-foreground">
               {offer === "startWhenReady" && waitingOn !== ""
                 ? translate("issues.card.startWhenReadyCaption" as never, {
                   dependency: waitingOn,
@@ -567,27 +586,28 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                   repository: snapshot.repository,
                   workflow: presetCopy(translate, sourcePreset).title,
                 })}
-            </UI.Text>
-          </UI.Stack>
+            </p>
+          </div>
         )
         : offline
         ? (
-          <UI.Text variant="caption">
+          <p className="m-0 text-xs text-muted-foreground">
             {translate("issues.card.offline" as never)}
-          </UI.Text>
+          </p>
         )
         : null}
       {passing > 0
         ? (
-          <UI.Stack gap="compact">
-            <UI.Inline gap="compact">
-              <UI.Text variant="muted">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="m-0 text-sm text-muted-foreground">
                 {translate("issues.card.passed" as never, {
                   count: passing,
                 })}
-              </UI.Text>
-              <UI.Button
-                variant="quiet"
+              </p>
+              <Button
+                className="pointer-coarse:h-11"
+                variant="ghost"
                 aria-expanded={showAll}
                 onClick={() => setShowAll(!showAll)}
               >
@@ -596,120 +616,132 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                     ? "issues.card.hide"
                     : "issues.card.showAll") as never,
                 )}
-              </UI.Button>
-            </UI.Inline>
+              </Button>
+            </div>
             {showAll
               ? checks.filter((entry) => entry.status === "pass").map((
                 entry,
               ) => (
-                <UI.Text variant="muted" key={entry.id}>
+                <p className="m-0 text-sm text-muted-foreground" key={entry.id}>
                   {translate(`issues.check.${entry.id}` as never)}
-                </UI.Text>
+                </p>
               ))
               : null}
-          </UI.Stack>
+          </div>
         )
         : null}
-      {verdictHidden ? null : (
-        <UI.Inline gap="compact">
-          {checkedAge !== null
-            ? (
-              <UI.Text variant="muted">
-                {checkedAge === "now"
-                  ? translate("issues.card.checkedNow" as never)
-                  : translate("issues.card.checked" as never, {
-                    age: translate(`issues.age.${checkedAge.unit}` as never, {
-                      count: checkedAge.count,
-                    }),
-                  })}
-              </UI.Text>
-            )
-            : null}
-          <UI.Button
-            variant="quiet"
-            disabled={!canAsk}
-            aria-busy={check.isPending || undefined}
-            onClick={() => check.mutate()}
-          >
-            {translate("issues.card.checkAgain" as never)}
-          </UI.Button>
-        </UI.Inline>
-      )}
+      {verdictHidden
+        ? null
+        : (
+          <div className="flex flex-wrap items-center gap-2">
+            {checkedAge !== null
+              ? (
+                <p className="m-0 text-sm text-muted-foreground">
+                  {checkedAge === "now"
+                    ? translate("issues.card.checkedNow" as never)
+                    : translate("issues.card.checked" as never, {
+                      age: translate(`issues.age.${checkedAge.unit}` as never, {
+                        count: checkedAge.count,
+                      }),
+                    })}
+                </p>
+              )
+              : null}
+            <Button
+              className="pointer-coarse:h-11"
+              variant="ghost"
+              disabled={!canAsk}
+              aria-busy={check.isPending || undefined}
+              onClick={() => check.mutate()}
+            >
+              {translate("issues.card.checkAgain" as never)}
+            </Button>
+          </div>
+        )}
       {check.isError && !verdictHidden
         ? (
-          <UI.InlineNotice tone="error">
+          <Notice tone="error">
             {translate("issues.card.checkFailed" as never)}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
   const cardLoading = sources.isPending || access.isPending;
   const cardBody = cardLoading
     ? (
       <LoadingArea>
-        <UI.Stack
+        <div
           aria-busy="true"
           aria-label={translate("issues.card.loading")}
           data-testid="issue-card-loading"
-          gap="compact"
+          className="flex min-w-0 flex-col gap-2"
           role="status"
         >
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+          <Skeleton className="h-6 w-full" />
+          <Skeleton className="h-6 w-full" />
+        </div>
       </LoadingArea>
     )
     : cardContent;
-  // On a phone the card is a plain section of the page at the page's own left
-  // edge; beside the page it is the inspector column.
   const card = phone
     ? (
-      <UI.Stack
-        gap="standard"
+      <div
+        className="flex min-w-0 flex-col gap-4"
         role="region"
         aria-label={translate("issues.card.title" as never)}
       >
         {cardHeader}
         {cardBody}
-      </UI.Stack>
+      </div>
     )
     : (
-      <UI.InspectorPanel
-        label={translate("issues.card.title" as never)}
-        variant="column"
-        header={cardHeader}
+      <aside
+        aria-label={translate("issues.card.title" as never)}
+        className="flex min-w-0 flex-col gap-4 p-4"
       >
+        {cardHeader}
         {cardBody}
-      </UI.InspectorPanel>
+      </aside>
     );
 
   return (
     <>
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
-          items={[
-            {
-              href: "/tasks",
-              label: translate("tasks.tabs.tasks" as never),
-            },
-            {
-              href: ISSUES_HOME,
-              label: translate("issues.title" as never),
-            },
-            { label: number === null ? snapshot.title : `#${number}` },
-          ]}
-        />
+        <Breadcrumb aria-label={translate("shell.navigation.breadcrumb")}>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink href="/tasks">
+                {translate("tasks.tabs.tasks" as never)}
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbLink href={ISSUES_HOME}>
+                {translate("issues.title" as never)}
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>
+                {number === null ? snapshot.title : "#" + number}
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
       </ShellSlot>
       {phone ? null : <ShellSlot name="inspector">{card}</ShellSlot>}
       {headerRefresh !== null && !phone
         ? <ShellSlot name="actions">{headerRefresh}</ShellSlot>
         : null}
-      <UI.Stack gap="spacious" data-testid="issue-page">
+      <div className="flex min-w-0 flex-col gap-6" data-testid="issue-page">
         {back}
         {headerRefresh !== null && phone
-          ? <UI.Inline gap="compact">{headerRefresh}</UI.Inline>
+          ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {headerRefresh}
+            </div>
+          )
           : null}
         {sourcesUnread
           ? (
@@ -737,22 +769,19 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
         <StartWorkNotices
           number={number}
           started={started}
-          // Pressed twice, or by two people: the work is under way, which the
-          // card now says; that is not a refusal to report.
           refusal={status === "inProgress" ? null : refusal}
           onDismiss={() => setRefusal(null)}
         />
-        <UI.Stack gap="compact">
-          <UI.Heading level="page">
+        <div className="flex min-w-0 flex-col gap-2">
+          <h1 className="m-0 text-2xl font-semibold tracking-tight break-words">
             {number === null ? snapshot.title : `#${number} ${snapshot.title}`}
-          </UI.Heading>
-          <UI.Text variant="muted">
+          </h1>
+          <p className="m-0 text-sm text-muted-foreground">
             {snapshot.repository} · {translate(
               (closed ? "issues.page.closed" : "issues.page.open") as never,
             )} ·{" "}
-            <UI.Link
+            <InlineLink
               href={row.safeUrl}
-              variant="quiet"
               target="_blank"
               rel="noreferrer"
               aria-label={translate("issues.row.openNamed" as never, {
@@ -763,9 +792,9 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
             >
               {translate("issues.row.open" as never)}
               <span aria-hidden="true">↗</span>
-            </UI.Link>
-          </UI.Text>
-        </UI.Stack>
+            </InlineLink>
+          </p>
+        </div>
         {phone ? card : null}
         <IssueWork
           delivery={row.delivery ?? null}
@@ -774,56 +803,52 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
           issueUrl={row.safeUrl}
           canWrite={access.data?.role === "admin" ||
             access.data?.role === "developer"}
-          // The card above already says why the issue waits; the row says it
-          // only when its own reason differs (#61 revision 8).
           cardReasons={cardReasons}
           reasonSentence={(code) => reasonSentence(row, code, translate)}
         />
         {description.body !== ""
           ? (
-            <UI.Stack gap="compact">
+            <div className="flex min-w-0 flex-col gap-2">
               {description.body.split(/\n{2,}/).map((paragraph, index) => (
-                <UI.Text key={index}>{paragraph}</UI.Text>
+                <p className="m-0 text-sm" key={index}>{paragraph}</p>
               ))}
               {description.truncated
                 ? (
-                  <UI.Text variant="muted">
+                  <p className="m-0 text-sm text-muted-foreground">
                     {translate("issues.page.partial" as never)} ·{" "}
-                    <UI.Link
+                    <InlineLink
                       href={row.safeUrl}
-                      variant="quiet"
                       target="_blank"
                       rel="noreferrer"
                     >
                       {translate("issues.page.readAll" as never)}
                       <span aria-hidden="true">↗</span>
-                    </UI.Link>
-                  </UI.Text>
+                    </InlineLink>
+                  </p>
                 )
                 : null}
-            </UI.Stack>
+            </div>
           )
           : null}
         {hasRelations || links.incomplete
           ? (
-            <UI.Stack gap="compact">
+            <div className="flex min-w-0 flex-col gap-2">
               {links.dependencies.length > 0
                 ? (
                   <>
-                    <UI.Heading level="section">
+                    <h2 className="m-0 text-base font-semibold">
                       {translate("issues.page.dependsOn" as never)}
-                    </UI.Heading>
-                    <UI.DescriptionList>
+                    </h2>
+                    <DetailList>
                       {links.dependencies.map((dependency) => {
                         const reference =
                           `${dependency.repository}#${dependency.number}`;
                         return (
-                          <UI.DescriptionItem
+                          <DetailItem
                             key={reference}
                             title={
-                              <UI.Link
+                              <InlineLink
                                 href={`https://github.com/${dependency.repository}/issues/${dependency.number}`}
-                                variant="quiet"
                                 target="_blank"
                                 rel="noreferrer"
                                 aria-label={translate(
@@ -833,27 +858,27 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                               >
                                 {reference}
                                 <span aria-hidden="true">↗</span>
-                              </UI.Link>
+                              </InlineLink>
                             }
                             action={
-                              <UI.Badge
+                              <ToneBadge
                                 tone={DEPENDENCY_TONE[dependency.state]}
                               >
                                 {translate(
                                   `issues.dependency.${dependency.state}` as never,
                                 )}
-                              </UI.Badge>
+                              </ToneBadge>
                             }
                           />
                         );
                       })}
-                    </UI.DescriptionList>
+                    </DetailList>
                   </>
                 )
                 : null}
               {links.parent !== null || links.subIssues > 0
                 ? (
-                  <UI.Text variant="muted">
+                  <p className="m-0 text-sm text-muted-foreground">
                     {[
                       links.parent
                         ? translate("issues.page.parent" as never, {
@@ -867,30 +892,31 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                         })
                         : null,
                     ].filter(Boolean).join(" · ")}
-                  </UI.Text>
+                  </p>
                 )
                 : null}
               {links.incomplete
                 ? (
-                  <UI.InlineNotice
+                  <Notice
                     tone="warning"
                     action={
-                      <UI.Button
-                        variant="secondary"
+                      <Button
+                        className="pointer-coarse:h-11"
+                        variant="outline"
                         onClick={() => check.mutate()}
                       >
                         {translate("issues.card.checkAgain" as never)}
-                      </UI.Button>
+                      </Button>
                     }
                   >
                     {translate("issues.page.linksIncomplete" as never)}
-                  </UI.InlineNotice>
+                  </Notice>
                 )
                 : null}
-            </UI.Stack>
+            </div>
           )
           : null}
-      </UI.Stack>
+      </div>
       {dialog !== null
         ? (
           <StartWorkDialog
@@ -901,7 +927,6 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
             sourcePreset={sourcePreset}
             onClose={() => {
               setDialog(null);
-              // Cancel or Escape: back to the button that opened it.
               focusAfterPaint(() => opener.current);
             }}
             onDone={() => {
