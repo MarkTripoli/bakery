@@ -84,7 +84,7 @@ for (const entry of PAGES) {
       await expect(page.getByRole("main")).toHaveCount(1);
       if ((page.viewportSize()?.width ?? 0) >= 1024) {
         await expect(
-          page.locator(".bakery-sidebar").getByRole("link", {
+          page.locator('[data-slot="shell-sidebar"]').getByRole("link", {
             name: "Machines",
             exact: true,
           }),

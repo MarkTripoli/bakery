@@ -1,12 +1,13 @@
-import * as UI from "@bakery/ui";
+import { ArrowLeftIcon } from "lucide-react";
+import type { Crumb } from "@/components/shell/top-bar";
 import { SETTINGS_HOME } from "./breadcrumb-paths.ts";
 
-export function settingsCrumb(label: string): UI.Breadcrumb {
+export function settingsCrumb(label: string): Crumb {
   return {
     href: SETTINGS_HOME,
     label: (
       <>
-        <UI.IconGlyph name="back" size="small" /> {label}
+        <ArrowLeftIcon aria-hidden="true" className="size-4" /> {label}
       </>
     ),
   };

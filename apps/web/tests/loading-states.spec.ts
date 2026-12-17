@@ -44,10 +44,9 @@ async function slowInstallationStatus(page: Page, delayMs: number) {
   });
 }
 
-const skeleton = (page: Page) =>
-  page.locator('[data-ui-component="pageSkeleton"]');
+const skeleton = (page: Page) => page.locator('[data-slot="page-skeleton"]');
 const loadingScreen = (page: Page) =>
-  page.locator('[data-ui-component="loadingScreen"]');
+  page.locator('[data-slot="loading-screen"]');
 
 const layouts = [
   { path: "/machines", variant: "table" },
@@ -128,7 +127,7 @@ test.describe("loading states", () => {
     await slowOrganizations(record, 1500);
     await record.goto("/machines/m-1");
     await expect(skeleton(record)).toBeVisible();
-    await expect(skeleton(record).locator(".ui-page-skeleton__title"))
+    await expect(skeleton(record).locator('[data-slot="page-skeleton-title"]'))
       .toBeVisible();
     await expect(skeleton(record).getByRole("heading")).toHaveCount(0);
   });
@@ -183,10 +182,10 @@ test.describe("loading states", () => {
       const until = performance.now() + 3500;
       while (performance.now() < until) {
         const screen = document.querySelector(
-          '[data-ui-component="loadingScreen"]',
+          '[data-slot="loading-screen"]',
         );
         const page = document.querySelector(
-          '[data-ui-component="pageSkeleton"]',
+          '[data-slot="page-skeleton"]',
         );
         if (screen && page) both = true;
         await new Promise((resolve) => requestAnimationFrame(resolve));

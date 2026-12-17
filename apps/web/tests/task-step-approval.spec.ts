@@ -807,6 +807,7 @@ test("Reject confirms, its reason is optional, and the run reads Rejected", asyn
     "This ends the run, and nothing more is built from it. Your decision is recorded on the task.",
   );
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
   expect(state.decisions).toHaveLength(0);
   await page.getByRole("button", { name: "Reject", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", {

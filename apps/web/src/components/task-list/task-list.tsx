@@ -90,6 +90,19 @@ const TONE_COLOR: Record<TaskListTone, string> = {
   danger: "text-destructive",
 };
 
+export function TaskStateIcon(
+  { state }: { readonly state: TaskListState },
+) {
+  const Icon = STATE_ICON[state];
+  return (
+    <Icon
+      aria-hidden="true"
+      data-status={state}
+      className={cn("size-4", STATE_COLOR[state])}
+    />
+  );
+}
+
 function TaskListRow(
   { item, onOpen }: {
     item: TaskListItem;

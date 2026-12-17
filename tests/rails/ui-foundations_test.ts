@@ -12,6 +12,7 @@ import {
   formatCssDefect,
   retiredSurfaceDefects,
   retiredSurfaceUses,
+  shadcnModuleFiles,
   validateCss,
 } from "../../scripts/ui-css.ts";
 import {
@@ -77,6 +78,13 @@ const valid: TokenManifest = {
   source: { fileId: "paper", revision: "r1", digest: "0".repeat(64) },
   roles: [],
 };
+
+test("every listed shadcn module path exists and appears once", async () => {
+  assertEquals(new Set(shadcnModuleFiles).size, shadcnModuleFiles.length);
+  for (const path of shadcnModuleFiles) {
+    await readFile(new URL(`../../${path}`, import.meta.url), "utf8");
+  }
+});
 
 test("token validator rejects duplicate roles", async () => {
   const manifest = {
@@ -707,8 +715,7 @@ const tailwindFixture = [
   '@import "tailwindcss/theme.css" layer(theme) theme(inline);',
   '@import "tailwindcss/utilities.css" layer(utilities) source(none);',
   '@import "tw-animate-css";',
-  '@source "../components";',
-  '@source "../fixtures/ComponentGallery.tsx";',
+  '@source "..";',
   '@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));',
   "@custom-variant data-open {",
   '  &:where([data-state="open"]) {',
@@ -769,7 +776,7 @@ test("the Tailwind stylesheet rejects preflight, wide scans and token leaks", ()
       '@source "../../../../packages/ui/src";',
       "@source ../../../../packages/ui/src reaches outside the shadcn/ui code",
     ],
-    ['@source "../pages";', "@source ../pages reaches outside"],
+    ['@source "../../tests";', "@source ../../tests reaches outside"],
     [
       "@theme { --color-card: var(--shadcn-card); }",
       "use @theme inline",
