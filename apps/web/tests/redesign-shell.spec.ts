@@ -186,6 +186,8 @@ test("a minimized side panel shows an orange dot while items are unread", async 
   const dot = page.locator("[data-slot=tool-panel-attention]");
   await expect(dot).toBeVisible();
   await expect(dot).toContainText("2 unread");
+  await expect(page.locator("[data-slot=app-shell-inspector] > div").last())
+    .toBeHidden();
   await page.getByRole("button", { name: "Show the side panel" }).click();
   await expect(dot).toHaveCount(0);
 });

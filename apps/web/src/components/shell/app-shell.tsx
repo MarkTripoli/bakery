@@ -206,7 +206,7 @@ export function AppShell(
           >
             {inspectorMinimized ? null : inspectorResize}
             {inspectorToggle}
-            <div className="contents" hidden={inspectorMinimized}>
+            <div className={inspectorMinimized ? "hidden" : "contents"}>
               {inspector}
             </div>
           </aside>
