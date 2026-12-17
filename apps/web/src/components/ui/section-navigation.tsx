@@ -198,20 +198,24 @@ export function SectionNavigation(
       <nav
         aria-label={label}
         className={cn(
-          "box-border w-(--layout-section-rail) min-w-(--layout-section-rail) border-e px-4 py-8 max-[1279px]:hidden [&_[data-slot=section-navigation-group]:first-of-type>[data-slot=section-navigation-heading]]:pt-0",
-          surface === "page" ? "bg-background dark:bg-card" : "bg-muted",
+          "w-(--layout-section-rail) min-w-(--layout-section-rail) border-e max-[1279px]:hidden [&_[data-slot=section-navigation-group]:first-of-type>[data-slot=section-navigation-heading]]:pt-0",
+          surface === "page"
+            ? "box-border bg-background dark:bg-card"
+            : "box-content bg-muted",
         )}
         data-slot="section-navigation"
         data-variant={variant ?? "sidebar"}
       >
-        {heading
-          ? (
-            <div className={cn(headingClass, "px-3 pt-0 pb-3")}>
-              {heading}
-            </div>
-          )
-          : null}
-        {links(onNavigate)}
+        <div className="px-4 py-8">
+          {heading
+            ? (
+              <div className={cn(headingClass, "px-3 pt-0 pb-3")}>
+                {heading}
+              </div>
+            )
+            : null}
+          {links(onNavigate)}
+        </div>
       </nav>
       {mode === "index"
         ? (
