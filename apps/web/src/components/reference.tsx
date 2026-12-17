@@ -325,7 +325,7 @@ export function Reference(
         ? (
           <span
             aria-label={labels.kind}
-            className="ui-reference__card fixed inset-x-4 bottom-4 z-50 grid justify-items-start gap-2 rounded-lg border bg-popover p-3 text-start whitespace-normal text-popover-foreground shadow-md md:absolute md:inset-x-auto md:start-0 md:top-[calc(100%+0.5rem)] md:bottom-auto md:w-max md:max-w-80"
+            className="fixed inset-x-4 bottom-4 z-50 grid justify-items-start gap-2 rounded-lg border bg-popover p-3 text-start whitespace-normal text-popover-foreground shadow-md min-[744px]:absolute min-[744px]:inset-x-auto min-[744px]:start-0 min-[744px]:top-[calc(100%+0.5rem)] min-[744px]:bottom-auto min-[744px]:w-max min-[744px]:max-w-80"
             id={cardId}
             ref={cardEl}
             role="group"
@@ -339,16 +339,16 @@ export function Reference(
                 </span>
               )
               : null}
-            <span className="flex w-full flex-wrap gap-2 md:inline-flex md:w-auto">
+            <span className="flex w-full flex-wrap gap-2 min-[744px]:inline-flex min-[744px]:w-auto">
               <Button
-                className="flex-1 pointer-coarse:h-11 md:flex-none"
+                className="flex-1 pointer-coarse:h-11 min-[744px]:flex-none"
                 onClick={copyValue}
                 variant="outline"
               >
                 {copy === "copied" ? labels.copied : labels.copy}
               </Button>
               <Button
-                className="flex-1 pointer-coarse:h-11 md:hidden"
+                className="flex-1 pointer-coarse:h-11 min-[744px]:hidden"
                 onClick={() => setOpen(false)}
                 variant="outline"
               >
