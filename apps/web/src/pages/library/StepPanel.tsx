@@ -1,17 +1,11 @@
-import {
-  DataTable,
-  HelpTip,
-  Popover,
-  SearchField,
-  Tooltip as InlineTooltip,
-} from "@bakery/ui";
+import { DataTable, HelpTip, Popover, SearchField } from "@bakery/ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormField } from "@/components/form-field";
 import { SkillNotice } from "@/components/skills/skill-layout";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { Translator } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
@@ -179,21 +173,49 @@ function MoveButton(
   },
 ) {
   const blocked = atEnd && !locked;
+  const reasonId = useId();
+  const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const shown = blocked && (focused || hovered) && !dismissed;
   return (
-    <InlineTooltip
-      align="start"
-      content={blocked ? reason : ""}
-      variant="description"
+    <span
+      className="relative inline-flex"
+      data-escape-owner={shown || undefined}
+      onPointerEnter={() => {
+        setDismissed(false);
+        setHovered(true);
+      }}
+      onPointerLeave={() => setHovered(false)}
     >
       <Button
+        aria-describedby={blocked ? reasonId : undefined}
         aria-disabled={blocked || undefined}
         disabled={locked}
+        onBlur={() => setFocused(false)}
         onClick={blocked ? undefined : onMove}
+        onFocus={() => {
+          setDismissed(false);
+          setFocused(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !shown) return;
+          event.preventDefault();
+          setDismissed(true);
+        }}
         variant="outline"
       >
         {label}
       </Button>
-    </InlineTooltip>
+      <span
+        className="absolute start-0 bottom-full z-10 mb-2 w-max max-w-[min(18rem,calc(100vw-2rem))] rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md"
+        hidden={!shown}
+        id={reasonId}
+        role="tooltip"
+      >
+        {blocked ? reason : ""}
+      </span>
+    </span>
   );
 }
 

@@ -1775,7 +1775,7 @@ test.describe("the editor header on a phone", () => {
   const header = (page: Page) =>
     page.locator('[data-ui-region="workflow-editor-head"]');
   const actions = (page: Page) =>
-    header(page).locator(".bakery-page-header__actions");
+    header(page).locator('[data-slot="page-header-actions"]');
 
   test("the save word, More and Publish share the title row", async ({ page }) => {
     await libraryFixture(page, WORLD);

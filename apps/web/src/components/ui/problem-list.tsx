@@ -51,6 +51,13 @@ const TONE_ICON = {
   success: CheckIcon,
 } as const;
 
+const TONE_GLYPH = {
+  danger: "error",
+  warning: "warning",
+  neutral: "info",
+  success: "check",
+} as const;
+
 const TONE_COLOR = {
   danger: "text-destructive",
   warning: "text-warning",
@@ -64,6 +71,7 @@ function ToneIcon({ tone }: { readonly tone: Tone }) {
     <Icon
       aria-hidden="true"
       className={cn("mt-0.5 size-4 shrink-0", TONE_COLOR[tone])}
+      data-variant={TONE_GLYPH[tone]}
     />
   );
 }

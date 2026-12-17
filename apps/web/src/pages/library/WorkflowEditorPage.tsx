@@ -2294,6 +2294,7 @@ export function WorkflowEditorPage(
       ? translate("library.editor.panel.problems")
       : undefined,
     focusTitle: () => !selectedFromCard.current,
+    covered: attaching !== null || removingOther !== null,
     toast: noticeNode(true),
   };
   const body = forbidden
@@ -2662,7 +2663,11 @@ export function WorkflowEditorPage(
     ? moreMenu
     : (
       <div className="flex flex-wrap items-center gap-2">
-        <p className="m-0 text-sm text-foreground/70" role="status">
+        <p
+          aria-live="polite"
+          className="m-0 text-sm text-foreground/70"
+          role="status"
+        >
           {stateWord}
         </p>
         {titleButtons}
@@ -3329,6 +3334,7 @@ function ConfirmDialog(
       <DialogContent
         aria-busy={state === "confirming" || undefined}
         aria-describedby={bodyId}
+        className="z-60"
         data-state-detail={state}
         onInteractOutside={(event) => event.preventDefault()}
         role="alertdialog"
