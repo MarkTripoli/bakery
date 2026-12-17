@@ -327,7 +327,7 @@ export function Reference(
           <span
             aria-label={labels.kind}
             data-reference-sheet=""
-            className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 grid justify-items-start gap-2 rounded-lg border bg-popover p-3 text-start whitespace-normal text-popover-foreground shadow-md min-[744px]:absolute min-[744px]:inset-x-auto min-[744px]:start-0 min-[744px]:top-[calc(100%+0.5rem)] min-[744px]:bottom-auto min-[744px]:w-max min-[744px]:max-w-80"
+            className="fixed inset-x-4 bottom-4 z-50 [body:has([data-ui-component=bottomNav])_&]:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] grid justify-items-start gap-2 rounded-lg border bg-popover p-3 text-start whitespace-normal text-popover-foreground shadow-md min-[744px]:absolute min-[744px]:inset-x-auto min-[744px]:start-0 min-[744px]:top-[calc(100%+0.5rem)] min-[744px]:bottom-auto min-[744px]:w-max min-[744px]:max-w-80"
             id={cardId}
             ref={cardEl}
             role="group"
