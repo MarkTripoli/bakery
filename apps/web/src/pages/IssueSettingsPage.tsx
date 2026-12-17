@@ -1,7 +1,39 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { fieldDescription, FormField } from "@/components/form-field";
+import {
+  DataText,
+  Notice,
+  PageFrame,
+  PageTitle,
+} from "@/components/page-layout";
+import { NothingHereState } from "@/components/states";
+import { InlineRouterLink } from "../app/router-link.tsx";
 import type {
   TicketSourcePersonResponse,
   TicketSourceResponse,
@@ -47,23 +79,10 @@ import { presetCopy } from "./task-composer-labels.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
-/** The pages that share one repository's draft. */
 const SETTINGS_PATH = "/tasks/issues/settings";
 
 const emptyPerson = (login: string): string => login.trim();
 
-/**
- * One repository's issue settings (#69, slice 1): the switch that takes
- * issues at all, the three labels, what must be true before work starts, how
- * automatic starts are delegated, the read-only workflow, and what the saved
- * settings would count right now.
- *
- * The preview reads the *saved* settings: the section asks for the saved
- * settings by name and offers the button only when the draft is saved.
- * `ticketSources.preview` judges the issues and answers with each verdict,
- * storing nothing, so the counts come from that one answer and say when it
- * was evaluated.
- */
 export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
   const { translate } = useI18n();
   const api = useBakeryApi();
@@ -163,6 +182,8 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
   const [needsDefaultAgents, setNeedsDefaultAgents] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const needsWorkflowId = useId();
+  const workflowErrorId = useId();
+  const cancelConfirm = useRef<HTMLButtonElement>(null);
   const [turnedOff, setTurnedOff] = useState(false);
   const [showingIssues, setShowingIssues] = useState(false);
 
@@ -345,26 +366,34 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
     : repositoryName(saved.repositoryId);
   const labelsDisabled = !isAdmin || save.isPending;
 
+  const confirmMember =
+    members.find((one) => one.value === shown?.principalId)?.label ??
+      translate("issues.settings.automatic.noMember");
+  const discardDraft = () => {
+    setDraft(null);
+    setRulesDraft(null);
+    setSaveFailed(false);
+    setRulesNotice(null);
+  };
+
   return (
     <>
-      <UI.Stack gap="spacious" data-testid="issue-settings-page">
-        <UI.PageHeader
-          flush
+      <PageFrame data-testid="issue-settings-page">
+        <PageTitle
           title={translate("issues.settings.page.title")}
           subtitle={translate("issues.settings.page.subtitle")}
-          variant="titled"
         />
         {isAdmin === false
           ? (
-            <UI.InlineNotice tone="information">
+            <Notice tone="information">
               {translate("issues.settings.adminOnly")}
-            </UI.InlineNotice>
+            </Notice>
           )
           : null}
         {source.isPending
           ? (
             <LoadingArea page>
-              <UI.Skeleton shape="surface" />
+              <Skeleton className="h-24 w-full" data-shape="surface" />
             </LoadingArea>
           )
           : source.isError
@@ -374,112 +403,115 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
               title={translate("issues.settings.page.error.title")}
               description={translate("issues.settings.page.error.description")}
               action={
-                <UI.Button
+                <Button
+                  className="pointer-coarse:h-11"
                   onClick={() => void source.refetch()}
                   type="button"
-                  variant="secondary"
+                  variant="outline"
                 >
                   {translate("issues.settings.page.error.retry")}
-                </UI.Button>
+                </Button>
               }
             />
           )
           : shown === null || saved === null
           ? (
-            <UI.EmptyState
+            <NothingHereState
               title={translate("issues.settings.page.missing.title")}
               description={translate(
                 "issues.settings.page.missing.description",
               )}
-              action={
-                <UI.Button
-                  onClick={() => void navigate({ to: SETTINGS_PATH })}
-                  type="button"
-                  variant="secondary"
-                >
-                  {translate("issues.settings.page.missing.back")}
-                </UI.Button>
-              }
-              variant="firstUse"
+              action={{
+                label: translate("issues.settings.page.missing.back"),
+                onClick: () => void navigate({ to: SETTINGS_PATH }),
+              }}
             />
           )
           : (
             <>
               {savedNotice
                 ? (
-                  <UI.AlertBanner tone="success">
+                  <Notice tone="success">
                     {translate("issues.settings.saved")}
-                  </UI.AlertBanner>
+                  </Notice>
                 )
                 : null}
               {conflict
                 ? (
-                  <UI.InlineNotice
+                  <Notice
                     tone="error"
                     action={
-                      <UI.Button
+                      <Button
+                        className="pointer-coarse:h-11"
                         onClick={() => void source.refetch()}
                         type="button"
-                        variant="secondary"
+                        variant="outline"
                       >
                         {translate("issues.settings.conflict.reload")}
-                      </UI.Button>
+                      </Button>
                     }
                   >
                     {translate("issues.settings.conflict.body")}
-                  </UI.InlineNotice>
+                  </Notice>
                 )
                 : null}
 
               {rulesNotice !== null
                 ? (
-                  <UI.InlineNotice tone="error">
+                  <Notice tone="error">
                     {translate(
                       (rulesNotice.settingsSaved
                         ? "issues.settings.routing.notSaved"
                         : "issues.settings.routing.notSavedAlone") as never,
                       { reason: rulesNotice.reason },
                     )}
-                  </UI.InlineNotice>
+                  </Notice>
                 )
                 : null}
 
-              <UI.Stack gap="standard" data-testid="issue-settings-taking">
-                <UI.Inline gap="compact">
-                  <UI.Badge
-                    tone={badge === "working"
-                      ? "success"
+              <section
+                className="flex flex-col gap-4"
+                data-testid="issue-settings-taking"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge
+                    variant={badge === "working"
+                      ? "secondary"
                       : badge === "reconnecting"
-                      ? "danger"
-                      : badge === "trouble"
-                      ? "warning"
-                      : "neutral"}
+                      ? "destructive"
+                      : "outline"}
                   >
                     {translate(`issues.settings.badge.${badge}` as never)}
-                  </UI.Badge>
-                </UI.Inline>
-                <UI.Switch
-                  checked={shown.enabled}
-                  disabled={labelsDisabled}
-                  onChange={(event) =>
-                    edit({ enabled: event.currentTarget.checked })}
-                >
-                  {translate("issues.settings.taking.label")}
-                </UI.Switch>
-                <UI.Text variant="muted">
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Switch
+                    checked={shown.enabled}
+                    disabled={labelsDisabled}
+                    id={`${id}-taking`}
+                    onCheckedChange={(checked) => edit({ enabled: checked })}
+                  />
+                  <Label htmlFor={`${id}-taking`}>
+                    {translate("issues.settings.taking.label")}
+                  </Label>
+                </div>
+                <p className="m-0 text-sm text-muted-foreground">
                   {translate(
                     shown.enabled
                       ? "issues.settings.taking.on"
                       : "issues.settings.taking.off",
                   )}
-                </UI.Text>
-              </UI.Stack>
+                </p>
+              </section>
 
-              <UI.Stack gap="standard" data-testid="issue-settings-labels">
-                <UI.Heading level="section">
+              <section
+                className="flex flex-col gap-4"
+                data-testid="issue-settings-labels"
+              >
+                <h2 className="m-0 text-base font-medium">
                   {translate("issues.settings.labels.title")}
-                </UI.Heading>
-                <UI.Field
+                </h2>
+                <FormField
                   error={problems.start === undefined ? undefined : translate(
                     `issues.settings.labels.problem.${problems.start}` as never,
                   )}
@@ -487,30 +519,39 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                   htmlFor={`${id}-start`}
                   label={translate("issues.settings.labels.start")}
                   required
-                  state={problems.start === undefined ? "default" : "invalid"}
                 >
-                  <UI.TextInput
+                  <Input
+                    aria-describedby={fieldDescription(
+                      `${id}-start`,
+                      problems.start,
+                      true,
+                    )}
+                    aria-invalid={problems.start !== undefined || undefined}
                     autoComplete="off"
                     disabled={labelsDisabled}
                     id={`${id}-start`}
-                    invalid={problems.start !== undefined}
                     name="startLabel"
-                    onChange={(value) => edit({ start: value.slice(0, 50) })}
+                    onChange={(event) =>
+                      edit({ start: event.currentTarget.value.slice(0, 50) })}
                     type="text"
                     value={shown.start}
                   />
-                </UI.Field>
-                <UI.Checkbox
-                  checked={shown.planOnly}
-                  disabled={labelsDisabled}
-                  onChange={(event) =>
-                    edit({ planOnly: event.currentTarget.checked })}
-                >
-                  {translate("issues.settings.labels.planOnly.use")}
-                </UI.Checkbox>
+                </FormField>
+                <div className="flex items-center gap-3">
+                  <Checkbox
+                    checked={shown.planOnly}
+                    disabled={labelsDisabled}
+                    id={`${id}-plan-only-use`}
+                    onCheckedChange={(checked) =>
+                      edit({ planOnly: checked === true })}
+                  />
+                  <Label htmlFor={`${id}-plan-only-use`}>
+                    {translate("issues.settings.labels.planOnly.use")}
+                  </Label>
+                </div>
                 {shown.planOnly
                   ? (
-                    <UI.Field
+                    <FormField
                       error={problems.planOnlyLabel === undefined
                         ? undefined
                         : translate(
@@ -518,27 +559,41 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                         )}
                       hint={translate("issues.settings.labels.planOnly.hint")}
                       htmlFor={`${id}-plan-only`}
-                      label={translate("issues.settings.labels.planOnly")}
-                      note={translate("issues.settings.labels.optional")}
-                      state={problems.planOnlyLabel === undefined
-                        ? "default"
-                        : "invalid"}
+                      label={
+                        <>
+                          {translate("issues.settings.labels.planOnly")}
+                          <span className="font-normal text-muted-foreground">
+                            {translate("issues.settings.labels.optional")}
+                          </span>
+                        </>
+                      }
                     >
-                      <UI.TextInput
+                      <Input
+                        aria-describedby={fieldDescription(
+                          `${id}-plan-only`,
+                          problems.planOnlyLabel,
+                          true,
+                        )}
+                        aria-invalid={problems.planOnlyLabel !== undefined ||
+                          undefined}
                         autoComplete="off"
                         disabled={labelsDisabled}
                         id={`${id}-plan-only`}
-                        invalid={problems.planOnlyLabel !== undefined}
                         name="planOnlyLabel"
-                        onChange={(value) =>
-                          edit({ planOnlyLabel: value.slice(0, 50) })}
+                        onChange={(event) =>
+                          edit({
+                            planOnlyLabel: event.currentTarget.value.slice(
+                              0,
+                              50,
+                            ),
+                          })}
                         type="text"
                         value={shown.planOnlyLabel}
                       />
-                    </UI.Field>
+                    </FormField>
                   )
                   : null}
-                <UI.Field
+                <FormField
                   error={problems.hold === undefined ? undefined : translate(
                     `issues.settings.labels.problem.${problems.hold}` as never,
                   )}
@@ -546,90 +601,144 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                   htmlFor={`${id}-hold`}
                   label={translate("issues.settings.labels.hold")}
                   required
-                  state={problems.hold === undefined ? "default" : "invalid"}
                 >
-                  <UI.TextInput
+                  <Input
+                    aria-describedby={fieldDescription(
+                      `${id}-hold`,
+                      problems.hold,
+                      true,
+                    )}
+                    aria-invalid={problems.hold !== undefined || undefined}
                     autoComplete="off"
                     disabled={labelsDisabled}
                     id={`${id}-hold`}
-                    invalid={problems.hold !== undefined}
                     name="holdLabel"
-                    onChange={(value) => edit({ hold: value.slice(0, 50) })}
+                    onChange={(event) =>
+                      edit({ hold: event.currentTarget.value.slice(0, 50) })}
                     type="text"
                     value={shown.hold}
                   />
-                </UI.Field>
+                </FormField>
                 {problems.sameLabels
                   ? (
-                    <UI.Text role="alert" variant="muted">
+                    <p
+                      className="m-0 text-sm text-muted-foreground"
+                      role="alert"
+                    >
                       {translate("issues.settings.labels.same")}
-                    </UI.Text>
+                    </p>
                   )
                   : null}
-                <UI.Text variant="muted">
+                <p className="m-0 text-sm text-muted-foreground">
                   {translate("issues.settings.labels.plainText")}
-                </UI.Text>
-              </UI.Stack>
+                </p>
+              </section>
 
-              <UI.Stack gap="standard" data-testid="issue-settings-before">
-                <UI.Heading level="section">
+              <section
+                className="flex flex-col gap-4"
+                data-testid="issue-settings-before"
+              >
+                <h2 className="m-0 text-base font-medium">
                   {translate("issues.settings.before.title")}
-                </UI.Heading>
-                <UI.Checkbox
-                  checked={shown.requireAcceptanceCriteria}
-                  disabled={labelsDisabled}
-                  onChange={(event) =>
-                    edit({
-                      requireAcceptanceCriteria: event.currentTarget.checked,
-                    })}
-                >
-                  {translate("issues.settings.before.criteria")}
-                </UI.Checkbox>
-                <UI.Text variant="muted">
+                </h2>
+                <div className="flex items-center gap-3">
+                  <Checkbox
+                    checked={shown.requireAcceptanceCriteria}
+                    disabled={labelsDisabled}
+                    id={`${id}-criteria`}
+                    onCheckedChange={(checked) =>
+                      edit({ requireAcceptanceCriteria: checked === true })}
+                  />
+                  <Label htmlFor={`${id}-criteria`}>
+                    {translate("issues.settings.before.criteria")}
+                  </Label>
+                </div>
+                <p className="m-0 text-sm text-muted-foreground">
                   {translate("issues.settings.before.criteria.hint")}
-                </UI.Text>
-                <UI.Stack gap="compact" role="radiogroup">
-                  <UI.PresetOption
-                    checked={shown.approval === "human_approval"}
-                    description={translate(
-                      "issues.settings.before.human.description",
-                    )}
-                    disabled={labelsDisabled}
-                    name={`${id}-approval`}
-                    onChange={() => edit({ approval: "human_approval" })}
-                    title={translate("issues.settings.before.human")}
-                  />
-                  <UI.PresetOption
-                    checked={shown.approval === "automatic"}
-                    description={translate(
-                      "issues.settings.before.automatic.description",
-                    )}
-                    disabled={labelsDisabled}
-                    name={`${id}-approval`}
-                    onChange={() => edit({ approval: "automatic" })}
-                    title={translate(
-                      shown.preset === "content-factory"
-                        ? "issues.settings.before.automaticAny"
-                        : "issues.settings.before.automatic",
-                    )}
-                  />
-                </UI.Stack>
-              </UI.Stack>
+                </p>
+                <RadioGroup
+                  disabled={labelsDisabled}
+                  name={`${id}-approval`}
+                  onValueChange={(value) =>
+                    edit({
+                      approval: value === "automatic"
+                        ? "automatic"
+                        : "human_approval",
+                    })}
+                  value={shown.approval}
+                >
+                  <div className="flex items-start gap-3 rounded-lg border p-3">
+                    <RadioGroupItem
+                      aria-describedby={`${id}-approval-human-description`}
+                      className="mt-0.5"
+                      id={`${id}-approval-human`}
+                      value="human_approval"
+                    />
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <Label htmlFor={`${id}-approval-human`}>
+                        {translate("issues.settings.before.human")}
+                      </Label>
+                      <p
+                        className="m-0 text-sm text-muted-foreground"
+                        id={`${id}-approval-human-description`}
+                      >
+                        {translate("issues.settings.before.human.description")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-3 rounded-lg border p-3">
+                    <RadioGroupItem
+                      aria-describedby={`${id}-approval-automatic-description`}
+                      className="mt-0.5"
+                      id={`${id}-approval-automatic`}
+                      value="automatic"
+                    />
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <Label htmlFor={`${id}-approval-automatic`}>
+                        {translate(
+                          shown.preset === "content-factory"
+                            ? "issues.settings.before.automaticAny"
+                            : "issues.settings.before.automatic",
+                        )}
+                      </Label>
+                      <p
+                        className="m-0 text-sm text-muted-foreground"
+                        id={`${id}-approval-automatic-description`}
+                      >
+                        {translate(
+                          "issues.settings.before.automatic.description",
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                </RadioGroup>
+              </section>
 
-              <UI.Stack gap="compact" data-testid="issue-settings-workflow">
-                <UI.Heading level="section">
+              <section
+                className="flex flex-col gap-2"
+                data-testid="issue-settings-workflow"
+              >
+                <h2 className="m-0 text-base font-medium">
                   {translate("issues.settings.workflow.title")}
-                </UI.Heading>
+                </h2>
                 {isAdmin
                   ? (
                     <>
-                      <UI.Text variant="muted">
+                      <p className="m-0 text-sm text-muted-foreground">
                         {translate("issues.settings.workflow.help")}
-                      </UI.Text>
-                      <UI.Combobox
+                      </p>
+                      <Label className="sr-only" htmlFor={`${id}-workflow`}>
+                        {translate("issues.settings.workflow.title")}
+                      </Label>
+                      <NativeSelect
+                        aria-describedby={needsDefaultAgents &&
+                            shown.preset === "content-factory"
+                          ? workflowErrorId
+                          : undefined}
+                        aria-invalid={(needsDefaultAgents &&
+                          shown.preset === "content-factory") || undefined}
                         disabled={save.isPending}
-                        label={translate("issues.settings.workflow.title")}
-                        labelHidden
+                        id={`${id}-workflow`}
                         onChange={(event) => {
                           const chosen =
                             SOURCE_PRESETS.find((id) =>
@@ -645,7 +754,9 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                           setTurnedOff(false);
                           edit({ preset: chosen });
                         }}
-                        options={[
+                        value={shown.preset ?? ""}
+                      >
+                        {[
                           {
                             label: translate("issues.settings.workflow.none"),
                             value: "",
@@ -654,27 +765,34 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                             label: presetCopy(translate, id).title,
                             value: id,
                           })).sort((a, b) => a.label.localeCompare(b.label)),
-                        ]}
-                        value={shown.preset ?? ""}
-                        error={needsDefaultAgents &&
-                            shown.preset === "content-factory"
-                          ? withLink(
-                            translate(
-                              "issues.settings.workflow.needsDefaultAgents",
-                              { defaultAgents: LINK_SLOT },
-                            ),
-                            <UI.Link
-                              variant="sentence"
-                              href="/settings/organization/default-agents"
-                            >
-                              {translate(
-                                "issues.settings.workflow.defaultAgentsPage",
-                              )}
-                            </UI.Link>,
-                          )
-                          : undefined}
-                      />
-                      <UI.Text variant="hint">
+                        ].map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                      {needsDefaultAgents && shown.preset === "content-factory"
+                        ? (
+                          <p
+                            className="m-0 text-xs text-destructive"
+                            id={workflowErrorId}
+                            role="alert"
+                          >
+                            {withLink(
+                              translate(
+                                "issues.settings.workflow.needsDefaultAgents",
+                                { defaultAgents: LINK_SLOT },
+                              ),
+                              <InlineRouterLink to="/settings/organization/default-agents">
+                                {translate(
+                                  "issues.settings.workflow.defaultAgentsPage",
+                                )}
+                              </InlineRouterLink>,
+                            )}
+                          </p>
+                        )
+                        : null}
+                      <p className="m-0 text-xs text-muted-foreground">
                         {shown.preset === null
                           ? translate("issues.settings.workflow.noneHint")
                           : shown.preset === "content-factory"
@@ -683,178 +801,206 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                             { repository: snapshotName },
                           )
                           : presetCopy(translate, shown.preset).description}
-                      </UI.Text>
+                      </p>
                     </>
                   )
                   : (
-                    <UI.Text variant="muted">
+                    <p className="m-0 text-sm text-muted-foreground">
                       {shown.preset === null
                         ? translate("issues.settings.workflow.runsNone")
                         : translate("issues.settings.workflow.runs", {
                           workflow: presetCopy(translate, shown.preset).title,
                         })}
-                    </UI.Text>
+                    </p>
                   )}
-              </UI.Stack>
+              </section>
 
-              <UI.Stack gap="standard" data-testid="issue-settings-automatic">
-                <UI.Heading level="section">
+              <section
+                className="flex flex-col gap-4"
+                data-testid="issue-settings-automatic"
+              >
+                <h2 className="m-0 text-base font-medium">
                   {translate("issues.settings.automatic.title")}
-                </UI.Heading>
-                <UI.Switch
-                  aria-describedby={workflowError && shown.preset === null
-                    ? needsWorkflowId
-                    : undefined}
-                  checked={shown.automatic}
-                  disabled={labelsDisabled}
-                  onChange={(event) => {
-                    if (event.currentTarget.checked) {
-                      if (shown.preset === null) {
-                        setWorkflowError(true);
+                </h2>
+                <div className="flex items-center gap-3">
+                  <Switch
+                    aria-describedby={workflowError && shown.preset === null
+                      ? needsWorkflowId
+                      : undefined}
+                    checked={shown.automatic}
+                    disabled={labelsDisabled}
+                    id={`${id}-automatic`}
+                    onCheckedChange={(checked) => {
+                      if (checked) {
+                        if (shown.preset === null) {
+                          setWorkflowError(true);
+                          return;
+                        }
+                        setConfirming(true);
                         return;
                       }
-                      setConfirming(true);
-                      return;
-                    }
-                    edit({ automatic: false });
-                  }}
-                >
-                  {translate("issues.settings.automatic.switch", {
-                    label: shown.start,
-                  })}
-                </UI.Switch>
+                      edit({ automatic: false });
+                    }}
+                  />
+                  <Label htmlFor={`${id}-automatic`}>
+                    {translate("issues.settings.automatic.switch", {
+                      label: shown.start,
+                    })}
+                  </Label>
+                </div>
                 {workflowError && shown.preset === null
                   ? (
-                    <UI.InlineNotice
-                      id={needsWorkflowId}
-                      role="alert"
-                      tone="error"
-                    >
+                    <Notice id={needsWorkflowId} role="alert" tone="error">
                       {translate("issues.settings.automatic.needsWorkflow")}
-                    </UI.InlineNotice>
+                    </Notice>
                   )
                   : null}
                 {turnedOff && !shown.automatic && dirty
                   ? (
-                    <UI.InlineNotice role="status" tone="information">
+                    <Notice role="status" tone="information">
                       {translate("issues.settings.automatic.turnedOff")}
-                    </UI.InlineNotice>
+                    </Notice>
                   )
                   : null}
                 {shown.automatic
                   ? (
                     <>
-                      {since === null
-                        ? (
-                          <UI.Text variant="muted">
-                            {translate("issues.settings.automatic.unsaved")}
-                          </UI.Text>
-                        )
-                        : (
-                          <UI.Text variant="muted">
-                            {translate("issues.settings.automatic.since", {
-                              date: new Date(since).toLocaleDateString(),
-                            })}
-                          </UI.Text>
-                        )}
-                      <UI.Stack gap="compact">
-                        <UI.Text variant="strong">
+                      <p className="m-0 text-sm text-muted-foreground">
+                        {since === null
+                          ? translate("issues.settings.automatic.unsaved")
+                          : translate("issues.settings.automatic.since", {
+                            date: new Date(since).toLocaleDateString(),
+                          })}
+                      </p>
+                      <div className="flex flex-col gap-2">
+                        <span className="text-sm font-medium">
                           {translate("issues.settings.automatic.people")}
-                        </UI.Text>
+                        </span>
                         {shown.people.length === 0
                           ? (
-                            <UI.Text variant="muted">
+                            <p className="m-0 text-sm text-muted-foreground">
                               {translate(
                                 "issues.settings.automatic.people.none",
                               )}
-                            </UI.Text>
+                            </p>
                           )
                           : (
-                            <UI.Inline gap="compact">
+                            <div className="flex flex-wrap items-center gap-2">
                               {shown.people.map((person) => (
-                                <UI.Inline gap="compact" key={person.id}>
-                                  <UI.Badge>
+                                <div
+                                  className="flex items-center gap-1"
+                                  key={person.id}
+                                >
+                                  <Badge variant="secondary">
                                     {person.login ?? person.id}
-                                  </UI.Badge>
-                                  <UI.IconButton
-                                    disabled={labelsDisabled}
-                                    label={translate(
+                                  </Badge>
+                                  <Button
+                                    aria-label={translate(
                                       "issues.settings.automatic.people.remove",
                                       { login: person.login ?? person.id },
                                     )}
+                                    className="pointer-coarse:size-11"
+                                    disabled={labelsDisabled}
                                     onClick={() =>
                                       edit({
                                         people: shown.people.filter((one) =>
                                           one.id !== person.id
                                         ),
                                       })}
+                                    size="icon-xs"
+                                    type="button"
+                                    variant="ghost"
                                   >
                                     ×
-                                  </UI.IconButton>
-                                </UI.Inline>
+                                  </Button>
+                                </div>
                               ))}
-                            </UI.Inline>
+                            </div>
                           )}
-                        <UI.Inline gap="compact" variant="end">
-                          <UI.Field
-                            htmlFor={`${id}-person`}
-                            label={translate(
-                              "issues.settings.automatic.people.placeholder",
-                            )}
-                          >
-                            <UI.TextInput
+                        <div className="flex flex-wrap items-end gap-2">
+                          <div className="flex min-w-0 flex-col gap-2">
+                            <Label htmlFor={`${id}-person`}>
+                              {translate(
+                                "issues.settings.automatic.people.placeholder",
+                              )}
+                            </Label>
+                            <Input
+                              aria-describedby={`${id}-person-hint`}
+                              aria-invalid={personProblem !== null || undefined}
                               autoComplete="off"
                               disabled={labelsDisabled || lookup.isPending}
                               id={`${id}-person`}
-                              invalid={personProblem !== null}
                               name="personLogin"
-                              onChange={setPersonLogin}
+                              onChange={(event) =>
+                                setPersonLogin(event.currentTarget.value)}
                               type="text"
                               value={personLogin}
                             />
-                          </UI.Field>
-                          <UI.Button
+                          </div>
+                          <Button
+                            className="pointer-coarse:h-11"
                             disabled={labelsDisabled || lookup.isPending ||
                               emptyPerson(personLogin) === ""}
                             onClick={() =>
                               lookup.mutate(emptyPerson(personLogin))}
                             type="button"
-                            variant="secondary"
+                            variant="outline"
                           >
                             {translate("issues.settings.automatic.people.add")}
-                          </UI.Button>
-                        </UI.Inline>
+                          </Button>
+                        </div>
                         {personProblem === null
                           ? (
-                            <UI.Text variant="muted">
+                            <p
+                              className="m-0 text-sm text-muted-foreground"
+                              id={`${id}-person-hint`}
+                            >
                               {translate(
                                 "issues.settings.automatic.people.hint",
                               )}
-                            </UI.Text>
+                            </p>
                           )
                           : (
-                            <UI.Text role="alert" variant="muted">
+                            <p
+                              className="m-0 text-sm text-muted-foreground"
+                              id={`${id}-person-hint`}
+                              role="alert"
+                            >
                               {translate(
                                 `issues.settings.automatic.people.problem.${personProblem}` as never,
                               )}
-                            </UI.Text>
+                            </p>
                           )}
-                      </UI.Stack>
-                      <UI.Combobox
-                        disabled={labelsDisabled}
-                        label={translate("issues.settings.automatic.runsAs")}
-                        onChange={(event) =>
-                          edit({ principalId: event.currentTarget.value })}
-                        options={members}
-                        value={shown.principalId ?? ""}
-                      />
-                      <UI.Text variant="muted">
-                        {translate("issues.settings.automatic.runsAs.hint")}
-                      </UI.Text>
+                      </div>
+                      <div className="flex min-w-0 flex-col gap-2">
+                        <Label htmlFor={`${id}-runs-as`}>
+                          {translate("issues.settings.automatic.runsAs")}
+                        </Label>
+                        <NativeSelect
+                          aria-describedby={`${id}-runs-as-hint`}
+                          disabled={labelsDisabled}
+                          id={`${id}-runs-as`}
+                          onChange={(event) =>
+                            edit({ principalId: event.currentTarget.value })}
+                          value={shown.principalId ?? ""}
+                        >
+                          {members.map((member) => (
+                            <option key={member.value} value={member.value}>
+                              {member.label}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                        <p
+                          className="m-0 text-sm text-muted-foreground"
+                          id={`${id}-runs-as-hint`}
+                        >
+                          {translate("issues.settings.automatic.runsAs.hint")}
+                        </p>
+                      </div>
                     </>
                   )
                   : null}
-              </UI.Stack>
+              </section>
 
               <RoutingRules
                 disabled={labelsDisabled}
@@ -876,83 +1022,81 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                 rows={rows}
               />
 
-              <UI.Stack gap="standard" data-testid="issue-settings-preview">
-                <UI.Heading level="section">
+              <section
+                className="flex flex-col gap-4"
+                data-testid="issue-settings-preview"
+              >
+                <h2 className="m-0 text-base font-medium">
                   {translate("issues.settings.preview.title")}
-                </UI.Heading>
-                <UI.Text variant="muted">
+                </h2>
+                <p className="m-0 text-sm text-muted-foreground">
                   {dirty
                     ? translate("issues.settings.preview.saveFirst")
                     : translate("issues.settings.preview.saved")}
-                </UI.Text>
-                <UI.Inline gap="compact">
-                  <UI.Button
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    className="pointer-coarse:h-11"
                     disabled={offline || dirty || preview.isPending}
                     onClick={() => preview.mutate()}
                     type="button"
-                    variant="secondary"
+                    variant="outline"
                   >
                     {translate("issues.settings.preview.run")}
-                  </UI.Button>
+                  </Button>
                   {previewCounts === null ? null : (
-                    <UI.Button
+                    <Button
+                      className="pointer-coarse:h-11"
                       onClick={() => setShowingIssues(true)}
                       type="button"
-                      variant="secondary"
+                      variant="outline"
                     >
                       {translate("issues.settings.preview.seeIssues")}
-                    </UI.Button>
+                    </Button>
                   )}
-                </UI.Inline>
+                </div>
                 {preview.isPending
-                  ? <UI.Skeleton shape="row" />
+                  ? <Skeleton className="h-9 w-full" data-shape="row" />
                   : previewFailed
                   ? (
-                    <UI.InlineNotice tone="warning">
+                    <Notice tone="warning">
                       {translate("issues.settings.preview.unavailable")}
-                    </UI.InlineNotice>
+                    </Notice>
                   )
                   : previewCounts === null
                   ? null
                   : (
-                    <UI.Stack gap="compact">
-                      <UI.Inline variant="thirds">
-                        <UI.Stack gap="tight">
-                          <UI.DataText>
-                            {String(previewCounts.canStart)}
-                          </UI.DataText>
-                          <UI.Text variant="muted">
-                            {translate("issues.settings.preview.canStart")}
-                          </UI.Text>
-                        </UI.Stack>
-                        <UI.Stack gap="tight">
-                          <UI.DataText>
-                            {String(previewCounts.waiting)}
-                          </UI.DataText>
-                          <UI.Text variant="muted">
-                            {translate("issues.settings.preview.waiting")}
-                          </UI.Text>
-                        </UI.Stack>
-                        <UI.Stack gap="tight">
-                          <UI.DataText>
-                            {String(previewCounts.cannotStart)}
-                          </UI.DataText>
-                          <UI.Text variant="muted">
-                            {translate("issues.settings.preview.cannotStart")}
-                          </UI.Text>
-                        </UI.Stack>
-                      </UI.Inline>
-                      <UI.Text variant="muted">
+                    <div className="flex flex-col gap-2">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        {([
+                          ["canStart", previewCounts.canStart],
+                          ["waiting", previewCounts.waiting],
+                          ["cannotStart", previewCounts.cannotStart],
+                        ] as const).map(([key, count]) => (
+                          <div className="flex flex-col gap-1" key={key}>
+                            <DataText className="text-base">
+                              {String(count)}
+                            </DataText>
+                            <span className="text-sm text-muted-foreground">
+                              {translate(`issues.settings.preview.${key}`)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="m-0 text-sm text-muted-foreground">
                         {previewCounts.evaluatedAt === null
                           ? translate("issues.settings.preview.neverRead")
                           : translate("issues.settings.preview.readAt", {
                             time: new Date(previewCounts.evaluatedAt)
                               .toLocaleString(),
                           })}
-                      </UI.Text>
+                      </p>
                       {previewCounts.labeledBeforeWindow > 0
                         ? (
-                          <UI.Text data-testid="issue-settings-before-window">
+                          <p
+                            className="m-0 text-sm"
+                            data-testid="issue-settings-before-window"
+                          >
                             {translate(
                               (previewCounts.labeledBeforeWindow === 1
                                 ? "issues.settings.preview.beforeWindow.one"
@@ -962,79 +1106,87 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                                 label: shown.start,
                               },
                             )}
-                          </UI.Text>
+                          </p>
                         )
                         : null}
-                      <UI.Text variant="muted">
+                      <p className="m-0 text-sm text-muted-foreground">
                         {translate("issues.settings.preview.nothingStarts")}
-                      </UI.Text>
-                    </UI.Stack>
+                      </p>
+                    </div>
                   )}
-              </UI.Stack>
+              </section>
 
               {showingIssues && previewCounts !== null
                 ? (
-                  <UI.Sheet
-                    onOpenChange={setShowingIssues}
-                    open
-                    title={translate("issues.settings.preview.sheetTitle")}
-                  >
-                    <UI.Stack gap="compact">
-                      <UI.Text variant="muted">
-                        {translate("issues.settings.preview.sheetBody")}
-                      </UI.Text>
-                      <UI.Button
-                        onClick={() =>
-                          void navigate({
-                            to: "/tasks/issues",
-                            search: { choose: undefined },
-                          })}
-                        type="button"
-                        variant="secondary"
-                      >
-                        {translate("issues.settings.preview.seeIssues")}
-                      </UI.Button>
-                    </UI.Stack>
-                  </UI.Sheet>
+                  <Sheet onOpenChange={setShowingIssues} open>
+                    <SheetContent>
+                      <SheetHeader>
+                        <SheetTitle>
+                          {translate("issues.settings.preview.sheetTitle")}
+                        </SheetTitle>
+                        <SheetDescription>
+                          {translate("issues.settings.preview.sheetBody")}
+                        </SheetDescription>
+                      </SheetHeader>
+                      <div className="flex flex-col gap-2 px-4">
+                        <Button
+                          className="pointer-coarse:h-11"
+                          onClick={() =>
+                            void navigate({
+                              to: "/tasks/issues",
+                              search: { choose: undefined },
+                            })}
+                          type="button"
+                          variant="outline"
+                        >
+                          {translate("issues.settings.preview.seeIssues")}
+                        </Button>
+                      </div>
+                    </SheetContent>
+                  </Sheet>
                 )
                 : null}
 
               {saveFailed && anyDirty
                 ? (
-                  <UI.InlineNotice tone="error">
+                  <Notice tone="error">
                     {translate("issues.settings.saveFailed")}
-                  </UI.InlineNotice>
+                  </Notice>
                 )
                 : null}
               {anyDirty
                 ? (
-                  <UI.DraftBar
-                    detail={translate("issues.settings.draft.detail")}
-                    primaryAction={
-                      <UI.Button
+                  <div
+                    className="sticky bottom-0 z-10 flex flex-col gap-3 rounded-lg border bg-background p-4 shadow-sm md:flex-row md:items-center md:justify-between"
+                    data-slot="draft-bar"
+                  >
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="text-sm font-medium">
+                        {translate("issues.settings.draft.summary")}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        {translate("issues.settings.draft.detail")}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        className="pointer-coarse:h-11"
+                        onClick={discardDraft}
+                        type="button"
+                        variant="outline"
+                      >
+                        {translate("issues.settings.draft.discard")}
+                      </Button>
+                      <Button
+                        className="pointer-coarse:h-11"
                         disabled={!savable || offline || save.isPending}
                         onClick={() => save.mutate(shown)}
                         type="button"
                       >
                         {translate("issues.settings.draft.save")}
-                      </UI.Button>
-                    }
-                    secondaryAction={
-                      <UI.Button
-                        onClick={() => {
-                          setDraft(null);
-                          setRulesDraft(null);
-                          setSaveFailed(false);
-                          setRulesNotice(null);
-                        }}
-                        type="button"
-                        variant="secondary"
-                      >
-                        {translate("issues.settings.draft.discard")}
-                      </UI.Button>
-                    }
-                    summary={translate("issues.settings.draft.summary")}
-                  />
+                      </Button>
+                    </div>
+                  </div>
                 )
                 : null}
               <LeaveGuard
@@ -1054,44 +1206,56 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
               />
             </>
           )}
-      </UI.Stack>
+      </PageFrame>
       {confirming && shown !== null
         ? (
-          <UI.AlertDialog
-            cancelAction={
-              <UI.Button
-                onClick={() => setConfirming(false)}
-                type="button"
-                variant="secondary"
-              >
-                {translate("issues.settings.automatic.confirm.cancel")}
-              </UI.Button>
-            }
-            confirmAction={
-              <UI.Button
-                onClick={() => {
-                  setConfirming(false);
-                  edit({ automatic: true });
-                }}
-                type="button"
-                variant="destructive"
-              >
-                {translate("issues.settings.automatic.confirm.confirm")}
-              </UI.Button>
-            }
+          <Dialog
             onOpenChange={(open) => !open && setConfirming(false)}
             open
-            title={translate("issues.settings.automatic.confirm.title")}
           >
-            <UI.Text>
-              {translate("issues.settings.automatic.confirm.body", {
-                label: shown.start,
-                member: members.find((one) =>
-                  one.value === shown.principalId
-                )?.label ?? translate("issues.settings.automatic.noMember"),
-              })}
-            </UI.Text>
-          </UI.AlertDialog>
+            <DialogContent
+              onOpenAutoFocus={(event) => {
+                event.preventDefault();
+                cancelConfirm.current?.focus();
+              }}
+              role="alertdialog"
+              showCloseButton={false}
+            >
+              <DialogHeader>
+                <DialogTitle>
+                  {translate("issues.settings.automatic.confirm.title")}
+                </DialogTitle>
+                <DialogDescription>
+                  {translate("issues.settings.automatic.confirm.body", {
+                    label: shown.start,
+                    member: confirmMember,
+                  })}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button
+                  className="pointer-coarse:h-11"
+                  onClick={() => setConfirming(false)}
+                  ref={cancelConfirm}
+                  type="button"
+                  variant="outline"
+                >
+                  {translate("issues.settings.automatic.confirm.cancel")}
+                </Button>
+                <Button
+                  className="pointer-coarse:h-11"
+                  onClick={() => {
+                    setConfirming(false);
+                    edit({ automatic: true });
+                  }}
+                  type="button"
+                  variant="destructive"
+                >
+                  {translate("issues.settings.automatic.confirm.confirm")}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         )
         : null}
     </>

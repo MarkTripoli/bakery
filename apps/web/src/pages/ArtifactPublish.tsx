@@ -105,7 +105,7 @@ export function ArtifactNotice(
         /** The draft as it stands now and how many suggestions wait. */
         ? (
           <Button
-            aria-label={t("core.actions.dismiss")}
+            aria-label={t("core.actions.dismissAlert")}
             className="absolute top-2 right-2"
             onClick={onDismiss}
             size="icon-sm"

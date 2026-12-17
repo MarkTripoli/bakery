@@ -189,7 +189,7 @@ export function Notice(
       <AlertDescription className="flex min-w-0 flex-col gap-3 text-current md:flex-row md:items-center md:justify-between">
         {children
           ? (
-            <div data-slot="notice-content" className="min-w-0">
+            <div data-slot="notice-content" className="min-w-0 md:flex-1">
               {children}
             </div>
           )

@@ -713,7 +713,7 @@ for (
     });
 
     if (viewport.name === "phone") {
-      test("on a phone the title shows, the actions sit below it and a tap anywhere on a row opens it", async ({ page }) => {
+      test("on a phone the title shows, the actions sit in one row below it and a tap anywhere on a row opens it", async ({ page }) => {
         await issuesFixture(page);
         await page.goto("/tasks/issues");
         await chooseFilter(page, "All open");
@@ -728,8 +728,9 @@ for (
             .boundingBox(),
         ]);
         expect(refresh!.y).toBeGreaterThan(title!.y);
-        expect(choose!.y).toBeGreaterThan(refresh!.y);
-        expect(choose!.width).toBe(refresh!.width);
+        expect(choose!.y).toBe(refresh!.y);
+        expect(choose!.x).toBeGreaterThan(refresh!.x + refresh!.width);
+        expect(choose!.height).toBe(refresh!.height);
         await row(page, 202).evaluate((element) =>
           element.scrollIntoView({ block: "center" })
         );
@@ -751,7 +752,7 @@ for (
       await expect(page.getByRole("button", { name: "Clear filters" }))
         .toBeVisible();
       await expect(
-        page.locator('[data-ui-component="emptyState"]').getByRole("button", {
+        page.locator('[data-state="empty"]').getByRole("button", {
           name: "Clear search",
         }),
       )
@@ -768,7 +769,7 @@ for (
         .toBeVisible();
       await expectScene(page.getByTestId("issues-page"), "empty-search");
       await still(page, "issues-no-match");
-      await page.locator('[data-ui-component="emptyState"]').getByRole(
+      await page.locator('[data-state="empty"]').getByRole(
         "button",
         { name: "Clear search" },
       ).click();
