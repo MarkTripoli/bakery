@@ -322,7 +322,7 @@ export function IssuesPage() {
       <>
         <ShellActiveNavigation id="work" />
         <PageFrame wide data-testid="issues-page">
-          <div className="flex min-w-0 flex-col">
+          <div className="flex min-w-0 flex-col gap-4">
             <WorkTabs selected="issues" />
             <PageTitle
               title={translate("issues.title")}
@@ -339,7 +339,7 @@ export function IssuesPage() {
     <>
       <ShellActiveNavigation id="work" />
       <PageFrame wide data-testid="issues-page">
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-col gap-4">
           <WorkTabs selected="issues" />
           <PageTitle
             title={translate("issues.title")}
