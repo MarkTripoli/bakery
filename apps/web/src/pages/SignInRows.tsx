@@ -1,6 +1,13 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { RouterLink } from "../app/router-link.tsx";
+import { AppDialog } from "@/components/app-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  BodyText,
+  MentionNotice,
+  MutedText,
+} from "@/components/mentions/mention-parts";
 import { type ReactNode, useState } from "react";
 import { useBakeryApi } from "../api/context.tsx";
 import type { ProviderSignIn } from "../api/client.ts";
@@ -289,45 +296,44 @@ export function SignInChangeDialog(
     machine: pending.row.machineName,
   };
   return (
-    <UI.AlertDialog
-      open
+    <AppDialog
+      alert
+      busy={busyId !== null}
       onOpenChange={(next) => !next && changes.dismiss()}
-      state={busyId === null ? "open" : "confirming"}
+      open
       title={say(`settings.signIns.${pending.kind}.title`, named)}
-      cancelAction={
-        <UI.Button variant="secondary" onClick={changes.dismiss}>
-          {say("core.actions.cancel")}
-        </UI.Button>
-      }
-      confirmAction={
-        <UI.Button
-          variant={pending.kind === "signOut" ? "destructive" : "primary"}
-          disabled={busyId !== null}
-          onClick={() => void changes.confirm()}
-        >
-          {say(`settings.signIns.${pending.kind}.confirm`)}
-        </UI.Button>
+      footer={
+        <>
+          <Button variant="outline" onClick={changes.dismiss}>
+            {say("core.actions.cancel")}
+          </Button>
+          <Button
+            variant={pending.kind === "signOut" ? "destructive" : "default"}
+            disabled={busyId !== null}
+            onClick={() => void changes.confirm()}
+          >
+            {say(`settings.signIns.${pending.kind}.confirm`)}
+          </Button>
+        </>
       }
     >
-      <UI.Stack gap="compact">
-        <UI.Text>{say(`settings.signIns.${pending.kind}.body`, named)}</UI.Text>
-        {offline
-          ? (
-            <UI.Text variant="muted">
-              {say("machines.accounts.signOut.offline", {
-                machine: pending.row.machineName,
-              })}
-            </UI.Text>
-          )
-          : null}
-        {failed
-          ? (
-            <UI.InlineNotice tone="error">
-              {say("settings.signIns.actionFailed")}
-            </UI.InlineNotice>
-          )
-          : null}
-      </UI.Stack>
-    </UI.AlertDialog>
+      <BodyText>{say(`settings.signIns.${pending.kind}.body`, named)}</BodyText>
+      {offline
+        ? (
+          <MutedText>
+            {say("machines.accounts.signOut.offline", {
+              machine: pending.row.machineName,
+            })}
+          </MutedText>
+        )
+        : null}
+      {failed
+        ? (
+          <MentionNotice tone="error">
+            {say("settings.signIns.actionFailed")}
+          </MentionNotice>
+        )
+        : null}
+    </AppDialog>
   );
 }
