@@ -1,4 +1,4 @@
-import type { DataTableColumn } from "@bakery/ui";
+import type { DataTableColumn } from "@/components/task-data-table";
 import { Badge } from "@/components/ui/badge";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -33,10 +33,6 @@ function LaneStatusBadge({ status }: Readonly<{ status: LaneStatus }>) {
   );
 }
 
-/**
- * The link to a lane's child task: the task's title, "Open {title}" to
- * assistive technology; "Open task" while the title is not loaded. No id.
- */
 function ChildTaskLink(
   { childTaskId, title }: Readonly<{
     childTaskId: string;
@@ -58,21 +54,12 @@ function ChildTaskLink(
 }
 
 export type LaneColumnsOptions = Readonly<{
-  /** Lane titles by key, to name prerequisites. */
   titles: ReadonlyMap<string, string>;
-  /** Artifacts of a lane's child task; undefined while unread. */
   artifacts: (lane: PlanLane) => readonly CommitCandidate[] | undefined;
-  /** The child task's title, the link text; undefined while it is not loaded. */
   childTitle: (childTaskId: string) => string | undefined;
-  /** Whether the upstream output an input names is committed yet. */
   handoff: (input: PlanLane["inputs"][number]) => HandoffState;
 }>;
 
-/**
- * Typed handoffs a lane receives: which lane and output each input comes from,
- * and whether that output is committed or still awaited. The state is text,
- * never colour alone.
- */
 function Handoffs(
   { lane, name, handoff }: {
     lane: PlanLane;
@@ -120,11 +107,6 @@ function Handoffs(
   );
 }
 
-/**
- * Columns of the coordination lane table: where each lane works, how far it
- * got, what it waits for, and which declared outputs are committed handoffs.
- * Status comes from the server projection; nothing is derived here.
- */
 export function useLaneColumns(
   { titles, artifacts, childTitle, handoff }: LaneColumnsOptions,
 ): DataTableColumn<PlanLane>[] {
@@ -134,7 +116,7 @@ export function useLaneColumns(
     {
       id: "lane",
       header: t("tasks.coordination.lanes"),
-      width: "260px",
+      className: "w-[220px]",
       cell: (lane) => (
         <div className="flex flex-col gap-1">
           <span className="text-sm font-medium text-foreground">
@@ -154,18 +136,19 @@ export function useLaneColumns(
     {
       id: "status",
       header: t("tasks.coordination.status.column"),
-      width: "128px",
+      className: "w-[112px]",
       cell: (lane) => <LaneStatusBadge status={lane.status} />,
     },
     {
       id: "prerequisites",
       header: t("tasks.coordination.prerequisites.column"),
+      className: "w-[200px]",
       cell: (lane) => (
         <div className="flex flex-col gap-1">
           <p
             className={lane.prerequisites.length === 0
-              ? "text-xs text-foreground/70"
-              : "text-xs text-foreground"}
+              ? "m-0 text-xs text-foreground/70"
+              : "m-0 text-xs text-foreground"}
           >
             {lane.prerequisites.length === 0
               ? t("tasks.coordination.lane.noPrerequisites")
@@ -195,7 +178,6 @@ export function useLaneColumns(
     {
       id: "outputs",
       header: t("tasks.coordination.lane.outputs"),
-      width: "252px",
       cell: (lane) => (
         <div
           className="flex flex-col gap-1"
@@ -229,7 +211,7 @@ export function useLaneColumns(
     {
       id: "child",
       header: t("tasks.coordination.child.column"),
-      width: "140px",
+      className: "w-[120px]",
       align: "end",
       cell: (lane) =>
         lane.childTaskId
@@ -248,7 +230,6 @@ export function useLaneColumns(
   ];
 }
 
-/** Phone form of the lane table: one stacked row per lane (frame 2JQJ-0). */
 export function LaneCards(
   { lanes, titles, artifacts, childTitle, handoff }: LaneColumnsOptions & {
     lanes: readonly PlanLane[];

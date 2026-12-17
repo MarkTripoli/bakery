@@ -391,8 +391,13 @@ async function memoryEvents(page: Page) {
         scopes: unknown;
       };
       if (frame.type !== "subscribe") return;
-      subscribes.push({ scopes: frame.scopes });
-      requests.set(socket, frame.requestId);
+      const inbox = (frame.scopes as { type: string }[]).every((scope) =>
+        scope.type === "inbox"
+      );
+      if (!inbox) {
+        subscribes.push({ scopes: frame.scopes });
+        requests.set(socket, frame.requestId);
+      }
       sequence += 1;
       socket.send(JSON.stringify({
         type: "cursor",

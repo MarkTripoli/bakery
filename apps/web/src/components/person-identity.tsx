@@ -17,7 +17,12 @@ export function PersonIdentity({ name }: Readonly<{ name: string }>) {
           {initials(name)}
         </AvatarFallback>
       </Avatar>
-      <span className="min-w-0 font-medium break-words">{name}</span>
+      <span
+        className="min-w-0 truncate font-medium"
+        title={name}
+      >
+        {name}
+      </span>
     </span>
   );
 }

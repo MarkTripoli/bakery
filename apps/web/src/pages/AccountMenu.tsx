@@ -11,8 +11,9 @@ const ITEM =
   "flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 pointer-coarse:min-h-11";
 
 export function AccountMenu(
-  { compact = false, label, trigger, items, onSelect }: {
+  { compact = false, label, trigger, items, onSelect, triggerTestId }: {
     readonly compact?: boolean;
+    readonly triggerTestId?: string;
     readonly label: string;
     readonly trigger: ReactNode;
     readonly items: {
@@ -21,6 +22,10 @@ export function AccountMenu(
       disabled: boolean;
       href?: string;
       tone?: "danger";
+      testId?: string;
+      ariaLabel?: string;
+      describedBy?: string;
+      title?: string;
     }[];
     readonly onSelect: (id: string) => void;
   },
@@ -31,6 +36,7 @@ export function AccountMenu(
       <PopoverTrigger asChild>
         <Button
           className="pointer-coarse:h-11"
+          data-testid={triggerTestId}
           size="sm"
           type="button"
           variant="ghost"
@@ -64,8 +70,12 @@ export function AccountMenu(
                         ITEM,
                         item.tone === "danger" ? "text-destructive" : null,
                       )}
+                      aria-describedby={item.describedBy}
+                      aria-label={item.ariaLabel}
+                      data-testid={item.testId}
                       data-tone={item.tone}
                       disabled={item.disabled}
+                      title={item.title}
                       onClick={() => {
                         setOpen(false);
                         onSelect(item.id);

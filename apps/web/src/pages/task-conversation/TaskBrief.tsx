@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import type { PromptChip } from "@bakery/ui";
+import type { PromptChip } from "@/lib/prompt-types";
 import { LoaderCircleIcon } from "lucide-react";
 import { type BriefCardLabels, BriefEditor } from "@/components/brief-editor";
 import { Button } from "@/components/ui/button";

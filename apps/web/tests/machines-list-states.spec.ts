@@ -270,13 +270,13 @@ test.describe("machines list states", () => {
         await expect(row, name).toContainText(badge);
         await expect(row, name).toContainText(line);
         await expect(row, name).toHaveAttribute("href", /\/machines\/[^/]+$/);
-        await expect(row.locator(".ui-settings-index-row__summary"), name)
+        await expect(row.locator("[data-slot=machine-row-summary]"), name)
           .toHaveText(badge);
         if (action === "Fix") {
-          await expect(row.locator(".ui-settings-index-row__action"), name)
+          await expect(row.locator("[data-slot=machine-row-action]"), name)
             .toHaveText("Fix");
         } else {
-          await expect(row.locator(".ui-settings-index-row__action"), name)
+          await expect(row.locator("[data-slot=machine-row-action]"), name)
             .toHaveCount(0);
         }
       }
@@ -397,13 +397,13 @@ test.describe("machines list states", () => {
     ).toBeVisible();
     // The invitation carries the action itself, in the card.
     await expect(
-      page.locator("[data-ui-component=emptyState]").getByRole("button", {
+      page.locator("[data-slot=empty][data-state=empty]").getByRole("button", {
         name: "Add a machine",
         exact: true,
       }),
     ).toBeVisible();
     await expectScene(
-      page.locator("[data-ui-component=emptyState]"),
+      page.locator("[data-slot=empty][data-state=empty]"),
       "empty-workers",
     );
     await shot(page, "machines-list-empty");

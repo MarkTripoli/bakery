@@ -1,4 +1,3 @@
-import * as UI from "@bakery/ui";
 import { SimulatorReady } from "./TaskSimulatorReady.tsx";
 import {
   SimulatorEmpty,
@@ -16,9 +15,9 @@ import { useTaskSimulator } from "./use-task-simulator.ts";
 export function TaskSimulatorTool({ taskId }: Readonly<{ taskId: string }>) {
   const simulator = useTaskSimulator(taskId);
   return (
-    <UI.Stack gap="none" data-ui-region="tool-simulator">
+    <div data-ui-region="tool-simulator">
       <SimulatorPanel simulator={simulator} taskId={taskId} />
-    </UI.Stack>
+    </div>
   );
 }
 

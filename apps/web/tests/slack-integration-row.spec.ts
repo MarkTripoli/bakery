@@ -907,7 +907,7 @@ for (const state of ["not_linked", "linked"] as const) {
     await still(page, "slack-own-link-notice");
     const link = notice.getByRole("link", { name: "Link Slack" });
     await expect(link).toHaveAttribute("href", "/settings/security#slack");
-    await expect(link).toHaveClass(/ui-link/);
+    await expect(link).toHaveCSS("text-decoration-line", "underline");
   });
 }
 

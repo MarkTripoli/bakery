@@ -1,4 +1,5 @@
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { type StageHold, type StageId, type StageWait } from "./model.ts";
 
@@ -34,42 +35,84 @@ export function StageStrip(
     held !== undefined && stage === current
       ? t(`tasks.conversation.stage.${HOLD_KEY[held]}`)
       : t(`tasks.conversation.stage.${WAIT_KEY[wait(stage)]}`);
+  const variant = compact ? "compact" : "cards";
   return (
-    <UI.Stack gap="compact" data-ui-region="stage-strip">
-      <UI.WorkflowStageStrip
-        variant={compact ? "compact" : "cards"}
-        summary={compact
-          ? (
-            <UI.Text variant={tone ? "warning" : "captionInk"}>
-              {stopped
-                ? t("tasks.conversation.stage.stopped")
-                : current === null
-                ? t("tasks.conversation.stage.allDone")
-                : `${t(`tasks.conversation.stage.${current}`)} · ${
-                  detail(current)
-                }`}
-            </UI.Text>
-          )
-          : undefined}
-        label={t("tasks.conversation.stage.label")}
-        stages={stages.map((stage, index) => {
-          const name = t(`tasks.conversation.stage.${stage}`);
-          const number = String(index + 1);
-          return {
-            id: stage,
-            title: compact
+    <div className="flex flex-col gap-2" data-ui-region="stage-strip">
+      <div
+        data-ui-component="workflowStageStrip"
+        data-state="default"
+        data-variant={variant}
+        className="flex flex-col gap-2"
+      >
+        <ol
+          aria-label={t("tasks.conversation.stage.label")}
+          className={cn(
+            "m-0 flex list-none p-0",
+            compact
+              ? "flex-row flex-wrap gap-1.5"
+              : "flex-col gap-2 sm:flex-row",
+          )}
+        >
+          {stages.map((stage, index) => {
+            const name = t(`tasks.conversation.stage.${stage}`);
+            const number = String(index + 1);
+            const isCurrent = stage === current;
+            const title = compact
               ? name
-              : stage !== current
+              : !isCurrent
               ? current === null && !stopped
                 ? t("tasks.conversation.stage.titleDone", { number, name })
                 : t("tasks.conversation.stage.title", { number, name })
-              : t("tasks.conversation.stage.titleCurrent", { number, name }),
-            tone: stage === current ? tone : undefined,
-            detail: detail(stage),
-            current: stage === current,
-          };
-        })}
-      />
-    </UI.Stack>
+              : t("tasks.conversation.stage.titleCurrent", { number, name });
+            const stageTone = isCurrent ? tone : undefined;
+            return (
+              <li
+                key={stage}
+                aria-current={isCurrent ? "step" : undefined}
+                data-current={isCurrent ? "true" : undefined}
+                data-stage={stage}
+                data-tone={stageTone}
+                className={cn(
+                  "flex min-w-0 flex-col gap-0.5 rounded-lg border border-border/60 bg-card/60 text-sm",
+                  compact ? "px-2.5 py-1" : "flex-1 px-3 py-2",
+                  isCurrent && "border-primary/60 bg-accent",
+                  stageTone === "warning" && "border-amber-500/60",
+                )}
+              >
+                <span className="font-medium">{title}</span>
+                <Badge
+                  variant={stageTone === "warning" ? "outline" : "secondary"}
+                  className="font-normal text-muted-foreground"
+                >
+                  {detail(stage)}
+                </Badge>
+              </li>
+            );
+          })}
+        </ol>
+        {compact
+          ? (
+            <div>
+              <p
+                className={cn(
+                  "text-xs",
+                  tone
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-muted-foreground",
+                )}
+              >
+                {stopped
+                  ? t("tasks.conversation.stage.stopped")
+                  : current === null
+                  ? t("tasks.conversation.stage.allDone")
+                  : `${t(`tasks.conversation.stage.${current}`)} · ${
+                    detail(current)
+                  }`}
+              </p>
+            </div>
+          )
+          : null}
+      </div>
+    </div>
   );
 }

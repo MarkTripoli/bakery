@@ -122,7 +122,7 @@ export function useConnectionActions(
     failed: repositories.isError,
     rowCount: resources.length,
     hasMore: repositories.hasNextPage,
-    rowSelector: 'input[name="repository"]',
+    rowSelector: '[role="checkbox"]',
   });
 
   const saved = resources.map((item) => ({

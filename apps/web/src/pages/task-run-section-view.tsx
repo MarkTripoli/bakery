@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import * as UI from "@bakery/ui";
+import { Card } from "@/components/ui/card";
 
 export function TaskRunSectionView(
   {
@@ -14,7 +14,6 @@ export function TaskRunSectionView(
   }: {
     readonly title: string;
     readonly overview?: ReactNode;
-    /** The run's steps, newest first, right under the run line. */
     readonly timeline?: ReactNode;
     readonly execution: ReactNode;
     readonly revision?: ReactNode;
@@ -24,16 +23,25 @@ export function TaskRunSectionView(
   },
 ) {
   return (
-    <UI.Stack>
+    <Card
+      data-slot="run-section-stack"
+      className="gap-4 overflow-visible rounded-none bg-transparent py-0 shadow-none ring-0"
+    >
       {overview}
       {timeline}
-      <UI.RunOutputView variant="section" title={title}>
+      <section
+        aria-label={title}
+        className="flex min-w-0 flex-col gap-4"
+        data-ui-component="runOutputView"
+        data-variant="section"
+        data-state="ready"
+      >
         {execution}
         {revision}
         {artifacts}
-      </UI.RunOutputView>
+      </section>
       {delivery}
       {details}
-    </UI.Stack>
+    </Card>
   );
 }

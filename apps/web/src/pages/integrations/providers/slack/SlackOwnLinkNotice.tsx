@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Notice } from "@/components/page-layout";
 import { useBakeryApi } from "../../../../api/context.tsx";
 import { mySlackLinkQueryOptions } from "../../../../api/query.ts";
 import { useProtectedScope } from "../../../../app/query-scope-context.tsx";
 import { useI18n } from "../../../../i18n/I18nProvider.tsx";
-import { RouterLink } from "../../../../app/router-link.tsx";
+import { InlineRouterLink } from "../../../../app/router-link.tsx";
 
 export function SlackOwnLinkNotice() {
   const api = useBakeryApi();
@@ -16,11 +16,11 @@ export function SlackOwnLinkNotice() {
     link.data.state === "linked"
   ) return null;
   return (
-    <UI.AlertBanner data-testid="own-slack-link" tone="information">
+    <Notice data-testid="own-slack-link" tone="information">
       {translate("integrations.slack.ownLink.text")}{" "}
-      <RouterLink hash="slack" to="/settings/security">
+      <InlineRouterLink hash="slack" to="/settings/security">
         {translate("integrations.slack.ownLink.action")}
-      </RouterLink>
-    </UI.AlertBanner>
+      </InlineRouterLink>
+    </Notice>
   );
 }

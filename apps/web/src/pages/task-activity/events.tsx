@@ -1,4 +1,4 @@
-import type * as UI from "@bakery/ui";
+import type { RunTimelineEvent } from "@/lib/run-timeline-event";
 import type { Translator } from "@bakery/i18n";
 import { RouterLink } from "../../app/router-link.tsx";
 import { type PlacedStep, stepTitleAmong } from "../task-timeline.ts";
@@ -10,8 +10,8 @@ export function runActivityEvents(
   steps: readonly PlacedStep[],
   t: Translator,
   formatTime: (iso: string) => string,
-): UI.RunTimelineEvent[] {
-  return entries.flatMap((entry): UI.RunTimelineEvent[] => {
+): RunTimelineEvent[] {
+  return entries.flatMap((entry): RunTimelineEvent[] => {
     const row = {
       id: `activity:${entry.kind}:${entry.id}`,
       scope: "control" as const,

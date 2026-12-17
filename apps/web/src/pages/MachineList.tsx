@@ -1,5 +1,6 @@
 import type { Translator } from "@bakery/i18n";
-import { IconGlyph, SettingsIndexRow } from "@bakery/ui";
+import { ChevronRightIcon, ServerIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { WorkerResponse } from "../api/client.ts";
@@ -96,6 +97,12 @@ function reasonText(reason: MachineReason, translate: Translator): string {
       unchecked: reason.unchecked,
     });
 }
+
+const SUMMARY_TONE = {
+  ok: "text-emerald-700 dark:text-emerald-400",
+  warn: "text-amber-700 dark:text-amber-400",
+  off: "text-muted-foreground",
+} as const;
 
 const TONE = {
   ready: "ok",
@@ -196,19 +203,14 @@ export function MachineList(
             : "off";
           return (
             <div key={row.id} role="listitem">
-              <SettingsIndexRow
-                action={missing
-                  ? translate("machines.row.checksAndSoftware" as never)
-                  : machineRowAction(row) === "fix"
-                  ? translate("machines.row.fix" as never)
-                  : undefined}
-                data-machine-id={row.id}
+              <a
+                className="-mx-4 flex min-h-14 items-center gap-3 border-b border-border px-4 py-3 text-sm outline-none last:border-b-0 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
                 data-agents-found={missing ? "none" : undefined}
-                description={describe(row, translate, locale, timeZone, agents)}
+                data-machine-id={row.id}
+                data-slot="machine-row"
                 href={missing
                   ? `/machines/${row.id}/checks`
                   : `/machines/${row.id}`}
-                icon={<IconGlyph name="server" size="medium" />}
                 onClick={(event) => {
                   if (
                     event.defaultPrevented || event.metaKey || event.ctrlKey ||
@@ -217,14 +219,55 @@ export function MachineList(
                   event.preventDefault();
                   onOpen(row, missing ? "checks" : undefined);
                 }}
-                summary={translate(
-                  (missing
-                    ? "machines.badge.noAgents"
-                    : `machines.badge.${badge}`) as never,
-                )}
-                title={row.name}
-                tone={tone}
-              />
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
+                >
+                  <ServerIcon className="size-5" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span
+                    className="truncate font-medium"
+                    data-slot="machine-row-title"
+                  >
+                    {row.name}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {describe(row, translate, locale, timeZone, agents)}
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 text-xs font-medium",
+                    SUMMARY_TONE[tone],
+                  )}
+                  data-slot="machine-row-summary"
+                  data-tone={tone}
+                >
+                  {translate(
+                    (missing
+                      ? "machines.badge.noAgents"
+                      : `machines.badge.${badge}`) as never,
+                  )}
+                </span>
+                {missing || machineRowAction(row) === "fix"
+                  ? (
+                    <span
+                      className="shrink-0 text-xs font-medium text-primary"
+                      data-slot="machine-row-action"
+                    >
+                      {missing
+                        ? translate("machines.row.checksAndSoftware" as never)
+                        : translate("machines.row.fix" as never)}
+                    </span>
+                  )
+                  : null}
+                <ChevronRightIcon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </a>
             </div>
           );
         })}

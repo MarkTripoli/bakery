@@ -60,7 +60,7 @@ async function planningOnly(page: Page) {
   return toggle;
 }
 
-async function say(page: Page, intent: "Discuss" | "Ask agent", body: string) {
+async function say(page: Page, intent: "Team note" | "Agent", body: string) {
   await page.getByLabel(intent, { exact: true }).check({ force: true });
   await message(page).fill(body);
   await send(page).click();
@@ -163,7 +163,7 @@ test(
     await shot(page, "01-plan-first-empty");
 
     // ---- discuss does not start an agent turn ------------------------------
-    await say(page, "Discuss", "Let's make onboarding feel straightforward.");
+    await say(page, "Team note", "Let's make onboarding feel straightforward.");
     await expect(page.getByRole("log").getByText("Let's make onboarding"))
       .toBeVisible();
     expect(
@@ -175,7 +175,7 @@ test(
 
     // ---- ask agent: queued/active turn, then the agent reply replays -------
     script(conversationId, "fs26-reply");
-    await say(page, "Ask agent", "What do you think?");
+    await say(page, "Agent", "What do you think?");
     await expect(page.getByText("I read the task.")).toBeVisible({
       timeout: 60_000,
     });
@@ -191,7 +191,7 @@ test(
 
     // ---- a durable question appears and is answered ------------------------
     script(conversationId, "fs26-question");
-    await say(page, "Ask agent", "Plan it, please.");
+    await say(page, "Agent", "Plan it, please.");
     await expect(page.getByText("Which repositories should we import?"))
       .toBeVisible({
         timeout: 60_000,
@@ -254,7 +254,7 @@ test(
     await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
       label: "Fixed coding",
     });
-    await page.getByRole("button", { name: "Start run" }).click();
+    await page.getByRole("button", { name: "Start agent" }).click();
     await expect(page.getByText("The server did not admit the run."))
       .toBeVisible({
         timeout: 30_000,
@@ -303,7 +303,7 @@ test(
     await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
       label: "Fixed coding",
     });
-    await page.getByRole("button", { name: "Start run" }).click();
+    await page.getByRole("button", { name: "Start agent" }).click();
     await expect.poll(
       async () =>
         (await api<{ currentRunId: string | null }>(
@@ -338,7 +338,7 @@ test(
         );
     }
     script(conversationId, "fs26-results");
-    await say(page, "Ask agent", "How is the run going?");
+    await say(page, "Agent", "How is the run going?");
     await expect(page.getByText("The run finished.")).toBeVisible({
       timeout: 60_000,
     });
@@ -347,7 +347,7 @@ test(
 
     // ---- final results are discussed and a revision is requested (AC3) -----
     script(conversationId, "fs26-plan-revised");
-    await say(page, "Ask agent", "Revise the plan to add retries.");
+    await say(page, "Agent", "Revise the plan to add retries.");
     await expect(plan).toContainText("Plan, version 3", { timeout: 60_000 });
     await shot(page, "07-results-revision");
 
@@ -428,7 +428,7 @@ test(
     };
     script(second.conversationId, "fs26-plan");
     await page.goto(`/tasks/${second.id}`);
-    await say(page, "Ask agent", "Plan this one.");
+    await say(page, "Agent", "Plan this one.");
     await expect(approve(page, 1)).toBeEnabled({ timeout: 60_000 });
     await page.getByRole("button", { name: "Reject", exact: true }).click();
     await page
@@ -439,7 +439,7 @@ test(
     await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
       label: "Fixed coding",
     });
-    await page.getByRole("button", { name: "Start run" }).click();
+    await page.getByRole("button", { name: "Start agent" }).click();
     await expect(page.getByText("The server did not admit the run."))
       .toBeVisible({
         timeout: 30_000,

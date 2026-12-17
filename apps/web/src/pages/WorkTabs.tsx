@@ -1,32 +1,17 @@
-import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { LinkTabs } from "@/components/ui/link-tabs";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
 export type WorkTab = "tasks" | "issues";
 
 export function WorkTabs({ selected }: { selected: WorkTab }) {
   const { translate } = useI18n();
-  const navigate = useNavigate();
   return (
-    <UI.Tabs
+    <LinkTabs
       aria-label={translate("tasks.tabs.label")}
-      variant="route"
-      selectedId={selected}
-      onSelect={(id) => {
-        if (id === selected) return;
-        void navigate({ to: id === "issues" ? "/tasks/issues" : "/tasks" });
-      }}
+      selected={selected}
       tabs={[
-        {
-          id: "tasks",
-          label: translate("tasks.tabs.tasks"),
-          content: null,
-        },
-        {
-          id: "issues",
-          label: translate("issues.title"),
-          content: null,
-        },
+        { id: "tasks", to: "/tasks", label: translate("tasks.tabs.tasks") },
+        { id: "issues", to: "/tasks/issues", label: translate("issues.title") },
       ]}
     />
   );

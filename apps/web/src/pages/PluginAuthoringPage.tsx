@@ -1,7 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { LoaderCircleIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { NothingHereState } from "@/components/states";
+import { SkillCrumbs } from "@/components/skills/skill-layout";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type {
   PluginAuthoringRunCreateInput,
@@ -63,28 +79,32 @@ function BuildingStatus() {
     focusAfterPaint(() => status.current);
   }, []);
   return (
-    <UI.Panel data-testid="authoring-building">
-      <UI.Stack gap="standard">
+    <Panel data-testid="authoring-building">
+      <div className="flex min-w-0 flex-col gap-4">
         <div ref={status} role="status" tabIndex={-1}>
-          <UI.Stack gap="tight">
-            <UI.Inline gap="compact" data-line="status">
-              <UI.Spinner />
-              <UI.Text>
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex items-center gap-2" data-line="status">
+              <LoaderCircleIcon
+                aria-hidden="true"
+                data-slot="spinner"
+                className="size-4 animate-spin"
+              />
+              <p className="min-w-0 text-sm">
                 {translate("settings.plugins.create.building.status")}
-              </UI.Text>
-            </UI.Inline>
-            <UI.Text variant="muted">
+              </p>
+            </div>
+            <p className="text-sm text-muted-foreground">
               {translate("settings.plugins.create.building.elapsed", {
                 minutes: Math.floor(seconds / 60),
               })}
-            </UI.Text>
-          </UI.Stack>
+            </p>
+          </div>
         </div>
-        <UI.Text variant="hint">
+        <p className="text-xs text-muted-foreground">
           {translate("settings.plugins.create.building.keepOpen")}
-        </UI.Text>
-      </UI.Stack>
-    </UI.Panel>
+        </p>
+      </div>
+    </Panel>
   );
 }
 
@@ -229,12 +249,20 @@ export function PluginAuthoringPage(
     "settings.plugins.create.request.example2",
   ] as const;
 
+  const requestError = errors.request === undefined
+    ? undefined
+    : translate("settings.plugins.create.request.empty");
+  const budgetError = errors.budget === undefined
+    ? undefined
+    : translate("settings.plugins.create.budget.invalid");
+  const budgetHint = translate("settings.plugins.create.budget.hint");
+
   return (
     <>
       <ShellActiveNavigation id="settings" />
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
+        <SkillCrumbs
+          label={translate("shell.navigation.breadcrumb")}
           items={[
             {
               href: SETTINGS_HOME,
@@ -254,12 +282,15 @@ export function PluginAuthoringPage(
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent
-        back={phone
+      <PageFrame
+        data-page="plugin-authoring"
+        data-testid="plugin-authoring"
+      >
+        {phone
           ? (
-            <UI.Link
+            <a
+              className="text-sm font-medium text-foreground underline underline-offset-4 hover:no-underline pointer-coarse:py-3"
               href={backPath}
-              variant="back"
               onClick={(event) => {
                 event.preventDefault();
                 leave();
@@ -268,12 +299,9 @@ export function PluginAuthoringPage(
               {revising && baseName !== ""
                 ? baseName
                 : translate("shell.navigation.plugins")}
-            </UI.Link>
+            </a>
           )
-          : undefined}
-        data-page="plugin-authoring"
-        data-testid="plugin-authoring"
-      >
+          : null}
         {run !== undefined
           ? (
             <AuthoringResult
@@ -291,42 +319,32 @@ export function PluginAuthoringPage(
           : author.isPending
           ? (
             <>
-              <UI.PageHeader
-                flush
-                title={title}
-                variant="list"
-              />
+              <PageTitle title={title} />
               <BuildingStatus />
             </>
           )
           : loading
           ? (
             <>
-              <UI.PageHeader
-                flush
-                subtitle={<UI.Skeleton shape="text" />}
+              <PageTitle
+                subtitle={<Skeleton className="h-4 w-48" />}
                 title={baseName === "" ? unknownTitle : title}
-                variant="list"
               />
               <LoadingArea page>
-                <UI.Panel>
+                <Panel>
                   <LoadingRows
                     label={translate("settings.plugins.create.loading")}
                     rows={3}
                   />
-                </UI.Panel>
+                </Panel>
               </LoadingArea>
             </>
           )
           : revising && !revisable
           ? (
             <>
-              <UI.PageHeader
-                flush
-                title={baseName === "" ? unknownTitle : title}
-                variant="list"
-              />
-              <UI.Panel data-testid="authoring-not-available">
+              <PageTitle title={baseName === "" ? unknownTitle : title} />
+              <Panel data-testid="authoring-not-available">
                 <LoadFailedState
                   title={base === undefined
                     ? translate("settings.plugins.create.notFound")
@@ -339,243 +357,265 @@ export function PluginAuthoringPage(
                     </LoadFailedAction>
                   }
                 />
-              </UI.Panel>
+              </Panel>
             </>
           )
           : !mayAuthor
           ? (
             <>
-              <UI.PageHeader flush title={title} variant="list" />
-              <UI.Panel data-testid="authoring-forbidden">
-                <UI.EmptyState
-                  action={
-                    <UI.Button
-                      variant="secondary"
-                      onClick={() => void navigate({ to: PLUGINS_PATH })}
-                    >
-                      {translate("settings.plugins.create.back")}
-                    </UI.Button>
-                  }
+              <PageTitle title={title} />
+              <Panel data-testid="authoring-forbidden">
+                <NothingHereState
+                  action={{
+                    label: translate("settings.plugins.create.back"),
+                    onClick: () => void navigate({ to: PLUGINS_PATH }),
+                  }}
                   description={translate(
                     "settings.plugins.create.forbidden.next",
                   )}
+                  size="panel"
                   title={translate("settings.plugins.create.forbidden.title")}
                 />
-              </UI.Panel>
+              </Panel>
             </>
           )
           : (
             <form noValidate onSubmit={submit} data-testid="authoring-form">
-              <UI.Stack gap="standard">
-                <UI.PageHeader
-                  description={translate("settings.plugins.create.intro")}
-                  flush
+              <div className="flex min-w-0 flex-col gap-4">
+                <PageTitle
+                  subtitle={translate("settings.plugins.create.intro")}
                   title={title}
-                  variant="list"
                 />
                 {failure === null ? null : lost
                   ? (
-                    <UI.AlertBanner
+                    <Notice
                       tone="error"
-                      actionLayout="stretch"
                       action={
-                        <UI.Button
-                          variant="secondary"
+                        <Button
+                          className="pointer-coarse:h-11"
+                          type="button"
+                          variant="outline"
                           onClick={() => void navigate({ to: PLUGINS_PATH })}
                         >
                           {translate("settings.plugins.create.lost.open")}
-                        </UI.Button>
+                        </Button>
                       }
                     >
                       {translate("settings.plugins.create.lost")}
-                    </UI.AlertBanner>
+                    </Notice>
                   )
                   : (
-                    <UI.AlertBanner tone="error">
+                    <Notice tone="error">
                       {isForbiddenFailure(failure)
                         ? translate("settings.plugins.create.forbidden")
                         : translate("settings.plugins.create.failed")}
-                    </UI.AlertBanner>
+                    </Notice>
                   )}
-                <UI.Panel data-testid="authoring-request-panel">
-                  <UI.PanelHead
-                    title={translate("settings.plugins.create.panel.request")}
-                  />
-                  <UI.Stack gap="standard">
-                    {earlier.data === undefined
-                      ? null
-                      : (
-                        <UI.Text variant="hint">
-                          {translate("settings.plugins.create.earlier", {
-                            request: earlier.data.request,
-                          })}
-                        </UI.Text>
+                <Panel
+                  data-testid="authoring-request-panel"
+                  title={translate("settings.plugins.create.panel.request")}
+                >
+                  {earlier.data === undefined
+                    ? null
+                    : (
+                      <p className="text-xs text-muted-foreground">
+                        {translate("settings.plugins.create.earlier", {
+                          request: earlier.data.request,
+                        })}
+                      </p>
+                    )}
+                  <FormField
+                    error={requestError}
+                    htmlFor="authoring-request"
+                    label={translate("settings.plugins.create.request.label")}
+                  >
+                    <Textarea
+                      aria-describedby={fieldDescription(
+                        "authoring-request",
+                        requestError,
+                        undefined,
                       )}
-                    <UI.Field
-                      error={errors.request === undefined
+                      aria-invalid={errors.request === undefined
                         ? undefined
-                        : translate("settings.plugins.create.request.empty")}
-                      htmlFor="authoring-request"
-                      label={translate("settings.plugins.create.request.label")}
-                      state={errors.request === undefined
-                        ? "default"
-                        : "invalid"}
-                      variant="textarea"
+                        : true}
+                      id="authoring-request"
+                      name="request"
+                      onChange={(event) => setRequest(event.target.value)}
+                      value={request}
+                    />
+                  </FormField>
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <p className="text-xs text-muted-foreground">
+                      {translate(
+                        "settings.plugins.create.request.exampleLabel",
+                      )}
+                    </p>
+                    <div
+                      className="flex flex-wrap items-center gap-2"
+                      role="group"
+                      aria-label={translate(
+                        "settings.plugins.create.request.exampleLabel",
+                      )}
                     >
-                      <textarea
-                        aria-invalid={errors.request === undefined
-                          ? undefined
-                          : true}
-                        id="authoring-request"
-                        name="request"
-                        onChange={(event) => setRequest(event.target.value)}
-                        value={request}
-                      />
-                    </UI.Field>
-                    <UI.Stack gap="tight">
-                      <UI.Text variant="hint">
-                        {translate(
-                          "settings.plugins.create.request.exampleLabel",
-                        )}
-                      </UI.Text>
-                      <UI.Inline
-                        gap="compact"
-                        role="group"
-                        aria-label={translate(
-                          "settings.plugins.create.request.exampleLabel",
-                        )}
-                      >
-                        {exampleKeys.map((key) => (
-                          <UI.Button
-                            key={key}
-                            variant="secondary"
-                            onClick={() => setRequest(translate(key))}
-                          >
-                            {translate(key)}
-                          </UI.Button>
-                        ))}
-                      </UI.Inline>
-                    </UI.Stack>
-                  </UI.Stack>
-                </UI.Panel>
-                <UI.Panel data-testid="authoring-may-panel">
-                  <UI.PanelHead
-                    title={translate("settings.plugins.create.may.label")}
-                  />
+                      {exampleKeys.map((key) => (
+                        <Button
+                          key={key}
+                          className="h-auto min-h-8 whitespace-normal text-left pointer-coarse:min-h-11"
+                          type="button"
+                          variant="outline"
+                          onClick={() => setRequest(translate(key))}
+                        >
+                          {translate(key)}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </Panel>
+                <Panel
+                  data-testid="authoring-may-panel"
+                  title={translate("settings.plugins.create.may.label")}
+                >
                   <fieldset
                     aria-describedby="authoring-may-hint"
                     aria-label={translate("settings.plugins.create.may.label")}
+                    className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
                     data-group="plain"
                     data-testid="authoring-capabilities"
                     ref={checklist}
                   >
-                    <UI.Stack gap="compact">
-                      <UI.Text variant="hint" id="authoring-may-hint">
-                        {translate("settings.plugins.create.may.hint")}
-                      </UI.Text>
-                      {PLUGIN_CAPABILITIES.map((capability) => (
-                        <UI.Checkbox
-                          key={capability}
+                    <p
+                      className="text-xs text-muted-foreground"
+                      id="authoring-may-hint"
+                    >
+                      {translate("settings.plugins.create.may.hint")}
+                    </p>
+                    {PLUGIN_CAPABILITIES.map((capability) => (
+                      <label
+                        key={capability}
+                        className="flex items-center gap-3 text-sm pointer-coarse:min-h-11"
+                      >
+                        <Checkbox
                           checked={ticked.includes(capability)}
-                          onChange={(event) =>
-                            toggle(capability, event.target.checked)}
-                        >
-                          <span>
-                            {translate(
-                              `settings.plugins.permission.${capability}`,
-                            )}
-                            {added.includes(capability)
-                              ? (
-                                <>
-                                  {" "}
-                                  <UI.Badge tone="information">
-                                    {translate(
-                                      "settings.plugins.create.may.new",
-                                    )}
-                                  </UI.Badge>
-                                </>
-                              )
-                              : null}
-                          </span>
-                        </UI.Checkbox>
-                      ))}
-                      {errors.capabilities === undefined
-                        ? null
-                        : (
-                          <UI.Text variant="error" role="alert">
-                            {translate("settings.plugins.create.may.none")}
-                          </UI.Text>
-                        )}
-                    </UI.Stack>
-                  </fieldset>
-                </UI.Panel>
-                <UI.Panel data-testid="authoring-limits-panel">
-                  <UI.PanelHead
-                    title={translate("settings.plugins.create.panel.limits")}
-                  />
-                  <UI.Stack gap="standard">
-                    <UI.Field
-                      error={errors.budget === undefined
-                        ? undefined
-                        : translate("settings.plugins.create.budget.invalid")}
-                      hint={translate("settings.plugins.create.budget.hint")}
-                      htmlFor="authoring-budget"
-                      label={translate("settings.plugins.create.budget.label")}
-                      state={errors.budget === undefined
-                        ? "default"
-                        : "invalid"}
-                    >
-                      <UI.TextInput
-                        autoComplete="off"
-                        id="authoring-budget"
-                        inputMode="decimal"
-                        invalid={errors.budget !== undefined}
-                        name="budget"
-                        onChange={setBudget}
-                        type="text"
-                        value={budget}
-                      />
-                    </UI.Field>
-                    <UI.Disclosure
-                      summary={translate("settings.plugins.create.more")}
-                    >
-                      <UI.Stack gap="compact">
-                        <UI.Text variant="caption">
-                          {translate("settings.plugins.create.tries.label")}
-                        </UI.Text>
-                        <UI.SegmentedControl
-                          aria-label={translate(
-                            "settings.plugins.create.tries.label",
-                          )}
-                          name="authoring-tries"
-                          onChange={(value) => setTries(Number(value))}
-                          options={TRY_CHOICES.map((choice) => ({
-                            label: String(choice),
-                            value: String(choice),
-                          }))}
-                          value={String(tries)}
-                          variant="inline"
+                          onCheckedChange={(next) =>
+                            toggle(capability, next === true)}
                         />
-                        <UI.Text variant="muted">
-                          {translate("settings.plugins.create.tries.hint")}
-                        </UI.Text>
-                      </UI.Stack>
-                    </UI.Disclosure>
-                  </UI.Stack>
-                </UI.Panel>
-                <UI.Text variant="hint">{hint}</UI.Text>
-                <UI.Inline data-form-actions="" variant="end">
-                  <UI.Button type="button" variant="secondary" onClick={leave}>
+                        <span>
+                          {translate(
+                            `settings.plugins.permission.${capability}`,
+                          )}
+                          {added.includes(capability)
+                            ? (
+                              <>
+                                {" "}
+                                <Badge variant="secondary">
+                                  {translate(
+                                    "settings.plugins.create.may.new",
+                                  )}
+                                </Badge>
+                              </>
+                            )
+                            : null}
+                        </span>
+                      </label>
+                    ))}
+                    {errors.capabilities === undefined
+                      ? null
+                      : (
+                        <p className="text-sm text-destructive" role="alert">
+                          {translate("settings.plugins.create.may.none")}
+                        </p>
+                      )}
+                  </fieldset>
+                </Panel>
+                <Panel
+                  data-testid="authoring-limits-panel"
+                  title={translate("settings.plugins.create.panel.limits")}
+                >
+                  <FormField
+                    error={budgetError}
+                    hint={budgetHint}
+                    htmlFor="authoring-budget"
+                    label={translate("settings.plugins.create.budget.label")}
+                  >
+                    <Input
+                      aria-describedby={fieldDescription(
+                        "authoring-budget",
+                        budgetError,
+                        budgetHint,
+                      )}
+                      aria-invalid={errors.budget !== undefined || undefined}
+                      autoComplete="off"
+                      className="pointer-coarse:h-11"
+                      id="authoring-budget"
+                      inputMode="decimal"
+                      name="budget"
+                      onChange={(event) => setBudget(event.target.value)}
+                      type="text"
+                      value={budget}
+                    />
+                  </FormField>
+                  <Collapsible className="flex min-w-0 flex-col gap-3">
+                    <CollapsibleTrigger asChild>
+                      <Button
+                        className="w-fit pointer-coarse:h-11"
+                        type="button"
+                        variant="ghost"
+                      >
+                        {translate("settings.plugins.create.more")}
+                      </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="flex min-w-0 flex-col gap-2">
+                      <p className="text-xs text-muted-foreground">
+                        {translate("settings.plugins.create.tries.label")}
+                      </p>
+                      <ToggleGroup
+                        aria-label={translate(
+                          "settings.plugins.create.tries.label",
+                        )}
+                        onValueChange={(value) => {
+                          if (value !== "") setTries(Number(value));
+                        }}
+                        type="single"
+                        value={String(tries)}
+                        variant="outline"
+                      >
+                        {TRY_CHOICES.map((choice) => (
+                          <ToggleGroupItem
+                            key={choice}
+                            className="pointer-coarse:h-11"
+                            value={String(choice)}
+                          >
+                            {String(choice)}
+                          </ToggleGroupItem>
+                        ))}
+                      </ToggleGroup>
+                      <p className="text-sm text-muted-foreground">
+                        {translate("settings.plugins.create.tries.hint")}
+                      </p>
+                    </CollapsibleContent>
+                  </Collapsible>
+                </Panel>
+                <p className="text-xs text-muted-foreground">{hint}</p>
+                <div
+                  className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-end"
+                  data-form-actions=""
+                >
+                  <Button
+                    className="pointer-coarse:h-11"
+                    type="button"
+                    variant="outline"
+                    onClick={leave}
+                  >
                     {translate("core.actions.cancel")}
-                  </UI.Button>
-                  <UI.Button type="submit">
+                  </Button>
+                  <Button className="pointer-coarse:h-11" type="submit">
                     {translate("settings.plugins.create.build")}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.Stack>
+                  </Button>
+                </div>
+              </div>
             </form>
           )}
-      </UI.SettingsContent>
+      </PageFrame>
     </>
   );
 }

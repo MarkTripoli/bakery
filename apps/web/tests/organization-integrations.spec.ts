@@ -706,6 +706,7 @@ test("turning a connection off asks first and says nothing is deleted", async ({
   });
   await expect(dialog).toContainText("Nothing is deleted.");
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
   expect(world.seen.filter((call) => call.method === "PATCH")).toHaveLength(0);
   await page.getByRole("button", { name: "Turn off" }).click();
   await dialog.getByRole("button", { name: "Turn off" }).click();
@@ -1265,9 +1266,9 @@ test("choosing a repository says it applies on save, and Discard changes drops i
   await page.getByLabel("acme-org/repo-2").check();
   await expect(panel).toContainText("Your selection applies when you save it.");
   await expect(panel.getByRole("button", { name: "Save selection" }))
-    .toHaveAttribute("data-variant", "primary");
+    .toHaveAttribute("data-variant", "default");
   await expect(panel.getByRole("button", { name: "Discard changes" }))
-    .toHaveAttribute("data-variant", "secondary");
+    .toHaveAttribute("data-variant", "outline");
   await panel.getByRole("button", { name: "Discard changes" }).click();
   await expect(page.getByLabel("acme-org/repo-2")).not.toBeChecked();
   await expect(panel).not.toContainText("Your selection applies");
@@ -1288,9 +1289,8 @@ test("a long repository list filters with a placeholder and a hint in the standa
   await expect(page.getByText("Filtering the repositories loaded so far."))
     .toBeVisible();
   const clearance = await search.evaluate((input) => {
-    const icon = input.parentElement!.querySelector(
-      ".ui-search-field__icon",
-    )!.getBoundingClientRect();
+    const icon = input.parentElement!.querySelector("svg")!
+      .getBoundingClientRect();
     const box = input.getBoundingClientRect();
     return {
       iconEnd: icon.right - box.left,
@@ -1648,7 +1648,7 @@ test("a problem row offers Reconnect, a long account name ends in an ellipsis, a
   await expect(problem.getByRole("button", { name: "Reconnect" }))
     .toBeVisible();
   await expect(problem).toContainText("Needs attention");
-  const title = problem.locator(".ui-data-text");
+  const title = problem.getByTestId("connection-title");
   await expect(title).toHaveAttribute("title", `GitHub · ${label}`);
   expect(await title.evaluate((node) => node.scrollWidth > node.clientWidth))
     .toBe(true);
