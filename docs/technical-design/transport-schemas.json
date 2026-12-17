@@ -17383,6 +17383,104 @@
       ],
       "description": "Replaces the organization's account switching rules. With no rule Bakery never moves a task to another account."
     },
+    "LabelRuleCreate": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "nonBlankString",
+          "required": true,
+          "bounds": {
+            "maxLength": 100
+          },
+          "description": "The label name the rule reacts to, such as priority:high; matched without regard to case or surrounding spaces and unique in the workspace."
+        },
+        {
+          "name": "description",
+          "type": "nonBlankString",
+          "required": true,
+          "bounds": {
+            "maxLength": 500
+          },
+          "description": "One plain sentence saying what the label does, shown wherever its behaviour applies."
+        },
+        {
+          "name": "behaviours",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 16384
+          },
+          "description": "What the label does: route, priority, mergeGate, needsOwnerInput or triggerWorkflow, each kind at most once."
+        },
+        {
+          "name": "trustedActors",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 16384
+          },
+          "description": "Logins on linked hosts whose label may merge-gate or start a workflow; workspace members are always trusted."
+        }
+      ],
+      "configSchema": "behaviours: LabelBehaviour[] (1 to 5, each kind once) and trustedActors: string[] (at most 50), the strict schemas in @bakery/contracts/label-rules.",
+      "rules": [
+        "Admin only. Idempotency-Key required. The change is audited as labelRules.create.",
+        "A second rule for the same label name, compared without case, answers 409 STATE_CONFLICT."
+      ],
+      "description": "Creates a workspace label rule that gives one label a meaning Bakery acts on. It starts enabled."
+    },
+    "LabelRuleUpdate": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "nonBlankString",
+          "required": false,
+          "bounds": {
+            "maxLength": 100
+          },
+          "description": "The label name the rule reacts to, such as priority:high; matched without regard to case or surrounding spaces and unique in the workspace."
+        },
+        {
+          "name": "description",
+          "type": "nonBlankString",
+          "required": false,
+          "bounds": {
+            "maxLength": 500
+          },
+          "description": "One plain sentence saying what the label does, shown wherever its behaviour applies."
+        },
+        {
+          "name": "behaviours",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 16384
+          },
+          "description": "What the label does: route, priority, mergeGate, needsOwnerInput or triggerWorkflow, each kind at most once."
+        },
+        {
+          "name": "trustedActors",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 16384
+          },
+          "description": "Logins on linked hosts whose label may merge-gate or start a workflow; workspace members are always trusted."
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "required": false,
+          "description": "False keeps the rule but stops Bakery acting on the label; true turns it back on."
+        }
+      ],
+      "configSchema": "behaviours: LabelBehaviour[] (1 to 5, each kind once) and trustedActors: string[] (at most 50), the strict schemas in @bakery/contracts/label-rules.",
+      "rules": [
+        "Admin only. Idempotency-Key and If-Match required. The change is audited as labelRules.update.",
+        "Renaming onto another rule's label name answers 409 STATE_CONFLICT."
+      ],
+      "description": "Changes, disables or re-enables one label rule; fields left out keep their value."
+    },
     "SandboxProviderListQuery": {
       "fields": [
         {
@@ -23959,6 +24057,10 @@
     "Page<AgentVersion>": {
       "pageOf": "AgentVersion",
       "description": "Cursor page of one agent's pinned version history: prompts, harness, model and constraints frozen at each revision, with credentials held only as references. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets."
+    },
+    "Page<LabelRule>": {
+      "pageOf": "LabelRule",
+      "description": "Cursor page of the workspace's label rules, newest first. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets."
     },
     "Page<ArtifactKind>": {
       "pageOf": "ArtifactKind",
@@ -44482,6 +44584,42 @@
       "fieldDescriptions": {
         "rules": "Every stored account switching rule, organization rules and pipeline rules together.",
         "version": "Version to send as If-Match when saving; 0 when the rules were never saved."
+      }
+    },
+    "LabelRule": {
+      "fields": [
+        "id",
+        "name",
+        "description",
+        "behaviours",
+        "trustedActors",
+        "enabled",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "name": "string",
+        "description": "string",
+        "behaviours": "json",
+        "trustedActors": "json",
+        "enabled": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp",
+        "version": "integer"
+      },
+      "description": "A workspace rule that gives one label a meaning Bakery acts on: routing, priority, a merge gate, a hold for the owner or a workflow start.",
+      "fieldDescriptions": {
+        "id": "Stable UUID identifying the rule.",
+        "name": "The label name the rule reacts to.",
+        "description": "One plain sentence saying what the label does.",
+        "behaviours": "What the label does, each kind of behaviour at most once.",
+        "trustedActors": "Logins on linked hosts whose label may merge-gate or start a workflow.",
+        "enabled": "Whether Bakery acts on the label.",
+        "createdAt": "UTC timestamp when the rule was created.",
+        "updatedAt": "UTC timestamp when the rule was last changed.",
+        "version": "Optimistic-concurrency version to send as If-Match when updating."
       }
     },
     "SandboxProvider": {
