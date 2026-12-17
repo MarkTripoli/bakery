@@ -19,6 +19,7 @@ import {
   resolve,
   sep,
 } from "node:path";
+import { isTailwindSource } from "./ui-css.ts";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { isFile, TypeScriptProject } from "./lib/typescript-project.mjs";
@@ -712,10 +713,11 @@ export function discoverUiIdentities(
       tailwindModules.set(
         file,
         !inShadcnLibrary(file) &&
-          moduleTargets(source).some(({ specifier }) => {
-            const resolved = resolver.resolveModule(file, specifier);
-            return Boolean(resolved?.path && inShadcnLibrary(resolved.path));
-          }),
+          (isTailwindSource(relative(root, file).split(sep).join("/")) ||
+            moduleTargets(source).some(({ specifier }) => {
+              const resolved = resolver.resolveModule(file, specifier);
+              return Boolean(resolved?.path && inShadcnLibrary(resolved.path));
+            })),
       );
     }
     return tailwindModules.get(file);

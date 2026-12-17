@@ -126,6 +126,7 @@ export function PageHeader(
                 actionsLayout === "row" && "flex-wrap",
               )}
               data-layout={actionsLayout}
+              data-slot="page-header-actions"
             >
               {actions}
             </div>

@@ -11,12 +11,12 @@ test.describe("Other people's carets", () => {
     await openEditor(page, TEXT, {
       peers: [{ displayName: "Ana Reyes", from: 6, to: 6 }],
     });
-    const caret = page.locator(".ui-document-editor__caret");
+    const caret = page.locator(".document-editor__caret");
     await expect(caret).toHaveCount(1);
-    await expect(caret.locator(".ui-document-editor__caret-label")).toHaveText(
+    await expect(caret.locator(".document-editor__caret-label")).toHaveText(
       "Ana",
     );
-    const name = caret.locator(".ui-document-editor__caret-label");
+    const name = caret.locator(".document-editor__caret-label");
     if ((page.viewportSize()?.width ?? 1280) < 744) {
       // On a phone the presence line names people; the caret has no name.
       await expect(name).toBeHidden();
@@ -24,7 +24,7 @@ test.describe("Other people's carets", () => {
       // Clipping does not make a label invisible to Playwright, so compare the
       // boxes: the whole label sits inside the editor, not above its top edge.
       const label = await name.boundingBox();
-      const frame = await page.locator(".ui-document-editor .cm-editor")
+      const frame = await page.locator("[data-slot=document-editor] .cm-editor")
         .boundingBox();
       expect(label!.y).toBeGreaterThanOrEqual(frame!.y);
     }
@@ -35,15 +35,15 @@ test.describe("Other people's carets", () => {
     await openEditor(page, TEXT, {
       peers: [{ displayName: "Ana Reyes", from: 6, to: 11 }],
     });
-    await expect(page.locator(".ui-document-editor__peer-selection"))
+    await expect(page.locator(".document-editor__peer-selection"))
       .toHaveText("brave");
     // Tinted in the person's colour, not the grey every selection shares.
     const tints = await page.evaluate(() => {
       const mark = document.querySelector(
-        ".ui-document-editor__peer-selection",
+        ".document-editor__peer-selection",
       )!;
       const plain = document.createElement("span");
-      plain.className = "ui-document-editor__peer-selection";
+      plain.className = "document-editor__peer-selection";
       mark.after(plain);
       const own = getComputedStyle(mark).backgroundColor;
       const grey = getComputedStyle(plain).backgroundColor;
@@ -63,7 +63,7 @@ test.describe("Other people's carets", () => {
       ],
     });
     const colours = await page
-      .locator(".ui-document-editor__caret")
+      .locator(".document-editor__caret")
       .evaluateAll((els) =>
         els.map((el) => el.getAttribute("data-presence-color"))
       );
@@ -85,8 +85,8 @@ test.describe("Other people's carets", () => {
         { displayName: "Ana Reyes", from: 6, to: 6 },
       ],
     });
-    await expect(page.locator(".ui-document-editor__caret")).toHaveCount(1);
-    await expect(page.locator(".ui-document-editor__caret-label")).toHaveText(
+    await expect(page.locator(".document-editor__caret")).toHaveCount(1);
+    await expect(page.locator(".document-editor__caret-label")).toHaveText(
       "Ana",
     );
   });
@@ -107,8 +107,7 @@ test.describe("Other people's carets", () => {
   });
 
   const phone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 744;
-  const label = (page: Page) =>
-    page.locator(".ui-document-editor__caret-label");
+  const label = (page: Page) => page.locator(".document-editor__caret-label");
 
   test("an agent's caret carries its whole name", async ({ page }) => {
     test.skip(phone(page), "phones draw carets without names");
@@ -150,7 +149,8 @@ test.describe("Other people's carets", () => {
     await page.addInitScript(() => {
       document.addEventListener("DOMContentLoaded", () => {
         const style = document.createElement("style");
-        style.textContent = ".ui-document-editor{max-inline-size:300px}";
+        style.textContent =
+          "[data-slot=document-editor]{max-inline-size:300px}";
         document.head.append(style);
       });
     });
@@ -162,12 +162,13 @@ test.describe("Other people's carets", () => {
         to: LINE.length,
       }],
     });
-    const caret = page.locator(".ui-document-editor__caret");
+    const caret = page.locator(".document-editor__caret");
     await expect(caret).toHaveAttribute("data-flip", "true");
     const name = await label(page).boundingBox();
-    const frame = await page.locator(".ui-document-editor .cm-editor")
+    const frame = await page.locator("[data-slot=document-editor] .cm-editor")
       .boundingBox();
-    const line = await page.locator(".ui-document-editor .cm-line").first()
+    const line = await page.locator("[data-slot=document-editor] .cm-line")
+      .first()
       .boundingBox();
     expect(name!.x).toBeGreaterThanOrEqual(frame!.x);
     expect(name!.x + name!.width).toBeLessThanOrEqual(frame!.x + frame!.width);
@@ -183,7 +184,7 @@ test.describe("Other people's carets", () => {
         document.addEventListener("DOMContentLoaded", () => {
           const style = document.createElement("style");
           style.textContent =
-            `.ui-document-editor{max-inline-size:${width}px;direction:${direction}}`;
+            `[data-slot=document-editor]{max-inline-size:${width}px;direction:${direction}}`;
           document.head.append(style);
         });
       },
@@ -201,7 +202,7 @@ test.describe("Other people's carets", () => {
         to: 6,
       }],
     });
-    const caret = page.locator(".ui-document-editor__caret");
+    const caret = page.locator(".document-editor__caret");
     await expect(caret).not.toHaveAttribute("data-flip", "true");
     movePeer(0, LINE.length, LINE.length);
     await expect(caret).toHaveAttribute("data-flip", "true");
@@ -221,7 +222,7 @@ test.describe("Other people's carets", () => {
         to: 0,
       }],
     });
-    const caret = page.locator(".ui-document-editor__caret");
+    const caret = page.locator(".document-editor__caret");
     // The start of the line is at the right edge here, with the whole editor
     // to its left: the name has room, so it stays where it is.
     await expect(caret).toHaveCount(1);
@@ -230,7 +231,7 @@ test.describe("Other people's carets", () => {
     movePeer(0, RTL.length, RTL.length);
     await expect(caret).toHaveAttribute("data-flip", "true");
     const name = await label(page).boundingBox();
-    const frame = await page.locator(".ui-document-editor .cm-editor")
+    const frame = await page.locator("[data-slot=document-editor] .cm-editor")
       .boundingBox();
     expect(name!.x).toBeGreaterThanOrEqual(frame!.x);
     expect(name!.x + name!.width).toBeLessThanOrEqual(frame!.x + frame!.width);

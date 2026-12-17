@@ -95,6 +95,7 @@ import {
 } from "./library/skill-draft-state.ts";
 import {
   fixFor,
+  licenceProblems,
   liveProblems,
   problemField,
   sentenceWords,
@@ -452,9 +453,12 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     state.checked.result.draftVersion !== draft.version;
   const entryText = state.entryText;
   const problems = shownProblems(
-    entry === null || entryText === null
-      ? []
-      : liveProblems(entry.path, entryText, null),
+    [
+      ...licenceProblems(shownLicense.current),
+      ...(entry === null || entryText === null
+        ? []
+        : liveProblems(entry.path, entryText, null)),
+    ],
     stale ? null : state.checked?.result.problems ?? null,
     entry?.path ?? "",
   );

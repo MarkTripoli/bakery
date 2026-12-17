@@ -7,7 +7,8 @@ import {
   useState,
 } from "react";
 import type { LoroDoc } from "loro-crdt/base64";
-import { ExpandableText, SuggestionCard } from "@bakery/ui";
+import { ExpandableText } from "@/components/ui/data-table";
+import { SuggestionCard } from "@/components/suggestion-card";
 import { XIcon } from "lucide-react";
 import { DeliveryDialog } from "@/components/delivery-controls";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";

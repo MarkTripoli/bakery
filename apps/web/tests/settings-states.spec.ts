@@ -1841,7 +1841,7 @@ test.describe("profile page", () => {
     await expect(page.locator("main h1")).toHaveText("Profile");
     await expect(page.getByRole("button", { name: "Menu", exact: true }))
       .toBeVisible();
-    await expect(page.locator(".bakery-top-bar__title")).toHaveText(
+    await expect(page.locator('[data-slot="top-bar-title"]')).toHaveText(
       "Settings",
     );
   });

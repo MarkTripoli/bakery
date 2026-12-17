@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Notice } from "@/components/page-layout";
+import { InlineLink } from "@/components/ui/inline-link";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   installationHeldQueryOptions,
@@ -16,25 +17,21 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 function UpdatePausedBar() {
   const { translate } = useI18n();
   return (
-    <>
-      <UI.InlineNotice
-        data-ui-region="update-paused"
-        layout="bar"
-        role="status"
-        tone="information"
-      >
-        <UI.Stack gap="tight">
-          <UI.Text variant="strong">
-            {translate("shell.states.updatePausedTitle")}
-          </UI.Text>
-          <UI.Text variant="muted">
-            {translate("shell.states.updatePausedDescription")}
-          </UI.Text>
-        </UI.Stack>
-      </UI.InlineNotice>
-      {/* Room between the bar and the page under it. */}
-      <UI.Spacer />
-    </>
+    <Notice
+      className="mb-6"
+      data-ui-region="update-paused"
+      role="status"
+      tone="information"
+    >
+      <div className="flex flex-col gap-1">
+        <p className="m-0 font-medium text-foreground">
+          {translate("shell.states.updatePausedTitle")}
+        </p>
+        <p className="m-0 text-muted-foreground">
+          {translate("shell.states.updatePausedDescription")}
+        </p>
+      </div>
+    </Notice>
   );
 }
 
@@ -69,39 +66,37 @@ export function HeldBanner(
   if (!held) return updatePaused ? <UpdatePausedBar /> : null;
   if (pathname === RESTORE_PATH) return null;
   return (
-    <>
-      <UI.InlineNotice
-        action={administrator
-          ? (
-            <UI.Link
-              href={RESTORE_PATH}
-              onClick={(event) => {
-                event.preventDefault();
-                void navigate({ to: RESTORE_PATH });
-              }}
-            >
-              {translate("shell.states.heldAction")}
-            </UI.Link>
-          )
-          : undefined}
-        data-ui-region="restore-held"
-        layout="bar"
-        role="status"
-        tone="warning"
-      >
-        <UI.Stack gap="tight">
-          <UI.Text>{translate("shell.states.heldTitle")}</UI.Text>
-          <UI.Text variant="muted">
-            {translate(
-              administrator
-                ? "shell.states.heldAdministrator"
-                : "shell.states.heldMember",
-            )}
-          </UI.Text>
-        </UI.Stack>
-      </UI.InlineNotice>
-      {/* Room between the banner and the page under it. */}
-      <UI.Spacer />
-    </>
+    <Notice
+      action={administrator
+        ? (
+          <InlineLink
+            href={RESTORE_PATH}
+            onClick={(event) => {
+              event.preventDefault();
+              void navigate({ to: RESTORE_PATH });
+            }}
+          >
+            {translate("shell.states.heldAction")}
+          </InlineLink>
+        )
+        : undefined}
+      className="mb-6"
+      data-ui-region="restore-held"
+      role="status"
+      tone="warning"
+    >
+      <div className="flex flex-col gap-1">
+        <p className="m-0 text-foreground">
+          {translate("shell.states.heldTitle")}
+        </p>
+        <p className="m-0 text-muted-foreground">
+          {translate(
+            administrator
+              ? "shell.states.heldAdministrator"
+              : "shell.states.heldMember",
+          )}
+        </p>
+      </div>
+    </Notice>
   );
 }

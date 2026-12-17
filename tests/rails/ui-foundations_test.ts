@@ -12,6 +12,7 @@ import {
   formatCssDefect,
   retiredSurfaceDefects,
   retiredSurfaceUses,
+  shadcnModuleFiles,
   validateCss,
 } from "../../scripts/ui-css.ts";
 import {
@@ -77,6 +78,13 @@ const valid: TokenManifest = {
   source: { fileId: "paper", revision: "r1", digest: "0".repeat(64) },
   roles: [],
 };
+
+test("every listed shadcn module path exists and appears once", async () => {
+  assertEquals(new Set(shadcnModuleFiles).size, shadcnModuleFiles.length);
+  for (const path of shadcnModuleFiles) {
+    await readFile(new URL(`../../${path}`, import.meta.url), "utf8");
+  }
+});
 
 test("token validator rejects duplicate roles", async () => {
   const manifest = {

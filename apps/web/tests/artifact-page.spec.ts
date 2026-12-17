@@ -45,13 +45,13 @@ test("deep links verify the selected immutable version and switching updates the
     "aria-pressed",
     "true",
   );
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toContainText(OLD_CONTENT.trim());
   await page.getByTestId("artifact-retrieval-details-toggle")
     .click();
   await page.getByTestId("artifact-version-2").click();
   await expect(page).toHaveURL(new RegExp(`version=${VERSION_ID}`));
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toContainText(CONTENT.trim());
   await page.reload();
   await expect(page.getByTestId("artifact-version-2")).toHaveAttribute(
@@ -67,7 +67,7 @@ test("preview refuses bytes whose digest disagrees with the advertised version",
   // nothing is shown, and the read can be tried again.
   await expect(page.getByText("Can't load the preview")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toHaveCount(0);
   await expect(page.getByText("Corrupted current bytes!!", { exact: true }))
     .toHaveCount(0);
@@ -82,7 +82,7 @@ test("when the server says what is stored is not what was recorded, the page say
   await page.goto(PATH);
   await expect(page.getByText("This file does not match its record"))
     .toBeVisible();
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toHaveCount(0);
   await expect(page.getByRole("button", { name: "Download verified bytes" }))
     .toHaveCount(0);
@@ -125,7 +125,7 @@ test("a download refused while the draft is open says so above the editor (#446)
   let refusing = false;
   await refuseContentWhen(page, () => refusing);
   await page.goto(PATH);
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toContainText(CONTENT.trim());
   await page.getByTestId("artifact-edit-toggle").click();
   refusing = true;
@@ -196,7 +196,7 @@ test("hostile Markdown renders inert text without executable HTML or links", asy
     content: markdown,
   });
   await page.goto(PATH);
-  const viewer = page.locator('[data-ui-component="artifactViewer"]');
+  const viewer = page.locator('[data-slot="artifact-viewer"]');
   await expect(viewer).toContainText("Hostile preview");
   await expect(viewer.locator("script, img, a[href^='javascript:']"))
     .toHaveCount(0);
@@ -222,7 +222,7 @@ test("expired bytes retain provenance and discussion behind a tombstone", async 
   await expect(page.getByText(ROOT.body ?? "", { exact: true })).toBeVisible();
   await expect(
     page.locator(
-      '[data-ui-component="artifactViewer"]:not([data-variant="unsupported"])',
+      '[data-slot="artifact-viewer"]:not([data-variant="unsupported"])',
     ),
   )
     .toHaveCount(0);
@@ -254,7 +254,7 @@ test("cross-version threads preserve original reply scope and show deleted comme
     VERSION_ID,
   );
   const thread = page.locator(`#comment-${COMMENT_ID}`);
-  await expect(thread.locator('[data-ui-component="artifactDiscussion"]'))
+  await expect(thread.locator('[data-slot="artifact-discussion"]'))
     .toHaveAttribute("data-state", "outdated");
   await expect(thread.getByRole("link", { name: "Open original version" }))
     .toHaveAttribute(
@@ -366,7 +366,7 @@ test("forbidden artifact hides preview and comments", async ({ page }) => {
   ).toHaveCount(1);
   await expect(page.locator("main h1")).toHaveCount(1);
   await still(page, "artifact-no-access");
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toHaveCount(0);
   await expect(page.getByLabel("Comment", { exact: true })).toHaveCount(0);
   await expect(page.getByText(ROOT.body ?? "", { exact: true })).toHaveCount(0);

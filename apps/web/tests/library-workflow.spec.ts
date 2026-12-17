@@ -1774,7 +1774,7 @@ test.describe("the editor header on a phone", () => {
     await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
     await expect(saveStatus(page)).toContainText("Saved");
     await expect(
-      page.locator('[data-ui-component="topBar"]').getByRole("button", {
+      page.locator('[data-slot="top-bar"]').getByRole("button", {
         name: /Publish|More|View as code/,
       }),
     ).toHaveCount(0);
@@ -1819,10 +1819,10 @@ test.describe("the editor header on a phone", () => {
     await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
     await expect(saveStatus(page)).toContainText("Saved");
     await expect(
-      page.locator('[data-ui-component="topBar"]').getByRole("button"),
+      page.locator('[data-slot="top-bar"]').getByRole("button"),
     ).toHaveCount(0);
     await expect(header(page)).toBeVisible();
-    const menu = page.locator('[data-ui-component="bottomNav"]').getByRole(
+    const menu = page.locator('[data-slot="bottom-nav"]').getByRole(
       "button",
       { name: "Menu", exact: true },
     );

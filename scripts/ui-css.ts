@@ -165,7 +165,21 @@ const tailwindImports = new Map<string, string | null>([
 ]);
 
 const tailwindSourceRoot = "apps/web/src/";
+export const shadcnModuleFiles: readonly string[] = [
+  "apps/web/src/components/brand/logo-mark.tsx",
+  "apps/web/src/components/brand/scene.tsx",
+  "apps/web/src/components/shell/loading-screen.tsx",
+  "apps/web/src/components/shell/nav-rail.tsx",
+  "apps/web/src/components/shell/status-page.tsx",
+  "apps/web/src/pages/UnprovenSystemNotice.tsx",
+  "apps/web/src/shell/offline-read.tsx",
+  "apps/web/src/shell/route-title.tsx",
+  "apps/web/src/shell/settings-crumb.tsx",
+];
 
+export function isTailwindSource(path: string): boolean {
+  return shadcnModuleFiles.includes(path);
+}
 const tailwindRootSelectors = new Set([
   ":root",
   "[data-theme]",

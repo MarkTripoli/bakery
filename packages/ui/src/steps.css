@@ -885,7 +885,6 @@ button.ui-outline__main:focus-visible {
 }
 
 [data-ui-region="workflow-canvas"] {
-  --xy-attribution-background-color: var(--bg-panel);
   --xy-background-color: var(--bg-panel);
   --xy-controls-box-shadow: var(--shadow-card);
   --xy-controls-button-background-color: var(--bg-workspace);
@@ -917,10 +916,6 @@ button.ui-outline__main:focus-visible {
 [data-ui-region="workflow-canvas"] .react-flow__controls-button[data-fit] {
   inline-size: auto;
   padding-inline: var(--space-2);
-}
-[data-ui-region="workflow-canvas"] .react-flow__attribution {
-  color: var(--ink-secondary);
-  font: var(--text-small);
 }
 [data-canvas-add] {
   inset-block-start: 100%;

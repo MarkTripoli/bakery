@@ -1,7 +1,30 @@
 import { useId, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { AuthPasswordField } from "@/components/auth/auth-controls";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { LoadingButton } from "@/components/loading-button";
+import {
+  ConfirmDialog,
+  Notice as NoticeBanner,
+  PageCrumbs,
+  PageFrame,
+  PageTitle,
+  Panel,
+} from "@/components/page-layout";
+import {
+  LoadFailedState,
+  NoAccessState,
+  NothingHereState,
+} from "@/components/states";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { readSamlEntryPoint } from "../api/saml-metadata.ts";
 import {
   SAML_METADATA_INVALID,
@@ -17,8 +40,8 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import * as organizationSelection from "../app/organization-selection.ts";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { OrganizationSectionBreadcrumbs } from "../shell/SettingsShellSlots.tsx";
-import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
+import { SETTINGS_HOME } from "../shell/breadcrumb-paths.ts";
+import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { DomainVerificationRecord } from "./DomainVerificationRecord.tsx";
 import {
   type RemovalProblem,
@@ -48,13 +71,6 @@ const ADD_PROVIDER_ID = "sso-add-provider";
 const editButtonId = (providerId: string) => `sso-edit-${providerId}`;
 const removeButtonId = (providerId: string) => `sso-remove-${providerId}`;
 
-/**
- * `/settings/organization/sso`: the organization's single sign-on providers (OIDC and
- * SAML), domain verification and the "require SSO" switch. Every call is a
- * browser-session call the server authorizes (tenant, administrator). A
- * refusal clears the page to the forbidden notice and a bearer-style refusal
- * (`SESSION_REQUIRED`) says a browser session is needed.
- */
 export function SsoPage() {
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
@@ -92,8 +108,6 @@ export function SsoPage() {
     organizationQueryOptions(api, { ...scope, organizationId }),
   );
   const [confirmingRequire, setConfirmingRequire] = useState(false);
-  // The provider whose removal the admin is confirming, and why the last try
-  // did not remove it.
   const [removing, setRemoving] = useState<SsoProvider | null>(null);
   const [removeProblem, setRemoveProblem] = useState<RemovalProblem | null>(
     null,
@@ -101,7 +115,6 @@ export function SsoPage() {
   const [view, setView] = useState<View>({ kind: "list" });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  // The provider whose last domain check found no record.
   const [checkFailed, setCheckFailed] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey });
   const run = async (id: string, work: () => Promise<void>) => {
@@ -124,10 +137,6 @@ export function SsoPage() {
       ? "settings.sso.dialog.metadataInvalid"
       : fallback,
   });
-
-  // Every provider still waiting for its domain gets its TXT record. The
-  // server answers with the pending token it already issued, so asking again
-  // never replaces a record an administrator has published.
   const pendingProviders = (data?.providers ?? []).filter((provider) =>
     !provider.domainVerified
   );
@@ -147,8 +156,6 @@ export function SsoPage() {
   const tokenOf = (providerId: string): string | undefined =>
     tokens[pendingProviders.findIndex((p) => p.providerId === providerId)]
       ?.data;
-  // Requiring SSO needs a verified provider to require; an enforced
-  // organization keeps the switch so it can still be turned off.
   const verifiedProviders = (data?.providers ?? []).filter((provider) =>
     provider.domainVerified
   );
@@ -158,12 +165,8 @@ export function SsoPage() {
   const checkDomain = (provider: SsoProvider) =>
     run(`check:${provider.providerId}`, async () => {
       const result = await ssoApi.verifyDomain(provider.providerId);
-      // A domain someone else already verified (another tab, another
-      // administrator) answers 409 DOMAIN_VERIFIED: it is verified, not an error.
       const verified = result.ok ||
         (result.status === 409 && result.code === "DOMAIN_VERIFIED");
-      // No record yet is not an error: the provider's own notice says so and
-      // offers "Check again", so the page shows no banner for it.
       const notFound = !verified && result.status === 502;
       setCheckFailed(notFound ? provider.providerId : null);
       setNotice(
@@ -175,9 +178,6 @@ export function SsoPage() {
       );
       await refresh();
     });
-  // The row as the page now holds it: the dialog's text, its situation and the
-  // flag Confirm sends all follow this one row, never the row captured when
-  // Remove was clicked (its domain may have been verified since).
   const removingNow = removing
     ? data?.providers.find((row) => row.providerId === removing.providerId)
     : undefined;
@@ -191,7 +191,6 @@ export function SsoPage() {
       const name = { name: provider.providerId };
       const result = await ssoApi.remove(provider.providerId, stopRequiring);
       if (result.ok) {
-        // Focus moves to the next row's Edit, or to Add provider when none is left.
         const rows = data?.providers ?? [];
         const index = rows.findIndex((row) =>
           row.providerId === provider.providerId
@@ -230,8 +229,6 @@ export function SsoPage() {
         setNotice(failure(result, "settings.sso.sessionRequired"));
         return;
       }
-      // SSO became required (or another provider went) since the page loaded:
-      // reload, and the dialog shows what will now happen.
       const outOfDate = result.status === 409 &&
         result.code === "SSO_LAST_PROVIDER_REQUIRED";
       setRemoveProblem(outOfDate ? "outOfDate" : "failed");
@@ -271,68 +268,73 @@ export function SsoPage() {
   const banner = (value: Notice | null) =>
     value
       ? (
-        <UI.AlertBanner tone={value.tone}>
+        <NoticeBanner tone={value.tone}>
           {translate(value.key, value.values)}
-        </UI.AlertBanner>
+        </NoticeBanner>
       )
       : undefined;
   const showingOffline = offline && organizationId !== null &&
     overview.isPending;
+  const addButton = (
+    <Button
+      id={ADD_PROVIDER_ID}
+      type="button"
+      onClick={() => setView({ kind: "add" })}
+    >
+      {translate("settings.sso.add")}
+    </Button>
+  );
   const stateNode = organizationId === null || showingOffline
     ? undefined
     : forbidden
     ? (
-      <UI.EmptyState
+      <NoAccessState
+        size="panel"
         description={translate("settings.sso.forbidden")}
-        layout="centered"
         title={translate("settings.sso.forbiddenTitle")}
-        variant="filtered"
       />
     )
     : sessionRequired
-    ? <UI.ErrorState title={translate("settings.sso.sessionRequired")} />
+    ? (
+      <LoadFailedState
+        size="panel"
+        title={translate("settings.sso.sessionRequired")}
+      />
+    )
     : overview.isError
     ? (
-      <UI.ErrorState
-        action={
-          <UI.Button
-            onClick={() => void overview.refetch()}
-            variant="secondary"
-          >
-            {translate("core.actions.retry")}
-          </UI.Button>
-        }
+      <LoadFailedState
+        size="panel"
+        action={{
+          label: translate("core.actions.retry"),
+          onClick: () => void overview.refetch(),
+        }}
         title={translate("settings.sso.loadError")}
       />
     )
     : overview.isPending
     ? (
-      <UI.Stack
+      <div
         aria-busy="true"
         aria-label={translate("settings.sso.loading")}
-        gap="standard"
+        className="flex flex-col gap-4"
         role="status"
       >
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-9 w-full" />
+      </div>
     )
     : data && data.providers.length === 0
     ? (
-      <UI.EmptyState
-        action={
-          <UI.Button
-            id={ADD_PROVIDER_ID}
-            type="button"
-            onClick={() => setView({ kind: "add" })}
-          >
-            {translate("settings.sso.add")}
-          </UI.Button>
-        }
-        description={translate("settings.sso.empty.description")}
-        title={translate("settings.sso.empty.title")}
-      />
+      <>
+        <NothingHereState
+          size="panel"
+          description={translate("settings.sso.empty.description")}
+          title={translate("settings.sso.empty.title")}
+        />
+        <div className="flex justify-center">{addButton}</div>
+      </>
     )
     : undefined;
   const noticeNode = offline && organizationId !== null && overview.isPending
@@ -342,15 +344,33 @@ export function SsoPage() {
   return (
     <>
       <ShellActiveNavigation id="settings" />
-      <OrganizationSectionBreadcrumbs section="settings.sso.section" />
-      <UI.SettingsContent data-testid="organization-sso">
+      <ShellSlot name="breadcrumbs">
+        <PageCrumbs
+          label={translate("shell.navigation.breadcrumb")}
+          items={[
+            {
+              href: SETTINGS_HOME,
+              label: translate("shell.states.settingsTitle"),
+            },
+            { label: translate("settings.sso.section") },
+          ]}
+        />
+      </ShellSlot>
+      <PageFrame wide data-testid="organization-sso">
+        <PageTitle
+          bordered
+          title={heading}
+          subtitle={view.kind === "list"
+            ? translate("settings.sso.description")
+            : undefined}
+          actions={view.kind === "list" && data && data.providers.length > 0
+            ? addButton
+            : undefined}
+        />
+        {noticeNode}
         {view.kind !== "list"
           ? (
-            <UI.SsoSettings
-              title={heading}
-              variant="form"
-              notice={noticeNode}
-            >
+            <Panel>
               {organizationId && data
                 ? (
                   <ProviderForm
@@ -362,8 +382,6 @@ export function SsoPage() {
                     view={view.kind === "edit"
                       ? {
                         ...view,
-                        // The form follows the stored provider, so a domain
-                        // verified while it is open stops offering the check.
                         provider:
                           data.providers.find((provider) =>
                             provider.providerId === view.provider.providerId
@@ -386,90 +404,103 @@ export function SsoPage() {
                   />
                 )
                 : null}
-            </UI.SsoSettings>
+            </Panel>
           )
           : (
-            <UI.SsoSettings
-              title={heading}
-              description={translate("settings.sso.description")}
-              notice={noticeNode}
-              actions={data && data.providers.length > 0
+            <>
+              {data && data.providers.length > 0
                 ? (
-                  <UI.Button
-                    id={ADD_PROVIDER_ID}
-                    type="button"
-                    onClick={() => setView({ kind: "add" })}
-                  >
-                    {translate("settings.sso.add")}
-                  </UI.Button>
+                  <Panel title={translate("settings.sso.connection.title")}>
+                    <ul
+                      aria-label={translate("settings.sso.providers.caption")}
+                      className="m-0 flex min-w-0 list-none flex-col divide-y p-0"
+                    >
+                      {data.providers.map((provider) => (
+                        <li
+                          key={provider.providerId}
+                          className="flex min-w-0 flex-col gap-3 py-3 first:pt-0 last:pb-0 md:flex-row md:items-center md:justify-between"
+                        >
+                          <div className="flex min-w-0 flex-col items-start gap-0.5 text-sm">
+                            <Button
+                              data-slot="sso-provider-link"
+                              variant="link"
+                              className="h-auto cursor-pointer justify-start p-0 text-left font-medium break-words whitespace-normal text-foreground underline-offset-4 hover:underline focus-visible:underline"
+                              onClick={() =>
+                                setView({ kind: "edit", provider })}
+                              type="button"
+                            >
+                              {`${provider.providerId} · ${
+                                translate(
+                                  `settings.sso.protocol.${provider.protocol}`,
+                                )
+                              }`}
+                            </Button>
+                            <span className="text-muted-foreground">
+                              {provider.domain}
+                            </span>
+                          </div>
+                          <div className="flex min-w-0 flex-col gap-2 md:items-end">
+                            <ToneBadge
+                              tone={provider.domainVerified
+                                ? "success"
+                                : "warning"}
+                            >
+                              {translate(
+                                provider.domainVerified
+                                  ? "settings.sso.status.enabled"
+                                  : "settings.sso.domain.unverified",
+                              )}
+                            </ToneBadge>
+                            {provider.domainVerified
+                              ? null
+                              : (
+                                <span className="text-sm text-muted-foreground">
+                                  {translate("settings.sso.verify.nextStep")}
+                                </span>
+                              )}
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                id={editButtonId(provider.providerId)}
+                                type="button"
+                                variant="outline"
+                                aria-label={translate(
+                                  "settings.sso.provider.editLabel",
+                                  { name: provider.providerId },
+                                )}
+                                onClick={() =>
+                                  setView({ kind: "edit", provider })}
+                              >
+                                {translate("settings.sso.provider.edit")}
+                              </Button>
+                              <Button
+                                id={removeButtonId(provider.providerId)}
+                                type="button"
+                                variant="ghost"
+                                className="text-destructive"
+                                aria-label={translate(
+                                  "settings.sso.provider.removeLabel",
+                                  { name: provider.providerId },
+                                )}
+                                onClick={() => {
+                                  setRemoveProblem(null);
+                                  setRemoving(provider);
+                                }}
+                              >
+                                {translate("settings.sso.provider.delete")}
+                              </Button>
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </Panel>
                 )
-                : undefined}
-              providersTitle={translate("settings.sso.connection.title")}
-              providersLabel={translate("settings.sso.providers.caption")}
-              domainTitle={translate("settings.sso.verify.title")}
-              enforcementTitle={translate("settings.sso.policy.title")}
-              empty={stateNode}
-              providers={(data?.providers ?? []).map((provider) => ({
-                id: provider.providerId,
-                name: `${provider.providerId} · ${
-                  translate(`settings.sso.protocol.${provider.protocol}`)
-                }`,
-                detail: provider.domain,
-                status: (
-                  <>
-                    <UI.StatusBadge
-                      status={provider.domainVerified
-                        ? "healthy"
-                        : "needsInput"}
-                    >
-                      {translate(
-                        provider.domainVerified
-                          ? "settings.sso.status.enabled"
-                          : "settings.sso.domain.unverified",
-                      )}
-                    </UI.StatusBadge>
-                    {provider.domainVerified ? null : (
-                      <UI.Text variant="muted">
-                        {translate("settings.sso.verify.nextStep")}
-                      </UI.Text>
-                    )}
-                  </>
-                ),
-                action: (
-                  <UI.Inline gap="compact">
-                    <UI.Button
-                      id={editButtonId(provider.providerId)}
-                      type="button"
-                      variant="secondary"
-                      aria-label={translate("settings.sso.provider.editLabel", {
-                        name: provider.providerId,
-                      })}
-                      onClick={() => setView({ kind: "edit", provider })}
-                    >
-                      {translate("settings.sso.provider.edit")}
-                    </UI.Button>
-                    <UI.Button
-                      id={removeButtonId(provider.providerId)}
-                      type="button"
-                      variant="destructive-quiet"
-                      aria-label={translate(
-                        "settings.sso.provider.removeLabel",
-                        { name: provider.providerId },
-                      )}
-                      onClick={() => {
-                        setRemoveProblem(null);
-                        setRemoving(provider);
-                      }}
-                    >
-                      {translate("settings.sso.provider.delete")}
-                    </UI.Button>
-                  </UI.Inline>
-                ),
-                onSelect: () => setView({ kind: "edit", provider }),
-              }))}
-              domain={data && tokens.some((query) => query.data)
+                : stateNode
+                ? <Panel>{stateNode}</Panel>
+                : null}
+              {data && tokens.some((query) => query.data)
                 ? (
-                  <UI.Stack>
+                  <Panel title={translate("settings.sso.verify.title")}>
                     {pendingProviders.map((provider, index) => {
                       const token = tokens[index]?.data;
                       return token
@@ -486,48 +517,54 @@ export function SsoPage() {
                         )
                         : null;
                     })}
-                  </UI.Stack>
+                  </Panel>
                 )
-                : undefined}
-              enforcement={data
+                : null}
+              {data
                 ? (
-                  <div>
-                    <UI.Switch
-                      checked={data.enforce}
-                      disabled={!canRequire}
-                      id={requireSwitchId}
-                      pending={busy === "enforce"}
-                      onChange={(event) => {
-                        // Turning it on changes how every member signs in, so it
-                        // asks first and the switch only moves once the request
-                        // succeeds; turning it off needs no question.
-                        if (event.target.checked) setConfirmingRequire(true);
-                        else void toggle(false);
-                      }}
+                  <Panel title={translate("settings.sso.policy.title")}>
+                    <div
+                      className="flex flex-col gap-2 rounded-md p-3 data-[state=required]:bg-warning/10"
+                      data-state={data.enforce ? "required" : "optional"}
+                      data-testid="sso-enforcement"
                     >
-                      {translate("settings.sso.enforce.label")}
-                    </UI.Switch>
-                    {data.enforce
-                      ? (
-                        <UI.Text>
-                          {translate("settings.sso.enforce.breakGlass")}
-                        </UI.Text>
-                      )
-                      : (
-                        <UI.Text variant="muted">
-                          {translate(
-                            canRequire
-                              ? "settings.sso.require.help"
-                              : data.providers.length > 0
-                              ? "settings.sso.enforce.needsVerified"
-                              : "settings.sso.enforce.needsProvider",
-                          )}
-                        </UI.Text>
-                      )}
-                  </div>
+                      <div className="flex items-center gap-3">
+                        <Switch
+                          aria-busy={busy === "enforce" || undefined}
+                          checked={data.enforce}
+                          disabled={!canRequire || busy === "enforce"}
+                          id={requireSwitchId}
+                          onCheckedChange={(checked) => {
+                            if (checked) setConfirmingRequire(true);
+                            else void toggle(false);
+                          }}
+                        />
+                        <Label htmlFor={requireSwitchId}>
+                          {translate("settings.sso.enforce.label")}
+                        </Label>
+                      </div>
+                      {data.enforce
+                        ? (
+                          <p className="text-sm text-foreground">
+                            {translate("settings.sso.enforce.breakGlass")}
+                          </p>
+                        )
+                        : (
+                          <p className="text-sm text-muted-foreground">
+                            {translate(
+                              canRequire
+                                ? "settings.sso.require.help"
+                                : data.providers.length > 0
+                                ? "settings.sso.enforce.needsVerified"
+                                : "settings.sso.enforce.needsProvider",
+                            )}
+                          </p>
+                        )}
+                    </div>
+                  </Panel>
                 )
-                : undefined}
-            />
+                : null}
+            </>
           )}
         {data && removingNow
           ? (
@@ -547,29 +584,28 @@ export function SsoPage() {
           : null}
         {data
           ? (
-            <UI.AlertDialog
+            <ConfirmDialog
               open={confirmingRequire}
+              busy={busy === "enforce"}
               onOpenChange={(open) => {
                 setConfirmingRequire(open);
                 if (!open) returnToRequireSwitch();
               }}
-              state={busy === "enforce" ? "confirming" : "open"}
               title={translate("settings.sso.require.confirm.title")}
-              variant="security"
               cancelAction={
-                <UI.Button
+                <Button
                   type="button"
-                  variant="secondary"
+                  variant="outline"
                   onClick={() => {
                     setConfirmingRequire(false);
                     returnToRequireSwitch();
                   }}
                 >
                   {translate("settings.sso.dialog.cancel")}
-                </UI.Button>
+                </Button>
               }
               confirmAction={
-                <UI.Button
+                <LoadingButton
                   type="button"
                   loading={busy === "enforce"}
                   onClick={() => {
@@ -580,10 +616,10 @@ export function SsoPage() {
                   }}
                 >
                   {translate("settings.sso.require.confirm.confirm")}
-                </UI.Button>
+                </LoadingButton>
               }
             >
-              <UI.Text>
+              <p className="text-foreground">
                 {verifiedProviders.length === 1
                   ? translate("settings.sso.require.confirm.body", {
                     organization: organization.data?.name ??
@@ -598,11 +634,11 @@ export function SsoPage() {
                         "settings.sso.require.confirm.thisOrganization",
                       ),
                   })}
-              </UI.Text>
-            </UI.AlertDialog>
+              </p>
+            </ConfirmDialog>
           )
           : null}
-      </UI.SettingsContent>
+      </PageFrame>
     </>
   );
 }
@@ -638,13 +674,8 @@ function ProviderForm({
     issuer: useId(),
     clientId: useId(),
     secret: useId(),
-    clientIdHint: useId(),
-    secretHint: useId(),
     metadata: useId(),
-    providerHint: useId(),
-    domainHint: useId(),
-    issuerHint: useId(),
-    metadataHint: useId(),
+    protocolLabel: useId(),
   };
   const editing = view.kind === "edit" ? view.provider : null;
   const [protocol, setProtocol] = useState<Protocol>("oidc");
@@ -698,7 +729,6 @@ function ProviderForm({
     setSaving(true);
     try {
       if (editing) {
-        // New SAML metadata also carries the provider's sign-on URL.
         const samlEntryPoint = kind === "saml" && metadata.trim()
           ? readSamlEntryPoint(metadata.trim())
           : undefined;
@@ -762,225 +792,218 @@ function ProviderForm({
       setSaving(false);
     }
   };
-
-  // Verification belongs to a saved provider: both protocols save, then the
-  // list (or this form, when editing) walks the administrator through it.
   const showTxt = editing !== null && !editing.domainVerified;
+  const issuerHint = translate("settings.sso.field.issuer.hint");
+  const issuerMessage = issuerError ? translate(issuerError) : undefined;
+  const metadataHint = translate("settings.sso.field.metadata.hint");
+  const metadataMessage = metadataError ? translate(metadataError) : undefined;
+  const providerHint = translate("settings.sso.field.providerId.hint");
+  const clientIdHint = `${translate("settings.sso.field.clientId.hint")}${
+    editing ? ` ${translate("settings.sso.field.keepClientId")}` : ""
+  }`;
+  const secretHint = `${translate("settings.sso.field.clientSecret.hint")}${
+    editing ? ` ${translate("settings.sso.field.keepSecret")}` : ""
+  }`;
+  const domainHint = translate("settings.sso.field.domain.hint");
   return (
-    <>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        {editing ? null : (
-          <>
-            <UI.Stack gap="compact" data-testid="sso-protocol">
-              <UI.Text variant="strong">
-                {translate("settings.sso.protocol.label")}
-              </UI.Text>
-              <UI.Inline>
-                <UI.SegmentedControl
-                  aria-label={translate("settings.sso.protocol.label")}
-                  name="sso-protocol"
-                  variant="inline"
-                  value={protocol}
-                  onChange={(value) => setProtocol(value as Protocol)}
-                  options={[
-                    {
-                      value: "saml",
-                      label: translate("settings.sso.protocol.saml"),
-                    },
-                    {
-                      value: "oidc",
-                      label: translate("settings.sso.protocol.oidc.long"),
-                    },
-                  ]}
-                />
-              </UI.Inline>
-              <UI.Text variant="muted">
-                {translate("settings.sso.protocol.help")}
-              </UI.Text>
-            </UI.Stack>
-            <UI.Field
-              htmlFor={ids.provider}
-              hint={
-                <span id={ids.providerHint}>
-                  {translate("settings.sso.field.providerId.hint")}
-                </span>
-              }
-              label={translate("settings.sso.field.providerId")}
+    <form
+      className="flex min-w-0 flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      {editing ? null : (
+        <>
+          <div className="flex flex-col gap-2" data-testid="sso-protocol">
+            <span className="text-sm font-medium" id={ids.protocolLabel}>
+              {translate("settings.sso.protocol.label")}
+            </span>
+            <RadioGroup
+              aria-labelledby={ids.protocolLabel}
+              className="flex flex-wrap gap-4"
+              name="sso-protocol"
+              value={protocol}
+              onValueChange={(value) => setProtocol(value as Protocol)}
             >
-              <UI.TextInput
-                id={ids.provider}
-                name="providerId"
+              {(["saml", "oidc"] as const).map((value) => (
+                <div className="flex items-center gap-2" key={value}>
+                  <RadioGroupItem
+                    id={`${ids.protocolLabel}-${value}`}
+                    value={value}
+                  />
+                  <Label htmlFor={`${ids.protocolLabel}-${value}`}>
+                    {translate(
+                      value === "saml"
+                        ? "settings.sso.protocol.saml"
+                        : "settings.sso.protocol.oidc.long",
+                    )}
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+            <p className="text-sm text-muted-foreground">
+              {translate("settings.sso.protocol.help")}
+            </p>
+          </div>
+          <FormField
+            htmlFor={ids.provider}
+            hint={providerHint}
+            label={translate("settings.sso.field.providerId")}
+          >
+            <Input
+              id={ids.provider}
+              name="providerId"
+              autoComplete="off"
+              aria-describedby={fieldDescription(
+                ids.provider,
+                undefined,
+                providerHint,
+              )}
+              placeholder={translate(
+                "settings.sso.field.providerId.placeholder",
+              )}
+              type="text"
+              value={providerId}
+              onChange={(event) => setProviderId(event.target.value)}
+            />
+          </FormField>
+        </>
+      )}
+      {kind === "oidc"
+        ? (
+          <>
+            <FormField
+              htmlFor={ids.issuer}
+              hint={issuerHint}
+              label={translate("settings.sso.field.issuer")}
+              error={issuerMessage}
+            >
+              <Input
+                id={ids.issuer}
+                aria-invalid={issuerError !== null || undefined}
+                name="issuer"
                 autoComplete="off"
-                describedBy={ids.providerHint}
+                aria-describedby={fieldDescription(
+                  ids.issuer,
+                  issuerMessage,
+                  issuerHint,
+                )}
                 placeholder={translate(
-                  "settings.sso.field.providerId.placeholder",
+                  "settings.sso.field.issuer.placeholder",
                 )}
                 type="text"
-                value={providerId}
-                onChange={setProviderId}
+                inputMode="url"
+                value={issuer}
+                onChange={(event) => setIssuer(event.target.value)}
               />
-            </UI.Field>
-          </>
-        )}
-        {kind === "oidc"
-          ? (
-            <>
-              <UI.Field
-                htmlFor={ids.issuer}
-                hint={
-                  <span id={ids.issuerHint}>
-                    {translate("settings.sso.field.issuer.hint")}
-                  </span>
-                }
-                label={translate("settings.sso.field.issuer")}
-                error={issuerError ? translate(issuerError) : undefined}
-                state={issuerError ? "invalid" : "default"}
-              >
-                <UI.TextInput
-                  id={ids.issuer}
-                  invalid={issuerError !== null}
-                  name="issuer"
-                  autoComplete="off"
-                  describedBy={ids.issuerHint}
-                  placeholder={translate(
-                    "settings.sso.field.issuer.placeholder",
-                  )}
-                  type="text"
-                  inputMode="url"
-                  value={issuer}
-                  onChange={setIssuer}
-                />
-              </UI.Field>
-              <UI.Field
-                htmlFor={ids.clientId}
-                hint={
-                  <span id={ids.clientIdHint}>
-                    {translate("settings.sso.field.clientId.hint")}
-                    {editing
-                      ? ` ${translate("settings.sso.field.keepClientId")}`
-                      : ""}
-                  </span>
-                }
-                label={translate("settings.sso.field.clientId")}
-              >
-                <UI.TextInput
-                  id={ids.clientId}
-                  name="clientId"
-                  autoComplete="off"
-                  describedBy={ids.clientIdHint}
-                  type="text"
-                  value={clientId}
-                  onChange={setClientId}
-                />
-              </UI.Field>
-              <UI.Field
-                htmlFor={ids.secret}
-                hint={
-                  <span id={ids.secretHint}>
-                    {translate("settings.sso.field.clientSecret.hint")}
-                    {editing
-                      ? ` ${translate("settings.sso.field.keepSecret")}`
-                      : ""}
-                  </span>
-                }
-                label={translate("settings.sso.field.clientSecret")}
-              >
-                <UI.PasswordInput
-                  id={ids.secret}
-                  name="clientSecret"
-                  autoComplete="new-password"
-                  describedBy={ids.secretHint}
-                  value={clientSecret}
-                  onChange={setClientSecret}
-                  revealLabels={{
-                    show: translate("settings.sso.field.clientSecret.show"),
-                    hide: translate("settings.sso.field.clientSecret.hide"),
-                  }}
-                />
-              </UI.Field>
-            </>
-          )
-          : (
-            <UI.Field
-              htmlFor={ids.metadata}
-              hint={
-                <span id={ids.metadataHint}>
-                  {translate("settings.sso.field.metadata.hint")}
-                </span>
-              }
-              label={translate("settings.sso.field.metadata")}
-              error={metadataError ? translate(metadataError) : undefined}
-              state={metadataError ? "invalid" : "default"}
-              variant="textarea"
+            </FormField>
+            <FormField
+              htmlFor={ids.clientId}
+              hint={clientIdHint}
+              label={translate("settings.sso.field.clientId")}
             >
-              <textarea
-                aria-describedby={ids.metadataHint}
-                aria-invalid={metadataError !== null ? true : undefined}
-                id={ids.metadata}
-                name="metadata"
-                placeholder={translate(
-                  "settings.sso.field.metadata.placeholder",
+              <Input
+                id={ids.clientId}
+                name="clientId"
+                autoComplete="off"
+                aria-describedby={fieldDescription(
+                  ids.clientId,
+                  undefined,
+                  clientIdHint,
                 )}
-                value={metadata}
-                onChange={(event) => setMetadata(event.target.value)}
+                type="text"
+                value={clientId}
+                onChange={(event) => setClientId(event.target.value)}
               />
-            </UI.Field>
-          )}
-        <UI.Field
-          htmlFor={ids.domain}
-          hint={
-            <span id={ids.domainHint}>
-              {translate("settings.sso.field.domain.hint")}
-            </span>
-          }
-          label={translate("settings.sso.field.domain")}
-        >
-          <UI.TextInput
-            id={ids.domain}
-            name="domain"
-            autoComplete="off"
-            describedBy={ids.domainHint}
-            placeholder={translate("settings.sso.field.domain.placeholder")}
-            type="text"
-            value={domain}
-            onChange={setDomain}
-          />
-        </UI.Field>
-        {showTxt
-          ? (
-            <UI.Stack gap="compact">
-              <UI.PanelHead title={translate("settings.sso.verify.title")} />
-              <DomainVerificationRecord
-                checkFailed={checkFailed}
-                checking={checking || saving}
-                onCheck={() => void checkDomain(editing!)}
-                provider={editing!}
-                token={token}
-              />
-            </UI.Stack>
-          )
-          : null}
-        {problem
-          ? (
-            <UI.AlertBanner tone={problem.tone}>
-              {translate(problem.key)}
-            </UI.AlertBanner>
-          )
-          : null}
-        <UI.Inline variant="actions">
-          <UI.Button type="button" variant="secondary" onClick={onCancel}>
-            {translate("settings.sso.dialog.cancel")}
-          </UI.Button>
-          <UI.Button type="submit" loading={saving} disabled={unchanged}>
-            {translate("settings.sso.dialog.save")}
-          </UI.Button>
-        </UI.Inline>
-      </form>
-    </>
+            </FormField>
+            <AuthPasswordField
+              id={ids.secret}
+              name="clientSecret"
+              autoComplete="new-password"
+              hint={secretHint}
+              label={translate("settings.sso.field.clientSecret")}
+              value={clientSecret}
+              onChange={setClientSecret}
+              revealLabels={{
+                show: translate("settings.sso.field.clientSecret.show"),
+                hide: translate("settings.sso.field.clientSecret.hide"),
+              }}
+            />
+          </>
+        )
+        : (
+          <FormField
+            htmlFor={ids.metadata}
+            hint={metadataHint}
+            label={translate("settings.sso.field.metadata")}
+            error={metadataMessage}
+          >
+            <Textarea
+              aria-describedby={fieldDescription(
+                ids.metadata,
+                metadataMessage,
+                metadataHint,
+              )}
+              aria-invalid={metadataError !== null || undefined}
+              className="min-h-40 font-mono text-xs"
+              id={ids.metadata}
+              name="metadata"
+              placeholder={translate(
+                "settings.sso.field.metadata.placeholder",
+              )}
+              value={metadata}
+              onChange={(event) => setMetadata(event.target.value)}
+            />
+          </FormField>
+        )}
+      <FormField
+        htmlFor={ids.domain}
+        hint={domainHint}
+        label={translate("settings.sso.field.domain")}
+      >
+        <Input
+          id={ids.domain}
+          name="domain"
+          autoComplete="off"
+          aria-describedby={fieldDescription(ids.domain, undefined, domainHint)}
+          placeholder={translate("settings.sso.field.domain.placeholder")}
+          type="text"
+          value={domain}
+          onChange={(event) => setDomain(event.target.value)}
+        />
+      </FormField>
+      {showTxt
+        ? (
+          <section className="flex flex-col gap-2">
+            <h2 className="m-0 text-base font-medium">
+              {translate("settings.sso.verify.title")}
+            </h2>
+            <DomainVerificationRecord
+              checkFailed={checkFailed}
+              checking={checking || saving}
+              onCheck={() => void checkDomain(editing!)}
+              provider={editing!}
+              token={token}
+            />
+          </section>
+        )
+        : null}
+      {problem
+        ? (
+          <NoticeBanner tone={problem.tone}>
+            {translate(problem.key)}
+          </NoticeBanner>
+        )
+        : null}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          {translate("settings.sso.dialog.cancel")}
+        </Button>
+        <LoadingButton type="submit" loading={saving} disabled={unchanged}>
+          {translate("settings.sso.dialog.save")}
+        </LoadingButton>
+      </div>
+    </form>
   );
 }

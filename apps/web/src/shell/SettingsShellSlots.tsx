@@ -112,21 +112,6 @@ export function OrganizationSectionBreadcrumbs(
   );
 }
 
-/** An organization administration page with its breadcrumbs claimed. */
-export function InOrganization(
-  { children, section }: {
-    readonly children: ReactNode;
-    readonly section: MessageKey;
-  },
-) {
-  return (
-    <>
-      <OrganizationSectionBreadcrumbs section={section} />
-      {children}
-    </>
-  );
-}
-
 /**
  * Claims the breadcrumb region for an installation administration page:
  * `Installation`, then the section. Installation routes (settings,

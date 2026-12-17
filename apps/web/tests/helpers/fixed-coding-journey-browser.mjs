@@ -100,11 +100,13 @@ async function fillComposer(page, input, title, description) {
 
 const newTaskAction = (page, input) =>
   input.viewport === "phone"
-    ? page.locator(".bakery-bottom-nav").getByRole("link", {
+    ? page.locator('[data-slot="bottom-nav"]').getByRole("link", {
       name: "New task",
       exact: true,
     })
-    : page.locator(".bakery-sidebar").getByRole("button", { name: "New task" });
+    : page.locator('[data-slot="shell-sidebar"]').getByRole("button", {
+      name: "New task",
+    });
 
 async function newTaskFromQueue(page, input, title, description) {
   await page.goto(`${input.baseUrl}/tasks`, { waitUntil: "domcontentloaded" });
@@ -258,7 +260,7 @@ async function showDownloadAndPreview(page) {
   await download.scrollIntoViewIfNeeded();
   await expect(download).toBeVisible();
 
-  const viewer = page.locator('[data-ui-component="artifactViewer"]');
+  const viewer = page.locator('[data-slot="artifact-viewer"]');
   await expect(viewer).toHaveAttribute("data-variant", "patch");
   await expect(viewer).toBeVisible();
 

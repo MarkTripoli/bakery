@@ -36,7 +36,7 @@ test("a 10 MiB text body is never fetched or rendered inline and downloads verif
       /This file is too large to preview \(.+; the limit is .+\)\./,
     ),
   ).toBeVisible();
-  await expect(page.locator('[data-ui-component="artifactViewer"] pre'))
+  await expect(page.locator('[data-slot="artifact-viewer"] pre'))
     .toHaveCount(0);
   expect(requests).toEqual([]);
 
@@ -65,7 +65,7 @@ test("a body that outgrows its advertised size is cancelled at the preview bound
   await expect(page.getByText("Can't load the preview"))
     .toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("BBBBBBBB")).toHaveCount(0);
-  await expect(page.locator('[data-ui-component="artifactViewer"] pre'))
+  await expect(page.locator('[data-slot="artifact-viewer"] pre'))
     .toHaveCount(0);
 });
 
@@ -76,7 +76,7 @@ test(
     const line = "x".repeat(262_144);
     await stubArtifactPage(page, { current: version(line), content: line });
     await page.goto(PATH);
-    const viewer = page.locator('[data-ui-component="artifactViewer"] pre');
+    const viewer = page.locator('[data-slot="artifact-viewer"] pre');
     await expect(viewer).toBeVisible();
     expect(await viewer.evaluate((node) => node.textContent?.length)).toBe(
       262_144,
@@ -100,7 +100,7 @@ test("RTL text and bidi controls render as literal inert text inside the viewer"
   ].join("\n");
   await stubArtifactPage(page, { current: version(bidi), content: bidi });
   await page.goto(PATH);
-  const viewer = page.locator('[data-ui-component="artifactViewer"] pre');
+  const viewer = page.locator('[data-slot="artifact-viewer"] pre');
   await expect(viewer).toBeVisible();
   const marked = bidi.replace(
     /\p{Default_Ignorable_Code_Point}/gu,

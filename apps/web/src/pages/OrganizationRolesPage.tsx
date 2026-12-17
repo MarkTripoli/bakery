@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { PageCrumbs, Panel } from "@/components/page-layout";
+import { NothingHereState } from "@/components/states";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
 import { useBakeryApi } from "../api/context.tsx";
 import { effectiveAccessQueryOptions } from "../api/query.ts";
 import * as organizationSelection from "../app/organization-selection.ts";
@@ -36,8 +38,8 @@ export function OrganizationRolesPage() {
     <>
       <ShellActiveNavigation id="settings" />
       <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
+        <PageCrumbs
+          label={translate("shell.navigation.breadcrumb")}
           items={[
             {
               href: SETTINGS_HOME,
@@ -47,9 +49,9 @@ export function OrganizationRolesPage() {
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="org-roles" variant="wide">
+      <SettingsContent data-testid="org-roles" variant="wide">
         {showPanel ? null : (
-          <UI.PageHeader
+          <PageHeader
             description={translate("settings.roles.description")}
             flush
             title={translate("settings.roles.title")}
@@ -59,32 +61,31 @@ export function OrganizationRolesPage() {
         {loading
           ? (
             <LoadingArea page>
-              <UI.Panel>
+              <Panel>
                 <LoadingRows
                   data-testid="org-roles-loading"
                   label={translate("settings.roles.loading")}
                   rows={3}
                 />
-              </UI.Panel>
+              </Panel>
             </LoadingArea>
           )
           : null}
         {forbidden
           ? (
-            <UI.Panel data-testid="org-roles-forbidden">
-              <UI.EmptyState
+            <Panel data-testid="org-roles-forbidden">
+              <NothingHereState
                 description={translate("settings.roles.forbidden")}
-                layout="centered"
+                size="panel"
                 title={translate("settings.roles.forbiddenTitle")}
-                variant="filtered"
               />
-            </UI.Panel>
+            </Panel>
           )
           : null}
         {showPanel && organizationId !== null
           ? <CustomRolesPanel organizationId={organizationId} />
           : null}
-      </UI.SettingsContent>
+      </SettingsContent>
     </>
   );
 }

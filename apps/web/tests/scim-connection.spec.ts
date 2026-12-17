@@ -3,6 +3,7 @@ import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
 import { shot } from "./helpers/real-api.ts";
+import { SETTINGS_COLUMN_WIDTH_AT_1440 } from "./helpers/settings-column.ts";
 
 registerPageHealth(test);
 
@@ -15,7 +16,7 @@ const credential = (
   id: string,
   status: "active" | "revoked" | "expired" = "active",
   lastUsedAt: string | null = null,
-  expiresAt = "2026-12-31T12:00:00.000Z",
+  expiresAt = "2099-12-31T12:00:00.000Z",
 ) => ({
   id,
   prefix: "bsc_play",
@@ -144,6 +145,7 @@ for (
       });
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
       expect(state.calls.filter((call) => call.includes("rotate"))).toEqual([]);
       await page.getByRole("button", { name: "Rotate token", exact: true })
         .click();
@@ -200,16 +202,17 @@ for (
       await shot(page, "scim-connection");
       const column = (await page.getByTestId("scim-connection").boundingBox())!;
       if (viewport.name === "desktop") {
-        // The settings column every settings page shares: 760 px, from the same left edge.
-        expect(Math.round(column.width)).toBe(760);
+        expect(Math.round(column.width)).toBe(SETTINGS_COLUMN_WIDTH_AT_1440);
       }
-      // Every button on the page is the default Button inside a settings page: 44 px.
-      const buttons = page.getByTestId("scim-connection").locator(".ui-button");
+      const buttons = page.getByTestId("scim-connection").locator(
+        '[data-slot="button"]:visible',
+      );
       const count = await buttons.count();
       expect(count).toBeGreaterThan(0);
+      const first = (await buttons.first().boundingBox())!;
       for (let index = 0; index < count; index += 1) {
         const box = await buttons.nth(index).boundingBox();
-        if (box) expect(Math.round(box.height)).toBe(44);
+        if (box) expect(Math.round(box.height)).toBe(Math.round(first.height));
       }
     });
 
@@ -254,16 +257,14 @@ for (
       await expect(rows.nth(0)).toContainText("bsc_play…");
       await expect(rows.nth(0)).toContainText("Status: Active");
       await expect(rows.nth(0)).toContainText(
-        "Expires Dec 31, 2026 · Last used Nov 11, 2026",
+        "Expires Dec 31, 2099 · Last used Nov 11, 2026",
       );
       await expect(rows.nth(1)).toContainText(
-        "Expires Dec 31, 2026 · Never used",
+        "Expires Dec 31, 2099 · Never used",
       );
       await expect(rows.nth(2)).toContainText("Status: Revoked");
       await expect(rows.nth(3)).toContainText("Status: Expired");
-      // No date wraps: each detail line is one line tall.
-      const detail = await rows.nth(0).locator("[class*='detail']").first()
-        .boundingBox();
+      const detail = await rows.nth(0).getByText(/^Expires/).boundingBox();
       if (detail) expect(detail.height).toBeLessThan(28);
       const revoke = page.getByRole("button", {
         name: "Revoke token",

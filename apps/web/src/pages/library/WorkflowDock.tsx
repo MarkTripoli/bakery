@@ -34,7 +34,9 @@ function dotsOf(
   const settled = newestFirst(versions).filter((version) =>
     version.status !== "draft"
   );
-  const shown = settled.slice(0, DOTS_SHOWN).reverse();
+  const newest = settled.slice(0, DOTS_SHOWN).reverse();
+  const onlyLive = newest.length === 1 && newest[0]?.id === activeId;
+  const shown = onlyLive ? [] : newest;
   const draft = versions.find((version) => version.status === "draft");
   return {
     dots: [

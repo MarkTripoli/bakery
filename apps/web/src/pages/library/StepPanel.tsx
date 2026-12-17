@@ -188,7 +188,7 @@ function MoveButton(
   useEffect(() => {
     if (!shown) return;
     const dismissOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.isComposing) return;
       event.stopImmediatePropagation();
       event.preventDefault();
       setDismissed(true);
@@ -198,7 +198,10 @@ function MoveButton(
       globalThis.removeEventListener("keydown", dismissOnEscape, true);
   }, [shown]);
   return (
-    <span className="relative inline-flex">
+    <span
+      className="relative inline-flex"
+      data-escape-owner={shown || undefined}
+    >
       <Button
         aria-describedby={blocked ? reasonId : undefined}
         aria-disabled={blocked || undefined}

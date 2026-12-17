@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { SupportedLocale } from "@bakery/i18n";
-import { codeLanguage } from "@bakery/ui";
+import { codeLanguage } from "@/lib/code-language";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";

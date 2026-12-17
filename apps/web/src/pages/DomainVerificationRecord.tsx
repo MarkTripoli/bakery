@@ -1,28 +1,25 @@
-import * as UI from "@bakery/ui";
+import { LoadingButton } from "@/components/loading-button";
+import { DataText, Notice } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { CopyValueButton } from "./CopyValueButton.tsx";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
-/** The DNS host a provider's verification record is published at. */
 export function verificationHost(
   provider: Readonly<{ providerId: string; domain: string }>,
 ): string {
   return `_bakery-verify-${provider.providerId}.${provider.domain}`;
 }
 
-/**
- * The TXT record an administrator publishes to prove control of a domain: its
- * type, host and value, each with a Copy button, the help line, and the check.
- * After a check that found nothing the check becomes a notice that says what
- * happened and offers "Check again".
- */
 export function DomainVerificationRecord(
   { provider, token, checking, checkFailed, onCheck, testId }: Readonly<{
     provider: Readonly<{ providerId: string; domain: string }>;
-    /** The pending record value; "…" shows until the server has issued it. */
     token: string | undefined;
     checking: boolean;
-    /** The last check of this provider found no record. */
     checkFailed: boolean;
     onCheck: () => void;
     testId?: string;
@@ -35,12 +32,12 @@ export function DomainVerificationRecord(
     name: provider.providerId,
   });
   return (
-    <UI.Stack gap="compact" data-testid={testId}>
-      <UI.Text variant="muted">
+    <div className="flex flex-col gap-2" data-testid={testId}>
+      <p className="m-0 text-sm text-muted-foreground">
         {translate("settings.sso.verify.help", { domain: provider.domain })}
-      </UI.Text>
-      <UI.DescriptionList labels="quiet">
-        <UI.DescriptionItem
+      </p>
+      <DescriptionList labels="quiet">
+        <DescriptionItem
           action={
             <CopyValueButton
               label={translate("settings.sso.verify.copyType")}
@@ -48,10 +45,10 @@ export function DomainVerificationRecord(
             />
           }
           actionPlacement="below"
-          description={<UI.DataText variant="code">TXT</UI.DataText>}
+          description={<DataText>TXT</DataText>}
           title={translate("settings.sso.verify.type")}
         />
-        <UI.DescriptionItem
+        <DescriptionItem
           action={
             <CopyValueButton
               label={translate("settings.sso.verify.copyHost")}
@@ -60,17 +57,13 @@ export function DomainVerificationRecord(
           }
           actionPlacement="below"
           description={
-            <UI.DataText
-              data-testid="sso-txt-host"
-              state="wrapped"
-              variant="code"
-            >
+            <DataText data-testid="sso-txt-host">
               {host}
-            </UI.DataText>
+            </DataText>
           }
           title={translate("settings.sso.verify.host")}
         />
-        <UI.DescriptionItem
+        <DescriptionItem
           action={token
             ? (
               <CopyValueButton
@@ -83,52 +76,48 @@ export function DomainVerificationRecord(
           description={offline && token === undefined
             ? <OfflineRead />
             : (
-              <UI.DataText
-                data-testid="sso-txt-value"
-                state="wrapped"
-                variant="code"
-              >
+              <DataText data-testid="sso-txt-value">
                 {token ?? "…"}
-              </UI.DataText>
+              </DataText>
             )}
           title={translate("settings.sso.verify.value")}
         />
-      </UI.DescriptionList>
+      </DescriptionList>
       {checkFailed && !checking
         ? (
-          <UI.InlineNotice
+          <Notice
             action={
-              <UI.Button
+              <Button
                 aria-label={translate("settings.sso.verify.checkAgainLabel", {
                   name: provider.providerId,
                 })}
                 type="button"
-                variant="secondary"
+                variant="outline"
                 onClick={onCheck}
               >
                 {translate("settings.sso.verify.checkAgain")}
-              </UI.Button>
+              </Button>
             }
             data-testid="sso-check-failed"
             role="status"
             tone="warning"
           >
             {translate("settings.sso.verify.pending")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : (
-          <UI.Inline>
-            <UI.Button
+          <div className="flex flex-wrap items-center gap-2">
+            <LoadingButton
               aria-label={checkLabel}
               loading={checking}
               type="button"
-              variant="secondary"
+              variant="outline"
               onClick={onCheck}
             >
               {translate("settings.sso.verify.check")}
-            </UI.Button>
-          </UI.Inline>
+            </LoadingButton>
+          </div>
         )}
-    </UI.Stack>
+    </div>
   );
 }

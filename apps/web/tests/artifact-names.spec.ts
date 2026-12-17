@@ -124,7 +124,7 @@ test("Evidence context leaves out the commits a version does not have", async ({
   await stubArtifactPage(page);
   await page.goto(PATH);
   const identity = page.getByTestId("artifact-retrieval-page")
-    .locator('[data-ui-component="codeBlock"]').first();
+    .locator('[data-slot="code-block"]').first();
   await expect(identity).toContainText(`sha256 ${version(CONTENT).sha256}`);
   await expect(identity).not.toContainText("base");
   await expect(identity).not.toContainText("head");
