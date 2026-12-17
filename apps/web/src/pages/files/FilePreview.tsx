@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
 import type {
   StorageFileVersion,
   StorageFolderItem,
@@ -9,7 +8,11 @@ import { useBakeryApi } from "../../api/context.tsx";
 import { protectedQueryKey } from "../../app/query-scope.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
+import { Notice } from "../../components/page-layout.tsx";
+import { Button } from "../../components/ui/button.tsx";
+import { Skeleton } from "../../components/ui/skeleton.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { codeLanguage } from "../../lib/code-language.ts";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import {
   MAX_IMAGE_PREVIEW_BYTES,
@@ -57,7 +60,6 @@ export function previewKind(
   return "other";
 }
 
-/** The file's contents as far as the page can show them: text, images and players, bounded. */
 export function FilePreview(
   {
     file,
@@ -68,25 +70,10 @@ export function FilePreview(
     downloadRefused = false,
   }: {
     readonly file: StorageFolderItem;
-    /**
-     * Told whether the file has anything to open: false for a file with no
-     * preview, one too large or unreadable, and a video that cannot be played.
-     */
     readonly onOpenable?: (openable: boolean) => void;
-    /** Opened full size in the page, rather than in the details panel. */
     readonly full?: boolean;
-    /** An older version being shown; null for the current one. */
     readonly version: StorageFileVersion | null;
-    /**
-     * Told when the bytes on screen are not the bytes the record describes, so the
-     * panel can stop offering to save them (#437).
-     */
     readonly onMismatch?: ((mismatch: boolean) => void) | undefined;
-    /**
-     * The panel's own Download was refused because the bytes and the record
-     * disagree. The player never asked, so nothing here has seen the refusal yet;
-     * it is the same fact, and the preview must say it the same way (#437).
-     */
     readonly downloadRefused?: boolean;
   },
 ) {
@@ -161,7 +148,9 @@ export function FilePreview(
         key,
         values,
       ));
-  const footer = facts ? <UI.Text variant="muted">{facts}</UI.Text> : undefined;
+  const footer = facts
+    ? <p className="text-sm text-muted-foreground">{facts}</p>
+    : undefined;
   const content = useQuery({
     queryKey: protectedQueryKey(scope, "storageFiles.preview", {
       fileId: file.id,
@@ -282,8 +271,8 @@ export function FilePreview(
     state.kind === "host-unavailable"
   ) {
     return (
-      <UI.Stack gap="compact">
-        <UI.Text variant="muted">
+      <div className="flex flex-col gap-2">
+        <p className="text-sm text-muted-foreground">
           {translate(
             state.kind === "unreadable"
               ? "files.preview.state.unreadableUnknown"
@@ -291,44 +280,44 @@ export function FilePreview(
               ? "files.preview.state.unchecked"
               : "files.preview.state.hostUnavailable",
           )}
-        </UI.Text>
+        </p>
         {state.kind === "host-unavailable"
           ? (
-            // Inline, not full width: a retry is an offer, not the panel's subject.
-            <UI.Inline>
-              <UI.Button
-                variant="secondary"
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                className="pointer-coarse:h-11"
                 onClick={() => void probe.refetch()}
               >
                 {translate("files.preview.state.retry")}
-              </UI.Button>
-            </UI.Inline>
+              </Button>
+            </div>
           )
           : null}
-      </UI.Stack>
+      </div>
     );
   }
   if (state.kind === "mismatch") {
     return (
-      <UI.Stack gap="compact">
-        <UI.AlertBanner tone="error">
+      <div className="flex flex-col gap-2">
+        <Notice tone="error">
           {translate("files.preview.state.mismatchTitle")}
-        </UI.AlertBanner>
-        <UI.Text variant="muted">
+        </Notice>
+        <p className="text-sm text-muted-foreground">
           {translate("files.preview.state.mismatchDescription")}
-        </UI.Text>
-      </UI.Stack>
+        </p>
+      </div>
     );
   }
   if (media !== null && playFailed) {
     return (
-      <UI.Text variant="muted">
+      <p className="text-sm text-muted-foreground">
         {translate(
           media === "video"
             ? "files.preview.unplayableVideo"
             : "files.preview.unplayable",
         )}
-      </UI.Text>
+      </p>
     );
   }
   if (media !== null && scope.organizationId !== null) {
@@ -374,9 +363,9 @@ export function FilePreview(
   }
   if (!supported) {
     return (
-      <UI.Text variant="muted">
+      <p className="text-sm text-muted-foreground">
         {translate("files.preview.cantShow")}
-      </UI.Text>
+      </p>
     );
   }
   // Three ways to be over a limit: the file is bigger than this panel displays,
@@ -389,7 +378,7 @@ export function FilePreview(
     content.error?.message === "PREVIEW_TOO_LARGE"
   ) {
     return (
-      <UI.Text variant="muted">
+      <p className="text-sm text-muted-foreground">
         {translate("files.preview.state.tooLarge", {
           size: formatFileSize(sizeBytes ?? 0, locale, translateForSize),
           limit: formatFileSize(
@@ -398,24 +387,25 @@ export function FilePreview(
             translateForSize,
           ),
         })}
-      </UI.Text>
+      </p>
     );
   }
   if (content.isError) {
     return (
-      <UI.InlineNotice
+      <Notice
         tone="error"
         action={
-          <UI.Button
-            variant="secondary"
+          <Button
+            variant="outline"
+            className="pointer-coarse:h-11"
             onClick={() => void content.refetch()}
           >
             {translate("files.retry")}
-          </UI.Button>
+          </Button>
         }
       >
         {translate("files.preview.error")}
-      </UI.InlineNotice>
+      </Notice>
     );
   }
   const thumbnailSrc = image && version == null &&
@@ -440,12 +430,12 @@ export function FilePreview(
   if (content.data === undefined) {
     return thumbnailStandIn ?? (
       <LoadingArea>
-        <UI.Skeleton shape="surface" />
+        <Skeleton className="h-48 w-full" />
       </LoadingArea>
     );
   }
   if (image && imageUrl === null) {
-    return thumbnailStandIn ?? <UI.Skeleton shape="surface" />;
+    return thumbnailStandIn ?? <Skeleton className="h-48 w-full" />;
   }
   return (
     <ArtifactPreviewView
@@ -484,7 +474,7 @@ export function FilePreview(
               documentKey: version === undefined || version === null
                 ? file.id
                 : file.id + ":" + version.revision,
-              language: UI.codeLanguage(mediaType, file.name),
+              language: codeLanguage(mediaType, file.name),
             };
           }
           return textContent(
@@ -492,7 +482,7 @@ export function FilePreview(
             shown,
             markdownLabels,
             cut,
-            UI.codeLanguage(mediaType, file.name),
+            codeLanguage(mediaType, file.name),
           );
         })()}
     />

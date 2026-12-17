@@ -1,8 +1,34 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { formatDate, unplacedStepTitle } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import {
+  ChevronLeftIcon,
+  FileIcon,
+  FilmIcon,
+  FolderIcon,
+  ImageIcon,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+import { Notice, PageTitle } from "../components/page-layout.tsx";
+import { LoadFailedState, NothingHereState } from "../components/states.tsx";
+import { InlineLink } from "../components/ui/inline-link.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import type { FolderOrder, StorageFolderItem } from "../api/client.ts";
 import {
@@ -62,12 +88,77 @@ import {
   useFileChanges,
 } from "./files/file-changes.tsx";
 
-/** The files browser (#445): the top folders, one folder's entries, or the Library copy. */
+type PosterKind = "video" | "folder" | "file" | "image";
+
+const POSTER_ICONS = {
+  video: FilmIcon,
+  folder: FolderIcon,
+  file: FileIcon,
+  image: ImageIcon,
+} as const;
+
+function MediaPoster(
+  { kind, size, src }: Readonly<{
+    kind: PosterKind;
+    size: "default" | "compact";
+    src: string | undefined;
+  }>,
+) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => setFailedSrc(null), [src]);
+  const picture = src !== undefined && failedSrc !== src;
+  const Icon = POSTER_ICONS[kind];
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="media-poster"
+      data-kind={kind}
+      data-thumbnail={picture ? "true" : undefined}
+      data-size={size}
+      className={cn(
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground",
+        size === "compact" ? "size-8" : "size-12",
+      )}
+    >
+      {picture
+        ? (
+          <img
+            alt=""
+            decoding="async"
+            loading="lazy"
+            onError={() => setFailedSrc(src)}
+            src={src}
+            className="size-full object-cover"
+          />
+        )
+        : (
+          <Icon
+            aria-hidden="true"
+            className={size === "compact" ? "size-4" : "size-6"}
+          />
+        )}
+    </span>
+  );
+}
+
+type FileColumn = Readonly<{
+  id: string;
+  header: ReactNode;
+  cell: (row: StorageFolderItem) => ReactNode;
+  sortable?: boolean;
+  widthClass?: string;
+  align?: "end";
+  nowrap?: boolean;
+}>;
+
 export function FilesPage({ path }: { readonly path: string }) {
   return isLibraryPath(path)
     ? <LibraryFilesPage path={path} />
     : <StorageFilesPage path={path} />;
 }
+
+const QUIET_LINK =
+  "min-w-0 truncate font-medium text-foreground no-underline hover:underline";
 
 const THUMBNAIL_POLL_MS = 8_000;
 const THUMBNAIL_POLL_LIMIT = 40;
@@ -268,34 +359,36 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       });
   const uploadButton = (testId: string) =>
     dropFiles === null ? undefined : (
-      <UI.Button
-        variant="primary"
+      <Button
+        className="pointer-coarse:h-11"
         data-testid={testId}
         onClick={() => chooseFiles({ multiple: true }, dropFiles)}
       >
         {translate("files.upload.action")}
-      </UI.Button>
+      </Button>
     );
   const canNewFolder = folder?.canAddFiles === true && !inTrash(folder.path);
   const newFolderButton = (testId: string) =>
     !canNewFolder || folder === null ? undefined : (
-      <UI.Button
-        variant="secondary"
+      <Button
+        variant="outline"
+        className="pointer-coarse:h-11"
         data-testid={testId}
         onClick={() => changes.newFolder(folder.path, folderTitle)}
       >
         {translate("files.change.newFolder")}
-      </UI.Button>
+      </Button>
     );
   const folderActions = (suffix: string) =>
     dropFiles === null && !canNewFolder ? undefined : (
-      <UI.Inline
-        gap="compact"
-        variant={phone && dropFiles !== null && canNewFolder ? "split" : "flow"}
+      <div
+        className={phone && dropFiles !== null && canNewFolder
+          ? "grid grid-cols-2 gap-2"
+          : "flex flex-wrap items-center gap-2"}
       >
         {newFolderButton(`files-new-folder${suffix}`)}
         {uploadButton(`files-upload${suffix}`)}
-      </UI.Inline>
+      </div>
     );
   const justSaved = new Set(
     uploadList.flatMap((upload) =>
@@ -304,15 +397,15 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   );
   const savedBadge = (item: StorageFolderItem) =>
     justSaved.has(item.id)
-      ? <UI.Badge tone="success">{translate("files.upload.saved")}</UI.Badge>
+      ? <Badge variant="secondary">{translate("files.upload.saved")}</Badge>
       : null;
 
   const name = (item: StorageFolderItem) =>
     item.kind === "folder"
       ? (
-        <UI.Link
+        <InlineLink
           href={filesHref(item.path)}
-          variant="quiet"
+          className={QUIET_LINK}
           data-name="true"
           title={nameOf(item)}
           onClick={(event) => {
@@ -321,12 +414,12 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           }}
         >
           {nameOf(item)}
-        </UI.Link>
+        </InlineLink>
       )
       : (
-        <UI.Link
+        <InlineLink
           href={`?file=${item.id}`}
-          variant="quiet"
+          className={QUIET_LINK}
           data-name="true"
           title={nameOf(item)}
           onClick={(event) => {
@@ -339,7 +432,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           }}
         >
           {nameOf(item)}
-        </UI.Link>
+        </InlineLink>
       );
 
   const isVideo = (item: StorageFolderItem) =>
@@ -350,7 +443,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     item: StorageFolderItem,
     size: "default" | "compact" = "default",
   ) => (
-    <UI.MediaPoster
+    <MediaPoster
       size={size}
       src={item.kind === "file" && item.thumbnailState === "ready" &&
           scope.organizationId !== null
@@ -366,10 +459,10 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     />
   );
   const named = (item: StorageFolderItem) => (
-    <UI.Inline gap="compact" data-line="media">
+    <span className="flex min-w-0 items-center gap-2" data-line="media">
       {poster(item, "compact")}
       {name(item)}
-    </UI.Inline>
+    </span>
   );
   const bytesText = (bytes: number) => formatFileSize(bytes, locale, translate);
   const totalsKnown = (item: StorageFolderItem) =>
@@ -619,16 +712,14 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     return (
       <>
         <ShellActiveNavigation id="files" />
-        <UI.Stack gap="spacious" data-testid="files-page">
-          <UI.PageHeader
-            variant="list"
-            flush
-            phoneTitle="hidden"
+        <div className="flex flex-col gap-6" data-testid="files-page">
+          <PageTitle
+            className={phone ? "[&_h1]:sr-only" : undefined}
             title={translate("files.title")}
             subtitle={translate("files.description")}
           />
           <NoAccess page={translate("files.title")} />
-        </UI.Stack>
+        </div>
       </>
     );
   }
@@ -651,9 +742,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     <>
       {insideCards}
       {atTop || filePage || !phone || missing ? null : (
-        <UI.Link
+        <InlineLink
           href={crumbs.at(-2)?.href ?? "/files"}
-          variant="back"
+          className="inline-flex items-center gap-1 self-start text-sm text-muted-foreground no-underline hover:text-foreground pointer-coarse:min-h-11"
           onClick={(event) => {
             event.preventDefault();
             if (crumbs.length > 2) {
@@ -670,17 +761,15 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             }
           }}
         >
-          <UI.IconGlyph name="chevron-left" size="small" />
+          <ChevronLeftIcon aria-hidden="true" className="size-4" />
           {translate("files.back", {
             name: parentLabel ?? translate("files.breadcrumb.root"),
           })}
-        </UI.Link>
+        </InlineLink>
       )}
       {filePage ? null : (
-        <UI.PageHeader
-          variant="list"
-          flush
-          phoneTitle={atTop ? "hidden" : undefined}
+        <PageTitle
+          className={phone && atTop ? "[&_h1]:sr-only" : undefined}
           title={atTop ? translate("files.title") : folderTitle}
           subtitle={atTop ? translate("files.description") : undefined}
           actions={phone && !emptyFolder ? folderActions("") : undefined}
@@ -709,21 +798,104 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       )}
       {fileMissing
         ? (
-          <UI.InlineNotice tone="information">
+          <Notice tone="information">
             {translate("files.file.missing")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : fileFinding
         ? (
           <LoadingArea>
-            <UI.Text variant="muted" role="status">
+            <p className="m-0 text-sm text-muted-foreground" role="status">
               {translate("files.file.finding")}
-            </UI.Text>
+            </p>
           </LoadingArea>
         )
         : null}
     </>
   );
+  const sortId = order.sort === "modified" ? "changed" : order.sort;
+  const sortDirection = order.direction === "asc" ? "ascending" : "descending";
+  const columns: FileColumn[] = [
+    {
+      id: "name",
+      sortable: true,
+      header: translate("files.table.name"),
+      cell: (row) => (
+        <span className="flex min-w-0 items-center gap-2">
+          {named(row)}
+          {savedBadge(row)}
+        </span>
+      ),
+    },
+    {
+      id: "kind",
+      widthClass: "w-[20%]",
+      header: translate("files.table.kind"),
+      cell: (row) => itemKindText(row, translate),
+    },
+    ...(rows.some((row) =>
+        row.durationMs !== null && row.durationMs !== undefined
+      )
+      ? [{
+        id: "duration",
+        widthClass: "w-24",
+        nowrap: true,
+        header: translate("files.table.duration"),
+        cell: (row: StorageFolderItem) =>
+          row.durationMs === null || row.durationMs === undefined
+            ? ""
+            : durationText(row.durationMs),
+      }]
+      : []),
+    ...(rows.some((row) =>
+        row.madeByStepKey !== null && row.madeByStepKey !== undefined
+      )
+      ? [{
+        id: "step",
+        widthClass: "w-48",
+        header: translate("files.table.step"),
+        cell: (row: StorageFolderItem) =>
+          row.madeByStepKey === null || row.madeByStepKey === undefined
+            ? ""
+            : unplacedStepTitle(translate, row.madeByStepKey),
+      }]
+      : []),
+    {
+      id: "size",
+      sortable: true,
+      widthClass: "w-[20%]",
+      align: "end",
+      header: translate("files.table.size"),
+      cell: size,
+    },
+    {
+      id: "changed",
+      sortable: true,
+      widthClass: "w-36",
+      nowrap: true,
+      header: translate("files.table.changed"),
+      cell: (row) =>
+        formatDate(new Date(row.updatedAt), locale, {
+          dateStyle: "medium",
+          timeZone,
+        }),
+    },
+    {
+      id: "actions",
+      widthClass: "w-16",
+      align: "end",
+      header: (
+        <span className="sr-only">{translate("files.table.actions")}</span>
+      ),
+      cell: rowMenu,
+    },
+  ];
+  const emptyDescription = segments[0] === "trash"
+    ? translate("files.empty.trashDescription")
+    : dropFiles === null
+    ? translate("files.empty.description")
+    : undefined;
+  const emptyActions = folderActions("-empty");
   const listPane = (
     <DropArea
       onFiles={filePage ? null : dropFiles}
@@ -756,27 +928,21 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         )
         : missing
         ? (
-          <UI.EmptyState
-            layout="centered"
+          <NothingHereState
             scene="not-found"
             title={translate("files.notFound.title")}
             description={translate("files.notFound.description")}
-            action={
-              <UI.Button variant="secondary" onClick={goTop}>
-                {translate("files.notFound.action")}
-              </UI.Button>
-            }
+            action={{
+              label: translate("files.notFound.action"),
+              onClick: goTop,
+            }}
           />
         )
         : failed
         ? (
-          <UI.ErrorState
+          <LoadFailedState
             title={translate("files.error")}
-            action={
-              <UI.Button variant="secondary" onClick={retry}>
-                {translate("files.retry")}
-              </UI.Button>
-            }
+            action={{ label: translate("files.retry"), onClick: retry }}
           />
         )
         : loading
@@ -785,80 +951,83 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             page
             offlineMessage={translate("shell.states.areaOfflineFiles")}
           >
-            <UI.Stack
+            <div
               aria-busy="true"
               aria-label={translate("files.loading")}
               data-testid="files-loading"
-              gap="compact"
+              className="flex flex-col gap-2"
               role="status"
             >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
           </LoadingArea>
         )
         : detailsPanel !== null
         ? detailsPanel
         : atTop
         ? (
-          <UI.Stack gap="spacious">
-            <UI.Stack gap="standard">
-              <UI.Heading level="section">
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-4">
+              <h2 className="m-0 text-base font-medium">
                 {translate("files.folders.title")}
-              </UI.Heading>
+              </h2>
               <FolderCards
                 items={splitRoots(rows).main}
                 label={translate("files.folders.title")}
                 current={null}
                 nameOf={nameOf}
               />
-            </UI.Stack>
+            </div>
             {splitRoots(rows).other.length === 0
               ? null
               : (
-                <UI.Stack gap="standard">
-                  <UI.Heading level="section">
+                <div className="flex flex-col gap-4">
+                  <h2 className="m-0 text-base font-medium">
                     {translate("files.folders.other")}
-                  </UI.Heading>
+                  </h2>
                   <FolderCards
                     items={splitRoots(rows).other}
                     label={translate("files.folders.other")}
                     current={null}
                     nameOf={nameOf}
                   />
-                </UI.Stack>
+                </div>
               )}
-          </UI.Stack>
+          </div>
         )
         : rows.length === 0
-        ? waiting.length > 0 ? null : (
-          <UI.EmptyState
-            layout="centered"
-            align="center"
-            scene="empty-search"
-            title={translate("files.empty.title")}
-            description={segments[0] === "trash"
-              ? translate("files.empty.trashDescription")
-              : dropFiles === null
-              ? translate("files.empty.description")
-              : undefined}
-            action={folderActions("-empty")}
-          />
-        )
+        ? waiting.length > 0
+          ? null
+          : (
+            <Empty data-state="empty" className="gap-4 p-8">
+              <EmptyHeader>
+                <h2 className="m-0 text-lg font-medium tracking-tight text-foreground">
+                  {translate("files.empty.title")}
+                </h2>
+                {emptyDescription === undefined
+                  ? null
+                  : <EmptyDescription>{emptyDescription}</EmptyDescription>}
+              </EmptyHeader>
+              {emptyActions === undefined
+                ? null
+                : <EmptyContent>{emptyActions}</EmptyContent>}
+            </Empty>
+          )
         : (
-          <UI.Stack gap="standard">
+          <div className="flex flex-col gap-4">
             {rowActionFailed
               ? (
-                <UI.InlineNotice tone="error">
+                <Notice tone="error">
                   {translate("files.action.downloadFailed")}
-                </UI.InlineNotice>
+                </Notice>
               )
               : null}
             {phone
               ? (
-                <UI.Stack
-                  gap="none"
+                <div
+                  className="flex flex-col divide-y divide-border"
                   role="list"
                   aria-label={translate("files.table.caption")}
                 >
@@ -868,143 +1037,125 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                       role="listitem"
                       data-entry-id={row.id}
                     >
-                      <UI.StackedRow
-                        leading={poster(row)}
-                        title={name(row)}
-                        titleLines="clamp"
-                        status={
-                          <UI.Inline gap="compact">
-                            {savedBadge(row)}
-                            {rowMenu(row)}
-                          </UI.Inline>
-                        }
+                      <article
+                        data-slot="stacked-row"
+                        className="flex min-w-0 items-center gap-3 py-3"
                       >
-                        <UI.Text variant="caption">
-                          {phoneLine(row)}
-                        </UI.Text>
-                      </UI.StackedRow>
+                        {poster(row)}
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
+                            {name(row)}
+                          </span>
+                          <p
+                            data-slot="row-details"
+                            className="m-0 text-xs text-muted-foreground"
+                          >
+                            {phoneLine(row)}
+                          </p>
+                        </div>
+                        <span className="flex shrink-0 items-center gap-2">
+                          {savedBadge(row)}
+                          {rowMenu(row)}
+                        </span>
+                      </article>
                     </div>
                   ))}
-                </UI.Stack>
+                </div>
               )
               : (
-                <UI.DataTable<StorageFolderItem>
-                  caption={translate("files.table.caption")}
-                  captionHidden
-                  variant="ruled"
-                  inset="none"
-                  rowLinks
-                  sort={{
-                    id: order.sort === "modified" ? "changed" : order.sort,
-                    direction: order.direction === "asc"
-                      ? "ascending"
-                      : "descending",
-                  }}
-                  onSort={(id) =>
-                    changeOrder(
-                      nextOrder(
-                        order,
-                        id === "changed" ? "modified" : id as FolderSortColumn,
-                      ),
-                    )}
-                  rows={[...rows]}
-                  state="ready"
-                  getRowKey={(row) => row.id}
-                  getRowAttributes={(row) => ({ "data-entry-id": row.id })}
-                  columns={[
-                    {
-                      id: "name",
-                      sortable: true,
-                      header: translate("files.table.name"),
-                      cell: (row) => (
-                        <UI.Inline gap="compact">
-                          {named(row)}
-                          {savedBadge(row)}
-                        </UI.Inline>
-                      ),
-                    },
-                    {
-                      id: "kind",
-                      width: "20%",
-                      header: translate("files.table.kind"),
-                      cell: (row: StorageFolderItem) =>
-                        itemKindText(row, translate),
-                    },
-                    ...(rows.some((row) =>
-                        row.durationMs !== null && row.durationMs !== undefined
-                      )
-                      ? [{
-                        id: "duration",
-                        width: "6rem",
-                        nowrap: true,
-                        header: translate("files.table.duration"),
-                        cell: (row: StorageFolderItem) =>
-                          row.durationMs === null ||
-                            row.durationMs === undefined
-                            ? ""
-                            : durationText(row.durationMs),
-                      }]
-                      : []),
-                    ...(rows.some((row) =>
-                        row.madeByStepKey !== null &&
-                        row.madeByStepKey !== undefined
-                      )
-                      ? [{
-                        id: "step",
-                        width: "12rem",
-                        header: translate("files.table.step"),
-                        cell: (row: StorageFolderItem) =>
-                          row.madeByStepKey === null ||
-                            row.madeByStepKey === undefined
-                            ? ""
-                            : unplacedStepTitle(translate, row.madeByStepKey),
-                      }]
-                      : []),
-                    {
-                      id: "size",
-                      sortable: true,
-                      width: "20%",
-                      align: "end",
-                      header: translate("files.table.size"),
-                      cell: size,
-                    },
-                    {
-                      id: "changed",
-                      sortable: true,
-                      width: "8.5rem",
-                      nowrap: true,
-                      header: translate("files.table.changed"),
-                      cell: (row) =>
-                        formatDate(new Date(row.updatedAt), locale, {
-                          dateStyle: "medium",
-                          timeZone,
-                        }),
-                    },
-                    {
-                      id: "actions",
-                      width: "3rem",
-                      align: "end",
-                      header: (
-                        <UI.VisuallyHidden>
-                          {translate("files.table.actions")}
-                        </UI.VisuallyHidden>
-                      ),
-                      cell: rowMenu,
-                    },
-                  ]}
-                />
+                <div className="min-w-0 overflow-x-auto">
+                  <table className="w-full table-fixed border-collapse text-sm">
+                    <caption className="sr-only">
+                      {translate("files.table.caption")}
+                    </caption>
+                    <colgroup>
+                      {columns.map((column) => (
+                        <col
+                          key={column.id}
+                          className={column.widthClass}
+                        />
+                      ))}
+                    </colgroup>
+                    <thead>
+                      <tr className="border-b border-border">
+                        {columns.map((column) => (
+                          <th
+                            key={column.id}
+                            scope="col"
+                            aria-sort={sortId === column.id
+                              ? sortDirection
+                              : undefined}
+                            className={cn(
+                              "h-10 px-2 font-medium text-muted-foreground",
+                              column.align === "end"
+                                ? "text-right"
+                                : "text-left",
+                            )}
+                          >
+                            {column.sortable === true
+                              ? (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="cursor-pointer rounded-sm hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                                  onClick={() =>
+                                    changeOrder(
+                                      nextOrder(
+                                        order,
+                                        column.id === "changed"
+                                          ? "modified"
+                                          : column.id as FolderSortColumn,
+                                      ),
+                                    )}
+                                >
+                                  {column.header}
+                                </Button>
+                              )
+                              : column.header}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((row) => (
+                        <tr
+                          key={row.id}
+                          data-entry-id={row.id}
+                          className="border-b border-border hover:bg-muted/50"
+                        >
+                          {columns.map((column) => (
+                            <td
+                              key={column.id}
+                              className={cn(
+                                "min-w-0 truncate px-2 py-2 align-middle",
+                                column.align === "end" ? "text-right" : null,
+                                column.nowrap === true
+                                  ? "whitespace-nowrap"
+                                  : null,
+                              )}
+                            >
+                              {column.cell(row)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             {!atTop && entries.isFetchNextPageError
               ? (
-                <UI.AlertBanner tone="error">
+                <Notice tone="error">
                   {translate("files.loadMoreError")}
-                </UI.AlertBanner>
+                </Notice>
               )
               : null}
             {!atTop && entries.hasNextPage
               ? (
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  variant="outline"
+                  className="self-start pointer-coarse:h-11"
                   disabled={entries.isFetchingNextPage}
                   onClick={() => void entries.fetchNextPage()}
                 >
@@ -1013,10 +1164,10 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                     : entries.isFetchNextPageError
                     ? translate("files.retry")
                     : translate("files.loadMore")}
-                </UI.Button>
+                </Button>
               )
               : null}
-          </UI.Stack>
+          </div>
         )}
     </DropArea>
   );
@@ -1030,20 +1181,50 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       )}
       {phone ? null : (
         <ShellSlot name="breadcrumbs">
-          <UI.Breadcrumbs
-            aria-label={translate("files.breadcrumb")}
-            items={shownCrumbs}
-          />
+          <Breadcrumb aria-label={translate("files.breadcrumb")}>
+            <BreadcrumbList>
+              {shownCrumbs.map((
+                crumb: Readonly<
+                  { label: string; href?: string; menu?: ReactNode }
+                >,
+                index,
+              ) => {
+                const last = index === shownCrumbs.length - 1;
+                return [
+                  index === 0
+                    ? null
+                    : <BreadcrumbSeparator key={`separator-${index}`} />,
+                  <BreadcrumbItem key={index}>
+                    {last || crumb.href === undefined
+                      ? (
+                        <span
+                          aria-current={last ? "page" : undefined}
+                          className={last ? "text-foreground" : undefined}
+                        >
+                          {crumb.label}
+                        </span>
+                      )
+                      : (
+                        <BreadcrumbLink href={crumb.href}>
+                          {crumb.label}
+                        </BreadcrumbLink>
+                      )}
+                    {crumb.menu}
+                  </BreadcrumbItem>,
+                ];
+              })}
+            </BreadcrumbList>
+          </Breadcrumb>
         </ShellSlot>
       )}
-      <UI.Stack
-        gap="spacious"
+      <div
+        className="flex flex-col gap-6"
         data-testid="files-page"
         onKeyDown={folderKeys({ atTop, goUp })}
       >
         {top}
         {listPane}
-      </UI.Stack>
+      </div>
       {changes.view}
     </>
   );

@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { PageFrame, PageTitle } from "@/components/page-layout";
+import { NothingHereState } from "@/components/states";
+import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { useBakeryApi } from "../api/context.tsx";
 import { storageFileAtVersionQueryOptions } from "../api/query.ts";
 import { leaveDeadEnd } from "../app/dead-end.ts";
@@ -11,10 +13,6 @@ import { LoadingArea } from "../shell/offline-read.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 
-/**
- * A link to one saved version (a memory's source, say): finds the file the
- * version belongs to and opens it in its folder at that version.
- */
 export function FileVersionPage({ versionId }: { readonly versionId: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -40,10 +38,8 @@ export function FileVersionPage({ versionId }: { readonly versionId: string }) {
   return (
     <>
       <ShellActiveNavigation id="files" />
-      <UI.Stack gap="spacious" data-testid="file-version-page">
-        <UI.PageHeader
-          variant="list"
-          flush
+      <PageFrame data-testid="file-version-page">
+        <PageTitle
           title={translate("files.title")}
           subtitle={translate("files.description")}
         />
@@ -51,27 +47,25 @@ export function FileVersionPage({ versionId }: { readonly versionId: string }) {
           ? <NoAccess page={translate("files.title")} />
           : found.isError
           ? (
-            <UI.EmptyState
+            <NothingHereState
               title={translate("files.version.notFound.title")}
               description={translate("files.version.notFound.description")}
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => void navigate(leaveDeadEnd({ to: "/files" }))}
-                >
-                  {translate("files.notFound.action")}
-                </UI.Button>
-              }
+              action={{
+                label: translate("files.notFound.action"),
+                onClick: () => void navigate(leaveDeadEnd({ to: "/files" })),
+              }}
             />
           )
           : (
             <LoadingArea page>
-              <UI.Text role="status">
-                {translate("files.version.finding")}
-              </UI.Text>
+              <Empty role="status">
+                <EmptyDescription>
+                  {translate("files.version.finding")}
+                </EmptyDescription>
+              </Empty>
             </LoadingArea>
           )}
-      </UI.Stack>
+      </PageFrame>
     </>
   );
 }
