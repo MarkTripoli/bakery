@@ -1005,7 +1005,7 @@ test.describe("single sign-on settings", () => {
     await shot(page, "sso-list");
     const frame = page.getByTestId("organization-sso");
     const column = (await frame.boundingBox())!;
-    if (!isMobile) expect(column.width).toBeGreaterThan(760);
+    if (!isMobile) expect(Math.round(column.width)).toBe(869);
     const buttons = page.getByTestId("organization-sso").locator(
       '[data-slot="button"]',
     );
