@@ -1,4 +1,3 @@
-import { PageHeader, SettingsContent } from "@bakery/ui";
 import { PageTitle } from "@/components/page-layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -94,12 +93,14 @@ function Heading({ head }: { readonly head: PageSkeletonHead }) {
   }
   if (head.frame === "settings" && head.subtitle !== undefined) {
     return (
-      <PageHeader
-        description={translate(head.subtitle)}
-        flush
-        title={translate(head.title)}
-        variant="list"
-      />
+      <div className="flex flex-col gap-1 pt-6 pb-4 max-[743px]:border-b max-[743px]:border-border max-[743px]:pt-3">
+        <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">
+          {translate(head.title)}
+        </h1>
+        <p className="m-0 text-sm text-muted-foreground">
+          {translate(head.subtitle)}
+        </p>
+      </div>
     );
   }
   return (
@@ -156,6 +157,10 @@ export function RouteSkeleton({ pathname }: { readonly pathname: string }) {
     </div>
   );
   return head?.frame === "settings"
-    ? <SettingsContent>{skeleton}</SettingsContent>
+    ? (
+      <div className="flex min-w-0 max-w-[47.5rem] flex-col gap-7">
+        {skeleton}
+      </div>
+    )
     : skeleton;
 }

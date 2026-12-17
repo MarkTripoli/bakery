@@ -72,7 +72,8 @@ export function CommandMenu(
             aria-expanded="true"
             aria-label={inputLabel}
             autoComplete="off"
-            className="h-11 w-full shrink-0 border-0 border-b border-border bg-transparent px-4 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            data-slot="command-input"
+            className="h-11 w-full shrink-0 border-0 border-b border-border bg-transparent px-4 text-sm text-foreground outline-0 placeholder:text-muted-foreground"
             onChange={(event) => {
               setActive(0);
               onQueryChange(event.target.value);

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { AppToast } from "@/components/app-toast";
 import { sceneArt } from "@/components/brand/scene";
 import { useDarkTheme } from "@/components/brand/use-dark-theme";
 import {
@@ -147,16 +147,16 @@ export function UpdatingPage({ update }: { readonly update: UpdateWatch }) {
             width={ART_WIDTH}
           />
         </EmptyMedia>
-        <h1 className="m-0 text-[1.375rem]/7 font-medium text-foreground">
+        <h2 className="m-0 text-[0.9375rem]/5 font-semibold text-foreground">
           {translate("shell.states.updatingTitle")}
-        </h1>
-        <div className="flex flex-col gap-4">
+        </h2>
+        <div className="flex flex-col gap-3">
           <EmptyDescription>
             {translate("shell.states.updatingDescription")}
           </EmptyDescription>
           <p
             className={tooLong
-              ? "m-0 text-sm text-foreground"
+              ? "m-0 text-[0.8125rem] text-foreground"
               : "m-0 text-xs text-muted-foreground"}
             data-testid="updating-check"
           >
@@ -219,13 +219,14 @@ export function UpdateNotices({ update }: { readonly update: UpdateWatch }) {
       >
         {spoken}
       </div>
-      {toast === null
-        ? null
-        : (
-          <UI.Toast data-testid="update-toast" onDismiss={() => setToast(null)}>
-            {toast}
-          </UI.Toast>
-        )}
+      {toast === null ? null : (
+        <AppToast
+          data-testid="update-toast"
+          dismissLabel={translate("core.actions.dismiss")}
+          message={toast}
+          onDismiss={() => setToast(null)}
+        />
+      )}
     </>
   );
 }
