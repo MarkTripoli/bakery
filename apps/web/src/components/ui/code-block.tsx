@@ -1,6 +1,7 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import type { HTMLAttributes } from "react";
 
 import { cn } from "@/lib/utils";
+import { CodeDiff } from "@/components/ui/code/code-diff-view";
 import { markedNodes } from "@/components/ui/code/invisible-marks";
 
 export type CodeBlockProps = Omit<HTMLAttributes<HTMLElement>, "children"> & {
@@ -10,25 +11,6 @@ export type CodeBlockProps = Omit<HTMLAttributes<HTMLElement>, "children"> & {
   state?: "default" | "copied" | "overflowing" | "long-content";
   variant?: "plain" | "syntax" | "command";
 };
-
-const DIFF_LINE_TONE: Record<string, string> = {
-  "+": "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  "-": "bg-destructive/10 text-destructive",
-  "@": "text-muted-foreground",
-};
-
-function diffLines(code: string): ReactNode {
-  return code.split("\n").map((line, index) => (
-    <span
-      className={cn("block", DIFF_LINE_TONE[line.charAt(0)])}
-      data-diff-line={line.charAt(0) || " "}
-      key={index}
-    >
-      {line}
-      {"\n"}
-    </span>
-  ));
-}
 
 export function CodeBlock(
   {
@@ -56,7 +38,7 @@ export function CodeBlock(
       data-slot="code-block"
       data-state={state}
       data-variant={variant}
-    ><code data-language={language}>{language === "diff" ? diffLines(text) : markedNodes(text)}</code>{copied
+    ><code data-language={language}>{language === "diff" ? <CodeDiff code={text} /> : markedNodes(text)}</code>{copied
       ? <span aria-live="polite" className="sr-only">Copied</span>
       : null}</pre>
   );
