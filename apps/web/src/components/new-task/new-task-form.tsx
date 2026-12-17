@@ -65,6 +65,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
+import { PageHero } from "@/components/ui/page-hero";
 import { Notice } from "../../pages/task-conversation/Notice.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 
@@ -167,10 +168,11 @@ export function NoticeButton(
   );
 }
 
-const ON_PAGE_MUTED = "text-foreground/75";
+const ON_PAGE_MUTED = "text-subtle";
 const SOURCE_ITEM =
   "aria-checked:border-foreground/40 aria-checked:bg-accent aria-checked:font-medium pointer-coarse:h-11";
-const CARD = "rounded-xl border bg-card text-card-foreground shadow-xs";
+const CARD =
+  "frost-card rounded-lg border bg-card text-card-foreground shadow-(--shadcn-panel-shadow) reduced-transparency:bg-solid reduced-transparency:bg-none reduced-transparency:backdrop-filter-none";
 
 function IconAction(
   { icon: Icon, label, onClick }: {
@@ -737,13 +739,10 @@ export function NewTaskForm(
       data-ui-component="taskComposerForm"
       noValidate
       onSubmit={submit}
-      className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-3 py-8 text-sm wrap-anywhere text-foreground max-md:pt-2 max-md:pb-4"
+      className="flex w-full max-w-4xl min-w-0 flex-col gap-4 pb-10 text-sm wrap-anywhere text-foreground max-md:pb-4"
     >
-      <div className="mb-2 flex min-w-0 flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {labels.heading}
-        </h1>
-        <p className={ON_PAGE_MUTED}>{labels.intro}</p>
+      <div className="mb-4">
+        <PageHero lead={labels.intro} title={labels.heading} />
       </div>
       <div
         aria-atomic="true"

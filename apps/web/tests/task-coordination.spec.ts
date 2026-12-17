@@ -536,7 +536,7 @@ test("shows the current revision with lanes as rows", async ({ page }) => {
     "Shared budget ceiling: $12.50",
   );
   await expect(
-    page.getByRole(onPhone(page) ? "list" : "table", {
+    page.getByRole("list", {
       name: "Lanes",
       exact: true,
     }),

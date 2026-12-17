@@ -3,7 +3,6 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
 import { ChevronLeftIcon, LoaderCircleIcon, WaypointsIcon } from "lucide-react";
-import { DataTable } from "@/components/task-data-table";
 import { StatusDot } from "../task-tools/tool-parts.tsx";
 import { Breadcrumbs, PageHeader, TopBar } from "./coordination-parts.tsx";
 import { Button } from "@/components/ui/button";
@@ -35,7 +34,8 @@ import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { commandFailure } from "../task-conversation/model.ts";
-import { LaneCards, useLaneColumns } from "./LaneRow.tsx";
+import { LaneCards, LaneMap } from "./LaneRow.tsx";
+import { Panel } from "@/components/ui/panel";
 import { PlanProvenance, PlanTicketClaim } from "./PlanProvenance.tsx";
 import { FingerprintRow } from "../FingerprintRow.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
@@ -193,16 +193,6 @@ export function TaskCoordinationPage(
   });
   const childTitle = (id: string): string | undefined =>
     references === undefined ? childTitles.get(id) : references[id];
-  const laneColumns = useLaneColumns({
-    handoff,
-    titles: new Map(lanes.map((lane) => [lane.key, lane.title])),
-    artifacts: (lane) => {
-      const index = lanes.indexOf(lane);
-      return artifactReads[index]?.data?.items;
-    },
-    childTitle,
-  });
-
   const [phase, setPhase] = useState<CancelPhase>("idle");
   const cancelKey = useRef<{ planId: string; key: string } | null>(null);
   useEffect(() => {
@@ -342,7 +332,7 @@ export function TaskCoordinationPage(
         )}
         {phone
           ? (
-            <>
+            <Panel>
               <LaneCards
                 lanes={lanes}
                 titles={new Map(lanes.map((lane) => [lane.key, lane.title]))}
@@ -351,18 +341,16 @@ export function TaskCoordinationPage(
                 childTitle={childTitle}
                 handoff={handoff}
               />
-            </>
+            </Panel>
           )
           : (
-            <DataTable
-              caption={t("tasks.coordination.lanes")}
-              columns={laneColumns}
-              rows={lanes}
-              getRowKey={(lane) => lane.key}
-              getRowAttributes={(lane) => ({
-                "data-lane-key": lane.key,
-                "data-lane-status": lane.status,
-              })}
+            <LaneMap
+              lanes={lanes}
+              titles={new Map(lanes.map((lane) => [lane.key, lane.title]))}
+              artifacts={(lane) =>
+                artifactReads[lanes.indexOf(lane)]?.data?.items}
+              childTitle={childTitle}
+              handoff={handoff}
             />
           )}
         {cancelable(plan) && phase !== "idle" && (
