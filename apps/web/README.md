@@ -34,7 +34,6 @@ executor.
 
 ```sh
 pnpm --dir packages/ui build-storybook
-pnpm ui:stories:check
 pnpm --dir packages/ui exec playwright test
 ```
 

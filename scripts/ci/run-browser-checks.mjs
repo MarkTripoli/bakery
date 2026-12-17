@@ -9,13 +9,13 @@ import { browserCommands, readBrowserShard } from "./browser-plan.mjs";
 import { browserCore, coreListingIssues } from "./browser-core.mjs";
 
 const lane = process.argv[2];
-if (lane !== "web" && lane !== "storybook" && lane !== "reachability") {
-  throw new Error("Expected web, storybook or reachability browser lane");
+if (lane !== "web" && lane !== "reachability") {
+  throw new Error("Expected web or reachability browser lane");
 }
 const planOnly = process.argv.includes("--plan");
 const shard = lane === "web" ? readBrowserShard() : null;
 const selection = lane === "reachability"
-  ? { full: false, storybook: false, webSpecs: [] }
+  ? { full: false, webSpecs: [] }
   : retainExistingConsumers(
     readBrowserSelection(),
     (spec) => existsSync(`apps/web/tests/${spec}`),

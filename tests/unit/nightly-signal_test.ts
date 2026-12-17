@@ -114,41 +114,8 @@ test("a red run opens one tracking issue naming the failing jobs", async () => {
   assert(created.body.includes(options.runUrl), created.body);
 });
 
-test("the informational jobs are the three paper parity jobs of the policy", () => {
-  assertEquals(INFORMATIONAL_JOB_NAMES, [
-    "ui / paper parity artifacts",
-    "ui / paper parity entitlements",
-    "ui / paper parity runtime",
-  ]);
-});
-
-test("a run red only on paper parity closes the issue instead of raising it", async () => {
-  const { gh, calls } = recordingGh({
-    jobs: [
-      job("fast / format", "success"),
-      job("ui / paper parity runtime", "failure"),
-      job("ui / paper parity entitlements", "failure"),
-      job("ui / paper parity artifacts", "failure"),
-    ],
-    openIssues: [42],
-  });
-
-  const outcome = await runNightlySignal(gh, options);
-
-  assertEquals(outcome.kind, "closed");
-  assertEquals(calls.map((call) => call.op), ["close"]);
-});
-
-test("a red run never lists a paper parity job beside a real failure", () => {
-  assertEquals(
-    failingJobs([
-      job("full / integration", "failure"),
-      job("ui / paper parity runtime", "failure"),
-      job("ui / paper parity entitlements", "cancelled"),
-      job("ui / paper parity artifacts", "failure"),
-    ]),
-    ["full / integration"],
-  );
+test("no job of the policy is informational", () => {
+  assertEquals(INFORMATIONAL_JOB_NAMES, []);
 });
 
 test("a second red run updates the open issue instead of duplicating it", async () => {

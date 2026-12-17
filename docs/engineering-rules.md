@@ -40,9 +40,7 @@ New UI is built from shadcn/ui on Tailwind CSS v4 and Radix. Its components are
 copied into `apps/web/src/components/ui` with their MIT notice, read only the
 `--shadcn-` theme variables in `apps/web/src/styles/tailwind.css`, and never
 import `@bakery/ui`. A module that imports one may style intrinsic elements and
-shadcn components with Tailwind classes, and `ui:architecture:check` names the
-shadcn component for a raw `<button>`, `<input>`, `<textarea>`, `<hr>` or
-`<dialog>` there. Tailwind runs without its preflight reset and scans only the
+shadcn components with Tailwind classes. Tailwind runs without its preflight reset and scans only the
 shadcn code, so existing screens render as before.
 
 Existing screens keep `@bakery/ui` from `packages/ui` and its Atomic Design
@@ -62,35 +60,6 @@ the Postgres, cgroup and browser lanes. A new lane that a pull request runs goes
 on a hosted runner;
 `tests/unit/wire-backend-test-lanes-ci-and-fail-closed-evidence_test.ts` fails
 otherwise. A main push does not cancel the push before it.
-
-The pull request route can skip the Paper parity lanes, so a change to a story,
-a catalog entry or `docs/technical-design/ui-baselines/runtime-cases.json` runs
-them locally before merge, as `.github/workflows/ci.yml` does, after
-`pnpm --dir packages/ui build-storybook` and with the web dev server running:
-
-- `ui / paper parity runtime`: `capture:stories -- --all --web-base-url <URL>`,
-  then `compare:paper -- --cycle 1`.
-- `ui / paper parity artifacts`: `paper:site:check`,
-  `paper:site:check -- --site artifacts`, `render:paper:worker-dark -- --check`,
-  then `capture:<site> -- --all --web-base-url <URL>` and
-  `compare:paper -- --manifest <site> --cycle 1` for `artifacts`, `enterprise`
-  and `worker-dark`. The worker-dark digest covers only the one runtime context
-  its renderer reads (`worker-dark-mocks/runtime-context.json`, derived from
-  `runtime-cases.json`), so a new runtime case needs no repin; editing the
-  `paper-detail-light-phone` context does, and
-  `render:paper:worker-dark -- --write` regenerates the file and the digest.
-  `capture:worker-dark` still needs exactly one registered runtime case for the
-  worker detail story (same args, dark, coarse); a second case matching those
-  fails the capture, not the digest.
-- `ui / paper parity entitlements`:
-  `node packages/ui/scripts/paper-jsx-to-html.mjs --site entitlements --check`,
-  then `capture:<site> -- --all --web-base-url <URL>` and
-  `compare:paper -- --manifest <site> --cycle 1` for `entitlements` and
-  `settings`.
-
-Each script name runs as `pnpm --dir packages/ui <script>`; all run with
-`FONTCONFIG_FILE` from `scripts/ci/paper-fontconfig.sh` and at most two capture
-workers (`BAKERY_CAPTURE_JOBS=2`).
 
 ## Zod descriptions
 

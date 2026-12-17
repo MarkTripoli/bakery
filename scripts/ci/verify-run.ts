@@ -64,11 +64,9 @@ const normalizeGithubApiPath = (value: string): string => {
 // `scripts/` deliberately supersedes `scripts/ci/`: it also covers the
 // scripts every lane's `package.json` task indirects through
 // (`run-tests.ts`,
-// `check-ui-architecture.mjs`, `verify-ui-stories.ts`, `generate-*.ts`,
-// `lint/`, `lib/`). `docs/technical-design/ui-baselines/paper/` is the Paper
+// `generate-*.ts`, `lint/`, `lib/`). `docs/technical-design/ui-baselines/paper/` is the Paper
 // baseline image directory (the baseline-replacement attack); the sibling
-// `components.json` catalog file is deliberately NOT gated here — that's
-// ordinary UI work already defended by the `ui_catalog` lane.
+// `components.json` catalog file is deliberately NOT gated here.
 export const GATE_PATH_PREFIXES = [
   ".github/workflows/",
   "scripts/",
@@ -85,7 +83,6 @@ export const GATE_PATH_FILES = [
   "pnpm-lock.yaml",
   "docs/technical-design/ui-baselines/paper-baselines.json",
   "docs/technical-design/ui-baselines/route-references.json",
-  "docs/technical-design/ui-baselines/guardrail-baseline.json",
   "docs/technical-design/ui-baselines/enterprise-baselines.json",
 ] as const;
 

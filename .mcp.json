@@ -5,12 +5,6 @@
       "args": [
         "mcp"
       ]
-    },
-    "bakery-ui": {
-      "command": "node",
-      "args": [
-        "scripts/ui-catalog-mcp.mjs"
-      ]
     }
   }
 }

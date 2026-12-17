@@ -587,7 +587,6 @@ test("verifyRun denies a candidate diff touching the route ledger, enterprise ba
   for (
     const path of [
       "docs/technical-design/ui-baselines/route-references.json",
-      "docs/technical-design/ui-baselines/guardrail-baseline.json",
       "docs/technical-design/ui-baselines/enterprise-baselines.json",
       "packages/ui/catalog/route-references.ts",
     ]

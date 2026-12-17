@@ -78,7 +78,7 @@ export type AffectedPathRule = {
  * The path → heavy-lane map for main pushes. Every heavy lane key equals the
  * `lane` in scripts/ci/required-checks.json. Rules are first match per path
  * (most specific first: migrations before the apps/server subtree,
- * packages/ui/storybook before packages/ui/, baselines before the docs
+ * baselines before the docs
  * fallback); the union across all changed paths decides the route. Fast lanes
  * are intentionally absent: admission is by changed FILE content, and the
  * fast lanes run on every non-pr event regardless. Paths with no matching
@@ -86,8 +86,7 @@ export type AffectedPathRule = {
  *
  * Note on prerequisites: the e2e lane needs integration + security in the
  * graph (`needs.integration.result == 'success' &&
- * needs.security.result == 'success'`) and the paper parity shards need
- * ui_catalog/ui_quality/ui_storybook_browser, so rows that select those
+ * needs.security.result == 'success'`), so rows that select those
  * dependents include their prerequisite lanes here too — a selected
  * dependent must never have an unselected prerequisite.
  */
@@ -123,7 +122,6 @@ export const AFFECTED_LANES_TABLE: readonly AffectedPathRule[] = [
       ".github/",
       "infra/",
       "packages/config/",
-      "packages/ui/storybook",
       "docs/technical-design/ui-baselines/",
       "package.json",
       "pnpm-lock.yaml",
@@ -166,26 +164,14 @@ export const AFFECTED_LANES_TABLE: readonly AffectedPathRule[] = [
       "ui_web_browser_b",
       "ui_web_browser_c",
       "ui_web_browser_d",
-      "ui_catalog",
       "ui_quality",
-      "ui_architecture",
-      "ui_storybook_browser",
-      "ui_paper_runtime",
-      "ui_paper_entitlements",
-      "ui_paper_artifacts",
     ],
   },
   {
     key: "packages/ui/",
     prefixes: ["packages/ui/"],
     lanes: [
-      "ui_catalog",
       "ui_quality",
-      "ui_architecture",
-      "ui_storybook_browser",
-      "ui_paper_runtime",
-      "ui_paper_entitlements",
-      "ui_paper_artifacts",
     ],
   },
   {
