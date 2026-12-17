@@ -34,7 +34,7 @@ export function ActionLink(
         {...rest}
         className={buttonVariants({
           variant: "outline",
-          className: "pointer-coarse:h-11",
+          className: "no-underline pointer-coarse:h-11",
         })}
         href={href}
         onClick={activate}
