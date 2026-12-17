@@ -692,7 +692,7 @@ for (
       await expect(reference.getByRole("link")).toHaveCount(0);
       // Keyboard focus opens the card with the whole id; the next Tab is Copy.
       await page.keyboard.press("Tab");
-      await reference.locator(".ui-reference__plain").focus();
+      await reference.locator("[data-reference-trigger]").focus();
       const card = reference.getByRole("group", { name: "Release" });
       await expect(card).toBeVisible();
       await expect.poll(() => said(card)).toContain(RUNNING);
@@ -707,12 +707,12 @@ for (
       await page.keyboard.press("Escape");
       await expect(card).toHaveCount(0);
       // Focus goes back to the id, and it does not open the card again.
-      await expect(reference.locator(".ui-reference__plain")).toBeFocused();
+      await expect(reference.locator("[data-reference-trigger]")).toBeFocused();
       await expect(card).toHaveCount(0);
       await page.mouse.move(5, 5);
       // The still is the open card: leave the id and come back to it.
-      await reference.locator(".ui-reference__plain").blur();
-      await reference.locator(".ui-reference__plain").focus();
+      await reference.locator("[data-reference-trigger]").blur();
+      await reference.locator("[data-reference-trigger]").focus();
       await expect(card).toBeVisible();
       await still(page, "updates-release-card");
     });
@@ -789,7 +789,7 @@ for (
       await page.goto("/installation/updates");
       const reference = page.locator("[data-fact='running']")
         .locator("[data-ui-component='reference']");
-      const plain = reference.locator(".ui-reference__plain");
+      const plain = reference.locator("[data-reference-trigger]");
       await expect(plain).toHaveAttribute("role", "button");
       await expect(plain).toHaveAttribute("aria-expanded", "false");
       await expect(plain).not.toHaveAttribute("aria-controls", /.+/);
