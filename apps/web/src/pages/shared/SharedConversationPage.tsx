@@ -1,6 +1,9 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { ArrowUpIcon } from "lucide-react";
+import { LoadingButton } from "@/components/loading-button";
+import { Notice } from "@/components/page-layout";
+import { Textarea } from "@/components/ui/textarea";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   conversationMessagesQueryOptions,
@@ -22,7 +25,8 @@ import { useLandingArrival } from "../../notifications/useLandingArrival.ts";
 import { useLandingMessageSearch } from "../../notifications/useLandingMessageSearch.ts";
 import { useTaskLanding } from "../../notifications/useTaskLanding.ts";
 import { chronological, participantsOf } from "../task-conversation/model.ts";
-import { SharedFrame, SharedLoading } from "./SharedFrame.tsx";
+import { TranscriptMessage } from "../task-conversation/TranscriptMessage.tsx";
+import { SharedArrival, SharedFrame, SharedLoading } from "./SharedFrame.tsx";
 import { SharedUnavailable } from "./SharedUnavailable.tsx";
 
 const POLL_MS = 15_000;
@@ -181,6 +185,15 @@ export function SharedConversationPage(
     : partGone
     ? t("notifications.landing.partGone")
     : null;
+  const composerNotice = phase === "failed"
+    ? t("tasks.conversation.composer.failed")
+    : empty
+    ? t("shared.conversation.reply.empty" as never)
+    : tooLong
+    ? t("tasks.conversation.composer.tooLong", {
+      max: String(MESSAGE_MAX),
+    })
+    : null;
   return (
     <SharedFrame
       crumb={heading ?? undefined}
@@ -189,85 +202,73 @@ export function SharedConversationPage(
       title={heading}
       notice={notice}
     >
-      <UI.VisuallyHidden aria-live="polite" as="div" role="status">
-        {arrival}
-      </UI.VisuallyHidden>
+      <SharedArrival>{arrival}</SharedArrival>
       {readFailed && (
-        <UI.InlineNotice
+        <Notice
           action={
-            <UI.Button
-              variant="secondary"
+            <LoadingButton
+              variant="outline"
               loading={conversation.isFetching}
               onClick={() => void conversation.refetch()}
             >
               {t("core.actions.retry")}
-            </UI.Button>
+            </LoadingButton>
           }
           role="alert"
           tone="error"
         >
           {t("shared.conversation.readFailed" as never)}
-        </UI.InlineNotice>
+        </Notice>
       )}
       {messages.data === undefined
         ? <SharedLoading />
         : (
-          <UI.Stack gap="standard">
+          <div className="flex min-w-0 flex-col gap-4">
             {messages.hasNextPage
               ? (
-                <UI.Button
-                  variant="secondary"
+                <LoadingButton
+                  variant="outline"
+                  className="self-start"
                   loading={messages.isFetchingNextPage}
                   onClick={() => void messages.fetchNextPage()}
                 >
                   {t("tasks.conversation.loadEarlier")}
-                </UI.Button>
+                </LoadingButton>
               )
               : null}
             {transcript.map((item) => (
-              <UI.ConversationMessage
+              <TranscriptMessage
                 key={item.id}
+                id={item.id}
                 author={author(item)}
-                timestamp={time(item.createdAt)}
+                time={time(item.createdAt)}
+                dateTime={item.createdAt}
+                mine={false}
                 variant={item.messageType === "user"
                   ? "person"
                   : item.messageType === "system"
                   ? "system"
                   : "agent"}
-                data-message-id={item.id}
               >
                 {item.body}
-              </UI.ConversationMessage>
+              </TranscriptMessage>
             ))}
-          </UI.Stack>
+          </div>
         )}
-      <UI.MessageComposer
+      <form
         aria-label={t("shared.conversation.reply.label" as never)}
-        state={phase === "sending" ? "sending" : "default"}
+        aria-busy={phase === "sending" || undefined}
+        data-state={phase === "sending" ? "sending" : "default"}
+        className="flex flex-col gap-2"
         onSubmit={(event) => void send(event)}
-        notices={phase === "failed"
-          ? (
-            <UI.InlineNotice layout="bar" role="alert" tone="error">
-              {t("tasks.conversation.composer.failed")}
-            </UI.InlineNotice>
-          )
-          : empty
-          ? (
-            <UI.InlineNotice layout="bar" role="alert" tone="error">
-              {t("shared.conversation.reply.empty" as never)}
-            </UI.InlineNotice>
-          )
-          : tooLong
-          ? (
-            <UI.InlineNotice layout="bar" role="alert" tone="error">
-              {t("tasks.conversation.composer.tooLong", {
-                max: String(MESSAGE_MAX),
-              })}
-            </UI.InlineNotice>
-          )
-          : undefined}
-        field={
-          <textarea
+      >
+        {composerNotice === null ? null : (
+          <Notice role="alert" tone="error">
+            {composerNotice}
+          </Notice>
+        )}
+        <div className="flex items-end gap-2 rounded-3xl border bg-card p-2 shadow-sm focus-within:border-ring/60 focus-within:ring-3 focus-within:ring-ring/15">
+          <Textarea
             ref={field}
             name="message"
             aria-label={t("shared.conversation.reply.label" as never)}
@@ -276,28 +277,23 @@ export function SharedConversationPage(
             value={body}
             readOnly={phase === "sending"}
             aria-invalid={tooLong || empty || undefined}
+            className="max-h-60 min-h-10 flex-1 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
             onChange={(event) => {
               setBody(event.target.value);
               setEmpty(false);
               if (phase === "failed") setPhase("idle");
             }}
           />
-        }
-        send={
-          <UI.Button
-            type="submit"
-            disabled={phase === "sending"}
-            loading={phase === "sending"}
-          >
-            <UI.IconGlyph name="arrow" size="small" />
+          <LoadingButton type="submit" loading={phase === "sending"}>
+            {phase === "sending" ? null : <ArrowUpIcon aria-hidden="true" />}
             {t(
               phase === "sending"
                 ? "tasks.conversation.composer.sending"
                 : "tasks.conversation.composer.send",
             )}
-          </UI.Button>
-        }
-      />
+          </LoadingButton>
+        </div>
+      </form>
     </SharedFrame>
   );
 }

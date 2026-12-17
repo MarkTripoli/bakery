@@ -1,30 +1,59 @@
+import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { MonitorIcon, SmartphoneIcon } from "lucide-react";
+import { Notice, Panel } from "@/components/page-layout";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SESSION_REVOKE_PATH } from "../app/auth-paths.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 export type OtherSession = {
   readonly id: string;
-  /** Picks the row glyph; derived from the recorded user agent. */
   readonly device: "desktop" | "phone";
-  /** The device label — the recorded user agent, or the "unknown" fallback. */
   readonly title: string;
-  /** Already-formatted "Last active …" hint. */
   readonly description: string;
 };
 
 export type SessionsSettingsScreenProps = {
   readonly state: "loading" | "ready" | "error";
-  /** `ready` only: every session other than this device's, newest first. */
   readonly others: readonly OtherSession[];
-  /** A session was just signed out, so the page opens with the notice. */
   readonly revoked: boolean;
-  /** Retries the session list query (`error`). */
   readonly onRetry: () => void;
-  /** "Sign out all other sessions". */
   readonly onRevokeOthers: () => void;
 };
+
+function SessionRow(
+  { icon, title, description, summary, actions, "data-testid": testId }:
+    Readonly<{
+      icon: ReactNode;
+      title: string;
+      description: string;
+      summary?: ReactNode;
+      actions?: ReactNode;
+      "data-testid": string;
+    }>,
+) {
+  return (
+    <div
+      role="listitem"
+      data-testid={testId}
+      className="flex min-w-0 flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
+    >
+      <span className="text-muted-foreground [&_svg]:size-6">{icon}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-sm font-medium break-words text-foreground">
+          {title}
+        </span>
+        <span className="text-sm text-muted-foreground">{description}</span>
+      </div>
+      {summary}
+      {actions}
+    </div>
+  );
+}
 
 export function SessionsSettingsScreen(
   { onRetry, onRevokeOthers, others, revoked, state }:
@@ -33,13 +62,14 @@ export function SessionsSettingsScreen(
   const { translate } = useI18n();
   const navigate = useNavigate();
   return (
-    <UI.SettingsContent data-testid="sessions-settings">
-      <UI.PageHeader
+    <SettingsContent data-testid="sessions-settings">
+      <PageHeader
+        titleScale="settings"
         actions={state === "ready" && others.length > 0
           ? (
-            <UI.Button onClick={onRevokeOthers} variant="secondary">
+            <Button onClick={onRevokeOthers} variant="outline">
               {translate("auth.sessions.revokeOthers")}
-            </UI.Button>
+            </Button>
           )
           : undefined}
         description={translate("auth.settings.sessions.description")}
@@ -49,31 +79,30 @@ export function SessionsSettingsScreen(
         variant="list"
       />
       {revoked
-        ? (
-          <UI.InlineNotice tone="success">
-            {translate("auth.sessions.revoked")}
-          </UI.InlineNotice>
-        )
+        ? <Notice tone="success">{translate("auth.sessions.revoked")}</Notice>
         : null}
       {state === "loading"
         ? (
-          <UI.Panel>
+          <Panel>
             <LoadingArea>
-              <UI.Stack data-testid="sessions-loading" gap="compact">
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+              <div
+                data-testid="sessions-loading"
+                className="flex flex-col gap-2"
+              >
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </div>
             </LoadingArea>
-          </UI.Panel>
+          </Panel>
         )
         : state === "error"
         ? (
-          <UI.Panel>
+          <Panel>
             <LoadFailed
               action={
-                <UI.Button onClick={onRetry} variant="secondary">
+                <Button onClick={onRetry} variant="outline">
                   {translate("core.actions.retry")}
-                </UI.Button>
+                </Button>
               }
               data-testid="sessions-error"
               description={translate("problems.UNKNOWN.description")}
@@ -81,71 +110,64 @@ export function SessionsSettingsScreen(
               title={translate("shell.states.errorTitle")}
               variant="region"
             />
-          </UI.Panel>
+          </Panel>
         )
         : (
           <>
-            <UI.Panel padding="flush">
-              <UI.Stack
+            <Panel>
+              <div
                 aria-label={translate("auth.sessions.title")}
-                gap="none"
                 role="list"
+                className="flex min-w-0 flex-col divide-y"
               >
-                <div role="listitem">
-                  <UI.SettingsIndexRow
-                    data-testid="sessions-current"
-                    description={translate(
-                      "auth.settings.sessions.thisDeviceCaption",
-                    )}
-                    icon={<UI.IconGlyph name="computer" size="large" />}
-                    summary={
-                      <UI.Badge tone="success">
-                        {translate("auth.sessions.current")}
-                      </UI.Badge>
-                    }
-                    title={translate("auth.settings.sessions.thisDevice")}
-                  />
-                </div>
+                <SessionRow
+                  data-testid="sessions-current"
+                  description={translate(
+                    "auth.settings.sessions.thisDeviceCaption",
+                  )}
+                  icon={<MonitorIcon aria-hidden="true" />}
+                  summary={
+                    <Badge variant="secondary">
+                      {translate("auth.sessions.current")}
+                    </Badge>
+                  }
+                  title={translate("auth.settings.sessions.thisDevice")}
+                />
                 {others.map((session) => (
-                  <div key={session.id} role="listitem">
-                    <UI.SettingsIndexRow
-                      actions={
-                        <UI.Button
-                          onClick={() =>
-                            void navigate({
-                              search: { session: session.id },
-                              to: SESSION_REVOKE_PATH,
-                            })}
-                          variant="destructive-quiet"
-                        >
-                          {translate("auth.sessions.revoke")}
-                        </UI.Button>
-                      }
-                      data-testid="sessions-other"
-                      description={session.description}
-                      icon={
-                        <UI.IconGlyph
-                          name={session.device === "phone"
-                            ? "phone"
-                            : "computer"}
-                          size="large"
-                        />
-                      }
-                      title={session.title}
-                    />
-                  </div>
+                  <SessionRow
+                    key={session.id}
+                    actions={
+                      <Button
+                        onClick={() =>
+                          void navigate({
+                            search: { session: session.id },
+                            to: SESSION_REVOKE_PATH,
+                          })}
+                        size="sm"
+                        variant="destructive"
+                      >
+                        {translate("auth.sessions.revoke")}
+                      </Button>
+                    }
+                    data-testid="sessions-other"
+                    description={session.description}
+                    icon={session.device === "phone"
+                      ? <SmartphoneIcon aria-hidden="true" />
+                      : <MonitorIcon aria-hidden="true" />}
+                    title={session.title}
+                  />
                 ))}
-              </UI.Stack>
-            </UI.Panel>
+              </div>
+            </Panel>
             {others.length === 0
               ? (
-                <UI.InlineNotice tone="neutral">
+                <Notice tone="information">
                   {translate("auth.settings.sessions.emptyNotice")}
-                </UI.InlineNotice>
+                </Notice>
               )
               : null}
           </>
         )}
-    </UI.SettingsContent>
+    </SettingsContent>
   );
 }

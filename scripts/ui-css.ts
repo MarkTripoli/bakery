@@ -182,9 +182,13 @@ const tailwindSourceDirectories = [
   "apps/web/src/pages/batches/",
   "apps/web/src/pages/integrations/",
   "apps/web/src/pages/plugins/",
+  "apps/web/src/pages/shared/",
 ];
 
 const tailwindSourceFiles = new Set([
+  "apps/web/src/screens/SessionsSettingsScreen.tsx",
+  "apps/web/src/screens/RevokeSessionsScreen.tsx",
+  "apps/web/src/screens/RevokeClientScreen.tsx",
   "apps/web/src/pages/projects/AddRepositoryDialog.tsx",
   "apps/web/src/pages/projects/ApplicationDialog.tsx",
   "apps/web/src/pages/projects/CheckHostRow.tsx",
