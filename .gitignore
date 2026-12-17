@@ -12,8 +12,6 @@ coverage/
 dist/
 artifacts/ui-baseline/
 artifacts/auth-browser/
-packages/ui/storybook-static/
-packages/ui/test-results/
 test-results/
 .env
 .env.*

@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { parseDiff } from "../../packages/ui/src/code-diff.ts";
+import { parseDiff } from "../../apps/web/src/lib/code-diff.ts";
 import {
   diffFiles,
   parsePatch,
   parsePatchHead,
   summarizePatch,
-} from "../../packages/ui/src/code-patch.ts";
+} from "../../apps/web/src/lib/code-patch.ts";
 import { isPatchFile } from "../../apps/web/src/pages/file-viewer/patch-file.ts";
 
 const patch = (...lines: string[]) => `${lines.join("\n")}\n`;

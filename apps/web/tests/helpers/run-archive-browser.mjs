@@ -3,7 +3,16 @@ import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 import { openRawOutput } from "./run-tool-browser.mjs";
-import { enterpriseLaunchOptions } from "../../../../packages/ui/scripts/render-enterprise-references.mjs";
+import { fileURLToPath } from "node:url";
+
+const enterpriseLaunchOptions = () => ({
+  env: {
+    ...process.env,
+    FONTCONFIG_FILE: fileURLToPath(
+      new URL("./fontconfig/fonts.conf", import.meta.url),
+    ),
+  },
+});
 
 let input = "";
 for await (const chunk of process.stdin) input += chunk;

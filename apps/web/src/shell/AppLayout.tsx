@@ -31,7 +31,8 @@ import { useOrganizationSwitch } from "./use-organization-switch.ts";
 import { useRecentTasks } from "./use-recent-tasks.ts";
 import { roleMessageKey } from "../app/organization-role.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
-import * as UI from "@bakery/ui";
+import { AppShell } from "./app-shell/app-shell.tsx";
+import "../styles/legacy/index.css";
 import {
   ChevronRightIcon,
   MenuIcon,
@@ -649,7 +650,7 @@ function ShellFrame() {
     : [{ label: pageTitle }];
 
   return (
-    <UI.AppShell
+    <AppShell
       appearance={viewport === "phone"
         ? undefined
         : installationSettings
@@ -832,7 +833,7 @@ function ShellFrame() {
         )
         : null}
       <AppToaster />
-    </UI.AppShell>
+    </AppShell>
   );
 }
 

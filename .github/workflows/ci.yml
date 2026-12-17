@@ -59,7 +59,6 @@ jobs:
       route: ${{ steps.classify.outputs.route }}
       lanes: ${{ steps.classify.outputs.lanes }}
       browser_surface: ${{ steps.classify.outputs.browser_surface }}
-      base_sha: ${{ steps.base.outputs.base_sha }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -69,28 +68,6 @@ jobs:
           filter: blob:none
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions }
-      - name: Resolve the comparison base
-        id: base
-        shell: bash
-        env:
-          EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          # Routing keeps its guarantee: the classifier below still compares the
-          # event head with itself when there is no event base, so a dispatch and
-          # the schedule reach `full` rather than a content route. Lanes that
-          # need a commit to compare against — the UI architecture contraction
-          # ratchet — take one from here, because `github.event.before` is empty
-          # on those events and an empty `--base ''` fails the whole route.
-          base="$EVENT_BASE"
-          if [ -z "$base" ]; then
-            base="$(git rev-parse --verify --quiet "origin/$DEFAULT_BRANCH^{commit}" || git merge-base HEAD "origin/$DEFAULT_BRANCH" || true)"
-          fi
-          if [ -z "$base" ]; then
-            echo "cannot resolve a comparison base for $GITHUB_EVENT_NAME" >&2
-            exit 1
-          fi
-          echo "base_sha=$base" >> "$GITHUB_OUTPUT"
       - name: Classify the complete PR diff
         id: classify
         env:
@@ -124,7 +101,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - run: pnpm --dir packages/ui build-storybook
       - run: pnpm test:rails
       # The ledgers prove their comparison in `test:rails`, but only these
       # commands turn a regression into a red job. Without them a stale ledger
@@ -1169,51 +1145,8 @@ jobs:
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log e2e_tests
-  ui_catalog:
-    name: ui / catalog and storybook
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
-    needs: [changes]
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Select per-runner handoff directories
-        shell: bash
-        run: |
-          root="$RUNNER_TEMP/bakery-ci-$RUN_ID-$RUN_ATTEMPT"
-          {
-            echo "HANDOFF_ROOT=$root"
-            echo "HANDOFF_DIR=$root/$GITHUB_JOB"
-            echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
-            echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
-          } >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: { persist-credentials: false }
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
-        with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version-file: .tool-versions, cache: pnpm }
-      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - run: pnpm --dir apps/web build
-      - run: pnpm --dir packages/ui build-storybook
-      - run: pnpm ui:stories:check
-      - run: pnpm --dir packages/ui check:exports
-      - run: pnpm --dir packages/ui test:exports
-      - name: Write ui_catalog evidence
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-          CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-          WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_catalog "pnpm ui:stories:check && check:exports && test:exports" "catalog entries, Storybook bindings, public exports"
-      - name: Emit UI catalog evidence handoff to job log
-        if: always()
-        env:
-          EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
-          ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
-          SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_catalog
   ui_quality:
-    name: ui / tokens and architecture
+    name: ui / theme and build
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
     needs: [changes]
     runs-on: ubuntu-24.04
@@ -1238,12 +1171,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version-file: .tool-versions, cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - run: pnpm ui:tokens:check
       - run: pnpm --dir apps/web check:theme-bootstrap
-      - name: Check UI architecture contraction
-        env:
-          UI_ARCHITECTURE_BASE: ${{ github.event.pull_request.base.sha || github.event.before || needs.changes.outputs.base_sha }}
-        run: pnpm ui:architecture:check -- --base "$UI_ARCHITECTURE_BASE"
       - run: pnpm build
       - name: Write ui_quality evidence
         if: always()
@@ -1252,7 +1180,7 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_quality "pnpm ui:tokens:check && check:theme-bootstrap && ui:architecture:check && build" "token drift, theme bootstrap, UI architecture contraction, web build; the architecture rules and debt ratchet suite runs in the post-merge ui_architecture lane"
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_quality "pnpm --dir apps/web check:theme-bootstrap && pnpm build" "theme bootstrap and web build"
       - name: Emit UI quality evidence handoff to job log
         if: always()
         env:
@@ -1314,129 +1242,6 @@ jobs:
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_reachability
-  ui_architecture:
-    name: ui / architecture rules and debt
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || (needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), 'ui_architecture'))) }}
-    needs: [changes]
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Select per-runner handoff directories
-        shell: bash
-        run: |
-          root="$RUNNER_TEMP/bakery-ci-$RUN_ID-$RUN_ATTEMPT"
-          {
-            echo "HANDOFF_ROOT=$root"
-            echo "HANDOFF_DIR=$root/$GITHUB_JOB"
-            echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
-            echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
-          } >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          filter: blob:none
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
-        with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version-file: .tool-versions, cache: pnpm }
-      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      # One 2400-line Node test file dominates this suite (~8 minutes on a gate
-      # runner), so it cannot fit a five-minute pull-request gate: the gate keeps
-      # the architecture contraction check and this rules/debt ratchet runs on
-      # every main push, nightly and manual run.
-      - name: Test UI architecture rules and debt ratchet
-        run: pnpm ui:architecture:test
-      - name: Write ui_architecture evidence
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-          CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-          WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_architecture "pnpm ui:architecture:test" "UI architecture rules and debt ratchet"
-      - name: Emit ui architecture evidence handoff to job log
-        if: always()
-        env:
-          EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
-          ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
-          SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_architecture
-  ui_storybook_browser:
-    name: ui / storybook browser
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || (needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), 'ui_storybook_browser'))) }}
-    needs: [changes]
-    # Browser lanes run on the hetzner half of the heavy pool. The agx64 runners
-    # share their host with the agent seats, and when that host swaps every test
-    # in flight misses its budget at once ("specimen never mounted", "browser has
-    # been closed": run 44475126928). Pinned by tests/rails/runner-label-policy.node.mjs.
-    runs-on: [self-hosted, linux, hetzner, bakery-heavy]
-    steps:
-      - name: Select per-runner handoff directories
-        shell: bash
-        run: |
-          root="$RUNNER_TEMP/bakery-ci-$RUN_ID-$RUN_ATTEMPT"
-          {
-            echo "HANDOFF_ROOT=$root"
-            echo "HANDOFF_DIR=$root/$GITHUB_JOB"
-            echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
-            echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
-          } >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with: { fetch-depth: 0, persist-credentials: false, filter: "blob:none" }
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
-        # One runner's own pnpm and package store: runners that share a host
-        # (and so a home directory) must not share ~/setup-pnpm, which another
-        # job rewrites while this one is using it.
-        with: {
-          version: "${{ env.PNPM_VERSION }}",
-          dest: "${{ runner.tool_cache }}/setup-pnpm",
-        }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version-file: .tool-versions, cache: pnpm }
-      - name: Pick a free Storybook port
-        shell: bash
-        run: |
-          # Shared hosts run several runner users; a fixed port collides.
-          port="$(node -e 'const net=require("net");const s=net.createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
-          case "$port" in ''|*[!0-9]*) echo "no free port: $port" >&2; exit 1 ;; esac
-          echo "STORYBOOK_PORT=$port" >> "$GITHUB_ENV"
-      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - run: pnpm --dir packages/ui exec playwright install chromium
-      - run: pnpm --dir packages/ui build-storybook
-      - name: Serve the built Storybook
-        # The suites sweep every story; against the dev server each first
-        # request compiles on demand and, with three sweeps in flight, loses
-        # the visibility timeout on whichever story it lands on. The static
-        # build has nothing left to compile.
-        run: |
-          pnpm --dir packages/ui serve:storybook-static -- --port "$STORYBOOK_PORT" > "$RUNNER_TEMP/storybook-static.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/storybook-static.pid"
-          for i in $(seq 1 30); do curl -fsS "http://127.0.0.1:$STORYBOOK_PORT/index.json" >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsS "http://127.0.0.1:$STORYBOOK_PORT/index.json" >/dev/null || { cat "$RUNNER_TEMP/storybook-static.log"; exit 1; }
-          # Fail if our server died and another process answered on the port.
-          kill -0 "$(cat "$RUNNER_TEMP/storybook-static.pid")"
-      - env:
-          BASE_URL: http://127.0.0.1:${{ env.STORYBOOK_PORT }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-        run: node scripts/ci/run-browser-checks.mjs storybook
-      - name: Stop the Storybook server
-        if: always()
-        run: kill "$(cat "$RUNNER_TEMP/storybook-static.pid")" || true
-      - name: Write ui_storybook_browser evidence
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-          CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-          WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_storybook_browser "pnpm --dir packages/ui build-storybook && BASE_URL=http://127.0.0.1:$STORYBOOK_PORT node scripts/ci/run-browser-checks.mjs storybook" "full Storybook consumers for shared/unknown inputs or scheduled/manual coverage; explicit non-UI no-op otherwise"
-      - name: Emit Storybook browser evidence handoff to job log
-        if: always()
-        env:
-          EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
-          ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
-          SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_storybook_browser
   ui_web:
     name: full / web shell browser
     needs: [changes, format, typecheck, contract, unit]
@@ -2033,606 +1838,6 @@ jobs:
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_web_browser_d
-  ui_paper_runtime:
-    name: ui / paper parity runtime
-    needs: [changes, ui_catalog, ui_quality, ui_storybook_browser]
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || (needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), 'ui_paper_runtime'))) && needs.ui_catalog.result == 'success' && needs.ui_quality.result == 'success' && needs.ui_storybook_browser.result == 'success' }}
-    continue-on-error: true
-    # K-0 reference rasters are `linux-x64` (assertK0Environment): x64 only.
-    runs-on: [self-hosted, linux, bakery-heavy, X64]
-    env:
-      BAKERY_ENV: test
-      BAKERY_SERVER_HOST: 127.0.0.1
-      BETTER_AUTH_SECRET: bakery-ci-web-shell-better-auth-secret-0123456789
-    services:
-      postgres:
-        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: bakery-ci-postgres
-          POSTGRES_DB: postgres
-        ports:
-          - "127.0.0.1:20000-20999:5432"
-        options: >-
-          --health-cmd "pg_isready -U postgres -d postgres"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 30
-    steps:
-      - name: Select per-runner handoff directories
-        shell: bash
-        run: |
-          root="$RUNNER_TEMP/bakery-ci-$RUN_ID-$RUN_ATTEMPT"
-          {
-            echo "HANDOFF_ROOT=$root"
-            echo "HANDOFF_DIR=$root/$GITHUB_JOB"
-            echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
-            echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
-          } >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          filter: blob:none
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
-        # One runner's own pnpm and package store: runners that share a host
-        # (and so a home directory) must not share ~/setup-pnpm, which another
-        # job rewrites while this one is using it.
-        with: {
-          version: "${{ env.PNPM_VERSION }}",
-          dest: "${{ runner.tool_cache }}/setup-pnpm",
-        }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version-file: .tool-versions, cache: pnpm }
-      - name: Pick free web and API ports
-        run: |
-          ports="$(node -e 'const net=require("net");const a=net.createServer(),b=net.createServer();a.listen(0,"127.0.0.1",()=>b.listen(0,"127.0.0.1",()=>{console.log(a.address().port,b.address().port);a.close();b.close()}))')"
-          web_port="${ports%% *}"
-          server_port="${ports##* }"
-          {
-            echo "BAKERY_WEB_PORT=$web_port"
-            echo "BAKERY_PUBLIC_BASE_URL=http://127.0.0.1:$web_port"
-            echo "BAKERY_SERVER_PORT=$server_port"
-          } >> "$GITHUB_ENV"
-      - name: Sweep persistent-runner leftovers
-        shell: bash
-        run: |
-          # Persistent self-hosted-runner hygiene: the checkout does not remove
-          # untracked paths, so a crash in a previous run could leave a stale
-          # runtime capture that the comparator would treat as fresh input.
-          rm -rf artifacts/ui-baseline/runtime artifacts/ui-baseline/paper
-      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - run: pnpm --dir packages/ui build-storybook
-      - run: pnpm --dir packages/ui exec playwright install chromium
-      - name: Pin Paper-lane fontconfig
-        # The persistent runner's fontconfig (subpixel antialiasing, system
-        # fallback fonts) shifts glyph ink enough to drop fresh renders below
-        # the reference floor. FONTCONFIG_FILE replaces host font config for
-        # this job's browsers with a repo-owned, grayscale, Geist-only one.
-        run: echo "FONTCONFIG_FILE=$(scripts/ci/paper-fontconfig.sh "$RUNNER_TEMP/paper-fontconfig")" >> "$GITHUB_ENV"
-      - name: Set the capture base for changed runs
-        if: github.event_name == 'pull_request'
-        run: echo "BAKERY_CAPTURE_BASE_SHA=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_ENV"
-      - name: Configure PostgreSQL connection
-        env:
-          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
-        run: |
-          {
-            echo "BAKERY_POSTGRES_PORT=$POSTGRES_PORT"
-            echo "DATABASE_URL=postgres://bakery:bakery-ci-bakery@127.0.0.1:$POSTGRES_PORT/bakery"
-            echo "BAKERY_APP_DATABASE_URL=postgres://bakery_app:bakery-ci-app@127.0.0.1:$POSTGRES_PORT/bakery"
-          } >> "$GITHUB_ENV"
-      - name: Ensure psql client
-        shell: bash
-        run: bash scripts/ci/ensure-postgres-client.sh
-      - name: Provision migration test roles and database
-        env:
-          PGPASSWORD: bakery-ci-postgres
-        run: |
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE ROLE bakery LOGIN PASSWORD 'bakery-ci-bakery'"
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE ROLE bakery_app LOGIN PASSWORD 'bakery-ci-app'"
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE DATABASE bakery OWNER bakery"
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "GRANT CONNECT ON DATABASE bakery TO bakery_app"
-      - run: pnpm migrate
-      - name: Start API
-        working-directory: apps/server
-        run: |
-          bash scripts/run-main.sh > "$RUNNER_TEMP/server.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/server.pid"
-      - name: Wait for API health
-        run: |
-          for i in $(seq 1 60); do curl -fsS "http://127.0.0.1:$BAKERY_SERVER_PORT/health/ready" && break; sleep 1; done
-          curl -fsS "http://127.0.0.1:$BAKERY_SERVER_PORT/health/ready"
-      - name: Start web dev server for fixture routes
-        # Design route candidates compare against the app's real fixture
-        # routes (`/__fixtures__/...`), which only exist under the Vite dev
-        # server (`import.meta.env.DEV`) — a production build 404s them.
-        run: |
-          pnpm --dir apps/web dev --host 127.0.0.1 --port "$BAKERY_WEB_PORT" > "$RUNNER_TEMP/web-dev.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/web-dev.pid"
-          for i in $(seq 1 60); do curl -fsS "http://127.0.0.1:$BAKERY_WEB_PORT/" >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsS "http://127.0.0.1:$BAKERY_WEB_PORT/" >/dev/null
-      - name: Capture owned matrices
-        # BAKERY_CAPTURE_JOBS=4 uses the supported context-pool workers; the
-        # cap stays at four so the Vite module graph cache stays warm and the
-        # dev server keeps up with concurrent page loads.
-        env:
-          BAKERY_CAPTURE_JOBS: "4"
-        run: |
-          set -euo pipefail
-          mode=${{ github.event_name == 'pull_request' && 'changed' || 'all' }}
-          for site in stories; do
-            pnpm --dir packages/ui capture:$site -- --$mode --web-base-url "http://127.0.0.1:$BAKERY_WEB_PORT"
-          done
-      - name: Stop web dev server
-        if: always()
-        run: kill "$(cat "$RUNNER_TEMP/web-dev.pid")" || true
-      - name: Stop API
-        if: always()
-        run: kill "$(cat "$RUNNER_TEMP/server.pid")" || true
-      - name: Complete git history before the provenance gate
-        # A persistent runner can carry a leftover .git/shallow entry from the
-        # repository's pre-recreation history (bakery-hetzner-4, runs
-        # 43023722608 and 43056515091): no ref reaches it and the server does
-        # not have it, so `git fetch --unshallow` cannot clear it and the Paper
-        # provenance gate refuses the repository as shallow. This drops only
-        # entries no ref contains, logs each one, and still fails on a real
-        # boundary (learnings/stale-shallow-entry-survives-unshallow.xml).
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/heal-stale-shallow.ts
-      - name: Compare owned Paper references
-        # On a pull request the base SHA lets compare-paper.mjs skip
-        # re-rendering references that no changed path produces or pins (the
-        # base's own run proved them); a main push always re-renders.
-        # Read-only bounded diagnostics in the existing comparison JSON.
-        # Does not alter rendering, scoring or trusted archive authority.
-        env:
-          BAKERY_CAPTURE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          BAKERY_PAPER_RASTER_DIAGNOSTICS: "1"
-        run: |
-          set -euo pipefail
-          for manifest in auth; do
-            if [ "$manifest" = auth ]; then
-              pnpm --dir packages/ui compare:paper -- --cycle 1
-            else
-              pnpm --dir packages/ui compare:paper -- --manifest "$manifest" --cycle 1
-            fi
-          done
-      - name: Summarize failure
-        if: failure()
-        run: |
-          if [ -f artifacts/ui-baseline/runtime/manifest.json ]; then
-            jq -c '.cases[] | select(.kind == "route" and (.status != "passed" or .contentBox == null)) | {id, status, reason, observed: .description.observed}' artifacts/ui-baseline/runtime/manifest.json | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f artifacts/ui-baseline/paper/comparison.txt ]; then
-            grep -vE '^PASSED ' artifacts/ui-baseline/paper/comparison.txt | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          tail -n 40 "$RUNNER_TEMP/web-dev.log" || true
-          tail -n 40 "$RUNNER_TEMP/server.log" || true
-      - name: Write ui_paper_runtime evidence
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-          CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-          WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_paper_runtime "pnpm --dir packages/ui capture:stories -- --changed|--all --web-base-url http://127.0.0.1:<free-port> && pnpm --dir packages/ui compare:paper -- --cycle 1" "runtime cases with axe, containment, focus, and target-size assertions; trusted verifier independently scores bounded candidate PNGs against reference bytes from the immutable base SHA; producer score fields are checked only for consistency" artifacts/ui-baseline/runtime/manifest.json,artifacts/ui-baseline/paper/comparison.json
-      - name: Emit evidence handoff to job log
-        if: always()
-        env:
-          EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
-          ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
-          SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_paper_runtime
-  ui_paper_entitlements:
-    name: ui / paper parity entitlements
-    needs: [changes, ui_catalog, ui_quality, ui_storybook_browser]
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || (needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), 'ui_paper_entitlements'))) && needs.ui_catalog.result == 'success' && needs.ui_quality.result == 'success' && needs.ui_storybook_browser.result == 'success' }}
-    continue-on-error: true
-    # K-0 reference rasters are `linux-x64` (assertK0Environment): x64 only.
-    runs-on: [self-hosted, linux, bakery-heavy, X64]
-    env:
-      BAKERY_ENV: test
-      BAKERY_SERVER_HOST: 127.0.0.1
-      BETTER_AUTH_SECRET: bakery-ci-web-shell-better-auth-secret-0123456789
-    services:
-      postgres:
-        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: bakery-ci-postgres
-          POSTGRES_DB: postgres
-        ports:
-          - "127.0.0.1:20000-20999:5432"
-        options: >-
-          --health-cmd "pg_isready -U postgres -d postgres"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 30
-    steps:
-      - name: Select per-runner handoff directories
-        shell: bash
-        run: |
-          root="$RUNNER_TEMP/bakery-ci-$RUN_ID-$RUN_ATTEMPT"
-          {
-            echo "HANDOFF_ROOT=$root"
-            echo "HANDOFF_DIR=$root/$GITHUB_JOB"
-            echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
-            echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
-          } >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          filter: blob:none
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
-        # One runner's own pnpm and package store: runners that share a host
-        # (and so a home directory) must not share ~/setup-pnpm, which another
-        # job rewrites while this one is using it.
-        with: {
-          version: "${{ env.PNPM_VERSION }}",
-          dest: "${{ runner.tool_cache }}/setup-pnpm",
-        }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version-file: .tool-versions, cache: pnpm }
-      - name: Pick free web and API ports
-        run: |
-          ports="$(node -e 'const net=require("net");const a=net.createServer(),b=net.createServer();a.listen(0,"127.0.0.1",()=>b.listen(0,"127.0.0.1",()=>{console.log(a.address().port,b.address().port);a.close();b.close()}))')"
-          web_port="${ports%% *}"
-          server_port="${ports##* }"
-          {
-            echo "BAKERY_WEB_PORT=$web_port"
-            echo "BAKERY_PUBLIC_BASE_URL=http://127.0.0.1:$web_port"
-            echo "BAKERY_SERVER_PORT=$server_port"
-          } >> "$GITHUB_ENV"
-      - name: Sweep persistent-runner leftovers
-        shell: bash
-        run: |
-          # Persistent self-hosted-runner hygiene: the checkout does not remove
-          # untracked paths, so a crash in a previous run could leave a stale
-          # runtime capture that the comparator would treat as fresh input.
-          rm -rf artifacts/ui-baseline/entitlements artifacts/ui-baseline/settings
-      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - run: pnpm --dir packages/ui build-storybook
-      - run: pnpm --dir packages/ui exec playwright install chromium
-      - name: Check the generated entitlements mock site is current
-        run: node packages/ui/scripts/paper-jsx-to-html.mjs --site entitlements --check
-      - name: Pin Paper-lane fontconfig
-        # The persistent runner's fontconfig (subpixel antialiasing, system
-        # fallback fonts) shifts glyph ink enough to drop fresh renders below
-        # the reference floor. FONTCONFIG_FILE replaces host font config for
-        # this job's browsers with a repo-owned, grayscale, Geist-only one.
-        run: echo "FONTCONFIG_FILE=$(scripts/ci/paper-fontconfig.sh "$RUNNER_TEMP/paper-fontconfig")" >> "$GITHUB_ENV"
-      - name: Set the capture base for changed runs
-        if: github.event_name == 'pull_request'
-        run: echo "BAKERY_CAPTURE_BASE_SHA=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_ENV"
-      - name: Configure PostgreSQL connection
-        env:
-          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
-        run: |
-          {
-            echo "BAKERY_POSTGRES_PORT=$POSTGRES_PORT"
-            echo "DATABASE_URL=postgres://bakery:bakery-ci-bakery@127.0.0.1:$POSTGRES_PORT/bakery"
-            echo "BAKERY_APP_DATABASE_URL=postgres://bakery_app:bakery-ci-app@127.0.0.1:$POSTGRES_PORT/bakery"
-          } >> "$GITHUB_ENV"
-      - name: Ensure psql client
-        shell: bash
-        run: bash scripts/ci/ensure-postgres-client.sh
-      - name: Provision migration test roles and database
-        env:
-          PGPASSWORD: bakery-ci-postgres
-        run: |
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE ROLE bakery LOGIN PASSWORD 'bakery-ci-bakery'"
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE ROLE bakery_app LOGIN PASSWORD 'bakery-ci-app'"
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE DATABASE bakery OWNER bakery"
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "GRANT CONNECT ON DATABASE bakery TO bakery_app"
-      - run: pnpm migrate
-      - name: Start API
-        working-directory: apps/server
-        run: |
-          bash scripts/run-main.sh > "$RUNNER_TEMP/server.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/server.pid"
-      - name: Wait for API health
-        run: |
-          for i in $(seq 1 60); do curl -fsS "http://127.0.0.1:$BAKERY_SERVER_PORT/health/ready" && break; sleep 1; done
-          curl -fsS "http://127.0.0.1:$BAKERY_SERVER_PORT/health/ready"
-      - name: Start web dev server for fixture routes
-        # Design route candidates compare against the app's real fixture
-        # routes (`/__fixtures__/...`), which only exist under the Vite dev
-        # server (`import.meta.env.DEV`) — a production build 404s them.
-        run: |
-          pnpm --dir apps/web dev --host 127.0.0.1 --port "$BAKERY_WEB_PORT" > "$RUNNER_TEMP/web-dev.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/web-dev.pid"
-          for i in $(seq 1 60); do curl -fsS "http://127.0.0.1:$BAKERY_WEB_PORT/" >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsS "http://127.0.0.1:$BAKERY_WEB_PORT/" >/dev/null
-      - name: Capture owned matrices
-        # BAKERY_CAPTURE_JOBS=4 uses the supported context-pool workers; the
-        # cap stays at four so the Vite module graph cache stays warm and the
-        # dev server keeps up with concurrent page loads.
-        env:
-          BAKERY_CAPTURE_JOBS: "4"
-        run: |
-          set -euo pipefail
-          mode=${{ github.event_name == 'pull_request' && 'changed' || 'all' }}
-          for site in entitlements settings; do
-            pnpm --dir packages/ui capture:$site -- --$mode --web-base-url "http://127.0.0.1:$BAKERY_WEB_PORT"
-          done
-      - name: Stop web dev server
-        if: always()
-        run: kill "$(cat "$RUNNER_TEMP/web-dev.pid")" || true
-      - name: Stop API
-        if: always()
-        run: kill "$(cat "$RUNNER_TEMP/server.pid")" || true
-      - name: Complete git history before the provenance gate
-        # A persistent runner can carry a leftover .git/shallow entry from the
-        # repository's pre-recreation history (bakery-hetzner-4, runs
-        # 43023722608 and 43056515091): no ref reaches it and the server does
-        # not have it, so `git fetch --unshallow` cannot clear it and the Paper
-        # provenance gate refuses the repository as shallow. This drops only
-        # entries no ref contains, logs each one, and still fails on a real
-        # boundary (learnings/stale-shallow-entry-survives-unshallow.xml).
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/heal-stale-shallow.ts
-      - name: Compare owned Paper references
-        # On a pull request the base SHA lets compare-paper.mjs skip
-        # re-rendering references that no changed path produces or pins (the
-        # base's own run proved them); a main push always re-renders.
-        # Read-only bounded diagnostics in the existing comparison JSON.
-        # Does not alter rendering, scoring or trusted archive authority.
-        env:
-          BAKERY_CAPTURE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          BAKERY_PAPER_RASTER_DIAGNOSTICS: "1"
-        run: |
-          set -euo pipefail
-          for manifest in entitlements settings; do
-            if [ "$manifest" = auth ]; then
-              pnpm --dir packages/ui compare:paper -- --cycle 1
-            else
-              pnpm --dir packages/ui compare:paper -- --manifest "$manifest" --cycle 1
-            fi
-          done
-      - name: Summarize failure
-        if: failure()
-        run: |
-          if [ -f artifacts/ui-baseline/entitlements/runtime/manifest.json ]; then
-            jq -c '.cases[] | select(.kind == "route" and (.status != "passed" or .contentBox == null)) | {id, status, reason, observed: .description.observed}' artifacts/ui-baseline/entitlements/runtime/manifest.json | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f artifacts/ui-baseline/entitlements/paper/comparison.txt ]; then
-            grep -vE '^PASSED ' artifacts/ui-baseline/entitlements/paper/comparison.txt | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f artifacts/ui-baseline/settings/runtime/manifest.json ]; then
-            jq -c '.cases[] | select(.kind == "route" and (.status != "passed" or .contentBox == null)) | {id, status, reason, observed: .description.observed}' artifacts/ui-baseline/settings/runtime/manifest.json | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f artifacts/ui-baseline/settings/paper/comparison.txt ]; then
-            grep -vE '^(PASSED|PLANNED) ' artifacts/ui-baseline/settings/paper/comparison.txt | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          tail -n 40 "$RUNNER_TEMP/web-dev.log" || true
-          tail -n 40 "$RUNNER_TEMP/server.log" || true
-      - name: Write ui_paper_entitlements evidence
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-          CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-          WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_paper_entitlements "pnpm --dir packages/ui capture:entitlements && capture:settings -- --changed|--all --web-base-url http://127.0.0.1:<free-port> and their compare:paper -- --manifest cycles" "per-shard Paper parity for the entitlements and settings manifests with the same assertions as the single previous ui_paper job"
-      - name: Emit evidence handoff to job log
-        if: always()
-        env:
-          EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
-          ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
-          SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_paper_entitlements
-  ui_paper_artifacts:
-    name: ui / paper parity artifacts
-    needs: [changes, ui_catalog, ui_quality, ui_storybook_browser]
-    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || (needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), 'ui_paper_artifacts'))) && needs.ui_catalog.result == 'success' && needs.ui_quality.result == 'success' && needs.ui_storybook_browser.result == 'success' }}
-    continue-on-error: true
-    # K-0 reference rasters are `linux-x64` (assertK0Environment): x64 only.
-    runs-on: [self-hosted, linux, bakery-heavy, X64]
-    env:
-      BAKERY_ENV: test
-      BAKERY_SERVER_HOST: 127.0.0.1
-      BETTER_AUTH_SECRET: bakery-ci-web-shell-better-auth-secret-0123456789
-    services:
-      postgres:
-        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: bakery-ci-postgres
-          POSTGRES_DB: postgres
-        ports:
-          - "127.0.0.1:20000-20999:5432"
-        options: >-
-          --health-cmd "pg_isready -U postgres -d postgres"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 30
-    steps:
-      - name: Select per-runner handoff directories
-        shell: bash
-        run: |
-          root="$RUNNER_TEMP/bakery-ci-$RUN_ID-$RUN_ATTEMPT"
-          {
-            echo "HANDOFF_ROOT=$root"
-            echo "HANDOFF_DIR=$root/$GITHUB_JOB"
-            echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
-            echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
-          } >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          filter: blob:none
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
-        # One runner's own pnpm and package store: runners that share a host
-        # (and so a home directory) must not share ~/setup-pnpm, which another
-        # job rewrites while this one is using it.
-        with: {
-          version: "${{ env.PNPM_VERSION }}",
-          dest: "${{ runner.tool_cache }}/setup-pnpm",
-        }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version-file: .tool-versions, cache: pnpm }
-      - name: Pick free web and API ports
-        run: |
-          ports="$(node -e 'const net=require("net");const a=net.createServer(),b=net.createServer();a.listen(0,"127.0.0.1",()=>b.listen(0,"127.0.0.1",()=>{console.log(a.address().port,b.address().port);a.close();b.close()}))')"
-          web_port="${ports%% *}"
-          server_port="${ports##* }"
-          {
-            echo "BAKERY_WEB_PORT=$web_port"
-            echo "BAKERY_PUBLIC_BASE_URL=http://127.0.0.1:$web_port"
-            echo "BAKERY_SERVER_PORT=$server_port"
-          } >> "$GITHUB_ENV"
-      - name: Sweep persistent-runner leftovers
-        shell: bash
-        run: |
-          # Persistent self-hosted-runner hygiene: the checkout does not remove
-          # untracked paths, so a crash in a previous run could leave a stale
-          # runtime capture that the comparator would treat as fresh input.
-          rm -rf artifacts/ui-baseline/artifacts artifacts/ui-baseline/enterprise artifacts/ui-baseline/worker-dark
-      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-      - run: pnpm --dir packages/ui build-storybook
-      - run: pnpm --dir packages/ui exec playwright install chromium
-      - name: Check the generated enterprise mock site is current
-        # The committed site under docs/technical-design/enterprise-mocks/site
-        # must be exactly what the committed Paper JSX generates.
-        run: pnpm --dir packages/ui paper:site:check
-      - name: Check the generated artifacts mock site is current
-        run: pnpm --dir packages/ui paper:site:check -- --site artifacts
-      - name: Check the derived worker-dark reference is current
-        # Re-derives the dark detail source from the pinned K-0 pairs, checks
-        # every generated byte, and re-renders the reference against its PNG.
-        run: pnpm --dir packages/ui render:paper:worker-dark -- --check
-      - name: Pin Paper-lane fontconfig
-        # The persistent runner's fontconfig (subpixel antialiasing, system
-        # fallback fonts) shifts glyph ink enough to drop fresh renders below
-        # the reference floor. FONTCONFIG_FILE replaces host font config for
-        # this job's browsers with a repo-owned, grayscale, Geist-only one.
-        run: echo "FONTCONFIG_FILE=$(scripts/ci/paper-fontconfig.sh "$RUNNER_TEMP/paper-fontconfig")" >> "$GITHUB_ENV"
-      - name: Set the capture base for changed runs
-        if: github.event_name == 'pull_request'
-        run: echo "BAKERY_CAPTURE_BASE_SHA=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_ENV"
-      - name: Configure PostgreSQL connection
-        env:
-          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
-        run: |
-          {
-            echo "BAKERY_POSTGRES_PORT=$POSTGRES_PORT"
-            echo "DATABASE_URL=postgres://bakery:bakery-ci-bakery@127.0.0.1:$POSTGRES_PORT/bakery"
-            echo "BAKERY_APP_DATABASE_URL=postgres://bakery_app:bakery-ci-app@127.0.0.1:$POSTGRES_PORT/bakery"
-          } >> "$GITHUB_ENV"
-      - name: Ensure psql client
-        shell: bash
-        run: bash scripts/ci/ensure-postgres-client.sh
-      - name: Provision migration test roles and database
-        env:
-          PGPASSWORD: bakery-ci-postgres
-        run: |
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE ROLE bakery LOGIN PASSWORD 'bakery-ci-bakery'"
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE ROLE bakery_app LOGIN PASSWORD 'bakery-ci-app'"
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "CREATE DATABASE bakery OWNER bakery"
-          psql --host 127.0.0.1 --port "$BAKERY_POSTGRES_PORT" --username postgres --dbname postgres --command "GRANT CONNECT ON DATABASE bakery TO bakery_app"
-      - run: pnpm migrate
-      - name: Start API
-        working-directory: apps/server
-        run: |
-          bash scripts/run-main.sh > "$RUNNER_TEMP/server.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/server.pid"
-      - name: Wait for API health
-        run: |
-          for i in $(seq 1 60); do curl -fsS "http://127.0.0.1:$BAKERY_SERVER_PORT/health/ready" && break; sleep 1; done
-          curl -fsS "http://127.0.0.1:$BAKERY_SERVER_PORT/health/ready"
-      - name: Start web dev server for fixture routes
-        # Design route candidates compare against the app's real fixture
-        # routes (`/__fixtures__/...`), which only exist under the Vite dev
-        # server (`import.meta.env.DEV`) — a production build 404s them.
-        run: |
-          pnpm --dir apps/web dev --host 127.0.0.1 --port "$BAKERY_WEB_PORT" > "$RUNNER_TEMP/web-dev.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/web-dev.pid"
-          for i in $(seq 1 60); do curl -fsS "http://127.0.0.1:$BAKERY_WEB_PORT/" >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsS "http://127.0.0.1:$BAKERY_WEB_PORT/" >/dev/null
-      - name: Capture owned matrices
-        # BAKERY_CAPTURE_JOBS=4 uses the supported context-pool workers; the
-        # cap stays at four so the Vite module graph cache stays warm and the
-        # dev server keeps up with concurrent page loads.
-        env:
-          BAKERY_CAPTURE_JOBS: "4"
-        run: |
-          set -euo pipefail
-          mode=${{ github.event_name == 'pull_request' && 'changed' || 'all' }}
-          for site in artifacts enterprise worker-dark; do
-            pnpm --dir packages/ui capture:$site -- --$mode --web-base-url "http://127.0.0.1:$BAKERY_WEB_PORT"
-          done
-      - name: Stop web dev server
-        if: always()
-        run: kill "$(cat "$RUNNER_TEMP/web-dev.pid")" || true
-      - name: Stop API
-        if: always()
-        run: kill "$(cat "$RUNNER_TEMP/server.pid")" || true
-      - name: Complete git history before the provenance gate
-        # A persistent runner can carry a leftover .git/shallow entry from the
-        # repository's pre-recreation history (bakery-hetzner-4, runs
-        # 43023722608 and 43056515091): no ref reaches it and the server does
-        # not have it, so `git fetch --unshallow` cannot clear it and the Paper
-        # provenance gate refuses the repository as shallow. This drops only
-        # entries no ref contains, logs each one, and still fails on a real
-        # boundary (learnings/stale-shallow-entry-survives-unshallow.xml).
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/heal-stale-shallow.ts
-      - name: Compare owned Paper references
-        # On a pull request the base SHA lets compare-paper.mjs skip
-        # re-rendering references that no changed path produces or pins (the
-        # base's own run proved them); a main push always re-renders.
-        # Read-only bounded diagnostics in the existing comparison JSON.
-        # Does not alter rendering, scoring or trusted archive authority.
-        env:
-          BAKERY_CAPTURE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          BAKERY_PAPER_RASTER_DIAGNOSTICS: "1"
-        run: |
-          set -euo pipefail
-          for manifest in artifacts enterprise worker-dark; do
-            if [ "$manifest" = auth ]; then
-              pnpm --dir packages/ui compare:paper -- --cycle 1
-            else
-              pnpm --dir packages/ui compare:paper -- --manifest "$manifest" --cycle 1
-            fi
-          done
-      - name: Summarize failure
-        if: failure()
-        run: |
-          if [ -f artifacts/ui-baseline/artifacts/runtime/manifest.json ]; then
-            jq -c '.cases[] | select(.kind == "route" and (.status != "passed" or .contentBox == null)) | {id, status, reason, observed: .description.observed}' artifacts/ui-baseline/artifacts/runtime/manifest.json | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f artifacts/ui-baseline/artifacts/paper/comparison.txt ]; then
-            grep -vE '^PASSED ' artifacts/ui-baseline/artifacts/paper/comparison.txt | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f artifacts/ui-baseline/enterprise/runtime/manifest.json ]; then
-            jq -c '.cases[] | select(.kind == "route" and (.status != "passed" or .contentBox == null)) | {id, status, reason, observed: .description.observed}' artifacts/ui-baseline/enterprise/runtime/manifest.json | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f artifacts/ui-baseline/enterprise/paper/comparison.txt ]; then
-            grep -vE '^(PASSED|PLANNED) ' artifacts/ui-baseline/enterprise/paper/comparison.txt | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f artifacts/ui-baseline/worker-dark/runtime/manifest.json ]; then
-            jq -c '.cases[] | select(.status != "passed") | {id, status, reason, observed: .description.observed}' artifacts/ui-baseline/worker-dark/runtime/manifest.json | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f artifacts/ui-baseline/worker-dark/paper/comparison.txt ]; then
-            grep -vE '^PASSED ' artifacts/ui-baseline/worker-dark/paper/comparison.txt | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          tail -n 40 "$RUNNER_TEMP/web-dev.log" || true
-          tail -n 40 "$RUNNER_TEMP/server.log" || true
-      - name: Write ui_paper_artifacts evidence
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-          CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-          WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_paper_artifacts "pnpm --dir packages/ui capture:artifacts && capture:enterprise && capture:worker-dark -- --changed|--all --web-base-url http://127.0.0.1:<free-port> and their compare:paper -- --manifest cycles" "per-shard Paper parity for the artifacts, enterprise and worker-dark manifests with the same assertions as the single previous ui_paper job"
-      - name: Emit evidence handoff to job log
-        if: always()
-        env:
-          EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
-          ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
-          SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_paper_artifacts
   native_worker:
     name: native / cgroup worker smoke
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || (needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), 'native_worker'))) }}
@@ -2852,18 +2057,12 @@ jobs:
       recovery,
       browser,
       e2e,
-      ui_catalog,
       ui_quality,
       ui_reachability,
-      ui_architecture,
-      ui_storybook_browser,
       ui_web,
       ui_web_b,
       ui_web_c,
       ui_web_d,
-      ui_paper_runtime,
-      ui_paper_entitlements,
-      ui_paper_artifacts,
       native_worker,
     ]
     runs-on: ubuntu-24.04
@@ -2917,11 +2116,8 @@ jobs:
           LANE_FOCUSED_UNIT_TESTS: "${{ needs.unit.result }}"
           LANE_FOCUSED_UNIT_TESTS_B: "${{ needs.unit_shard_b.result }}"
           LANE_PROVIDER_TESTS: "${{ needs.provider.result }}"
-          LANE_UI_CATALOG: "${{ needs.ui_catalog.result }}"
           LANE_UI_QUALITY: "${{ needs.ui_quality.result }}"
           LANE_UI_REACHABILITY: "${{ needs.ui_reachability.result }}"
-          LANE_UI_ARCHITECTURE: "${{ needs.ui_architecture.result }}"
-          LANE_UI_STORYBOOK_BROWSER: "${{ needs.ui_storybook_browser.result }}"
           LANE_INTEGRATION_TESTS: "${{ needs.integration.result }}"
           LANE_SECURITY_TESTS: "${{ needs.security.result }}"
           LANE_RECOVERY_TESTS: "${{ needs.recovery.result }}"
@@ -2931,9 +2127,6 @@ jobs:
           LANE_UI_WEB_BROWSER_C: "${{ needs.ui_web_c.result }}"
           LANE_UI_WEB_BROWSER_D: "${{ needs.ui_web_d.result }}"
           LANE_E2E_TESTS: "${{ needs.e2e.result }}"
-          LANE_UI_PAPER_RUNTIME: "${{ needs.ui_paper_runtime.result }}"
-          LANE_UI_PAPER_ENTITLEMENTS: "${{ needs.ui_paper_entitlements.result }}"
-          LANE_UI_PAPER_ARTIFACTS: "${{ needs.ui_paper_artifacts.result }}"
           LANE_NATIVE_WORKER: "${{ needs.native_worker.result }}"
           AFFECTED_LANES: "${{ needs.changes.outputs.lanes }}"
         run: |
@@ -2969,7 +2162,6 @@ jobs:
               "$LANE_FOCUSED_UNIT_TESTS" \
               "$LANE_FOCUSED_UNIT_TESTS_B" \
               "$LANE_PROVIDER_TESTS" \
-              "$LANE_UI_CATALOG" \
               "$LANE_UI_QUALITY" \
               "$LANE_UI_REACHABILITY"
             do
@@ -2979,8 +2171,6 @@ jobs:
               fi
             done
             for heavy_lane in \
-              "$LANE_UI_ARCHITECTURE" \
-              "$LANE_UI_STORYBOOK_BROWSER" \
               "$LANE_INTEGRATION_TESTS" \
               "$LANE_SECURITY_TESTS" \
               "$LANE_RECOVERY_TESTS" \
@@ -3017,7 +2207,6 @@ jobs:
               "$LANE_FOCUSED_UNIT_TESTS" \
               "$LANE_FOCUSED_UNIT_TESTS_B" \
               "$LANE_PROVIDER_TESTS" \
-              "$LANE_UI_CATALOG" \
               "$LANE_UI_QUALITY" \
               "$LANE_UI_REACHABILITY"
             do
@@ -3036,8 +2225,6 @@ jobs:
               ui_web_browser_c \
               ui_web_browser_d \
               e2e_tests \
-              ui_architecture \
-              ui_storybook_browser \
               native_worker
             do
               lane_env="LANE_${lane_key^^}"
@@ -3071,11 +2258,8 @@ jobs:
             "$LANE_FOCUSED_UNIT_TESTS" \
             "$LANE_FOCUSED_UNIT_TESTS_B" \
             "$LANE_PROVIDER_TESTS" \
-            "$LANE_UI_CATALOG" \
             "$LANE_UI_QUALITY" \
               "$LANE_UI_REACHABILITY" \
-            "$LANE_UI_ARCHITECTURE" \
-            "$LANE_UI_STORYBOOK_BROWSER" \
             "$LANE_INTEGRATION_TESTS" \
             "$LANE_SECURITY_TESTS" \
             "$LANE_RECOVERY_TESTS" \

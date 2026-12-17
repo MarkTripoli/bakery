@@ -9,7 +9,6 @@
 /learnings
 /tests
 /apps/web/tests
-/packages/ui/storybook-static
 **/dist
 **/.turbo
 **/coverage

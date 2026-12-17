@@ -14,7 +14,6 @@ import {
   evaluateLaneExpectations,
   evaluateRequiredLanes,
   type LanePolicy,
-  lanesJudgedFor,
   type LaneStatus,
   parsePolicy,
 } from "../../scripts/ci/evaluate.ts";
@@ -64,11 +63,8 @@ const expectedLaneOrder = [
   "focused_unit_tests",
   "focused_unit_tests_b",
   "provider_tests",
-  "ui_catalog",
   "ui_quality",
   "ui_reachability",
-  "ui_architecture",
-  "ui_storybook_browser",
   "integration_tests",
   "security_tests",
   "recovery_tests",
@@ -78,9 +74,6 @@ const expectedLaneOrder = [
   "ui_web_browser_c",
   "ui_web_browser_d",
   "e2e_tests",
-  "ui_paper_runtime",
-  "ui_paper_entitlements",
-  "ui_paper_artifacts",
   "native_worker",
 ];
 
@@ -432,12 +425,7 @@ test("evidence rejects duplicate keys and unpinned dependencies", async () => {
 test("ci aggregate runs rails and diff checks", async () => {
   const workflow = await readWorkflow("ci.yml");
   assert(workflow.includes("git_diff_check:"));
-  const storybookBuild = workflow.indexOf(
-    "run: pnpm --dir packages/ui build-storybook",
-  );
-  const railsTest = workflow.indexOf("run: pnpm test:rails");
-  assert(storybookBuild >= 0);
-  assert(railsTest > storybookBuild);
+  assert(workflow.includes("run: pnpm test:rails"));
   assert(workflow.includes("run: git diff --check"));
   assert(workflow.includes("WORKFLOW_SHA: ${{ github.workflow_sha }}"));
 });
@@ -445,7 +433,7 @@ test("ci aggregate runs rails and diff checks", async () => {
 test("ordinary backend e2e launches the preset full stack in a delegated cgroup", async () => {
   const workflow = await readWorkflow("ci.yml");
   const e2eStart = workflow.indexOf("\n  e2e:\n");
-  const e2eEnd = workflow.indexOf("\n  ui_catalog:\n", e2eStart);
+  const e2eEnd = workflow.indexOf("\n  ui_quality:\n", e2eStart);
   assert(
     e2eStart >= 0 && e2eEnd > e2eStart,
     "backend e2e job block not found",
@@ -534,9 +522,6 @@ test("web lanes pick free ports instead of fixed shared-host ports", async () =>
       "ui_web_b",
       "ui_web_c",
       "ui_web_d",
-      "ui_paper_runtime",
-      "ui_paper_entitlements",
-      "ui_paper_artifacts",
     ]
   ) {
     const body = job(name);
@@ -617,14 +602,8 @@ test("ordinary ci evidence writers propagate workflow SHA locally", async () => 
       "security",
       "semantic_metadata",
       "typecheck",
-      "ui_architecture",
-      "ui_catalog",
-      "ui_paper_artifacts",
-      "ui_paper_entitlements",
-      "ui_paper_runtime",
       "ui_quality",
       "ui_reachability",
-      "ui_storybook_browser",
       "ui_web",
       "ui_web_b",
       "ui_web_c",
@@ -651,7 +630,7 @@ test("required-checks policy matches ci.yml lane wiring exactly", async () => {
   const aggregateBlock = workflow.slice(workflow.indexOf("  aggregate:"));
   assert(aggregateBlock.includes("Reject invalid direct lane results"));
   assert(aggregateBlock.includes("LANE_RAILS:"));
-  assert(aggregateBlock.includes("LANE_UI_PAPER_RUNTIME:"));
+  assert(aggregateBlock.includes("LANE_UI_QUALITY:"));
   assert(!aggregateBlock.includes("scripts/ci/release-evidence.ts"));
   assert(!aggregateBlock.includes("scripts/ci/evaluate.ts"));
   assert(!aggregateBlock.includes("RUN_LANE_LOG_MANIFEST"));
@@ -1954,18 +1933,8 @@ test("CI handoff preserves policy artifacts and transfers them portably", async 
   const policy = parsePolicy(
     await readFile("scripts/ci/required-checks.json", "utf8"),
   );
-  const artifactLanes = policy.lanes.filter((lane) => lane.artifacts.length);
-  assertEquals(artifactLanes.map((lane) => lane.lane), ["ui_paper_runtime"]);
+  assertEquals(policy.lanes.filter((lane) => lane.artifacts.length), []);
   const ciWorkflow = await readWorkflow("ci.yml");
-  const uiPaperStep = ciWorkflow.match(
-    /- name: Write ui_paper_runtime evidence[\s\S]*?run: node [^\n]*write-evidence\.ts ui_paper_runtime [^\n]*/,
-  );
-  assert(uiPaperStep, "ui_paper_runtime evidence step not found");
-  const declared = uiPaperStep[0].trim().split(" ").at(-1);
-  assertEquals(
-    declared,
-    artifactLanes[0].artifacts.map((artifact) => artifact.path).join(","),
-  );
   assert(!ciWorkflow.includes("actions/upload-artifact@"));
   assert(ciWorkflow.includes("scripts/ci/release-evidence.ts emit-log"));
   assert(!ciWorkflow.includes("actions/download-artifact@"));
@@ -1979,24 +1948,6 @@ test("CI handoff preserves policy artifacts and transfers them portably", async 
     );
     assertEquals(matches.length, 1, `expected one evidence job for ${lane}`);
   }
-  const uiPaperFailureSummary = ciWorkflow.match(
-    /- name: Summarize failure[\s\S]*?tail -n 40 "\$RUNNER_TEMP\/web-dev\.log" \|\| true/,
-  );
-  assert(uiPaperFailureSummary, "ui_paper failure summary step not found");
-  const summary = uiPaperFailureSummary[0];
-  assert(summary.includes("if: failure()"));
-  assert(summary.includes(
-    'jq -c \'.cases[] | select(.kind == "route" and (.status != "passed" or .contentBox == null)) | {id, status, reason, observed: .description.observed}\' artifacts/ui-baseline/runtime/manifest.json',
-  ));
-  assert(summary.includes(
-    "grep -vE '^PASSED ' artifacts/ui-baseline/paper/comparison.txt",
-  ));
-  assert(summary.includes(
-    'tail -n 40 "$RUNNER_TEMP/web-dev.log" || true',
-  ));
-  assert(!summary.includes("HANDOFF_DIR"));
-  assert(!summary.includes("cp -r"));
-  assert(!summary.includes("Failure diagnostics:"));
   assert(!ciWorkflow.includes("RUNNER_TEMP/diagnostics/"));
   assert(!ciWorkflow.includes("HANDOFF_DIR/diagnostics/"));
   assert(!ciWorkflow.includes("Failure diagnostics:"));
@@ -2170,47 +2121,7 @@ ${body}
   }
 });
 
-test("storybook browser lane serves on a free port, not 6006", async () => {
-  const workflow = await readWorkflow("ci.yml");
-  const [, jobsBlock] = workflow.split(/^jobs:\n/m);
-  const body = workflowJob(jobsBlock, "ui_storybook_browser");
-  assert(!body.includes("6006"), "no fixed 6006 in the lane");
-  const pick = body.indexOf("- name: Pick a free Storybook port");
-  assert(pick >= 0, "port step exists");
-  assert(body.includes('listen(0,"127.0.0.1"'), "port step listens on 0");
-  assert(
-    body.includes('echo "STORYBOOK_PORT=$port" >> "$GITHUB_ENV"'),
-    "port exported to GITHUB_ENV",
-  );
-  const serve = body.indexOf('--port "$STORYBOOK_PORT"');
-  assert(serve > pick, "serve uses the picked port after the pick step");
-  const readiness = body.split(
-    'curl -fsS "http://127.0.0.1:$STORYBOOK_PORT/index.json"',
-  ).length - 1;
-  assert(readiness >= 2, "both readiness curls use the picked port");
-  const owner = body.indexOf(
-    'kill -0 "$(cat "$RUNNER_TEMP/storybook-static.pid")"',
-  );
-  assert(owner > serve, "ownership check follows serve");
-  assert(
-    body.includes("BASE_URL: http://127.0.0.1:${{ env.STORYBOOK_PORT }}"),
-    "BASE_URL derives from the picked port",
-  );
-  const run = body.indexOf(
-    "run: node scripts/ci/run-browser-checks.mjs storybook",
-  );
-  assert(run > owner, "browser checks run after the ownership check");
-  const evidence = body.slice(
-    body.indexOf("- name: Write ui_storybook_browser evidence"),
-  );
-  assert(evidence.includes("if: always()"), "evidence step always runs");
-  assert(
-    evidence.includes("BASE_URL=http://127.0.0.1:$STORYBOOK_PORT"),
-    "evidence records the real port",
-  );
-});
-
-test("only the paper parity jobs may fail without failing the run", async () => {
+test("only informational jobs may fail without failing the run", async () => {
   const workflow = await readWorkflow("ci.yml");
   const informational = jobIdsOf(workflow)
     .map((id) => jobBodyOf(workflow, id))
@@ -2222,47 +2133,12 @@ test("only the paper parity jobs may fail without failing the run", async () => 
 const requiredChecksPolicy = async () =>
   parsePolicy(await readFile("scripts/ci/required-checks.json", "utf8"));
 
-const paperLanes = [
-  "ui_paper_runtime",
-  "ui_paper_entitlements",
-  "ui_paper_artifacts",
-];
-
 const everyLane = (
   policy: Awaited<ReturnType<typeof requiredChecksPolicy>>,
   status: (lane: LanePolicy) => LaneStatus,
 ) => Object.fromEntries(policy.lanes.map((lane) => [lane.lane, status(lane)]));
 
-test("the policy marks the three paper parity lanes informational and no other", async () => {
-  const policy = await requiredChecksPolicy();
-  assertEquals(
-    policy.lanes.filter((lane) => lane.informational === true)
-      .map((lane) => lane.lane),
-    paperLanes,
-  );
-});
-
-test("a failed paper parity lane does not fail the lane expectations of a push or nightly run", async () => {
-  const policy = await requiredChecksPolicy();
-  const lanes = everyLane(
-    policy,
-    (lane) => paperLanes.includes(lane.lane) ? "failure" : "success",
-  );
-  for (const event of ["push", "schedule", "workflow_dispatch"]) {
-    assertEquals(evaluateLaneExpectations(lanes, policy, event), {
-      ok: true,
-      failures: [],
-    });
-    assertEquals(
-      lanesJudgedFor(policy, event).some((lane) =>
-        paperLanes.includes(lane.lane)
-      ),
-      false,
-    );
-  }
-});
-
-test("a failed lane that is not paper parity still fails a push run", async () => {
+test("a failed lane still fails a push run", async () => {
   const policy = await requiredChecksPolicy();
   const lanes = everyLane(
     policy,
@@ -2271,18 +2147,6 @@ test("a failed lane that is not paper parity still fails a push run", async () =
   assertEquals(evaluateLaneExpectations(lanes, policy, "push").failures, [
     "integration_tests: expected success, observed failure",
   ]);
-});
-
-test("a pull request still expects the paper parity lanes to be skipped", async () => {
-  const policy = await requiredChecksPolicy();
-  const lanes = everyLane(policy, () => "success");
-  const failures = evaluateLaneExpectations(lanes, policy, "pull_request")
-    .failures;
-  assert(
-    paperLanes.every((lane) =>
-      failures.includes(`${lane}: expected skipped, observed success`)
-    ),
-  );
 });
 
 test("full integration runs only on the fast hosts of the heavy pool", async () => {

@@ -21,7 +21,6 @@
     "@bakery/integration-linear": "workspace:*",
     "@bakery/integration-sdk": "workspace:*",
     "@bakery/integration-slack": "workspace:*",
-    "@bakery/ui": "workspace:*",
     "@codemirror/commands": "6.11.2",
     "@codemirror/lang-javascript": "6.2.5",
     "@codemirror/lang-json": "6.0.2",

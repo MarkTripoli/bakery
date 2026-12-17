@@ -20,7 +20,6 @@ test("web, ui, i18n, stylesheets and the browser runner all count as the browser
   for (
     const path of [
       "apps/web/src/pages/library/WorkflowEditorPage.tsx",
-      "packages/ui/src/steps.css",
       "packages/i18n/src/en.json",
       "styles/tokens.css",
       "scripts/ci/run-browser-checks.mjs",
@@ -43,7 +42,6 @@ test("the surface follows the workspace packages apps/web depends on, transitive
   for (
     const prefix of [
       "apps/web/",
-      "packages/ui/",
       "packages/i18n/",
       "packages/config/",
       "packages/contracts/",

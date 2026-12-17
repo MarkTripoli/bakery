@@ -162,22 +162,7 @@ test("affectedLanes maps each table row to its heavy lanes", () => {
     "ui_web_browser_b",
     "ui_web_browser_c",
     "ui_web_browser_d",
-    "ui_catalog",
     "ui_quality",
-    "ui_architecture",
-    "ui_storybook_browser",
-    "ui_paper_runtime",
-    "ui_paper_entitlements",
-    "ui_paper_artifacts",
-  ]);
-  assertEquals(affectedLanes([entry("M", "packages/ui/src/button.tsx")]), [
-    "ui_catalog",
-    "ui_quality",
-    "ui_architecture",
-    "ui_storybook_browser",
-    "ui_paper_runtime",
-    "ui_paper_entitlements",
-    "ui_paper_artifacts",
   ]);
   assertEquals(affectedLanes([entry("M", "packages/contracts/src/user.ts")]), [
     "contract_description_gate",
@@ -319,8 +304,6 @@ test("unknown, infra, fixture, helper, baseline and manifest paths fall back to 
       ".github/workflows/ci.yml",
       "infra/main.tf",
       "packages/config/deno.json",
-      "packages/ui/storybook.config.ts",
-      "packages/ui/storybook-static/index.html",
       "docs/technical-design/ui-baselines/web-shell.png",
       "package.json",
       "pnpm-lock.yaml",
@@ -391,23 +374,17 @@ test("the workflow routes affected pushes through the lane union", async () => {
     'if [[ "$LANE_DOCS_VALIDATION" != skipped ]]; then',
   );
   // Every heavy lane's `if` admits the affected route exactly through its own
-  // lane key (mirroring required-checks.json lane keys), and the parity
-  // shards keep their existing prerequisite needs guards.
+  // lane key (mirroring required-checks.json lane keys).
   const jobLineByKey: [string, string][] = [
     ["integration", "integration_tests"],
     ["security", "security_tests"],
     ["recovery", "recovery_tests"],
     ["browser", "browser_tests"],
     ["e2e", "e2e_tests"],
-    ["ui_architecture", "ui_architecture"],
-    ["ui_storybook_browser", "ui_storybook_browser"],
     ["ui_web", "ui_web_browser"],
     ["ui_web_b", "ui_web_browser_b"],
     ["ui_web_c", "ui_web_browser_c"],
     ["ui_web_d", "ui_web_browser_d"],
-    ["ui_paper_runtime", "ui_paper_runtime"],
-    ["ui_paper_entitlements", "ui_paper_entitlements"],
-    ["ui_paper_artifacts", "ui_paper_artifacts"],
     ["native_worker", "native_worker"],
   ];
   for (const [jobId, laneKey] of jobLineByKey) {
@@ -425,17 +402,5 @@ test("the workflow routes affected pushes through the lane union", async () => {
       `needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), '${laneKey}')`,
       `${jobId}: ${laneKey}`,
     );
-  }
-  for (
-    const shard of [
-      "ui_paper_runtime",
-      "ui_paper_entitlements",
-      "ui_paper_artifacts",
-    ]
-  ) {
-    const job = workflow.slice(workflow.indexOf(`  ${shard}:`));
-    assertStringIncludes(job, "needs.ui_catalog.result == 'success'");
-    assertStringIncludes(job, "needs.ui_quality.result == 'success'");
-    assertStringIncludes(job, "needs.ui_storybook_browser.result == 'success'");
   }
 });

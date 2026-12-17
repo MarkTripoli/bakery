@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 const FAVICON_DIR = new URL("../../../assets/brand/favicon/", import.meta.url);
 const THEME_CSS = new URL(
-  "../../../packages/ui/src/foundations/theme.css",
+  "../src/styles/legacy/foundations/theme.css",
   import.meta.url,
 );
 

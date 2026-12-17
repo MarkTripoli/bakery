@@ -23,9 +23,6 @@
       "passThroughEnv": ["SENTRY_AUTH_TOKEN"],
       "cache": false
     },
-    "build-storybook": {
-      "outputs": ["storybook-static/**"]
-    },
     "typecheck": {
       "dependsOn": ["^typecheck"],
       "outputs": []

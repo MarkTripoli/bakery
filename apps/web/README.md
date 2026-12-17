@@ -9,13 +9,11 @@ pnpm --dir packages/ui storybook
 ```
 
 The web host retains the theme bootstrap and the host-owned Settings navigation
-fixture used by its browser contract checks. Shared stories use local demo
-state; they do not call the Bakery API or authenticate users.
+fixture used by its browser contract checks.
 
 Paper and [the design specification](../../docs/technical-design/DESIGN.md)
 provide the visual reference. Components use native HTML controls where they
-cover the interaction. The public API lives in `packages/ui/src/index.ts`;
-product screens import from `@bakery/ui` and own their routing and data calls.
+cover the interaction. Product screens own their routing and data calls.
 
 The task inbox retains the current rows while a filter or page query fetches.
 Cursor controls stay disabled during placeholder, fetch, offline, reconnecting,
@@ -29,19 +27,3 @@ Unknown outcomes require an explicit retry with the same immutable input and
 key; late or mismatched receipts do not establish admission. This transport
 boundary does not publish a coding preset or provide its plan producer or
 executor.
-
-## Checks
-
-```sh
-pnpm --dir packages/ui build-storybook
-pnpm ui:stories:check
-pnpm --dir packages/ui exec playwright test
-```
-
-Playwright opens Storybook and checks the canonical story bindings and component
-interactions. Visual comparison against Paper remains a later phase.
-
-Shared components are organized as atoms, molecules, organisms, and templates.
-The [authored catalog](../../docs/technical-design/ui-baselines/components.json)
-owns their semantic IDs and design responsibilities. Storybook binds every ID to
-one real React specimen so omissions can be detected by browser checks.

@@ -4,7 +4,7 @@ import {
   initialPaneSize,
   paneAfterKey,
   resizedPane,
-} from "../../packages/ui/src/foundations/pane-size.ts";
+} from "../../apps/web/src/components/workflow/pane-size.ts";
 
 test("panel widths stay inside their limits and snap to quarters", () => {
   assertEquals(resizedPane("panels", 5), { width: 18, minimized: false });

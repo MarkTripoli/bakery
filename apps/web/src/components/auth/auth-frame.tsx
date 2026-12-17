@@ -9,7 +9,7 @@ import {
   TriangleAlertIcon,
   UserIcon,
 } from "lucide-react";
-import { LogoMark } from "@bakery/ui";
+import { LogoMark } from "@/components/brand/logo-mark";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,7 +54,7 @@ export function AuthFrame({ children }: { readonly children: ReactNode }) {
           className="flex items-center justify-center gap-2.5 text-base font-semibold"
           data-slot="auth-brand"
         >
-          <LogoMark variant="rail" />
+          <LogoMark />
           <span aria-hidden="true">Bakery</span>
         </div>
         <Card className="[--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(8)]">

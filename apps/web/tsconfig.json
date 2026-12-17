@@ -13,7 +13,6 @@
     "moduleResolution": "Bundler",
     "paths": {
       "@/*": ["./src/*"],
-      "@bakery/ui": ["../../packages/ui/src/index.ts"],
       "@bakery/integration-sdk/web": [
         "../../packages/integration-sdk/src/web-provider.ts"
       ],
@@ -32,7 +31,6 @@
   },
   "include": [
     "src",
-    "../../packages/ui/src",
     "../../packages/integration-linear/src/web",
     "../../packages/integration-sdk/src/web-provider.ts",
     "../../packages/integration-sdk/src/provider-manifest.ts"

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { splitFrontMatter } from "../../packages/ui/src/markdown-front-matter.ts";
+import { splitFrontMatter } from "../../apps/web/src/lib/markdown-front-matter.ts";
 
 const file = (...lines: string[]) => lines.join("\n");
 

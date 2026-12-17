@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { problemIndexFrom } from "../../packages/ui/src/code-problem-order.ts";
+import { problemIndexFrom } from "../../apps/web/src/components/code-editor/code-problem-order.ts";
 
 const positions = [10, 40, 90];
 

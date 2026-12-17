@@ -22,7 +22,6 @@ export function selectBrowserChecks(entries) {
     return {
       full: true,
       webSpecs: [],
-      storybook: true,
       reason: "empty or unavailable diff",
     };
   }
@@ -35,7 +34,6 @@ export function selectBrowserChecks(entries) {
     return {
       full: true,
       webSpecs: [],
-      storybook: true,
       reason: "added/renamed/deleted or unknown-status browser test",
     };
   }
@@ -43,13 +41,11 @@ export function selectBrowserChecks(entries) {
   for (const path of paths) {
     if (
       path.startsWith("docs/technical-design/") ||
-      path.startsWith("packages/ui/") ||
       path.startsWith("packages/i18n/")
     ) {
       return {
         full: true,
         webSpecs: [],
-        storybook: true,
         reason: `shared UI input: ${path}`,
       };
     }
@@ -61,7 +57,6 @@ export function selectBrowserChecks(entries) {
       return {
         full: true,
         webSpecs: [],
-        storybook: true,
         reason: `shared-admin fixture ordering: ${path}`,
       };
     }
@@ -85,14 +80,12 @@ export function selectBrowserChecks(entries) {
     return {
       full: true,
       webSpecs: [],
-      storybook: true,
       reason: `shared or unknown input: ${path}`,
     };
   }
   return {
     full: false,
     webSpecs: [...webSpecs].sort(),
-    storybook: false,
     reason: "known consumer ownership",
   };
 }
@@ -108,7 +101,6 @@ export function readBrowserSelection(env = process.env, git = execFileSync) {
     ? {
       full: false,
       webSpecs: [],
-      storybook: selected.storybook,
       reason: `push capped to core consumers (was: ${selected.reason})`,
     }
     : selected;
@@ -119,7 +111,6 @@ function readRawSelection(env = process.env, git = execFileSync) {
     return {
       full: true,
       webSpecs: [],
-      storybook: true,
       reason: "explicit full coverage",
     };
   }
@@ -147,7 +138,6 @@ function readRawSelection(env = process.env, git = execFileSync) {
       ? {
         full: true,
         webSpecs: [],
-        storybook: true,
         reason: "malformed git change statuses",
       }
       : selectBrowserChecks(entries);
@@ -156,7 +146,6 @@ function readRawSelection(env = process.env, git = execFileSync) {
     return {
       full: true,
       webSpecs: [],
-      storybook: true,
       reason: `diff fallback: ${error.message}`,
     };
   }
@@ -167,7 +156,6 @@ export function retainExistingConsumers(selection, testExists) {
     ? {
       full: true,
       webSpecs: [],
-      storybook: true,
       reason: "removed/renamed consumer test: full fallback",
     }
     : selection;

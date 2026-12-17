@@ -1,5 +1,0 @@
-{
-  "schemaVersion": 1,
-  "description": "Ratchet ledger for guardrail findings that predate the rule. Counts may only shrink versus the merge base; stale (too high) counts fail the check. Rule, module path and subject (element tag or composition id) key each record.",
-  "entries": []
-}

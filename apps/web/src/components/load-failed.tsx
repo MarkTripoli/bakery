@@ -1,5 +1,5 @@
 import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
-import { Scene, type SceneId } from "@bakery/ui";
+import { Scene, type SceneId } from "@/components/brand/scene";
 import { LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,7 +10,6 @@ import {
   EmptyMedia,
 } from "@/components/ui/empty";
 import { cn } from "@/lib/utils";
-import { useTheme } from "../app/theme-provider.tsx";
 
 export type LoadFailedStateProps =
   & Omit<
@@ -51,7 +50,6 @@ export function LoadFailedState(
     ...rest
   }: LoadFailedStateProps,
 ) {
-  const { resolvedTheme } = useTheme();
   const Title = (headingLevel ?? (variant === "page" ? 1 : 2)) === 1
     ? "h1"
     : "h2";
@@ -73,7 +71,7 @@ export function LoadFailedState(
         {scene
           ? (
             <EmptyMedia>
-              <Scene scene={scene} theme={resolvedTheme} />
+              <Scene scene={scene} />
             </EmptyMedia>
           )
           : null}

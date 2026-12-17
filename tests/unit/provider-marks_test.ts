@@ -64,7 +64,7 @@ test("each mark has a source, a guideline and a date, and a light and a dark fil
 
 test("the registry imports exactly the files the README records", async () => {
   const registry = await readFile(
-    new URL("../../packages/ui/src/atoms/provider-marks.ts", import.meta.url),
+    new URL("../../apps/web/src/lib/provider-marks.ts", import.meta.url),
     "utf8",
   );
   const imported = [

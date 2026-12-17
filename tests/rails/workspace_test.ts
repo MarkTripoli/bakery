@@ -1,7 +1,6 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
-import { createRequire } from "node:module";
 import { isMap, isSeq, parseDocument } from "yaml";
 import { implementedActions } from "../../packages/contracts/src/implemented-actions.ts";
 import {
@@ -800,138 +799,6 @@ test("semantic metadata runs only on supported backend events", async () => {
   assert(!workflow.includes("Reject unsupported semantic metadata event"));
 });
 
-test("UI contraction uses current main for feature dispatch", async () => {
-  const workflow = await read(".github/workflows/ci.yml");
-  // A manual dispatch and the nightly schedule carry no event base, so the
-  // router must resolve one (current main) and the contraction ratchet must
-  // consume it: `github.event.before` alone hands the lane an empty argument
-  // and fails the whole full route.
-  assert(
-    workflow.includes("      base_sha: ${{ steps.base.outputs.base_sha }}"),
-  );
-  assert(workflow.includes("origin/$DEFAULT_BRANCH^{commit}"));
-  assert(workflow.includes(
-    "UI_ARCHITECTURE_BASE: ${{ github.event.pull_request.base.sha || github.event.before || needs.changes.outputs.base_sha }}",
-  ));
-  assert(
-    !workflow.includes(
-      "UI_ARCHITECTURE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}",
-    ),
-  );
-});
-
-test("UI browser CI runs every package Playwright spec", async () => {
-  const workflow = await read(".github/workflows/ci.yml");
-  const document = parseDocument(workflow);
-  assertEquals(document.errors, []);
-  const steps = document.getIn(["jobs", "ui_storybook_browser", "steps"], true);
-  assert(isSeq(steps));
-  assert(steps.items.some((step) =>
-    isMap(step) &&
-    step.get("run") === "node scripts/ci/run-browser-checks.mjs storybook"
-  ));
-  const { browserCommands } = await import("../../scripts/ci/browser-plan.mjs");
-  assertEquals(
-    browserCommands("storybook", { full: true, storybook: true, webSpecs: [] }),
-    [{ packageDir: "packages/ui", mode: "full", requireCore: false }],
-  );
-  const executor = await read("scripts/ci/run-browser-checks.mjs");
-  assert(
-    /spawnSync\("pnpm", \[\s*"--dir",\s*packageDir,\s*"exec",\s*"playwright",\s*"test",\s*\.\.\.args,?\s*\], \{/
-      .test(executor),
-    "Storybook executor must run Playwright without a file selector",
-  );
-  // The only arguments are project and shard flags, never a spec path.
-  assert(executor.includes('flatMap((project) => ["--project", project])'));
-  assert(executor.includes("`--shard=${slice}`"));
-  assert(
-    executor.includes(
-      "const commands = browserCommands(lane, selection, shard);",
-    ),
-  );
-  assert(executor.includes("run(command);"));
-  const uiRequire = createRequire(
-    new URL("../../packages/ui/package.json", import.meta.url),
-  );
-  const frameworkRequire = createRequire(
-    uiRequire.resolve("@storybook/react-vite"),
-  );
-  const reactRequire = createRequire(
-    frameworkRequire.resolve("@storybook/react"),
-  );
-  const docgenRequire = createRequire(reactRequire.resolve("react-docgen"));
-  const parser: unknown = docgenRequire("@babel/parser");
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === "object" && value !== null && !Array.isArray(value);
-  const node = (value: unknown, type: string): Record<string, unknown> => {
-    assert(isRecord(value));
-    assertEquals(value.type, type);
-    return value;
-  };
-  const properties = (value: unknown): Map<string, unknown> => {
-    const object = node(value, "ObjectExpression");
-    assert(Array.isArray(object.properties));
-    const entries = new Map<string, unknown>();
-    for (const member of object.properties) {
-      const property = node(member, "ObjectProperty");
-      assertEquals(property.computed, false);
-      assertEquals(property.shorthand, false);
-      assert(isRecord(property.key));
-      const name = property.key.type === "Identifier"
-        ? property.key.name
-        : node(property.key, "StringLiteral").value;
-      assert(typeof name === "string");
-      assert(!entries.has(name), `duplicate config property: ${name}`);
-      entries.set(name, property.value);
-    }
-    return entries;
-  };
-  assert(isRecord(parser) && typeof parser.parse === "function");
-  const tree: unknown = parser.parse(
-    await read("packages/ui/playwright.config.ts"),
-    {
-      sourceType: "module",
-      plugins: ["typescript"],
-    },
-  );
-  const program = node(node(tree, "File").program, "Program");
-  assert(Array.isArray(program.body));
-  assertEquals(program.body.length, 2);
-  const imports = node(program.body[0], "ImportDeclaration");
-  assertEquals(node(imports.source, "StringLiteral").value, "@playwright/test");
-  assert(Array.isArray(imports.specifiers));
-  assert(imports.specifiers.some((value: unknown) => {
-    const specifier = node(value, "ImportSpecifier");
-    return node(specifier.imported, "Identifier").name === "defineConfig" &&
-      node(specifier.local, "Identifier").name === "defineConfig";
-  }));
-  const exported = node(program.body[1], "ExportDefaultDeclaration");
-  const call = node(exported.declaration, "CallExpression");
-  assertEquals(node(call.callee, "Identifier").name, "defineConfig");
-  assert(Array.isArray(call.arguments));
-  assertEquals(call.arguments.length, 1);
-  const config = properties(call.arguments[0]);
-  assertEquals(node(config.get("testDir"), "StringLiteral").value, "./tests");
-  const projects = node(config.get("projects"), "ArrayExpression");
-  assert(Array.isArray(projects.elements));
-  assertEquals(projects.elements.length, 1);
-  const project = properties(projects.elements[0]);
-  assertEquals(node(project.get("name"), "StringLiteral").value, "chromium");
-  assert(!project.has("testDir"));
-  for (const scope of [config, project]) {
-    for (const filter of ["testMatch", "testIgnore", "grep", "grepInvert"]) {
-      assert(
-        !scope.has(filter),
-        `config must not narrow discovery with ${filter}`,
-      );
-    }
-  }
-  assert(
-    !workflow.includes(
-      "playwright test tests/storybook.spec.ts",
-    ),
-  );
-});
 test("backend CI requires the auth browser lane and its evidence", async () => {
   const workflow = await read(".github/workflows/ci.yml");
   assert(workflow.includes("browser:\n"));
@@ -974,36 +841,6 @@ test("every required-checks policy names the exact workflow it targets", async (
 
 test("runner-label policy rail runs through the Node test package", async () => {
   await runPnpmScript("test:runner-label-policy");
-});
-
-test("UI architecture rails run in the lane that owns their execution", async () => {
-  // ui:architecture:check and ui:architecture:test are the two heaviest rails
-  // in the repository (around nine minutes together on a gate runner). The
-  // `ui / tokens and architecture` lane executes both on every run this lane
-  // runs in, so re-executing them here only bought a second copy of the same
-  // nine minutes. This test keeps the invariant that matters — the rails are
-  // declared and a CI lane runs them — and fails if either script or either
-  // lane step disappears.
-  const scripts = JSON.parse(await read("package.json")).scripts as
-    | Record<string, string>
-    | undefined;
-  for (const command of ["ui:architecture:check", "ui:architecture:test"]) {
-    assert(
-      typeof scripts?.[command] === "string",
-      `${command} must remain a workspace script`,
-    );
-  }
-  const workflow = await read(".github/workflows/ci.yml");
-  const start = workflow.indexOf("\n  ui_quality:\n");
-  const end = workflow.indexOf("\n  ui_storybook_browser:\n", start);
-  assert(start >= 0 && end > start, "ui_quality job block not found");
-  const lane = workflow.slice(start, end);
-  for (const command of ["ui:architecture:check", "ui:architecture:test"]) {
-    assert(
-      lane.includes(command),
-      `the ui / tokens and architecture lane must run ${command}`,
-    );
-  }
 });
 
 test("a scheduled red run records itself as a tracking issue", async () => {

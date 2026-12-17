@@ -57,7 +57,7 @@ const hasPrefix = (path: string, prefix: string) => {
 };
 
 const isWebZone = (path: string) =>
-  hasPrefix(path, "apps/web/") || hasPrefix(path, "packages/ui/") ||
+  hasPrefix(path, "apps/web/") ||
   isProviderWebZone(path);
 
 const isProviderWebZone = (path: string) =>
@@ -256,7 +256,6 @@ const WEB_ALLOWED = [
   ...SERVER_ALLOWED,
   "@bakery/integration-sdk/web",
   "react",
-  "@bakery/ui",
   "@bakery/i18n",
 ];
 const DEFINITION_ALLOWED = [

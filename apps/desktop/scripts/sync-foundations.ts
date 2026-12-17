@@ -29,7 +29,7 @@ const BRAND = [
 ] as const;
 
 const source = new URL(
-  "../../../packages/ui/src/foundations/",
+  "../../web/src/styles/legacy/foundations/",
   import.meta.url,
 );
 const target = new URL("../web/foundations/", import.meta.url);

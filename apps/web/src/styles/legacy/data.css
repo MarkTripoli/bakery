@@ -1,0 +1,64 @@
+@import "./foundations/index.css";
+
+.ui-breadcrumbs a {
+  min-block-size: var(--target-min);
+  min-inline-size: var(--target-min);
+}
+.ui-breadcrumbs {
+  color: var(--ink-secondary);
+  font: var(--text-small);
+}
+.ui-breadcrumbs ol {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  list-style: none;
+  margin: var(--space-0);
+  padding: var(--space-0);
+}
+.ui-breadcrumbs li:not(:last-child)::after {
+  color: var(--ink-ghost);
+  content: "/";
+  margin-inline-start: var(--space-1-5);
+}
+.ui-breadcrumbs a {
+  align-items: center;
+  display: inline-flex;
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+.ui-breadcrumbs a:hover {
+  color: var(--ink-primary);
+}
+.ui-code-block {
+  background: var(--color-syntax-surface);
+  border-radius: var(--radius-sm);
+  color: var(--color-syntax-foreground);
+  margin: var(--space-0);
+  max-inline-size: 100%;
+  overflow: auto;
+  padding: var(--space-3);
+  position: relative;
+}
+.ui-invisible-mark {
+  padding-inline: var(--space-1);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-amber-soft);
+  color: var(--ink-primary);
+  font-style: normal;
+  white-space: nowrap;
+}
+.ui-code-block .ui-invisible-mark {
+  color: var(--color-syntax-foreground);
+}
+@keyframes ui-combobox-loading {
+  to {
+    opacity: 0.56;
+  }
+}
+
+[data-ui-region="machine-readouts"] {
+  padding-block: var(--space-2) var(--space-4);
+}

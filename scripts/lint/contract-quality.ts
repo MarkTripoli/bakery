@@ -409,7 +409,7 @@ function resolveImport(filename: string, source: string): string {
 
 function isClientRoot(filename: string): boolean {
   const path = normalizePath(filename);
-  return ["apps/web", "packages/ui"].some((root) =>
+  return ["apps/web"].some((root) =>
     path === root || path.startsWith(`${root}/`) || path.includes(`/${root}/`)
   );
 }

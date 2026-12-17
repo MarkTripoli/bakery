@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { devicePointOf } from "../../packages/ui/src/molecules/device-screen-point.ts";
+import { devicePointOf } from "../../apps/web/src/pages/task-tools/device-screen-point.ts";
 
 const glass = { left: 100, top: 50, width: 200, height: 400 };
 

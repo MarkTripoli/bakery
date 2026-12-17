@@ -9,14 +9,14 @@ on:
     branches: [main]
     paths:
       - "apps/desktop/**"
-      - "packages/ui/src/foundations/**"
+      - "apps/web/src/styles/legacy/foundations/**"
       - "docs/technical-design/enterprise-mocks/fonts/**"
       - ".github/workflows/desktop-linux.yml"
   push:
     branches: [main]
     paths:
       - "apps/desktop/**"
-      - "packages/ui/src/foundations/**"
+      - "apps/web/src/styles/legacy/foundations/**"
       - "docs/technical-design/enterprise-mocks/fonts/**"
       - ".github/workflows/desktop-linux.yml"
   workflow_dispatch:

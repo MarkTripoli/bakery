@@ -459,12 +459,12 @@ test("verifyRun denies a candidate diff touching the policy or capture script", 
     run(),
     jobs,
     [pull()],
-    ["packages/ui/scripts/capture-stories.mjs"],
+    ["scripts/ci/capture-stories.mjs"],
     expected,
   );
   assertEquals(
     captureEditResult.failures,
-    ["gate: candidate modifies packages/ui/scripts/capture-stories.mjs"],
+    ["gate: candidate modifies scripts/ci/capture-stories.mjs"],
   );
 });
 
@@ -583,13 +583,11 @@ test("verifyRun denies a candidate diff touching paper-baselines.json", () => {
   ]);
 });
 
-test("verifyRun denies a candidate diff touching the route ledger, enterprise baselines or catalog", () => {
+test("verifyRun denies a candidate diff touching the route ledger or enterprise baselines", () => {
   for (
     const path of [
       "docs/technical-design/ui-baselines/route-references.json",
-      "docs/technical-design/ui-baselines/guardrail-baseline.json",
       "docs/technical-design/ui-baselines/enterprise-baselines.json",
-      "packages/ui/catalog/route-references.ts",
     ]
   ) {
     const result = verifyRun(policy, run(), jobs, [pull()], [path], expected);
@@ -682,11 +680,11 @@ test("verifyRun denies a rename that moves a gate-defining file out of scripts/c
   // `previous_filename`; the CLI flattens both into changedPaths before
   // calling verifyRun (see enumerateChangedPaths tests below).
   const result = verifyRun(policy, run(), jobs, [pull()], [
-    "packages/ui/tools/capture-stories.mjs",
-    "packages/ui/scripts/capture-stories.mjs",
+    "tools/capture-stories.mjs",
+    "scripts/ci/capture-stories.mjs",
   ], expected);
   assertEquals(result.failures, [
-    "gate: candidate modifies packages/ui/scripts/capture-stories.mjs",
+    "gate: candidate modifies scripts/ci/capture-stories.mjs",
   ]);
 });
 

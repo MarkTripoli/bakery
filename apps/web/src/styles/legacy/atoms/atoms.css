@@ -1,0 +1,11 @@
+@import "../foundations/index.css";
+.ui-data-text {
+  color: var(--ink-primary);
+  display: inline-block;
+  font: var(--type-data);
+  font-variant-numeric: tabular-nums;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

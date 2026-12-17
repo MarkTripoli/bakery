@@ -55,27 +55,10 @@ const normalizeGithubApiPath = (value: string): string => {
   return `${url.pathname}${url.search}`;
 };
 
-// Paths that define what runs, what counts as passing, and what produces the
-// artifacts the evaluator trusts. A candidate diff touching any of these
-// cannot be allowed to authorize itself — see gate-drift spec. No allowlist,
-// label, or env override may exempt a path from this list; the single
-// content-shaped exemption is `isWorkspaceLinkOnlyPatch` below, which admits
-// nothing but `workspace:*` links between this repository's own packages.
-// `scripts/` deliberately supersedes `scripts/ci/`: it also covers the
-// scripts every lane's `package.json` task indirects through
-// (`run-tests.ts`,
-// `check-ui-architecture.mjs`, `verify-ui-stories.ts`, `generate-*.ts`,
-// `lint/`, `lib/`). `docs/technical-design/ui-baselines/paper/` is the Paper
-// baseline image directory (the baseline-replacement attack); the sibling
-// `components.json` catalog file is deliberately NOT gated here — that's
-// ordinary UI work already defended by the `ui_catalog` lane.
 export const GATE_PATH_PREFIXES = [
   ".github/workflows/",
   "scripts/",
-  "packages/ui/scripts/",
-  "packages/ui/.storybook/",
   "docs/technical-design/ui-baselines/paper/",
-  "packages/ui/catalog/",
 ] as const;
 
 // Root-level exact-path gate definition files that a prefix can't express.
@@ -85,7 +68,6 @@ export const GATE_PATH_FILES = [
   "pnpm-lock.yaml",
   "docs/technical-design/ui-baselines/paper-baselines.json",
   "docs/technical-design/ui-baselines/route-references.json",
-  "docs/technical-design/ui-baselines/guardrail-baseline.json",
   "docs/technical-design/ui-baselines/enterprise-baselines.json",
 ] as const;
 

@@ -4,8 +4,8 @@ import {
   CODE_LANGUAGES,
   codeLanguage,
   codeLanguageNamed,
-  loadCodeLanguage,
-} from "../../packages/ui/src/code-language.ts";
+} from "../../apps/web/src/lib/code-language.ts";
+import { loadCodeLanguage } from "../../apps/web/src/components/code-editor/load-code-language.ts";
 
 test("the media type names the language before the file name does", () => {
   assertEquals(codeLanguage("text/markdown; charset=utf-8", "a"), "markdown");

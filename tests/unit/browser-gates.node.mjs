@@ -52,12 +52,6 @@ test("TaskSessionView changes retain mounted WorkSessionFixture shell coverage",
   );
 });
 
-test("E05 RunOutputPanel changes select all application and Storybook consumers", () => {
-  const selection = modified(["packages/ui/src/organisms/RunOutputPanel.tsx"]);
-  assert.equal(selection.full, true);
-  assert.equal(selection.storybook, true);
-});
-
 test("unknown sources and shared authority always retain exhaustive coverage", () => {
   for (
     const path of [
@@ -65,7 +59,7 @@ test("unknown sources and shared authority always retain exhaustive coverage", (
       "apps/web/src/api/client.ts",
       "apps/web/src/auth/session.ts",
       "apps/server/src/modules/artifacts/operations.ts",
-      "packages/ui/src/foundations/theme.css",
+      "apps/web/src/styles/legacy/foundations/theme.css",
       "packages/i18n/src/index.ts",
       "apps/web/tests/helpers/mock-session.ts",
       "apps/web/tests/auth-journey.spec.ts",
@@ -85,7 +79,6 @@ test("added specs fall full even when present; existing modified specs stay narr
     () => true,
   );
   assert.equal(added.full, true);
-  assert.equal(added.storybook, true);
   const existing = retainExistingConsumers(
     selectBrowserChecks([change("M", "apps/web/tests/tasks.spec.ts")]),
     () => true,
@@ -111,7 +104,6 @@ test("deleted, renamed, copied and unknown-status tests fall full with both path
   ) {
     const selection = selectBrowserChecks([entry]);
     assert.equal(selection.full, true, entry.status);
-    assert.equal(selection.storybook, true, entry.status);
   }
 });
 
@@ -157,16 +149,14 @@ test("missing diff SHAs fall broad while explicit full executes broad cases", ()
   );
   const full = readBrowserSelection({ BAKERY_BROWSER_COVERAGE: "full" });
   assert.equal(full.full, true);
-  assert.equal(full.storybook, true);
   assert.throws(() =>
     readBrowserSelection({ BAKERY_BROWSER_COVERAGE: "typo" })
   );
 });
 
-test("documentation selects core only without requiring unaffected Storybook", () => {
+test("documentation selects core only", () => {
   const selection = modified(["docs/engineering-rules.md"]);
   assert.equal(selection.full, false);
-  assert.equal(selection.storybook, false);
   assert.deepEqual(selection.webSpecs, []);
 });
 
@@ -176,11 +166,6 @@ test("full coverage dispatches exhaustive suite with mandatory core verification
     packageDir: "apps/web",
     mode: "full",
     requireCore: true,
-  }]);
-  assert.deepEqual(browserCommands("storybook", selection), [{
-    packageDir: "packages/ui",
-    mode: "full",
-    requireCore: false,
   }]);
 });
 
@@ -192,7 +177,6 @@ test("narrow selection executes core then distinct affected consumers", () => {
     ) => [command.mode, command.requireCore]),
     [["core", true], ["affected", false]],
   );
-  assert.deepEqual(browserCommands("storybook", selection), []);
 });
 
 test("push cap downgrades the unknown-ownership oracle to core consumers", () => {
@@ -210,7 +194,7 @@ test("push cap downgrades the unknown-ownership oracle to core consumers", () =>
   }]);
 });
 
-test("push cap keeps narrow consumer selections and Storybook coverage", () => {
+test("push cap keeps narrow consumer selections", () => {
   const env = {
     BAKERY_BROWSER_COVERAGE: "affected",
     BAKERY_BROWSER_MAX_MODE: "core",
@@ -225,21 +209,10 @@ test("push cap keeps narrow consumer selections and Storybook coverage", () => {
     "task-composer.spec.ts",
     "tasks.spec.ts",
   ]);
-  assert.equal(capped.storybook, false);
   assert.equal(
     capped,
     retainExistingConsumers(capped, () => true),
   );
-  const storybook = readBrowserSelection({
-    BAKERY_BROWSER_COVERAGE: "full",
-    BAKERY_BROWSER_MAX_MODE: "core",
-  });
-  assert.equal(storybook.storybook, true);
-  assert.deepEqual(browserCommands("storybook", storybook), [{
-    packageDir: "packages/ui",
-    mode: "full",
-    requireCore: false,
-  }]);
 });
 
 const passing = browserCore.map(([project, file, title]) => ({
@@ -316,7 +289,7 @@ test("core grep matches exact named consumer but excludes generic matrices", () 
 });
 
 test("sharded full coverage partitions fixtures per project and pins the auth chain to one shard", () => {
-  const selection = { full: true, webSpecs: [], storybook: true };
+  const selection = { full: true, webSpecs: [] };
   const total = 4;
   const stateful = 3;
   const sliceKeys = [];
@@ -356,7 +329,6 @@ test("sharded narrow selection stays whole on shard 1 and is empty elsewhere", (
   const selection = {
     full: false,
     webSpecs: ["tasks.spec.ts"],
-    storybook: false,
   };
   const unsharded = browserCommands("web", selection);
   assert.deepEqual(

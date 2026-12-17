@@ -1,7 +1,6 @@
 export type BrowserSelection = {
   readonly full: boolean;
   readonly webSpecs: readonly string[];
-  readonly storybook: boolean;
   readonly reason: string;
 };
 export type BrowserChange = {

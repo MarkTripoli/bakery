@@ -8,12 +8,6 @@ import { classifyNameStatusZ } from "../../scripts/ci/classify-changes.ts";
 import { browserCommands } from "../../scripts/ci/browser-plan.mjs";
 import { readBrowserSelection } from "../../scripts/ci/browser-selection.mjs";
 
-const shardJobs = [
-  "ui_paper_runtime",
-  "ui_paper_entitlements",
-  "ui_paper_artifacts",
-];
-
 test("workflow schedules full coverage and aggregate requires consumer job success", () => {
   const workflow = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
   const policy = JSON.parse(
@@ -34,10 +28,6 @@ test("workflow schedules full coverage and aggregate requires consumer job succe
         "web",
       ],
       ["ui_web_d", "web"],
-      [
-        "ui_storybook_browser",
-        "storybook",
-      ],
     ]
   ) {
     const job = workflow.jobs[jobId];
@@ -72,33 +62,6 @@ test("workflow schedules full coverage and aggregate requires consumer job succe
     policy.lanes.find((lane) => lane.lane === "ui_web_browser").job,
     workflow.jobs.ui_web.name,
   );
-
-  for (const job of shardJobs) {
-    const captures = workflow.jobs[job].steps.filter((step) =>
-      step.name === "Capture owned matrices"
-    );
-    assert.equal(captures.length, 1, `${job} capture step`);
-    assert.equal(captures[0].env.BAKERY_CAPTURE_JOBS, "4");
-    assert.match(captures[0].run, /--\$mode/);
-    const steps = workflow.jobs[job].steps;
-    const startApi = steps.findIndex((step) => step.name === "Start API");
-    const startWeb = steps.findIndex((step) =>
-      step.name === "Start web dev server for fixture routes"
-    );
-    assert.ok(startApi > 0, `${job} starts the API`);
-    assert.ok(startWeb > startApi, `${job} starts the API before the web`);
-    assert.ok(
-      steps.some((step) => step.name === "Wait for API health"),
-      `${job} waits for the API to be ready`,
-    );
-    const stopApi = steps.find((step) => step.name === "Stop API");
-    assert.equal(stopApi?.if, "always()", `${job} stops the API`);
-    assert.ok(
-      steps.some((step) => step.name === "Configure PostgreSQL connection"),
-      `${job} points the API at its database`,
-    );
-    assert.ok(Object.hasOwn(workflow.jobs[job].services ?? {}, "postgres"));
-  }
 });
 
 test("schedule/manual empty diff reaches full consumers and fail-closed aggregate", () => {
@@ -135,33 +98,18 @@ test("schedule/manual empty diff reaches full consumers and fail-closed aggregat
       BAKERY_BROWSER_COVERAGE: coverage,
     });
     assert.equal(browserCommands("web", selection)[0].mode, "full");
-    assert.equal(browserCommands("storybook", selection)[0].mode, "full");
     for (
       const job of [
         "ui_web",
         "ui_web_b",
         "ui_web_c",
         "ui_web_d",
-        "ui_storybook_browser",
-        "ui_paper_runtime",
-        "ui_paper_entitlements",
-        "ui_paper_artifacts",
       ]
     ) {
       assert.equal(
         evaluate(workflow.jobs[job].if),
         true,
         `${eventName}/${job}`,
-      );
-    }
-    // The shards' capture/compare steps have no per-step if: the job-level
-    // if above gates the whole shard on the full route.
-    for (const job of shardJobs) {
-      assert(
-        workflow.jobs[job].steps.some((step) =>
-          step.name === "Capture owned matrices"
-        ),
-        `${job} has a capture step`,
       );
     }
     const env = Object.fromEntries(
@@ -177,7 +125,6 @@ test("schedule/manual empty diff reaches full consumers and fail-closed aggregat
     for (
       const name of [
         "LANE_UI_WEB_BROWSER",
-        "LANE_UI_STORYBOOK_BROWSER",
       ]
     ) {
       const refused = spawnSync("bash", ["-c", aggregate.run], {
@@ -189,25 +136,6 @@ test("schedule/manual empty diff reaches full consumers and fail-closed aggregat
         1,
         `${eventName}/${name} must not count skipped coverage as success`,
       );
-    }
-    for (
-      const name of [
-        "LANE_UI_PAPER_RUNTIME",
-        "LANE_UI_PAPER_ENTITLEMENTS",
-        "LANE_UI_PAPER_ARTIFACTS",
-      ]
-    ) {
-      for (const result of ["skipped", "failure", "cancelled"]) {
-        const tolerated = spawnSync("bash", ["-c", aggregate.run], {
-          env: { ...env, [name]: result },
-          encoding: "utf8",
-        });
-        assert.equal(
-          tolerated.status,
-          0,
-          `${eventName}/${name}=${result} must not gate the aggregate: ${tolerated.stderr}`,
-        );
-      }
     }
   }
 });
@@ -230,11 +158,6 @@ test("the affected route selects exactly the classified heavy lanes", () => {
     "ui_web_browser_c",
     "ui_web_browser_d",
     "e2e_tests",
-    "ui_architecture",
-    "ui_storybook_browser",
-    "ui_paper_runtime",
-    "ui_paper_entitlements",
-    "ui_paper_artifacts",
     "native_worker",
   ];
   const selected = [
@@ -242,8 +165,6 @@ test("the affected route selects exactly the classified heavy lanes", () => {
     "ui_web_browser_b",
     "ui_web_browser_c",
     "ui_web_browser_d",
-    "ui_storybook_browser",
-    "ui_paper_runtime",
   ];
   const env = { ROUTE: "affected", AFFECTED_LANES: JSON.stringify(selected) };
   for (const key of Object.keys(aggregate.env)) {
