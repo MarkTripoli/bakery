@@ -321,7 +321,6 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/library/SkillUseVersion.tsx",
   "apps/web/src/pages/library/LibraryRows.tsx",
   "apps/web/src/pages/AgentRowMenu.tsx",
-  "apps/web/src/pages/SeatMemoryLine.tsx",
   "apps/web/src/pages/WorkflowPage.tsx",
   "apps/web/src/pages/MachineLinkPage.tsx",
   "apps/web/src/pages/AgentSignInsPage.tsx",
@@ -386,6 +385,12 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/PluginFramePage.tsx",
   "apps/web/src/pages/PluginPage.tsx",
   "apps/web/src/pages/PluginsPage.tsx",
+  "apps/web/src/pages/ChildRunPart.tsx",
+  "apps/web/src/pages/SessionStepThread.tsx",
+  "apps/web/src/pages/RunRules.tsx",
+  "apps/web/src/pages/session-thread.tsx",
+  "apps/web/src/pages/SeatMemoryLine.tsx",
+  "apps/web/src/pages/session-now.tsx",
 ]);
 
 const tailwindRootSelectors = new Set([
