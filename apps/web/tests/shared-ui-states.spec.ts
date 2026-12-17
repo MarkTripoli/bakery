@@ -40,16 +40,15 @@ const flatten = (layers: readonly string[]) =>
 
 test.describe("shared states", () => {
   test("the information notice draws an information glyph, not a document", async ({ page }) => {
-    // The shell's reconnecting state is an information-tone notice.
+    await mockAuthenticatedSession(page);
     await page.goto("/__fixtures__/shell/reconnecting");
-    const notice = page.locator(".ui-inline-notice--information");
+    const notice = page.locator(
+      '[data-slot="alert"][data-tone="information"]',
+    );
     await expect(notice.first()).toBeVisible();
-    await expect(
-      notice.first().locator('[data-ui-component="iconGlyph"]'),
-    ).toHaveAttribute("data-variant", "info");
-    await expect(
-      notice.first().locator('[data-variant="document"]'),
-    ).toHaveCount(0);
+    await expect(notice.first().locator("svg.lucide-info")).toHaveCount(1);
+    await expect(notice.first().locator("svg:not(.lucide-info)"))
+      .toHaveCount(0);
     await shot(page, "information-notice");
   });
 

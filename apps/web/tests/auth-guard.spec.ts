@@ -237,6 +237,7 @@ test.describe("route guard", () => {
     ] as const
   ) {
     test(`the ${refusal.state} notice is one heading in the auth card with no action`, async ({ page }) => {
+      await mockBootstrappedInstallation(page);
       await page.goto(`/__fixtures__/auth/refusal-${refusal.state}`);
       const notice = page.locator('[data-slot="auth-frame"]').getByTestId(
         refusal.testId,
@@ -252,16 +253,23 @@ test.describe("route guard", () => {
 
     test(`/organizations shows the ${refusal.state} notice in the auth card, then leaves`, async ({ page }) => {
       await mockAuthenticatedSession(page);
+      let refused = false;
+      const refusalResponse = {
+        status: refusal.problem.status,
+        headers: { "content-type": "application/problem+json" },
+        body: JSON.stringify(refusal.problem),
+      };
+      await page.route(
+        "**/v1/me",
+        (route) => refused ? route.fulfill(refusalResponse) : route.fallback(),
+      );
       await page.route(
         "**/v1/organizations**",
-        (route) =>
-          route.request().method() === "GET"
-            ? route.fulfill({
-              status: refusal.problem.status,
-              headers: { "content-type": "application/problem+json" },
-              body: JSON.stringify(refusal.problem),
-            })
-            : route.continue(),
+        (route) => {
+          if (route.request().method() !== "GET") return route.continue();
+          refused = true;
+          return route.fulfill(refusalResponse);
+        },
       );
       await page.addInitScript((testId) => {
         const seen: string[] = [];
