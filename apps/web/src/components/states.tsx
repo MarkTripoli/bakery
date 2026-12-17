@@ -46,7 +46,7 @@ function StateBody(
   const { resolvedTheme } = useTheme();
   return (
     <>
-      <EmptyHeader>
+      <EmptyHeader className="max-w-md">
         {scene
           ? (
             <EmptyMedia>
@@ -58,7 +58,11 @@ function StateBody(
           : null}
         <h2 className={TITLE[size]}>{title}</h2>
         {description
-          ? <EmptyDescription>{description}</EmptyDescription>
+          ? (
+            <EmptyDescription className="text-pretty">
+              {description}
+            </EmptyDescription>
+          )
           : null}
       </EmptyHeader>
       {action

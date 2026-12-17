@@ -2,7 +2,8 @@ import type { MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { IconGlyph, type IconGlyphName } from "@/components/icon-glyph";
+import { ProviderMark } from "@/components/provider-mark";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   agentDefaultsQueryOptions,
@@ -17,6 +18,7 @@ import {
 } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useSession } from "../app/session-context.tsx";
+import { useThemePreference } from "../app/server-presentation.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   type SettingsIndexGroup,
@@ -32,7 +34,6 @@ import {
   serverSummary,
   type SettingsSummary,
 } from "./settings-index/summaries.ts";
-import { useTheme } from "../app/theme-provider.tsx";
 
 export function SettingsIndexPage() {
   const { identity } = useSession();
@@ -40,7 +41,7 @@ export function SettingsIndexPage() {
   const navigate = useNavigate();
   const api = useBakeryApi();
   const scope = useProtectedScope();
-  const { theme } = useTheme();
+  const { theme } = useThemePreference();
   const inOrganization = identity !== null && scope.organizationId !== null;
   const access = useQuery({
     ...effectiveAccessQueryOptions(api, scope),
@@ -85,7 +86,7 @@ export function SettingsIndexPage() {
   const row = (
     id: string,
     href: string,
-    icon: UI.IconGlyphProps["name"],
+    icon: IconGlyphName,
     title: MessageKey,
     description: string,
     summary?: SettingsSummary | null,
@@ -93,8 +94,8 @@ export function SettingsIndexPage() {
     id,
     href,
     icon: icon === "repository"
-      ? <UI.ProviderMark name="GitHub" provider="github" />
-      : <UI.IconGlyph name={icon} />,
+      ? <ProviderMark name="GitHub" provider="github" />
+      : <IconGlyph name={icon} />,
     title: translate(title),
     description,
     summary: summary ? translate(summary.id, summary.values) : undefined,

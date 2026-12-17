@@ -1,5 +1,7 @@
-import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
+import { LoadingButton } from "@/components/loading-button";
+import { ConfirmDialog } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { AgentSettings } from "./machine-agent-settings.ts";
 
@@ -14,33 +16,33 @@ export function AutoUpdateConfirm(
     ? ""
     : translate(`machines.agent.${row.agent}` as MessageKey);
   return (
-    <UI.AlertDialog
+    <ConfirmDialog
       open={row !== null}
       onOpenChange={(open) => {
         if (!open) settings.dismiss();
       }}
-      variant="security"
+      busy={settings.busy}
       title={say("dialog.autoUpdate.title", { agent })}
       cancelAction={
-        <UI.Button variant="secondary" onClick={settings.dismiss}>
+        <Button variant="outline" onClick={settings.dismiss}>
           {say("dialog.cancel")}
-        </UI.Button>
+        </Button>
       }
       confirmAction={
-        <UI.Button
+        <LoadingButton
           loading={settings.busy}
           onClick={() => void settings.confirm()}
         >
           {say("dialog.autoUpdate.confirm")}
-        </UI.Button>
+        </LoadingButton>
       }
     >
-      <UI.Stack gap="compact">
-        <UI.Text>{say("dialog.autoUpdate.body", { agent, machine })}</UI.Text>
+      <div className="flex flex-col gap-2">
+        <p>{say("dialog.autoUpdate.body", { agent, machine })}</p>
         {row?.detected?.external
-          ? <UI.Text>{say("dialog.autoUpdate.external", { agent })}</UI.Text>
+          ? <p>{say("dialog.autoUpdate.external", { agent })}</p>
           : null}
-      </UI.Stack>
-    </UI.AlertDialog>
+      </div>
+    </ConfirmDialog>
   );
 }
