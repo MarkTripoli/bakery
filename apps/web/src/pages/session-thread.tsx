@@ -1,5 +1,16 @@
 import { type ReactNode, useMemo } from "react";
-import * as UI from "@bakery/ui";
+import { type MarkdownLabels, MarkdownPreview } from "@bakery/ui";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  type SessionThreadStep as SessionThreadStepView,
+  type SessionThreadTurn as SessionThreadTurnView,
+  SessionThreadView,
+} from "@/components/session-thread-view";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useMarkdownLabels } from "../app/text-content.ts";
 import { durationText } from "./task-timeline.ts";
@@ -46,9 +57,9 @@ function stepView(
     locale: string | undefined;
     translate: Translate;
     renderArtifact: SessionThreadProps["renderArtifact"];
-    markdownLabels: UI.MarkdownLabels;
+    markdownLabels: MarkdownLabels;
   },
-): UI.SessionThreadStep {
+): SessionThreadStepView {
   const { clock, locale, markdownLabels, renderArtifact, translate } = context;
   const time = relativeTime(step.occurredAt, locale, clock);
   const common = {
@@ -101,8 +112,6 @@ function stepView(
           step.errors ? "session.thread.outputErrors" : "session.thread.output",
           { n: step.lines },
         ),
-        // Output with errors opens itself: why a run stopped is what a reader
-        // should not have to ask for.
         output: { text: step.text, defaultOpen: step.errors },
       };
     case "artifact": {
@@ -145,7 +154,7 @@ function stepView(
         ...common,
         icon: "person",
         sentence: translate("session.thread.agent"),
-        body: <UI.MarkdownPreview text={step.text} labels={markdownLabels} />,
+        body: <MarkdownPreview text={step.text} labels={markdownLabels} />,
       };
     case "used": {
       const sentence = around(
@@ -174,7 +183,7 @@ function stepView(
             ? "session.thread.archive.resultFailed"
             : "session.thread.archive.result",
         ),
-        body: <UI.MarkdownPreview text={step.text} labels={markdownLabels} />,
+        body: <MarkdownPreview text={step.text} labels={markdownLabels} />,
       };
     case "unreadable":
       return {
@@ -253,11 +262,6 @@ function usageArgs(locale: string | undefined, turn: SessionTurn) {
   return { in: usage.inputTokens, out: usage.outputTokens, cost: usage.cost };
 }
 
-/**
- * The agent thread for one session's feed: the feed grouped the way a reader
- * thinks about it (see `session-thread-model.ts`), translated, and handed to the
- * catalogued `UI.SessionThread`, which owns the markup, folding and keyboard.
- */
 export function SessionThread(
   {
     archivedOutput = NO_ARCHIVED_OUTPUT,
@@ -282,10 +286,8 @@ export function SessionThread(
   );
   const archiveShown = model !== kept;
   const markdownLabels = useMarkdownLabels();
-  // One clock for the whole render, so two rows a second apart cannot disagree
-  // about how long ago they were.
   const clock = useMemo(() => new Date(), [items]);
-  const turns = useMemo<UI.SessionThreadTurn[]>(
+  const turns = useMemo<SessionThreadTurnView[]>(
     () =>
       model.turns.map((turn, index) => {
         const message = turn.message;
@@ -365,14 +367,24 @@ export function SessionThread(
     : undefined;
   const emptyCopy = emptyThreadCopy(sessionStatus);
   return (
-    <UI.SessionThread
+    <SessionThreadView
       turns={turns}
       end={end}
       empty={
-        <UI.EmptyState
-          title={translate(emptyCopy.title)}
-          description={emptyCopy.body ? translate(emptyCopy.body) : undefined}
-        />
+        <Empty
+          className="gap-3 p-6 md:p-6"
+          data-state="empty"
+          data-ui-component="emptyState"
+        >
+          <EmptyHeader>
+            <EmptyTitle className="text-sm">
+              {translate(emptyCopy.title)}
+            </EmptyTitle>
+            {emptyCopy.body
+              ? <EmptyDescription>{translate(emptyCopy.body)}</EmptyDescription>
+              : null}
+          </EmptyHeader>
+        </Empty>
       }
       maxSteps={MAX_STEP_LINES}
       showMore={(hidden) => translate("session.thread.showMore", { n: hidden })}
@@ -389,6 +401,6 @@ export function SessionThread(
       highlightedItemId={highlightedItemId}
     >
       {now}
-    </UI.SessionThread>
+    </SessionThreadView>
   );
 }

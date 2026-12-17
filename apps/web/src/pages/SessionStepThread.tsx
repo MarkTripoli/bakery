@@ -1,6 +1,14 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Skeleton } from "@/components/ui/skeleton";
+import { IconGlyph } from "@/components/icon-glyph";
 import { PanelArtifactLink } from "./task-tools/PanelArtifactLink.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import { archivedStepOutputQueryOptions } from "../api/query.ts";
@@ -23,13 +31,6 @@ import {
   useOffline,
 } from "../shell/offline-read.tsx";
 
-/**
- * One run step's agent session: the thread when the step has one, with the
- * step's raw output kept reachable under it, never on top.
- *
- * A step with no session shows only its raw output, open, with one muted line
- * saying so. A failed read still offers the raw output.
- */
 export function SessionStepThread(
   {
     failedReason,
@@ -45,12 +46,7 @@ export function SessionStepThread(
     highlightedItemId?: string;
     openRawRequest?: number;
     stepId: string;
-    /**
-     * The step's name, given when no Step select is drawn (a run with one step),
-     * so the sentence about its session says which step it means.
-     */
     stepName?: string;
-    /** Today's output panel for the same step. */
     rawOutput: ReactNode;
     source: SessionThreadSource;
     taskId: string;
@@ -89,75 +85,109 @@ export function SessionStepThread(
   }, [offline, source.phase]);
   const raw = (open: boolean) =>
     rawOutput === null ? null : (
-      <UI.Disclosure
-        summary={translate("session.thread.rawOutput")}
+      <Collapsible
+        className="group/raw flex flex-col gap-2"
+        data-ui-component="disclosure"
         defaultOpen={open}
         open={rawOpen}
         onOpenChange={setRawOpen}
       >
-        {rawOutput}
-      </UI.Disclosure>
+        <CollapsibleTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-fit justify-start px-1"
+          >
+            {translate("session.thread.rawOutput")}
+            <span className="inline-flex group-data-[state=open]/raw:hidden">
+              <IconGlyph name="chevron-right" size="small" />
+            </span>
+            <span className="hidden group-data-[state=open]/raw:inline-flex">
+              <IconGlyph name="chevron-down" size="small" />
+            </span>
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>{rawOutput}</CollapsibleContent>
+      </Collapsible>
     );
   if (source.phase === "idle" || source.phase === "loading") {
     return (
       <LoadingArea>
-        <UI.Stack
+        <div
           aria-busy="true"
           aria-label={translate("session.thread.loading")}
-          gap="standard"
+          className="flex flex-col gap-4"
           role="status"
         >
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+          <Skeleton className="h-9 w-full" data-ui-component="skeleton" />
+          <Skeleton className="h-9 w-full" data-ui-component="skeleton" />
+          <Skeleton className="h-9 w-full" data-ui-component="skeleton" />
+        </div>
       </LoadingArea>
     );
   }
   if (source.phase === "none") {
     return rawOutput === null ? null : (
-      <UI.Stack gap="standard">
-        <UI.Text variant="muted">
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground">
           {stepName === undefined
             ? translate("session.thread.noSession")
             : translate("session.thread.noSessionNamed", { step: stepName })}
-        </UI.Text>
+        </p>
         {raw(false)}
-      </UI.Stack>
+      </div>
     );
   }
   if (source.phase === "error" && offline) {
     return (
-      <UI.Stack gap="standard">
+      <div className="flex flex-col gap-4">
         <OfflineRead />
         {raw(false)}
-      </UI.Stack>
+      </div>
     );
   }
   if (source.phase === "error") {
     return (
-      <UI.Stack gap="standard">
-        <UI.InlineNotice
-          tone="warning"
-          action={
-            <UI.Button variant="secondary" onClick={source.retry}>
-              {translate("tasks.live.retry")}
-            </UI.Button>
-          }
+      <div className="flex flex-col gap-4">
+        <Alert
+          role="status"
+          data-ui-component="inlineNotice"
+          data-variant="warning"
         >
-          {translate("session.thread.loadFailed")}
-        </UI.InlineNotice>
+          <IconGlyph name="warning" size="small" />
+          <AlertDescription>
+            {translate("session.thread.loadFailed")}
+          </AlertDescription>
+          <AlertAction>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={source.retry}
+            >
+              {translate("tasks.live.retry")}
+            </Button>
+          </AlertAction>
+        </Alert>
         {raw(true)}
-      </UI.Stack>
+      </div>
     );
   }
   return (
-    <UI.Stack gap="standard">
+    <div className="flex flex-col gap-4">
       {source.truncated
         ? (
-          <UI.InlineNotice tone="information">
-            {translate("session.thread.truncated")}
-          </UI.InlineNotice>
+          <Alert
+            role="status"
+            data-ui-component="inlineNotice"
+            data-variant="information"
+          >
+            <IconGlyph name="info" size="small" />
+            <AlertDescription>
+              {translate("session.thread.truncated")}
+            </AlertDescription>
+          </Alert>
         )
         : null}
       <SessionThread
@@ -171,27 +201,21 @@ export function SessionStepThread(
         highlightedItemId={highlightedItemId}
         renderArtifact={({ artifactId, name }) => (
           <PanelArtifactLink taskId={taskId} artifactId={artifactId}>
-            <UI.DataText variant="code" dir="ltr" translate="no">
+            <code className="font-mono text-[0.92em]" dir="ltr" translate="no">
               {name}
-            </UI.DataText>
+            </code>
           </PanelArtifactLink>
         )}
       />
       {raw(false)}
-    </UI.Stack>
+    </div>
   );
 }
 
-/**
- * The one line above the composer for the step that is running, whichever step
- * the reader is looking at. For another step it names that step and selecting it
- * switches to it. No run in progress, no line.
- */
 export function SessionRunNow(
   { onSelect, source, stepName }: {
     onSelect?: () => void;
     source: SessionThreadSource;
-    /** Named when the reader is looking at a different step. */
     stepName?: string;
   },
 ) {

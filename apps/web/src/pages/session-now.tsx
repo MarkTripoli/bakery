@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { SessionNowLine } from "@/components/session-now-line";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
 export type SessionNowState =
   | {
     readonly kind: "working";
     readonly toolName?: string;
-    /** When the running tool started, for the elapsed time at the line's edge. */
     readonly since?: string;
-    /** The step this line is about when the reader is looking at another. */
     readonly stepName?: string;
     readonly onSelect?: () => void;
   }
@@ -21,15 +20,12 @@ export type SessionNowState =
   | {
     readonly kind: "lost";
     readonly lastUpdate?: string;
-    /** When the connection was lost; "Try now" appears ten seconds later. */
     readonly since?: string;
     readonly onTryNow?: () => void;
   }
   | { readonly kind: "idle" };
 
 const TRY_NOW_AFTER_MS = 10_000;
-
-/** Whole seconds, minutes or hours, for the edge of a running line. */
 function elapsed(since: string, now: number, locale: string | undefined) {
   const seconds = Math.max(
     0,
@@ -47,16 +43,6 @@ function elapsed(since: string, now: number, locale: string | undefined) {
     unitDisplay: "narrow",
   }).format(value);
 }
-
-/**
- * What is happening in the session right now, as one quiet line above the
- * composer.
- *
- * This element is the thread's only live region: new step lines do not announce
- * themselves, so a screen reader hears one changing sentence instead of a
- * stream of rows. A status the client does not know renders nothing at all -
- * guessing would tell the reader something untrue about their run.
- */
 export function SessionNow({ state }: { state: SessionNowState }) {
   const { locale, translate } = useI18n();
   const [now, setNow] = useState(() => Date.now());
@@ -74,7 +60,7 @@ export function SessionNow({ state }: { state: SessionNowState }) {
         ? translate("session.thread.tool.running", { name: state.toolName })
         : translate("session.thread.now.working");
       return (
-        <UI.SessionNowLine
+        <SessionNowLine
           tone="active"
           edge={state.since === undefined
             ? undefined
@@ -87,49 +73,49 @@ export function SessionNow({ state }: { state: SessionNowState }) {
               what,
             })
             : what}
-        </UI.SessionNowLine>
+        </SessionNowLine>
       );
     }
     case "waiting": {
       const what = translate("session.thread.now.waiting");
       return (
-        <UI.SessionNowLine tone="idle" onSelect={state.onSelect}>
+        <SessionNowLine tone="idle" onSelect={state.onSelect}>
           {state.stepName
             ? translate("session.thread.now.step", {
               step: state.stepName,
               what,
             })
             : what}
-        </UI.SessionNowLine>
+        </SessionNowLine>
       );
     }
     case "failed":
       return (
-        <UI.SessionNowLine tone="danger" icon="close">
+        <SessionNowLine tone="danger" icon="close">
           <strong>{translate("session.thread.now.failed")}</strong>
           {state.reason ? ` ${state.reason}` : null}
-        </UI.SessionNowLine>
+        </SessionNowLine>
       );
     case "lost": {
       const canRetry = state.onTryNow !== undefined &&
         (state.since === undefined ||
           now - new Date(state.since).getTime() >= TRY_NOW_AFTER_MS);
       return (
-        <UI.SessionNowLine
+        <SessionNowLine
           tone="warning"
           icon="warning"
           action={canRetry
             ? (
-              <UI.Button variant="quiet" onClick={state.onTryNow}>
+              <Button variant="ghost" size="sm" onClick={state.onTryNow}>
                 {translate("session.feed.tryNow")}
-              </UI.Button>
+              </Button>
             )
             : undefined}
         >
           {state.lastUpdate
             ? translate("session.thread.now.lost", { when: state.lastUpdate })
             : translate("session.feed.disconnected")}
-        </UI.SessionNowLine>
+        </SessionNowLine>
       );
     }
     case "idle":

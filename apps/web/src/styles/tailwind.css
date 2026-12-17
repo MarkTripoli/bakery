@@ -141,7 +141,6 @@
 @source "../pages/library/SkillUseVersion.tsx";
 @source "../pages/library/LibraryRows.tsx";
 @source "../pages/AgentRowMenu.tsx";
-@source "../pages/SeatMemoryLine.tsx";
 @source "../pages/WorkflowPage.tsx";
 @source "../pages/MachineLinkPage.tsx";
 @source "../pages/AgentSignInsPage.tsx";
@@ -245,6 +244,12 @@
 @source "../screens/RevokeSessionsScreen.tsx";
 @source "../screens/RevokeClientScreen.tsx";
 @source "../pages/shared";
+@source "../pages/ChildRunPart.tsx";
+@source "../pages/SessionStepThread.tsx";
+@source "../pages/RunRules.tsx";
+@source "../pages/session-thread.tsx";
+@source "../pages/SeatMemoryLine.tsx";
+@source "../pages/session-now.tsx";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
