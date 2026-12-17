@@ -134,36 +134,45 @@ async function openHarness(
     collaborationSocket: { limits, upgradeWebSocket },
     draftIsolation,
   });
-  const opened = await fixture.app.fetch(draftRequest(
-    fixture,
-    `/v1/artifacts/${fixture.ids.artifactId}/drafts`,
-    { method: "POST" },
-  ));
-  assertEquals(opened.status, 201, await opened.clone().text());
-  const draftId = (await responseJson(opened) as { id: string }).id;
-  const owner: Member = {
-    providerUserId: fixture.ids.providerUserId,
-    principalId: fixture.ids.principalId,
-    sessionToken: "",
-    cookie: fixture.cookie,
-    displayName: "Draft Developer",
-  };
-  const server = await serveApp(fixture.app);
-  const port = server.port;
-  return {
-    fixture,
-    draftId,
-    owner,
-    extra: [],
-    clients: new Set(),
-    heartbeats: [],
-    server,
-    url: (organizationId = fixture.ids.organizationId) => {
-      const url = new URL(`ws://127.0.0.1:${port}/v1/collaboration`);
-      url.searchParams.set("organizationId", organizationId);
-      return url;
-    },
-  };
+  try {
+    const opened = await fixture.app.fetch(draftRequest(
+      fixture,
+      `/v1/artifacts/${fixture.ids.artifactId}/drafts`,
+      { method: "POST" },
+    ));
+    assertEquals(opened.status, 201, await opened.clone().text());
+    const draftId = (await responseJson(opened) as { id: string }).id;
+    const owner: Member = {
+      providerUserId: fixture.ids.providerUserId,
+      principalId: fixture.ids.principalId,
+      sessionToken: "",
+      cookie: fixture.cookie,
+      displayName: "Draft Developer",
+    };
+    const server = await serveApp(fixture.app);
+    const port = server.port;
+    return {
+      fixture,
+      draftId,
+      owner,
+      extra: [],
+      clients: new Set(),
+      heartbeats: [],
+      server,
+      url: (organizationId = fixture.ids.organizationId) => {
+        const url = new URL(`ws://127.0.0.1:${port}/v1/collaboration`);
+        url.searchParams.set("organizationId", organizationId);
+        return url;
+      },
+    };
+  } catch (error) {
+    try {
+      await cleanupDraftFixture(fixture);
+    } finally {
+      await fixture.close();
+    }
+    throw error;
+  }
 }
 
 async function connect(

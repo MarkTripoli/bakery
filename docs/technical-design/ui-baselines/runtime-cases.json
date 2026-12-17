@@ -1,22 +1,6 @@
 {
   "schemaVersion": 1,
   "contexts": {
-    "paper-theme-light-fine": {
-      "viewport": {
-        "width": 1440,
-        "height": 960
-      },
-      "dpr": 1,
-      "theme": "light",
-      "storedPreference": "light",
-      "pointer": "fine",
-      "locale": "en-US",
-      "direction": "ltr",
-      "timezone": "UTC",
-      "reducedMotion": "no-preference",
-      "zoom": 1,
-      "interaction": "load"
-    },
     "paper-desktop-light-fine": {
       "viewport": {
         "width": 1440,

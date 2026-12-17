@@ -1,5 +1,6 @@
 import { StandardError } from "@bakery/contracts/http";
 import { ACCEPTANCE_JOIN } from "./postgres.ts";
+import { labelMergeCheckForTask } from "../agents/label-rule-apply.ts";
 import {
   appendAudit,
   appendDomainEvent,
@@ -322,10 +323,30 @@ export async function assertCandidateEvidence(
     [organizationId, input.runId, input.checkRunIds],
   )).rows;
   const refusal = evidenceRefusal(input, { pullRequest: pull, review, checks });
-  if (refusal === null) return;
+  if (refusal !== null) {
+    throw new StandardError({
+      code: refusal.code,
+      params: { reason: refusal.reason },
+    });
+  }
+  const run = (await transaction.query<{ taskId: string }>(
+    `select task_id as "taskId" from bakery.workflow_runs
+      where organization_id = $1 and id = $2`,
+    [organizationId, input.runId],
+  )).rows[0];
+  if (run === undefined) return;
+  const labelGates = await labelMergeCheckForTask(
+    transaction,
+    organizationId,
+    run.taskId,
+  );
+  if (labelGates.passed) return;
   throw new StandardError({
-    code: refusal.code,
-    params: { reason: refusal.reason },
+    code: "PRECONDITION_FAILED",
+    params: {
+      reason: "label_gate_missing",
+      rules: labelGates.failures.map(({ ruleName }) => ruleName),
+    },
   });
 }
 

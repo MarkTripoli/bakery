@@ -829,7 +829,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     },
     {
       id: "kind",
-      widthClass: "w-[20%]",
+      widthClass: "w-28",
       header: translate("files.table.kind"),
       cell: (row) => itemKindText(row, translate),
     },
@@ -863,7 +863,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     {
       id: "size",
       sortable: true,
-      widthClass: "w-[20%]",
+      widthClass: "w-28",
       align: "end",
       header: translate("files.table.size"),
       cell: size,

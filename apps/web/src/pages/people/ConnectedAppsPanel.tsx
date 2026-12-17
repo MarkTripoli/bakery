@@ -1,7 +1,18 @@
-import * as UI from "@bakery/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { Panel } from "@/components/page-layout";
+import { RowItem, RowList } from "@/components/row-list";
+import { LoadingRows, NothingHereState } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { LoadingRows } from "../../shell/loading-rows.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import { dayFirstDateLocale } from "./people-shared.ts";
 
@@ -30,107 +41,105 @@ export function ConnectedAppsPanel(
   const authorized = (client: ConnectedClient) =>
     when.format(new Date(client.authorizedAt));
   const revoke = (client: ConnectedClient) => (
-    <UI.Button
+    <Button
       aria-label={`${
         translate("settings.orgAccess.client.revoke")
       } ${client.clientName}`}
+      className="text-destructive pointer-coarse:h-11"
       disabled={busy}
       onClick={() => onRevoke(client)}
+      size="sm"
       type="button"
-      variant="destructive-quiet"
+      variant="ghost"
     >
       {translate("settings.orgAccess.client.revoke")}
-    </UI.Button>
+    </Button>
   );
   const body = query.isPending
     ? (
       <LoadingArea>
-        <LoadingRows
-          data-testid="org-access-clients-loading"
-          label={translate("settings.orgAccess.regionLoading")}
-        />
+        <div data-testid="org-access-clients-loading">
+          <LoadingRows label={translate("settings.orgAccess.regionLoading")} />
+        </div>
       </LoadingArea>
     )
     : query.isError
     ? (
-      <UI.EmptyState
-        layout="centered"
+      <NothingHereState
+        size="panel"
         title={translate("settings.orgAccess.clients.error")}
-        variant="filtered"
       />
     )
     : rows.length === 0
     ? (
-      <UI.EmptyState
+      <NothingHereState
         description={translate("settings.orgAccess.clients.emptyHelp")}
-        layout="centered"
+        size="panel"
         title={translate("settings.orgAccess.clients.none")}
       />
     )
     : phone
     ? (
-      <UI.Stack
-        aria-label={translate("settings.orgAccess.clients.title")}
-        gap="none"
-        role="list"
-      >
+      <RowList label={translate("settings.orgAccess.clients.title")}>
         {rows.map((client) => (
-          <div
+          <RowItem
             data-testid={`org-access-client-${client.id}`}
             key={client.id}
-            role="listitem"
+            title={client.clientName}
           >
-            <UI.StackedRow flush title={client.clientName}>
-              <UI.Text variant="caption">
-                {translate("settings.orgAccess.clients.authorized", {
-                  date: authorized(client),
-                })}
-              </UI.Text>
-              <UI.Inline gap="compact">{revoke(client)}</UI.Inline>
-            </UI.StackedRow>
-          </div>
+            <p className="text-xs text-muted-foreground">
+              {translate("settings.orgAccess.clients.authorized", {
+                date: authorized(client),
+              })}
+            </p>
+            <div className="flex flex-wrap gap-2">{revoke(client)}</div>
+          </RowItem>
         ))}
-      </UI.Stack>
+      </RowList>
     )
     : (
-      <UI.DataTable<ConnectedClient>
-        caption={translate("settings.orgAccess.clients.title")}
-        captionHidden
-        columns={[
-          {
-            id: "client",
-            header: translate("settings.orgAccess.column.client"),
-            cell: (client) => client.clientName,
-          },
-          {
-            id: "authorized",
-            header: translate("settings.orgAccess.column.authorized"),
-            cell: authorized,
-          },
-          {
-            id: "actions",
-            header: translate("settings.orgAccess.column.actions"),
-            align: "end",
-            cell: revoke,
-          },
-        ]}
-        getRowAttributes={(client) => ({
-          "data-testid": `org-access-client-${client.id}`,
-        })}
-        getRowKey={(client) => client.id}
-        rowSize="double"
-        rows={[...rows]}
-        state="ready"
-        variant="ruled"
-      />
+      <Table>
+        <TableCaption className="sr-only">
+          {translate("settings.orgAccess.clients.title")}
+        </TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>
+              {translate("settings.orgAccess.column.client")}
+            </TableHead>
+            <TableHead>
+              {translate("settings.orgAccess.column.authorized")}
+            </TableHead>
+            <TableHead className="text-right">
+              {translate("settings.orgAccess.column.actions")}
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((client) => (
+            <TableRow
+              data-testid={`org-access-client-${client.id}`}
+              key={client.id}
+            >
+              <TableCell className="whitespace-normal">
+                {client.clientName}
+              </TableCell>
+              <TableCell>{authorized(client)}</TableCell>
+              <TableCell className="text-right">{revoke(client)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     );
   return (
-    <UI.Panel data-testid="org-access-clients">
-      <UI.PanelHead title={translate("settings.orgAccess.clients.title")} />
-      <UI.Text variant="muted">
+    <Panel
+      data-testid="org-access-clients"
+      title={translate("settings.orgAccess.clients.title")}
+    >
+      <p className="text-sm text-muted-foreground">
         {translate("settings.orgAccess.clients.lead")}
-      </UI.Text>
+      </p>
       {body}
-    </UI.Panel>
+    </Panel>
   );
 }

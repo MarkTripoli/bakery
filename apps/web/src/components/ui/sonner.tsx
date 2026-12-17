@@ -52,6 +52,35 @@ function readServerTheme(): DocumentTheme {
   return "light";
 }
 
+const TONE = {
+  success: { color: "var(--color-success)", percent: 14 },
+  warning: { color: "oklch(0.769 0.188 70.08)", percent: 22 },
+  error: { color: "var(--color-destructive)", percent: 14 },
+} as const;
+
+function toneVariables() {
+  return Object.fromEntries(
+    Object.entries(TONE).flatMap(([kind, { color, percent }]) => [
+      [
+        `--${kind}-bg`,
+        `color-mix(in oklab, ${color} ${percent}%, var(--color-popover))`,
+      ],
+      [`--${kind}-border`, color],
+      [`--${kind}-text`, "var(--color-popover-foreground)"],
+    ]),
+  );
+}
+
+const toastTone = {
+  success:
+    "border-(--success-border) bg-(--success-bg) text-(--success-text) [&_[data-slot=toast-icon]]:text-(--success-border)",
+  information: "border-border bg-popover text-popover-foreground",
+  warning:
+    "border-(--warning-border) bg-(--warning-bg) text-(--warning-text) [&_[data-slot=toast-icon]]:text-(--warning-border)",
+  error:
+    "border-(--error-border) bg-(--error-bg) text-(--error-text) [&_[data-slot=toast-icon]]:text-(--error-border)",
+} as const;
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useSyncExternalStore(
     subscribeToDocumentTheme,
@@ -63,6 +92,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme}
       className="toaster group"
+      richColors
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -75,10 +105,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
         "--normal-text": "var(--shadcn-popover-foreground)",
         "--normal-border": "var(--shadcn-border)",
         "--border-radius": "var(--shadcn-radius)",
+        ...toneVariables(),
+        "--info-bg": "var(--shadcn-popover)",
+        "--info-border": "var(--shadcn-border)",
+        "--info-text": "var(--shadcn-popover-foreground)",
       } as CSSProperties}
       {...props}
     />
   );
 };
 
-export { Toaster };
+export { Toaster, toastTone };

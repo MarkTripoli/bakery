@@ -16,7 +16,9 @@ export type NotificationTargetKind =
   | "approval"
   | "question"
   | "document_version"
-  | "comment";
+  | "comment"
+  | "task"
+  | "ticket";
 
 export type UnavailableReason = "gone" | "no_longer_shared" | "unknown";
 
@@ -103,6 +105,8 @@ const TARGET_KINDS = new Set<string>([
   "question",
   "document_version",
   "comment",
+  "task",
+  "ticket",
 ]);
 
 const GRANT_KINDS = new Set<string>([
@@ -184,6 +188,10 @@ function pairsOf(rows: readonly TargetRow[], kinds: readonly string[]) {
 }
 
 const PAIRED_EXISTENCE: Record<string, string> = {
+  task: `select task.id from bakery.tasks as task
+     join unnest($2::uuid[], $3::uuid[]) as input(target_id, task_id)
+       on task.id = input.target_id and task.id = input.task_id
+    where task.organization_id = $1::uuid`,
   question: `select q.id from bakery.questions as q
      join unnest($2::uuid[], $3::uuid[]) as input(target_id, task_id)
        on q.id = input.target_id and q.task_id = input.task_id
@@ -227,6 +235,14 @@ async function existingTargets(
   );
   const commentIds = idsOf(rows, ["comment"]);
   const messageIds = idsOf(rows, ["conversation_message"]);
+  const ticketIds = idsOf(rows, ["ticket"]);
+  const tickets = ticketIds.length === 0 ? [] : (await transaction.query<
+    { id: string }
+  >(
+    `select id from bakery.external_tickets
+     where organization_id = $1::uuid and id = any($2::uuid[])`,
+    [organizationId, ticketIds],
+  )).rows.map((row) => `ticket:${row.id}`);
   const comments = commentIds.length === 0 ? [] : (await transaction.query<
     { id: string }
   >(
@@ -246,6 +262,7 @@ async function existingTargets(
     ...(await Promise.all(lookups)).flat(),
     ...comments,
     ...messages,
+    ...tickets,
   ]);
 }
 
@@ -560,6 +577,18 @@ function taskTarget(
   };
 }
 
+function ticketTarget(facts: PageFacts, row: TargetRow): ResolvedTarget {
+  if (!facts.existing.has(`ticket:${row.targetId}`)) {
+    return UNAVAILABLE("ticket", "gone");
+  }
+  return {
+    status: "available",
+    targetKind: "ticket",
+    path: `/tasks/issues/${row.targetId}`,
+    anchor: null,
+  };
+}
+
 function isTasklessConversation(row: TargetRow): boolean {
   return row.targetKind === "conversation_message" && row.taskId === null;
 }
@@ -589,6 +618,7 @@ function taskUnavailableReason(
 function resolveFromFacts(facts: PageFacts, row: TargetRow): ResolvedTarget {
   const targetKind = asTargetKind(row.targetKind);
   if (targetKind === null) return UNAVAILABLE("comment", "unknown");
+  if (targetKind === "ticket") return ticketTarget(facts, row);
   const grantable = GRANT_KINDS.has(targetKind);
   const taskReachable = row.taskId !== null && facts.tasks.has(row.taskId);
   if (taskReachable && (!grantable || facts.readsTasks)) {

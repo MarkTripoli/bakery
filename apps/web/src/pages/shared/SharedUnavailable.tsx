@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Notice } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@/components/ui/empty";
 import type { Translator } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -96,43 +103,41 @@ export function SharedUnavailable(
   return (
     <>
       <ShellActiveNavigation id="work" />
-      <UI.EmptyState
-        headingLevel={1}
-        title={copy.title}
-        description={copy.description}
-        variant="filtered"
+      <Empty
         data-testid={`shared-unavailable-${reason}`}
-        action={
-          <UI.Stack gap="standard">
-            <UI.Inline>
-              <UI.Button
-                variant="primary"
-                onClick={() =>
-                  void navigate({ to: "/notifications", search: {} })}
-              >
-                {translate("shared.backToInbox" as never)}
-              </UI.Button>
-              {canMark && !marked
-                ? (
-                  <UI.Button
-                    variant="secondary"
-                    onClick={() => void markRead()}
-                  >
-                    {translate("notifications.row.markRead" as never)}
-                  </UI.Button>
-                )
-                : null}
-            </UI.Inline>
-            {markFailed
+        className="gap-4 p-8 font-sans text-foreground md:p-8"
+      >
+        <EmptyHeader>
+          <h1 className="text-lg font-medium tracking-tight text-foreground">
+            {copy.title}
+          </h1>
+          <EmptyDescription>{copy.description}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button
+              onClick={() =>
+                void navigate({ to: "/notifications", search: {} })}
+            >
+              {translate("shared.backToInbox" as never)}
+            </Button>
+            {canMark && !marked
               ? (
-                <UI.InlineNotice tone="error" role="alert">
-                  {translate("notifications.row.saveFailed")}
-                </UI.InlineNotice>
+                <Button variant="outline" onClick={() => void markRead()}>
+                  {translate("notifications.row.markRead" as never)}
+                </Button>
               )
               : null}
-          </UI.Stack>
-        }
-      />
+          </div>
+          {markFailed
+            ? (
+              <Notice tone="error" role="alert">
+                {translate("notifications.row.saveFailed")}
+              </Notice>
+            )
+            : null}
+        </EmptyContent>
+      </Empty>
     </>
   );
 }

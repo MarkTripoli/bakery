@@ -189,7 +189,7 @@ test.describe("machines list states", () => {
     await expect(crumbs).not.toContainText("Settings");
     await expect(crumbs).toContainText("Machines");
     await expect(
-      page.locator(".bakery-sidebar").getByRole("link", {
+      page.locator('[data-slot="shell-sidebar"]').getByRole("link", {
         name: "Machines",
         exact: true,
       }),

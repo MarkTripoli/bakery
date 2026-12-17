@@ -609,7 +609,9 @@ test.describe("settings routes and navigation", () => {
       );
       // One content width on every settings page (the personal pages used to
       // fill the main and Appearance was narrower).
-      const width = await page.locator("main .ui-settings-content").first()
+      const width = await page.locator(
+        'main :is(.ui-settings-content, [data-slot="settings-content"])',
+      ).first()
         .evaluate((node) => Math.round(node.getBoundingClientRect().width));
       columns.push(`${width}`);
     }
@@ -732,14 +734,15 @@ test.describe("settings routes and navigation", () => {
       await mockAuthenticatedSession(page);
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/tasks/new");
-      const sidebar = page.locator(".bakery-sidebar");
+      const sidebar = page.locator('[data-slot="shell-sidebar"]');
       await expect(sidebar).toBeVisible();
       if (labelled) {
         await expect(sidebar.getByText("Library", { exact: true }))
           .toBeVisible();
       }
-      await expect(sidebar).toHaveClass(
-        labelled ? /^(?!.*bakery-sidebar--compact)/ : /bakery-sidebar--compact/,
+      await expect(sidebar).toHaveAttribute(
+        "data-variant",
+        labelled ? "labelled" : "compact",
       );
     });
   }
@@ -775,13 +778,12 @@ test.describe("settings routes and navigation", () => {
     await page.setViewportSize({ width: 1280, height: 960 });
     await page.goto("/tasks");
     await revealShellNavigation(page);
-    // The rail names the organization the person is in.
-    const switcher = page.locator('[data-ui-component="workspaceSwitcher"]');
+    const switcher = page.locator('[data-slot="workspace-switcher"]');
     await expect(switcher).toContainText("Fixture Org");
-    await switcher.locator("button[aria-expanded]").click();
+    await switcher.click();
     await expect(
-      page.getByRole("navigation", { name: "Switch organization" })
-        .getByRole("button"),
+      page.getByRole("menu", { name: "Switch organization" })
+        .getByRole("menuitem"),
     ).toHaveText([/Fixture Org/]);
   });
 });
@@ -800,10 +802,12 @@ test("a long rail label stays whole beside its unread count in the right-to-left
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/settings/sessions");
   await expect(page.locator("html")).toHaveAttribute("lang", "ar-XB");
-  const badged = page.locator(".bakery-application-rail__link[data-badged]");
-  await expect(badged.locator(".bakery-application-rail__badge"))
+  const badged = page.locator(
+    '[data-slot="nav-link"]:has([data-slot="nav-badge"])',
+  );
+  await expect(badged.locator('[data-slot="nav-badge"]'))
     .toContainText("99+");
-  const label = badged.locator(".bakery-application-rail__label");
+  const label = badged.locator('[data-slot="nav-label"]');
   await expect(label).toBeVisible();
   const lines = await label.evaluate((element) => {
     const range = document.createRange();
@@ -844,19 +848,19 @@ test("the account and organization triggers stay one row when a name is long, an
     .toBeVisible();
   for (
     const trigger of [
-      ".bakery-user-menu__trigger",
-      ".bakery-workspace-switcher__trigger",
+      '[data-slot="user-menu"]',
+      '[data-slot="workspace-switcher"]',
     ]
   ) {
     const row = page.locator(trigger).first();
     await expect(row).toBeVisible();
-    const name = row.locator("[class$='__name']");
+    const name = row.locator('[data-slot$="-name"]');
     const rowBox = (await row.boundingBox())!;
     const nameBox = (await name.boundingBox())!;
     expect(nameBox.height).toBeLessThan(28);
     expect(rowBox.height).toBeLessThan(60);
-    if (trigger === ".bakery-workspace-switcher__trigger") {
-      const chevron = row.locator("svg.ui-icon").last();
+    if (trigger === '[data-slot="workspace-switcher"]') {
+      const chevron = row.locator("svg").last();
       const chevronBox = (await chevron.boundingBox())!;
       expect(chevronBox.x + chevronBox.width).toBeLessThanOrEqual(
         rowBox.x + rowBox.width,
@@ -867,11 +871,10 @@ test("the account and organization triggers stay one row when a name is long, an
     }
   }
   await shot(page, "account-trigger-long-name");
-  const person = page.locator(".bakery-user-menu__name");
+  const person = page.locator('[data-slot="user-menu-name"]');
   await expect(person).toHaveAttribute("title", LONG_PERSON);
   await expect(person).toHaveCSS("text-overflow", "ellipsis");
-  // The full name is still the trigger's accessible name.
-  await expect(
-    page.locator(".bakery-user-menu .ui-popover__trigger"),
-  ).toContainText(LONG_PERSON);
+  await expect(page.locator('[data-slot="user-menu"]')).toContainText(
+    LONG_PERSON,
+  );
 });

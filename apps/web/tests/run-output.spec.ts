@@ -721,7 +721,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   await expect(page.getByText("1 file, +1 −1", { exact: true }))
     .toBeVisible();
   const viewer = page.locator('[data-ui-component="revisionSummary"]').locator(
-    '[data-ui-component="artifactViewer"]',
+    '[data-slot="artifact-viewer"]',
   );
   await expect(viewer).toContainText("+<script>unsafe()</script>");
   await expect(viewer).toHaveCSS("border-top-width", "0px");
@@ -769,7 +769,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   ).toBeVisible();
   await expect(
     page.locator('[data-ui-component="revisionSummary"]').locator(
-      '[data-ui-component="artifactViewer"]',
+      '[data-slot="artifact-viewer"]',
     ),
   ).toHaveCount(0);
   await expect(page.getByText("1 file, +1 −1", { exact: true })).toHaveCount(

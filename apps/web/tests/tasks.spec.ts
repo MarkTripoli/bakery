@@ -1235,8 +1235,7 @@ test("controls preserve uncertain receipt through a failed parent task refresh",
   // While the task could not be refreshed nothing can be sent: no menu.
   await expect(runActionsTrigger(page)).toHaveCount(0);
   failedTask = false;
-  // The refresh of the task failed: the warning notice about it has the retry.
-  await page.locator('[data-ui-component="inlineNotice"]', {
+  await page.locator('[data-slot="alert"]', {
     hasText: "This task could not be refreshed.",
   }).getByRole("button", { name: "Try again", exact: true }).click();
   await openRunActions(page);
@@ -4269,7 +4268,7 @@ test("the command form keeps Port under a disclosure of that name and says when 
   await expect(page.getByText("Advanced", { exact: true })).toHaveCount(0);
   await expect(page.getByText(help)).toBeHidden();
   await windowStill(page, "task-preview-command-form-port-closed");
-  await page.locator("summary", { hasText: "Port" }).click();
+  await page.getByRole("button", { name: "Port", exact: true }).click();
   await expect(page.getByText(help)).toBeVisible();
   await windowStill(page, "task-preview-command-form-port-open");
 });
@@ -5811,7 +5810,7 @@ test("Simulator sends a tap, the device keys, typed text and pasted text to the 
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const { seen, panel } = await liveSimulator(page);
   const screen = panel.locator('[data-ui-component="deviceScreen"]');
-  const glass = panel.locator(".ui-device-screen__glass");
+  const glass = panel.locator('[data-ui-component="deviceScreenGlass"]');
   await glass.click({ position: { x: 90, y: 180 } });
   await expect.poll(() => seen.inputs.length).toBe(1);
   const tap = seen.inputs[0] as { kind: string; x: number; y: number };
@@ -5862,7 +5861,8 @@ test("Simulator sends a tap, the device keys, typed text and pasted text to the 
 
 test("Simulator ignores a click on the bezel and says when an input did not reach the device", async ({ page }) => {
   const { seen, panel } = await liveSimulator(page, { inputStatus: 409 });
-  const bezel = await panel.locator(".ui-device-screen__bezel").boundingBox();
+  const bezel = await panel.locator('[data-ui-component="deviceScreenBezel"]')
+    .boundingBox();
   if (bezel === null) throw new Error("the device bezel has no box");
   await page.mouse.click(bezel.x + 2, bezel.y + 2);
   expect(seen.inputs).toEqual([]);
@@ -5895,7 +5895,7 @@ test("Simulator keeps the phone the same size when a notice replaces the hint", 
     inputStatus: 409,
     screenAnswers: () => answering,
   });
-  const phone = panel.locator(".ui-device-screen__bezel");
+  const phone = panel.locator('[data-ui-component="deviceScreenBezel"]');
   const sizeOfPhone = async () => {
     const box = await phone.boundingBox();
     if (box === null) throw new Error("the device bezel has no box");

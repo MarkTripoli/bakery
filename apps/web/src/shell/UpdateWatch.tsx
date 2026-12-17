@@ -1,6 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { AppToast } from "@/components/app-toast";
+import { sceneArt } from "@/components/brand/scene";
+import { useDarkTheme } from "@/components/brand/use-dark-theme";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+} from "@/components/ui/empty";
 import { useBakeryApi } from "../api/context.tsx";
 import type { ApiFailure } from "../api/client.ts";
 import { installationUpdateQueryOptions } from "../api/query.ts";
@@ -18,7 +26,6 @@ import {
   UPDATING_POLL_MS,
   updatingTooLong,
 } from "./update-watch.ts";
-import { useTheme } from "../app/theme-provider.tsx";
 
 type Watched = Readonly<{
   watch: UpdateWatchState;
@@ -109,13 +116,14 @@ export function useUpdateWatch(): UpdateWatch {
  */
 export function UpdatingPage({ update }: { readonly update: UpdateWatch }) {
   const { locale, timeZone, translate } = useI18n();
-  const { resolvedTheme } = useTheme();
+  const artAnchor = useRef<HTMLSpanElement>(null);
+  const dark = useDarkTheme(artAnchor);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const tick = globalThis.setInterval(() => setNow(Date.now()), 1000);
     return () => globalThis.clearInterval(tick);
   }, []);
-  const art = UI.scene("maintenance", { theme: resolvedTheme, width: 600 });
+  const art = sceneArt("maintenance", dark ? "dark" : "light");
   const since = update.watch.since ?? now;
   const tooLong = updatingTooLong(update.watch, now);
   const line = tooLong
@@ -126,39 +134,40 @@ export function UpdatingPage({ update }: { readonly update: UpdateWatch }) {
       seconds: secondsUntilNextCheck(update.lastCheck, now),
     });
   return (
-    <UI.EmptyState
-      data-testid="updating-page"
-      description={
-        <UI.Stack gap="comfortable">
-          <UI.Text variant="muted">
+    <Empty data-testid="updating-page" className="font-sans">
+      <EmptyHeader>
+        <EmptyMedia>
+          <span className="contents" ref={artAnchor} />
+          <img
+            alt=""
+            height={Math.round(art.ratio * ART_WIDTH)}
+            sizes={`${ART_WIDTH}px`}
+            src={art.src}
+            srcSet={art.srcSet}
+            width={ART_WIDTH}
+          />
+        </EmptyMedia>
+        <h2 className="m-0 text-[0.9375rem]/5 font-semibold text-foreground">
+          {translate("shell.states.updatingTitle")}
+        </h2>
+        <div className="flex flex-col gap-3">
+          <EmptyDescription>
             {translate("shell.states.updatingDescription")}
-          </UI.Text>
-          <UI.Text
+          </EmptyDescription>
+          <p
+            className={tooLong
+              ? "m-0 text-[0.8125rem] text-foreground"
+              : "m-0 text-xs text-muted-foreground"}
             data-testid="updating-check"
-            variant={tooLong ? "body" : "caption"}
           >
             {line}
-          </UI.Text>
-        </UI.Stack>
-      }
-      icon={
-        <img
-          alt=""
-          height={Math.round(art.height * ART_WIDTH / art.width)}
-          sizes={`${ART_WIDTH}px`}
-          src={art.src}
-          srcSet={art.srcSet}
-          width={ART_WIDTH}
-        />
-      }
-      layout="centered"
-      title={translate("shell.states.updatingTitle")}
-      titleStyle="heading"
-    />
+          </p>
+        </div>
+      </EmptyHeader>
+    </Empty>
   );
 }
 
-/** The maintenance art is drawn this wide, as in the design. */
 const ART_WIDTH = 240;
 
 /**
@@ -202,21 +211,22 @@ export function UpdateNotices({ update }: { readonly update: UpdateWatch }) {
   }, [ended, outcome, person, release, translate]);
   return (
     <>
-      <UI.VisuallyHidden
+      <div
         aria-live="polite"
-        as="div"
+        className="sr-only"
         data-testid="update-announcement"
         role="status"
       >
         {spoken}
-      </UI.VisuallyHidden>
-      {toast === null
-        ? null
-        : (
-          <UI.Toast data-testid="update-toast" onDismiss={() => setToast(null)}>
-            {toast}
-          </UI.Toast>
-        )}
+      </div>
+      {toast === null ? null : (
+        <AppToast
+          data-testid="update-toast"
+          dismissLabel={translate("core.actions.dismiss")}
+          message={toast}
+          onDismiss={() => setToast(null)}
+        />
+      )}
     </>
   );
 }

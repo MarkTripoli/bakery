@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { LoadingButton } from "@/components/loading-button";
+import { Notice, Panel } from "@/components/page-layout";
+import { SelectField } from "@/components/select-field";
+import { CardDescription } from "@/components/ui/card";
+import { LoadFailedState, LoadingRows } from "@/components/states";
 import type { MessageKey } from "@bakery/i18n";
 import { useBakeryApi } from "../api/context.tsx";
 import { useSingleFlightSubmit } from "../app/auth-form.ts";
@@ -8,7 +12,6 @@ import { protectedQueryKey } from "../app/query-scope.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useIdempotentIntent } from "../app/use-idempotent-intent.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { LoadingRows } from "../shell/loading-rows.tsx";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 const SAVE_HINT_ID = "audit-retention-save-hint";
@@ -77,25 +80,20 @@ export function AuditRetentionControl({ organizationId }: {
     )
     : retention.isError
     ? (
-      <UI.ErrorState
-        action={
-          <UI.Button
-            loading={retention.isRefetching}
-            onClick={() => void retention.refetch()}
-            type="button"
-            variant="secondary"
-          >
-            {translate("settings.audit.error.retry")}
-          </UI.Button>
-        }
+      <LoadFailedState
+        action={{
+          busy: retention.isRefetching,
+          label: translate("settings.audit.error.retry"),
+          onClick: () => void retention.refetch(),
+        }}
+        size="panel"
         title={translate("settings.audit.retention.loadError")}
       />
     )
     : (
       <>
-        <UI.Inline gap="compact">
-          <UI.Combobox
-            appearance="filter"
+        <div className="flex flex-wrap items-end gap-3">
+          <SelectField
             label={translate("settings.audit.retention.label")}
             value={selected}
             onChange={(event) => setChoice(event.target.value)}
@@ -106,7 +104,7 @@ export function AuditRetentionControl({ organizationId }: {
                 : translate("settings.audit.retention.days", { count: value }),
             }))}
           />
-          <UI.Button
+          <LoadingButton
             aria-describedby={changed ? undefined : SAVE_HINT_ID}
             disabled={!changed}
             loading={saving}
@@ -115,40 +113,41 @@ export function AuditRetentionControl({ organizationId }: {
             variant="secondary"
           >
             {translate("settings.audit.retention.save")}
-          </UI.Button>
-        </UI.Inline>
-        <UI.Text variant="muted">
+          </LoadingButton>
+        </div>
+        <CardDescription>
           {selected === "forever"
             ? translate("settings.audit.retention.description.forever")
             : translate("settings.audit.retention.description.days", {
               count: Number(selected),
             })}
-        </UI.Text>
-        {changed ? null : (
-          <UI.Text id={SAVE_HINT_ID} variant="caption">
-            {translate("settings.audit.retention.saveHint")}
-          </UI.Text>
-        )}
+        </CardDescription>
+        {changed
+          ? null
+          : (
+            <CardDescription className="text-xs" id={SAVE_HINT_ID}>
+              {translate("settings.audit.retention.saveHint")}
+            </CardDescription>
+          )}
         {retentionNotice
           ? (
-            <UI.AlertBanner
+            <Notice
               tone={retentionNotice === "settings.audit.retention.error"
                 ? "error"
                 : "information"}
             >
               {translate(retentionNotice)}
-            </UI.AlertBanner>
+            </Notice>
           )
           : null}
       </>
     );
   return (
-    <UI.Panel data-testid="audit-retention">
-      <UI.PanelHead
-        divided
-        title={translate("settings.audit.retention.title")}
-      />
+    <Panel
+      data-testid="audit-retention"
+      title={translate("settings.audit.retention.title")}
+    >
       {body}
-    </UI.Panel>
+    </Panel>
   );
 }

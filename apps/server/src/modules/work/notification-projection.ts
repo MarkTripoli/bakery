@@ -40,7 +40,8 @@ type Kind =
   | "approval_requested"
   | "question_asked"
   | "document_version"
-  | "comment";
+  | "comment"
+  | "label_hold";
 
 type TargetKind =
   | "run"
@@ -48,7 +49,9 @@ type TargetKind =
   | "approval"
   | "question"
   | "document_version"
-  | "comment";
+  | "comment"
+  | "task"
+  | "ticket";
 
 type Draft = Readonly<{
   recipientId: string;
@@ -481,6 +484,130 @@ async function commentCreated(
   );
 }
 
+type HeldItem = Readonly<{
+  taskId: string | null;
+  ticketId: string | null;
+}>;
+
+async function heldItem(
+  transaction: PgTransactionClient,
+  event: DomainEventFacts,
+  payload: { itemKind: string; itemRef: string },
+): Promise<HeldItem> {
+  if (payload.itemKind !== "linked_issue") {
+    return { taskId: event.taskId ?? null, ticketId: null };
+  }
+  const linked = await transaction.query<
+    { ticketId: string; taskId: string | null }
+  >(
+    `select ticket.id as "ticketId", link.task_id as "taskId"
+       from bakery.external_tickets as ticket
+       left join lateral (
+         select candidate.task_id
+           from bakery.ticket_task_links as candidate
+          where candidate.organization_id = ticket.organization_id
+            and candidate.external_ticket_id = ticket.id
+            and candidate.role = 'primary'
+          order by candidate.created_at desc, candidate.id desc
+          limit 1
+       ) as link on true
+      where ticket.organization_id = $1
+        and ticket.ticket_source_id::text || '#' || ticket.number::int::text
+          = $2
+      order by ticket.id
+      limit 1`,
+    [event.organizationId, payload.itemRef],
+  );
+  const row = linked.rows[0];
+  return {
+    taskId: event.taskId ?? row?.taskId ?? null,
+    ticketId: row?.ticketId ?? null,
+  };
+}
+
+async function latestRun(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  taskId: string | null,
+): Promise<string | null> {
+  if (taskId === null) return null;
+  const run = await transaction.query<{ id: string }>(
+    `select id from bakery.workflow_runs
+      where organization_id = $1 and task_id = $2
+      order by created_at desc, id desc
+      limit 1`,
+    [organizationId, taskId],
+  );
+  return run.rows[0]?.id ?? null;
+}
+
+function holdTarget(
+  item: HeldItem,
+  runId: string | null,
+): Pick<Draft, "targetKind" | "targetId" | "taskId" | "runId"> | null {
+  if (runId !== null) {
+    return { targetKind: "run", targetId: runId, taskId: item.taskId, runId };
+  }
+  if (item.taskId !== null) {
+    return {
+      targetKind: "task",
+      targetId: item.taskId,
+      taskId: item.taskId,
+      runId: null,
+    };
+  }
+  if (item.ticketId !== null) {
+    return {
+      targetKind: "ticket",
+      targetId: item.ticketId,
+      taskId: null,
+      runId: null,
+    };
+  }
+  return null;
+}
+
+async function labelHold(
+  transaction: PgTransactionClient,
+  event: DomainEventFacts,
+): Promise<void> {
+  const payload = event.payload as {
+    action: string;
+    itemKind: string;
+    itemRef: string;
+  };
+  if (payload.action !== "held") return;
+  const item = await heldItem(transaction, event, payload);
+  const target = holdTarget(
+    item,
+    await latestRun(transaction, event.organizationId, item.taskId),
+  );
+  if (target === null) return await skip(transaction, event, "no_target");
+  const admins = await transaction.query<{ id: string }>(
+    `select membership.principal_id as id
+       from bakery.organization_memberships as membership
+      where membership.organization_id = $1 and membership.role = 'admin'`,
+    [event.organizationId],
+  );
+  const recipients = await activeHumans(
+    transaction,
+    event.organizationId,
+    admins.rows.map((row) => row.id),
+  );
+  await write(
+    transaction,
+    event,
+    recipients.map((recipientId) => ({
+      recipientId,
+      kind: "label_hold",
+      ...target,
+      anchor: null,
+      conversationId: null,
+      actorId: null,
+    })),
+  );
+}
+
 /**
  * The projection: reads only the event types that mean something to a person,
  * and returns at once for every other. The inbox's own change signal is one of
@@ -514,6 +641,8 @@ export async function projectNotifications(
       return await documentVersion(transaction, event);
     case "artifact.comment_created":
       return await commentCreated(transaction, event);
+    case "labelRule.applied":
+      return await labelHold(transaction, event);
     default:
       return;
   }

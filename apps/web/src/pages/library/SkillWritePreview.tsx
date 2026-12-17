@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
-import { DescriptionItem, DescriptionList } from "@bakery/ui";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { HelpTip } from "@/components/help-tip";
 import { ArtifactViewer } from "@/components/artifact-viewer";

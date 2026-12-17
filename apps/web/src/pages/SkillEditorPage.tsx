@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import {
   useInfiniteQuery,
   useQuery,
@@ -6,8 +6,10 @@ import {
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { EditorView } from "@codemirror/view";
-import { CodeEditor, codeLanguage, Combobox, ProblemList } from "@bakery/ui";
+import { CodeEditor } from "@/components/code-editor";
+import { codeLanguage } from "@/lib/code-language";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
@@ -31,7 +33,14 @@ import {
   SkillPanel,
 } from "@/components/skills/skill-layout";
 import { fieldDescription, FormField } from "@/components/form-field";
-import { EllipsisIcon } from "lucide-react";
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  EllipsisIcon,
+  InfoIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { SkillResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -86,6 +95,7 @@ import {
 } from "./library/skill-draft-state.ts";
 import {
   fixFor,
+  licenceProblems,
   liveProblems,
   problemField,
   sentenceWords,
@@ -113,6 +123,159 @@ type Removed = {
   readonly isExecutable: boolean;
   readonly contentBase64: string;
 };
+
+type ProblemTone = "danger" | "warning" | "neutral" | "success";
+
+const PROBLEM_ICONS = {
+  danger: CircleAlertIcon,
+  warning: TriangleAlertIcon,
+  neutral: InfoIcon,
+  success: CircleCheckIcon,
+} as const;
+
+const PROBLEM_GLYPH_NAME = {
+  danger: "error",
+  warning: "warning",
+  neutral: "info",
+  success: "check",
+} as const;
+
+const PROBLEM_TONE_CLASS = {
+  danger: "text-destructive",
+  warning: "text-amber-600 dark:text-amber-400",
+  neutral: "text-muted-foreground",
+  success: "text-emerald-600 dark:text-emerald-400",
+} as const;
+
+type SkillProblemRow = {
+  readonly id: string;
+  readonly where: string;
+  readonly sentence: ReactNode;
+  readonly onSelect?: () => void;
+  readonly fix?: {
+    readonly label: string;
+    readonly accessibleName?: string;
+    readonly disabled?: boolean;
+    readonly onPress: () => void;
+  };
+};
+
+function ProblemGlyph({ tone }: { readonly tone: ProblemTone }) {
+  const Icon = PROBLEM_ICONS[tone];
+  return (
+    <Icon
+      aria-hidden="true"
+      className={cn("mt-0.5 size-4 shrink-0", PROBLEM_TONE_CLASS[tone])}
+      data-variant={PROBLEM_GLYPH_NAME[tone]}
+    />
+  );
+}
+
+function SkillProblemList(
+  { status, tone, groups, toggle, statusRef }: {
+    readonly status: ReactNode;
+    readonly tone: "danger" | "warning" | "success";
+    readonly groups: readonly {
+      readonly id: string;
+      readonly title: string;
+      readonly tone: "danger" | "warning" | "neutral";
+      readonly rows: readonly SkillProblemRow[];
+    }[];
+    readonly toggle?: {
+      readonly open: boolean;
+      readonly showLabel: string;
+      readonly hideLabel: string;
+      readonly onOpenChange: (open: boolean) => void;
+    };
+    readonly statusRef: Ref<HTMLParagraphElement>;
+  },
+) {
+  const open = toggle?.open ?? true;
+  return (
+    <div
+      className="flex min-w-0 flex-col gap-3 rounded-lg border border-border p-3 text-sm"
+      data-slot="problem-list"
+      data-state={open ? "open" : "closed"}
+    >
+      <div className="flex flex-wrap items-start gap-2" data-tone={tone}>
+        <ProblemGlyph tone={tone} />
+        <p
+          className="min-w-0 flex-1 outline-none"
+          ref={statusRef}
+          role="status"
+          tabIndex={-1}
+        >
+          {status}
+        </p>
+        {toggle !== undefined && groups.length > 0
+          ? (
+            <Button
+              aria-expanded={open}
+              className="pointer-coarse:h-11"
+              onClick={() => toggle.onOpenChange(!open)}
+              size="sm"
+              variant="secondary"
+            >
+              {open ? toggle.hideLabel : toggle.showLabel}
+            </Button>
+          )
+          : null}
+      </div>
+      {open
+        ? groups.map((group) => (
+          <div className="flex flex-col gap-1" key={group.id}>
+            <h2 className="text-sm font-medium">{group.title}</h2>
+            <ul className="m-0 flex list-none flex-col gap-3 p-0">
+              {group.rows.map((row) => {
+                const words = (
+                  <>
+                    <span className="font-medium">{row.where}</span>{" "}
+                    <span>{row.sentence}</span>
+                  </>
+                );
+                return (
+                  <li
+                    className="flex items-start gap-2"
+                    data-tone={group.tone}
+                    key={row.id}
+                  >
+                    <ProblemGlyph tone={group.tone} />
+                    {row.onSelect
+                      ? (
+                        <Button
+                          className="h-auto min-w-0 flex-1 cursor-pointer justify-start rounded-sm p-0 text-left font-normal whitespace-normal hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+                          onClick={row.onSelect}
+                          type="button"
+                          variant="link"
+                        >
+                          {words}
+                        </Button>
+                      )
+                      : <div className="min-w-0 flex-1">{words}</div>}
+                    {row.fix
+                      ? (
+                        <Button
+                          aria-label={row.fix.accessibleName}
+                          className="pointer-coarse:h-11"
+                          disabled={row.fix.disabled}
+                          onClick={row.fix.onPress}
+                          size="sm"
+                          variant="secondary"
+                        >
+                          {row.fix.label}
+                        </Button>
+                      )
+                      : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))
+        : null}
+    </div>
+  );
+}
 
 function FailureLine(
   { failure, revision = 0 }: {
@@ -290,9 +453,12 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     state.checked.result.draftVersion !== draft.version;
   const entryText = state.entryText;
   const problems = shownProblems(
-    entry === null || entryText === null
-      ? []
-      : liveProblems(entry.path, entryText, null),
+    [
+      ...licenceProblems(shownLicense.current),
+      ...(entry === null || entryText === null
+        ? []
+        : liveProblems(entry.path, entryText, null)),
+    ],
     stale ? null : state.checked?.result.problems ?? null,
     entry?.path ?? "",
   );
@@ -1207,7 +1373,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       className="flex min-w-0 flex-col gap-2"
       data-testid="skill-editor-problems"
     >
-      <ProblemList
+      <SkillProblemList
         status={statusLine}
         statusRef={problemsStatus}
         tone={status.tone}

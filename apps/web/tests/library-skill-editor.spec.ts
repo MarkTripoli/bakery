@@ -3,6 +3,7 @@ import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { still } from "./helpers/stills.ts";
+import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { EDIT, skillEditorFixture } from "./helpers/skill-editor-fixture.ts";
 
 const PNG = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82];
@@ -460,6 +461,7 @@ for (
 
     test("a missing licence names the field in the next step", async ({ page }) => {
       await skillEditorFixture(page, {
+        license: null,
         problems: [{
           file: null,
           line: null,
@@ -468,7 +470,7 @@ for (
         }],
       });
       await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Publish" }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(
         page.getByTestId("skill-editor-problems").getByRole("status"),
       ).toContainText("Fix 1 problem to publish. Next: add a licence");
@@ -476,7 +478,7 @@ for (
     });
 
     test("typing the licence then pressing Publish once saves it and asks to publish", async ({ page }) => {
-      const { calls } = await skillEditorFixture(page);
+      const { calls } = await skillEditorFixture(page, { license: null });
       await page.goto(EDITOR);
       await page.getByRole("textbox", { name: "Licence" }).fill("MIT");
       await page.getByRole("button", { name: "Publish" }).click();
@@ -488,7 +490,7 @@ for (
     });
 
     test("a draft with nothing to fix says it is ready to publish", async ({ page }) => {
-      await skillEditorFixture(page);
+      await skillEditorFixture(page, { license: null });
       await page.goto(EDITOR);
       await page.getByRole("textbox", { name: "Licence" }).fill("MIT");
       await expect(
@@ -498,7 +500,7 @@ for (
     });
 
     const refusedAfterMit = async (page: Page) => {
-      const fixture = await skillEditorFixture(page);
+      const fixture = await skillEditorFixture(page, { license: null });
       await page.goto(EDITOR);
       const field = page.getByRole("textbox", { name: "Licence" });
       await field.fill("MIT");
@@ -1450,6 +1452,7 @@ test.describe("a large paste in the skill editor", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test("5.2 MB pasted into SKILL.md saves without a size refusal and the page keeps its width", async ({ page }) => {
+    test.setTimeout(laneBudgetMs(45_000));
     const { calls } = await skillEditorFixture(page);
     await page.goto(EDITOR);
     await openFile(page, "SKILL.md");

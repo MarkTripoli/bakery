@@ -1,5 +1,19 @@
+import { MoreHorizontalIcon } from "lucide-react";
 import { useId } from "react";
-import * as UI from "@bakery/ui";
+import { HelpTip } from "@/components/help-tip";
+import { PersonIdentity } from "@/components/person-identity";
+import { RowItem, RowList } from "@/components/row-list";
+import { SelectField } from "@/components/select-field";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type {
   AccessBindingRecord,
   Membership,
@@ -37,12 +51,9 @@ export function MembersPanel(props: MembersPanelProps) {
   const selfHint = (membership: Membership) =>
     isMe(membership)
       ? (
-        <UI.Text
-          id={selfHintId}
-          variant="hint"
-        >
+        <p id={selfHintId} className="text-xs text-muted-foreground">
           {translate("settings.orgAccess.member.removeSelf")}
-        </UI.Text>
+        </p>
       )
       : null;
 
@@ -60,61 +71,74 @@ export function MembersPanel(props: MembersPanelProps) {
   const tags = (membership: Membership) => (
     <>
       {isMe(membership)
-        ? <UI.Badge>{translate("settings.orgAccess.member.you")}</UI.Badge>
+        ? (
+          <Badge variant="secondary">
+            {translate("settings.orgAccess.member.you")}
+          </Badge>
+        )
         : null}
       {membership.status === "inactive"
-        ? <UI.Badge>{translate("settings.orgAccess.member.inactive")}</UI.Badge>
+        ? (
+          <Badge variant="outline">
+            {translate("settings.orgAccess.member.inactive")}
+          </Badge>
+        )
         : null}
     </>
   );
 
-  const identity = (membership: Membership) => {
-    const name = nameOf(membership.principalId);
-    return (
-      <UI.Inline gap="compact">
-        <UI.Identity
-          avatar={{ alt: name, size: "small" }}
-          name={name}
-          showType={false}
-          type="person"
-        />
-        {tags(membership)}
-      </UI.Inline>
-    );
-  };
+  const identity = (membership: Membership) => (
+    <span className="flex min-w-0 items-center gap-2 [&>[data-slot=badge]]:shrink-0">
+      <PersonIdentity name={nameOf(membership.principalId)} />
+      {tags(membership)}
+    </span>
+  );
 
-  const appliesCell = (membership: Membership) => {
+  const appliesCell = (membership: Membership, oneLine = false) => {
     const { own, lead, guestWithoutScope } = appliesTo(membership);
+    const lines = [
+      ...(lead === null ? [] : [{ key: "lead", text: lead }]),
+      ...own.map((binding) => ({
+        key: binding.id,
+        text: bindingLine(translate, binding, props.resourceName),
+      })),
+    ];
+    const help = guestWithoutScope && lead !== null
+      ? (
+        <HelpTip label={lead}>
+          {translate("settings.orgAccess.member.guestHelp")}
+        </HelpTip>
+      )
+      : null;
+    if (oneLine) {
+      const text = lines.map((line) => line.text).join(", ");
+      return (
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="truncate" title={text}>{text}</span>
+          {help}
+        </span>
+      );
+    }
     return (
-      <UI.Stack gap="compact">
-        {lead === null ? null : (
-          <UI.Inline gap="compact">
-            <span>{lead}</span>
-            {guestWithoutScope
-              ? (
-                <UI.HelpTip label={lead}>
-                  {translate("settings.orgAccess.member.guestHelp")}
-                </UI.HelpTip>
-              )
-              : null}
-          </UI.Inline>
-        )}
-        {own.map((binding) => (
-          <span key={binding.id}>
-            {bindingLine(translate, binding, props.resourceName)}
+      <div className="flex min-w-0 flex-col gap-1 whitespace-normal">
+        {lines.map((line, index) => (
+          <span className="flex items-center gap-1" key={line.key}>
+            <span>{line.text}</span>
+            {index === 0 ? help : null}
           </span>
         ))}
-      </UI.Stack>
+      </div>
     );
   };
 
-  const roleControl = (membership: Membership) => {
+  const roleControl = (membership: Membership, width = "w-40") => {
     const name = nameOf(membership.principalId);
     if (membership.role === null) {
       return <span>{roleLabel(translate, null)}</span>;
     }
     return (
-      <UI.Combobox
+      <SelectField
+        className={width}
         data-testid={`org-access-role-${membership.id}`}
         disabled={busy}
         label={translate("settings.orgAccess.member.roleFor", { name })}
@@ -128,79 +152,38 @@ export function MembersPanel(props: MembersPanelProps) {
           label: translate(ROLE_KEYS[role]),
         }))}
         value={membership.role}
-        width="short"
       />
     );
   };
 
-  const removeButton = (membership: Membership) => {
-    const name = nameOf(membership.principalId);
-    return (
-      <UI.Button
-        aria-label={translate("settings.orgAccess.member.removeNamed", {
-          name,
-        })}
-        data-testid={`org-access-member-remove-${membership.id}`}
-        disabled={busy}
-        onClick={() => props.onRemove(membership)}
-        type="button"
-        variant="destructive-quiet"
-      >
-        {translate("settings.orgAccess.member.remove")}
-      </UI.Button>
-    );
-  };
-
-  const selfRemoveSlot = () => (
-    <>
-      <UI.Button
-        aria-describedby={selfHintId}
-        data-testid="org-access-member-remove-self"
-        disabled
-        title={translate("settings.orgAccess.member.removeSelf")}
-        type="button"
-        variant="destructive-quiet"
-      >
-        {translate("settings.orgAccess.member.remove")}
-      </UI.Button>
-      <UI.VisuallyHidden id={selfHintId}>
-        {translate("settings.orgAccess.member.removeSelf")}
-      </UI.VisuallyHidden>
-    </>
-  );
-
-  const appsButton = (membership: Membership) => (
-    <UI.Button
-      aria-label={translate("settings.orgAccess.member.scopedNamed", {
-        name: nameOf(membership.principalId),
-      })}
-      data-testid={`org-access-member-scoped-${membership.id}`}
-      disabled={busy}
-      onClick={() => props.onScoped(membership)}
-      type="button"
-      variant="quiet"
-    >
-      {translate("settings.orgAccess.member.scopedAccess")}
-    </UI.Button>
-  );
-
-  const moreMenu = (membership: Membership) => {
+  const moreMenu = (membership: Membership, iconOnly = false) => {
     const name = nameOf(membership.principalId);
     const items = [
       {
         id: "scoped",
         label: translate("settings.orgAccess.member.scopedAccess"),
         disabled: busy,
+        testId: `org-access-member-scoped-${membership.id}`,
+        ariaLabel: translate("settings.orgAccess.member.scopedNamed", { name }),
       },
       {
         id: "remove",
         label: translate("settings.orgAccess.member.remove"),
         disabled: busy || isMe(membership),
         tone: "danger" as const,
+        ariaLabel: translate("settings.orgAccess.member.removeNamed", { name }),
+        testId: isMe(membership)
+          ? "org-access-member-remove-self"
+          : `org-access-member-remove-${membership.id}`,
+        describedBy: isMe(membership) ? selfHintId : undefined,
+        title: isMe(membership)
+          ? translate("settings.orgAccess.member.removeSelf")
+          : undefined,
       },
     ];
     return (
       <AccountMenu
+        compact={iconOnly}
         items={items}
         label={translate("settings.orgAccess.member.moreNamed", { name })}
         onSelect={(id) =>
@@ -209,10 +192,19 @@ export function MembersPanel(props: MembersPanelProps) {
             : props.onScoped(membership)}
         trigger={
           <>
-            {translate("settings.orgAccess.member.more")}
-            <UI.VisuallyHidden>
+            {iconOnly
+              ? (
+                <>
+                  <MoreHorizontalIcon aria-hidden="true" />
+                  <span className="sr-only">
+                    {translate("settings.orgAccess.member.more")}
+                  </span>
+                </>
+              )
+              : translate("settings.orgAccess.member.more")}
+            <span className="sr-only">
               {translate("settings.orgAccess.member.moreAbout", { name })}
-            </UI.VisuallyHidden>
+            </span>
           </>
         }
       />
@@ -221,73 +213,73 @@ export function MembersPanel(props: MembersPanelProps) {
 
   if (phone) {
     return (
-      <UI.Stack
-        aria-label={translate("settings.orgAccess.members.heading")}
-        gap="none"
-        role="list"
-      >
+      <RowList label={translate("settings.orgAccess.members.heading")}>
         {rows.map((membership) => (
-          <div
+          <RowItem
             aria-describedby={isMe(membership) ? selfHintId : undefined}
             data-testid={`org-access-member-${membership.id}`}
             key={membership.id}
-            role="listitem"
+            title={identity(membership)}
           >
-            <UI.StackedRow title={identity(membership)}>
-              {appliesCell(membership)}
-              <UI.Inline gap="compact">
-                {roleControl(membership)}
-                {moreMenu(membership)}
-              </UI.Inline>
-              {selfHint(membership)}
-            </UI.StackedRow>
-          </div>
+            {appliesCell(membership)}
+            <div className="flex flex-wrap items-center justify-start gap-2">
+              {roleControl(membership, "w-fit")}
+              {moreMenu(membership)}
+            </div>
+            {selfHint(membership)}
+          </RowItem>
         ))}
-      </UI.Stack>
+      </RowList>
     );
   }
 
   return (
-    <UI.DataTable<Membership>
-      caption={translate("settings.orgAccess.members.heading")}
-      captionHidden
-      columns={[
-        {
-          id: "member",
-          header: translate("settings.orgAccess.column.member"),
-          cell: identity,
-        },
-        {
-          id: "appliesTo",
-          header: translate("settings.orgAccess.column.appliesTo"),
-          cell: appliesCell,
-        },
-        {
-          id: "role",
-          header: translate("settings.orgAccess.column.role"),
-          cell: roleControl,
-        },
-        {
-          id: "actions",
-          header: translate("settings.orgAccess.column.actions"),
-          align: "end",
-          width: "36%",
-          cell: (membership) => (
-            <UI.Inline gap="compact" variant="end">
-              {isMe(membership) ? selfRemoveSlot() : removeButton(membership)}
-              {appsButton(membership)}
-            </UI.Inline>
-          ),
-        },
-      ]}
-      getRowAttributes={(membership) => ({
-        "data-testid": `org-access-member-${membership.id}`,
-      })}
-      getRowKey={(membership) => membership.id}
-      rowSize="double"
-      rows={[...rows]}
-      state="ready"
-      variant="ruled"
-    />
+    <Table className="table-fixed">
+      <TableCaption className="sr-only">
+        {translate("settings.orgAccess.members.heading")}
+      </TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>
+            {translate("settings.orgAccess.column.member")}
+          </TableHead>
+          <TableHead className="w-40">
+            {translate("settings.orgAccess.column.appliesTo")}
+          </TableHead>
+          <TableHead className="w-36">
+            {translate("settings.orgAccess.column.role")}
+          </TableHead>
+          <TableHead className="w-16 text-right">
+            {translate("settings.orgAccess.column.actions")}
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((membership) => (
+          <TableRow
+            data-testid={`org-access-member-${membership.id}`}
+            key={membership.id}
+          >
+            <TableCell>
+              {identity(membership)}
+              {isMe(membership)
+                ? (
+                  <span className="sr-only" id={selfHintId}>
+                    {translate("settings.orgAccess.member.removeSelf")}
+                  </span>
+                )
+                : null}
+            </TableCell>
+            <TableCell>
+              {appliesCell(membership, true)}
+            </TableCell>
+            <TableCell>{roleControl(membership, "w-32")}</TableCell>
+            <TableCell className="text-right">
+              {moreMenu(membership, true)}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }

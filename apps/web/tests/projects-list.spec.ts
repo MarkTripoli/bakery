@@ -92,7 +92,7 @@ for (
           element.scrollTop = element.scrollHeight;
         }
       });
-      const bar = page.locator(".bakery-bottom-nav");
+      const bar = page.locator('[data-slot="bottom-nav"]');
       if (await bar.count() === 0 || !(await bar.isVisible())) return;
       const barTop = (await bar.boundingBox())!.y;
       const end = (await archived.boundingBox())!;
@@ -686,7 +686,7 @@ for (
         ).toHaveCount(0);
       } else {
         await expect(
-          page.locator('nav.bakery-application-rail a[aria-current="page"]'),
+          page.locator('[data-slot="nav-rail"] a[aria-current="page"]'),
         ).toHaveText("Settings");
       }
     });

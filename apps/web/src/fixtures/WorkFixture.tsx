@@ -1,5 +1,15 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { CodeBlock } from "@/components/ui/code-block";
+import { StepItem, StepList } from "@/components/ui/step-list";
+import type {
+  TaskListGroup,
+  TaskListItem,
+  TaskListState,
+  TaskListTone,
+} from "@/components/task-list/task-list";
+import { ArtifactPane } from "../pages/task-artifact-pane-view.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { TaskListScreen } from "../pages/TasksPage.tsx";
@@ -12,10 +22,10 @@ const row = (
   repository: string,
   startedBy: string,
   status: string,
-  state: UI.TaskListState,
+  state: TaskListState,
   time: string,
-  tone?: UI.TaskListTone,
-): UI.TaskListItem => ({
+  tone?: TaskListTone,
+): TaskListItem => ({
   id,
   href: `/tasks/${id}`,
   title,
@@ -28,7 +38,7 @@ const row = (
   dateTime: "2026-01-02T10:00:00.000Z",
 });
 
-const groups: readonly UI.TaskListGroup[] = [
+const groups: readonly TaskListGroup[] = [
   {
     id: "needs_you",
     title: "Needs you",
@@ -114,18 +124,14 @@ export function WorkQueueFixture() {
         onView: setView,
         mine,
         onMine: setMine,
+        onRepository: () => undefined,
+        repositories: [],
         counts: { needs_you: "2", working: "2" },
       }}
     />
   );
 }
 
-/**
- * Paper HU-0 task data through the production `TaskSessionView` composition:
- * the run timeline and artifact card in the main column, ArtifactPane in the
- * inspector. Only the user's brief is shown; planning conversation, revisions,
- * comments and approval are not shown yet.
- */
 export function WorkSessionFixture() {
   const { translate: t } = useI18n();
   const [version, setVersion] = useState("");
@@ -137,7 +143,7 @@ export function WorkSessionFixture() {
       state="ready"
       layout={useShellViewport() === "phone" ? "sheet" : "rail"}
       breadcrumbs={[{ label: "Bakery" }, { label: "BKRY-104" }]}
-      actions={<UI.StatusDot tone="information">Planning</UI.StatusDot>}
+      actions={<Badge variant="secondary">Planning</Badge>}
       messages={[{
         id: "brief",
         author: t("tasks.session.brief"),
@@ -145,7 +151,7 @@ export function WorkSessionFixture() {
         body: brief,
       }]}
       aside={
-        <UI.ArtifactPane
+        <ArtifactPane
           label={t("tasks.artifactPane.label")}
           title="Repository onboarding · Task brief"
           labels={{
@@ -166,42 +172,47 @@ export function WorkSessionFixture() {
           versions={[]}
           version={version}
           onVersionChange={setVersion}
-          preview={<UI.CodeBlock code={brief} />}
+          preview={
+            <CodeBlock
+              className="whitespace-pre-wrap break-words"
+              code={brief}
+            />
+          }
         />
       }
     >
-      <UI.Heading level="section">{t("tasks.run.heading")}</UI.Heading>
-      <UI.RunTimeline
-        label={t("tasks.run.timeline")}
-        events={[
-          {
-            id: "s1",
-            title: "Select the repository",
-            description:
-              "Choose a GitHub repository and confirm the default branch.",
-            status: "complete",
-          },
-          {
-            id: "s2",
-            title: "Verify the environment",
-            description:
-              "Check the assigned worker, required tools, and repository profile before dispatch.",
-            status: "complete",
-          },
-          {
-            id: "s3",
-            title: "Queue the first task",
-            description:
-              "Keep the task queued until every required readiness check passes.",
-            status: "active",
-          },
-        ]}
-      />
-      <UI.ArtifactPreview
-        href="#task-brief"
-        title="Repository onboarding · Task brief"
-        meta="Paper fixture · User task brief"
-      />
+      <h2 className="text-lg font-semibold">{t("tasks.run.heading")}</h2>
+      <StepList label={t("tasks.run.timeline")}>
+        <StepItem
+          status="done"
+          statusLabel="Done"
+          title="Select the repository"
+          summary="Choose a GitHub repository and confirm the default branch."
+        />
+        <StepItem
+          status="done"
+          statusLabel="Done"
+          title="Verify the environment"
+          summary="Check the assigned worker, required tools, and repository profile before dispatch."
+        />
+        <StepItem
+          status="running"
+          statusLabel="In progress"
+          title="Queue the first task"
+          summary="Keep the task queued until every required readiness check passes."
+        />
+      </StepList>
+      <Card className="gap-1 px-4 py-4 text-sm">
+        <a
+          className="font-medium underline-offset-4 hover:underline"
+          href="#task-brief"
+        >
+          Repository onboarding · Task brief
+        </a>
+        <p className="m-0 text-xs text-muted-foreground">
+          Paper fixture · User task brief
+        </p>
+      </Card>
     </TaskSessionView>
   );
 }

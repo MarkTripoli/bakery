@@ -112,12 +112,13 @@ const toast = (page: Page) => page.getByTestId("update-toast");
 const PHONE_MAX_WIDTH = 743;
 
 const expectToastNearBottom = async (page: Page) => {
-  const box = (await toast(page).boundingBox())!;
   const { width, height } = page.viewportSize()!;
-  const gap = Math.round(height - (box.y + box.height));
   const [least, most] = width <= PHONE_MAX_WIDTH ? [72, 80] : [16, 24];
-  expect(gap).toBeGreaterThanOrEqual(least);
-  expect(gap).toBeLessThanOrEqual(most);
+  await expect.poll(async () => {
+    const box = (await toast(page).boundingBox())!;
+    const gap = Math.round(height - (box.y + box.height));
+    return gap >= least && gap <= most;
+  }).toBe(true);
 };
 
 test("before the switch: a bar says Bakery is about to be updated, with nothing to press", async ({ page }) => {
@@ -172,7 +173,7 @@ test("away after the pause: the being-updated page, typed text kept, then Bakery
   await expect(title).toHaveCSS("font-weight", "600");
   await expect(title).not.toHaveCSS(
     "color",
-    await updating(page).locator(".ui-feedback-description p").first()
+    await updating(page).locator('[data-slot="empty-description"]').first()
       .evaluate((node) => getComputedStyle(node).color),
   );
   const gap = await page.evaluate(() => {

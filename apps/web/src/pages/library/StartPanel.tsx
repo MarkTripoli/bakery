@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Combobox } from "@bakery/ui";
+import { Combobox } from "@/components/ui/combobox";
 import { fieldDescription, FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -146,6 +146,7 @@ export function StartPanelBody(props: StartPanelProps) {
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   aria-label={copy("removeNamed", { number: index + 1 })}
+                  className="pointer-coarse:h-11"
                   onClick={() =>
                     onChange(starts.filter((one) => one.id !== start.id))}
                   variant="ghost"

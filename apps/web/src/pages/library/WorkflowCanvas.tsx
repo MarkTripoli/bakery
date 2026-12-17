@@ -25,7 +25,7 @@ import {
 } from "@xyflow/react";
 import ELK from "elkjs/lib/elk-api.js";
 import { useFocusThroughRedraws } from "./use-focus-through-redraws.ts";
-import { CanvasFrame } from "@bakery/ui";
+import { CanvasFrame } from "@/components/workflow/canvas-frame";
 import {
   type CanvasBlock,
   type CanvasGraph,
@@ -403,6 +403,7 @@ function Surface(props: WorkflowCanvasProps) {
           panOnDrag={mode === "editor" || sideways}
           panOnScroll={mode === "editor"}
           preventScrolling={mode === "editor"}
+          proOptions={{ hideAttribution: true }}
           zoomOnDoubleClick={false}
           zoomOnPinch={mode === "editor"}
           zoomOnScroll={false}

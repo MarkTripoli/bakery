@@ -1,32 +1,29 @@
-import * as UI from "@bakery/ui";
+import { LoadingButton } from "@/components/loading-button";
+import { Notice, Panel } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@/components/ui/empty";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 export type RevokeSessionsScreenProps = {
-  /** `loading`/`error` cover the session list the count comes from. */
   readonly state: "loading" | "error" | "confirm" | "success" | "notFound";
-  /** `confirm` only: how many sessions the confirmation signs out. */
   readonly count: number;
-  /** `confirm` only: the revocation is in flight. */
   readonly pending: boolean;
-  /** `confirm` only: the last attempt failed and may be retried. */
   readonly failed: boolean;
   readonly onBack: () => void;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
-  /** `error` only: retries the session list query. */
   readonly onRetry: () => void;
-  /** `success` only: "Return to sessions". */
   readonly onReturn: () => void;
 };
 
-/**
- * `/settings/sessions/revoke` presenter — Paper `revoke` (auth.js
- * L189): a 520px form column holding the heading, one notice
- * (warning while confirming, error after a failed attempt, success once
- * done) and either the Cancel / "Sign out N sessions" pair or the single
- * "Return to sessions" button.
- */
 export function RevokeSessionsScreen(
   {
     count,
@@ -43,47 +40,52 @@ export function RevokeSessionsScreen(
   const { translate } = useI18n();
   if (state === "notFound") {
     return (
-      <UI.SettingsContent data-testid="revoke-sessions-not-found-page">
-        <UI.Panel data-testid="revoke-sessions-not-found">
-          <UI.EmptyState
-            headingLevel={1}
-            action={
-              <UI.Button onClick={onBack} type="button" variant="secondary">
+      <SettingsContent data-testid="revoke-sessions-not-found-page">
+        <Panel data-testid="revoke-sessions-not-found">
+          <Empty className="gap-4 p-8 md:p-8">
+            <EmptyHeader>
+              <h1 className="text-lg font-medium tracking-tight text-foreground">
+                {translate("auth.settings.sessions.revoke.notFoundTitle")}
+              </h1>
+              <EmptyDescription>
+                {translate(
+                  "auth.settings.sessions.revoke.notFoundDescription",
+                )}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button onClick={onBack} type="button" variant="outline">
                 {translate("auth.settings.sessions.revoke.notFoundBack")}
-              </UI.Button>
-            }
-            description={translate(
-              "auth.settings.sessions.revoke.notFoundDescription",
-            )}
-            layout="centered"
-            title={translate("auth.settings.sessions.revoke.notFoundTitle")}
-            titleStyle="heading"
-            variant="filtered"
-          />
-        </UI.Panel>
-      </UI.SettingsContent>
+              </Button>
+            </EmptyContent>
+          </Empty>
+        </Panel>
+      </SettingsContent>
     );
   }
   const success = state === "success";
   if (state === "loading" || state === "error") {
     return (
-      <UI.SettingsContent data-testid="revoke-sessions">
-        <UI.Panel>
+      <SettingsContent data-testid="revoke-sessions">
+        <Panel>
           {state === "loading"
             ? (
               <LoadingArea>
-                <UI.Stack data-testid="revoke-sessions-loading" gap="compact">
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                </UI.Stack>
+                <div
+                  data-testid="revoke-sessions-loading"
+                  className="flex flex-col gap-2"
+                >
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                </div>
               </LoadingArea>
             )
             : (
               <LoadFailed
                 action={
-                  <UI.Button onClick={onRetry} variant="secondary">
+                  <Button onClick={onRetry} variant="outline">
                     {translate("core.actions.retry")}
-                  </UI.Button>
+                  </Button>
                 }
                 data-testid="revoke-sessions-error"
                 description={translate("problems.UNKNOWN.description")}
@@ -92,13 +94,14 @@ export function RevokeSessionsScreen(
                 variant="region"
               />
             )}
-        </UI.Panel>
-      </UI.SettingsContent>
+        </Panel>
+      </SettingsContent>
     );
   }
   return (
-    <UI.SettingsContent data-testid="revoke-sessions">
-      <UI.PageHeader
+    <SettingsContent data-testid="revoke-sessions">
+      <PageHeader
+        titleScale="settings"
         description={success
           ? translate("auth.settings.sessions.revoke.successDescription")
           : translate("auth.settings.sessions.revoke.confirmDescription", {
@@ -112,48 +115,46 @@ export function RevokeSessionsScreen(
         )}
         variant="list"
       />
-      <UI.Panel>
-        <UI.Stack gap="standard">
-          {failed
-            ? (
-              <UI.InlineNotice tone="error">
-                {translate("auth.settings.sessions.revoke.failedNotice")}
-              </UI.InlineNotice>
-            )
-            : (
-              <UI.InlineNotice tone={success ? "success" : "warning"}>
-                {translate("auth.settings.sessions.revoke.staysSignedInNotice")}
-              </UI.InlineNotice>
-            )}
-          {success
-            ? (
-              <UI.Inline gap="compact">
-                <UI.Button onClick={onReturn} variant="secondary">
-                  {translate("auth.settings.sessions.revoke.returnToSessions")}
-                </UI.Button>
-              </UI.Inline>
-            )
-            : (
-              <UI.Inline gap="compact">
-                <UI.Button
-                  data-testid="revoke-sessions-confirm"
-                  loading={pending}
-                  onClick={onConfirm}
-                  variant="destructive"
-                >
-                  {pending
-                    ? translate("auth.common.pendingAction")
-                    : translate("auth.settings.sessions.revoke.confirmButton", {
-                      count,
-                    })}
-                </UI.Button>
-                <UI.Button onClick={onCancel} variant="quiet">
-                  {translate("auth.settings.sessions.revoke.cancel")}
-                </UI.Button>
-              </UI.Inline>
-            )}
-        </UI.Stack>
-      </UI.Panel>
-    </UI.SettingsContent>
+      <Panel>
+        {failed
+          ? (
+            <Notice tone="error">
+              {translate("auth.settings.sessions.revoke.failedNotice")}
+            </Notice>
+          )
+          : (
+            <Notice tone={success ? "success" : "warning"}>
+              {translate("auth.settings.sessions.revoke.staysSignedInNotice")}
+            </Notice>
+          )}
+        {success
+          ? (
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={onReturn} variant="outline">
+                {translate("auth.settings.sessions.revoke.returnToSessions")}
+              </Button>
+            </div>
+          )
+          : (
+            <div className="flex flex-wrap gap-2">
+              <LoadingButton
+                data-testid="revoke-sessions-confirm"
+                loading={pending}
+                onClick={onConfirm}
+                variant="destructive"
+              >
+                {pending
+                  ? translate("auth.common.pendingAction")
+                  : translate("auth.settings.sessions.revoke.confirmButton", {
+                    count,
+                  })}
+              </LoadingButton>
+              <Button onClick={onCancel} variant="ghost">
+                {translate("auth.settings.sessions.revoke.cancel")}
+              </Button>
+            </div>
+          )}
+      </Panel>
+    </SettingsContent>
   );
 }

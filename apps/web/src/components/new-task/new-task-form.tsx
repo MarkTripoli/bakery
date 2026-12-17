@@ -418,7 +418,7 @@ function Choice(
   },
 ) {
   return (
-    <span className="relative inline-flex max-w-full min-w-0 text-muted-foreground max-md:[&>[data-slot=native-select-wrapper]]:w-full [&>[data-ui-component=providerMark]]:size-4 [&>svg]:pointer-events-none [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:left-2.5 [&>svg]:size-4 [&>svg]:-translate-y-1/2 [&>[data-ui-component=providerMark]]:pointer-events-none [&>[data-ui-component=providerMark]]:absolute [&>[data-ui-component=providerMark]]:top-1/2 [&>[data-ui-component=providerMark]]:left-2.5 [&>[data-ui-component=providerMark]]:-translate-y-1/2">
+    <span className="relative inline-flex max-w-full min-w-0 text-muted-foreground max-md:[&>[data-slot=native-select-wrapper]]:w-full [&>[data-provider]]:size-4 [&>svg]:pointer-events-none [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:left-2.5 [&>svg]:size-4 [&>svg]:-translate-y-1/2 [&>[data-provider]]:pointer-events-none [&>[data-provider]]:absolute [&>[data-provider]]:top-1/2 [&>[data-provider]]:left-2.5 [&>[data-provider]]:-translate-y-1/2">
       <label className="sr-only" htmlFor={id}>{choice.label}</label>
       {icon}
       <NativeSelect

@@ -395,12 +395,14 @@ export function DeviceScreen(
             ? "w-[min(20rem,100cqi,calc(100cqb*9/19.5))]"
             : "w-[min(20rem,100%)]",
         )}
+        data-ui-component="deviceScreenBezel"
       >
         <div
           className={cn(
             "relative size-full overflow-hidden rounded-2xl bg-card",
             onTap !== undefined && state !== "dimmed" && "cursor-pointer",
           )}
+          data-ui-component="deviceScreenGlass"
           onClick={tap}
         >
           {shown === null ? null : (
@@ -438,6 +440,19 @@ export function DeviceScreen(
           {ring === null ? null : <TapRing key={ring.id} ring={ring} />}
         </div>
       </div>
+    </div>
+  );
+}
+
+export function SimulatorFrame(
+  { children }: Readonly<{ children: ReactNode }>,
+) {
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      data-ui-region="tool-simulator"
+    >
+      {children}
     </div>
   );
 }

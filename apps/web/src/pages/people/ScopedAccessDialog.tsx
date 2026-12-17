@@ -1,4 +1,8 @@
-import * as UI from "@bakery/ui";
+import { AppDialog } from "@/components/app-dialog";
+import { LoadingButton } from "@/components/loading-button";
+import { Notice as NoticeBanner } from "@/components/page-layout";
+import { SelectField } from "@/components/select-field";
+import { Button } from "@/components/ui/button";
 import type {
   AccessBindingRecord,
   Membership,
@@ -40,63 +44,64 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
   const { translate } = useI18n();
   const { membership, draft } = props;
   return (
-    <UI.Dialog
+    <AppDialog
+      busy={props.busy}
       data-testid="org-access-scoped-dialog"
       onOpenChange={(next) => {
         if (!next) props.onClose();
       }}
       open={membership !== null}
-      state={props.busy ? "submitting" : "open"}
       title={translate("settings.orgAccess.member.scopedTitle")}
-      variant="form"
     >
       {membership === null ? null : (
-        <UI.Stack gap="standard">
-          <UI.Text variant="muted">
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">
             {translate("settings.orgAccess.member.scopedFor", {
               name: props.name,
             })}
-          </UI.Text>
+          </p>
           {props.notice
             ? (
-              <UI.InlineNotice
+              <NoticeBanner
                 data-testid="org-access-notice"
-                onDismiss={props.onDismissNotice}
+                dismiss={{
+                  label: translate("core.actions.dismiss"),
+                  onDismiss: props.onDismissNotice,
+                }}
                 tone={props.notice.tone}
               >
                 {props.notice.text}
-              </UI.InlineNotice>
+              </NoticeBanner>
             )
             : null}
-          <UI.Text variant="muted">
+          <p className="text-sm text-muted-foreground">
             {translate("settings.orgAccess.binding.help")}
-          </UI.Text>
+          </p>
           {props.bindings.map((binding) => (
-            <UI.Inline
+            <div
+              className="flex flex-wrap items-center justify-between gap-2"
               data-testid={`org-access-edit-binding-${binding.id}`}
-              gap="compact"
               key={binding.id}
-              variant="between"
             >
-              <UI.Text>
+              <p className="min-w-0 text-sm break-words">
                 {bindingLine(translate, binding, props.resourceName)}
-              </UI.Text>
-              <UI.Inline gap="compact">
-                <UI.Button
-                  aria-label={`${
-                    translate("settings.orgAccess.binding.remove")
-                  } ${props.resourceName(binding.scopeType, binding.scopeId)}`}
-                  disabled={props.busy}
-                  onClick={() => props.onRemove(binding)}
-                  type="button"
-                  variant="destructive-quiet"
-                >
-                  {translate("settings.orgAccess.binding.remove")}
-                </UI.Button>
-              </UI.Inline>
-            </UI.Inline>
+              </p>
+              <Button
+                aria-label={`${
+                  translate("settings.orgAccess.binding.remove")
+                } ${props.resourceName(binding.scopeType, binding.scopeId)}`}
+                className="text-destructive pointer-coarse:h-11"
+                disabled={props.busy}
+                onClick={() => props.onRemove(binding)}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                {translate("settings.orgAccess.binding.remove")}
+              </Button>
+            </div>
           ))}
-          <UI.Combobox
+          <SelectField
             label={translate("settings.orgAccess.binding.role")}
             onChange={(event) => {
               const role = event.target.value;
@@ -108,7 +113,7 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
             }))}
             value={draft.role}
           />
-          <UI.Combobox
+          <SelectField
             label={translate("settings.orgAccess.binding.type")}
             onChange={(event) => {
               const type = event.target.value;
@@ -122,7 +127,7 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
             }))}
             value={draft.type}
           />
-          <UI.Combobox
+          <SelectField
             error={props.error ?? undefined}
             label={translate("settings.orgAccess.binding.resource")}
             onChange={(event) =>
@@ -136,19 +141,18 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
             ]}
             value={draft.scopeId}
           />
-          <UI.Inline gap="compact" variant="end">
-            <UI.Button
+          <div className="flex justify-end">
+            <LoadingButton
               data-testid="org-access-binding-add"
               loading={props.busy}
               onClick={props.onAdd}
               type="button"
-              variant="primary"
             >
               {translate("settings.orgAccess.binding.add")}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
+            </LoadingButton>
+          </div>
+        </div>
       )}
-    </UI.Dialog>
+    </AppDialog>
   );
 }

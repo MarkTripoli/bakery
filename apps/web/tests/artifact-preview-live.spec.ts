@@ -54,7 +54,7 @@ test.describe("live artifact preview", () => {
       expect(new URL(previewOrigin).hostname).not.toBe(
         new URL(origin).hostname,
       );
-      await expect(page.locator('[data-ui-component="artifactViewer"]'))
+      await expect(page.locator('[data-slot="artifact-viewer"]'))
         .toBeVisible();
 
       // The create response carries the one-use grant; it is never cached.

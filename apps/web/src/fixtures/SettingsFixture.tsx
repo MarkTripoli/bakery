@@ -1,6 +1,14 @@
 import type { MouseEvent } from "react";
+import { Notice } from "@/components/page-layout";
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import {
+  type SectionNavigationItem,
+  SectionNavigation as SectionNavigationList,
+} from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { NoAccessState, NothingHereState } from "@/components/states";
+import { LoadingButton } from "@/components/loading-button";
 import { I18nText, useI18n } from "../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../app/responsive.ts";
 import { securityHubSpecimens } from "./auth/security-hub.tsx";
@@ -42,7 +50,7 @@ export const settingsRoutes = [
     label: <I18nText id="shell.navigation.access" />,
     href: "/__fixtures__/settings/access",
   },
-] satisfies readonly UI.SectionNavigationItem[];
+] satisfies readonly SectionNavigationItem[];
 
 export function SettingsNavigation({
   currentPath,
@@ -52,7 +60,7 @@ export function SettingsNavigation({
   readonly currentPath: string;
   readonly onNavigate: (
     event: MouseEvent<HTMLAnchorElement>,
-    item: UI.SectionNavigationItem,
+    item: SectionNavigationItem,
   ) => void;
   readonly viewport: ShellViewport;
 }) {
@@ -63,7 +71,7 @@ export function SettingsNavigation({
     : "menu";
   const handleNavigate = (
     event: MouseEvent<HTMLAnchorElement>,
-    item: UI.SectionNavigationItem,
+    item: SectionNavigationItem,
   ) => {
     if (
       new URLSearchParams(location.search).get("draft") === "dirty" &&
@@ -77,7 +85,7 @@ export function SettingsNavigation({
   };
   return (
     <>
-      <UI.SectionNavigation
+      <SectionNavigationList
         currentPath={currentPath}
         items={settingsRoutes}
         label={translate("shell.navigation.settingsSections")}
@@ -87,9 +95,13 @@ export function SettingsNavigation({
       />
       {status
         ? (
-          <UI.Text data-testid="navigation-status" role="status">
+          <p
+            className="m-0 text-sm"
+            data-testid="navigation-status"
+            role="status"
+          >
             {status}
-          </UI.Text>
+          </p>
         )
         : null}
     </>
@@ -128,75 +140,97 @@ export function SettingsFixturePage(
     return <SecurityDefault />;
   }
   return (
-    <UI.Stack data-testid="synthetic-fixture" gap="spacious">
-      <UI.StatusLabel status="queued">
-        {translate("shell.states.fixtureLabel")}
-      </UI.StatusLabel>
-      <UI.Heading level="page" tabIndex={-1}>
+    <div className="flex flex-col gap-8" data-testid="synthetic-fixture">
+      <div>
+        <Badge variant="secondary">
+          {translate("shell.states.fixtureLabel")}
+        </Badge>
+      </div>
+      <h1 className="text-2xl font-semibold tracking-tight" tabIndex={-1}>
         {translate(titleKeyByKind[kind])}
-      </UI.Heading>
+      </h1>
       {kind === "appearance"
         ? <AppearanceControls />
         : kind === "profile"
-        ? <UI.Text>{translate("shell.states.worstCaseDescription")}</UI.Text>
+        ? (
+          <p className="m-0 text-sm">
+            {translate("shell.states.worstCaseDescription")}
+          </p>
+        )
         : kind === "password"
-        ? <UI.Button busy>{translate("shell.states.busyTitle")}</UI.Button>
+        ? (
+          <div>
+            <LoadingButton loading>
+              {translate("shell.states.busyTitle")}
+            </LoadingButton>
+          </div>
+        )
         : kind === "email"
         ? (
-          <UI.InlineNotice tone="warning">
+          <Notice tone="warning">
             {translate("shell.states.conflictDescription")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : kind === "sessions"
         ? (
-          <UI.InlineNotice tone="warning">
+          <Notice tone="warning">
             {translate("shell.states.staleDescription")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : kind === "clients"
         ? (
-          <UI.InlineNotice tone="information">
+          <Notice tone="information">
             {translate("shell.states.reconnectingDescription")}
-          </UI.InlineNotice>
+          </Notice>
         )
         : kind === "access"
         ? (
-          <UI.ErrorState
+          <NoAccessState
             description={translate("shell.states.forbiddenDescription")}
             title={translate("shell.states.forbiddenTitle")}
           />
         )
         : (
-          <UI.EmptyState
+          <NothingHereState
             description={translate("shell.states.emptyDescription")}
             title={translate("shell.states.emptyTitle")}
           />
         )}
-    </UI.Stack>
+    </div>
   );
+}
+
+function isTheme(value: string): value is Theme {
+  return THEMES.some((theme) => theme === value);
 }
 
 function AppearanceControls() {
   const { translate } = useI18n();
   const { setTheme, theme } = useTheme();
   return (
-    <UI.Stack gap="compact">
-      <UI.Text>{translate("shell.states.appearanceDescription")}</UI.Text>
-      <UI.SegmentedControl
+    <div className="flex flex-col gap-3">
+      <p className="m-0 text-sm">
+        {translate("shell.states.appearanceDescription")}
+      </p>
+      <ToggleGroup
         aria-label={translate("shell.states.themeLabel")}
-        name="appearance-theme"
-        onChange={(value) => {
-          if (THEMES.includes(value as Theme)) {
-            setTheme(value as Theme);
-          }
+        onValueChange={(value) => {
+          if (isTheme(value)) setTheme(value);
         }}
-        options={[
-          { value: "system", label: translate("shell.states.themeSystem") },
-          { value: "light", label: translate("shell.states.themeLight") },
-          { value: "dark", label: translate("shell.states.themeDark") },
-        ]}
+        type="single"
         value={theme}
-      />
-    </UI.Stack>
+        variant="outline"
+      >
+        <ToggleGroupItem value="system">
+          {translate("shell.states.themeSystem")}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="light">
+          {translate("shell.states.themeLight")}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="dark">
+          {translate("shell.states.themeDark")}
+        </ToggleGroupItem>
+      </ToggleGroup>
+    </div>
   );
 }

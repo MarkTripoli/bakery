@@ -413,10 +413,10 @@ test(
     await mockComposer(page);
     await page.goto("/tasks");
     await (testInfo.project.name === "mobile"
-      ? page.locator(".bakery-bottom-nav").getByRole("link", {
+      ? page.locator('[data-slot="bottom-nav"]').getByRole("link", {
         name: "New task",
       })
-      : page.locator(".bakery-sidebar").getByRole("button", {
+      : page.locator('[data-slot="shell-sidebar"]').getByRole("button", {
         name: "New task",
       })).click();
     await expect(page).toHaveURL(/\/tasks\/new$/);
@@ -1606,7 +1606,7 @@ test(
     await page.goto("/tasks");
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))
       .toBe(true);
-    const tab = page.locator(".bakery-bottom-nav").getByRole("link", {
+    const tab = page.locator('[data-slot="bottom-nav"]').getByRole("link", {
       name: "New task",
     });
     const box = await tab.boundingBox();
@@ -4439,4 +4439,20 @@ test("a 5 MB paste keeps the page answering and says how much of it was added", 
   await editor.click();
   await page.keyboard.type("y");
   await expect(notice).toBeHidden();
+});
+
+test("Use in Saved workflows sets the composer's workflow", async ({ page }) => {
+  await mockComposer(page, { presets: WITH_DELIVER });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  const saved = page.getByRole("region", {
+    name: "Saved workflows",
+    exact: true,
+  });
+  const trigger = saved.getByRole("button", { name: "Saved workflows" });
+  if (await trigger.count() > 0) await trigger.click();
+  await saved.getByRole("button", { name: "Use Deliver: small change" })
+    .click();
+  await openMore(page);
+  await expect(field.preset(page)).toHaveValue("deliver-oneshot");
 });

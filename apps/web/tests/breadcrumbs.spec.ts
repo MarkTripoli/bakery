@@ -10,6 +10,7 @@ import {
   projectsFixture,
   repository,
 } from "./helpers/projects-fixture.ts";
+import { filesFixture } from "./helpers/files-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
 
@@ -143,4 +144,23 @@ test("the Repositories list leads back to Settings", async ({ page }) => {
     "aria-current",
     "page",
   );
+});
+
+test("a folder crumb in Files moves up without a page load", async ({ page }) => {
+  await filesFixture(page);
+  await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+  const folder = page.getByRole("navigation", { name: "Folder path" })
+    .getByRole("link", { name: "web-app" });
+  await expect(folder).toHaveAttribute("href", "/files/projects/web-app");
+  await page.evaluate(() => {
+    (globalThis as unknown as { __kept: number }).__kept = 1;
+  });
+  await folder.click();
+  await expect(page).toHaveURL(/\/files\/projects\/web-app$/);
+  await expect(page.getByTestId("file-details")).toHaveCount(0);
+  expect(
+    await page.evaluate(() =>
+      (globalThis as unknown as { __kept: number }).__kept
+    ),
+  ).toBe(1);
 });

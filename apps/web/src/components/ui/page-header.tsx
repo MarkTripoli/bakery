@@ -20,6 +20,7 @@ type SemanticNativeProps<Props> =
 export type PageHeaderProps = {
   title: ReactNode;
   titleTone?: "muted";
+  titleScale?: "settings";
   meta?: ReactNode;
   tabs?: ReactNode;
   actions?: ReactNode;
@@ -36,16 +37,19 @@ export type PageHeaderProps = {
 };
 
 function PageTitle(
-  { children, tone, hidden }: {
+  { children, tone, hidden, scale }: {
     children: ReactNode;
     tone?: "muted";
     hidden?: boolean;
+    scale?: "settings";
   },
 ) {
   return (
     <h1
       className={cn(
-        "text-2xl font-semibold tracking-tight",
+        scale === "settings"
+          ? "text-[22px]/7 font-medium tracking-[-0.02em]"
+          : "text-2xl font-semibold tracking-tight",
         tone === "muted" ? "text-muted-foreground" : "text-foreground",
         hidden && "sr-only",
       )}
@@ -70,6 +74,7 @@ export function PageHeader(
     summary,
     tabs,
     title,
+    titleScale,
     titleTone,
     variant = "titled",
   }: PageHeaderProps,
@@ -98,7 +103,7 @@ export function PageHeader(
             phoneTitle === "hidden" && "max-sm:[&>h1]:sr-only",
           )}
         >
-          <PageTitle tone={titleTone}>{title}</PageTitle>
+          <PageTitle tone={titleTone} scale={titleScale}>{title}</PageTitle>
           {description
             ? <p className="text-sm text-muted-foreground">{description}</p>
             : null}
@@ -126,6 +131,7 @@ export function PageHeader(
                 actionsLayout === "row" && "flex-wrap",
               )}
               data-layout={actionsLayout}
+              data-slot="page-header-actions"
             >
               {actions}
             </div>

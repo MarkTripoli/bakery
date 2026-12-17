@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Scene } from "@bakery/ui";
 import { Loader2Icon } from "lucide-react";
-import { Combobox, Scene, SearchField, SegmentedControl } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Empty,
   EmptyContent,
@@ -12,6 +14,7 @@ import {
   EmptyMedia,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SearchField } from "@/components/search-field";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type { SkillResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -43,7 +46,6 @@ import {
   type Words,
 } from "./skills-state.ts";
 
-/** How long typing rests before the search is sent. */
 const SEARCH_REST_MS = 300;
 
 export function SkillsTab(
@@ -122,31 +124,39 @@ export function SkillsTab(
       />
     )
     : (
-      <SegmentedControl
+      <ToggleGroup
         aria-label={filterLabel}
-        name="skills-filter"
-        onChange={(value) => go({ filter: skillFilter(value) })}
-        options={SKILL_FILTERS.map((value) => ({
-          label: words(filterWords(value)),
-          value,
-        }))}
+        className="flex-wrap"
+        data-name="skills-filter"
+        role="group"
+        type="single"
+        variant="outline"
         value={filter}
-        variant="inline"
-      />
+        onValueChange={(value) => {
+          if (value === "") return;
+          go({ filter: skillFilter(value) });
+        }}
+      >
+        {SKILL_FILTERS.map((value) => (
+          <ToggleGroupItem
+            className="pointer-coarse:h-11"
+            key={value}
+            value={value}
+          >
+            {words(filterWords(value))}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     );
   const searchField = (
     <SearchField
-      clearLabel={translate("core.actions.clearSearch")}
-      aria-label={translate("library.skills.search")}
+      className={phone ? "w-full" : "w-72"}
+      label={translate("library.skills.search")}
       maxLength={SKILL_SEARCH_MAX}
-      onChange={(event) => setText(event.currentTarget.value)}
-      placeholder={translate("library.skills.search")}
-      size={28}
+      onChange={setText}
       value={text}
     />
   );
-  // One row on a wide screen, as the design draws it: the filter at its own
-  // width, the search about 280px at the end. Stacked on a phone.
   const toolbar = phone
     ? (
       <div className="flex flex-col gap-4">
