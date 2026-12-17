@@ -99,7 +99,6 @@ export function InboxRail() {
   const now = new Date();
   const answered = (inbox.data?.pages.flatMap((page) => page.items) ?? [])
     .filter((row) => row.read && ANSWERED_KINDS.has(row.kind)).slice(0, 5);
-  const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
   return (
     <>
       <RailPanel
@@ -154,7 +153,7 @@ export function InboxRail() {
                   label={row.destination.available
                     ? row.destination.title ?? t("notifications.row.untitled")
                     : t("notifications.row.unavailable")}
-                  meta={clock.format(new Date(row.createdAt))}
+                  meta={relativeTime(row.createdAt, locale, now).label}
                 />
               ))}
             </RailList>
