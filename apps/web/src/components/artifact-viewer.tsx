@@ -13,7 +13,7 @@ import { markedNodes } from "@/components/ui/code/invisible-marks";
 import {
   type MarkdownLabels,
   MarkdownPreview,
-} from "@/components/ui/code/markdown-preview";
+} from "@/components/markdown-preview";
 import { useOverflowClip } from "@/components/ui/code/use-overflow-clip";
 import { Button } from "@/components/ui/button";
 import { DiffReview } from "@/components/diff-review";

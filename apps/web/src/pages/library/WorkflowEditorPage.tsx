@@ -2790,7 +2790,7 @@ export function WorkflowEditorPage(
   const checkRow = showsSteps
     ? (
       <div
-        className="flex flex-wrap items-center justify-between gap-4"
+        className="flex min-h-5 flex-wrap items-center justify-between gap-4"
         data-ui-region="workflow-check"
       >
         {problems ?? <span />}
@@ -2802,7 +2802,7 @@ export function WorkflowEditorPage(
     : loading
     ? (
       <div
-        className="flex flex-wrap items-center justify-between gap-4"
+        className="flex min-h-5 flex-wrap items-center justify-between gap-4"
         data-ui-region="workflow-check-placeholder"
       >
         <Skeleton className="motion-reduce:animate-none h-4 w-48" />
@@ -2899,7 +2899,7 @@ export function WorkflowEditorPage(
             ? (
               <Skeleton
                 className={phone
-                  ? "motion-reduce:animate-none h-10 w-full"
+                  ? "motion-reduce:animate-none h-11 w-full"
                   : "motion-reduce:animate-none h-9 w-24"}
               />
             )
