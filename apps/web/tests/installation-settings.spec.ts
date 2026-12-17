@@ -150,14 +150,14 @@ test("development fixture alias preserves controller states and phone navigation
   f.fail(503);
   await page.getByRole("radio", { name: /^Closed/ }).check();
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.locator('[data-ui-component="installationSettingsForm"]'))
+  await expect(page.locator('[data-slot="installation-settings-form"]'))
     .toHaveAttribute("data-state", "error");
   await page.getByRole("button", { name: "Discard", exact: true }).click();
 
   f.fail(409);
   await page.getByRole("radio", { name: /^Closed/ }).check();
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.locator('[data-ui-component="installationSettingsForm"]'))
+  await expect(page.locator('[data-slot="installation-settings-form"]'))
     .toHaveAttribute("data-state", "conflict");
 });
 
@@ -307,7 +307,7 @@ test("loading and saving disable duplicate submission", async ({ page }) => {
     .toBeVisible();
   await page.getByRole("radio", { name: /^Closed/ }).check();
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.locator('[data-ui-component="installationSettingsForm"]'))
+  await expect(page.locator('[data-slot="installation-settings-form"]'))
     .toHaveAttribute("data-state", "saving");
   await expect(page.getByRole("radio", { name: /^Closed/ })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Save settings" }))
@@ -357,11 +357,11 @@ for (
     await expect.poll(async () => (await sizeOf(invitation))?.height ?? 0)
       .toBeGreaterThanOrEqual(44);
     const glyph = invitation.locator(
-      "+ .ui-installation-settings__radio-glyph",
+      "~ [data-slot='radio-glyph']",
     );
     await expect.poll(() => sizeOf(glyph)).toEqual({ width: 18, height: 18 });
     await invitation.focus();
-    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown", { delay: 50 });
     await expect(page.getByRole("radio", { name: /^Closed/ })).toBeChecked();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(

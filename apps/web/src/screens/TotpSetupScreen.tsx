@@ -1,5 +1,6 @@
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
 import { useMemo } from "react";
-import * as UI from "@bakery/ui";
 import { useNavigate } from "@tanstack/react-router";
 import {
   SECURITY_SETTINGS_PATH,
@@ -10,23 +11,27 @@ import type { TwoFactorFailure } from "../app/two-factor-failures.ts";
 import { formatWait } from "../app/retry-wait.ts";
 import { TwoFactorSteps } from "./two-factor-steps.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { ButtonRow } from "./settings-kit/button-row.tsx";
+import { SecretInput } from "./settings-kit/secret-input.tsx";
+import {
+  OneTimeCodeInput,
+  QrCode,
+  SetupKey,
+} from "./settings-kit/two-factor.tsx";
 
-/** Exported so the container can focus the field a failure rejected. */
 export const TOTP_SETUP_PASSWORD_INPUT_ID = "totp-setup-password";
 export const TOTP_SETUP_CODE_INPUT_ID = "totp-setup-code";
 
 export type TotpSetupStep =
-  /** Paper `default`: confirm the current password before enrolling. */
   | { readonly kind: "password"; readonly password: string }
-  /** Paper `scan`/`invalid`/`loading`: the enrolment to scan and verify. */
   | {
     readonly kind: "scan";
     readonly totpUri: string;
     readonly code: string;
-    /** The setup key reached the clipboard (Paper swaps the label to "Copied"). */
     readonly setupKeyCopied: boolean;
   }
-  /** Paper `expired`: the enrolment lapsed before it was verified. */
   | { readonly kind: "expired" };
 
 export type TotpSetupScreenProps = {
@@ -37,17 +42,9 @@ export type TotpSetupScreenProps = {
   readonly onCodeChange: (code: string) => void;
   readonly onSubmit: () => void;
   readonly onCopySetupKey: () => void;
-  /** `expired`'s "Restart setup" primary. */
   readonly onRestart: () => void;
 };
 
-/**
- * `/settings/security/two-factor/setup` presenter — Paper `totp-setup`
- * (auth.js `protectionScreen`): the password confirmation, then the QR code
- * and setup key beside the six-digit verification (the same layout carries
- * the rejected code and the working submit), and the dead end the artboards
- * call `expired`, which restarts enrolment.
- */
 export function TotpSetupScreen(
   {
     failure,
@@ -62,8 +59,6 @@ export function TotpSetupScreen(
 ) {
   const { locale, translate } = useI18n();
   const navigate = useNavigate();
-  // The enrolment URI is fixed for the whole scan step; encode it once, not
-  // on every keystroke in the code field.
   const totpUri = step.kind === "scan" ? step.totpUri : null;
   const modules = useMemo(
     () => (totpUri === null ? null : totpQrModules(totpUri)),
@@ -71,62 +66,58 @@ export function TotpSetupScreen(
   );
   const notice = failure?.kind === "notice"
     ? (
-      <UI.InlineNotice tone="error">
+      <Notice tone="error">
         {failure.retryAfterSeconds === null
           ? translate(failure.messageKey)
           : translate(failure.messageKey, {
             wait: formatWait(failure.retryAfterSeconds, locale),
           })}
-      </UI.InlineNotice>
+      </Notice>
     )
     : null;
 
   if (step.kind === "expired") {
     return (
-      <UI.SettingsContent data-testid="totp-setup">
-        <UI.PageHeader
-          flush
-          variant="list"
-          description={translate(
+      <PageFrame data-testid="totp-setup">
+        <PageTitle
+          title={translate("auth.settings.twoFactor.setup.expiredTitle")}
+          subtitle={translate(
             "auth.settings.twoFactor.setup.expiredDescription",
           )}
-          title={translate("auth.settings.twoFactor.setup.expiredTitle")}
         />
-        <UI.Panel>
-          <UI.Stack gap="standard">
-            <UI.InlineNotice tone="warning">
+        <Panel>
+          <div className="flex flex-col gap-4">
+            <Notice tone="warning">
               {translate("auth.settings.twoFactor.setup.notTurnedOnNotice")}
-            </UI.InlineNotice>
-            <UI.Button onClick={onRestart}>
+            </Notice>
+            <Button onClick={onRestart}>
               {translate("auth.settings.twoFactor.setup.restartSetup")}
-            </UI.Button>
-            <UI.Button
+            </Button>
+            <Button
               onClick={() => void navigate({ to: SECURITY_SETTINGS_PATH })}
               type="button"
-              variant="quiet"
+              variant="ghost"
             >
               {translate("auth.settings.twoFactor.setup.backToSecurity")}
-            </UI.Button>
-          </UI.Stack>
-        </UI.Panel>
-      </UI.SettingsContent>
+            </Button>
+          </div>
+        </Panel>
+      </PageFrame>
     );
   }
 
   if (step.kind === "password") {
     return (
-      <UI.SettingsContent data-testid="totp-setup">
-        <UI.PageHeader
-          flush
-          variant="list"
-          description={translate(
+      <PageFrame data-testid="totp-setup">
+        <PageTitle
+          title={translate("auth.settings.twoFactor.setup.confirmTitle")}
+          subtitle={translate(
             "auth.settings.twoFactor.setup.confirmDescription",
           )}
-          title={translate("auth.settings.twoFactor.setup.confirmTitle")}
         />
         <TwoFactorSteps current={1} />
-        <UI.Panel>
-          <UI.Stack gap="standard">
+        <Panel>
+          <div className="flex flex-col gap-4">
             {notice}
             <form
               onSubmit={(event) => {
@@ -134,20 +125,29 @@ export function TotpSetupScreen(
                 onSubmit();
               }}
             >
-              <UI.Stack gap="standard">
-                <UI.Field
+              <div className="flex flex-col gap-4">
+                <FormField
                   error={failure?.kind === "invalidPassword"
                     ? translate("auth.settings.twoFactor.setup.passwordError")
                     : undefined}
                   htmlFor={TOTP_SETUP_PASSWORD_INPUT_ID}
                   label={translate("auth.twoFactor.confirmPassword")}
                 >
-                  <UI.PasswordInput
+                  <SecretInput
+                    aria-describedby={fieldDescription(
+                      TOTP_SETUP_PASSWORD_INPUT_ID,
+                      failure?.kind === "invalidPassword"
+                        ? translate(
+                          "auth.settings.twoFactor.setup.passwordError",
+                        )
+                        : undefined,
+                      undefined,
+                    )}
                     autoComplete="current-password"
                     id={TOTP_SETUP_PASSWORD_INPUT_ID}
                     invalid={failure?.kind === "invalidPassword"}
                     name="password"
-                    onChange={onPasswordChange}
+                    onValueChange={onPasswordChange}
                     placeholder={translate(
                       "auth.twoFactor.currentPasswordPlaceholder",
                     )}
@@ -157,78 +157,75 @@ export function TotpSetupScreen(
                     }}
                     value={step.password}
                   />
-                </UI.Field>
-                <UI.Inline gap="compact">
-                  <UI.Button loading={pending} type="submit">
+                </FormField>
+                <ButtonRow>
+                  <BusyButton busy={pending} type="submit">
                     {translate(
                       pending
                         ? "auth.common.pendingAction"
                         : "auth.settings.twoFactor.setup.continue",
                     )}
-                  </UI.Button>
-                  <UI.Button
+                  </BusyButton>
+                  <Button
                     onClick={() =>
                       void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
                     type="button"
-                    variant="quiet"
+                    variant="ghost"
                   >
                     {translate("auth.settings.twoFactor.setup.cancel")}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.Stack>
+                  </Button>
+                </ButtonRow>
+              </div>
             </form>
-          </UI.Stack>
-        </UI.Panel>
-      </UI.SettingsContent>
+          </div>
+        </Panel>
+      </PageFrame>
     );
   }
 
   const invalid = failure?.kind === "invalidCode";
   return (
-    <UI.SettingsContent data-testid="totp-setup">
-      <UI.PageHeader
-        flush
-        variant="list"
-        description={translate(
+    <PageFrame data-testid="totp-setup">
+      <PageTitle
+        title={translate("auth.settings.twoFactor.setup.scanTitle")}
+        subtitle={translate(
           "auth.settings.twoFactor.setup.scanDescription",
         )}
-        title={translate("auth.settings.twoFactor.setup.scanTitle")}
       />
       <TwoFactorSteps current={2} />
-      <UI.Panel>
-        <UI.Stack gap="standard">
+      <Panel>
+        <div className="flex flex-col gap-4">
           {notice}
-          <UI.QrSetup
-            code={
-              <UI.QrCode
-                label={translate("auth.settings.twoFactor.setup.scanTitle")}
-                modules={modules ?? []}
-              />
-            }
-          >
-            <UI.Heading level="subsection" rank={2}>
-              {translate("auth.settings.twoFactor.setup.cantScanTitle")}
-            </UI.Heading>
-            <UI.Text variant="hint">
-              {translate("auth.settings.twoFactor.setup.setupKeyHint")}
-            </UI.Text>
-            <UI.SetupKey>{totpSetupKey(step.totpUri)}</UI.SetupKey>
-            <UI.Button onClick={onCopySetupKey} variant="secondary">
-              {translate(
-                step.setupKeyCopied
-                  ? "auth.twoFactor.copied"
-                  : "auth.settings.twoFactor.setup.copySetupKey",
-              )}
-            </UI.Button>
-          </UI.QrSetup>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+            <QrCode
+              label={translate("auth.settings.twoFactor.setup.scanTitle")}
+              modules={modules ?? []}
+            />
+            <div className="flex min-w-0 flex-col gap-3">
+              <h2 className="m-0 text-base font-medium">
+                {translate("auth.settings.twoFactor.setup.cantScanTitle")}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {translate("auth.settings.twoFactor.setup.setupKeyHint")}
+              </p>
+              <SetupKey>{totpSetupKey(step.totpUri)}</SetupKey>
+              <Button onClick={onCopySetupKey} variant="outline">
+                {translate(
+                  step.setupKeyCopied
+                    ? "auth.twoFactor.copied"
+                    : "auth.settings.twoFactor.setup.copySetupKey",
+                )}
+              </Button>
+            </div>
+          </div>
           <form
             onSubmit={(event) => {
               event.preventDefault();
               onSubmit();
             }}
           >
-            <UI.Stack gap="standard">
-              <UI.Field
+            <div className="flex flex-col gap-4">
+              <FormField
                 error={invalid
                   ? translate("auth.twoFactor.invalid")
                   : undefined}
@@ -236,7 +233,12 @@ export function TotpSetupScreen(
                 htmlFor={TOTP_SETUP_CODE_INPUT_ID}
                 label={translate("auth.twoFactor.code")}
               >
-                <UI.OneTimeCodeInput
+                <OneTimeCodeInput
+                  describedBy={fieldDescription(
+                    TOTP_SETUP_CODE_INPUT_ID,
+                    invalid ? translate("auth.twoFactor.invalid") : undefined,
+                    translate("auth.twoFactor.codeHint"),
+                  )}
                   id={TOTP_SETUP_CODE_INPUT_ID}
                   invalid={invalid}
                   kind="totp"
@@ -247,28 +249,28 @@ export function TotpSetupScreen(
                   )}
                   value={step.code}
                 />
-              </UI.Field>
-              <UI.Inline gap="compact">
-                <UI.Button loading={pending} type="submit">
+              </FormField>
+              <ButtonRow>
+                <BusyButton busy={pending} type="submit">
                   {translate(
                     pending
                       ? "auth.common.pendingAction"
                       : "auth.settings.twoFactor.setup.verifyAndTurnOn",
                   )}
-                </UI.Button>
-                <UI.Button
+                </BusyButton>
+                <Button
                   onClick={() =>
                     void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
                   type="button"
-                  variant="quiet"
+                  variant="ghost"
                 >
                   {translate("auth.settings.twoFactor.setup.cancelSetup")}
-                </UI.Button>
-              </UI.Inline>
-            </UI.Stack>
+                </Button>
+              </ButtonRow>
+            </div>
           </form>
-        </UI.Stack>
-      </UI.Panel>
-    </UI.SettingsContent>
+        </div>
+      </Panel>
+    </PageFrame>
   );
 }

@@ -1,6 +1,6 @@
 import type { HTMLAttributes, ReactNode } from "react";
 
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { markedNodes } from "@/components/ui/code/invisible-marks";
 
 export type CodeBlockProps = Omit<HTMLAttributes<HTMLElement>, "children"> & {

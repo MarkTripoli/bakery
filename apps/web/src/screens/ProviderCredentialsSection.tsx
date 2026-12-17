@@ -1,15 +1,27 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { fieldDescription, FormField } from "@/components/form-field";
+import {
+  DataText,
+  DetailItem,
+  DetailList,
+  Notice,
+  Panel,
+} from "@/components/page-layout";
+import { ProviderMark } from "@/components/provider-mark";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { CopyValueButton } from "../pages/CopyValueButton.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { ExternalLink } from "./settings-kit/external-link.tsx";
+import { SecretInput } from "./settings-kit/secret-input.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
 
-/** Longest client ID and secret the server accepts. */
 export const CLIENT_ID_MAX = 200;
 export const CLIENT_SECRET_MAX = 4096;
 
-/** What the administrator typed. The secret is never filled from the server. */
 export type ProviderCredentialValues = {
   readonly clientId: string;
   readonly clientSecret: string;
@@ -22,7 +34,6 @@ export const EMPTY_PROVIDER_CREDENTIALS: ProviderCredentialValues = {
   signingSecret: "",
 };
 
-/** The saved registration as the section shows it; never the secret. */
 export type ProviderCredentialsSaved = {
   readonly configured: boolean;
   readonly clientId: string | null;
@@ -47,7 +58,6 @@ export type ProviderCredentialsView =
   | "forbidden"
   | "ready";
 
-/** The outcome of the last save; every failure saved nothing. */
 export type ProviderCredentialsStatus =
   | "idle"
   | "saving"
@@ -55,13 +65,12 @@ export type ProviderCredentialsStatus =
   | "failed";
 
 export type ProviderCredentialsSectionProps = {
-  /** Provider slug; its words live under `integrations.<slug>.credentials.*`. */
   readonly provider: string;
   readonly view: ProviderCredentialsView;
   readonly saved: ProviderCredentialsSaved | null;
   readonly values: ProviderCredentialValues;
   readonly status: ProviderCredentialsStatus;
-  /** Where the provider's OAuth application is created, if it has a page for it. */
+
   readonly guideUrl?: string;
   readonly connectAvailable?: boolean;
   readonly signingSecret?: boolean;
@@ -72,11 +81,10 @@ export type ProviderCredentialsSectionProps = {
   ) => void;
   readonly onSubmit: () => void;
   readonly onReload: () => void;
-  /** Cancel closes Replace and drops what was typed and any save notice. */
+
   readonly onCancel: () => void;
 };
 
-/** Both fields present and within bounds: what the server will accept. */
 export function providerCredentialsReady(
   values: ProviderCredentialValues,
 ): boolean {
@@ -86,13 +94,6 @@ export function providerCredentialsReady(
     values.signingSecret.length <= CLIENT_SECRET_MAX;
 }
 
-/**
- * One provider's OAuth client credentials on the installation settings page.
- *
- * Presentational: the page loads, saves and clears. The secret is write-only, so
- * a saved registration shows the client ID and when the secret was saved, and
- * Replace opens both fields empty.
- */
 export function ProviderCredentialsSection(
   {
     provider,
@@ -121,8 +122,6 @@ export function ProviderCredentialsSection(
   const [replacing, setReplacing] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const saving = status === "saving";
-  // Replace closes when its save ends in anything but a plain failure: a saved pair, or
-  // "details changed", which shows what is stored now. A failed save keeps the form open.
   const previousStatus = useRef(status);
   useEffect(() => {
     if (previousStatus.current === "saving" && status !== "failed") {
@@ -169,307 +168,296 @@ export function ProviderCredentialsSection(
     show: translate("settings.storage.show"),
     hide: translate("settings.storage.hide"),
   };
+  const providerName = translate(`integrations.${provider}.name` as MessageKey);
+  const idError = idMissing
+    ? translate("settings.integrations.credentials.clientIdRequired")
+    : idTooLong
+    ? translate("settings.integrations.credentials.tooLong", {
+      limit: CLIENT_ID_MAX,
+    })
+    : undefined;
+  const secretError = secretMissing
+    ? translate("settings.integrations.credentials.clientSecretRequired")
+    : secretTooLong
+    ? translate("settings.integrations.credentials.tooLong", {
+      limit: CLIENT_SECRET_MAX,
+    })
+    : secretAgain
+    ? translate("settings.integrations.credentials.clientSecretAgain")
+    : undefined;
+  const signingHint = signingSecret
+    ? translate(key("signingSecretHint"))
+    : undefined;
   return (
-    <UI.Panel
+    <Panel
       aria-labelledby={`${ids.clientId}-heading`}
       data-testid={`${provider}-credentials`}
       id={provider}
+      title={
+        <span
+          className="inline-flex items-center gap-2"
+          id={`${ids.clientId}-heading`}
+        >
+          <ProviderMark name={providerName} provider={provider} />
+          {providerName}
+        </span>
+      }
     >
-      <UI.Stack gap="standard">
-        <UI.PanelHead
-          headingProps={{ id: `${ids.clientId}-heading` }}
-          title={
-            <UI.Inline gap="compact">
-              <UI.ProviderMark
-                name={translate(`integrations.${provider}.name` as MessageKey)}
-                provider={provider}
-                size="header"
-              />
-              {translate(`integrations.${provider}.name` as MessageKey)}
-            </UI.Inline>
-          }
-        />
-        {connectAvailable === false
-          ? <UI.Text variant="muted">{translate(key("soon"))}</UI.Text>
-          : null}
-        {view === "loading"
-          ? (
-            <LoadingArea>
-              <UI.Stack aria-busy="true" gap="compact">
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
-            </LoadingArea>
-          )
-          : null}
-        {view === "forbidden"
-          ? (
-            <UI.InlineNotice tone="information">
-              {translate("settings.integrations.forbidden")}
-            </UI.InlineNotice>
-          )
-          : null}
-        {view === "error"
-          ? (
-            <UI.InlineNotice
-              action={
-                <UI.Button onClick={onReload} type="button">
-                  {translate("settings.integrations.retry")}
-                </UI.Button>
-              }
-              tone="error"
-            >
-              {translate(key("loadError"))}
-            </UI.InlineNotice>
-          )
-          : null}
-        {view === "ready" && saved
-          ? (
-            <>
-              {configured
-                ? (
-                  <>
-                    <UI.Text>{translate(key("setUp"))}</UI.Text>
-                    <UI.Stack gap="compact">
-                      <UI.Text>
-                        {translate(key("clientIdSaved"), {
-                          id: saved.clientId ?? "",
-                        })}
-                      </UI.Text>
-                      <UI.Text>
-                        {translate(key("secretSaved"), {
-                          date: date(saved.clientSecretSavedAt),
-                        })}
-                      </UI.Text>
-                      {signingSecret
-                        ? (
-                          <UI.Text>
-                            {saved.signingSecretSavedAt
-                              ? translate(key("signingSecretSaved"), {
-                                date: date(saved.signingSecretSavedAt),
-                              })
-                              : translate(key("signingSecretNotSaved"))}
-                          </UI.Text>
-                        )
-                        : null}
-                    </UI.Stack>
-                  </>
-                )
-                : (
-                  <>
-                    {connectAvailable === false
-                      ? null
-                      : (
-                        <UI.Text variant="muted">
-                          {translate(key("notSet"))}
-                        </UI.Text>
-                      )}
-                    {guideUrl
+      {connectAvailable === false
+        ? (
+          <p className="m-0 text-sm text-muted-foreground">
+            {translate(key("soon"))}
+          </p>
+        )
+        : null}
+      {view === "loading"
+        ? (
+          <LoadingArea>
+            <SkeletonRows rows={2} />
+          </LoadingArea>
+        )
+        : null}
+      {view === "forbidden"
+        ? (
+          <Notice tone="information">
+            {translate("settings.integrations.forbidden")}
+          </Notice>
+        )
+        : null}
+      {view === "error"
+        ? (
+          <Notice
+            action={
+              <Button onClick={onReload} type="button" variant="outline">
+                {translate("settings.integrations.retry")}
+              </Button>
+            }
+            tone="error"
+          >
+            {translate(key("loadError"))}
+          </Notice>
+        )
+        : null}
+      {view === "ready" && saved
+        ? (
+          <>
+            {configured
+              ? (
+                <>
+                  <p className="m-0 text-sm">{translate(key("setUp"))}</p>
+                  <div className="flex flex-col gap-1 text-sm">
+                    <p className="m-0">
+                      {translate(key("clientIdSaved"), {
+                        id: saved.clientId ?? "",
+                      })}
+                    </p>
+                    <p className="m-0">
+                      {translate(key("secretSaved"), {
+                        date: date(saved.clientSecretSavedAt),
+                      })}
+                    </p>
+                    {signingSecret
                       ? (
-                        <UI.Text>
-                          <UI.Link href={guideUrl} variant="external">
-                            {translate(key("guide"))}
-                          </UI.Link>
-                        </UI.Text>
+                        <p className="m-0">
+                          {saved.signingSecretSavedAt
+                            ? translate(key("signingSecretSaved"), {
+                              date: date(saved.signingSecretSavedAt),
+                            })
+                            : translate(key("signingSecretNotSaved"))}
+                        </p>
                       )
                       : null}
-                  </>
-                )}
-              {status === "failed"
-                ? (
-                  <UI.InlineNotice tone="error">
-                    {translate(
-                      key(
-                        failure.signingSecretSent
-                          ? "saveFailedWithSigning"
-                          : "saveFailed",
-                      ),
+                  </div>
+                </>
+              )
+              : (
+                <>
+                  {connectAvailable === false
+                    ? null
+                    : (
+                      <p className="m-0 text-sm text-muted-foreground">
+                        {translate(key("notSet"))}
+                      </p>
                     )}
-                  </UI.InlineNotice>
-                )
-                : null}
-              {status === "stale"
-                ? (
-                  <UI.InlineNotice tone="warning">
-                    {translate(key("stale"))}
-                  </UI.InlineNotice>
-                )
-                : null}
-              {showForm
-                ? (
-                  <form
-                    aria-busy={saving || undefined}
-                    data-testid={`${provider}-credentials-form`}
-                    noValidate
-                    onSubmit={submit}
-                  >
-                    <UI.Stack gap="standard">
-                      <UI.Stack gap="compact">
-                        <UI.DescriptionList>
-                          <UI.DescriptionItem
-                            action={
-                              <CopyValueButton
-                                label={translate(
-                                  "settings.integrations.credentials.copyCallback",
-                                )}
-                                value={saved.callbackUrl}
-                              />
-                            }
-                            description={
-                              <UI.DataText
-                                data-testid={`${provider}-callback-url`}
-                                state="wrapped"
-                                variant="code"
-                              >
-                                {saved.callbackUrl}
-                              </UI.DataText>
-                            }
-                            title={translate(
-                              "settings.integrations.credentials.callbackLabel",
+                  {guideUrl
+                    ? (
+                      <p className="m-0 text-sm">
+                        <ExternalLink href={guideUrl}>
+                          {translate(key("guide"))}
+                        </ExternalLink>
+                      </p>
+                    )
+                    : null}
+                </>
+              )}
+            {status === "failed"
+              ? (
+                <Notice tone="error">
+                  {translate(
+                    key(
+                      failure.signingSecretSent
+                        ? "saveFailedWithSigning"
+                        : "saveFailed",
+                    ),
+                  )}
+                </Notice>
+              )
+              : null}
+            {status === "stale"
+              ? <Notice tone="warning">{translate(key("stale"))}</Notice>
+              : null}
+            {showForm
+              ? (
+                <form
+                  aria-busy={saving || undefined}
+                  className="flex min-w-0 flex-col gap-4"
+                  data-testid={`${provider}-credentials-form`}
+                  noValidate
+                  onSubmit={submit}
+                >
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <DetailList>
+                      <DetailItem
+                        action={
+                          <CopyValueButton
+                            label={translate(
+                              "settings.integrations.credentials.copyCallback",
                             )}
+                            value={saved.callbackUrl}
                           />
-                        </UI.DescriptionList>
-                        <UI.Text variant="muted">
-                          {translate(key("callbackHint"))}
-                        </UI.Text>
-                      </UI.Stack>
-                      <UI.Field
-                        error={idMissing
-                          ? translate(
-                            "settings.integrations.credentials.clientIdRequired",
-                          )
-                          : idTooLong
-                          ? translate(
-                            "settings.integrations.credentials.tooLong",
-                            { limit: CLIENT_ID_MAX },
-                          )
-                          : undefined}
-                        htmlFor={ids.clientId}
-                        label={translate(
-                          `integrations.${provider}.fields.client_id` as MessageKey,
+                        }
+                        title={translate(
+                          "settings.integrations.credentials.callbackLabel",
                         )}
-                        required
-                        state={idMissing || idTooLong ? "invalid" : "default"}
                       >
-                        <UI.TextInput
-                          autoComplete="off"
-                          disabled={saving}
-                          id={ids.clientId}
-                          invalid={idMissing || idTooLong}
-                          name="clientId"
-                          onChange={(value) => onChange("clientId", value)}
-                          required
-                          type="text"
-                          value={values.clientId}
-                        />
-                      </UI.Field>
-                      <UI.Field
-                        error={secretMissing
-                          ? translate(
-                            "settings.integrations.credentials.clientSecretRequired",
-                          )
-                          : secretTooLong
-                          ? translate(
-                            "settings.integrations.credentials.tooLong",
-                            { limit: CLIENT_SECRET_MAX },
-                          )
-                          : secretAgain
-                          ? translate(
-                            "settings.integrations.credentials.clientSecretAgain",
-                          )
-                          : undefined}
-                        htmlFor={ids.clientSecret}
+                        <DataText data-testid={`${provider}-callback-url`}>
+                          {saved.callbackUrl}
+                        </DataText>
+                      </DetailItem>
+                    </DetailList>
+                    <p className="m-0 text-sm text-muted-foreground">
+                      {translate(key("callbackHint"))}
+                    </p>
+                  </div>
+                  <FormField
+                    error={idError}
+                    htmlFor={ids.clientId}
+                    label={translate(
+                      `integrations.${provider}.fields.client_id` as MessageKey,
+                    )}
+                    required
+                  >
+                    <Input
+                      aria-describedby={fieldDescription(
+                        ids.clientId,
+                        idError,
+                        undefined,
+                      )}
+                      aria-invalid={idMissing || idTooLong || undefined}
+                      autoComplete="off"
+                      disabled={saving}
+                      id={ids.clientId}
+                      name="clientId"
+                      onChange={(event) =>
+                        onChange("clientId", event.target.value)}
+                      required
+                      type="text"
+                      value={values.clientId}
+                    />
+                  </FormField>
+                  <FormField
+                    error={secretError}
+                    htmlFor={ids.clientSecret}
+                    label={translate(
+                      `integrations.${provider}.fields.client_secret` as MessageKey,
+                    )}
+                    required
+                  >
+                    <SecretInput
+                      aria-describedby={fieldDescription(
+                        ids.clientSecret,
+                        secretError,
+                        undefined,
+                      )}
+                      autoComplete="new-password"
+                      disabled={saving}
+                      id={ids.clientSecret}
+                      invalid={secretMissing || secretTooLong}
+                      name="clientSecret"
+                      onValueChange={(value) => onChange("clientSecret", value)}
+                      required
+                      revealLabels={reveal}
+                      value={values.clientSecret}
+                    />
+                  </FormField>
+                  {signingSecret
+                    ? (
+                      <FormField
+                        error={signingError}
+                        hint={signingHint}
+                        htmlFor={ids.signingSecret}
                         label={translate(
-                          `integrations.${provider}.fields.client_secret` as MessageKey,
+                          `integrations.${provider}.fields.signing_secret` as MessageKey,
                         )}
-                        required
-                        state={secretMissing || secretTooLong || secretAgain
-                          ? "invalid"
-                          : "default"}
                       >
-                        <UI.PasswordInput
+                        <SecretInput
+                          aria-describedby={fieldDescription(
+                            ids.signingSecret,
+                            signingError,
+                            signingHint,
+                          )}
                           autoComplete="new-password"
                           disabled={saving}
-                          id={ids.clientSecret}
-                          invalid={secretMissing || secretTooLong}
-                          name="clientSecret"
-                          onChange={(value) => onChange("clientSecret", value)}
-                          required
+                          id={ids.signingSecret}
+                          invalid={signingError !== undefined}
+                          name="signingSecret"
+                          onValueChange={(value) =>
+                            onChange("signingSecret", value)}
                           revealLabels={reveal}
-                          value={values.clientSecret}
+                          value={values.signingSecret}
                         />
-                      </UI.Field>
-                      {signingSecret
-                        ? (
-                          <UI.Field
-                            error={signingError}
-                            hint={translate(key("signingSecretHint"))}
-                            htmlFor={ids.signingSecret}
-                            label={translate(
-                              `integrations.${provider}.fields.signing_secret` as MessageKey,
-                            )}
-                            state={signingError ? "invalid" : "default"}
-                          >
-                            <UI.PasswordInput
-                              autoComplete="new-password"
-                              disabled={saving}
-                              id={ids.signingSecret}
-                              invalid={signingError !== undefined}
-                              name="signingSecret"
-                              onChange={(value) =>
-                                onChange("signingSecret", value)}
-                              revealLabels={reveal}
-                              value={values.signingSecret}
-                            />
-                          </UI.Field>
-                        )
-                        : null}
-                      <UI.Inline>
-                        <UI.Button
+                      </FormField>
+                    )
+                    : null}
+                  <div className="flex flex-wrap gap-2">
+                    <BusyButton busy={saving} type="submit" variant="outline">
+                      {translate("settings.integrations.credentials.save")}
+                    </BusyButton>
+                    {configured
+                      ? (
+                        <Button
                           disabled={saving}
-                          loading={saving}
-                          type="submit"
-                          variant="secondary"
+                          onClick={() => {
+                            setReplacing(false);
+                            setAttempted(false);
+                            onCancel();
+                          }}
+                          type="button"
+                          variant="ghost"
                         >
-                          {translate("settings.integrations.credentials.save")}
-                        </UI.Button>
-                        {configured
-                          ? (
-                            <UI.Button
-                              disabled={saving}
-                              onClick={() => {
-                                setReplacing(false);
-                                setAttempted(false);
-                                onCancel();
-                              }}
-                              type="button"
-                              variant="quiet"
-                            >
-                              {translate(
-                                "settings.integrations.credentials.cancel",
-                              )}
-                            </UI.Button>
-                          )
-                          : null}
-                      </UI.Inline>
-                    </UI.Stack>
-                  </form>
-                )
-                : (
-                  <div>
-                    <UI.Button
-                      onClick={() => setReplacing(true)}
-                      type="button"
-                      variant="secondary"
-                    >
-                      {translate("settings.integrations.credentials.replace")}
-                    </UI.Button>
+                          {translate(
+                            "settings.integrations.credentials.cancel",
+                          )}
+                        </Button>
+                      )
+                      : null}
                   </div>
-                )}
-            </>
-          )
-          : null}
-      </UI.Stack>
-    </UI.Panel>
+                </form>
+              )
+              : (
+                <div>
+                  <Button
+                    onClick={() => setReplacing(true)}
+                    type="button"
+                    variant="outline"
+                  >
+                    {translate("settings.integrations.credentials.replace")}
+                  </Button>
+                </div>
+              )}
+          </>
+        )
+        : null}
+    </Panel>
   );
 }

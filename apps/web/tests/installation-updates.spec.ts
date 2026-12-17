@@ -885,9 +885,10 @@ for (
         .toBeVisible();
       const alertBox = (await loadFailed(page)
         .boundingBox())!;
-      const cardBox =
-        (await page.locator("[data-page='installation-updates'] .ui-panel")
-          .first().boundingBox())!;
+      const cardBox = (await page.locator(
+        "[data-page='installation-updates'] [data-slot='card']",
+      )
+        .first().boundingBox())!;
       expect(Math.abs(
         (alertBox.x - cardBox.x) -
           (cardBox.x + cardBox.width - alertBox.x - alertBox.width),
@@ -901,12 +902,16 @@ for (
         page.getByRole("heading", { name: "Updates are for administrators" }),
       )
         .toBeVisible();
-      await expect(
-        page.locator("[data-ui-component='emptyState']"),
-      ).toHaveAttribute("data-title-style", "heading");
-      const middle = await boxCentre(
-        page.locator("[data-ui-component='emptyState']"),
+      const administratorsOnly = page.locator(
+        "[data-state-name='administrators-only']",
       );
+      await expect(
+        administratorsOnly.getByRole("heading", {
+          name: "Updates are for administrators",
+          level: 1,
+        }),
+      ).toBeVisible();
+      const middle = await boxCentre(administratorsOnly);
       expect(Math.abs(
         await textCentre(
           page.getByRole("heading", { name: "Updates are for administrators" }),

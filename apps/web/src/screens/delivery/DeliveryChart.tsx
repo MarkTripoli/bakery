@@ -1,5 +1,4 @@
 import { type ReactNode, useState } from "react";
-import { LineChart } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,6 +13,7 @@ import {
   durationWords,
 } from "./delivery-display.ts";
 import { LoadingArea } from "../../shell/offline-read.tsx";
+import { LineChart } from "./line-chart.tsx";
 
 export function DeliveryChart(
   {
@@ -123,7 +123,7 @@ export function DeliveryChart(
           : measured === 0
           ? (
             <p
-              className="m-0 text-sm text-foreground/70"
+              className="m-0 text-sm text-muted-foreground"
               data-result="chart-empty"
             >
               {translate("delivery.chart.noDataPeriod")}

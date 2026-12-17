@@ -20,7 +20,6 @@ type SemanticNativeProps<Props> =
 export type PageHeaderProps = {
   title: ReactNode;
   titleTone?: "muted";
-  titleScale?: "settings";
   meta?: ReactNode;
   tabs?: ReactNode;
   actions?: ReactNode;
@@ -37,19 +36,16 @@ export type PageHeaderProps = {
 };
 
 function PageTitle(
-  { children, tone, hidden, scale }: {
+  { children, tone, hidden }: {
     children: ReactNode;
     tone?: "muted";
     hidden?: boolean;
-    scale?: "settings";
   },
 ) {
   return (
     <h1
       className={cn(
-        scale === "settings"
-          ? "text-[22px]/7 font-medium tracking-[-0.02em]"
-          : "text-2xl font-semibold tracking-tight",
+        "text-2xl font-semibold tracking-tight",
         tone === "muted" ? "text-muted-foreground" : "text-foreground",
         hidden && "sr-only",
       )}
@@ -74,7 +70,6 @@ export function PageHeader(
     summary,
     tabs,
     title,
-    titleScale,
     titleTone,
     variant = "titled",
   }: PageHeaderProps,
@@ -103,7 +98,7 @@ export function PageHeader(
             phoneTitle === "hidden" && "max-sm:[&>h1]:sr-only",
           )}
         >
-          <PageTitle tone={titleTone} scale={titleScale}>{title}</PageTitle>
+          <PageTitle tone={titleTone}>{title}</PageTitle>
           {description
             ? <p className="text-sm text-muted-foreground">{description}</p>
             : null}
@@ -182,7 +177,7 @@ export function SettingsContent(
     <div
       {...props}
       className={cn(
-        "flex w-full min-w-0 flex-col gap-7",
+        "flex w-full min-w-0 flex-col gap-7 font-sans",
         variant === "wide"
           ? "max-w-none"
           : variant === "form"

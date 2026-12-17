@@ -511,7 +511,7 @@ test.describe("settings routes and navigation", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/settings");
     await expect(
-      page.locator("main .ui-settings-index-row").filter({
+      page.locator('main [data-slot="settings-row"]').filter({
         hasText: /^Connections/,
       }),
     ).toHaveCount(1);
@@ -608,7 +608,7 @@ test.describe("settings routes and navigation", () => {
       // One content width on every settings page (the personal pages used to
       // fill the main and Appearance was narrower).
       const width = await page.locator(
-        'main :is(.ui-settings-content, [data-slot="settings-content"])',
+        'main :is(.ui-settings-content, [data-slot="settings-content"], [data-slot="page-frame"])',
       ).first()
         .evaluate((node) => Math.round(node.getBoundingClientRect().width));
       columns.push(`${width}`);
@@ -699,7 +699,7 @@ test.describe("settings routes and navigation", () => {
     await page.goto("/settings");
     await expect(page).toHaveURL("/settings");
     await expect(page.locator("main h1")).toHaveText("Settings");
-    await expect(page.locator("main .ui-settings-index-row")).toHaveText([
+    await expect(page.locator('main [data-slot="settings-row"]')).toHaveText([
       /^Repositories/,
       /^Machines/,
       /^Issues/,

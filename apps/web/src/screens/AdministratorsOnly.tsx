@@ -1,7 +1,8 @@
-import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
+import { PageFrame } from "@/components/page-layout";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
 
 export const INSTALLATION_SETTINGS_PATH = "/installation/settings";
 
@@ -14,8 +15,8 @@ export function AdministratorsOnly(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.SettingsContent data-page={page} variant="wide">
-      <UI.EmptyState
+    <PageFrame data-page={page} wide>
+      <SettingsEmpty
         action={
           <RouterLink to={INSTALLATION_SETTINGS_PATH} variant="button">
             {translate("installation.administratorsOnly.back")}
@@ -24,11 +25,8 @@ export function AdministratorsOnly(
         data-state-name="administrators-only"
         description={translate(body)}
         headingLevel={1}
-        layout="centered"
         title={translate(title)}
-        titleStyle="heading"
-        variant="filtered"
       />
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }

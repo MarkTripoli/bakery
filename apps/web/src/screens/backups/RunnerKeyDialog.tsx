@@ -1,5 +1,16 @@
-import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { useId, useState } from "react";
+import { XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DataText } from "@/components/page-layout";
 import { CopyValueButton } from "../../pages/CopyValueButton.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
@@ -21,69 +32,92 @@ export function RunnerKeyDialog(props: RunnerKeyDialogProps) {
 
 function KeyDialogBody(props: RunnerKeyDialogProps) {
   const { translate } = useI18n();
+  const copiedId = useId();
   const [copied, setCopied] = useState(false);
   const [tickMissing, setTickMissing] = useState(false);
   const { runnerKey } = props;
   const credential = runnerKey.credential;
+  const close = () => {
+    if (credential === null) return;
+    if (copied) props.onDone();
+    else setTickMissing(true);
+  };
   return (
-    <UI.Dialog
-      data-dialog="runner-key"
-      dismissDisabled={credential === null}
-      dismissLabel={translate("installation.backups.key.dismiss")}
+    <Dialog
       onOpenChange={(next) => {
-        if (next || credential === null) return;
-        if (copied) props.onDone();
-        else setTickMissing(true);
+        if (!next) close();
       }}
       open
-      state={runnerKey.phase === "issuing" ? "submitting" : "open"}
-      title={translate("installation.backups.key.title")}
-      variant="form"
     >
-      <UI.Stack gap="standard">
-        {credential === null ? <UI.Skeleton shape="row" /> : (
-          <>
-            <UI.DataText data-value="runner-key" fit variant="code">
-              {credential}
-            </UI.DataText>
-            <CopyValueButton
-              label={translate("installation.backups.key.copyLabel")}
-              value={credential}
-            />
-            <UI.Text variant="strong">
-              {translate("installation.backups.key.warning")}
-            </UI.Text>
-            <UI.Checkbox
-              checked={copied}
-              data-field="key-copied"
-              aria-invalid={tickMissing && !copied ? true : undefined}
-              onChange={(event) => setCopied(event.target.checked)}
-            >
-              {translate("installation.backups.key.confirm")}
-            </UI.Checkbox>
-            {tickMissing && !copied
-              ? (
-                <UI.Text data-error="key-copied" role="alert" variant="error">
-                  {translate("installation.backups.key.tick")}
-                </UI.Text>
-              )
-              : null}
-            <UI.Inline gap="compact" variant="actions">
-              <UI.Button
-                data-action="key-done"
-                onClick={() => {
-                  if (copied) props.onDone();
-                  else setTickMissing(true);
-                }}
-                type="button"
-                variant="primary"
-              >
-                {translate("installation.backups.key.done")}
-              </UI.Button>
-            </UI.Inline>
-          </>
-        )}
-      </UI.Stack>
-    </UI.Dialog>
+      <DialogContent
+        aria-busy={runnerKey.phase === "issuing" || undefined}
+        aria-describedby={undefined}
+        data-dialog="runner-key"
+        showCloseButton={false}
+      >
+        <DialogHeader className="flex-row items-center justify-between gap-4">
+          <DialogTitle>
+            {translate("installation.backups.key.title")}
+          </DialogTitle>
+          <Button
+            aria-label={translate("installation.backups.key.dismiss")}
+            data-action="key-dismiss"
+            disabled={credential === null}
+            onClick={close}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        </DialogHeader>
+        <div className="flex min-w-0 flex-col gap-4">
+          {credential === null ? <Skeleton className="h-9 w-full" /> : (
+            <>
+              <DataText data-value="runner-key">{credential}</DataText>
+              <CopyValueButton
+                label={translate("installation.backups.key.copyLabel")}
+                value={credential}
+              />
+              <p className="text-sm font-medium">
+                {translate("installation.backups.key.warning")}
+              </p>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  aria-invalid={tickMissing && !copied ? true : undefined}
+                  checked={copied}
+                  data-field="key-copied"
+                  id={copiedId}
+                  onCheckedChange={(next) => setCopied(next === true)}
+                />
+                <Label htmlFor={copiedId}>
+                  {translate("installation.backups.key.confirm")}
+                </Label>
+              </div>
+              {tickMissing && !copied
+                ? (
+                  <p
+                    className="text-sm text-destructive"
+                    data-error="key-copied"
+                    role="alert"
+                  >
+                    {translate("installation.backups.key.tick")}
+                  </p>
+                )
+                : null}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  data-action="key-done"
+                  onClick={close}
+                  type="button"
+                >
+                  {translate("installation.backups.key.done")}
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

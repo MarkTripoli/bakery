@@ -646,7 +646,7 @@ for (
       expect(bandWidth).toBeGreaterThan(plot!.width / 4);
       const fills = await band.evaluate((rect) => {
         const probe = document.createElement("span");
-        probe.style.color = "var(--bg-subtle)";
+        probe.style.color = "var(--color-muted)";
         rect.closest("figure")!.append(probe);
         const colours = {
           drawn: getComputedStyle(rect).fill,

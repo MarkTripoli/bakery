@@ -205,7 +205,7 @@ test("steps 2 and 3 say what to run on the server first, and the name waits for 
   )
     .toBeVisible();
   // Each command is its own block, so it can be read and copied on its own.
-  await expect(card.locator('[data-ui-component="codeBlock"]')).toHaveText([
+  await expect(card.locator('[data-slot="code-block"]')).toHaveText([
     "runtime.sh background <sha>",
     "docker compose up -d inngest",
   ]);

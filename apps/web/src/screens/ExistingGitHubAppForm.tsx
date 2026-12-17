@@ -1,9 +1,13 @@
 import { type FormEvent, useId } from "react";
-import * as UI from "@bakery/ui";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Notice } from "@/components/page-layout";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { SecretInput } from "./settings-kit/secret-input.tsx";
 
-/** What the administrator typed. Secret fields are never filled from the server. */
 export type ExistingAppValues = {
   readonly appId: string;
   readonly clientId: string;
@@ -20,7 +24,6 @@ export const EMPTY_EXISTING_APP: ExistingAppValues = {
   webhookSecret: "",
 };
 
-/** The outcome of the last submit; every failure stored nothing. */
 export type ExistingAppStatus =
   | "idle"
   | "saving"
@@ -33,7 +36,6 @@ export type ExistingAppStatus =
   | "unavailable"
   | "failed";
 
-/** Active revision of each stored secret; null when none is stored. */
 export type StoredSecretRevisions = {
   readonly clientSecret: number | null;
   readonly privateKey: number | null;
@@ -41,11 +43,10 @@ export type StoredSecretRevisions = {
 };
 
 export type ExistingGitHubAppFormProps = {
-  /** `register` adds an App; `replace` rotates the registered App's credentials. */
   readonly mode: "register" | "replace";
   readonly values: ExistingAppValues;
   readonly status: ExistingAppStatus;
-  /** Revisions of the registered App's secrets; null while registering. */
+
   readonly stored: StoredSecretRevisions | null;
   readonly onChange: (field: keyof ExistingAppValues, value: string) => void;
   readonly onSubmit: () => void;
@@ -80,7 +81,6 @@ const STATUS_COPY: Readonly<
   failed: { tone: "error", body: "settings.integrations.existing.failed" },
 };
 
-/** Contract bounds (IntegrationAppRegistrationPut); longer values never leave the form. */
 const MAX_LENGTH: Readonly<
   Record<Exclude<keyof ExistingAppValues, "appId">, number>
 > = {
@@ -90,19 +90,12 @@ const MAX_LENGTH: Readonly<
   webhookSecret: 4096,
 };
 
-/** A positive whole number, as GitHub numbers its Apps. */
 export function parseAppId(value: string): number | null {
   if (!/^[1-9][0-9]{0,15}$/.test(value.trim())) return null;
   const id = Number(value.trim());
   return Number.isSafeInteger(id) ? id : null;
 }
 
-/**
- * The 'Use an existing GitHub App' form, and the same fields to replace the
- * registered App's credentials. Secret inputs are write-only: they start
- * empty, never receive a stored value, and the page clears them after every
- * submit. A stored secret is described by its revision only.
- */
 export function ExistingGitHubAppForm(
   { mode, values, status, stored, onChange, onSubmit, heading = true }:
     ExistingGitHubAppFormProps,
@@ -124,8 +117,6 @@ export function ExistingGitHubAppForm(
     tooLong(field)
       ? translate("settings.integrations.existing.tooLong")
       : undefined;
-  const fieldState = (field: keyof typeof MAX_LENGTH) =>
-    tooLong(field) ? "invalid" : "default";
   const ready = parseAppId(values.appId) !== null &&
     !(Object.keys(MAX_LENGTH) as (keyof typeof MAX_LENGTH)[]).some(tooLong) &&
     values.clientId.trim() !== "" && values.privateKey.trim() !== "" &&
@@ -146,171 +137,191 @@ export function ExistingGitHubAppForm(
     event.preventDefault();
     if (ready && !saving) onSubmit();
   };
+  const appIdError = appIdInvalid
+    ? translate("settings.integrations.existing.appId.invalid")
+    : undefined;
+  const appIdHint = translate("settings.integrations.existing.appId.hint");
+  const clientSecretHint = mode === "replace"
+    ? storedHint(stored?.clientSecret)
+    : undefined;
+  const privateKeyHint = mode === "replace" && stored?.privateKey
+    ? translate("settings.integrations.existing.storedKey", {
+      revision: stored.privateKey,
+    })
+    : translate("settings.integrations.existing.privateKey.hint");
+  const webhookHint = mode === "replace"
+    ? storedHint(stored?.webhookSecret)
+    : undefined;
   return (
-    <UI.Stack gap="standard">
+    <div className="flex min-w-0 flex-col gap-4">
       {heading
         ? (
-          <UI.Heading level="section">
+          <h2 className="m-0 text-base font-medium text-foreground">
             {translate(
               mode === "register"
                 ? "settings.integrations.existing.heading"
                 : "settings.integrations.replace.heading",
             )}
-          </UI.Heading>
+          </h2>
         )
         : null}
-      <UI.Text variant="muted">
+      <p className="m-0 text-sm text-muted-foreground">
         {translate(
           mode === "register"
             ? "settings.integrations.existing.description"
             : "settings.integrations.replace.description",
         )}
-      </UI.Text>
+      </p>
       {outcome
         ? (
-          <UI.AlertBanner tone={outcome.tone}>
+          <Notice tone={outcome.tone}>
             {translate(outcome.body)}
             {outcome.tone === "error"
               ? ` ${translate("settings.integrations.existing.cleared")}`
               : ""}
-          </UI.AlertBanner>
+          </Notice>
         )
         : null}
       <form
         aria-busy={saving || undefined}
+        className="flex min-w-0 flex-col gap-4"
         data-testid={`github-existing-app-${mode}`}
         noValidate
         onSubmit={submit}
       >
-        <UI.Stack gap="standard">
-          <UI.Field
-            error={appIdInvalid
-              ? translate("settings.integrations.existing.appId.invalid")
-              : undefined}
-            hint={translate("settings.integrations.existing.appId.hint")}
-            htmlFor={ids.appId}
-            label={translate("settings.integrations.existing.appId")}
+        <FormField
+          error={appIdError}
+          hint={appIdHint}
+          htmlFor={ids.appId}
+          label={translate("settings.integrations.existing.appId")}
+          required
+        >
+          <Input
+            aria-describedby={fieldDescription(
+              ids.appId,
+              appIdError,
+              appIdHint,
+            )}
+            aria-invalid={appIdInvalid || undefined}
+            autoComplete="off"
+            disabled={saving}
+            id={ids.appId}
+            inputMode="numeric"
+            name="appId"
+            onChange={(event) => onChange("appId", event.target.value)}
+            readOnly={mode === "replace"}
             required
-            state={appIdInvalid ? "invalid" : "default"}
-          >
-            <UI.TextInput
-              autoComplete="off"
-              disabled={saving}
-              id={ids.appId}
-              inputMode="numeric"
-              invalid={appIdInvalid}
-              name="appId"
-              onChange={(value) => onChange("appId", value)}
-              readOnly={mode === "replace"}
-              required
-              type="text"
-              value={values.appId}
-            />
-          </UI.Field>
-          <UI.Field
-            error={tooLongError("clientId")}
-            htmlFor={ids.clientId}
-            label={translate("settings.integrations.existing.clientId")}
+            type="text"
+            value={values.appId}
+          />
+        </FormField>
+        <FormField
+          error={tooLongError("clientId")}
+          htmlFor={ids.clientId}
+          label={translate("settings.integrations.existing.clientId")}
+          required
+        >
+          <Input
+            aria-describedby={fieldDescription(
+              ids.clientId,
+              tooLongError("clientId"),
+              undefined,
+            )}
+            aria-invalid={tooLong("clientId") || undefined}
+            autoComplete="off"
+            disabled={saving}
+            id={ids.clientId}
+            name="clientId"
+            onChange={(event) => onChange("clientId", event.target.value)}
             required
-            state={fieldState("clientId")}
-          >
-            <UI.TextInput
-              autoComplete="off"
-              disabled={saving}
-              id={ids.clientId}
-              invalid={tooLong("clientId")}
-              name="clientId"
-              onChange={(value) => onChange("clientId", value)}
-              required
-              type="text"
-              value={values.clientId}
-            />
-          </UI.Field>
-          <UI.Field
-            error={tooLongError("clientSecret")}
-            hint={mode === "replace"
-              ? storedHint(stored?.clientSecret)
-              : undefined}
-            htmlFor={ids.clientSecret}
-            label={translate("settings.integrations.existing.clientSecret")}
-            note={mode === "replace"
-              ? translate("settings.integrations.existing.optional")
-              : undefined}
+            type="text"
+            value={values.clientId}
+          />
+        </FormField>
+        <FormField
+          error={tooLongError("clientSecret")}
+          hint={clientSecretHint}
+          htmlFor={ids.clientSecret}
+          label={translate("settings.integrations.existing.clientSecret")}
+          required={mode === "register"}
+        >
+          <SecretInput
+            aria-describedby={fieldDescription(
+              ids.clientSecret,
+              tooLongError("clientSecret"),
+              clientSecretHint,
+            )}
+            autoComplete="new-password"
+            disabled={saving}
+            id={ids.clientSecret}
+            invalid={tooLong("clientSecret")}
+            name="clientSecret"
+            onValueChange={(value) => onChange("clientSecret", value)}
             required={mode === "register"}
-            state={fieldState("clientSecret")}
-          >
-            <UI.PasswordInput
-              invalid={tooLong("clientSecret")}
-              autoComplete="new-password"
-              disabled={saving}
-              id={ids.clientSecret}
-              name="clientSecret"
-              onChange={(value) => onChange("clientSecret", value)}
-              required={mode === "register"}
-              revealLabels={reveal}
-              value={values.clientSecret}
-            />
-          </UI.Field>
-          <UI.Field
-            error={tooLongError("privateKey")}
-            hint={mode === "replace" && stored?.privateKey
-              ? translate("settings.integrations.existing.storedKey", {
-                revision: stored.privateKey,
-              })
-              : translate("settings.integrations.existing.privateKey.hint")}
-            htmlFor={ids.privateKey}
-            label={translate("settings.integrations.existing.privateKey")}
+            revealLabels={reveal}
+            value={values.clientSecret}
+          />
+        </FormField>
+        <FormField
+          error={tooLongError("privateKey")}
+          hint={privateKeyHint}
+          htmlFor={ids.privateKey}
+          label={translate("settings.integrations.existing.privateKey")}
+          required
+        >
+          <Textarea
+            aria-describedby={fieldDescription(
+              ids.privateKey,
+              tooLongError("privateKey"),
+              privateKeyHint,
+            )}
+            aria-invalid={tooLong("privateKey") || undefined}
+            autoComplete="off"
+            className="font-mono text-xs"
+            disabled={saving}
+            id={ids.privateKey}
+            name="privateKey"
+            onChange={(event) => onChange("privateKey", event.target.value)}
             required
-            state={fieldState("privateKey")}
-            variant="textarea"
-          >
-            <textarea
-              aria-invalid={tooLong("privateKey") || undefined}
-              autoComplete="off"
-              disabled={saving}
-              id={ids.privateKey}
-              name="privateKey"
-              onChange={(event) => onChange("privateKey", event.target.value)}
-              required
-              rows={6}
-              spellCheck={false}
-              value={values.privateKey}
-            />
-          </UI.Field>
-          <UI.Field
-            error={tooLongError("webhookSecret")}
-            hint={mode === "replace"
-              ? storedHint(stored?.webhookSecret)
-              : undefined}
-            htmlFor={ids.webhookSecret}
-            label={translate("settings.integrations.existing.webhookSecret")}
-            note={translate("settings.integrations.existing.optional")}
-            state={fieldState("webhookSecret")}
-          >
-            <UI.PasswordInput
-              autoComplete="new-password"
-              disabled={saving}
-              id={ids.webhookSecret}
-              invalid={tooLong("webhookSecret")}
-              name="webhookSecret"
-              onChange={(value) => onChange("webhookSecret", value)}
-              revealLabels={reveal}
-              value={values.webhookSecret}
-            />
-          </UI.Field>
-          <UI.Inline>
-            <UI.Button disabled={!ready} loading={saving} type="submit">
-              {translate(
-                saving
-                  ? "settings.integrations.existing.saving"
-                  : mode === "register"
-                  ? "settings.integrations.existing.submit"
-                  : "settings.integrations.replace.submit",
-              )}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
+            rows={6}
+            spellCheck={false}
+            value={values.privateKey}
+          />
+        </FormField>
+        <FormField
+          error={tooLongError("webhookSecret")}
+          hint={webhookHint}
+          htmlFor={ids.webhookSecret}
+          label={translate("settings.integrations.existing.webhookSecret")}
+        >
+          <SecretInput
+            aria-describedby={fieldDescription(
+              ids.webhookSecret,
+              tooLongError("webhookSecret"),
+              webhookHint,
+            )}
+            autoComplete="new-password"
+            disabled={saving}
+            id={ids.webhookSecret}
+            invalid={tooLong("webhookSecret")}
+            name="webhookSecret"
+            onValueChange={(value) => onChange("webhookSecret", value)}
+            revealLabels={reveal}
+            value={values.webhookSecret}
+          />
+        </FormField>
+        <div className="flex flex-wrap gap-2">
+          <BusyButton busy={saving} disabled={!ready} type="submit">
+            {translate(
+              saving
+                ? "settings.integrations.existing.saving"
+                : mode === "register"
+                ? "settings.integrations.existing.submit"
+                : "settings.integrations.replace.submit",
+            )}
+          </BusyButton>
+        </div>
       </form>
-    </UI.Stack>
+    </div>
   );
 }

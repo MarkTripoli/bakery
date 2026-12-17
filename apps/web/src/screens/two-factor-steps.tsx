@@ -1,4 +1,5 @@
-import * as UI from "@bakery/ui";
+import { Panel } from "@/components/page-layout";
+import { StepItem, StepList } from "@/components/ui/step-list";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
 export type TwoFactorStep = 1 | 2 | 3;
@@ -14,8 +15,8 @@ export function TwoFactorSteps(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.Panel padding="flush">
-      <UI.StepList label={translate("auth.settings.twoFactor.steps.label")}>
+    <Panel>
+      <StepList label={translate("auth.settings.twoFactor.steps.label")}>
         {([1, 2, 3] as const).map((step) => {
           const status = step < current
             ? "done"
@@ -23,7 +24,7 @@ export function TwoFactorSteps(
             ? "running"
             : "upcoming";
           return (
-            <UI.StepItem
+            <StepItem
               key={step}
               number={status === "running" ? step : undefined}
               status={status}
@@ -38,7 +39,7 @@ export function TwoFactorSteps(
             />
           );
         })}
-      </UI.StepList>
-    </UI.Panel>
+      </StepList>
+    </Panel>
   );
 }
