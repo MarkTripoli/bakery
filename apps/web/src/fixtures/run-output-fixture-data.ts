@@ -1,5 +1,10 @@
-import { type ComponentProps, createElement } from "react";
-import type * as UI from "@bakery/ui";
+import { createElement } from "react";
+import type {
+  RunIdentityProps,
+  RunOutputPanelProps,
+  RunOutputState,
+} from "../pages/task-run-stream-view.tsx";
+import type { ArtifactPaneProps } from "../pages/task-artifact-pane-view.tsx";
 
 export const runOutputFixtureStates = [
   "default",
@@ -23,7 +28,7 @@ type Notice = Readonly<{
 type FixtureState = Readonly<{
   notice: Notice | undefined;
   lease: string;
-  outputState: ComponentProps<typeof UI.RunOutputPanel>["state"];
+  outputState: RunOutputState;
 }>;
 
 const stateData: Record<RunOutputFixtureState, FixtureState> = {
@@ -134,17 +139,34 @@ const output = [
   "14:32:07  published revision 3",
 ] as const;
 
+export type RunRevisionSummary = Readonly<{
+  title: string;
+  baseRevision: string;
+  candidateRevision: string;
+  summary: string;
+  disclaimer: string;
+  diffLink: Readonly<{ href: string; label: string }>;
+}>;
+
+export type RunArtifactSummary = Readonly<{
+  title: string;
+  name: string;
+  revision: string;
+  size: string;
+  detail: string;
+}>;
+
 export type RunOutputFixtureData = Readonly<{
   title: string;
   description: string;
   reference: string;
   status: string;
   notice: Notice | undefined;
-  identity: ComponentProps<typeof UI.RunIdentity>;
-  output: ComponentProps<typeof UI.RunOutputPanel>;
-  revision: ComponentProps<typeof UI.RevisionSummary>;
-  artifact: Omit<ComponentProps<typeof UI.RunArtifactSummary>, "actions">;
-  inspector: Omit<ComponentProps<typeof UI.ArtifactPane>, "onVersionChange">;
+  identity: RunIdentityProps;
+  output: RunOutputPanelProps;
+  revision: RunRevisionSummary;
+  artifact: RunArtifactSummary;
+  inspector: Omit<ArtifactPaneProps, "onVersionChange">;
 }>;
 
 export function runOutputFixtureData(state: string): RunOutputFixtureData {
@@ -188,7 +210,6 @@ export function runOutputFixtureData(state: string): RunOutputFixtureData {
       summary: "3 files · +84 −12",
       disclaimer:
         "Observed repository state. No review or merge decision recorded.",
-      unknownLabel: "Unknown",
       diffLink: { href: "#diff", label: "View diff" },
     },
     artifact: {
@@ -219,23 +240,6 @@ export function runOutputFixtureData(state: string): RunOutputFixtureData {
         reconnecting: "Reconnecting",
         download: "Download",
         open: "Open",
-      },
-      descriptor: {
-        artifactId: "00000000-0000-4000-8000-000000000102",
-        version: "3",
-        digest: "a".repeat(64),
-        size: "97 bytes",
-        mediaType: "text/plain",
-        provenance: "00000000-0000-4000-8000-000000000104",
-        labels: {
-          artifactId: "ID",
-          version: "Version",
-          digest: "Digest",
-          size: "Size",
-          mediaType: "Media type",
-          provenance: "Provenance",
-          link: "Open",
-        },
       },
       preview: createElement(
         "pre",

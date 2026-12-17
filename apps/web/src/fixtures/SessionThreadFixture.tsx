@@ -1,6 +1,9 @@
 import { useRouterState } from "@tanstack/react-router";
 import { createTranslator } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { useShellViewport } from "../app/responsive.ts";
 import { SessionNow, type SessionNowState } from "../pages/session-now.tsx";
 import {
@@ -351,37 +354,40 @@ export function SessionThreadFixture() {
       state="ready"
       messages={[]}
       composer={
-        <UI.MessageComposer
+        <form
           aria-label="Reply to this session"
-          field={<textarea aria-label="Reply" placeholder="Reply…" rows={1} />}
-          send={<UI.Button type="submit" variant="primary">Send</UI.Button>}
-        />
+          className="flex items-end gap-2"
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <Textarea aria-label="Reply" placeholder="Reply…" rows={1} />
+          <Button type="submit">Send</Button>
+        </form>
       }
       thread={fixture.loading
         ? (
-          <UI.Stack
+          <div
             aria-busy="true"
             aria-label={translate("session.thread.loading")}
-            gap="standard"
+            className="flex flex-col gap-4"
             role="status"
           >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+            <Skeleton className="h-5 w-full" data-ui-component="skeleton" />
+            <Skeleton className="h-5 w-full" data-ui-component="skeleton" />
+            <Skeleton className="h-5 w-full" data-ui-component="skeleton" />
+          </div>
         )
         : fixture.error
         ? (
-          <UI.InlineNotice
-            tone="error"
-            action={
-              <UI.Button variant="secondary">
+          <Alert data-ui-component="inlineNotice" variant="destructive">
+            <AlertDescription>
+              {translate("session.thread.loadFailed")}
+            </AlertDescription>
+            <AlertAction>
+              <Button variant="outline" size="sm">
                 {translate("tasks.live.retry")}
-              </UI.Button>
-            }
-          >
-            {translate("session.thread.loadFailed")}
-          </UI.InlineNotice>
+              </Button>
+            </AlertAction>
+          </Alert>
         )
         : (
           <SessionThread
