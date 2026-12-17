@@ -6,10 +6,10 @@ import {
   type DiffReviewFile,
   type DiffReviewLabels,
   type DiffReviewLine,
-  markedNodes,
   markInvisible,
   splitIndent,
-} from "@bakery/ui";
+} from "@/lib/code-diff";
+import { markedNodes } from "@/components/ui/code/invisible-marks";
 import { Button } from "@/components/ui/button";
 import {
   NativeSelect,

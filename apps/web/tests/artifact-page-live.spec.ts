@@ -95,7 +95,7 @@ test.describe("live artifact review", () => {
         response.url().endsWith("/v1/artifact-storage")
       );
       await page.goto(path);
-      await expect(page.locator('[data-ui-component="artifactViewer"]'))
+      await expect(page.locator('[data-slot="artifact-viewer"]'))
         .toBeVisible();
       expect((await storage).status()).toBe(200);
       const usage = await readStorage(page, session);
@@ -180,7 +180,7 @@ test.describe("live artifact review", () => {
       const text1 = required("BAKERY_REVIEW_VERSION1_TEXT");
       const text2 = required("BAKERY_REVIEW_VERSION2_TEXT");
       const path = `/tasks/${taskId}/artifacts/${artifactId}`;
-      const viewer = page.locator('[data-ui-component="artifactViewer"]');
+      const viewer = page.locator('[data-slot="artifact-viewer"]');
       const stale = page.getByText("A newer version is available", {
         exact: true,
       });
@@ -228,7 +228,7 @@ test.describe("live artifact review", () => {
 
       // Author the root on revision one.
       await page.goto(`${path}?version=${version1}`);
-      await expect(page.locator('[data-ui-component="artifactViewer"]'))
+      await expect(page.locator('[data-slot="artifact-viewer"]'))
         .toContainText(text1);
       await openComments(page);
       await page.getByLabel("Comment", { exact: true }).fill(body);
@@ -258,7 +258,7 @@ test.describe("live artifact review", () => {
       await expect(page).toHaveURL(new RegExp(`version=${version1}`));
       await expect(page).toHaveURL(new RegExp(`comment=${rootId}`));
       await expect(page.locator(`#comment-${rootId}`)).toBeFocused();
-      await expect(page.locator('[data-ui-component="artifactViewer"]'))
+      await expect(page.locator('[data-slot="artifact-viewer"]'))
         .toContainText(text1);
 
       // A direct ?comment= deep link lands on the same revision and comment.
@@ -448,7 +448,7 @@ test.describe("live artifact review", () => {
         .toContainText(required("BAKERY_EXPIRED_SHA256"));
       await expect(
         page.locator(
-          '[data-ui-component="artifactViewer"]:not([data-variant="unsupported"])',
+          '[data-slot="artifact-viewer"]:not([data-variant="unsupported"])',
         ),
       ).toHaveCount(0);
       // Version identity and discussion stay reachable behind the tombstone.
@@ -509,7 +509,7 @@ test.describe("live artifact review", () => {
               : "artifact-retrieval-unavailable",
           ),
         ).toBeVisible();
-        await expect(denied.locator('[data-ui-component="artifactViewer"]'))
+        await expect(denied.locator('[data-slot="artifact-viewer"]'))
           .toHaveCount(0);
         await expect(denied.getByLabel("Comment", { exact: true }))
           .toHaveCount(0);

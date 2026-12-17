@@ -260,7 +260,7 @@ async function showDownloadAndPreview(page) {
   await download.scrollIntoViewIfNeeded();
   await expect(download).toBeVisible();
 
-  const viewer = page.locator('[data-ui-component="artifactViewer"]');
+  const viewer = page.locator('[data-slot="artifact-viewer"]');
   await expect(viewer).toHaveAttribute("data-variant", "patch");
   await expect(viewer).toBeVisible();
 

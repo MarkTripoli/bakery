@@ -461,6 +461,7 @@ for (
 
     test("a missing licence names the field in the next step", async ({ page }) => {
       await skillEditorFixture(page, {
+        license: null,
         problems: [{
           file: null,
           line: null,
@@ -469,7 +470,7 @@ for (
         }],
       });
       await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Publish" }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(
         page.getByTestId("skill-editor-problems").getByRole("status"),
       ).toContainText("Fix 1 problem to publish. Next: add a licence");
@@ -477,7 +478,7 @@ for (
     });
 
     test("typing the licence then pressing Publish once saves it and asks to publish", async ({ page }) => {
-      const { calls } = await skillEditorFixture(page);
+      const { calls } = await skillEditorFixture(page, { license: null });
       await page.goto(EDITOR);
       await page.getByRole("textbox", { name: "Licence" }).fill("MIT");
       await page.getByRole("button", { name: "Publish" }).click();
@@ -489,7 +490,7 @@ for (
     });
 
     test("a draft with nothing to fix says it is ready to publish", async ({ page }) => {
-      await skillEditorFixture(page);
+      await skillEditorFixture(page, { license: null });
       await page.goto(EDITOR);
       await page.getByRole("textbox", { name: "Licence" }).fill("MIT");
       await expect(
@@ -499,7 +500,7 @@ for (
     });
 
     const refusedAfterMit = async (page: Page) => {
-      const fixture = await skillEditorFixture(page);
+      const fixture = await skillEditorFixture(page, { license: null });
       await page.goto(EDITOR);
       const field = page.getByRole("textbox", { name: "Licence" });
       await field.fill("MIT");

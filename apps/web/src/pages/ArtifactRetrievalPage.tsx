@@ -202,6 +202,31 @@ export function ArtifactRetrievalPage(
   const navigate = useNavigate();
   const location = useRouterState({ select: (state) => state.location });
   const { translate, locale } = useI18n();
+  const crumbs = (current: string) => (
+    <Breadcrumb aria-label={translate("shell.navigation.breadcrumb")}>
+      <BreadcrumbList>
+        <BreadcrumbItem>
+          <BreadcrumbLink asChild>
+            <Link to="/tasks">{translate("shell.navigation.work")}</Link>
+          </BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+          <BreadcrumbLink asChild>
+            <Link to="/tasks/$taskId" params={{ taskId }}>
+              {translate("tasks.detail.pageTitle")}
+            </Link>
+          </BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+          <BreadcrumbPage aria-current="page">
+            {current}
+          </BreadcrumbPage>
+        </BreadcrumbItem>
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
   const areaOffline = useOffline();
   // `formatFileSize` wants the translator's own shape; the Files panel casts the
   // same way, because the catalog keys are a closed union.
@@ -1104,6 +1129,7 @@ export function ArtifactRetrievalPage(
             )
             : undefined}
           testId="artifact-retrieval-page"
+          breadcrumbs={crumbs(title)}
           title={title}
           artifactLabel={translate("artifact.view.eyebrow")}
           kind={selectedVersion?.mediaType ?? view.artifact.artifactType}
@@ -1412,31 +1438,7 @@ export function ArtifactRetrievalPage(
         title={title}
         description={translate("artifact.retrieval.forbiddenDescription")}
         testId="artifact-retrieval-forbidden"
-        breadcrumbs={
-          <Breadcrumb aria-label={translate("shell.navigation.breadcrumb")}>
-            <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbLink asChild>
-                  <Link to="/tasks">{translate("shell.navigation.work")}</Link>
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbLink asChild>
-                  <Link to="/tasks/$taskId" params={{ taskId }}>
-                    {translate("tasks.detail.pageTitle")}
-                  </Link>
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage aria-current="page">
-                  {translate("tasks.artifactPane.label")}
-                </BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-        }
+        breadcrumbs={crumbs(translate("tasks.artifactPane.label"))}
         preview={{
           state: "denied",
           label: translate("artifact.view.accessDenied"),

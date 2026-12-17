@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { landOn } from "../notifications/landed.ts";
 import { useQuery } from "@tanstack/react-query";
-import { CommentRail } from "@bakery/ui";
+import { CommentRail } from "@/components/artifact-discussion";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";

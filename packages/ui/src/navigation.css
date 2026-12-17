@@ -1550,6 +1550,14 @@ a.bakery-application-rail__link:hover {
     max(var(--gutter), env(safe-area-inset-right));
 }
 
+.bakery-app-shell--sheet .bakery-app-shell__main,
+.bakery-app-shell--sheet[data-main-inset] .bakery-app-shell__main {
+  padding-block-end: calc(
+    var(--space-10) + var(--space-4) + var(--space-0-5) +
+      env(safe-area-inset-bottom)
+  );
+}
+
 .bakery-app-shell__status {
   min-inline-size: 0;
 }

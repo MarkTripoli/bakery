@@ -47,6 +47,7 @@ export type EditOptions = {
     readonly reason?: string;
   };
   readonly sourceId?: string;
+  readonly license?: string | null;
 };
 
 export type Call = {
@@ -117,7 +118,9 @@ export async function skillEditorFixture(
     open: options.hasDraft ?? true,
     version: 1,
     entryPath: "SKILL.md",
-    license: null as string | null,
+    license: options.license === undefined
+      ? "MIT" as string | null
+      : options.license,
     activeRevision: options.baseRevision === null ? 0 : 2,
     files: (options.files ?? DEFAULT_FILES).map((file, index) => ({
       id: EDIT.file(index),

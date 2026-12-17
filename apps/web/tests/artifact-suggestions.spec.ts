@@ -95,7 +95,7 @@ test.describe("Agent suggestions on a draft", () => {
     await still(page, "suggestions-sheet");
     await card(page, /Replace “brave”/).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.locator(".ui-document-editor__suggested")).toHaveText(
+    await expect(page.locator(".document-editor__suggested")).toHaveText(
       "brave",
     );
   });
@@ -105,16 +105,16 @@ test.describe("Agent suggestions on a draft", () => {
       suggestionList: [{ from: 6, to: 11, replacement: "bold" }],
     });
     await showList(page);
-    await expect(page.locator(".ui-document-editor__suggested")).toHaveCount(0);
+    await expect(page.locator(".document-editor__suggested")).toHaveCount(0);
     await card(page, /Replace “brave”/).click();
-    await expect(page.locator(".ui-document-editor__suggested")).toHaveText(
+    await expect(page.locator(".document-editor__suggested")).toHaveText(
       "brave",
     );
     await still(page, "suggestions-selected");
     if (!isPhone(page)) {
       // Choosing it again lets go.
       await card(page, /Replace “brave”/).click();
-      await expect(page.locator(".ui-document-editor__suggested")).toHaveCount(
+      await expect(page.locator(".document-editor__suggested")).toHaveCount(
         0,
       );
     }

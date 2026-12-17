@@ -21,7 +21,7 @@ export function HelpTip(
           size="icon-xs"
           aria-describedby={open ? undefined : descriptionId}
           aria-label={label}
-          className="-my-1 text-muted-foreground pointer-coarse:-my-3 pointer-coarse:size-11"
+          className="text-muted-foreground pointer-coarse:size-11 [[data-hung-tip]>&]:-my-1 pointer-coarse:[[data-hung-tip]>&]:-my-3"
         >
           <CircleHelpIcon aria-hidden="true" />
         </Button>

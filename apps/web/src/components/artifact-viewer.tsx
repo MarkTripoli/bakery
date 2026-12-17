@@ -1,15 +1,20 @@
 import { type ReactNode, useContext, useId, useRef } from "react";
-import {
-  type ArtifactViewerContent,
-  CodeDiff,
-  CodeEditor,
-  HighlightedCode,
-  markedNodes,
-  MarkdownPreview,
-  useOverflowClip,
-  withoutTransportReturns,
-} from "@bakery/ui";
 import { artifactViewerRegion } from "@/lib/artifact-viewer-region";
+import {
+  type DiffPosition,
+  type DiffReviewFile,
+  type DiffReviewLabels,
+  withoutTransportReturns,
+} from "@/lib/code-diff";
+import type { CodeLanguage } from "@/lib/code-language";
+import { CodeDiff, HighlightedCode } from "@/components/ui/code/code-diff-view";
+import { CodeEditor } from "@/components/code-editor";
+import { markedNodes } from "@/components/ui/code/invisible-marks";
+import {
+  type MarkdownLabels,
+  MarkdownPreview,
+} from "@/components/markdown-preview";
+import { useOverflowClip } from "@/components/ui/code/use-overflow-clip";
 import { Button } from "@/components/ui/button";
 import { DiffReview } from "@/components/diff-review";
 import { cn } from "@/lib/utils";
@@ -29,12 +34,62 @@ export type ArtifactViewerProps = Readonly<{
 
 type TextContent = Readonly<{ text: string; cut?: boolean }>;
 
+export type ArtifactViewerContent =
+  | TextContent & { readonly kind: "patch" | "log" }
+  | {
+    readonly kind: "diff";
+    readonly documentKey: string;
+    readonly files: readonly DiffReviewFile[];
+    readonly labels: DiffReviewLabels;
+    readonly formatCount?: (value: number) => string;
+    readonly initialPosition?: DiffPosition;
+    readonly onPositionChange?: (position: DiffPosition) => void;
+  }
+  | TextContent & { readonly kind: "text"; readonly language?: CodeLanguage }
+  | TextContent & {
+    readonly kind: "markdown";
+    readonly labels: MarkdownLabels;
+  }
+  | TextContent & {
+    readonly kind: "source";
+    readonly language: CodeLanguage;
+    readonly wrap: boolean;
+    readonly documentKey: string;
+  }
+  | {
+    readonly kind: "image";
+    readonly src: string;
+    readonly provisional?: boolean;
+    readonly alt: string;
+    readonly unavailableLabel: string;
+    readonly zoom?: {
+      readonly actual: boolean;
+      readonly label: string;
+      readonly onToggle: () => void;
+      readonly onDimensions: (width: number, height: number) => void;
+    };
+  }
+  | {
+    readonly kind: "pdf";
+    readonly src: string;
+    readonly label: string;
+    readonly unavailableLabel: string;
+  }
+  | {
+    readonly kind: "video" | "audio";
+    readonly src: string;
+    readonly label: string;
+    readonly unavailableLabel: string;
+    readonly onError?: () => void;
+  }
+  | { readonly kind: "unsupported"; readonly message: ReactNode };
+
 const PLAYABLE_SOURCE = /^(\/(?!\/)|https?:\/\/|blob:)/;
 
 const FILLS_BODY = "min-h-0 flex-[1_1_0]!";
 
 const BODY =
-  "flex min-h-0 min-w-0 flex-auto flex-col overflow-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&>*]:shrink-0 [&>.ui-code-editor]:box-border [&>.ui-code-editor]:flex [&>.ui-code-editor]:min-h-0 [&>.ui-code-editor]:flex-[1_1_0] [&>.ui-code-editor]:flex-col [&>.ui-code-editor_.cm-editor]:min-h-0 [&>.ui-code-editor_.cm-editor]:flex-[1_1_0] [&>[data-slot=diff-review]]:flex-[1_1_0]";
+  "flex min-h-0 min-w-0 flex-auto flex-col overflow-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&>*]:shrink-0 [&>[data-ui-component=codeEditor]]:box-border [&>[data-ui-component=codeEditor]]:flex [&>[data-ui-component=codeEditor]]:min-h-0 [&>[data-ui-component=codeEditor]]:flex-[1_1_0] [&>[data-ui-component=codeEditor]]:flex-col [&>[data-ui-component=codeEditor]_.cm-editor]:min-h-0 [&>[data-ui-component=codeEditor]_.cm-editor]:flex-[1_1_0] [&>[data-slot=diff-review]]:flex-[1_1_0]";
 
 const CHECKERBOARD =
   "bg-background [background-image:repeating-conic-gradient(var(--color-muted)_0%_25%,var(--color-background)_0%_50%)] [background-size:1.5rem_1.5rem]";
@@ -287,14 +342,16 @@ export function ArtifactViewer(
     ? preview(content, typeof label === "string" ? label : "", size)
     : null;
   const Frame = withinRegion ? "div" : "section";
+  const headingShown = size === "panel" && frame !== "bare";
+  const named = headingShown || typeof label !== "string";
   return (
     <Frame
       role={withinRegion ? "group" : undefined}
-      aria-labelledby={titleId}
+      aria-labelledby={named ? titleId : undefined}
+      aria-label={named ? undefined : label}
       aria-busy={state === "loading" || undefined}
       data-testid={testId}
       data-slot="artifact-viewer"
-      data-ui-component="artifactViewer"
       data-variant={content.kind}
       data-size={size}
       data-frame={frame}
@@ -306,13 +363,17 @@ export function ArtifactViewer(
           "rounded-lg border border-border bg-card p-4 md:p-6",
       )}
     >
-      <h2
-        id={titleId}
-        hidden={size !== "panel" || frame === "bare"}
-        className="m-0 text-base font-medium"
-      >
-        {label}
-      </h2>
+      {named
+        ? (
+          <h2
+            id={titleId}
+            hidden={!headingShown}
+            className="m-0 text-base font-medium"
+          >
+            {label}
+          </h2>
+        )
+        : null}
       {toolbar}
       {size === "fill"
         ? (

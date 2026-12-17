@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
+import { Input } from "@/components/ui/input";
 import { useQuery } from "@tanstack/react-query";
-import { HandoffForm } from "@bakery/ui";
 import { Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineLink } from "@/components/ui/inline-link";
@@ -20,6 +20,43 @@ import { artifactPreviewAvailabilityQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isPreviewableMediaType } from "./artifact-media.ts";
+
+function HandoffForm(
+  { action, fields, autoSubmit = false, ...props }:
+    & Omit<
+      ComponentProps<"form">,
+      "action" | "children" | "hidden" | "method"
+    >
+    & {
+      readonly action: string;
+      readonly fields: Readonly<Record<string, string>>;
+      readonly autoSubmit?: boolean;
+    },
+) {
+  const form = useRef<HTMLFormElement>(null);
+  const submitted = useRef(false);
+  useEffect(() => {
+    if (!autoSubmit || submitted.current) return;
+    submitted.current = true;
+    form.current?.submit();
+  }, [autoSubmit]);
+  return (
+    <form
+      className="sr-only"
+      {...props}
+      action={action}
+      data-slot="handoff-form"
+      data-state="default"
+      data-variant="default"
+      method="post"
+      ref={form}
+    >
+      {Object.entries(fields).map(([name, value]) => (
+        <Input key={name} name={name} type="hidden" value={value} />
+      ))}
+    </form>
+  );
+}
 
 export type PreviewHandoffState =
   | { readonly kind: "idle" }
