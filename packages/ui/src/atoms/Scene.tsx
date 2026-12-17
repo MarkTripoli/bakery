@@ -1,7 +1,6 @@
 import { type ImgHTMLAttributes, useState } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { scene, type SceneId } from "../brand/scene-assets.ts";
-import type { ResolvedTheme } from "./use-document-theme.ts";
 import { useHeldArt } from "./use-held-art.ts";
 import "./scene.css";
 
@@ -14,7 +13,7 @@ export type SceneProps =
     scene: SceneId;
     size?: "area" | "page";
     decorative?: boolean;
-    theme: ResolvedTheme;
+    theme: "light" | "dark";
   };
 
 export function Scene(
