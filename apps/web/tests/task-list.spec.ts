@@ -9,6 +9,8 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { problem } from "./helpers/artifact-page-fixture.ts";
 import { still } from "./helpers/stills.ts";
 import { fulfillTasks } from "./helpers/task-list-reads.ts";
+import { deliveryFixture } from "./helpers/delivery-fixture.ts";
+import { inboxFixture } from "./helpers/inbox-fixture.ts";
 
 registerPageHealth(test);
 
@@ -486,4 +488,148 @@ test("a view with no tasks shows its bare name, and one with tasks shows its cou
   await page.goto("/tasks");
   await expect(view(page, /^Needs you/)).toHaveAccessibleName("Needs you 1");
   await expect(view(page, /^Working/)).toHaveAccessibleName("Working");
+});
+
+test.describe("page rails", () => {
+  const rail = (page: Page, name: string) =>
+    page.getByRole("region", { name, exact: true });
+  const openOnPhone = async (page: Page, name: string) => {
+    if (test.info().project.name !== "mobile") return;
+    await rail(page, name).getByRole("button", { name, exact: true }).click();
+  };
+  const metricUrl = (metric: string) => (url: URL) =>
+    url.pathname === "/v1/metrics" &&
+    url.searchParams.get("metric") === metric;
+  const failMetric = (
+    page: Page,
+    matcher: (url: URL) => boolean,
+    status: number,
+  ) =>
+    page.route(
+      matcher,
+      (route) =>
+        route.fulfill({
+          status,
+          contentType: "application/problem+json",
+          json: problem(status, status === 403 ? "AUTH_FORBIDDEN" : "INTERNAL"),
+        }),
+    );
+
+  test("This week shows delivered, merged and median from the metrics", async ({ page }) => {
+    await deliveryFixture(page);
+    await mockList(page);
+    await page.goto("/tasks");
+    await openOnPhone(page, "This week");
+    const week = rail(page, "This week");
+    await expect(week.getByText("Tasks delivered")).toBeVisible();
+    await expect(week.getByText("Pull requests merged")).toBeVisible();
+    await expect(week.getByText("Median time to deliver")).toBeVisible();
+  });
+
+  test("This week says so when nothing was measured", async ({ page }) => {
+    await deliveryFixture(page, { nothingMeasured: true, merged: 0, runs: 0 });
+    await mockList(page);
+    await page.goto("/tasks");
+    await openOnPhone(page, "This week");
+    await expect(
+      rail(page, "This week").getByText("Nothing delivered this week yet."),
+    )
+      .toBeVisible();
+  });
+
+  test("This week shows a busy placeholder while the metrics load", async ({ page }) => {
+    await deliveryFixture(page);
+    await mockList(page);
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route("**/v1/metrics?*", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto("/tasks");
+    await openOnPhone(page, "This week");
+    await expect(rail(page, "This week").locator("[aria-busy=true]"))
+      .toBeVisible();
+    release();
+    await expect(rail(page, "This week").getByText("Tasks delivered"))
+      .toBeVisible();
+  });
+
+  test("one failed metric shows the error, and Try again loads it", async ({ page }) => {
+    await deliveryFixture(page);
+    await mockList(page);
+    const merged = metricUrl("prs.merged");
+    await failMetric(page, merged, 500);
+    await page.goto("/tasks");
+    await openOnPhone(page, "This week");
+    const week = rail(page, "This week");
+    await expect(week.getByText("Bakery couldn't load this.")).toBeVisible();
+    await page.unroute(merged);
+    await week.getByRole("button", { name: "Try This week again" }).click();
+    await expect(week.getByText("Pull requests merged")).toBeVisible();
+  });
+
+  test("a refused metric says access is missing, with no Try again", async ({ page }) => {
+    await deliveryFixture(page);
+    await mockList(page);
+    await failMetric(page, metricUrl("tasks.leadTimeHours"), 403);
+    await page.goto("/tasks");
+    await openOnPhone(page, "This week");
+    const week = rail(page, "This week");
+    await expect(week.getByText("You don't have access to this."))
+      .toBeVisible();
+    await expect(week.getByRole("button", { name: "Try again" })).toHaveCount(
+      0,
+    );
+  });
+
+  test("the rail is left out on first use and when the list fails", async ({ page }) => {
+    await deliveryFixture(page);
+    await mockList(page, []);
+    await page.goto("/tasks");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(rail(page, "This week")).toHaveCount(0);
+    await page.unroute("**/v1/tasks?*");
+    await page.route("**/v1/tasks?*", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        json: problem(500, "INTERNAL"),
+      }));
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(rail(page, "This week")).toHaveCount(0);
+  });
+
+  test("on a phone each rail is a folded card that opens", async ({ page }) => {
+    test.skip(test.info().project.name !== "mobile", "phone only");
+    await deliveryFixture(page);
+    await mockList(page);
+    await page.goto("/tasks");
+    const trigger = rail(page, "This week").getByRole("button", {
+      name: "This week",
+    });
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByText("Tasks delivered")).toBeHidden();
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByText("Tasks delivered")).toBeVisible();
+  });
+
+  test("the inbox rails list running tasks and link answered rows", async ({ page }) => {
+    await inboxFixture(page);
+    await mockList(page);
+    await page.goto("/notifications");
+    await openOnPhone(page, "Running on their own");
+    await openOnPhone(page, "Recently answered");
+    const running = rail(page, "Running on their own");
+    await expect(running.getByRole("link", { name: "Refine activity filters" }))
+      .toBeVisible();
+    await expect(running.getByText(/^Started /).first()).toBeVisible();
+    const answered = rail(page, "Recently answered");
+    await expect(answered.getByRole("link", { name: "Task 4" }))
+      .toHaveAttribute("href", /\/notifications\?open=/);
+    await expect(answered.getByRole("link", { name: "See all in Inbox" }))
+      .toBeVisible();
+  });
 });

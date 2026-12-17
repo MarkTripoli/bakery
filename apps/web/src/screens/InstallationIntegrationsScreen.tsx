@@ -523,6 +523,7 @@ export function InstallationIntegrationsScreen(
         aria-busy={registrationState === "loading" || undefined}
         className="flex min-w-0 flex-col gap-6"
         data-state={registrationState}
+        data-ui-component="integrationAppRegistration"
       >
         <PageTitle
           subtitle={translate("settings.integrations.description")}

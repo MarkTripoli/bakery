@@ -176,3 +176,20 @@ export function NoAccessLine(
     </p>
   );
 }
+
+export function MutedLine(
+  { children, ...data }: Readonly<{
+    children: ReactNode;
+    "data-seat-memory-line"?: boolean;
+  }>,
+) {
+  return (
+    <p
+      data-slot="muted-line"
+      className="font-sans text-sm text-muted-foreground"
+      {...data}
+    >
+      {children}
+    </p>
+  );
+}

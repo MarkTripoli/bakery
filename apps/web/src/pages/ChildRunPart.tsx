@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   runControlCapabilitiesQueryOptions,
@@ -86,8 +86,8 @@ export function ChildRunPart(
   };
 
   return (
-    <UI.Stack gap="tight" data-child-run={child.id}>
-      <UI.Inline gap="compact">
+    <div className="flex flex-col gap-2" data-child-run={child.id}>
+      <div className="flex flex-wrap items-center gap-2">
         {taskId === null ? null : (
           <RouterLink
             params={{ taskId }}
@@ -99,54 +99,62 @@ export function ChildRunPart(
         )}
         {open && mayCancel && !asking
           ? (
-            <UI.Button
+            <Button
+              type="button"
+              size="sm"
               onClick={() => {
                 setCancelFailed(false);
                 setAsking(true);
               }}
-              variant="quiet"
+              variant="ghost"
             >
               {t("tasks.run.child.cancel")}
-            </UI.Button>
+            </Button>
           )
           : null}
-      </UI.Inline>
-      {spend === undefined ? null : <UI.Text variant="muted">{spend}</UI.Text>}
+      </div>
+      {spend === undefined
+        ? null
+        : <p className="text-sm text-muted-foreground">{spend}</p>}
       {asking
         ? (
-          <UI.Stack
-            gap="compact"
+          <div
+            className="flex flex-col gap-2"
             role="group"
             aria-label={t("tasks.run.child.cancel")}
           >
-            <UI.Text>{t("tasks.run.child.cancelWarning")}</UI.Text>
+            <p className="text-sm">{t("tasks.run.child.cancelWarning")}</p>
             {cancelFailed
               ? (
-                <UI.Text role="alert">
+                <p role="alert" className="text-sm text-destructive">
                   {t("tasks.run.child.cancelFailed")}
-                </UI.Text>
+                </p>
               )
               : null}
-            <UI.Inline gap="compact">
-              <UI.Button
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
                 disabled={canceling}
                 onClick={() => void cancel()}
                 variant="destructive"
               >
                 {t("tasks.run.child.cancel")}
-              </UI.Button>
-              <UI.Button
+              </Button>
+              <Button
+                type="button"
+                size="sm"
                 disabled={canceling}
                 onClick={() => setAsking(false)}
                 variant="secondary"
               >
                 {t("tasks.run.child.keep")}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
+              </Button>
+            </div>
+          </div>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -156,9 +164,9 @@ export function ChildStoppedLine({ child }: { readonly child: ChildRun }) {
   if (!childStopped(child) || read.isPending) return null;
   const reason = read.data?.workflowStop?.reason ?? read.data?.blockedReason;
   return (
-    <UI.Text data-placement="line">
+    <p className="text-sm" data-placement="line">
       {childStoppedLine(t, child.workflowName, reason)}
-    </UI.Text>
+    </p>
   );
 }
 
@@ -172,7 +180,7 @@ export function ParentRunLine(
   const taskId = read.data?.taskId ?? null;
   const number = t("tasks.run.child.parentRun", { number: parent.number });
   return (
-    <UI.Text data-placement="line" data-parent-run={parent.id}>
+    <p className="text-sm" data-placement="line" data-parent-run={parent.id}>
       {withLink(
         t("tasks.run.child.parent", { run: LINK_SLOT }),
         taskId === null ? number : (
@@ -185,6 +193,6 @@ export function ParentRunLine(
           </RouterLink>
         ),
       )}
-    </UI.Text>
+    </p>
   );
 }
