@@ -197,3 +197,21 @@ test("a shared target opens its page with its own search, the anchor and the rea
     { version: VERSION, gone: true, n: ID },
   );
 });
+
+test("a held issue's target opens its issue page with the read marker", () => {
+  assertEquals(landingRoute(`/tasks/issues/${ID}`), {
+    to: "/tasks/issues/$issueId",
+    params: { issueId: ID },
+  });
+  assertEquals(landingRoute("/tasks/issues/not-a-uuid"), null);
+  assertEquals(
+    landingDestination(
+      { status: "available", path: `/tasks/issues/${ID}`, anchor: null },
+      { id: TASK, revision: 3 },
+    ),
+    {
+      route: { to: "/tasks/issues/$issueId", params: { issueId: ID } },
+      search: { n: TASK, r: 3 },
+    },
+  );
+});
