@@ -216,7 +216,7 @@ export function EditorPanel(
           aria-label={label}
           className={host.viewport === "tablet"
             ? "w-(--layout-menu)! max-w-full! gap-0 sm:max-w-none!"
-            : "h-[85dvh]! gap-0"}
+            : "h-[85dvh]! gap-0 data-[side=bottom]:data-open:slide-in-from-bottom-0"}
           data-testid={testId ?? id}
           id={id}
           showCloseButton={false}
