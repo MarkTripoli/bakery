@@ -1,14 +1,66 @@
 import { useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { TaskSessionView } from "../pages/task-session-view.tsx";
 import { TaskRunSectionView } from "../pages/task-run-section-view.tsx";
 import { TaskRunStreamView } from "../pages/task-run-stream-view.tsx";
-import { runOutputFixtureData } from "./run-output-fixture-data.ts";
+import { ArtifactPane } from "../pages/task-artifact-pane-view.tsx";
+import {
+  type RunArtifactSummary,
+  runOutputFixtureData,
+  type RunRevisionSummary,
+} from "./run-output-fixture-data.ts";
 
 export { runOutputFixtureStates } from "./run-output-fixture-data.ts";
+
+const SUMMARY_CARD = "gap-3 px-4 py-4 text-sm";
+
+function RevisionSummary(
+  { title, baseRevision, candidateRevision, summary, disclaimer, diffLink }:
+    RunRevisionSummary,
+) {
+  return (
+    <Card role="region" aria-label={title} className={SUMMARY_CARD}>
+      <h2 className="text-base font-medium">{title}</h2>
+      <p className="m-0 font-mono text-xs">
+        {baseRevision} → {candidateRevision}
+      </p>
+      <p className="m-0">{summary}</p>
+      <p className="m-0 text-xs text-muted-foreground">{disclaimer}</p>
+      <div>
+        <Button asChild size="sm" variant="outline">
+          <a href={diffLink.href}>{diffLink.label}</a>
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function ArtifactSummary(
+  { title, name, revision, size, detail }: RunArtifactSummary,
+) {
+  return (
+    <Card role="region" aria-label={title} className={SUMMARY_CARD}>
+      <h2 className="text-base font-medium">{title}</h2>
+      <p className="m-0 font-medium">{name}</p>
+      <p className="m-0 text-xs text-muted-foreground">
+        {revision} · {size}
+      </p>
+      <p className="m-0 text-xs text-muted-foreground">{detail}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button asChild size="sm" variant="outline">
+          <a href="/__fixtures__/artifacts/artifact/default">Open artifact</a>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <a href="#artifact">Download</a>
+        </Button>
+      </div>
+    </Card>
+  );
+}
 
 export function RunOutputFixture() {
   const state = useRouterState({
@@ -31,7 +83,7 @@ export function RunOutputFixture() {
         state="ready"
         messages={[]}
         aside={
-          <UI.ArtifactPane
+          <ArtifactPane
             {...fixture.inspector}
             version={version}
             onVersionChange={setVersion}
@@ -48,32 +100,17 @@ export function RunOutputFixture() {
                   title: fixture.notice.title,
                   description: fixture.notice.description,
                   action: (
-                    <UI.Button variant="secondary">
+                    <Button variant="secondary">
                       {fixture.notice.actionLabel}
-                    </UI.Button>
+                    </Button>
                   ),
                 },
               }}
               output={fixture.output}
             />
           }
-          revision={<UI.RevisionSummary {...fixture.revision} />}
-          artifacts={
-            <UI.RunArtifactSummary
-              {...fixture.artifact}
-              actions={
-                <>
-                  <UI.Link
-                    variant="button"
-                    href="/__fixtures__/artifacts/artifact/default"
-                  >
-                    Open artifact
-                  </UI.Link>
-                  <UI.Link variant="button" href="#artifact">Download</UI.Link>
-                </>
-              }
-            />
-          }
+          revision={<RevisionSummary {...fixture.revision} />}
+          artifacts={<ArtifactSummary {...fixture.artifact} />}
         />
       </TaskSessionView>
     </>

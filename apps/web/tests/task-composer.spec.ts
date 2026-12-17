@@ -4440,3 +4440,19 @@ test("a 5 MB paste keeps the page answering and says how much of it was added", 
   await page.keyboard.type("y");
   await expect(notice).toBeHidden();
 });
+
+test("Use in Saved workflows sets the composer's workflow", async ({ page }) => {
+  await mockComposer(page, { presets: WITH_DELIVER });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  const saved = page.getByRole("region", {
+    name: "Saved workflows",
+    exact: true,
+  });
+  const trigger = saved.getByRole("button", { name: "Saved workflows" });
+  if (await trigger.count() > 0) await trigger.click();
+  await saved.getByRole("button", { name: "Use Deliver: small change" })
+    .click();
+  await openMore(page);
+  await expect(field.preset(page)).toHaveValue("deliver-oneshot");
+});

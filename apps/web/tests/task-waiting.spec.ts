@@ -1174,7 +1174,9 @@ test("the OpenAI mark is drawn at twice the art size and overflows its slot with
   await chooseButton(page).click();
   await expect(chooser(page)).toBeVisible();
   const measure = (provider: string) =>
-    chooser(page).locator(`.ui-provider-mark[data-provider="${provider}"]`)
+    chooser(page).locator(
+      `[data-ui-component="providerMark"][data-provider="${provider}"]`,
+    )
       .evaluate((slot) => {
         const art = slot.querySelector("img");
         if (art === null) throw new Error("no art");
