@@ -232,6 +232,16 @@ export function ComponentGallery() {
               >
                 Show a notice
               </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  toast.success("Run finished");
+                  toast.warning("The machine is busy. Bakery will retry.");
+                  toast.error("Bakery could not save that.");
+                }}
+              >
+                Show each kind
+              </Button>
             </div>
           </GallerySection>
           <GallerySection title="Tabs and disclosure">

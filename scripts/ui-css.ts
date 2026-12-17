@@ -164,7 +164,8 @@ const tailwindImports = new Map<string, string | null>([
   ["tw-animate-css", null],
 ]);
 
-const tailwindSourceDirectories = [
+const tailwindSourceRoot = "apps/web/src/";
+const shadcnModuleDirectories = [
   "apps/web/src/components/",
   "apps/web/src/pages/task-conversation/",
   "apps/web/src/pages/task-tools/",
@@ -186,11 +187,11 @@ const tailwindSourceDirectories = [
 ];
 
 export function isTailwindSource(path: string): boolean {
-  return tailwindSourceFiles.has(path) ||
-    tailwindSourceDirectories.some((directory) => path.startsWith(directory));
+  return shadcnModuleFiles.has(path) ||
+    shadcnModuleDirectories.some((directory) => path.startsWith(directory));
 }
 
-const tailwindSourceFiles = new Set([
+const shadcnModuleFiles = new Set([
   "apps/web/src/shell/AppLayout.tsx",
   "apps/web/src/shell/HeldBanner.tsx",
   "apps/web/src/shell/OrganizationSwitchGuard.tsx",
@@ -403,7 +404,6 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/PluginPage.tsx",
   "apps/web/src/pages/PluginsPage.tsx",
 ]);
-
 const tailwindRootSelectors = new Set([
   ":root",
   "[data-theme]",
@@ -560,11 +560,7 @@ function validateTailwindCss(
       }
       if (sourced) {
         const target = resolveSource(path, sourced[1]);
-        const allowed = tailwindSourceFiles.has(target) ||
-          tailwindSourceDirectories.some((directory) =>
-            `${target}/`.startsWith(directory)
-          );
-        if (!allowed) {
+        if (!`${target}/`.startsWith(tailwindSourceRoot)) {
           add(
             start,
             `@source ${sourced[1]} reaches outside the shadcn/ui code`,

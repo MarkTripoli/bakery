@@ -13,6 +13,11 @@ import {
   CircleDotDashedIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
 export type TaskListState =
@@ -41,6 +46,7 @@ export type TaskListGroup = Readonly<{
   id: string;
   title: string;
   count: string;
+  folded?: boolean;
   items: readonly TaskListItem[];
 }>;
 
@@ -145,6 +151,39 @@ function TaskListSection(
   },
 ) {
   const headingId = useId();
+  const rows = (
+    <Card className="gap-0 py-0">
+      <ul className="m-0 list-none divide-y p-0">
+        {group.items.map((item) => (
+          <li key={item.id}>
+            <TaskListRow item={item} onOpen={onOpen} />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+  if (group.folded) {
+    return (
+      <Collapsible asChild>
+        <section
+          aria-labelledby={headingId}
+          data-slot="task-list-ended"
+          className="group/ended mt-2 flex flex-col gap-2"
+        >
+          <h2 id={headingId} className="text-sm font-medium text-foreground">
+            <CollapsibleTrigger className="flex min-h-8 items-center gap-1.5 rounded-md px-1 outline-none hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
+              <ChevronRightIcon
+                aria-hidden="true"
+                className="size-4 text-muted-foreground transition-transform group-data-[state=open]/ended:rotate-90 rtl:group-data-[state=closed]/ended:-scale-x-100"
+              />
+              {group.title} ({group.count})
+            </CollapsibleTrigger>
+          </h2>
+          <CollapsibleContent>{rows}</CollapsibleContent>
+        </section>
+      </Collapsible>
+    );
+  }
   return (
     <section aria-labelledby={headingId} className="mt-2 flex flex-col gap-2">
       <h2
@@ -153,15 +192,7 @@ function TaskListSection(
       >
         {group.title} <span className="ms-1">{group.count}</span>
       </h2>
-      <Card className="gap-0 py-0">
-        <ul className="m-0 list-none divide-y p-0">
-          {group.items.map((item) => (
-            <li key={item.id}>
-              <TaskListRow item={item} onOpen={onOpen} />
-            </li>
-          ))}
-        </ul>
-      </Card>
+      {rows}
     </section>
   );
 }

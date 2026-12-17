@@ -66,12 +66,16 @@ const control = (page, name) => page.getByRole("button", { name, exact: true });
 const runActions = (page) => control(page, "Run actions");
 const menuItem = (page, name) =>
   page.getByRole("menuitem", { name, exact: true });
+const runActionsMenu = (page) =>
+  page.getByRole("menu", { name: "Run actions", exact: true });
 async function openMenu(page) {
+  if (await runActionsMenu(page).isVisible()) return;
   const trigger = runActions(page);
   await expect(trigger).toBeVisible({ timeout: 90_000 });
   if (await trigger.getAttribute("aria-expanded") !== "true") {
     await trigger.click();
   }
+  await expect(runActionsMenu(page)).toBeVisible();
 }
 const composer = (page) => page.getByRole("form", { name: "New task" });
 
@@ -385,7 +389,10 @@ async function pauseResume(page, input, context) {
   const observed = [];
   // Whether the open menu lists an entry (false when there is no menu).
   const listed = async (name) => {
-    if (await runActions(page).count() === 0) return false;
+    if (
+      !await runActionsMenu(page).isVisible() &&
+      await runActions(page).count() === 0
+    ) return false;
     await openMenu(page);
     return await menuItem(page, name).count() > 0;
   };
