@@ -1,6 +1,21 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { AppDialog } from "@/components/app-dialog";
+import { LoadingButton } from "@/components/loading-button";
+import {
+  BodyText,
+  MentionLoading,
+  MentionNotice,
+  MentionRowActions,
+  MentionStack,
+  MutedText,
+} from "@/components/mentions/mention-parts";
+import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   artifactAccessQueryOptions,
@@ -223,35 +238,31 @@ export function PeopleAddedDialog(
     });
   };
 
+  const noticeTone = outcome === null
+    ? "success" as const
+    : outcome.kind === "failed" || outcome.kind === "levelFailed"
+    ? "error" as const
+    : outcome.kind === "changed" || outcome.kind === "notShown"
+    ? "information" as const
+    : "success" as const;
+
   return (
     <>
-      <UI.Dialog
-        dismissLabel={translate("mentions.added.close")}
+      <AppDialog
         onOpenChange={(next) => {
           if (!next) setOutcome(null);
           onOpenChange(next);
         }}
         open={open}
         title={translate(words.title)}
-        variant="information"
       >
-        <UI.Stack gap="standard">
-          <UI.Text variant="muted">
-            {translate(words.description)}
-          </UI.Text>
+        <MentionStack>
+          <MutedText>{translate(words.description)}</MutedText>
           {outcome !== null
             ? (
-              <UI.InlineNotice
-                role={outcome.kind === "failed" ||
-                    outcome.kind === "levelFailed"
-                  ? "alert"
-                  : "status"}
-                tone={outcome.kind === "failed" ||
-                    outcome.kind === "levelFailed"
-                  ? "error"
-                  : outcome.kind === "changed" || outcome.kind === "notShown"
-                  ? "information"
-                  : "success"}
+              <MentionNotice
+                role={noticeTone === "error" ? "alert" : "status"}
+                tone={noticeTone}
               >
                 {outcome.kind === "removed"
                   ? translate("mentions.added.removed", { name: outcome.name })
@@ -267,61 +278,53 @@ export function PeopleAddedDialog(
                   : outcome.kind === "levelFailed"
                   ? translate("mentions.added.levelFailed")
                   : translate("mentions.added.failed")}
-              </UI.InlineNotice>
+              </MentionNotice>
             )
             : null}
           {grants.isPending
             ? (
               <LoadingArea>
-                <UI.Stack aria-busy="true" gap="compact">
-                  <UI.Text role="status" variant="muted">
-                    {translate("mentions.added.loading")}
-                  </UI.Text>
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                </UI.Stack>
+                <MentionLoading label={translate("mentions.added.loading")} />
               </LoadingArea>
             )
             : grants.isError || rows === undefined
             ? (
-              <UI.InlineNotice
+              <MentionNotice
                 action={
-                  <UI.Button
+                  <Button
                     onClick={() => void grants.refetch()}
+                    size="sm"
                     variant="secondary"
                   >
                     {translate("core.actions.retry")}
-                  </UI.Button>
+                  </Button>
                 }
                 tone="error"
               >
                 {translate("mentions.failed")}
-              </UI.InlineNotice>
+              </MentionNotice>
             )
             : rows.length === 0
-            ? (
-              <UI.Text variant="muted">
-                {translate("mentions.added.empty")}
-              </UI.Text>
-            )
+            ? <MutedText>{translate("mentions.added.empty")}</MutedText>
             : (
-              <UI.DescriptionList>
+              <DescriptionList>
                 {rows.map((grant) => (
-                  <UI.DescriptionItem
+                  <DescriptionItem
                     actionPlacement="below"
                     action={
-                      <UI.Inline gap="compact">
+                      <MentionRowActions>
                         {grant.sourceId !== null
                           ? (
-                            <UI.Button
+                            <Button
                               onClick={() => show(grant)}
-                              variant="quiet"
+                              size="sm"
+                              variant="ghost"
                             >
                               {translate(words.show)}
-                            </UI.Button>
+                            </Button>
                           )
                           : null}
-                        <UI.Button
+                        <Button
                           aria-label={translate("mentions.added.removeLabel", {
                             name: grant.displayName,
                           })}
@@ -329,11 +332,12 @@ export function PeopleAddedDialog(
                             setOutcome(null);
                             setRemoving(grant);
                           }}
+                          size="sm"
                           variant="secondary"
                         >
                           {translate("mentions.added.remove")}
-                        </UI.Button>
-                      </UI.Inline>
+                        </Button>
+                      </MentionRowActions>
                     }
                     description={grant.level === null
                       ? translate("mentions.added.row", {
@@ -341,15 +345,14 @@ export function PeopleAddedDialog(
                         date: date(grant.grantedAt),
                       })
                       : (
-                        // A document's grant also says what the person may do: its select sits under the text, not beside the buttons.
-                        <UI.Stack gap="compact">
+                        <MentionStack gap="compact">
                           <span>
                             {translate("mentions.added.row", {
                               by: grant.grantedByName,
                               date: date(grant.grantedAt),
                             })}
                           </span>
-                          <UI.Combobox
+                          <Combobox
                             disabled={setLevel.isPending}
                             label={translate("mentions.added.levelLabel", {
                               name: grant.displayName,
@@ -370,53 +373,53 @@ export function PeopleAddedDialog(
                             ]}
                             value={grant.level}
                           />
-                        </UI.Stack>
+                        </MentionStack>
                       )}
                     key={grant.id}
                     title={grant.displayName}
                   />
                 ))}
-              </UI.DescriptionList>
+              </DescriptionList>
             )}
-        </UI.Stack>
-      </UI.Dialog>
+        </MentionStack>
+      </AppDialog>
       {removing !== null
         ? (
-          <UI.AlertDialog
-            cancelAction={
-              <UI.Button
-                autoFocus
-                disabled={revoke.isPending}
-                onClick={() => setRemoving(null)}
-                variant="secondary"
-              >
-                {translate("core.actions.cancel")}
-              </UI.Button>
-            }
-            confirmAction={
-              <UI.Button
-                disabled={revoke.isPending}
-                loading={revoke.isPending}
-                onClick={() => confirm(removing)}
-                variant="destructive"
-              >
-                {translate("mentions.added.remove")}
-              </UI.Button>
+          <AppDialog
+            alert
+            busy={revoke.isPending}
+            dismissDisabled={revoke.isPending}
+            footer={
+              <>
+                <Button
+                  autoFocus
+                  disabled={revoke.isPending}
+                  onClick={() => setRemoving(null)}
+                  variant="secondary"
+                >
+                  {translate("core.actions.cancel")}
+                </Button>
+                <LoadingButton
+                  loading={revoke.isPending}
+                  onClick={() => confirm(removing)}
+                  variant="destructive"
+                >
+                  {translate("mentions.added.remove")}
+                </LoadingButton>
+              </>
             }
             onOpenChange={(next) => {
               if (!next && !revoke.isPending) setRemoving(null);
             }}
             open
-            state={revoke.isPending ? "confirming" : "open"}
             title={translate(words.confirmTitle, {
               name: removing.displayName,
             })}
-            variant="destructive"
           >
-            <UI.Text>
+            <BodyText>
               {translate(words.confirmBody, { name: removing.displayName })}
-            </UI.Text>
-          </UI.AlertDialog>
+            </BodyText>
+          </AppDialog>
         )
         : null}
     </>
