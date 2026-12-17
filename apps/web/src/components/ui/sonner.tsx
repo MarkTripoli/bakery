@@ -62,6 +62,10 @@ const toastTone = {
     "border-destructive/50 bg-[color-mix(in_oklab,var(--color-destructive)_14%,var(--color-popover))] text-popover-foreground [&_[data-slot=toast-icon]]:text-destructive",
 } as const;
 
+function tint(token: string, percent: number) {
+  return `color-mix(in oklab, var(--color-${token}) ${percent}%, var(--color-popover))`;
+}
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useSyncExternalStore(
     subscribeToDocumentTheme,
@@ -73,14 +77,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme}
       className="toaster group"
-      toastOptions={{
-        classNames: {
-          success: toastTone.success,
-          info: toastTone.information,
-          warning: toastTone.warning,
-          error: toastTone.error,
-        },
-      }}
+      richColors
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -93,6 +90,18 @@ const Toaster = ({ ...props }: ToasterProps) => {
         "--normal-text": "var(--shadcn-popover-foreground)",
         "--normal-border": "var(--shadcn-border)",
         "--border-radius": "var(--shadcn-radius)",
+        "--success-bg": tint("success", 14),
+        "--success-border": "var(--color-success)",
+        "--success-text": "var(--color-popover-foreground)",
+        "--warning-bg": tint("warning", 16),
+        "--warning-border": "var(--color-warning)",
+        "--warning-text": "var(--color-popover-foreground)",
+        "--error-bg": tint("destructive", 14),
+        "--error-border": "var(--color-destructive)",
+        "--error-text": "var(--color-popover-foreground)",
+        "--info-bg": "var(--shadcn-popover)",
+        "--info-border": "var(--shadcn-border)",
+        "--info-text": "var(--shadcn-popover-foreground)",
       } as CSSProperties}
       {...props}
     />
