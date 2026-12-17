@@ -89,14 +89,13 @@ const STATE_COLOR: Record<TaskListState, string> = {
 
 const STATE_TONE: Record<TaskListState, Tone | null> = {
   waiting: "warning",
-  running: "neutral",
+  running: "info",
   queued: null,
   done: "success",
   failed: "danger",
 };
 
-const TONE_OF: Record<TaskListTone, Tone> = {
-  default: "neutral",
+const TONE_OF: Record<Exclude<TaskListTone, "default">, Tone> = {
   attention: "warning",
   danger: "danger",
 };
@@ -108,10 +107,8 @@ function RowStatus({ item }: { readonly item: TaskListItem }) {
   return tone === null
     ? <span className="text-subtle">{item.status}</span>
     : (
-      <StatusDot tone={tone === "neutral" ? "info" : tone}>
-        <span className={tone === "neutral" ? "text-foreground" : undefined}>
-          {item.status}
-        </span>
+      <StatusDot tone={tone}>
+        <span className="text-foreground">{item.status}</span>
       </StatusDot>
     );
 }

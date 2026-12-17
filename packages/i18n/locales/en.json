@@ -5014,6 +5014,7 @@
   "tasks.coordination.superseded": "A newer version replaced this split.",
   "tasks.coordination.staleNotice": "Some lanes are stale: an upstream output changed after they finished, so their results are not current and dependent lanes will not start. Rework them by creating a new version of the split.",
   "tasks.coordination.lanes": "Lanes",
+  "tasks.coordination.stages": "Stages",
   "tasks.coordination.status.column": "Status",
   "tasks.coordination.prerequisites.column": "Prerequisites",
   "tasks.coordination.child.column": "Child task",

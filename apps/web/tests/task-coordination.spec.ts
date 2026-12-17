@@ -537,10 +537,20 @@ test("shows the current revision with lanes as rows", async ({ page }) => {
   );
   await expect(
     page.getByRole("list", {
-      name: "Lanes",
+      name: onPhone(page) ? "Lanes" : "Stages",
       exact: true,
     }),
   ).toBeVisible();
+  if (!onPhone(page)) {
+    await expect(
+      page.getByRole("list", { name: "First, in parallel", exact: true })
+        .locator("[data-lane-key]"),
+    ).toHaveCount(2);
+    await expect(
+      page.getByRole("list", { name: "Last", exact: true })
+        .locator("[data-lane-key]"),
+    ).toHaveCount(1);
+  }
   await expect(page.locator("[data-lane-key]")).toHaveCount(3);
   await page.mouse.move(700, 700);
   await shot(page, "task-split-lanes");
