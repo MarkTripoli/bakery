@@ -1,5 +1,19 @@
 import { type ReactNode, useMemo } from "react";
-import * as UI from "@bakery/ui";
+import { ChevronUpIcon } from "lucide-react";
+import { cn } from "cn";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { EditorSheet } from "./EditorPanel.tsx";
 import type { WorkflowVersionResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { changedWhen } from "./skills-state.ts";
@@ -134,13 +148,22 @@ export function WorkflowDock(
     : "success";
   const statusLines = (
     <span data-ui-region="workflow-dock-status">
-      <UI.StatusDot size="strong" tone={tone}>{headline}</UI.StatusDot>
+      <span className="inline-flex items-center gap-2 text-sm font-medium">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "size-2 shrink-0 rounded-full",
+            tone === "success" ? "bg-emerald-500" : "bg-muted-foreground",
+          )}
+        />
+        <span>{headline}</span>
+      </span>
       {byline === null ? null : (
-        <UI.Text variant="caption">
+        <span className="text-xs text-muted-foreground">
           {live === undefined
             ? byline
             : <span title={full(live.createdAt)}>{byline}</span>}
-        </UI.Text>
+        </span>
       )}
     </span>
   );
@@ -153,12 +176,16 @@ export function WorkflowDock(
         data-testid="editor-dock"
         data-ui-region="workflow-dock"
       >
-        <UI.Text role="alert">
+        <p className="text-sm" role="alert">
           {translate("library.editor.dock.failed")}
-        </UI.Text>
-        <UI.Button variant="quiet" onClick={onRetry}>
+        </p>
+        <Button
+          className="pointer-coarse:h-11"
+          onClick={onRetry}
+          variant="ghost"
+        >
           {translate("library.editor.dock.retry")}
-        </UI.Button>
+        </Button>
       </section>
     );
   }
@@ -176,8 +203,9 @@ export function WorkflowDock(
         data-testid="editor-dock"
         data-ui-region="workflow-dock"
       >
-        <UI.Button
+        <Button
           aria-haspopup="dialog"
+          className="h-auto min-h-11 w-full justify-between whitespace-normal py-2"
           data-testid="editor-dock-card"
           onClick={() => onOpenChange(true)}
           variant="secondary"
@@ -192,116 +220,130 @@ export function WorkflowDock(
               />
             ))}
           </span>
-          <UI.IconGlyph name="chevron-up" />
-        </UI.Button>
-        <UI.Sheet
-          aria-label={translate("library.editor.dock.label")}
-          data-testid="editor-versions-sheet"
+          <ChevronUpIcon aria-hidden="true" />
+        </Button>
+        <EditorSheet
+          label={translate("library.editor.dock.label")}
           onOpenChange={onOpenChange}
           open={open}
+          side="bottom"
+          testId="editor-versions-sheet"
           title={translate("library.workflow.versions.title")}
-          variant="bottom"
         >
           {list}
           {footer}
           {onHistory === null ? null : (
-            <UI.Button
+            <Button
+              className="pointer-coarse:h-11"
               data-testid="editor-dock-history"
               onClick={onHistory}
               variant="secondary"
             >
               {translate("library.workflow.editor.history.open")}
-            </UI.Button>
+            </Button>
           )}
-        </UI.Sheet>
+        </EditorSheet>
       </section>
     );
   }
 
   return (
-    <section
-      aria-label={translate("library.editor.dock.label")}
-      data-state="ready"
-      data-testid="editor-dock"
-      data-ui-region="workflow-dock"
-    >
-      {statusLines}
-      <UI.Inline
-        gap="compact"
-        aria-label={translate("library.editor.dock.dots")}
-        data-ui-region="workflow-dock-dots"
-        role="list"
+    <TooltipProvider>
+      <section
+        aria-label={translate("library.editor.dock.label")}
+        data-state="ready"
+        data-testid="editor-dock"
+        data-ui-region="workflow-dock"
       >
-        {older === 0 ? null : (
-          <UI.Button
-            aria-label={translate("library.editor.dock.olderLabel", {
-              count: older,
-            })}
-            data-dock-older=""
-            onClick={() => onOpenChange(true)}
-            variant="quiet"
-          >
-            {translate("library.editor.dock.older", { count: older })}
-          </UI.Button>
-        )}
-        {dots.map((dot) => (
-          <span key={dot.version.id} role="listitem">
-            <UI.Tooltip content={dotTip(dot)}>
-              <UI.Button
-                aria-current={dot.version.id === canvasId ? "true" : undefined}
-                aria-label={dotTip(dot)}
-                data-dock-dot=""
-                data-kind={dot.kind}
-                data-version-state={versionState(
-                  dot.version,
-                  activeId,
-                  workflowOn,
-                )}
-                onClick={() => onView(dot.version)}
-                variant="quiet"
-              >
-                <span
-                  aria-hidden="true"
-                  data-dock-mark=""
-                  data-kind={dot.kind}
-                />
-                {dot.kind === "draft" ? <span>{dotName(dot)}</span> : null}
-              </UI.Button>
-            </UI.Tooltip>
-          </span>
-        ))}
-      </UI.Inline>
-      <UI.Inline gap="compact" data-ui-region="workflow-dock-actions">
-        <UI.Popover
-          align="end"
-          floating
-          label={translate("library.workflow.versions.title")}
-          onOpenChange={onOpenChange}
-          open={open}
-          trigger={translate("library.workflow.versions.title")}
-          triggerAppearance="toolbar"
-          triggerNamedByContent
-          variant="interactive"
+        {statusLines}
+        <div
+          aria-label={translate("library.editor.dock.dots")}
+          className="flex flex-wrap items-center gap-2"
+          data-ui-region="workflow-dock-dots"
+          role="list"
         >
-          <UI.Stack
-            data-testid="editor-versions-list"
-            data-ui-region="workflow-versions-list"
-            gap="compact"
-          >
-            {list}
-            {footer}
-          </UI.Stack>
-        </UI.Popover>
-        {onHistory === null ? null : (
-          <UI.Button
-            data-testid="editor-dock-history"
-            onClick={onHistory}
-            variant="quiet"
-          >
-            {translate("library.workflow.editor.history.open")}
-          </UI.Button>
-        )}
-      </UI.Inline>
-    </section>
+          {older === 0 ? null : (
+            <Button
+              aria-label={translate("library.editor.dock.olderLabel", {
+                count: older,
+              })}
+              className="pointer-coarse:h-11"
+              data-dock-older=""
+              onClick={() => onOpenChange(true)}
+              variant="ghost"
+            >
+              {translate("library.editor.dock.older", { count: older })}
+            </Button>
+          )}
+          {dots.map((dot) => (
+            <span key={dot.version.id} role="listitem">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    aria-current={dot.version.id === canvasId
+                      ? "true"
+                      : undefined}
+                    aria-label={dotTip(dot)}
+                    data-dock-dot=""
+                    data-kind={dot.kind}
+                    data-version-state={versionState(
+                      dot.version,
+                      activeId,
+                      workflowOn,
+                    )}
+                    onClick={() => onView(dot.version)}
+                    variant="ghost"
+                  >
+                    <span
+                      aria-hidden="true"
+                      data-dock-mark=""
+                      data-kind={dot.kind}
+                    />
+                    {dot.kind === "draft" ? <span>{dotName(dot)}</span> : null}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{dotTip(dot)}</TooltipContent>
+              </Tooltip>
+            </span>
+          ))}
+        </div>
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-ui-region="workflow-dock-actions"
+        >
+          <Popover onOpenChange={onOpenChange} open={open}>
+            <PopoverTrigger asChild>
+              <Button className="pointer-coarse:h-11" variant="outline">
+                {translate("library.workflow.versions.title")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              aria-label={translate("library.workflow.versions.title")}
+              className="max-h-(--radix-popover-content-available-height) w-80"
+            >
+              <div
+                className="flex flex-col gap-2"
+                data-testid="editor-versions-list"
+                data-ui-region="workflow-versions-list"
+              >
+                {list}
+                {footer}
+              </div>
+            </PopoverContent>
+          </Popover>
+          {onHistory === null ? null : (
+            <Button
+              className="pointer-coarse:h-11"
+              data-testid="editor-dock-history"
+              onClick={onHistory}
+              variant="ghost"
+            >
+              {translate("library.workflow.editor.history.open")}
+            </Button>
+          )}
+        </div>
+      </section>
+    </TooltipProvider>
   );
 }

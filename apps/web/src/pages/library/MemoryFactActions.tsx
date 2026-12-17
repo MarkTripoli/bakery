@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { AppToast } from "@/components/app-toast";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { ArtifactAlertDialog, ArtifactNotice } from "../ArtifactPublish.tsx";
 import type { MemoryEntryResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -22,13 +28,6 @@ import {
 type Notice = { readonly text: string; readonly undo?: () => void };
 type Failure = { readonly refusal: MemoryRefusal; readonly savedOnly: boolean };
 
-/**
- * What an administrator can do with one fact (design-ux, #72, slice 2):
- * Approve a suggestion, Correct a wording (with the reason and the source that
- * says so), Don't use / Stop using, and Use again. The server may refuse any of
- * them; each refusal has its own sentence and nothing is claimed as done until
- * the server says so.
- */
 export function MemoryFactActions(
   { canManage, entry, phone }: {
     readonly canManage: boolean;
@@ -44,7 +43,6 @@ export function MemoryFactActions(
   const disconnected = useOffline();
   const organizationId = scope.organizationId as string;
   const actions = memoryActions(entry);
-  // The fact as last read, so a change made later (Undo) sends its current version.
   const latest = useRef(entry);
   latest.current = entry;
 
@@ -58,7 +56,6 @@ export function MemoryFactActions(
   const [failure, setFailure] = useState<Failure | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const opener = useRef<HTMLElement | null>(null);
-  // Wordings this page made itself, so only someone else's correction is announced.
   const mine = useRef(new Set<string>());
   const seenRevision = useRef(entry.currentRevisionId);
   const [changedByOther, setChangedByOther] = useState(false);
@@ -70,7 +67,6 @@ export function MemoryFactActions(
       !mine.current.has(entry.currentRevisionId)
     ) setChangedByOther(true);
   }, [entry.currentRevisionId]);
-  // One key per intent: a retry of the same change reuses it, a new change does not.
   const intent = useRef<string | null>(null);
   const key = () => (intent.current ??= crypto.randomUUID());
   const refresh = () =>
@@ -80,9 +76,6 @@ export function MemoryFactActions(
     ...memorySourcesQueryOptions(api, scope, entry.repositoryId),
     enabled: correcting !== null && Boolean(scope.organizationId),
   });
-
-  // The version number of the chosen document's current version, so the person
-  // sees which exact version Bakery will link.
   const chosenArtifact = (sources.data ?? []).find((artifact) =>
     artifact.currentVersionId !== null &&
     artifact.currentVersionId === draft.source
@@ -106,7 +99,6 @@ export function MemoryFactActions(
   const change = async (status: "active" | "retired", done: Notice) => {
     setBusy(true);
     setFailure(null);
-    // Starting a change ends the "corrected while open" notice.
     setChangedByOther(false);
     try {
       const result = await api.updateMemory({
@@ -192,7 +184,6 @@ export function MemoryFactActions(
       saved = true;
       intent.current = null;
       if (approve) {
-        // The correction changed the fact, so its version is read again.
         const fresh = await api.getMemory({
           organizationId,
           id: latest.current.id,
@@ -217,7 +208,6 @@ export function MemoryFactActions(
       closeCorrect();
     } catch (error) {
       fail(error, saved);
-      // The wording is saved: the form has done its work, the notice says what is left.
       if (saved) setCorrecting(null);
     } finally {
       setBusy(false);
@@ -227,9 +217,12 @@ export function MemoryFactActions(
 
   if (!canManage) {
     return (
-      <UI.Text variant="muted" data-testid="memory-admin-only">
+      <p
+        className="text-sm text-muted-foreground"
+        data-testid="memory-admin-only"
+      >
         {translate("library.memory.action.adminOnly" as never)}
-      </UI.Text>
+      </p>
     );
   }
 
@@ -243,75 +236,88 @@ export function MemoryFactActions(
     .filter((artifact) => artifact.currentVersionId !== null)
     .sort((a, b) => a.name.localeCompare(b.name));
   const showMissing = (flag: boolean) => tried && flag;
-  const Row = phone ? UI.Stack : UI.Inline;
-
-  const failureNotice = failure === null ? null : (
-    <UI.InlineNotice
-      tone={failure.refusal === "stale" ? "warning" : "error"}
-      data-testid="memory-failure"
-    >
-      <UI.Stack gap="tight">
-        {failure.savedOnly
-          ? (
-            <UI.Text>
-              {translate("library.memory.correct.savedNotApproved" as never)}
-            </UI.Text>
-          )
-          : null}
-        <UI.Text>
-          {translate(`library.memory.refusal.${failure.refusal}` as never)}
-        </UI.Text>
-      </UI.Stack>
-    </UI.InlineNotice>
+  const row = cn(
+    "flex gap-2",
+    phone ? "flex-col" : "flex-wrap items-center",
   );
+  const contentError = showMissing(missing.content)
+    ? translate("library.memory.correct.errorContent" as never)
+    : undefined;
+  const reasonError = showMissing(missing.reason)
+    ? translate("library.memory.correct.errorReason" as never)
+    : undefined;
+  const reasonHint = translate("library.memory.correct.reasonHint" as never);
+
+  const failureNotice = failure === null
+    ? null
+    : (
+      <div data-testid="memory-failure">
+        <ArtifactNotice
+          tone={failure.refusal === "stale" ? "warning" : "error"}
+        >
+          <div className="flex flex-col gap-1">
+            {failure.savedOnly
+              ? (
+                <p>
+                  {translate(
+                    "library.memory.correct.savedNotApproved" as never,
+                  )}
+                </p>
+              )
+              : null}
+            <p>
+              {translate(`library.memory.refusal.${failure.refusal}` as never)}
+            </p>
+          </div>
+        </ArtifactNotice>
+      </div>
+    );
 
   return (
-    <UI.Stack gap="standard" data-testid="memory-actions">
+    <div className="flex flex-col gap-4" data-testid="memory-actions">
       {notice === null ? null : (
-        <UI.Toast
+        <AppToast
           tone="success"
           data-testid="memory-toast"
-          action={notice.undo === undefined
-            ? undefined
-            : (
-              <UI.Button variant="secondary" onClick={notice.undo}>
-                {translate("library.memory.toast.undo" as never)}
-              </UI.Button>
-            )}
+          message={notice.text}
+          dismissLabel={translate("core.actions.dismiss")}
+          action={notice.undo === undefined ? undefined : {
+            label: translate("library.memory.toast.undo" as never),
+            onClick: notice.undo,
+          }}
           onDismiss={() => setNotice(null)}
-        >
-          {notice.text}
-        </UI.Toast>
+        />
       )}
       {failureNotice}
       {changedByOther
         ? (
-          <UI.InlineNotice
-            tone={correcting === null ? "information" : "warning"}
-            data-testid="memory-changed-by-other"
-          >
-            {translate(
-              (correcting === null
-                ? "library.memory.live.corrected"
-                : "library.memory.refusal.stale") as never,
-            )}
-          </UI.InlineNotice>
+          <div data-testid="memory-changed-by-other">
+            <ArtifactNotice
+              tone={correcting === null ? "information" : "warning"}
+            >
+              {translate(
+                (correcting === null
+                  ? "library.memory.live.corrected"
+                  : "library.memory.refusal.stale") as never,
+              )}
+            </ArtifactNotice>
+          </div>
         )
         : null}
       {actions.approve && correcting === null
         ? (
-          <UI.Text variant="muted">
+          <p className="text-sm text-muted-foreground">
             {translate("library.memory.fact.suggestedHint" as never)}
-          </UI.Text>
+          </p>
         )
         : null}
       {correcting === null
         ? (
-          <Row gap="compact">
+          <div className={row}>
             {actions.approve
               ? (
-                <UI.Button
-                  variant="primary"
+                <Button
+                  type="button"
                   disabled={blocked}
                   onClick={() =>
                     void change("active", {
@@ -319,116 +325,126 @@ export function MemoryFactActions(
                     })}
                 >
                   {translate("library.memory.action.approve" as never)}
-                </UI.Button>
+                </Button>
               )
               : null}
             {actions.correctThenApprove
               ? (
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  type="button"
+                  variant="outline"
                   disabled={blocked}
                   onClick={() => openCorrect("approve")}
                 >
                   {translate(
                     "library.memory.action.correctThenApprove" as never,
                   )}
-                </UI.Button>
+                </Button>
               )
               : null}
             {actions.correct
               ? (
-                <UI.Button
-                  variant="secondary"
+                <Button
+                  type="button"
+                  variant="outline"
                   disabled={blocked}
                   onClick={() => openCorrect("correct")}
                 >
                   {translate("library.memory.action.correct" as never)}
-                </UI.Button>
+                </Button>
               )
               : null}
             {actions.dontUse
               ? (
-                <UI.Button
-                  variant="destructive-outline"
+                <Button
+                  type="button"
+                  variant="destructive"
                   disabled={blocked}
                   onClick={() => void stop("library.memory.toast.notUsed")}
                 >
                   {translate("library.memory.action.dontUse" as never)}
-                </UI.Button>
+                </Button>
               )
               : null}
             {actions.stopUsing
               ? (
-                <UI.Button
-                  variant="destructive-outline"
+                <Button
+                  type="button"
+                  variant="destructive"
                   disabled={blocked}
                   onClick={() => setConfirmStop(true)}
                 >
                   {translate("library.memory.action.stopUsing" as never)}
-                </UI.Button>
+                </Button>
               )
               : null}
             {actions.useAgain
               ? (
-                <UI.Button
-                  variant="primary"
+                <Button
+                  type="button"
                   disabled={blocked}
                   onClick={() =>
                     void useAgain("library.memory.toast.usedAgain")}
                 >
                   {translate("library.memory.action.useAgain" as never)}
-                </UI.Button>
+                </Button>
               )
               : null}
-          </Row>
+          </div>
         )
         : (
-          <UI.Stack
-            gap="standard"
+          <div
+            className="flex flex-col gap-4"
             role="group"
             aria-label={translate("library.memory.correct.title" as never)}
             data-testid="memory-correct"
           >
-            <UI.Heading level="section">
+            <h2 className="text-base font-medium">
               {translate("library.memory.correct.title" as never)}
-            </UI.Heading>
-            <UI.Field
+            </h2>
+            <FormField
               label={translate("library.memory.correct.content" as never)}
               htmlFor="memory-correct-content"
               required
-              variant="textarea"
-              error={showMissing(missing.content)
-                ? translate("library.memory.correct.errorContent" as never)
-                : undefined}
+              error={contentError}
             >
-              <textarea
+              <Textarea
                 id="memory-correct-content"
                 value={draft.content}
                 onChange={(event) => edit({ content: event.target.value })}
+                aria-describedby={fieldDescription(
+                  "memory-correct-content",
+                  contentError,
+                  undefined,
+                )}
                 aria-invalid={showMissing(missing.content) || undefined}
+                required
               />
-            </UI.Field>
-            <UI.Field
+            </FormField>
+            <FormField
               label={translate("library.memory.correct.reason" as never)}
-              hint={translate("library.memory.correct.reasonHint" as never)}
+              hint={reasonHint}
               htmlFor="memory-correct-reason"
               required
-              variant="textarea"
-              error={showMissing(missing.reason)
-                ? translate("library.memory.correct.errorReason" as never)
-                : undefined}
+              error={reasonError}
             >
-              <textarea
+              <Textarea
                 id="memory-correct-reason"
                 value={draft.reason}
                 onChange={(event) => edit({ reason: event.target.value })}
+                aria-describedby={fieldDescription(
+                  "memory-correct-reason",
+                  reasonError,
+                  reasonHint,
+                )}
                 aria-invalid={showMissing(missing.reason) || undefined}
+                required
               />
-            </UI.Field>
-            <UI.Stack gap="tight">
+            </FormField>
+            <div className="flex flex-col gap-1">
               {disconnected && sources.isPending ? <OfflineRead /> : (
                 <>
-                  <UI.Combobox
+                  <Combobox
                     label={`${
                       translate("library.memory.correct.source" as never)
                     } *`}
@@ -451,7 +467,7 @@ export function MemoryFactActions(
                       })),
                     ]}
                   />
-                  <UI.Text variant="caption">
+                  <p className="text-xs text-muted-foreground">
                     {sources.isPending
                       ? translate(
                         "library.memory.correct.sourceLoading" as never,
@@ -470,23 +486,23 @@ export function MemoryFactActions(
                         },
                       )
                       : translate("library.memory.correct.sourceHint" as never)}
-                  </UI.Text>
+                  </p>
                 </>
               )}
               {showMissing(missing.source)
                 ? (
-                  <UI.Text variant="caption" role="alert">
+                  <p className="text-xs text-destructive" role="alert">
                     {translate("library.memory.correct.errorSource" as never)}
-                  </UI.Text>
+                  </p>
                 )
                 : null}
-            </UI.Stack>
-            <UI.Text variant="muted">
+            </div>
+            <p className="text-sm text-muted-foreground">
               {translate("library.memory.correct.note" as never)}
-            </UI.Text>
-            <Row gap="compact">
-              <UI.Button
-                variant="primary"
+            </p>
+            <div className={row}>
+              <Button
+                type="button"
                 disabled={blocked}
                 onClick={() => void submitCorrection()}
               >
@@ -495,57 +511,56 @@ export function MemoryFactActions(
                     ? "library.memory.correct.saveApprove"
                     : "library.memory.correct.save") as never,
                 )}
-              </UI.Button>
-              <UI.Button
-                variant="secondary"
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
                 disabled={busy}
                 onClick={closeCorrect}
               >
                 {translate("library.memory.correct.cancel" as never)}
-              </UI.Button>
-            </Row>
-          </UI.Stack>
+              </Button>
+            </div>
+          </div>
         )}
       {offline
         ? (
-          <UI.Text variant="muted" role="status">
+          <p className="text-sm text-muted-foreground" role="status">
             {translate("library.memory.action.offline" as never)}
-          </UI.Text>
+          </p>
         )
         : null}
-      {confirmStop
-        ? (
-          <UI.AlertDialog
-            open
-            onOpenChange={(next) => !next && !busy && setConfirmStop(false)}
-            state={busy ? "confirming" : "open"}
-            title={translate("library.memory.stop.title" as never)}
-            cancelAction={
-              <UI.Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => setConfirmStop(false)}
-              >
-                {translate("library.memory.stop.cancel" as never)}
-              </UI.Button>
-            }
-            confirmAction={
-              <UI.Button
-                variant="destructive"
-                disabled={blocked}
-                onClick={() => {
-                  setConfirmStop(false);
-                  void stop("library.memory.toast.stopped");
-                }}
-              >
-                {translate("library.memory.stop.confirm" as never)}
-              </UI.Button>
-            }
+      <ArtifactAlertDialog
+        open={confirmStop}
+        busy={busy}
+        onOpenChange={(next) => !next && !busy && setConfirmStop(false)}
+        title={translate("library.memory.stop.title" as never)}
+        cancelAction={
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => setConfirmStop(false)}
           >
-            <UI.Text>{translate("library.memory.stop.body" as never)}</UI.Text>
-          </UI.AlertDialog>
-        )
-        : null}
-    </UI.Stack>
+            {translate("library.memory.stop.cancel" as never)}
+          </Button>
+        }
+        confirmAction={
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={blocked}
+            onClick={() => {
+              setConfirmStop(false);
+              void stop("library.memory.toast.stopped");
+            }}
+          >
+            {translate("library.memory.stop.confirm" as never)}
+          </Button>
+        }
+      >
+        <p>{translate("library.memory.stop.body" as never)}</p>
+      </ArtifactAlertDialog>
+    </div>
   );
 }

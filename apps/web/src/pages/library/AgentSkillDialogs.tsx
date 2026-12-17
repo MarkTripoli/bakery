@@ -1,7 +1,9 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { PresetOption, SearchField } from "@bakery/ui";
+import { SearchIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +30,46 @@ import {
 import { belongsToWords } from "./skills-state.ts";
 
 const SEARCH_REST_MS = 300;
+
+function PresetOption(
+  { description, disabled, title, value }: {
+    readonly description?: ReactNode;
+    readonly disabled: boolean;
+    readonly title: ReactNode;
+    readonly value: string;
+  },
+) {
+  const id = useId();
+  return (
+    <label
+      className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5 has-disabled:cursor-not-allowed has-disabled:opacity-50"
+      data-slot="preset-option"
+    >
+      <RadioGroupItem
+        aria-describedby={description ? `${id}-description` : undefined}
+        aria-labelledby={`${id}-title`}
+        className="mt-0.5"
+        disabled={disabled}
+        value={value}
+      />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm font-medium" id={`${id}-title`}>
+          {title}
+        </span>
+        {description
+          ? (
+            <span
+              className="text-sm text-muted-foreground"
+              id={`${id}-description`}
+            >
+              {description}
+            </span>
+          )
+          : null}
+      </span>
+    </label>
+  );
+}
 const PAGE_SIZE = 100;
 
 type DialogFrame = {
@@ -142,26 +184,25 @@ export function ChooseVersionDialog(
                 </p>
               )
               : (
-                <div
+                <RadioGroup
                   className="flex flex-col gap-2"
-                  role="radiogroup"
                   aria-label={translate(
                     "library.agent.skills.dialog.choose.legend",
                     { skill: skillName },
                   )}
+                  name="agent-skill-version"
+                  onValueChange={setPicked}
+                  value={picked ?? row.versionId ?? ""}
                 >
                   {published.map((version) => (
                     <PresetOption
                       key={version.id}
-                      checked={(picked ?? row.versionId) === version.id}
                       description={version.id === row.versionId
                         ? translate(
                           "library.agent.skills.dialog.choose.usedNow",
                         )
                         : undefined}
                       disabled={frame.pending}
-                      name="agent-skill-version"
-                      onChange={() => setPicked(version.id)}
                       title={translate(
                         "library.agent.skills.dialog.choose.option",
                         {
@@ -172,7 +213,7 @@ export function ChooseVersionDialog(
                       value={version.id}
                     />
                   ))}
-                </div>
+                </RadioGroup>
               )}
             {tried && chosen === null
               ? (
@@ -285,15 +326,39 @@ export function AddSkillDialog(
           }}
         >
           <div className="flex flex-col gap-4">
-            <SearchField
-              clearLabel={translate("core.actions.clearSearch")}
-              aria-label={translate("library.agent.skills.dialog.add.find")}
-              id="agent-skill-find"
-              maxLength={200}
-              onChange={(event) => setTyped(event.currentTarget.value)}
-              placeholder={translate("library.agent.skills.dialog.add.find")}
-              value={typed}
-            />
+            <div
+              className="relative flex min-w-0 items-center"
+              data-slot="search-field"
+            >
+              <SearchIcon
+                aria-hidden="true"
+                className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
+              />
+              <Input
+                aria-label={translate("library.agent.skills.dialog.add.find")}
+                className="pr-9 pl-8"
+                id="agent-skill-find"
+                maxLength={200}
+                onChange={(event) => setTyped(event.currentTarget.value)}
+                placeholder={translate("library.agent.skills.dialog.add.find")}
+                type="search"
+                value={typed}
+              />
+              {typed.length > 0
+                ? (
+                  <Button
+                    aria-label={translate("core.actions.clearSearch")}
+                    className="absolute right-0.5"
+                    onClick={() => setTyped("")}
+                    size="icon-sm"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <XIcon aria-hidden="true" />
+                  </Button>
+                )
+                : null}
+            </div>
             {skills.isPending
               ? (
                 <LoadingArea>
@@ -313,19 +378,20 @@ export function AddSkillDialog(
                 </p>
               )
               : (
-                <div
+                <RadioGroup
                   className="flex flex-col gap-2"
-                  role="radiogroup"
                   aria-label={translate(
                     "library.agent.skills.dialog.add.legend",
                   )}
+                  name="agent-skill-add"
+                  onValueChange={setPicked}
+                  value={picked ?? ""}
                 >
                   {offered.map((skill) => {
                     const belongs = belongsToWords(skill.scope);
                     return (
                       <PresetOption
                         key={skill.id}
-                        checked={picked === skill.id}
                         description={translate(
                           "library.agent.skills.dialog.add.option",
                           {
@@ -334,14 +400,12 @@ export function AddSkillDialog(
                           },
                         )}
                         disabled={frame.pending}
-                        name="agent-skill-add"
-                        onChange={() => setPicked(skill.id)}
                         title={skill.name}
                         value={skill.id}
                       />
                     );
                   })}
-                </div>
+                </RadioGroup>
               )}
             {tried && chosen === null
               ? (

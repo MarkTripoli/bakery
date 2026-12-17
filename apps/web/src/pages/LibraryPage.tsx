@@ -2,14 +2,22 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
-  IconGlyph,
-  ListSection,
-  PageHeader,
-  PresetTiles,
-  SearchField,
-  SettingsContent,
-} from "@bakery/ui";
+  ChevronLeftIcon,
+  CodeIcon,
+  FileTextIcon,
+  FilmIcon,
+  type LucideIcon,
+  NotebookPenIcon,
+  PenLineIcon,
+  ScrollTextIcon,
+  SearchIcon,
+  ShieldIcon,
+  WorkflowIcon,
+  XIcon,
+} from "lucide-react";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Empty,
   EmptyContent,
@@ -80,11 +88,144 @@ import { presetCopy } from "./task-composer-labels.ts";
 import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 import { changedWhen } from "./library/skills-state.ts";
 
+const PRESET_ICON: Readonly<Record<string, LucideIcon>> = {
+  code: CodeIcon,
+  shield: ShieldIcon,
+  plan: NotebookPenIcon,
+  scroll: ScrollTextIcon,
+  lanes: WorkflowIcon,
+  document: FileTextIcon,
+  compose: PenLineIcon,
+  film: FilmIcon,
+};
+
+type PresetTile = {
+  readonly id: string;
+  readonly href: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly flag: string;
+  readonly onClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
+};
+
+function PresetTiles(
+  { label, tiles }: {
+    readonly label: string;
+    readonly tiles: readonly PresetTile[];
+  },
+) {
+  return (
+    <ul
+      aria-label={label}
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+      data-slot="preset-tiles"
+    >
+      {tiles.map((tile) => {
+        const Icon = PRESET_ICON[presetTileGlyph(tile.id)] ?? WorkflowIcon;
+        return (
+          <li key={tile.id} className="flex">
+            <a
+              className="flex min-h-11 w-full flex-col gap-1 rounded-xl border border-border bg-card p-4 text-card-foreground outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+              href={tile.href}
+              onClick={tile.onClick}
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-8 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+              >
+                <Icon className="size-4" />
+              </span>
+              <span className="text-sm font-medium">{tile.title}</span>
+              {tile.description
+                ? (
+                  <span className="text-sm text-muted-foreground">
+                    {tile.description}
+                  </span>
+                )
+                : null}
+              <span className="text-xs text-muted-foreground">{tile.flag}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ListSection(
+  { actions, children, description, title, "data-testid": testId }: {
+    readonly actions?: React.ReactNode;
+    readonly children: React.ReactNode;
+    readonly description?: string;
+    readonly title: string;
+    readonly "data-testid": string;
+  },
+) {
+  return (
+    <section className="flex flex-col gap-3" data-testid={testId}>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="text-base font-medium text-foreground">{title}</h2>
+          {description
+            ? <p className="text-sm text-muted-foreground">{description}</p>
+            : null}
+        </div>
+        {actions}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function SearchField(
+  { label, clearLabel, onChange, value }: {
+    readonly label: string;
+    readonly clearLabel: string;
+    readonly onChange: (value: string) => void;
+    readonly value: string;
+  },
+) {
+  return (
+    <div
+      className="relative flex min-w-0 items-center"
+      data-slot="search-field"
+    >
+      <SearchIcon
+        aria-hidden="true"
+        className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
+      />
+      <Input
+        className="pr-9 pl-8"
+        aria-label={label}
+        placeholder={label}
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+      />
+      {value.length > 0
+        ? (
+          <Button
+            aria-label={clearLabel}
+            className="absolute right-0.5"
+            onClick={() => onChange("")}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        )
+        : null}
+    </div>
+  );
+}
+
 /**
  * The workflows and agents Bakery uses to do work (design-ux, #66): what is
  * built in and what the organization has made, each with one badge. This
  * built-in workflows open read-only and can be copied; importing follows.
  */
+
 export function LibraryPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -242,7 +383,7 @@ export function LibraryPage() {
   };
   const builtInTiles = (
     <PresetTiles
-      aria-label={translate("library.builtIn.listLabel")}
+      label={translate("library.builtIn.listLabel")}
       tiles={(presets.data?.items ?? []).map((preset) => {
         const copy = presetCopy(translate, preset.id);
         const href = `/library/built-in/${preset.id}`;
@@ -251,7 +392,6 @@ export function LibraryPage() {
           description: copy.description ?? undefined,
           flag: translate("library.builtIn.locked"),
           href,
-          icon: <IconGlyph name={presetTileGlyph(preset.id)} />,
           onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
             if (
               event.metaKey || event.ctrlKey || event.shiftKey ||
@@ -281,10 +421,8 @@ export function LibraryPage() {
   ) => (
     <ListSection
       data-testid={id}
-      flush
       title={title}
       description={description}
-      variant={phone ? "list" : "table"}
     >
       <LibraryRows
         arrowKeys={tab === "memory"}
@@ -298,9 +436,7 @@ export function LibraryPage() {
   const regionLoading = (id: string, title: string) => (
     <ListSection
       data-testid={id}
-      flush
       title={title}
-      variant={phone ? "list" : "table"}
     >
       <LoadingArea>
         <div
@@ -326,9 +462,7 @@ export function LibraryPage() {
     return (
       <ListSection
         data-testid={id}
-        flush
         title={title}
-        variant={phone ? "list" : "table"}
       >
         <LoadFailedState
           size="panel"
@@ -543,9 +677,7 @@ export function LibraryPage() {
             : (
               <ListSection
                 data-testid="library-memory"
-                flush
                 title={translate("library.memory.title" as never)}
-                variant={phone ? "list" : "table"}
               >
                 {empty(
                   translate("library.memory.emptyTitle" as never),
@@ -581,20 +713,16 @@ export function LibraryPage() {
                     actions={
                       <div className="flex flex-wrap items-center gap-2">
                         <SearchField
-                          aria-label={translate("library.workflows.search")}
+                          label={translate("library.workflows.search")}
                           clearLabel={translate("core.actions.clearSearch")}
-                          onChange={(event) =>
-                            setSearchText(event.currentTarget.value)}
-                          placeholder={translate("library.workflows.search")}
+                          onChange={setSearchText}
                           value={searchText}
                         />
                         {importAction}
                       </div>
                     }
                     data-testid="library-organization"
-                    flush
                     title={translate("library.workflows.yours")}
-                    variant={phone ? "list" : "table"}
                   >
                     {workflowRows.length > 0
                       ? (
@@ -635,9 +763,7 @@ export function LibraryPage() {
                   <ListSection
                     actions={importAction}
                     data-testid="library-organization"
-                    flush
                     title={translate("library.workflows.yours")}
-                    variant={phone ? "list" : "table"}
                   >
                     {empty(
                       translate("library.workflows.emptyTitle" as never),
@@ -660,10 +786,8 @@ export function LibraryPage() {
                 : (
                   <ListSection
                     data-testid="library-built-in"
-                    flush
                     title={translate("library.builtIn.title")}
                     description={translate("library.builtIn.description")}
-                    variant={phone ? "list" : "table"}
                   >
                     {builtInTiles}
                   </ListSection>
@@ -681,9 +805,7 @@ export function LibraryPage() {
           : (
             <ListSection
               data-testid="library-organization"
-              flush
               title={translate("library.agents.yours" as never)}
-              variant={phone ? "list" : "table"}
             >
               {empty(
                 translate("library.agents.emptyTitle"),
@@ -799,7 +921,7 @@ export function LibraryPage() {
                 });
               }}
             >
-              <IconGlyph name="chevron-left" />
+              <ChevronLeftIcon aria-hidden="true" className="size-4" />
               {translate("library.memory.fact.title" as never)}
             </InlineLink>
           </ShellSlot>
@@ -811,7 +933,6 @@ export function LibraryPage() {
           <>
             <PageHeader
               variant="list"
-              flush
               title={translate("library.title" as never)}
               subtitle={translate("library.description" as never)}
               actions={heroActions}

@@ -5,14 +5,23 @@ import {
   useEffect,
   useRef,
 } from "react";
-import * as UI from "@bakery/ui";
+import { type PaneSize, SidePanel } from "@bakery/ui";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { XIcon } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../../app/responsive.ts";
 
 export type EditorPanelHost = {
   readonly viewport: ShellViewport;
-  readonly size: UI.PaneSize | undefined;
-  readonly onSizeChange: (size: UI.PaneSize) => void;
+  readonly size: PaneSize | undefined;
+  readonly onSizeChange: (size: PaneSize) => void;
   readonly sheetOpen: boolean;
   readonly onDismiss: () => void;
   readonly needsYou: string | undefined;
@@ -24,6 +33,52 @@ export function panelTitleElement(panelId: string): HTMLElement | null {
   return document.getElementById(panelId)?.querySelector<HTMLElement>(
     "[data-panel-title]",
   ) ?? null;
+}
+
+const SHEET_CLOSE_LABEL = "Close sheet";
+
+export function EditorSheet(
+  { children, id, label, onOpenChange, open, side, testId, title }: {
+    readonly children: ReactNode;
+    readonly id?: string;
+    readonly label: string;
+    readonly onOpenChange: (open: boolean) => void;
+    readonly open: boolean;
+    readonly side: "right" | "bottom";
+    readonly testId?: string;
+    readonly title: string;
+  },
+) {
+  return (
+    <Sheet onOpenChange={onOpenChange} open={open}>
+      <SheetContent
+        aria-describedby={undefined}
+        aria-label={label}
+        className={side === "right"
+          ? "w-full gap-0 overflow-y-auto sm:max-w-md"
+          : "max-h-[85dvh] gap-0 overflow-y-auto"}
+        data-testid={testId}
+        id={id}
+        showCloseButton={false}
+        side={side}
+      >
+        <SheetHeader className="flex-row items-center justify-between gap-2">
+          <SheetTitle className="text-base">{title}</SheetTitle>
+          <SheetClose asChild>
+            <Button
+              aria-label={SHEET_CLOSE_LABEL}
+              className="pointer-coarse:size-11"
+              size="icon-sm"
+              variant="ghost"
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          </SheetClose>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4 pb-4">{children}</div>
+      </SheetContent>
+    </Sheet>
+  );
 }
 
 export const EditorPanelContext = createContext<EditorPanelHost | null>(null);
@@ -59,28 +114,27 @@ export function EditorPanel(
   }
 
   const body = (
-    <UI.Stack data-ui-region="editor-panel-body" gap="standard">
+    <div className="flex flex-col gap-4" data-ui-region="editor-panel-body">
       {lead}
       {children}
       {footer}
-    </UI.Stack>
+    </div>
   );
 
   if (wide) {
     return (
-      <UI.SidePanel
+      <SidePanel
         id={id}
         data-hideable={hideable}
         data-testid={testId ?? id}
         heading={
-          <UI.Heading
+          <h2
+            className="text-base font-medium outline-none"
             data-panel-title
-            level="subsection-compact"
-            rank={2}
             tabIndex={-1}
           >
             {title}
-          </UI.Heading>
+          </h2>
         }
         labels={{
           panel: label,
@@ -96,24 +150,24 @@ export function EditorPanel(
         })}
       >
         {body}
-      </UI.SidePanel>
+      </SidePanel>
     );
   }
 
   return (
-    <UI.Sheet
-      aria-label={label}
-      data-testid={testId ?? id}
-      id={id}
+    <EditorSheet
+      label={label}
       onOpenChange={(open) => {
         if (!open) host.onDismiss();
       }}
       open={host.sheetOpen}
+      side={host.viewport === "tablet" ? "right" : "bottom"}
+      testId={testId ?? id}
+      id={id}
       title={title}
-      variant={host.viewport === "tablet" ? "side" : "bottom"}
     >
       {body}
       {host.sheetOpen ? host.toast : null}
-    </UI.Sheet>
+    </EditorSheet>
   );
 }

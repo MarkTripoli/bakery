@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
+import { Loader2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ArtifactAlertDialog, ArtifactNotice } from "../ArtifactPublish.tsx";
 import type { SkillResponse, SkillVersionResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { asyncKindForError, failureStatus } from "../../app/async-state.ts";
@@ -75,56 +77,64 @@ export function SkillUseVersion(
   };
   return (
     <>
-      <UI.Inline>
-        <UI.Button
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
           aria-label={translate("library.skill.use.actionNamed", { number })}
+          className="pointer-coarse:h-11"
           onClick={(event) => {
             opener.current = event.currentTarget;
             intent.current = null;
             use.reset();
             setOpen(true);
           }}
-          variant="secondary"
+          variant="outline"
         >
           {translate("library.skill.use.action")}
-        </UI.Button>
-      </UI.Inline>
+        </Button>
+      </div>
       {open
         ? (
-          <UI.AlertDialog
+          <ArtifactAlertDialog
+            busy={use.isPending}
             cancelAction={
-              <UI.Button onClick={close} variant="secondary">
+              <Button
+                className="pointer-coarse:h-11"
+                onClick={close}
+                variant="outline"
+              >
                 {translate("core.actions.cancel")}
-              </UI.Button>
+              </Button>
             }
             confirmAction={
-              <UI.Button
+              <Button
+                aria-busy={use.isPending || undefined}
+                className="pointer-coarse:h-11"
                 disabled={use.isPending}
-                loading={use.isPending}
                 onClick={() => use.mutate()}
-                variant="primary"
               >
+                {use.isPending
+                  ? <Loader2Icon aria-hidden="true" className="animate-spin" />
+                  : null}
                 {translate("library.skill.use.actionNamed", { number })}
-              </UI.Button>
+              </Button>
             }
             onOpenChange={(next) => !next && !use.isPending && close()}
             open
-            state={use.isPending ? "confirming" : "open"}
             title={translate("library.skill.use.actionNamed", { number })}
           >
-            <UI.Stack gap="compact">
-              <UI.Text>
+            <div className="flex flex-col gap-2">
+              <p className="text-sm">
                 {translate("library.skill.use.body", { number })}
-              </UI.Text>
+              </p>
               {use.isError
                 ? (
-                  <UI.InlineNotice role="alert" tone="error">
+                  <ArtifactNotice tone="error">
                     {translate(failureKey(use.error), { name: skill.name })}
-                  </UI.InlineNotice>
+                  </ArtifactNotice>
                 )
                 : null}
-            </UI.Stack>
-          </UI.AlertDialog>
+            </div>
+          </ArtifactAlertDialog>
         )
         : null}
     </>

@@ -15,15 +15,25 @@ import {
   IconGlyph,
   OutlineList,
   OutlineRow,
-  Popover,
-  SearchField,
-  Sheet,
   StepCard,
   StepGroup,
-  Tooltip as InlineTooltip,
 } from "@bakery/ui";
+import { SearchIcon, XIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { EditorSheet } from "./EditorPanel.tsx";
 import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -265,13 +275,11 @@ export function WorkflowDiagram(
             {translate("library.editor.picker.limited")}
           </p>
         )}
-      <SearchField
+      <PickerSearch
         clearLabel={translate("core.actions.clearSearch" as never)}
-        aria-label={translate("library.editor.picker.search" as never)}
-        placeholder={translate("library.editor.picker.search" as never)}
+        label={translate("library.editor.picker.search" as never)}
+        onChange={setPickQuery}
         value={pickQuery}
-        onChange={(event) =>
-          setPickQuery(event.currentTarget.value)}
       />
       <div
         className="flex flex-col gap-2"
@@ -431,31 +439,49 @@ export function WorkflowDiagram(
     return (
       <>
         <Popover
-          floating
           open={phone ? false : open}
-          label={addLabel}
-          triggerLabel={addLabel}
-          variant="interactive"
           onOpenChange={(next) => {
             if (next) onAdd(afterId);
             else if (open) onPickClose();
           }}
-          trigger={<span data-add-highlight="true">+</span>}
         >
-          {pickerBody}
+          <PopoverTrigger asChild>
+            <Button
+              aria-label={addLabel}
+              className="size-11 rounded-full hover:bg-transparent"
+              size="icon"
+              variant="ghost"
+            >
+              <span
+                className="inline-flex size-6 items-center justify-center rounded-full border border-border bg-background text-sm"
+                data-add-highlight="true"
+              >
+                +
+              </span>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            aria-label={addLabel}
+            className="max-h-(--radix-popover-content-available-height) w-80 overflow-hidden"
+            collisionPadding={16}
+          >
+            {pickerBody}
+          </PopoverContent>
         </Popover>
         {phone && open
           ? (
-            <Sheet
-              open
-              variant="bottom"
-              title={translate("library.editor.picker.title" as never)}
+            <EditorSheet
+              label={translate("library.editor.picker.title" as never)}
               onOpenChange={(next) => {
                 if (!next) onPickClose();
               }}
+              open
+              side="bottom"
+              title={translate("library.editor.picker.title" as never)}
             >
               {pickerBody}
-            </Sheet>
+            </EditorSheet>
           )
           : null}
       </>
@@ -579,15 +605,18 @@ export function WorkflowDiagram(
   );
 
   const codeMark = (): ReactNode =>
-    editedInCode === undefined
-      ? undefined
-      : (
-        <InlineTooltip content={editedInCode}>
-          <span aria-label={editedInCode} role="img">
-            <IconGlyph name={"code" as never} size="small" />
-          </span>
-        </InlineTooltip>
-      );
+    editedInCode === undefined ? undefined : (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span aria-label={editedInCode} role="img" tabIndex={0}>
+              <IconGlyph name={"code" as never} size="small" />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>{editedInCode}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
 
   const loopLimit = (loop: TreeLoop): string => {
     const ask = loop.allow === null
@@ -1180,4 +1209,46 @@ function treeStepUses(tree: Tree, id: string): string | null {
     return null;
   };
   return walk(tree.nodes);
+}
+
+function PickerSearch(
+  { clearLabel, label, onChange, value }: {
+    readonly clearLabel: string;
+    readonly label: string;
+    readonly onChange: (value: string) => void;
+    readonly value: string;
+  },
+) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="relative flex items-center">
+      <SearchIcon
+        aria-hidden="true"
+        className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
+      />
+      <Input
+        aria-label={label}
+        className="pr-9 pl-8 pointer-coarse:h-11"
+        onChange={(event) => onChange(event.currentTarget.value)}
+        placeholder={label}
+        ref={input}
+        type="search"
+        value={value}
+      />
+      {value === "" ? null : (
+        <Button
+          aria-label={clearLabel}
+          className="absolute right-1 pointer-coarse:size-11"
+          onClick={() => {
+            onChange("");
+            input.current?.focus();
+          }}
+          size="icon-xs"
+          variant="ghost"
+        >
+          <XIcon aria-hidden="true" />
+        </Button>
+      )}
+    </div>
+  );
 }

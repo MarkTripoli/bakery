@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Loader2Icon } from "lucide-react";
-import { Combobox, Scene, SearchField, SegmentedControl } from "@bakery/ui";
+import { Loader2Icon, SearchIcon, XIcon } from "lucide-react";
+import { Scene } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Empty,
   EmptyContent,
@@ -44,6 +47,56 @@ import {
 
 /** How long typing rests before the search is sent. */
 const SEARCH_REST_MS = 300;
+
+function SkillSearch(
+  { clearLabel, label, phone, value, onText }: {
+    readonly clearLabel: string;
+    readonly label: string;
+    readonly phone: boolean;
+    readonly value: string;
+    readonly onText: (text: string) => void;
+  },
+) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div
+      className={phone ? "relative w-full" : "relative w-72"}
+      data-slot="search-field"
+    >
+      <SearchIcon
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+      <Input
+        ref={input}
+        type="search"
+        aria-label={label}
+        className="pr-9 pl-8 pointer-coarse:h-11"
+        maxLength={SKILL_SEARCH_MAX}
+        placeholder={label}
+        value={value}
+        onChange={(event) => onText(event.currentTarget.value)}
+      />
+      {value.length > 0
+        ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={clearLabel}
+            className="absolute top-1/2 right-1.5 -translate-y-1/2 pointer-coarse:size-11"
+            onClick={() => {
+              onText("");
+              input.current?.focus();
+            }}
+          >
+            <XIcon aria-hidden="true" />
+          </Button>
+        )
+        : null}
+    </div>
+  );
+}
 
 export function SkillsTab(
   { onNewSkill, offline }: {
@@ -120,31 +173,39 @@ export function SkillsTab(
       />
     )
     : (
-      <SegmentedControl
+      <ToggleGroup
         aria-label={filterLabel}
-        name="skills-filter"
-        onChange={(value) => go({ filter: skillFilter(value) })}
-        options={SKILL_FILTERS.map((value) => ({
-          label: words(filterWords(value)),
-          value,
-        }))}
+        className="flex-wrap"
+        data-name="skills-filter"
+        role="group"
+        type="single"
+        variant="outline"
         value={filter}
-        variant="inline"
-      />
+        onValueChange={(value) => {
+          if (value === "") return;
+          go({ filter: skillFilter(value) });
+        }}
+      >
+        {SKILL_FILTERS.map((value) => (
+          <ToggleGroupItem
+            className="pointer-coarse:h-11"
+            key={value}
+            value={value}
+          >
+            {words(filterWords(value))}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     );
   const searchField = (
-    <SearchField
+    <SkillSearch
       clearLabel={translate("core.actions.clearSearch")}
-      aria-label={translate("library.skills.search")}
-      maxLength={SKILL_SEARCH_MAX}
-      onChange={(event) => setText(event.currentTarget.value)}
-      placeholder={translate("library.skills.search")}
-      size={28}
+      label={translate("library.skills.search")}
+      phone={phone}
       value={text}
+      onText={setText}
     />
   );
-  // One row on a wide screen, as the design draws it: the filter at its own
-  // width, the search about 280px at the end. Stacked on a phone.
   const toolbar = phone
     ? (
       <div className="flex flex-col gap-4">

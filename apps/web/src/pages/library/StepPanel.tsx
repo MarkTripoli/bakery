@@ -1,10 +1,17 @@
+import { SearchIcon, XIcon } from "lucide-react";
+import { DataTable } from "@/components/ui/data-table";
 import {
-  DataTable,
-  HelpTip,
   Popover,
-  SearchField,
-  Tooltip as InlineTooltip,
-} from "@bakery/ui";
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { HelpTip } from "@/components/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -179,21 +186,45 @@ function MoveButton(
   },
 ) {
   const blocked = atEnd && !locked;
+  const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const shown = blocked && (focused || hovered) && !dismissed;
   return (
-    <InlineTooltip
-      align="start"
-      content={blocked ? reason : ""}
-      variant="description"
-    >
-      <Button
-        aria-disabled={blocked || undefined}
-        disabled={locked}
-        onClick={blocked ? undefined : onMove}
-        variant="outline"
-      >
-        {label}
-      </Button>
-    </InlineTooltip>
+    <TooltipProvider>
+      <Tooltip open={shown} onOpenChange={() => undefined}>
+        <TooltipTrigger asChild>
+          <Button
+            aria-disabled={blocked || undefined}
+            disabled={locked}
+            onBlur={() => setFocused(false)}
+            onClick={blocked ? undefined : onMove}
+            onFocus={() => {
+              setDismissed(false);
+              setFocused(true);
+            }}
+            onPointerEnter={() => {
+              setDismissed(false);
+              setHovered(true);
+            }}
+            onPointerLeave={() => setHovered(false)}
+            variant="outline"
+          >
+            {label}
+          </Button>
+        </TooltipTrigger>
+        {blocked
+          ? (
+            <TooltipContent
+              align="start"
+              onEscapeKeyDown={() => setDismissed(true)}
+            >
+              {reason}
+            </TooltipContent>
+          )
+          : null}
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
@@ -741,50 +772,82 @@ function SkillPicker(
   const personal = optionsOf("private");
   return (
     <Popover
-      label={t("picker.label")}
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) setQuery("");
       }}
       open={open}
-      trigger={trigger}
-      triggerAppearance="toolbar"
-      variant="interactive"
     >
-      <div className="flex flex-col gap-2" data-testid="skill-picker">
-        <SearchField
-          clearLabel={translate("core.actions.clearSearch")}
-          aria-label={t("picker.find")}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-          placeholder={t("picker.find")}
-          value={query}
-        />
-        <div className="flex flex-col gap-2" data-picker-list="true">
-          {organization.length === 0 && personal.length === 0
-            ? (
-              <p className="text-sm text-foreground/70">
-                {t("picker.noMatch", { text: query })}
-              </p>
-            )
-            : null}
-          {organization.length === 0 ? null : (
-            <>
-              <p className="text-sm font-medium">
-                {t("picker.groupOrganization")}
-              </p>
-              {organization}
-            </>
-          )}
-          {personal.length === 0 ? null : (
-            <>
-              <p className="text-sm font-medium">
-                {t("picker.groupPrivate")}
-              </p>
-              {personal}
-            </>
-          )}
+      <PopoverTrigger asChild>
+        <Button className="pointer-coarse:h-11" type="button" variant="outline">
+          {trigger}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label={t("picker.label")}
+        className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto"
+        role="dialog"
+      >
+        <div className="flex flex-col gap-2" data-testid="skill-picker">
+          <div
+            className="relative flex min-w-0 items-center"
+            data-slot="search-field"
+          >
+            <SearchIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
+            />
+            <Input
+              aria-label={t("picker.find")}
+              className="pr-9 pl-8"
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              placeholder={t("picker.find")}
+              type="search"
+              value={query}
+            />
+            {query.length > 0
+              ? (
+                <Button
+                  aria-label={translate("core.actions.clearSearch")}
+                  className="absolute right-0.5 pointer-coarse:size-11"
+                  onClick={() => setQuery("")}
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <XIcon aria-hidden="true" />
+                </Button>
+              )
+              : null}
+          </div>
+          <div className="flex flex-col gap-2" data-picker-list="true">
+            {organization.length === 0 && personal.length === 0
+              ? (
+                <p className="text-sm text-foreground/70">
+                  {t("picker.noMatch", { text: query })}
+                </p>
+              )
+              : null}
+            {organization.length === 0 ? null : (
+              <>
+                <p className="text-sm font-medium">
+                  {t("picker.groupOrganization")}
+                </p>
+                {organization}
+              </>
+            )}
+            {personal.length === 0 ? null : (
+              <>
+                <p className="text-sm font-medium">
+                  {t("picker.groupPrivate")}
+                </p>
+                {personal}
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      </PopoverContent>
     </Popover>
   );
 }

@@ -1,5 +1,5 @@
 import type { KeyboardEvent, MouseEvent } from "react";
-import { SettingsIndexRow } from "@bakery/ui";
+import { ChevronRightIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 
@@ -90,20 +90,11 @@ export function LibraryRows(
               data-skill={idAttribute === "data-skill" ? row.id : undefined}
               data-run={idAttribute === "data-run" ? row.id : undefined}
             >
-              <SettingsIndexRow
+              <a
                 aria-label={row.openLabel}
-                description={row.line}
+                className="flex min-h-11 items-center gap-3 border-b border-border py-3 text-foreground outline-none last:border-b-0 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+                data-slot="library-row"
                 href={row.href}
-                meta={phone === true
-                  ? (
-                    <div className="flex flex-col gap-1">
-                      {row.note === "" ? null : row.note}
-                      {badges}
-                    </div>
-                  )
-                  : row.note === ""
-                  ? undefined
-                  : row.note}
                 onClick={(event: MouseEvent<HTMLAnchorElement>) => {
                   if (
                     event.metaKey || event.ctrlKey || event.shiftKey ||
@@ -112,11 +103,43 @@ export function LibraryRows(
                   event.preventDefault();
                   onNavigate(row);
                 }}
-                summary={phone === true ? undefined : badges}
-                title={row.muted === true
-                  ? <span className="text-foreground/70">{row.name}</span>
-                  : row.name}
-              />
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span
+                    className={row.muted === true
+                      ? "truncate text-sm font-medium text-foreground/70"
+                      : "truncate text-sm font-medium"}
+                  >
+                    {row.name}
+                  </span>
+                  {row.line === ""
+                    ? null
+                    : (
+                      <span className="text-sm text-muted-foreground">
+                        {row.line}
+                      </span>
+                    )}
+                  {phone === true
+                    ? (
+                      <span className="flex flex-col gap-1 text-xs text-muted-foreground">
+                        {row.note === "" ? null : row.note}
+                        {badges}
+                      </span>
+                    )
+                    : row.note === ""
+                    ? null
+                    : (
+                      <span className="text-xs text-muted-foreground">
+                        {row.note}
+                      </span>
+                    )}
+                </span>
+                {phone === true ? null : badges}
+                <ChevronRightIcon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </a>
             </div>
           );
         })}

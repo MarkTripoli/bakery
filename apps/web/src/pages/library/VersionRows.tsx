@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StackedRow } from "@bakery/ui";
+import { StackedRow } from "@/components/ui/data-table";
 import { HelpTip } from "@/components/help-tip";
 import { DataText } from "@/components/skills/skill-layout";
 import { Badge } from "@/components/ui/badge";
