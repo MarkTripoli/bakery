@@ -222,17 +222,11 @@ async function openAppsAndRepositories(
   viewport: string,
   name: string,
 ) {
-  if (viewport === "desktop") {
-    await page.getByRole("button", {
-      name: `Apps and repositories for ${name}`,
-    }).click();
-    return;
-  }
   await page.getByRole("button", { name: new RegExp(`More.*${name}`) })
     .click();
   await page.getByRole("dialog", { name: /More actions/ }).getByRole(
     "button",
-    { name: "Apps and repositories…", exact: true },
+    { name: `Apps and repositories for ${name}`, exact: true },
   ).click();
 }
 
@@ -519,7 +513,9 @@ for (
       await accessFixture(page, world);
       await page.goto("/settings/organization/access");
       const avatar = (id: string) =>
-        page.getByTestId(`org-access-member-${id}`).locator(".ui-avatar")
+        page.getByTestId(`org-access-member-${id}`).locator(
+          '[data-slot="avatar"]',
+        )
           .first();
       await expect(avatar(M_DEV)).toBeVisible();
       const longBox = await avatar(M_DEV).boundingBox();
@@ -895,15 +891,8 @@ for (
       const world = fullWorld();
       await accessFixture(page, world);
       await page.goto("/settings/organization/access");
-      if (viewport.name === "desktop") {
-        await page.getByTestId(`org-access-member-remove-${M_VIEWER}`).click();
-      } else {
-        await page.getByRole("button", { name: /More.*Priya Nair/ }).click();
-        await page.getByRole("dialog", { name: /More actions/ }).getByRole(
-          "button",
-          { name: "Remove", exact: true },
-        ).click();
-      }
+      await page.getByRole("button", { name: /More.*Priya Nair/ }).click();
+      await page.getByTestId(`org-access-member-remove-${M_VIEWER}`).click();
       await page.getByTestId("org-access-confirm-action").click();
       await expect(page.getByTestId(`org-access-member-${M_VIEWER}`))
         .toHaveCount(0);
@@ -924,26 +913,18 @@ for (
         ).toHaveCount(0);
         await expect(page.getByTestId(`org-access-member-${M_ADMIN}`))
           .toContainText("You can't remove yourself.");
+        await page.getByRole("button", { name: /More.*Ada Rivera/ }).click();
         await expect(page.getByTestId("org-access-member-remove-self"))
           .toBeDisabled();
         await expect(page.getByTestId("org-access-member-remove-self"))
           .toHaveAccessibleDescription("You can't remove yourself.");
-        const appsX = await page
-          .getByRole("button", { name: /^Apps and repositories for / })
-          .evaluateAll((buttons) =>
-            buttons.map((button) => {
-              const box = button.getBoundingClientRect();
-              return { x: Math.round(box.x), height: Math.round(box.height) };
-            })
-          );
-        expect(new Set(appsX.map((box) => box.x)).size).toBe(1);
         await still(page, "members-self-row");
       } else {
         await page.getByRole("button", { name: /More.*Ada Rivera/ }).click();
         await expect(
           page.getByRole("dialog", { name: /More actions/ }).getByRole(
             "button",
-            { name: "Remove", exact: true },
+            { name: "Remove Ada Rivera", exact: true },
           ),
         )
           .toBeDisabled();
@@ -955,15 +936,8 @@ for (
       world.lastAdminConflict = true;
       await accessFixture(page, world);
       await page.goto("/settings/organization/access");
-      if (viewport.name === "desktop") {
-        await page.getByTestId(`org-access-member-remove-${M_VIEWER}`).click();
-      } else {
-        await page.getByRole("button", { name: /More.*Priya Nair/ }).click();
-        await page.getByRole("dialog", { name: /More actions/ }).getByRole(
-          "button",
-          { name: "Remove", exact: true },
-        ).click();
-      }
+      await page.getByRole("button", { name: /More.*Priya Nair/ }).click();
+      await page.getByTestId(`org-access-member-remove-${M_VIEWER}`).click();
       await page.getByTestId("org-access-confirm-action").click();
       await expect(page.getByTestId("org-access-notice")).toContainText(
         "without an admin",

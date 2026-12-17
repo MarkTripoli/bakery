@@ -50,6 +50,9 @@
 @source "../pages/TaskRunArtifactCard.tsx";
 @source "../pages/task-attachments/AttachedFiles.tsx";
 @source "../pages/task-delivery";
+@source "../pages/people";
+@source "../pages/service-accounts";
+@source "../pages/AccountMenu.tsx";
 @source "../pages/task-handover/HandOver.tsx";
 @source "../pages/AddSkillPage.tsx";
 @source "../pages/SkillPage.tsx";
