@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { EditorView } from "@codemirror/view";
 import { CircleAlertIcon, CircleCheckIcon, XIcon } from "lucide-react";
-import { CodeEditor } from "@bakery/ui";
+import { CodeEditor } from "@/components/code-editor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { fieldDescription, FormField } from "@/components/form-field";

@@ -10,18 +10,14 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  CanvasFrame,
-  IconGlyph,
-  OutlineList,
-  OutlineRow,
-  StepCard,
-  StepGroup,
-} from "@bakery/ui";
-import { SearchIcon, XIcon } from "lucide-react";
+import { IconGlyph } from "@/components/icon-glyph";
+import { CanvasFrame } from "@/components/workflow/canvas-frame";
+import { OutlineList, OutlineRow } from "@/components/workflow/outline";
+import { StepCard } from "@/components/workflow/step-card";
+import { StepGroup } from "@/components/workflow/step-group";
+import { SearchField } from "@/components/search-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
@@ -275,8 +271,7 @@ export function WorkflowDiagram(
             {translate("library.editor.picker.limited")}
           </p>
         )}
-      <PickerSearch
-        clearLabel={translate("core.actions.clearSearch" as never)}
+      <SearchField
         label={translate("library.editor.picker.search" as never)}
         onChange={setPickQuery}
         value={pickQuery}
@@ -1209,46 +1204,4 @@ function treeStepUses(tree: Tree, id: string): string | null {
     return null;
   };
   return walk(tree.nodes);
-}
-
-function PickerSearch(
-  { clearLabel, label, onChange, value }: {
-    readonly clearLabel: string;
-    readonly label: string;
-    readonly onChange: (value: string) => void;
-    readonly value: string;
-  },
-) {
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <div className="relative flex items-center">
-      <SearchIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
-      />
-      <Input
-        aria-label={label}
-        className="pr-9 pl-8 pointer-coarse:h-11"
-        onChange={(event) => onChange(event.currentTarget.value)}
-        placeholder={label}
-        ref={input}
-        type="search"
-        value={value}
-      />
-      {value === "" ? null : (
-        <Button
-          aria-label={clearLabel}
-          className="absolute right-1 pointer-coarse:size-11"
-          onClick={() => {
-            onChange("");
-            input.current?.focus();
-          }}
-          size="icon-xs"
-          variant="ghost"
-        >
-          <XIcon aria-hidden="true" />
-        </Button>
-      )}
-    </div>
-  );
 }

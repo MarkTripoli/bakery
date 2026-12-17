@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Loader2Icon, SearchIcon, XIcon } from "lucide-react";
-import { Scene } from "@bakery/ui";
+import { Loader2Icon, SearchIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
-import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Empty,
@@ -15,6 +13,7 @@ import {
   EmptyMedia,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SearchField } from "@/components/search-field";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type { SkillResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -45,58 +44,7 @@ import {
   type Words,
 } from "./skills-state.ts";
 
-/** How long typing rests before the search is sent. */
 const SEARCH_REST_MS = 300;
-
-function SkillSearch(
-  { clearLabel, label, phone, value, onText }: {
-    readonly clearLabel: string;
-    readonly label: string;
-    readonly phone: boolean;
-    readonly value: string;
-    readonly onText: (text: string) => void;
-  },
-) {
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <div
-      className={phone ? "relative w-full" : "relative w-72"}
-      data-slot="search-field"
-    >
-      <SearchIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-      />
-      <Input
-        ref={input}
-        type="search"
-        aria-label={label}
-        className="pr-9 pl-8 pointer-coarse:h-11"
-        maxLength={SKILL_SEARCH_MAX}
-        placeholder={label}
-        value={value}
-        onChange={(event) => onText(event.currentTarget.value)}
-      />
-      {value.length > 0
-        ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={clearLabel}
-            className="absolute top-1/2 right-1.5 -translate-y-1/2 pointer-coarse:size-11"
-            onClick={() => {
-              onText("");
-              input.current?.focus();
-            }}
-          >
-            <XIcon aria-hidden="true" />
-          </Button>
-        )
-        : null}
-    </div>
-  );
-}
 
 export function SkillsTab(
   { onNewSkill, offline }: {
@@ -198,12 +146,12 @@ export function SkillsTab(
       </ToggleGroup>
     );
   const searchField = (
-    <SkillSearch
-      clearLabel={translate("core.actions.clearSearch")}
+    <SearchField
+      className={phone ? "w-full" : "w-72"}
       label={translate("library.skills.search")}
-      phone={phone}
+      maxLength={SKILL_SEARCH_MAX}
+      onChange={setText}
       value={text}
-      onText={setText}
     />
   );
   const toolbar = phone
@@ -275,8 +223,8 @@ export function SkillsTab(
       >
         <EmptyHeader>
           {q === undefined ? null : (
-            <EmptyMedia>
-              <Scene scene="empty-search" />
+            <EmptyMedia variant="icon">
+              <SearchIcon aria-hidden="true" />
             </EmptyMedia>
           )}
           <h2 className="text-lg font-medium tracking-tight text-foreground">

@@ -1,9 +1,9 @@
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { SearchIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { RadioGroup } from "@/components/ui/radio-group";
+import { PresetOption } from "@/components/preset-option";
+import { SearchField } from "@/components/search-field";
 import {
   Dialog,
   DialogContent,
@@ -31,45 +31,6 @@ import { belongsToWords } from "./skills-state.ts";
 
 const SEARCH_REST_MS = 300;
 
-function PresetOption(
-  { description, disabled, title, value }: {
-    readonly description?: ReactNode;
-    readonly disabled: boolean;
-    readonly title: ReactNode;
-    readonly value: string;
-  },
-) {
-  const id = useId();
-  return (
-    <label
-      className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5 has-disabled:cursor-not-allowed has-disabled:opacity-50"
-      data-slot="preset-option"
-    >
-      <RadioGroupItem
-        aria-describedby={description ? `${id}-description` : undefined}
-        aria-labelledby={`${id}-title`}
-        className="mt-0.5"
-        disabled={disabled}
-        value={value}
-      />
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-sm font-medium" id={`${id}-title`}>
-          {title}
-        </span>
-        {description
-          ? (
-            <span
-              className="text-sm text-muted-foreground"
-              id={`${id}-description`}
-            >
-              {description}
-            </span>
-          )
-          : null}
-      </span>
-    </label>
-  );
-}
 const PAGE_SIZE = 100;
 
 type DialogFrame = {
@@ -326,39 +287,13 @@ export function AddSkillDialog(
           }}
         >
           <div className="flex flex-col gap-4">
-            <div
-              className="relative flex min-w-0 items-center"
-              data-slot="search-field"
-            >
-              <SearchIcon
-                aria-hidden="true"
-                className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
-              />
-              <Input
-                aria-label={translate("library.agent.skills.dialog.add.find")}
-                className="pr-9 pl-8"
-                id="agent-skill-find"
-                maxLength={200}
-                onChange={(event) => setTyped(event.currentTarget.value)}
-                placeholder={translate("library.agent.skills.dialog.add.find")}
-                type="search"
-                value={typed}
-              />
-              {typed.length > 0
-                ? (
-                  <Button
-                    aria-label={translate("core.actions.clearSearch")}
-                    className="absolute right-0.5"
-                    onClick={() => setTyped("")}
-                    size="icon-sm"
-                    type="button"
-                    variant="ghost"
-                  >
-                    <XIcon aria-hidden="true" />
-                  </Button>
-                )
-                : null}
-            </div>
+            <SearchField
+              id="agent-skill-find"
+              label={translate("library.agent.skills.dialog.add.find")}
+              maxLength={200}
+              onChange={setTyped}
+              value={typed}
+            />
             {skills.isPending
               ? (
                 <LoadingArea>

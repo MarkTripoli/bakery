@@ -6,7 +6,8 @@ import {
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { EditorView } from "@codemirror/view";
-import { CodeEditor, codeLanguage } from "@bakery/ui";
+import { CodeEditor } from "@/components/code-editor";
+import { codeLanguage } from "@/lib/code-language";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Badge } from "@/components/ui/badge";

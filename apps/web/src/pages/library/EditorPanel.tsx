@@ -5,7 +5,7 @@ import {
   useEffect,
   useRef,
 } from "react";
-import { type PaneSize, SidePanel } from "@bakery/ui";
+import { type PaneSize, SidePanel } from "@/components/workflow/side-panel";
 import {
   Sheet,
   SheetClose,

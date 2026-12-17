@@ -8,7 +8,8 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CanvasFrame, CodeEditor } from "@bakery/ui";
+import { CanvasFrame } from "@/components/workflow/canvas-frame";
+import { CodeEditor } from "@/components/code-editor";
 import {
   BookIcon,
   ChevronDownIcon,

@@ -6,7 +6,8 @@ import {
   useState,
 } from "react";
 import { CheckIcon } from "lucide-react";
-import { IconGlyph, LogoMark } from "@bakery/ui";
+import { IconGlyph } from "@/components/icon-glyph";
+import { LogoMark } from "@/components/logo-mark";
 import { cn } from "cn";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";

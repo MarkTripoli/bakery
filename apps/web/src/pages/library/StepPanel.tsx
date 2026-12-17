@@ -1,4 +1,3 @@
-import { SearchIcon, XIcon } from "lucide-react";
 import { DataTable } from "@/components/ui/data-table";
 import {
   Popover,
@@ -16,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SearchField } from "@/components/search-field";
 import { FormField } from "@/components/form-field";
 import { SkillNotice } from "@/components/skills/skill-layout";
 import { useEffect, useState } from "react";
@@ -737,7 +737,6 @@ function SkillPicker(
     readonly trigger: string;
   },
 ) {
-  const { translate } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const needle = query.trim().toLocaleLowerCase();
@@ -790,37 +789,11 @@ function SkillPicker(
         role="dialog"
       >
         <div className="flex flex-col gap-2" data-testid="skill-picker">
-          <div
-            className="relative flex min-w-0 items-center"
-            data-slot="search-field"
-          >
-            <SearchIcon
-              aria-hidden="true"
-              className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
-            />
-            <Input
-              aria-label={t("picker.find")}
-              className="pr-9 pl-8"
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder={t("picker.find")}
-              type="search"
-              value={query}
-            />
-            {query.length > 0
-              ? (
-                <Button
-                  aria-label={translate("core.actions.clearSearch")}
-                  className="absolute right-0.5 pointer-coarse:size-11"
-                  onClick={() => setQuery("")}
-                  size="icon-sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  <XIcon aria-hidden="true" />
-                </Button>
-              )
-              : null}
-          </div>
+          <SearchField
+            label={t("picker.find")}
+            onChange={setQuery}
+            value={query}
+          />
           <div className="flex flex-col gap-2" data-picker-list="true">
             {organization.length === 0 && personal.length === 0
               ? (
