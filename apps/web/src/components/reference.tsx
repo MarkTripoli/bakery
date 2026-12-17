@@ -33,7 +33,7 @@ const HOVER_OPEN_MS = 300;
 const EDGE_GAP = 8;
 const COPIED_MS = 2500;
 const COARSE_TARGET =
-  "pointer-coarse:-mx-3 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center pointer-coarse:px-3";
+  "pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:-inset-3 pointer-coarse:after:content-['']";
 
 function clipBounds(card: HTMLElement) {
   const root = globalThis.document.documentElement;
@@ -234,7 +234,7 @@ export function Reference(
         aria-controls={hasCard && open ? cardId : undefined}
         aria-expanded={hasCard ? open : undefined}
         className={cn(
-          "ui-reference__plain underline decoration-dotted underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          "ui-reference__plain rounded-sm underline decoration-dotted underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           COARSE_TARGET,
         )}
         onClick={hasCard ? () => setOpen((now) => !now) : undefined}
@@ -326,7 +326,7 @@ export function Reference(
           <span
             aria-label={labels.kind}
             data-reference-sheet=""
-            className="fixed inset-x-4 bottom-4 z-50 grid justify-items-start gap-2 rounded-lg border bg-popover p-3 text-start whitespace-normal text-popover-foreground shadow-md min-[744px]:absolute min-[744px]:inset-x-auto min-[744px]:start-0 min-[744px]:top-[calc(100%+0.5rem)] min-[744px]:bottom-auto min-[744px]:w-max min-[744px]:max-w-80"
+            className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 grid justify-items-start gap-2 rounded-lg border bg-popover p-3 text-start whitespace-normal text-popover-foreground shadow-md min-[744px]:absolute min-[744px]:inset-x-auto min-[744px]:start-0 min-[744px]:top-[calc(100%+0.5rem)] min-[744px]:bottom-auto min-[744px]:w-max min-[744px]:max-w-80"
             id={cardId}
             ref={cardEl}
             role="group"
