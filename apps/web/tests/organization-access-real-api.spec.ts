@@ -147,6 +147,15 @@ function ifMatch(version: unknown): Record<string, string> {
 }
 
 async function expectNoAxeViolations(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document.getAnimations()
+        .filter((animation) =>
+          animation.effect?.getComputedTiming().endTime !== Infinity
+        )
+        .map((animation) => animation.finished.catch(() => undefined)),
+    )
+  );
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa"])
     .analyze();
@@ -162,12 +171,17 @@ async function expectNoAxeViolations(page: Page): Promise<void> {
  * closed can still paint over the point for a frame or two; a refusal that
  * stays covered still fails.
  */
+const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"], dialog:modal';
+
 async function expectPerceivable(locator: Locator): Promise<void> {
   await expect(locator).toBeVisible();
   await expect.poll(() =>
-    locator.evaluate((el) => {
+    locator.evaluate((el, selector) => {
       el.scrollIntoView({ block: "center" });
-      const modal = document.querySelector("dialog:modal");
+      const modals = [...document.querySelectorAll(selector)].filter((node) =>
+        node.checkVisibility()
+      );
+      const modal = modals.length === 0 ? null : modals[modals.length - 1];
       const rect = el.getBoundingClientRect();
       const hit = document.elementFromPoint(
         rect.left + rect.width / 2,
@@ -178,7 +192,7 @@ async function expectPerceivable(locator: Locator): Promise<void> {
         notInert: el.closest("[inert]") === null,
         onTop: hit !== null && (el === hit || el.contains(hit)),
       };
-    })
+    }, OPEN_DIALOG)
   ).toEqual({
     insideOpenModal: true,
     notInert: true,
@@ -242,13 +256,19 @@ async function selectOrganization(page: Page, name: string): Promise<void> {
   await expect(page).toHaveURL("/tasks/new");
 }
 
+function moreFor(page: Page, name: string): Locator {
+  return page.getByRole("button", { name: new RegExp(`More.*${name}`) });
+}
+
 function appsFor(page: Page, name: string): Locator {
   return page.getByRole("button", {
     name: `Apps and repositories for ${name}`,
+    exact: true,
   });
 }
 
 async function openScopedAccess(page: Page, name: string): Promise<void> {
+  await moreFor(page, name).click();
   await appsFor(page, name).click();
 }
 
@@ -793,8 +813,11 @@ test.describe("organization access against the real API", () => {
         let appBindingId = "";
         let appBindingVersion: unknown = 1;
         await test.step("6. the admin binds a Repository Developer by keyboard", async () => {
+          const more = moreFor(adminPage, "Access Guest");
+          await openAccess(adminPage, { until: more });
+          await more.focus();
+          await adminPage.keyboard.press("Enter");
           const apps = appsFor(adminPage, "Access Guest");
-          await openAccess(adminPage, { until: apps });
           await expect(apps).toBeVisible();
           await apps.focus();
           await adminPage.keyboard.press("Enter");
@@ -876,7 +899,8 @@ test.describe("organization access against the real API", () => {
 
           // The dialog stays open; close it so the page row is reachable.
           await adminPage.keyboard.press("Escape");
-          await expect(adminPage.locator("dialog:modal")).toHaveCount(0);
+          await expect(adminPage.locator(OPEN_DIALOG).filter({ visible: true }))
+            .toHaveCount(0);
           // A guest has no organization-wide access, so the row shows what the
           // scoped role grants.
           const guestRow = adminPage.getByTestId(
@@ -981,7 +1005,8 @@ test.describe("organization access against the real API", () => {
           await adminPage.keyboard.press("Escape");
           await expect(adminPage.getByTestId("org-access-scoped-dialog"))
             .not.toBeVisible();
-          await expect(adminPage.locator("dialog:modal")).toHaveCount(0);
+          await expect(adminPage.locator(OPEN_DIALOG).filter({ visible: true }))
+            .toHaveCount(0);
         });
 
         await test.step("9. removing the repository binding in the edit dialog revokes access on the next request", async () => {
@@ -1000,8 +1025,11 @@ test.describe("organization access against the real API", () => {
           ]);
           expect(response.status()).toBe(204);
           await expect(row).toHaveCount(0);
+          await expect(adminPage.getByTestId("org-access-confirm"))
+            .toHaveCount(0);
           await adminPage.keyboard.press("Escape");
-          await expect(adminPage.locator("dialog:modal")).toHaveCount(0);
+          await expect(adminPage.locator(OPEN_DIALOG).filter({ visible: true }))
+            .toHaveCount(0);
           expectStatus(
             await call(guestActor, "GET", `/v1/tasks/${task1}`, { org: B }),
             404,
@@ -1040,8 +1068,11 @@ test.describe("organization access against the real API", () => {
           await expect(notice).toContainText("could not be removed");
           await expectPerceivable(notice);
           await expect(row).toHaveCount(0);
+          await expect(adminPage.getByTestId("org-access-confirm"))
+            .toHaveCount(0);
           await adminPage.keyboard.press("Escape");
-          await expect(adminPage.locator("dialog:modal")).toHaveCount(0);
+          await expect(adminPage.locator(OPEN_DIALOG).filter({ visible: true }))
+            .toHaveCount(0);
           expectStatus(
             await call(guestActor, "GET", `/v1/tasks/${task2}`, { org: B }),
             404,
@@ -1156,7 +1187,8 @@ test.describe("organization access against the real API", () => {
             .toBeVisible();
           await expectNoAxeViolations(adminPage);
           await adminPage.keyboard.press("Escape");
-          await expect(adminPage.locator("dialog:modal")).toHaveCount(0);
+          await expect(adminPage.locator(OPEN_DIALOG).filter({ visible: true }))
+            .toHaveCount(0);
 
           const storageState = await adminContext.storageState();
           const phoneContext = await browser.newContext({

@@ -9,7 +9,7 @@ import {
   NothingHereState,
 } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -195,6 +195,7 @@ export function PeoplePage(
 
   const tabs = (
     <Tabs
+      className="gap-4"
       onValueChange={(id) =>
         void navigate({
           to: id === "invitations"
@@ -218,6 +219,10 @@ export function PeoplePage(
             : translate("settings.orgAccess.tab.invitations")}
         </TabsTrigger>
       </TabsList>
+      <TabsContent className="flex min-w-0 flex-col gap-4" value={tab}>
+        {notice}
+        {content}
+      </TabsContent>
     </Tabs>
   );
 
@@ -262,8 +267,6 @@ export function PeoplePage(
     : (
       <div className="flex min-w-0 flex-col gap-4">
         {tabs}
-        {notice}
-        {content}
       </div>
     );
 
