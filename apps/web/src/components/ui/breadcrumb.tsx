@@ -25,6 +25,7 @@
  */
 
 import * as React from "react";
+import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ChevronRightIcon } from "lucide-react";
 import { Slot } from "radix-ui";
@@ -59,18 +60,21 @@ function BreadcrumbItem({ className, ...props }: React.ComponentProps<"li">) {
 function BreadcrumbLink({
   asChild,
   className,
+  href,
   ...props
 }: React.ComponentProps<"a"> & {
   asChild?: boolean;
 }) {
-  const Comp = asChild ? Slot.Root : "a";
-
+  const shared = {
+    "data-slot": "breadcrumb-link",
+    className: cn("transition-colors hover:text-foreground", className),
+  };
+  if (asChild || href === undefined) {
+    const Comp = asChild ? Slot.Root : "a";
+    return <Comp {...shared} {...props} />;
+  }
   return (
-    <Comp
-      data-slot="breadcrumb-link"
-      className={cn("transition-colors hover:text-foreground", className)}
-      {...props}
-    />
+    <Link {...shared} {...props} activeOptions={{ exact: true }} to={href} />
   );
 }
 
@@ -78,8 +82,6 @@ function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       data-slot="breadcrumb-page"
-      role="link"
-      aria-disabled="true"
       aria-current="page"
       className={cn("font-normal text-foreground", className)}
       {...props}
