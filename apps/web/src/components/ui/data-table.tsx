@@ -134,7 +134,7 @@ export function DataTable<Row>(
       <table
         aria-busy={state === "loading" || state === "sorting" || undefined}
         className={cn(
-          "w-full caption-bottom border-collapse text-sm",
+          "w-full caption-bottom border-collapse text-sm max-md:block",
           columns.some((column) => column.width) && "table-fixed",
         )}
       >
@@ -157,7 +157,7 @@ export function DataTable<Row>(
             </colgroup>
           )
           : null}
-        <thead className={headingsHidden ? "sr-only" : undefined}>
+        <thead className={headingsHidden ? "sr-only" : "max-md:sr-only"}>
           <tr className="border-b border-border">
             {columns.map((column) => (
               <th
@@ -187,7 +187,7 @@ export function DataTable<Row>(
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="max-md:block">
           {state === "loading"
             ? (
               <tr>
@@ -207,7 +207,8 @@ export function DataTable<Row>(
                 : attributes?.["data-selected"];
               return (
                 <tr
-                  className="border-b border-border last:border-b-0 data-[selected=true]:bg-muted/60 hover:bg-[var(--muted)]"
+                  className="border-b border-border last:border-b-0 data-[selected=true]:bg-muted/60 hover:bg-[var(--muted)] max-md:flex max-md:flex-wrap max-md:items-baseline max-md:gap-x-3 max-md:gap-y-1 max-md:py-3"
+                  data-phone-row="list"
                   key={getRowKey(row)}
                   {...attributes}
                   data-selected={selected}
@@ -217,10 +218,11 @@ export function DataTable<Row>(
                     return (
                       <Cell
                         className={cn(
-                          "py-2.5 text-left align-top font-normal",
+                          "py-2.5 text-left align-top font-normal wrap-anywhere max-md:block max-md:py-0 max-md:text-left",
                           cellInset,
-                          column.align === "end" && "text-right",
-                          column.nowrap && "whitespace-nowrap",
+                          index === 0 && "max-md:basis-full",
+                          column.align === "end" && "md:text-right",
+                          column.nowrap && "md:whitespace-nowrap",
                           column.rowHeader && "font-medium",
                         )}
                         data-align={column.align}
@@ -354,10 +356,10 @@ export function CellStack(
         )
         : null}
       <span className="flex min-w-0 flex-col">
-        <span className="truncate font-medium">{title}</span>
+        <span className="font-medium wrap-anywhere">{title}</span>
         {detail
           ? (
-            <span className="truncate text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground wrap-anywhere">
               {detail}
             </span>
           )
