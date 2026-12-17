@@ -1,4 +1,5 @@
-import * as UI from "@bakery/ui";
+import { InfoIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { LibraryListing } from "./use-library-listing.ts";
@@ -24,9 +25,10 @@ export function LibraryListingNotice(
   const { translate } = useI18n();
   if (listing.kind === "listed" || listing.kind === "unknown") return null;
   return (
-    <UI.InlineNotice tone="information">
-      <UI.Stack gap="compact">
-        <UI.Text>
+    <Alert role="status">
+      <InfoIcon aria-hidden="true" />
+      <AlertDescription className="flex flex-col gap-2">
+        <p className="text-sm text-foreground">
           {translate(
             listing.kind === "unsaved"
               ? unsavedNotice(listing.published, canSave)
@@ -34,7 +36,7 @@ export function LibraryListingNotice(
               ? "library.workflow.editor.unlisted.saved"
               : "library.workflow.editor.unlisted.earlier",
           )}
-        </UI.Text>
+        </p>
         {listing.kind === "unsaved"
           ? conversationId === null ? null : (
             <RouterLink
@@ -52,7 +54,7 @@ export function LibraryListingNotice(
               {translate("library.workflow.editor.unlisted.openSaved")}
             </RouterLink>
           )}
-      </UI.Stack>
-    </UI.InlineNotice>
+      </AlertDescription>
+    </Alert>
   );
 }

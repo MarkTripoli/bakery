@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { EditorView } from "@codemirror/view";
-import { XIcon } from "lucide-react";
-import { CodeEditor, Field, InlineNotice } from "@bakery/ui";
+import { CircleAlertIcon, CircleCheckIcon, XIcon } from "lucide-react";
+import { CodeEditor } from "@/components/code-editor";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Label } from "@/components/ui/label";
 import { fieldDescription, FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +33,31 @@ import {
   readImport,
 } from "./import-workflow.ts";
 import { useCreateDraft } from "./use-create-draft.ts";
+
+function InlineNotice(
+  { children, tone }: {
+    readonly children: React.ReactNode;
+    readonly tone: "success" | "warning" | "error";
+  },
+) {
+  const Icon = tone === "success" ? CircleCheckIcon : CircleAlertIcon;
+  return (
+    <Alert
+      className={tone === "error"
+        ? "border-destructive/40 text-destructive"
+        : tone === "warning"
+        ? "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200"
+        : "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"}
+      data-ui-component="inlineNotice"
+      data-variant={tone}
+      role={tone === "error" ? "alert" : "status"}
+      variant={tone === "error" ? "destructive" : "default"}
+    >
+      <Icon aria-hidden="true" />
+      <AlertDescription className="text-current">{children}</AlertDescription>
+    </Alert>
+  );
+}
 
 /** How long the text has to rest before it is checked. */
 const SETTLE_MS = 500;
@@ -454,7 +481,8 @@ export function ImportDialog(
                   : <p className="text-xs text-foreground/70">{fileName}</p>}
               </div>
             </FormField>
-            <Field label={translate("library.import.paste" as never)}>
+            <div className="flex min-w-0 flex-col gap-2">
+              <Label>{translate("library.import.paste" as never)}</Label>
               <CodeEditor
                 aria-label={translate("library.import.paste" as never)}
                 data-testid="workflow-import-text"
@@ -470,7 +498,7 @@ export function ImportDialog(
                 problems={marks}
                 readOnly={draft.pending || made !== null}
               />
-            </Field>
+            </div>
             <div
               role="status"
               aria-live="polite"

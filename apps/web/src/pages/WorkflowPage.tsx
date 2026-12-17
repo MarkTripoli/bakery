@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { PageHeader, SettingsContent } from "@bakery/ui";
+import { PageHeader, SettingsContent } from "@/components/ui/page-header";
 import { XIcon } from "lucide-react";
 import { AppToast } from "@/components/app-toast";
 import { FormField } from "@/components/form-field";

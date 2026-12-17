@@ -186,6 +186,15 @@ const tailwindSourceDirectories = [
 ];
 
 const tailwindSourceFiles = new Set([
+  "apps/web/src/pages/library/DraftHistoryPanel.tsx",
+  "apps/web/src/pages/library/EditorPanel.tsx",
+  "apps/web/src/pages/library/StartPanel.tsx",
+  "apps/web/src/pages/library/StepPanel.tsx",
+  "apps/web/src/pages/library/SuggestedEdits.tsx",
+  "apps/web/src/pages/library/WorkflowDiagram.tsx",
+  "apps/web/src/pages/library/WorkflowEditorPage.tsx",
+  "apps/web/src/pages/library/diagram-view.tsx",
+  "apps/web/src/pages/library/WorkflowCanvas.tsx",
   "apps/web/src/screens/SessionsSettingsScreen.tsx",
   "apps/web/src/screens/RevokeSessionsScreen.tsx",
   "apps/web/src/screens/RevokeClientScreen.tsx",

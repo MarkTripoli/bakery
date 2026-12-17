@@ -8,11 +8,11 @@ import {
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { SegmentedControl } from "@bakery/ui";
 import { Loader2Icon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { InlineLink } from "@/components/ui/inline-link";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import { useBakeryApi } from "../../api/context.tsx";
 import type { WorkflowEditProposalResponse } from "../../api/client.ts";
@@ -391,23 +391,25 @@ export function SuggestedEditPanel(
           )}
         </p>
         {edits.stale ? null : (
-          <SegmentedControl
+          <ToggleGroup
             aria-label={translate("library.suggested.switch.label")}
-            name="suggested-edit-view"
-            onChange={(value) => edits.setView(value as SuggestionView)}
-            options={[
-              {
-                label: translate("library.suggested.switch.suggested"),
-                value: "suggested",
-              },
-              {
-                label: translate("library.suggested.switch.current"),
-                value: "current",
-              },
-            ]}
+            className="self-start"
+            data-name="suggested-edit-view"
+            onValueChange={(value) => {
+              if (value === "") return;
+              edits.setView(value as SuggestionView);
+            }}
+            type="single"
             value={edits.view}
-            variant="inline"
-          />
+            variant="outline"
+          >
+            <ToggleGroupItem className="pointer-coarse:h-11" value="suggested">
+              {translate("library.suggested.switch.suggested")}
+            </ToggleGroupItem>
+            <ToggleGroupItem className="pointer-coarse:h-11" value="current">
+              {translate("library.suggested.switch.current")}
+            </ToggleGroupItem>
+          </ToggleGroup>
         )}
         {edits.view === "suggested"
           ? (
