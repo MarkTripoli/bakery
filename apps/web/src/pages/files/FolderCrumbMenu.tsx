@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { ChevronDownIcon } from "lucide-react";
 import type { StorageFolderItem } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -9,6 +9,8 @@ import {
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { ActionMenu } from "./action-menu.tsx";
+import { EmptyDescription } from "@/components/ui/empty";
 
 export function FolderCrumbMenu(
   { parentId, current, parentName, nameOf, onOpen }: {
@@ -38,43 +40,40 @@ export function FolderCrumbMenu(
       : children.data?.pages.flatMap((page) => page.items) ?? [])
       .filter((item) => item.kind === "folder");
   const label = translate("files.siblings.label", { name: parentName });
+  const message = source.isError
+    ? (
+      <EmptyDescription role="alert">
+        {translate("files.siblings.error")}
+      </EmptyDescription>
+    )
+    : source.isPending
+    ? (
+      <EmptyDescription role="status">
+        {translate("files.siblings.loading")}
+      </EmptyDescription>
+    )
+    : null;
   return (
-    <UI.Popover
+    <ActionMenu
       label={label}
-      variant="interactive"
-      floating
       open={open}
       onOpenChange={setOpen}
-      trigger={<UI.IconGlyph name="chevron-down" size="small" />}
+      selection
+      trigger={<ChevronDownIcon aria-hidden="true" />}
       triggerLabel={label}
-    >
-      {source.isError
-        ? (
-          <UI.Text variant="muted" role="alert">
-            {translate("files.siblings.error")}
-          </UI.Text>
-        )
-        : source.isPending
-        ? (
-          <UI.Text variant="muted" role="status">
-            {translate("files.siblings.loading")}
-          </UI.Text>
-        )
-        : (
-          <UI.Menu
-            aria-label={label}
-            variant="selection"
-            items={folders.map((item) => ({
-              id: item.path,
-              label: nameOf(item),
-              selected: item.path === current.path,
-            }))}
-            onSelect={(path) => {
-              setOpen(false);
-              onOpen(path);
-            }}
-          />
-        )}
-    </UI.Popover>
+      triggerClassName="size-7 px-0"
+      message={message}
+      items={message === null
+        ? folders.map((item) => ({
+          id: item.path,
+          label: nameOf(item),
+          selected: item.path === current.path,
+        }))
+        : []}
+      onSelect={(path) => {
+        setOpen(false);
+        onOpen(path);
+      }}
+    />
   );
 }

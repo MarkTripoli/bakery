@@ -167,6 +167,10 @@
 @source "../pages/task-waiting/RouteWaiting.tsx";
 @source "../pages/task-waiting/WaitingFor.tsx";
 @source "../pages/TaskRunArchive.tsx";
+@source "../pages/files";
+@source "../pages/file-viewer";
+@source "../pages/FilesPage.tsx";
+@source "../pages/FileVersionPage.tsx";
 @source "../pages/issues";
 @source "../pages/batches";
 @source "../pages/IssuePage.tsx";

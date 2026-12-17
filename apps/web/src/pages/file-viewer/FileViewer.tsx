@@ -7,10 +7,22 @@ import {
   useState,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
 import { ArtifactViewer } from "@/components/artifact-viewer";
 import { FilePreviewUnavailable } from "@/components/file-preview-unavailable";
-import { FileIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ClipboardListIcon,
+  CodeIcon,
+  EllipsisIcon,
+  FileIcon,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { codeLanguage } from "@/lib/code-language";
+import type { DiffPosition } from "@/lib/code-diff";
+import { type PatchFile, parsePatch } from "@/lib/code-patch";
 import { LoadFailedState, NothingHereState } from "@/components/states";
 import type {
   ArtifactResponse,
@@ -29,6 +41,7 @@ import { kindText } from "../files/files-state.ts";
 import { type FileView, fileViewOf, formattedJson } from "./file-view.ts";
 import { isPatchFile } from "./patch-file.ts";
 import { usePatchReview } from "./use-patch-review.ts";
+import { ActionMenu } from "../files/action-menu.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useArtifactDownload } from "./use-artifact-download.ts";
 import { useBlobUrl, useFileContent } from "./use-file-content.ts";
@@ -68,7 +81,7 @@ export function FileViewer({
   const patchReview = usePatchReview();
   const formatCount = patchReview.formatCount;
   const diffPosition = useRef<
-    | Readonly<{ versionId: string | undefined; position: UI.DiffPosition }>
+    | Readonly<{ versionId: string | undefined; position: DiffPosition }>
     | undefined
   >(undefined);
   const open = viewing !== null;
@@ -92,7 +105,7 @@ export function FileViewer({
     values?: Readonly<Record<string, string | number>>,
   ) => string;
   const typeLabel = kindText(artifact.artifactType, t);
-  const icon = artifact.artifactType === "patch"
+  const icon: FileIconKind = artifact.artifactType === "patch"
     ? "code"
     : artifact.artifactType === "plan"
     ? "plan"
@@ -132,12 +145,12 @@ export function FileViewer({
   const patch = useMemo(
     () =>
       text !== undefined && isPatchFile(mediaType, artifact.name)
-        ? UI.parsePatch(text, truncated)
+        ? parsePatch(text, truncated)
         : null,
     [text, truncated, mediaType, artifact.name],
   );
   const markdownLabels = useMarkdownLabels();
-  const switchName = useId();
+  const wrapId = useId();
   const [asSource, setAsSource] = useState(false);
   const [wrap, setWrap] = useState(true);
   const [actualSize, setActualSize] = useState(false);
@@ -208,7 +221,9 @@ export function FileViewer({
       );
     }
     const loading = (
-      <UI.Text variant="muted">{t("tasks.fileViewer.loading")}</UI.Text>
+      <p className="text-sm text-muted-foreground">
+        {t("tasks.fileViewer.loading")}
+      </p>
     );
     if (current.state === "loading") return loading;
     if (textual) {
@@ -244,54 +259,60 @@ export function FileViewer({
     );
   };
   const truncatedNotice = truncated && (
-    <UI.Inline>
-      <UI.Text variant="muted">
+    <div className="flex flex-wrap items-center gap-2">
+      <p className="text-sm text-muted-foreground">
         {t(
           tooLarge
             ? "tasks.fileViewer.truncatedTooLarge"
             : "tasks.fileViewer.truncated",
         )}
-      </UI.Text>
+      </p>
       {tooLarge && (
-        <UI.Link
-          href={`/tasks/${taskId}/artifacts/${artifact.id}`}
-          variant="button"
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="pointer-coarse:h-11"
         >
-          {t("tasks.fileViewer.openPage")}
-        </UI.Link>
+          <a href={`/tasks/${taskId}/artifacts/${artifact.id}`}>
+            {t("tasks.fileViewer.openPage")}
+          </a>
+        </Button>
       )}
-    </UI.Inline>
+    </div>
   );
   const viewToggle = (patch !== null ||
     fileView.kind === "markdown" || formatted !== null) && (
-    <UI.SegmentedControl
+    <ToggleGroup
       aria-label={t("tasks.fileViewer.view")}
-      name={switchName}
-      onChange={(value) => setAsSource(value === "source")}
-      options={[
-        {
-          value: "shaped",
-          label: t(
-            patch !== null
-              ? "tasks.fileViewer.diff.view"
-              : fileView.kind === "markdown"
-              ? "tasks.fileViewer.preview"
-              : "tasks.fileViewer.formatted",
-          ),
-        },
-        {
-          value: "source",
-          label: t(
-            fileView.kind === "markdown"
-              ? "tasks.fileViewer.source"
-              : "tasks.fileViewer.raw",
-          ),
-        },
-      ]}
+      type="single"
+      variant="outline"
+      size="sm"
       value={asSource ? "source" : "shaped"}
-    />
+      onValueChange={(value) => {
+        if (value === "") return;
+        setAsSource(value === "source");
+      }}
+    >
+      <ToggleGroupItem value="shaped" className="pointer-coarse:h-11">
+        {t(
+          patch !== null
+            ? "tasks.fileViewer.diff.view"
+            : fileView.kind === "markdown"
+            ? "tasks.fileViewer.preview"
+            : "tasks.fileViewer.formatted",
+        )}
+      </ToggleGroupItem>
+      <ToggleGroupItem value="source" className="pointer-coarse:h-11">
+        {t(
+          fileView.kind === "markdown"
+            ? "tasks.fileViewer.source"
+            : "tasks.fileViewer.raw",
+        )}
+      </ToggleGroupItem>
+    </ToggleGroup>
   );
-  const diffBody = (files: readonly UI.PatchFile[]) => (
+  const diffBody = (files: readonly PatchFile[]) => (
     <ArtifactViewer
       content={{
         kind: "diff",
@@ -312,12 +333,21 @@ export function FileViewer({
       size="fill"
       toolbar={metaInToolbar
         ? (
-          <UI.Inline variant="between" data-file-row="">
-            <UI.Text variant="muted">{meta}</UI.Text>
-            <UI.Inline>{viewToggle}</UI.Inline>
-          </UI.Inline>
+          <div
+            className="flex flex-wrap items-center justify-between gap-2"
+            data-file-row=""
+          >
+            <p className="text-sm text-muted-foreground">{meta}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {viewToggle}
+            </div>
+          </div>
         )
-        : <UI.Inline>{viewToggle}</UI.Inline>}
+        : (
+          <div className="flex flex-wrap items-center gap-2">
+            {viewToggle}
+          </div>
+        )}
     />
   );
   const textBody = (shown: string) => (
@@ -335,35 +365,41 @@ export function FileViewer({
             ? formatted === null ? "text" : "json"
             : fileView.kind === "active"
             ? "text"
-            : UI.codeLanguage(version?.mediaType ?? "", artifact.name),
+            : codeLanguage(version?.mediaType ?? "", artifact.name),
         }}
       footer={truncatedNotice}
       frame="bare"
       label={heading}
       size="fill"
       toolbar={
-        <UI.Inline
-          variant={metaInToolbar ? "between" : undefined}
+        <div
+          className={metaInToolbar
+            ? "flex flex-wrap items-center justify-between gap-2"
+            : "flex flex-wrap items-center gap-2"}
           data-file-row={metaInToolbar ? "" : undefined}
         >
-          {metaInToolbar && <UI.Text variant="muted">{meta}</UI.Text>}
-          <UI.Inline>
+          {metaInToolbar && (
+            <p className="text-sm text-muted-foreground">{meta}</p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
             {viewToggle}
             {!rendered && (
-              <UI.Switch
-                checked={wrap}
-                onChange={(event) => setWrap(event.currentTarget.checked)}
-              >
-                {t("tasks.fileViewer.wrap")}
-              </UI.Switch>
+              <div className="flex items-center gap-2">
+                <Switch
+                  id={wrapId}
+                  checked={wrap}
+                  onCheckedChange={setWrap}
+                />
+                <Label htmlFor={wrapId}>{t("tasks.fileViewer.wrap")}</Label>
+              </div>
             )}
             {fileView.kind === "active" && (
-              <UI.Text variant="muted">
+              <p className="text-sm text-muted-foreground">
                 {t("tasks.fileViewer.activeAsText")}
-              </UI.Text>
+              </p>
             )}
-          </UI.Inline>
-        </UI.Inline>
+          </div>
+        </div>
       }
     />
   );
@@ -437,6 +473,18 @@ export function FileViewer({
   );
 }
 
+type FileIconKind = "code" | "plan" | "file";
+
+function FileKindIcon({ kind }: Readonly<{ kind: FileIconKind }>) {
+  if (kind === "code") {
+    return <CodeIcon aria-hidden="true" className="size-4 shrink-0" />;
+  }
+  if (kind === "plan") {
+    return <ClipboardListIcon aria-hidden="true" className="size-4 shrink-0" />;
+  }
+  return <FileIcon aria-hidden="true" className="size-4 shrink-0" />;
+}
+
 type PanelAction = Readonly<{
   id: string;
   label: string;
@@ -463,7 +511,7 @@ function FilePanel(
     artifactId: string;
     body: ReactNode;
     heading: string;
-    icon: UI.IconGlyphName;
+    icon: FileIconKind;
     meta: string;
     onBack: () => void;
     taskId: string;
@@ -502,80 +550,94 @@ function FilePanel(
   ];
   const openLabel = t("tasks.tools.artifacts.openFullPage");
   return (
-    <UI.PaneSection data-ui-region="tool-artifacts-viewer">
-      <UI.Stack gap="compact">
-        <UI.Inline variant="between" data-file-header="">
-          <UI.Inline gap="compact">
-            <UI.IconButton
-              label={t("tasks.tools.artifacts.back")}
+    <section
+      data-ui-region="tool-artifacts-viewer"
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+    >
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+        <div
+          className="flex flex-wrap items-center justify-between gap-2"
+          data-file-header=""
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("tasks.tools.artifacts.back")}
               onClick={onBack}
-              variant="compact"
+              className="pointer-coarse:size-11"
             >
-              <UI.IconGlyph name="back" />
-            </UI.IconButton>
-            <UI.IconGlyph name={icon} />
-            <UI.Heading level="section">{heading}</UI.Heading>
-          </UI.Inline>
+              <ArrowLeftIcon aria-hidden="true" />
+            </Button>
+            <FileKindIcon kind={icon} />
+            <h2 className="m-0 min-w-0 truncate text-base font-medium">
+              {heading}
+            </h2>
+          </div>
           {phone
             ? (
-              <UI.Inline>
-                <UI.Popover
+              <div className="flex items-center gap-2">
+                <ActionMenu
                   align="end"
-                  floating
                   label={t("tasks.tools.artifacts.fileActions")}
                   open={menuOpen}
                   onOpenChange={setMenuOpen}
-                  trigger={<UI.IconGlyph name="ellipsis" />}
-                  triggerAppearance="toolbar"
+                  trigger={<EllipsisIcon aria-hidden="true" />}
                   triggerLabel={t("tasks.tools.artifacts.fileActions")}
                   triggerTitle={t("tasks.tools.artifacts.fileActions")}
-                  variant="interactive"
-                >
-                  <UI.Menu
-                    aria-label={t("tasks.tools.artifacts.fileActions")}
-                    items={[
-                      { id: "open", label: openLabel, href: path },
-                      ...all.map((action) => ({
-                        id: action.id,
-                        label: action.label,
-                        disabled: action.disabled,
-                      })),
-                    ]}
-                    onSelect={(id) => {
-                      setMenuOpen(false);
-                      all.find((action) => action.id === id)?.run();
-                    }}
-                  />
-                </UI.Popover>
-              </UI.Inline>
+                  items={[
+                    { id: "open", label: openLabel, href: path },
+                    ...all.map((action) => ({
+                      id: action.id,
+                      label: action.label,
+                      disabled: action.disabled,
+                    })),
+                  ]}
+                  onSelect={(id) => {
+                    setMenuOpen(false);
+                    all.find((action) => action.id === id)?.run();
+                  }}
+                />
+              </div>
             )
             : (
-              <UI.Inline gap="compact">
+              <div className="flex flex-wrap items-center gap-1">
                 {all.map((action) => (
-                  <UI.Button
+                  <Button
+                    type="button"
                     aria-disabled={action.disabled}
                     key={action.id}
-                    onClick={action.run}
-                    variant="quiet"
+                    onClick={action.disabled ? undefined : action.run}
+                    variant="ghost"
+                    size="sm"
+                    className="pointer-coarse:h-11"
                   >
                     {action.label}
-                  </UI.Button>
+                  </Button>
                 ))}
-                <UI.Link href={path} variant="button">{openLabel}</UI.Link>
-              </UI.Inline>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="pointer-coarse:h-11"
+                >
+                  <a href={path}>{openLabel}</a>
+                </Button>
+              </div>
             )}
-        </UI.Inline>
+        </div>
         {(versionControl || meta) && (
-          <UI.Inline gap="compact">
+          <div className="flex flex-wrap items-center gap-2">
             {versionControl}
-            {meta && <UI.Text variant="muted">{meta}</UI.Text>}
-          </UI.Inline>
+            {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
+          </div>
         )}
-        <UI.VisuallyHidden role="status">
+        <span role="status" className="sr-only">
           {linkOutcome ?? announcement}
-        </UI.VisuallyHidden>
+        </span>
         {body}
-      </UI.Stack>
-    </UI.PaneSection>
+      </div>
+    </section>
   );
 }

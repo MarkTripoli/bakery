@@ -1,4 +1,4 @@
-import * as UI from "@bakery/ui";
+import { codeLanguage } from "@/lib/code-language";
 
 export type FileView =
   | Readonly<{ kind: "text" | "markdown" | "json" | "active" | "other" }>
@@ -78,7 +78,7 @@ function viewOfMediaType(type: string): FileView | null {
   }
   if (
     type.startsWith("text/") || TEXT_MEDIA_TYPES.has(type) ||
-    UI.codeLanguage(type, "") !== "text"
+    codeLanguage(type, "") !== "text"
   ) return { kind: "text" };
   return /^(image|video|audio)\//.test(type) ? { kind: "other" } : null;
 }
