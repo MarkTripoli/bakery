@@ -92,6 +92,8 @@
 @source "../pages/library/MemoryFactActions.tsx";
 @source "../pages/library/ApprovalPanel.tsx";
 @source "../pages/library/SeatEditor.tsx";
+@source "../pages/library/EditorPanel.tsx";
+@source "../pages/library/WorkflowEditorPage.tsx";
 @source "../screens/DefaultAgentsScreen.tsx";
 @source "../pages/library/SkillGrantRow.tsx";
 @source "../pages/library/NewWorkflowDialog.tsx";

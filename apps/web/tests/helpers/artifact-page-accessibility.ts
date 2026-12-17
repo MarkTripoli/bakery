@@ -20,7 +20,7 @@ test(
   async ({ page }, testInfo) => {
     await stubArtifactPage(page);
     await page.goto(PATH);
-    await expect(page.locator('[data-ui-component="artifactViewer"]'))
+    await expect(page.locator('[data-slot="artifact-viewer"]'))
       .toBeVisible();
     await assertNoOverflow(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -58,7 +58,7 @@ for (
         "dir",
         presentation.direction,
       );
-      await expect(page.locator('[data-ui-component="artifactViewer"]'))
+      await expect(page.locator('[data-slot="artifact-viewer"]'))
         .toBeVisible();
       await assertNoOverflow(page);
       await page.screenshot({

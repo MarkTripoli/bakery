@@ -8,7 +8,11 @@ export async function canvasSettled(page: Page): Promise<void> {
   );
   await page.waitForFunction(
     () => {
-      if (document.querySelector(".ui-canvas-frame__loading") !== null) {
+      if (
+        document.querySelector(
+          ".ui-canvas-frame__loading, [data-slot=canvas-frame-loading]",
+        ) !== null
+      ) {
         return false;
       }
       const canvas = document.querySelector(

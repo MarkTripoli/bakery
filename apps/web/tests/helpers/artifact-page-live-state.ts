@@ -181,7 +181,7 @@ test("a newer revision shows the stale notice and keeps the viewed revision and 
   const search = new URL(page.url()).searchParams;
   expect(search.get("version")).toBe(VERSION_ID);
   expect(search.get("comment")).toBe(COMMENT_ID);
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toContainText(CONTENT.trim());
 
   const link = page.getByTestId("artifact-retrieval-open-newest");
@@ -209,7 +209,7 @@ test("a dropped event socket shows the reconnecting notice until the stream resu
   await expect(page.getByRole("button", { name: "Retry connection" }))
     .toBeVisible();
   // The page keeps serving the last verified revision while it reconnects.
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toContainText(CONTENT.trim());
 
   await expect.poll(() => stream.connections(), { timeout: 10_000 })
@@ -222,7 +222,7 @@ test("a socket that never connected stays silent and the page keeps working", as
   await stubArtifactPage(page);
   await page.routeWebSocket(/\/v1\/events/, (socket) => socket.close());
   await page.goto(PATH);
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toContainText(CONTENT.trim());
   await expect(page.getByText("Reconnecting", { exact: true })).toHaveCount(0);
 });
@@ -242,7 +242,7 @@ test("retry after the server rejects the socket reconnects and clears the notice
   await page.getByRole("button", { name: "Retry connection" }).click();
   await expect.poll(() => stream.subscribes.length).toBe(2);
   await expect(page.getByText("Reconnecting", { exact: true })).toHaveCount(0);
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toContainText(CONTENT.trim());
 });
 
@@ -261,7 +261,7 @@ test("a retry that is rejected again keeps the reconnecting notice", async ({ pa
   await expect(page.getByText("Reconnecting", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry connection" }))
     .toBeVisible();
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toContainText(CONTENT.trim());
 });
 

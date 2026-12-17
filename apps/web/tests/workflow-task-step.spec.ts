@@ -143,7 +143,7 @@ test.describe("workflow editor: a tall step panel", () => {
     await stepEditor(page, { steps: [task({})] });
     await selectStep(page, "ask_agent");
     await page.getByText("Advanced", { exact: true }).click();
-    const panel = page.locator("[data-ui-component='sidePanel']");
+    const panel = page.locator("[data-slot='side-panel']");
     const last = panel.locator("input, select, textarea, button").last();
     const box = await panel.boundingBox();
     await page.mouse.move(box!.x + box!.width / 2, box!.y + 120);

@@ -1,21 +1,71 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import {
-  type ArtifactViewerContent,
-  CodeBlock,
-  VersionPicker,
-} from "@bakery/ui";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   ArtifactLayout,
   type ArtifactLayoutNotice,
 } from "@/components/artifact-layout";
 import { ArtifactTombstone } from "@/components/artifact-tombstone";
-import { ArtifactViewer } from "@/components/artifact-viewer";
+import {
+  ArtifactViewer,
+  type ArtifactViewerContent,
+} from "@/components/artifact-viewer";
 import { Badge } from "@/components/ui/badge";
+import { CodeBlock } from "@/components/ui/code-block";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { Button } from "@/components/ui/button";
 import { LoaderCircleIcon } from "lucide-react";
 import { useShellViewport } from "../app/responsive.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
+
+function VersionPicker(
+  { label, value, versions, onChange, labelHidden = false, name }: {
+    readonly label: ReactNode;
+    readonly value: string;
+    readonly versions: readonly {
+      readonly id: string;
+      readonly label: string;
+      readonly disabled?: boolean;
+    }[];
+    readonly onChange: (versionId: string) => void;
+    readonly labelHidden?: boolean;
+    readonly name?: string;
+  },
+) {
+  const selectId = useId();
+  return (
+    <div
+      data-slot="version-picker"
+      data-variant="select"
+      data-state="ready"
+      className="flex min-w-0 flex-wrap items-center gap-2"
+    >
+      <Label
+        htmlFor={selectId}
+        className={cn(labelHidden && "sr-only")}
+      >
+        {label}
+      </Label>
+      <NativeSelect
+        id={selectId}
+        data-paged-list={name}
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+      >
+        {versions.map((version) => (
+          <option
+            key={version.id}
+            value={version.id}
+            disabled={version.disabled}
+          >
+            {version.label}
+          </option>
+        ))}
+      </NativeSelect>
+    </div>
+  );
+}
 
 export type ArtifactEvidence = {
   readonly title: string;

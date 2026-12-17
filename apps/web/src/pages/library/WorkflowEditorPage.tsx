@@ -1,21 +1,20 @@
 import {
+  type ReactNode,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useReducer,
   useRef,
   useState,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertDialog,
-  CanvasFrame,
-  CodeEditor,
-  PageHeader,
-  type PaneSize,
-  StatTile,
-  StatusDot,
-} from "@bakery/ui";
+import { CanvasFrame } from "@/components/ui/canvas-frame";
+import { CodeEditor } from "@/components/ui/code/code-editor";
+import type { PaneSize } from "@/components/ui/side-panel";
+import { StatTile } from "@/components/ui/stat-tile";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusDot } from "../issues/status-dot.tsx";
 import {
   BookIcon,
   ChevronDownIcon,
@@ -34,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -2540,7 +2540,7 @@ export function WorkflowEditorPage(
         data-testid="editor-unchecked"
       >
         <span data-testid="editor-problems">
-          <StatusDot size="small" tone="neutral">
+          <StatusDot className="text-xs" tone="neutral">
             {translate("library.editor.check.notChecked")}
           </StatusDot>
         </span>
@@ -2552,7 +2552,7 @@ export function WorkflowEditorPage(
     : chip === "clean"
     ? (
       <span data-testid="editor-problems">
-        <StatusDot size="small" tone="success">{problemWord}</StatusDot>
+        <StatusDot className="text-xs" tone="success">{problemWord}</StatusDot>
       </span>
     )
     : (
@@ -2562,7 +2562,7 @@ export function WorkflowEditorPage(
         data-testid="editor-problems"
         onClick={() => setProblemsOpen(true)}
       >
-        <StatusDot size="small" tone="warning">
+        <StatusDot className="text-xs" tone="warning">
           {translate("library.editor.check.fix" as never, {
             count: problemCount,
           })}
@@ -2701,14 +2701,17 @@ export function WorkflowEditorPage(
         data-ui-region="workflow-readouts"
       >
         <StatTile
+          variant="readout"
           label={translate("library.editor.readout.steps" as never)}
           value={steps.length}
         />
         <StatTile
+          variant="readout"
           label={translate("library.editor.readout.agents" as never)}
           value={agentSteps}
         />
         <StatTile
+          variant="readout"
           label={translate("library.editor.readout.approvals" as never)}
           value={approvalSteps}
         />
@@ -2723,10 +2726,9 @@ export function WorkflowEditorPage(
         {(["steps", "agents", "approvals"] as const).map((name) => (
           <StatTile
             key={name}
+            variant="readout"
             label={translate(`library.editor.readout.${name}`)}
-            value={
-              <Skeleton className="motion-reduce:animate-none h-4 w-full" />
-            }
+            value={<Skeleton className="motion-reduce:animate-none h-4 w-12" />}
           />
         ))}
       </div>
@@ -2885,7 +2887,7 @@ export function WorkflowEditorPage(
         />
       )}
       {attaching === null ? null : (
-        <AlertDialog
+        <ConfirmDialog
           open
           title={say("confirm.title", {})}
           onOpenChange={(open) => {
@@ -2948,10 +2950,10 @@ export function WorkflowEditorPage(
               {say("confirm.stop", {})}
             </p>
           </div>
-        </AlertDialog>
+        </ConfirmDialog>
       )}
       {removingOther === null ? null : (
-        <AlertDialog
+        <ConfirmDialog
           open
           title={removingOther.owner === ""
             ? say("removeOther.titleUnnamed", {})
@@ -2989,7 +2991,7 @@ export function WorkflowEditorPage(
               ? say("removeOther.bodyUnnamed", {})
               : say("removeOther.body", { owner: removingOther.owner })}
           </p>
-        </AlertDialog>
+        </ConfirmDialog>
       )}
       {savingToLibrary === null || workflow.data === undefined
         ? null
@@ -3022,9 +3024,8 @@ export function WorkflowEditorPage(
         : null}
       {publishOpen && draft !== null
         ? (
-          <AlertDialog
+          <ConfirmDialog
             open
-            variant="destructive"
             title={unused !== undefined
               ? translate("library.editor.publish.useTitle", {
                 version: String(unused.revision),
@@ -3161,7 +3162,7 @@ export function WorkflowEditorPage(
                   {translate("library.editor.publish.nothingBody")}
                 </p>
               )}
-          </AlertDialog>
+          </ConfirmDialog>
         )
         : null}
       {codeOpen && draft !== null
@@ -3302,4 +3303,46 @@ function skillsOf(
     Number(a.status === "available") - Number(b.status === "available")
   );
   return { kind: "ready", rows };
+}
+
+function ConfirmDialog(
+  {
+    title,
+    state = "open",
+    onOpenChange,
+    cancelAction,
+    confirmAction,
+    children,
+  }: Readonly<{
+    open: boolean;
+    title: ReactNode;
+    state?: "open" | "confirming";
+    onOpenChange: (open: boolean) => void;
+    cancelAction: ReactNode;
+    confirmAction?: ReactNode;
+    children: ReactNode;
+  }>,
+) {
+  const bodyId = useId();
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent
+        aria-busy={state === "confirming" || undefined}
+        aria-describedby={bodyId}
+        data-state-detail={state}
+        onInteractOutside={(event) => event.preventDefault()}
+        role="alertdialog"
+        showCloseButton={false}
+      >
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="text-sm" id={bodyId}>{children}</div>
+        <DialogFooter>
+          {cancelAction}
+          {confirmAction}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }

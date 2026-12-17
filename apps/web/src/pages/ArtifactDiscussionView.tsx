@@ -1,6 +1,10 @@
 import type { ComponentProps, MutableRefObject, ReactNode, Ref } from "react";
 import type { MentionField } from "../mentions/useMentionField.tsx";
-import { ArtifactDiscussion, CodeBlock, SendToAgentDialog } from "@bakery/ui";
+import {
+  ArtifactDiscussion,
+  SendToAgentDialog,
+} from "@/components/artifact-discussion";
+import { CodeBlock } from "@/components/ui/code-block";
 import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

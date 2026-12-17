@@ -1,6 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { markedNodes } from "@/components/ui/code/invisible-marks";
 
 export type CodeBlockProps = Omit<HTMLAttributes<HTMLElement>, "children"> & {
   code: string;
@@ -55,7 +56,7 @@ export function CodeBlock(
       data-slot="code-block"
       data-state={state}
       data-variant={variant}
-    ><code data-language={language}>{language === "diff" ? diffLines(text) : text}</code>{copied
+    ><code data-language={language}>{language === "diff" ? diffLines(text) : markedNodes(text)}</code>{copied
       ? <span aria-live="polite" className="sr-only">Copied</span>
       : null}</pre>
   );

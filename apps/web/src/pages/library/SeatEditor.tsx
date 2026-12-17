@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import { DataTable } from "@/components/ui/data-table";
+import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { HelpTip } from "@/components/help-tip";
+import { Notice } from "@/components/page-layout";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { SeatCatalog } from "./seat-catalog.ts";
 import type { DeclaredInput, SeatFill, SeatProblem } from "./seat-call.ts";
@@ -48,7 +56,6 @@ export function SeatEditor(
   const { translate } = useI18n();
   const say = (key: string, values?: Record<string, string | number>) =>
     translate(`library.editor.seat.${key}` as never, values as never);
-  const closeLabel = translate("core.actions.close");
   const base = `seat-${seat.id}`;
   const root = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState<SeatForm>(() =>
@@ -59,7 +66,7 @@ export function SeatEditor(
   const [status, setStatus] = useState<string | null>(null);
   useEffect(() => {
     root.current?.querySelector<HTMLInputElement>(
-      'input[type="radio"]:checked',
+      '[role="radio"][data-state="checked"]',
     )?.focus();
   }, []);
   const change = (next: SeatForm) => {
@@ -172,31 +179,36 @@ export function SeatEditor(
   const kinds = ["agent", "person", "workflow"] as const;
   return (
     <div data-seat-editor={seat.id} ref={root}>
-      <UI.Stack gap="standard">
-        <UI.Text variant="strong">
+      <div className="flex flex-col gap-4">
+        <p className="m-0 text-sm font-medium">
           {say("heading", { seat: seat.seat })}
-        </UI.Text>
-        <UI.Stack
-          aria-label={say("filledBy")}
-          gap="tight"
-          role="radiogroup"
-        >
-          <UI.Text variant="strong">{say("filledBy")}</UI.Text>
-          {kinds.map((kind) => (
-            <UI.Radio
-              checked={form.kind === kind}
-              key={kind}
-              name={`${base}-kind`}
-              onChange={() => change({ ...form, kind })}
-              value={kind}
-            >
-              {say(`kind.${kind}`)}
-            </UI.Radio>
-          ))}
-        </UI.Stack>
+        </p>
+        <div className="flex flex-col gap-1">
+          <p className="m-0 text-sm font-medium" id={`${base}-kind-label`}>
+            {say("filledBy")}
+          </p>
+          <RadioGroup
+            aria-labelledby={`${base}-kind-label`}
+            className="gap-0"
+            name={`${base}-kind`}
+            onValueChange={(value) =>
+              change({ ...form, kind: value as typeof form.kind })}
+            value={form.kind}
+          >
+            {kinds.map((kind) => (
+              <label
+                className="flex min-h-9 items-center gap-2 text-sm pointer-coarse:min-h-11"
+                key={kind}
+              >
+                <RadioGroupItem value={kind} />
+                {say(`kind.${kind}`)}
+              </label>
+            ))}
+          </RadioGroup>
+        </div>
         {form.kind === "agent"
           ? (
-            <UI.Combobox
+            <Combobox
               id={`${base}-agent`}
               label={say("agent.label")}
               onChange={(event) =>
@@ -208,42 +220,51 @@ export function SeatEditor(
           : null}
         {form.kind === "person"
           ? (
-            <UI.Field
+            <FormField
               hint={say("person.roleHelp")}
               htmlFor={`${base}-role`}
               label={say("person.role")}
             >
-              <UI.TextInput
+              <Input
+                aria-describedby={fieldDescription(
+                  `${base}-role`,
+                  undefined,
+                  say("person.roleHelp"),
+                )}
                 autoComplete="off"
                 id={`${base}-role`}
                 name={`${base}-role`}
-                onChange={(value) => change({ ...form, role: value })}
+                onChange={(event) =>
+                  change({ ...form, role: event.currentTarget.value })}
                 type="text"
                 value={form.role}
               />
-            </UI.Field>
+            </FormField>
           )
           : null}
         {form.kind === "workflow"
           ? catalog.state === "loading"
-            ? <UI.Text variant="muted">{say("loading")}</UI.Text>
+            ? (
+              <p className="m-0 text-sm text-muted-foreground">
+                {say("loading")}
+              </p>
+            )
             : catalog.state === "failed"
             ? (
-              <UI.InlineNotice role="status" tone="error">
+              <Notice role="status" tone="error">
                 {say("loadFailed")}
-              </UI.InlineNotice>
+              </Notice>
             )
             : (
               <>
-                <UI.Combobox
+                <Combobox
                   error={sentence(at("workflow"))}
                   help={
-                    <UI.HelpTip
-                      closeLabel={closeLabel}
+                    <HelpTip
                       label={say("workflow.label")}
                     >
                       {say("workflow.help")}
-                    </UI.HelpTip>
+                    </HelpTip>
                   }
                   id={`${base}-workflow`}
                   label={say("workflow.label")}
@@ -260,15 +281,14 @@ export function SeatEditor(
                   value={form.workflowId}
                 />
                 {form.workflowId === "" ? null : (
-                  <UI.Combobox
+                  <Combobox
                     error={sentence(at("version"))}
                     help={
-                      <UI.HelpTip
-                        closeLabel={closeLabel}
+                      <HelpTip
                         label={say("version.label")}
                       >
                         {say("version.help")}
-                      </UI.HelpTip>
+                      </HelpTip>
                     }
                     id={`${base}-version`}
                     label={say("version.label")}
@@ -297,11 +317,11 @@ export function SeatEditor(
                 {version === undefined || version.inputs.length === 0
                   ? null
                   : (
-                    <UI.Stack gap="compact">
-                      <UI.Text variant="strong">
+                    <div className="flex flex-col gap-2">
+                      <p className="m-0 text-sm font-medium">
                         {say("inputs.heading")}
-                      </UI.Text>
-                      <UI.DataTable<DeclaredInput>
+                      </p>
+                      <DataTable<DeclaredInput>
                         caption={say("inputs.heading")}
                         captionHidden
                         columns={[
@@ -310,16 +330,16 @@ export function SeatEditor(
                             width: "28%",
                             header: say("inputs.input"),
                             cell: (input) => (
-                              <UI.Inline gap="compact">
+                              <div className="flex flex-wrap items-center gap-2">
                                 {input.name}
                                 {input.required
                                   ? (
-                                    <UI.Badge tone="neutral">
+                                    <Badge variant="secondary">
                                       {say("inputs.required")}
-                                    </UI.Badge>
+                                    </Badge>
                                   )
                                   : null}
-                              </UI.Inline>
+                              </div>
                             ),
                           },
                           {
@@ -329,8 +349,8 @@ export function SeatEditor(
                             cell: (input) => {
                               const source = form.inputs[input.name];
                               return (
-                                <UI.Stack gap="tight">
-                                  <UI.Combobox
+                                <div className="flex flex-col gap-1">
+                                  <Combobox
                                     error={sentence(inputProblem(input.name))}
                                     id={`${base}-from-${input.name}`}
                                     label={say("inputs.comesFrom")}
@@ -345,23 +365,27 @@ export function SeatEditor(
                                   />
                                   {source?.kind === "fixed"
                                     ? (
-                                      <UI.TextInput
+                                      <Input
                                         aria-label={say("source.fixedValue", {
                                           input: input.name,
                                         })}
                                         autoComplete="off"
                                         id={`${base}-fixed-${input.name}`}
                                         name={`${base}-fixed-${input.name}`}
-                                        onChange={(value) =>
+                                        onChange={(event) =>
                                           change(
-                                            withFixedText(form, input, value),
+                                            withFixedText(
+                                              form,
+                                              input,
+                                              event.currentTarget.value,
+                                            ),
                                           )}
                                         type="text"
                                         value={String(source.value)}
                                       />
                                     )
                                     : null}
-                                </UI.Stack>
+                                </div>
                               );
                             },
                           },
@@ -369,33 +393,35 @@ export function SeatEditor(
                         getRowKey={(input) => input.name}
                         rows={[...version.inputs]}
                       />
-                      <UI.Text variant="muted">
+                      <p className="m-0 text-sm text-muted-foreground">
                         {say("inputs.outputs")}
-                      </UI.Text>
-                    </UI.Stack>
+                      </p>
+                    </div>
                   )}
               </>
             )
           : null}
-        {seatLevel === undefined
-          ? null
-          : (
-            <UI.InlineNotice role="status" tone="error">
-              {sentence(seatLevel)}
-            </UI.InlineNotice>
-          )}
-        <UI.Inline gap="compact">
-          <UI.Button onClick={save} variant="primary">
+        {seatLevel === undefined ? null : (
+          <Notice role="status" tone="error">
+            {sentence(seatLevel)}
+          </Notice>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={save} type="button" variant="default">
             {say("save")}
-          </UI.Button>
-          <UI.Button onClick={onCancel} variant="secondary">
+          </Button>
+          <Button onClick={onCancel} type="button" variant="outline">
             {say("cancel")}
-          </UI.Button>
-        </UI.Inline>
+          </Button>
+        </div>
         {status === null
           ? null
-          : <UI.Text role="status" variant="muted">{status}</UI.Text>}
-      </UI.Stack>
+          : (
+            <p className="m-0 text-sm text-muted-foreground" role="status">
+              {status}
+            </p>
+          )}
+      </div>
     </div>
   );
 }

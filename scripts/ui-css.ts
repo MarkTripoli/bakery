@@ -264,6 +264,8 @@ const tailwindSourceFiles = new Set([
   "apps/web/src/pages/library/MemoryFactActions.tsx",
   "apps/web/src/pages/library/ApprovalPanel.tsx",
   "apps/web/src/pages/library/SeatEditor.tsx",
+  "apps/web/src/pages/library/EditorPanel.tsx",
+  "apps/web/src/pages/library/WorkflowEditorPage.tsx",
   "apps/web/src/screens/DefaultAgentsScreen.tsx",
   "apps/web/src/pages/library/SkillGrantRow.tsx",
   "apps/web/src/pages/library/NewWorkflowDialog.tsx",

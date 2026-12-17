@@ -5,14 +5,25 @@ import {
   useEffect,
   useRef,
 } from "react";
-import * as UI from "@bakery/ui";
+import { XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { type PaneSize, SidePanel } from "@/components/ui/side-panel";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../../app/responsive.ts";
 
+const DISMISS_LABEL = "Close sheet";
+
 export type EditorPanelHost = {
   readonly viewport: ShellViewport;
-  readonly size: UI.PaneSize | undefined;
-  readonly onSizeChange: (size: UI.PaneSize) => void;
+  readonly size: PaneSize | undefined;
+  readonly onSizeChange: (size: PaneSize) => void;
   readonly sheetOpen: boolean;
   readonly onDismiss: () => void;
   readonly needsYou: string | undefined;
@@ -59,28 +70,30 @@ export function EditorPanel(
   }
 
   const body = (
-    <UI.Stack data-ui-region="editor-panel-body" gap="standard">
+    <div
+      className="flex flex-col gap-4"
+      data-ui-region="editor-panel-body"
+    >
       {lead}
       {children}
       {footer}
-    </UI.Stack>
+    </div>
   );
 
   if (wide) {
     return (
-      <UI.SidePanel
+      <SidePanel
         id={id}
         data-hideable={hideable}
         data-testid={testId ?? id}
         heading={
-          <UI.Heading
+          <h2
+            className="m-0 text-base font-medium outline-none"
             data-panel-title
-            level="subsection-compact"
-            rank={2}
             tabIndex={-1}
           >
             {title}
-          </UI.Heading>
+          </h2>
         }
         labels={{
           panel: label,
@@ -96,24 +109,44 @@ export function EditorPanel(
         })}
       >
         {body}
-      </UI.SidePanel>
+      </SidePanel>
     );
   }
 
   return (
-    <UI.Sheet
-      aria-label={label}
-      data-testid={testId ?? id}
-      id={id}
+    <Sheet
       onOpenChange={(open) => {
         if (!open) host.onDismiss();
       }}
       open={host.sheetOpen}
-      title={title}
-      variant={host.viewport === "tablet" ? "side" : "bottom"}
     >
-      {body}
-      {host.sheetOpen ? host.toast : null}
-    </UI.Sheet>
+      <SheetContent
+        aria-describedby={undefined}
+        aria-label={label}
+        className={host.viewport === "tablet"
+          ? "w-(--layout-menu)! max-w-full! gap-0 sm:max-w-none!"
+          : "max-h-[85dvh] gap-0"}
+        data-testid={testId ?? id}
+        id={id}
+        showCloseButton={false}
+        side={host.viewport === "tablet" ? "right" : "bottom"}
+      >
+        <SheetHeader className="flex-row items-center justify-between gap-4">
+          <SheetTitle>{title}</SheetTitle>
+          <SheetClose asChild>
+            <Button
+              aria-label={DISMISS_LABEL}
+              size="icon-sm"
+              type="button"
+              variant="ghost"
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          </SheetClose>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{body}</div>
+        {host.sheetOpen ? host.toast : null}
+      </SheetContent>
+    </Sheet>
   );
 }

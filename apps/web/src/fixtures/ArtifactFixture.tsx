@@ -6,7 +6,7 @@ import {
   ArtifactAgentDialogView,
   ArtifactDiscussionView,
 } from "../pages/ArtifactDiscussionView.tsx";
-import { CommentRail } from "@bakery/ui";
+import { CommentRail } from "@/components/artifact-discussion";
 import { Button } from "@/components/ui/button";
 import { ArtifactRevisionDetailsView } from "../pages/ArtifactRevisionDetailsView.tsx";
 import { artifactFixtureDetails } from "./artifact-fixture-data.ts";

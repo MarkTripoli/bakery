@@ -520,7 +520,7 @@ test.describe("artifact retrieval states", () => {
       .toContainText(CONTENT_SHA256);
     await page.getByTestId("artifact-retrieval-details-toggle")
       .click();
-    const descriptor = page.locator('[data-ui-component="artifactDescriptor"]');
+    const descriptor = page.locator('[data-slot="artifact-descriptor"]');
     await expect(descriptor).toBeVisible();
     await expect(descriptor).toContainText(CONTENT_SHA256);
     // The size reads in the files browser's units ("13 B"), not "13 bytes".
@@ -1488,7 +1488,7 @@ test.describe("artifact retrieval states", () => {
     // Inline previews now verify bytes automatically. Pin the authorized
     // first-tenant reads before switching, then prove the pending new scope
     // issues no byte read until its own metadata is authorized.
-    await expect(page.locator('[data-ui-component="artifactViewer"]'))
+    await expect(page.locator('[data-slot="artifact-viewer"]'))
       .toContainText(CONTENT.trim());
     const firstTenantReadCount = contentRequests.length;
     expect(firstTenantReadCount).toBeGreaterThan(0);
@@ -1519,7 +1519,7 @@ test.describe("artifact retrieval states", () => {
       .toContainText("other-tenant-stub");
     await expect(page.getByText(CONTENT_SHA256)).toHaveCount(0);
 
-    await expect(page.locator('[data-ui-component="artifactViewer"]'))
+    await expect(page.locator('[data-slot="artifact-viewer"]'))
       .toContainText(OTHER_CONTENT.trim());
     const previewRequests = contentRequests.slice(firstTenantReadCount);
     expect(previewRequests.length).toBeGreaterThan(0);

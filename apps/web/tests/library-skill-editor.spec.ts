@@ -277,8 +277,8 @@ for (
       }
       const code = page.getByTestId("skill-editor-preview").locator("pre code");
       await expect(code).toContainText('echo "hello" # a comment');
-      await expect(code.locator(".ui-syntax-string")).toHaveText('"hello"');
-      await expect(code.locator(".ui-syntax-comment")).toHaveText(
+      await expect(code.locator(".syntax-string")).toHaveText('"hello"');
+      await expect(code.locator(".syntax-comment")).toHaveText(
         "# a comment",
       );
       await still(page, "skill-editor-preview-code");
@@ -304,11 +304,11 @@ for (
       await row.click();
       const editor = page.getByTestId("skill-editor-text");
       await expect(
-        editor.locator(".ui-code-editor__glyph[data-tone='danger']:visible"),
+        editor.locator(".code-editor__glyph[data-tone='danger']:visible"),
       )
         .toHaveCount(1);
       const mark = editor.locator(
-        ".ui-code-editor__problem[data-tone='danger']",
+        ".code-editor__problem[data-tone='danger']",
       );
       await expect(mark).toHaveCSS("text-decoration-line", "underline");
       await expect(mark).toHaveCSS("text-decoration-style", "wavy");
@@ -333,7 +333,7 @@ for (
         name: /SKILL.md · line 3, column 22/,
       }).click();
       const editor = page.getByTestId("skill-editor-text");
-      const trigger = editor.locator(".ui-code-editor__tip-trigger");
+      const trigger = editor.locator(".code-editor__tip-trigger");
       const tip = editor.getByRole("tooltip");
       await expect(tip).toBeHidden();
       await trigger.hover();
@@ -362,7 +362,7 @@ for (
       }).click();
       const editor = page.getByTestId("skill-editor-text");
       const tip = editor.getByRole("tooltip");
-      await editor.locator(".ui-code-editor__tip-trigger").hover();
+      await editor.locator(".code-editor__tip-trigger").hover();
       await expect(tip).toBeVisible();
       await editor.locator(".cm-content").focus();
       await page.keyboard.press("Escape");
@@ -390,12 +390,12 @@ for (
         name: /SKILL.md · line 3, column 22/,
       }).click();
       const glyph = page.getByTestId("skill-editor-text").locator(
-        ".ui-code-editor__tip-trigger .ui-code-editor__glyph",
+        ".code-editor__tip-trigger .code-editor__glyph",
       );
       await expect(glyph).toBeVisible();
       const reach = await page.evaluate(() => {
-        const trigger = document.querySelector(".ui-code-editor__tip-trigger")!;
-        const box = trigger.querySelector(".ui-code-editor__glyph")!
+        const trigger = document.querySelector(".code-editor__tip-trigger")!;
+        const box = trigger.querySelector(".code-editor__glyph")!
           .getBoundingClientRect();
         const answers = (x: number, y: number) =>
           trigger.contains(document.elementFromPoint(x, y));
@@ -448,7 +448,7 @@ for (
       await expect(page.getByTestId("skill-editor-problems")).toHaveCount(
         viewport.phone ? 0 : 1,
       );
-      const marks = box.locator(".ui-code-editor__problem").filter({
+      const marks = box.locator(".code-editor__problem").filter({
         hasText: /three|HERE/,
       });
       await expect(marks).toHaveText("three");
@@ -695,7 +695,7 @@ for (
       });
       await page.goto(EDITOR);
       if (viewport.phone) await openFile(page, "SKILL.md");
-      const bar = page.locator(".ui-code-fold");
+      const bar = page.locator(".code-fold");
       await expect(bar).toContainText(
         "Front matter · lines 1–4 · name, description",
       );

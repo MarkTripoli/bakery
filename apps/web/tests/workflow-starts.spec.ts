@@ -489,7 +489,7 @@ const SIZES = [
   { width: 390, height: 844 },
 ];
 const PANEL =
-  "[data-ui-component='sidePanel'], [data-ui-component='sheet'][open]";
+  "[data-slot='side-panel'], [data-slot='sheet-content'][data-state='open']";
 
 async function openPanel(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size);
@@ -533,7 +533,7 @@ test.describe("workflow editor: the start panel is reachable", () => {
 
   test("the wheel moves the panel first and the page after it", async ({ page }) => {
     const panel = await openPanel(page, { width: 1280, height: 720 });
-    const body = panel.locator(".ui-side-panel__body");
+    const body = panel.locator("[data-slot=side-panel-body]");
     const box = await panel.boundingBox();
     await page.mouse.move(box!.x + box!.width / 2, box!.y + 120);
     await page.mouse.wheel(0, 200);

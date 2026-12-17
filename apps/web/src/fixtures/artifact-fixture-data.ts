@@ -1,4 +1,4 @@
-import type { ArtifactViewerContent } from "@bakery/ui";
+import type { ArtifactViewerContent } from "@/components/artifact-viewer";
 
 const markdown = `# Durable artifact delivery
 

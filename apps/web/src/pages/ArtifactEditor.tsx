@@ -8,7 +8,9 @@ import {
 } from "react";
 import { EditorView } from "@codemirror/view";
 import { createPortal } from "react-dom";
-import { DataText, DocumentEditor, PresenceRow } from "@bakery/ui";
+import { DocumentEditor } from "@/components/ui/code/code-editor";
+import { DataText } from "@/components/page-layout";
+import { PresenceRow } from "@/components/presence-row";
 import { XIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -650,7 +652,9 @@ function Pieces(
           <p className="text-xs text-foreground/70">
             {t("artifact.edit.sheet.typedAt", { time: clock(piece.typedAt) })}
           </p>
-          <DataText state="wrapped" variant="code">{piece.text}</DataText>
+          <DataText className="break-words whitespace-pre-wrap">
+            {piece.text}
+          </DataText>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               onClick={() =>

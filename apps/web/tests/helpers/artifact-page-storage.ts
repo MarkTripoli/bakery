@@ -29,7 +29,7 @@ for (const state of ["warning", "paused", "unavailable"] as const) {
         pinnedBytes: 100,
       })));
     await page.goto(PATH);
-    const banner = page.locator('[data-ui-component="capacityBanner"]');
+    const banner = page.locator('[data-slot="capacity-banner"]');
     await expect(banner).toHaveAttribute(
       "data-state",
       state === "warning" ? "warning" : "paused",
@@ -37,7 +37,7 @@ for (const state of ["warning", "paused", "unavailable"] as const) {
     await expect(banner).toContainText(
       "Retained: 400 bytes · Pinned: 100 bytes",
     );
-    await expect(page.locator('[data-ui-component="artifactViewer"]'))
+    await expect(page.locator('[data-slot="artifact-viewer"]'))
       .toBeVisible();
     await expect(page.getByTestId("artifact-retrieval-download")).toBeEnabled();
     await page.route("**/v1/artifact-storage", (route) =>
@@ -72,7 +72,7 @@ test("failed capacity lookup can retry without blocking artifact content", async
   await page.goto(PATH);
   await expect(page.getByText("Storage capacity could not be loaded."))
     .toBeVisible();
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toBeVisible();
   await page.route("**/v1/artifact-storage", (route) =>
     route.fulfill(json({
@@ -86,7 +86,7 @@ test("failed capacity lookup can retry without blocking artifact content", async
   await page.getByRole("button", { name: "Refresh storage" }).click();
   await expect(page.getByText("Storage capacity could not be loaded."))
     .toHaveCount(0);
-  await expect(page.locator('[data-ui-component="capacityBanner"]'))
+  await expect(page.locator('[data-slot="capacity-banner"]'))
     .toHaveCount(0);
 });
 
@@ -99,7 +99,7 @@ test("Developer never requests Admin storage totals", async ({ page }) => {
     }
   });
   await page.goto(PATH);
-  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+  await expect(page.locator('[data-slot="artifact-viewer"]'))
     .toBeVisible();
   await expect(page.getByRole("button", { name: "Refresh storage" }))
     .toHaveCount(0);

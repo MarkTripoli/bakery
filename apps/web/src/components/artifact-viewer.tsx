@@ -1,15 +1,20 @@
 import { type ReactNode, useContext, useId, useRef } from "react";
-import {
-  type ArtifactViewerContent,
-  CodeDiff,
-  CodeEditor,
-  HighlightedCode,
-  markedNodes,
-  MarkdownPreview,
-  useOverflowClip,
-  withoutTransportReturns,
-} from "@bakery/ui";
 import { artifactViewerRegion } from "@/lib/artifact-viewer-region";
+import {
+  type DiffPosition,
+  type DiffReviewFile,
+  type DiffReviewLabels,
+  withoutTransportReturns,
+} from "@/lib/code-diff";
+import type { CodeLanguage } from "@/lib/code-language";
+import { CodeDiff, HighlightedCode } from "@/components/ui/code/code-diff-view";
+import { CodeEditor } from "@/components/ui/code/code-editor";
+import { markedNodes } from "@/components/ui/code/invisible-marks";
+import {
+  type MarkdownLabels,
+  MarkdownPreview,
+} from "@/components/ui/code/markdown-preview";
+import { useOverflowClip } from "@/components/ui/code/use-overflow-clip";
 import { Button } from "@/components/ui/button";
 import { DiffReview } from "@/components/diff-review";
 import { cn } from "@/lib/utils";
@@ -29,12 +34,62 @@ export type ArtifactViewerProps = Readonly<{
 
 type TextContent = Readonly<{ text: string; cut?: boolean }>;
 
+export type ArtifactViewerContent =
+  | TextContent & { readonly kind: "patch" | "log" }
+  | {
+    readonly kind: "diff";
+    readonly documentKey: string;
+    readonly files: readonly DiffReviewFile[];
+    readonly labels: DiffReviewLabels;
+    readonly formatCount?: (value: number) => string;
+    readonly initialPosition?: DiffPosition;
+    readonly onPositionChange?: (position: DiffPosition) => void;
+  }
+  | TextContent & { readonly kind: "text"; readonly language?: CodeLanguage }
+  | TextContent & {
+    readonly kind: "markdown";
+    readonly labels: MarkdownLabels;
+  }
+  | TextContent & {
+    readonly kind: "source";
+    readonly language: CodeLanguage;
+    readonly wrap: boolean;
+    readonly documentKey: string;
+  }
+  | {
+    readonly kind: "image";
+    readonly src: string;
+    readonly provisional?: boolean;
+    readonly alt: string;
+    readonly unavailableLabel: string;
+    readonly zoom?: {
+      readonly actual: boolean;
+      readonly label: string;
+      readonly onToggle: () => void;
+      readonly onDimensions: (width: number, height: number) => void;
+    };
+  }
+  | {
+    readonly kind: "pdf";
+    readonly src: string;
+    readonly label: string;
+    readonly unavailableLabel: string;
+  }
+  | {
+    readonly kind: "video" | "audio";
+    readonly src: string;
+    readonly label: string;
+    readonly unavailableLabel: string;
+    readonly onError?: () => void;
+  }
+  | { readonly kind: "unsupported"; readonly message: ReactNode };
+
 const PLAYABLE_SOURCE = /^(\/(?!\/)|https?:\/\/|blob:)/;
 
 const FILLS_BODY = "min-h-0 flex-[1_1_0]!";
 
 const BODY =
-  "flex min-h-0 min-w-0 flex-auto flex-col overflow-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&>*]:shrink-0 [&>.ui-code-editor]:box-border [&>.ui-code-editor]:flex [&>.ui-code-editor]:min-h-0 [&>.ui-code-editor]:flex-[1_1_0] [&>.ui-code-editor]:flex-col [&>.ui-code-editor_.cm-editor]:min-h-0 [&>.ui-code-editor_.cm-editor]:flex-[1_1_0] [&>[data-slot=diff-review]]:flex-[1_1_0]";
+  "flex min-h-0 min-w-0 flex-auto flex-col overflow-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&>*]:shrink-0 [&>[data-slot=code-editor]]:box-border [&>[data-slot=code-editor]]:flex [&>[data-slot=code-editor]]:min-h-0 [&>[data-slot=code-editor]]:flex-[1_1_0] [&>[data-slot=code-editor]]:flex-col [&>[data-slot=code-editor]_.cm-editor]:min-h-0 [&>[data-slot=code-editor]_.cm-editor]:flex-[1_1_0] [&>[data-slot=diff-review]]:flex-[1_1_0]";
 
 const CHECKERBOARD =
   "bg-background [background-image:repeating-conic-gradient(var(--color-muted)_0%_25%,var(--color-background)_0%_50%)] [background-size:1.5rem_1.5rem]";
@@ -294,7 +349,6 @@ export function ArtifactViewer(
       aria-busy={state === "loading" || undefined}
       data-testid={testId}
       data-slot="artifact-viewer"
-      data-ui-component="artifactViewer"
       data-variant={content.kind}
       data-size={size}
       data-frame={frame}
