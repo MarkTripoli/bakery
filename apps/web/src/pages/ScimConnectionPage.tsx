@@ -6,6 +6,7 @@ import {
   ConfirmDialog,
   DataText,
   Notice,
+  PageCrumbs,
   Panel,
 } from "@/components/page-layout";
 import { LoadingRows, NothingHereState } from "@/components/states";
@@ -35,7 +36,8 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
+import { SETTINGS_HOME } from "../shell/breadcrumb-paths.ts";
+import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { CopyValueButton } from "./CopyValueButton.tsx";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
@@ -347,6 +349,18 @@ export function ScimConnectionPage() {
   return (
     <>
       <ShellActiveNavigation id="settings" />
+      <ShellSlot name="breadcrumbs">
+        <PageCrumbs
+          label={translate("shell.navigation.breadcrumb")}
+          items={[
+            {
+              href: SETTINGS_HOME,
+              label: translate("shell.states.settingsTitle"),
+            },
+            { label: translate("shell.navigation.userProvisioning") },
+          ]}
+        />
+      </ShellSlot>
       <SettingsContent data-testid="scim-connection" variant="wide">
         <PageHeader
           aside={data && !forbidden
