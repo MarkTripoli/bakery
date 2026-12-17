@@ -1,5 +1,12 @@
 import { useId } from "react";
-import * as UI from "@bakery/ui";
+import { FileTextIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import {
+  DescriptionItem,
+  DescriptionList,
+} from "@/components/ui/description-list";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
 import type { AgentDefaultChoice, AgentDefaults } from "../api/client.ts";
 import {
   ORGANIZATIONS_PATH,
@@ -22,6 +29,8 @@ import {
   SecurityAsyncBoundary,
   type SecurityAsyncKind,
 } from "./security-async.tsx";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
 
 const ROLE_COPY = {
   writer: {
@@ -70,14 +79,12 @@ export function DefaultAgentsScreen(props: DefaultAgentsScreenProps) {
   const { translate } = useI18n();
   const { async, defaults, onRetry } = props;
   return (
-    <UI.SettingsContent data-testid="default-agents">
-      <UI.PageHeader
-        description={translate("settings.defaultAgents.intro")}
-        flush
+    <PageFrame data-testid="default-agents">
+      <PageTitle
+        subtitle={translate("settings.defaultAgents.intro")}
         title={translate("settings.defaultAgents.title")}
-        variant="list"
       />
-      <UI.Panel>
+      <Panel>
         {async === "forbidden" ? <NoAccess /> : (
           <SecurityAsyncBoundary
             card
@@ -100,15 +107,15 @@ export function DefaultAgentsScreen(props: DefaultAgentsScreenProps) {
               : <DefaultAgentsBody {...props} defaults={defaults} />}
           </SecurityAsyncBoundary>
         )}
-      </UI.Panel>
-    </UI.SettingsContent>
+      </Panel>
+    </PageFrame>
   );
 }
 
 function NoAccess() {
   const { translate } = useI18n();
   return (
-    <UI.EmptyState
+    <SettingsEmpty
       action={
         <RouterLink to={PERSONAL_SETTINGS_PATH}>
           {translate("settings.async.forbiddenAction")}
@@ -126,15 +133,17 @@ function DefaultAgentsBody(
 ) {
   const { translate } = useI18n();
   const { agents, canEdit, defaults, outcome, pending } = props;
-  const readOnlyNote = canEdit ? null : (
-    <UI.Text variant="muted">
-      {translate("settings.defaultAgents.readOnly")}
-    </UI.Text>
-  );
+  const readOnlyNote = canEdit
+    ? null
+    : (
+      <p className="m-0 text-sm text-muted-foreground">
+        {translate("settings.defaultAgents.readOnly")}
+      </p>
+    );
   if (nothingToChoose(agents, defaults)) {
     return (
-      <UI.Stack gap="standard">
-        <UI.InlineNotice
+      <div className="flex flex-col gap-4">
+        <Notice
           action={
             <RouterLink to="/machines">
               {translate("settings.defaultAgents.openMachines")}
@@ -143,19 +152,19 @@ function DefaultAgentsBody(
           tone="information"
         >
           {translate("settings.defaultAgents.none")}
-        </UI.InlineNotice>
+        </Notice>
         {readOnlyNote}
-      </UI.Stack>
+      </div>
     );
   }
   if (!canEdit) {
     return (
-      <UI.Stack gap="standard">
-        <UI.DescriptionList data-testid="default-agents-readonly">
+      <div className="flex flex-col gap-4">
+        <DescriptionList data-testid="default-agents-readonly">
           {DEFAULT_AGENT_ROLES.map((role) => {
             const chosen = defaults[role];
             return (
-              <UI.DescriptionItem
+              <DescriptionItem
                 description={
                   <>
                     {chosen?.name ??
@@ -163,15 +172,15 @@ function DefaultAgentsBody(
                     <AgentWarning agent={chosen} role={role} />
                   </>
                 }
-                icon={<UI.IconGlyph name="document" size="large" />}
+                icon={<FileTextIcon aria-hidden="true" className="size-5" />}
                 key={role}
                 title={translate(ROLE_COPY[role].label)}
               />
             );
           })}
-        </UI.DescriptionList>
+        </DescriptionList>
         {readOnlyNote}
-      </UI.Stack>
+      </div>
     );
   }
   const notice = outcome === "idle" ? null : OUTCOME_NOTICE[outcome];
@@ -182,35 +191,32 @@ function DefaultAgentsBody(
         props.onSave();
       }}
     >
-      <UI.Stack gap="standard">
-        {notice === null ? null : (
-          <UI.InlineNotice tone={notice.tone}>
-            {translate(notice.message)}
-          </UI.InlineNotice>
-        )}
+      <div className="flex flex-col gap-4">
+        {notice === null
+          ? null
+          : <Notice tone={notice.tone}>{translate(notice.message)}</Notice>}
         {DEFAULT_AGENT_ROLES.map((role) => (
           <AgentField {...props} key={role} role={role} />
         ))}
-        <UI.Inline gap="compact" variant="end">
-          <UI.Button
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
             disabled={pending}
             onClick={props.onCancel}
             type="button"
-            variant="quiet"
+            variant="ghost"
           >
             {translate("core.actions.cancel")}
-          </UI.Button>
-          <UI.Button
+          </Button>
+          <BusyButton
             disabled={isDisconnected(props.async) ||
               sameDraft(props.draft, savedDraft(defaults))}
-            loading={pending}
+            busy={pending}
             type="submit"
-            variant="primary"
           >
             {translate("settings.defaultAgents.save")}
-          </UI.Button>
-        </UI.Inline>
-      </UI.Stack>
+          </BusyButton>
+        </div>
+      </div>
     </form>
   );
 }
@@ -230,8 +236,8 @@ function AgentField(
   const chosen = agents.find((agent) => agent.agentId === draft[role]) ?? null;
   const warned = chosen !== null && chosen.state !== "ready";
   return (
-    <UI.Stack gap="compact">
-      <UI.Combobox
+    <div className="flex flex-col gap-2">
+      <Combobox
         aria-describedby={warned ? `${helpId} ${warningId}` : helpId}
         disabled={pending}
         id={`default-agents-${role}`}
@@ -248,7 +254,7 @@ function AgentField(
         ]}
         value={draft[role]}
       />
-      <UI.Text id={helpId} variant="hint">
+      <p className="m-0 text-xs text-muted-foreground" id={helpId}>
         {translate(ROLE_COPY[role].help)}
         {role === "answering" && draft.answering === "" &&
             defaults.answerer !== null
@@ -258,9 +264,9 @@ function AgentField(
             })
           }`
           : ""}
-      </UI.Text>
+      </p>
       <AgentWarning agent={chosen} id={warningId} role={role} />
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -274,8 +280,8 @@ function AgentWarning(
   const { translate } = useI18n();
   if (agent === null || agent.state === "ready") return null;
   return (
-    <UI.InlineNotice id={id} tone="warning">
+    <Notice id={id} tone="warning">
       {translate(unusableWarning(role, agent.state), { agent: agent.name })}
-    </UI.InlineNotice>
+    </Notice>
   );
 }

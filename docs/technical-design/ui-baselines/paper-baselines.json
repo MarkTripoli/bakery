@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "source": {
     "revision": "ux-ruling:241#7034092486; app:dd57ce20531ff7f2ffa471548810d1eba312da3e",
-    "digest": "67cea1eee96ac8de65d7746a5ad30906bdd9ea29abcf691cf4b8eaf887243e7d",
+    "digest": "5a659980057de2b136ba24ce0dd2cac57b0f241f6ce483f449081e36657c52a1",
     "rulingBodyPath": "docs/technical-design/ui-baselines/paper/rulings/241-7034092486.md",
     "rulingBodySha256": "0b5a5bc1ab515ba82de8a27befb869ad3fec14c01d04291c620ca89f1cdc7217",
     "manifestPath": "docs/technical-design/auth-mocks/paper-manifest.json",
@@ -44,37 +44,6 @@
     ]
   },
   "cases": [
-    {
-      "id": "ui.themeProvider.paper",
-      "reference": "specimen",
-      "frameId": "27Y8-0",
-      "pageId": "14-0",
-      "catalogId": "ui.themeProvider",
-      "imagePath": "docs/technical-design/ui-baselines/paper/ui-theme-provider.png",
-      "imageSha256": "1bd5b7ede5b42e54a1cba238210ad92c2ea7d5e284620ac0ceaaefe1607454b5",
-      "viewport": {
-        "width": 1440,
-        "height": 960
-      },
-      "dpr": 1,
-      "theme": "light",
-      "pointer": "fine",
-      "locale": "en-US",
-      "direction": "ltr",
-      "fontDigests": {
-        "docs/technical-design/enterprise-mocks/fonts/geist-400.ttf": "ccce59465ae5c61930ada5453834f60500fbd95084d85db63e0e65fad0125455",
-        "docs/technical-design/enterprise-mocks/fonts/geist-500.ttf": "a8eefb873ba9c9020665f8a98302697ce1f3b79ab2deef6ee508c0ca6a82e876",
-        "docs/technical-design/enterprise-mocks/fonts/geist-600.ttf": "7171f481b121803d007f5c6c76cd9988c0d41cce4202db9a18dff9945505d36d",
-        "docs/technical-design/enterprise-mocks/fonts/geist-mono-400.ttf": "7022da390e9b401ea35b722f8ed2376948e70add10954bc798839b4bfe17ef3f",
-        "docs/technical-design/enterprise-mocks/fonts/geist-mono-500.ttf": "5c1b7b77c2d6132460f03b60c175adc80da1ebd0b418c785135b1aed27a28b30",
-        "docs/technical-design/enterprise-mocks/fonts/geist-mono-600.ttf": "fc769c5ca65bd787040f8c6fa273d8fc882eed881110de880b0911c5d8e8bc68"
-      },
-      "tokenRevision": "paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17",
-      "fixtureRevision": "4ac461d9bb1c7b12e83b1be5f41a43ac6a7f862bc4dd56c5b6588f82dc8801ed",
-      "browser": "chromium",
-      "requiredStoryCase": "contract",
-      "os": "linux-x64"
-    },
     {
       "id": "ui.sectionNavigation.paper",
       "reference": "specimen",

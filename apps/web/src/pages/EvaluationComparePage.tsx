@@ -1,7 +1,29 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { ChevronDownIcon } from "lucide-react";
+import { LoadFailedAction } from "@/components/load-failed";
+import { Notice, Panel } from "@/components/page-layout";
+import { NothingHereState } from "@/components/states";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
+import {
+  DataTable,
+  type DataTableColumn,
+  StackedRow,
+} from "@/components/ui/data-table";
+import {
+  Breadcrumbs,
+  PageHeader,
+  SettingsContent,
+} from "@/components/ui/page-header";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { EvaluationBatch } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -105,25 +127,25 @@ function GroupRows(
   const name = translate(`library.compare.group.${group}`);
   const key = (row: CompareRow) => `${row.caseId}:${row.scorerId}`;
   return (
-    <UI.Stack gap="standard">
+    <div className="flex flex-col gap-3">
       {phone
         ? (
-          <UI.Stack
+          <div
             aria-label={translate("library.compare.group.listLabel", { name })}
-            gap="none"
+            className="flex flex-col"
             role="list"
           >
             {visible.map((row) => (
               <div data-case={row.caseId} key={key(row)} role="listitem">
-                <UI.StackedRow title={labels.caseName(row.caseId)}>
-                  <UI.Text variant="caption">{what(row)}</UI.Text>
-                </UI.StackedRow>
+                <StackedRow title={labels.caseName(row.caseId)}>
+                  <p className="text-xs text-muted-foreground">{what(row)}</p>
+                </StackedRow>
               </div>
             ))}
-          </UI.Stack>
+          </div>
         )
         : (
-          <UI.DataTable
+          <DataTable
             caption={translate("library.compare.group.listLabel", { name })}
             captionHidden
             columns={[
@@ -148,7 +170,8 @@ function GroupRows(
         )}
       {hidden > 0
         ? (
-          <UI.Button
+          <Button
+            className="self-start"
             onClick={() => {
               const firstNew = visible.length;
               setShown(rows.length);
@@ -161,13 +184,13 @@ function GroupRows(
               );
             }}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate("library.compare.group.showMore", { count: hidden })}
-          </UI.Button>
+          </Button>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -191,18 +214,18 @@ function OnlyRows(
     `${row.caseId}:${row.scorerId}`;
   return phone
     ? (
-      <UI.Stack aria-label={name} gap="none" role="list">
+      <div aria-label={name} className="flex flex-col" role="list">
         {rows.map((row) => (
           <div data-case={row.caseId} key={key(row)} role="listitem">
-            <UI.StackedRow title={labels.caseName(row.caseId)}>
-              <UI.Text variant="caption">{line(row)}</UI.Text>
-            </UI.StackedRow>
+            <StackedRow title={labels.caseName(row.caseId)}>
+              <p className="text-xs text-muted-foreground">{line(row)}</p>
+            </StackedRow>
           </div>
         ))}
-      </UI.Stack>
+      </div>
     )
     : (
-      <UI.DataTable
+      <DataTable
         caption={name}
         captionHidden
         columns={[
@@ -233,21 +256,27 @@ function ChangeBadge({ change }: { readonly change: CompareChange }) {
   switch (change.kind) {
     case "up":
       return (
-        <UI.Badge tone="success">
+        <ToneBadge tone="success">
           {translate("library.compare.change.up", { points: change.points })}
-        </UI.Badge>
+        </ToneBadge>
       );
     case "down":
       return (
-        <UI.Badge tone="danger">
+        <ToneBadge tone="danger">
           {translate("library.compare.change.down", { points: change.points })}
-        </UI.Badge>
+        </ToneBadge>
       );
     case "same":
-      return <UI.Badge>{translate("library.compare.change.same")}</UI.Badge>;
+      return (
+        <ToneBadge tone="neutral">
+          {translate("library.compare.change.same")}
+        </ToneBadge>
+      );
     case "unavailable":
       return (
-        <UI.Badge>{translate("library.compare.change.unavailable")}</UI.Badge>
+        <ToneBadge tone="neutral">
+          {translate("library.compare.change.unavailable")}
+        </ToneBadge>
       );
   }
 }
@@ -256,25 +285,25 @@ function SideCell({ side }: { readonly side: CompareSide }) {
   const { translate, locale } = useI18n();
   if (side.rate === null) {
     return (
-      <UI.Text variant="muted">
+      <p className="text-sm text-muted-foreground">
         {translate("library.compare.side.none")}
-      </UI.Text>
+      </p>
     );
   }
   return (
-    <UI.Stack gap="none">
-      <UI.Text>
+    <div className="flex flex-col">
+      <p className="text-sm">
         {translate("library.compare.side.rate", {
           rate: percentOf(side.rate).toLocaleString(locale),
         })}
-      </UI.Text>
-      <UI.Text variant="caption">
+      </p>
+      <p className="text-xs text-muted-foreground">
         {translate("library.compare.side.measured", {
           measured: side.measured,
           total: side.total,
         })}
-      </UI.Text>
-    </UI.Stack>
+      </p>
+    </div>
   );
 }
 
@@ -303,7 +332,7 @@ export function EvaluationComparePage(
 
   const breadcrumbs = (
     <ShellSlot name="breadcrumbs">
-      <UI.Breadcrumbs
+      <Breadcrumbs
         aria-label={translate("shell.navigation.breadcrumb")}
         items={[
           {
@@ -316,7 +345,7 @@ export function EvaluationComparePage(
     </ShellSlot>
   );
   const heading = (
-    <UI.PageHeader
+    <PageHeader
       variant="list"
       flush
       title={translate("library.compare.crumb")}
@@ -333,21 +362,19 @@ export function EvaluationComparePage(
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="evaluation-compare" variant="wide">
+        <SettingsContent data-testid="evaluation-compare" variant="wide">
           {heading}
           {missing
             ? (
-              <UI.EmptyState
+              <NothingHereState
                 title={translate("library.evaluation.notFound.title")}
                 description={translate(
                   "library.evaluation.notFound.description",
                 )}
-                action={
-                  <UI.Button variant="secondary" onClick={back}>
-                    {translate("library.evaluation.back")}
-                  </UI.Button>
-                }
-                variant="filtered"
+                action={{
+                  label: translate("library.evaluation.back"),
+                  onClick: back,
+                }}
               />
             )
             : (
@@ -364,8 +391,7 @@ export function EvaluationComparePage(
                     : "library.error.description",
                 )}
                 action={
-                  <UI.Button
-                    variant="secondary"
+                  <LoadFailedAction
                     onClick={() => {
                       void left.refetch();
                       void right.refetch();
@@ -373,11 +399,11 @@ export function EvaluationComparePage(
                     }}
                   >
                     {translate("library.evaluation.error.retry")}
-                  </UI.Button>
+                  </LoadFailedAction>
                 }
               />
             )}
-        </UI.SettingsContent>
+        </SettingsContent>
       </>
     );
   }
@@ -389,19 +415,19 @@ export function EvaluationComparePage(
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="evaluation-compare" variant="wide">
+        <SettingsContent data-testid="evaluation-compare" variant="wide">
           {heading}
           <LoadingArea page>
-            <UI.Stack gap="standard" aria-busy="true">
-              <UI.Text variant="muted" role="status">
+            <div className="flex flex-col gap-3" aria-busy="true">
+              <p className="text-sm text-muted-foreground" role="status">
                 {translate("library.loading")}
-              </UI.Text>
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+              </p>
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
           </LoadingArea>
-        </UI.SettingsContent>
+        </SettingsContent>
       </>
     );
   }
@@ -440,34 +466,42 @@ export function EvaluationComparePage(
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="evaluation-compare" variant="wide">
-          <UI.PageHeader variant="list" flush title={heading2} />
+        <SettingsContent data-testid="evaluation-compare" variant="wide">
+          <PageHeader variant="list" flush title={heading2} />
           <EvaluationComparePicker
             current={first}
             onOpenChange={setPicking}
             open={picking}
           />
-          <UI.EmptyState
+          <Empty
+            data-state="empty"
             data-testid="evaluation-compare-refused"
-            title={translate("library.compare.refused.title")}
-            description={refusal === "different_dataset"
-              ? translate("library.compare.refused.different_dataset", {
-                left: first.datasetName,
-                right: second.datasetName,
-              })
-              : translate(`library.compare.refused.${refusal}`)}
-            action={
-              <UI.Button
+            className="gap-4 p-8 font-sans text-foreground"
+          >
+            <EmptyHeader>
+              <h2 className="text-lg font-medium tracking-tight text-foreground">
+                {translate("library.compare.refused.title")}
+              </h2>
+              <EmptyDescription>
+                {refusal === "different_dataset"
+                  ? translate("library.compare.refused.different_dataset", {
+                    left: first.datasetName,
+                    right: second.datasetName,
+                  })
+                  : translate(`library.compare.refused.${refusal}`)}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button
                 data-testid={COMPARE_OPENER}
-                variant="secondary"
+                variant="outline"
                 onClick={() => setPicking(true)}
               >
                 {translate("library.compare.refused.action")}
-              </UI.Button>
-            }
-            variant="filtered"
-          />
-        </UI.SettingsContent>
+              </Button>
+            </EmptyContent>
+          </Empty>
+        </SettingsContent>
       </>
     );
   }
@@ -480,7 +514,7 @@ export function EvaluationComparePage(
       ? titleOf(side === "left" ? first : second)
       : translate("library.compare.side.version", { version });
   };
-  const columnsOf = (): UI.DataTableColumn<CompareMeasure>[] => [
+  const columnsOf = (): DataTableColumn<CompareMeasure>[] => [
     {
       id: "scorer",
       header: translate("library.compare.column.scorer"),
@@ -505,13 +539,13 @@ export function EvaluationComparePage(
   const liveNotices = liveSides(first, second).map((side) => {
     const version = compareSideVersion(first, second, side);
     return (
-      <UI.InlineNotice key={side} tone="information" role="status">
+      <Notice key={side} tone="information" role="status">
         {version === null
           ? translate("library.compare.live.named", {
             title: titleOf(side === "left" ? first : second),
           })
           : translate("library.compare.live.version", { version })}
-      </UI.InlineNotice>
+      </Notice>
     );
   });
   const onlyGroups = [
@@ -531,30 +565,28 @@ export function EvaluationComparePage(
   return (
     <>
       {breadcrumbs}
-      <UI.SettingsContent data-testid="evaluation-compare" variant="wide">
-        <UI.PageHeader
+      <SettingsContent data-testid="evaluation-compare" variant="wide">
+        <PageHeader
           variant="list"
           flush
           title={heading2}
-          subtitle={
-            <UI.Text variant="muted">
-              {translate("library.compare.subtitle", {
-                set: first.datasetName,
-                cases: sharedCaseCount(result),
-                scorers: measures.length,
-              })}
-            </UI.Text>
-          }
+          subtitle={translate("library.compare.subtitle", {
+            set: first.datasetName,
+            cases: sharedCaseCount(result),
+            scorers: measures.length,
+          })}
         />
         {liveNotices}
-        <UI.Stack gap="spacious">
-          <UI.Panel data-testid="evaluation-compare-measures">
-            <UI.PanelHead title={translate("library.compare.measures.title")} />
+        <div className="flex flex-col gap-6">
+          <Panel
+            data-testid="evaluation-compare-measures"
+            title={translate("library.compare.measures.title")}
+          >
             {phone
               ? (
-                <UI.Stack
+                <div
                   aria-label={translate("library.compare.measures.label")}
-                  gap="none"
+                  className="flex flex-col"
                   role="list"
                 >
                   {measures.map((measure) => (
@@ -563,33 +595,33 @@ export function EvaluationComparePage(
                       key={measure.scorerId}
                       role="listitem"
                     >
-                      <UI.StackedRow
+                      <StackedRow
                         title={labels.scorerName(measure.scorerId)}
                       >
-                        <UI.Stack gap="compact">
-                          <UI.Stack gap="none">
-                            <UI.Text variant="caption">
+                        <div className="flex flex-col gap-2">
+                          <div className="flex flex-col">
+                            <p className="text-xs text-muted-foreground">
                               {sideName("left")}
-                            </UI.Text>
+                            </p>
                             <SideCell side={measure.left} />
-                          </UI.Stack>
-                          <UI.Stack gap="none">
-                            <UI.Text variant="caption">
+                          </div>
+                          <div className="flex flex-col">
+                            <p className="text-xs text-muted-foreground">
                               {sideName("right")}
-                            </UI.Text>
+                            </p>
                             <SideCell side={measure.right} />
-                          </UI.Stack>
-                          <UI.Inline gap="compact">
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
                             <ChangeBadge change={measure.change} />
-                          </UI.Inline>
-                        </UI.Stack>
-                      </UI.StackedRow>
+                          </div>
+                        </div>
+                      </StackedRow>
                     </div>
                   ))}
-                </UI.Stack>
+                </div>
               )
               : (
-                <UI.DataTable
+                <DataTable
                   caption={translate("library.compare.measures.label")}
                   captionHidden
                   columns={columnsOf()}
@@ -601,18 +633,20 @@ export function EvaluationComparePage(
                   variant="ruled"
                 />
               )}
-            <UI.Text variant="caption">
+            <p className="text-xs text-muted-foreground">
               {translate("library.compare.caption")}
-            </UI.Text>
-          </UI.Panel>
+            </p>
+          </Panel>
 
-          <UI.Panel data-testid="evaluation-compare-changes">
-            <UI.PanelHead title={translate("library.compare.changes.title")} />
+          <Panel
+            data-testid="evaluation-compare-changes"
+            title={translate("library.compare.changes.title")}
+          >
             {populated.length === 0 && onlyGroups.length === 0
               ? (
-                <UI.Text variant="muted">
+                <p className="text-sm text-muted-foreground">
                   {translate("library.compare.changes.none")}
-                </UI.Text>
+                </p>
               )
               : null}
             {populated.map((group) => {
@@ -632,39 +666,48 @@ export function EvaluationComparePage(
               return (
                 <div data-group={group} key={group}>
                   {CLOSED_COMPARE_GROUPS.has(group)
-                    ? <UI.Disclosure summary={heading3}>{rows}</UI.Disclosure>
+                    ? (
+                      <details className="group flex flex-col">
+                        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md py-1 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+                          <span>{heading3}</span>
+                          <ChevronDownIcon
+                            aria-hidden="true"
+                            className="size-4 text-muted-foreground transition-transform group-open:rotate-180"
+                          />
+                        </summary>
+                        <div className="pt-3">{rows}</div>
+                      </details>
+                    )
                     : (
-                      <UI.Stack gap="standard">
-                        <UI.Heading level="subsection-compact">
-                          {heading3}
-                        </UI.Heading>
+                      <div className="flex flex-col gap-3">
+                        <h3 className="m-0 text-sm font-medium">{heading3}</h3>
                         {rows}
-                      </UI.Stack>
+                      </div>
                     )}
                 </div>
               );
             })}
             {onlyGroups.map((entry) => (
               <div data-group={`only-${entry.side}`} key={entry.side}>
-                <UI.Stack gap="standard">
-                  <UI.Heading level="subsection-compact">
+                <div className="flex flex-col gap-3">
+                  <h3 className="m-0 text-sm font-medium">
                     {translate("library.compare.group.heading", {
                       name: entry.name,
                       count: entry.rows.length,
                     })}
-                  </UI.Heading>
+                  </h3>
                   <OnlyRows
                     labels={labels}
                     name={entry.name}
                     phone={phone}
                     rows={entry.rows}
                   />
-                </UI.Stack>
+                </div>
               </div>
             ))}
-          </UI.Panel>
-        </UI.Stack>
-      </UI.SettingsContent>
+          </Panel>
+        </div>
+      </SettingsContent>
     </>
   );
 }

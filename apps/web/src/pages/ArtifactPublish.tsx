@@ -133,6 +133,7 @@ export function ArtifactNotice(
 
 export function ArtifactAlertDialog(
   {
+    aboveSheet = false,
     busy = false,
     cancelAction,
     children,
@@ -141,6 +142,7 @@ export function ArtifactAlertDialog(
     open,
     title,
   }: Readonly<{
+    aboveSheet?: boolean;
     busy?: boolean;
     cancelAction: ReactNode;
     children: ReactNode;
@@ -155,7 +157,10 @@ export function ArtifactAlertDialog(
       <DialogContent
         aria-busy={busy || undefined}
         aria-describedby={undefined}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        className={cn(
+          "max-h-[calc(100dvh-2rem)] overflow-y-auto",
+          aboveSheet && "z-60",
+        )}
         onEscapeKeyDown={(event) => {
           if (busy) event.preventDefault();
         }}

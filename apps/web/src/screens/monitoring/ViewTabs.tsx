@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import * as UI from "@bakery/ui";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export function ViewTabs(
   { label, failing, tabs }: {
@@ -14,12 +14,19 @@ export function ViewTabs(
 ) {
   const [selected, setSelected] = useState(failing ? "test" : "settings");
   return (
-    <UI.Tabs
-      aria-label={label}
-      onSelect={setSelected}
-      selectedId={selected}
-      tabs={tabs}
-      variant="view"
-    />
+    <Tabs onValueChange={setSelected} value={selected}>
+      <TabsList aria-label={label} className="max-w-full overflow-x-auto">
+        {tabs.map((tab) => (
+          <TabsTrigger key={tab.id} value={tab.id}>
+            {tab.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {tabs.map((tab) => (
+        <TabsContent key={tab.id} value={tab.id}>
+          {tab.content}
+        </TabsContent>
+      ))}
+    </Tabs>
   );
 }

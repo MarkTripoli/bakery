@@ -65,7 +65,7 @@ const documentText = (editor: Locator) =>
   editor.evaluate((node) => {
     const copy = node.cloneNode(true) as HTMLElement;
     for (
-      const label of copy.querySelectorAll(".ui-document-editor__caret-label")
+      const label of copy.querySelectorAll(".document-editor__caret-label")
     ) {
       label.remove();
     }

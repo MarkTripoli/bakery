@@ -64,7 +64,6 @@ export function SessionsSettingsScreen(
   return (
     <SettingsContent data-testid="sessions-settings">
       <PageHeader
-        titleScale="settings"
         actions={state === "ready" && others.length > 0
           ? (
             <Button onClick={onRevokeOthers} variant="outline">

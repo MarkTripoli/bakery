@@ -316,7 +316,7 @@ export function MachineLinkPage() {
       phases: readonly [StepPhase, StepPhase, StepPhase];
     },
   ) => (
-    <Card className="gap-0 py-0">
+    <Card className="gap-0 px-6 py-0">
       <StepList label={say("title")}>
         <StepItem
           number={1}

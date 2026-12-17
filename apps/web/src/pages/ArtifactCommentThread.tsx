@@ -112,7 +112,6 @@ export function ArtifactCommentThread(
     >
       <ArtifactDiscussionView
         composer={composer}
-        title={t("artifact.comments.discussion")}
         author={authorOf(root.authorName)}
         initials={initialsOf(authorOf(root.authorName))}
         timestamp={when(root.createdAt)}

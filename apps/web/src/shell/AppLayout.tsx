@@ -32,6 +32,31 @@ import { useRecentTasks } from "./use-recent-tasks.ts";
 import { roleMessageKey } from "../app/organization-role.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import * as UI from "@bakery/ui";
+import {
+  ChevronRightIcon,
+  MenuIcon,
+  MoonIcon,
+  SquarePenIcon,
+  SunIcon,
+} from "lucide-react";
+import { BottomNav } from "@/components/shell/bottom-nav";
+import { type CommandItem, CommandMenu } from "@/components/shell/command-menu";
+import { LoadingScreen } from "@/components/shell/loading-screen";
+import type { NavItem, ShellNavigate } from "@/components/shell/nav-items";
+import { NavRail } from "@/components/shell/nav-rail";
+import { SidebarNav } from "@/components/shell/sidebar-nav";
+import {
+  type Crumb,
+  ShellBreadcrumbs,
+  TopBar,
+} from "@/components/shell/top-bar";
+import { UserMenu } from "@/components/shell/user-menu";
+import {
+  type WorkspaceOption,
+  WorkspaceSwitcher,
+} from "@/components/shell/workspace-switcher";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { InboxLiveUpdates } from "../notifications/InboxLiveUpdates.tsx";
 import { SettingsNavigation } from "../fixtures/SettingsFixture.tsx";
@@ -74,11 +99,7 @@ import {
 import { ShellSlotsProvider, useShellSlotTargets } from "./shell-slots.tsx";
 import { ErrorStatus, NotFoundStatus } from "./status-pages.tsx";
 import { preloadOfflineScenes } from "./status-scene-preload.ts";
-
-type ShellNavigate = (
-  event: MouseEvent<HTMLAnchorElement>,
-  item: { readonly href: string },
-) => void;
+import { useTheme } from "../app/theme-provider.tsx";
 
 function isMachinesPath(pathname: string): boolean {
   return pathname === "/machines" || pathname.startsWith("/machines/");
@@ -154,7 +175,7 @@ function ShellSidebar(
     ? fixtureProfile?.person ?? SHELL_FIXTURE_IDENTITY.person
     : fixturePerson ?? sessionIdentity?.displayName;
   const compact = variant === "compact";
-  const { resolvedTheme } = UI.useTheme();
+  const { resolvedTheme } = useTheme();
 
   const organizationName = fixture
     ? fixtureProfile?.workspace ?? SHELL_FIXTURE_IDENTITY.workspace
@@ -162,9 +183,9 @@ function ShellSidebar(
   const workspaceName = organizationName ??
     (organizationResolving || organization.isPending &&
         !organization.isPaused && scope.organizationId !== null
-      ? <UI.Skeleton shape="text" />
+      ? <Skeleton className="h-5 w-24" />
       : translate("shell.navigation.organization"));
-  const organizationOptions: UI.WorkspaceOption[] =
+  const organizationOptions: WorkspaceOption[] =
     memberships.data?.items.map((entry) => {
       const roleKey = roleMessageKey(entry.role);
       return {
@@ -180,25 +201,30 @@ function ShellSidebar(
         selected: true,
       }]);
 
+  const themeLabel = translate(
+    resolvedTheme === "dark"
+      ? "shell.navigation.themeUseLight"
+      : "shell.navigation.themeUseDark",
+  );
   const themeButton = (
-    <UI.IconButton
-      label={translate(
-        resolvedTheme === "dark"
-          ? "shell.navigation.themeUseLight"
-          : "shell.navigation.themeUseDark",
-      )}
+    <Button
+      aria-label={themeLabel}
+      className="shrink-0 text-muted-foreground pointer-coarse:size-11"
       onClick={onThemeToggle}
-      variant="compact"
+      size="icon-sm"
+      title={themeLabel}
+      type="button"
+      variant="ghost"
     >
-      <UI.IconGlyph
-        name={resolvedTheme === "dark" ? "sun" : "moon"}
-        size="small"
-      />
-    </UI.IconButton>
+      {resolvedTheme === "dark"
+        ? <SunIcon aria-hidden="true" />
+        : <MoonIcon aria-hidden="true" />}
+    </Button>
   );
   const userMenu = person
     ? (
-      <UI.UserMenu
+      <UserMenu
+        compact={compact}
         heading={fixture ? undefined : sessionIdentity?.email}
         items={[
           { id: "profile", label: translate("shell.navigation.yourProfile") },
@@ -210,7 +236,6 @@ function ShellSidebar(
             : []),
           { id: "sign-out", label: translate("core.actions.signOut") },
         ]}
-        label={person}
         name={person}
         onSelect={(id) => {
           if (id === "collapse") onCollapseToggle?.();
@@ -218,15 +243,14 @@ function ShellSidebar(
             void navigate({ to: "/settings/profile" });
           } else void navigate({ to: SIGN_OUT_PATH });
         }}
-        variant={compact ? "compact" : "full"}
       />
     )
     : undefined;
   const rail = (
-    items: readonly UI.ApplicationRailItem[],
+    items: readonly NavItem[],
     label: string,
   ) => (
-    <UI.ApplicationRail
+    <NavRail
       currentPath={currentPath}
       items={items}
       label={label}
@@ -236,32 +260,29 @@ function ShellSidebar(
     />
   );
   return (
-    <UI.SidebarNav
+    <SidebarNav
       collapse={onCollapseToggle && compact
         ? (
-          <UI.IconButton
-            label={translate("shell.navigation.expandSidebar")}
+          <Button
+            aria-label={translate("shell.navigation.expandSidebar")}
+            className="text-muted-foreground pointer-coarse:size-11"
             onClick={onCollapseToggle}
-            variant="compact"
+            size="icon-sm"
+            title={translate("shell.navigation.expandSidebar")}
+            type="button"
+            variant="ghost"
           >
-            <UI.IconGlyph name="chevron-right" size="small" />
-          </UI.IconButton>
+            <ChevronRightIcon aria-hidden="true" />
+          </Button>
         )
         : undefined}
       footer={userMenu
-        ? compact
-          ? (
-            <UI.Stack gap="compact">
-              {userMenu}
-              {themeButton}
-            </UI.Stack>
-          )
-          : (
-            <UI.Inline gap="compact">
-              {userMenu}
-              {themeButton}
-            </UI.Inline>
-          )
+        ? (
+          <>
+            {userMenu}
+            {themeButton}
+          </>
+        )
         : undefined}
       navigation={rail(
         destinations.primary,
@@ -295,7 +316,8 @@ function ShellSidebar(
         : recentTasks}
       variant={variant}
       workspace={
-        <UI.WorkspaceSwitcher
+        <WorkspaceSwitcher
+          compact={compact}
           label={translate("shell.navigation.switchOrganization")}
           more={memberships.data?.nextCursor
             ? {
@@ -311,7 +333,6 @@ function ShellSidebar(
           onOpenChange={(open) => open && setOrganizationsWanted(true)}
           options={organizationOptions}
           product={translate("shell.navigation.productName")}
-          variant={compact ? "compact" : "full"}
           workspace={workspaceName}
         />
       }
@@ -406,7 +427,7 @@ function ShellFrame() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const menuWidth = useMenuWidth(viewport !== "phone");
-  const { resolvedTheme } = UI.useTheme();
+  const { resolvedTheme } = useTheme();
   const { choose: chooseTheme } = useThemePreference();
   const ssoFixture = isSsoFixturePath(pathname);
   const fixture = isWorkFixturePath(pathname) || ssoFixture;
@@ -571,7 +592,7 @@ function ShellFrame() {
     ...destinations.secondary,
     ...destinations.elsewhere,
   ].filter((item) => !item.disabled);
-  const commandItems: UI.CommandItem[] = [
+  const commandItems: CommandItem[] = [
     {
       id: "new-task",
       group: translate("shell.navigation.commandActions"),
@@ -597,18 +618,18 @@ function ShellFrame() {
 
   const bottomBar = !isNorthwindFixturePath(pathname) &&
     !TASK_DETAIL_PATH.test(navigationPath);
-  const tabs: UI.ApplicationRailItem[] = [
+  const tabs: NavItem[] = [
     {
       id: "new-task",
       label: translate("tasks.queue.newTask"),
       href: "/tasks/new",
-      icon: <UI.IconGlyph name="compose" />,
+      icon: <SquarePenIcon aria-hidden="true" />,
     },
     ...destinations.primary.filter((item) =>
       item.id === "work" || item.id === "inbox"
     ),
   ];
-  const defaultCrumbs: UI.Breadcrumb[] = settingsSection
+  const defaultCrumbs: Crumb[] = settingsSection
     ? [
       settingsCrumb(translate("shell.states.settingsTitle")),
       { label: translate(settingsSection) },
@@ -638,13 +659,13 @@ function ShellFrame() {
         : undefined}
       bottomNavigation={bottomBar
         ? (
-          <UI.BottomNav
+          <BottomNav
             currentPath={navigationPath}
             items={tabs}
             label={translate("shell.navigation.tabs")}
             more={{
               expanded: navigationOpen,
-              icon: <UI.IconGlyph name="menu" />,
+              icon: <MenuIcon aria-hidden="true" />,
               label: translate("shell.navigation.menuTab"),
               onSelect: () => setNavigationOpen(true),
             }}
@@ -751,16 +772,16 @@ function ShellFrame() {
       skipLinkLabel={translate("shell.navigation.skipToContent")}
       state={status === "pending" ? "loading" : "default"}
       topBar={pageHeader ? undefined : (
-        <UI.TopBar
+        <TopBar
           actions={slots?.claimed.has("actions")
             ? <span ref={slots.target("actions")} />
             : undefined}
           breadcrumbs={slots?.claimed.has("breadcrumbs")
             ? <span ref={slots.target("breadcrumbs")} />
             : (
-              <UI.Breadcrumbs
-                aria-label={translate("shell.navigation.breadcrumb")}
+              <ShellBreadcrumbs
                 items={defaultCrumbs}
+                label={translate("shell.navigation.breadcrumb")}
               />
             )}
           title={slots?.claimed.has("back") && viewport === "phone"
@@ -797,7 +818,7 @@ function ShellFrame() {
       />
       {commandOpen
         ? (
-          <UI.Command
+          <CommandMenu
             emptyMessage={translate("shell.navigation.commandEmpty", {
               query: commandQuery,
             })}
@@ -806,7 +827,6 @@ function ShellFrame() {
             onClose={closeCommand}
             onQueryChange={setCommandQuery}
             onRun={runCommand}
-            overlay
             query={commandQuery}
           />
         )
@@ -825,7 +845,7 @@ export function RoutePending() {
 
 export function AppLoadingScreen() {
   const { translate } = useI18n();
-  return <UI.LoadingScreen message={translate("shell.states.loadingApp")} />;
+  return <LoadingScreen message={translate("shell.states.loadingApp")} />;
 }
 
 export function RouteError(props: ErrorComponentProps) {

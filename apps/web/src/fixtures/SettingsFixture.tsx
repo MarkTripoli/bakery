@@ -4,10 +4,7 @@ import { useState } from "react";
 import {
   type SectionNavigationItem,
   SectionNavigation as SectionNavigationList,
-  type Theme,
-  THEMES,
-  useTheme,
-} from "@bakery/ui";
+} from "@/components/ui/section-navigation";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { NoAccessState, NothingHereState } from "@/components/states";
@@ -15,6 +12,8 @@ import { LoadingButton } from "@/components/loading-button";
 import { I18nText, useI18n } from "../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../app/responsive.ts";
 import { securityHubSpecimens } from "./auth/security-hub.tsx";
+import { useTheme } from "../app/theme-provider.tsx";
+import { type Theme, THEMES } from "../app/theme.ts";
 
 export const settingsRoutes = [
   {

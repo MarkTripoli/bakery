@@ -64,7 +64,7 @@ export const tintRange = StateEffect.define<
   { readonly from: number; readonly to: number } | null
 >();
 
-const tintMark = Decoration.mark({ class: "ui-document-editor__suggested" });
+const tintMark = Decoration.mark({ class: "document-editor__suggested" });
 
 /**
  * The range a chosen suggestion points at: tinted, and followed through edits
@@ -125,11 +125,11 @@ class CaretWidget extends WidgetType {
   }
   override toDOM(): HTMLElement {
     const caret = document.createElement("span");
-    caret.className = "ui-document-editor__caret";
+    caret.className = "document-editor__caret";
     caret.setAttribute("data-presence-color", String(this.colour));
     caret.setAttribute("aria-hidden", "true");
     const label = document.createElement("span");
-    label.className = "ui-document-editor__caret-label";
+    label.className = "document-editor__caret-label";
     label.textContent = this.name;
     caret.append(label);
     return caret;
@@ -175,11 +175,11 @@ const flipCarets = ViewPlugin.fromClass(
           const content = view.contentDOM.getBoundingClientRect();
           return Array.from(
             view.dom.querySelectorAll<HTMLElement>(
-              ".ui-document-editor__caret",
+              ".document-editor__caret",
             ),
           ).map((caret) => {
             const name = caret.querySelector<HTMLElement>(
-              ".ui-document-editor__caret-label",
+              ".document-editor__caret-label",
             );
             const at = caret.getBoundingClientRect();
             const flip = name !== null &&
@@ -219,7 +219,7 @@ function carets(): Extension {
               ...(from < to
                 ? [
                   Decoration.mark({
-                    class: "ui-document-editor__peer-selection",
+                    class: "document-editor__peer-selection",
                     attributes: { "data-presence-color": String(caret.colour) },
                   }).range(from, to),
                 ]

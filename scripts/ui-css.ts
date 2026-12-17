@@ -165,7 +165,33 @@ const tailwindImports = new Map<string, string | null>([
 ]);
 
 const tailwindSourceRoot = "apps/web/src/";
+export const shadcnModuleFiles: readonly string[] = [
+  "apps/web/src/components/brand/logo-mark.tsx",
+  "apps/web/src/components/brand/scene.tsx",
+  "apps/web/src/components/shell/loading-screen.tsx",
+  "apps/web/src/components/shell/nav-rail.tsx",
+  "apps/web/src/components/shell/status-page.tsx",
+  "apps/web/src/pages/UnprovenSystemNotice.tsx",
+  "apps/web/src/screens/MenuPicker.tsx",
+  "apps/web/src/screens/delivery/line-chart.tsx",
+  "apps/web/src/screens/monitoring/choice-popover.tsx",
+  "apps/web/src/screens/monitoring/stacked-row.tsx",
+  "apps/web/src/screens/settings-kit/button-row.tsx",
+  "apps/web/src/screens/settings-kit/choices.tsx",
+  "apps/web/src/screens/settings-kit/code-text.tsx",
+  "apps/web/src/screens/settings-kit/dismissible-notice.tsx",
+  "apps/web/src/screens/settings-kit/person-avatar.tsx",
+  "apps/web/src/screens/settings-kit/section-heading.tsx",
+  "apps/web/src/screens/settings-kit/settings-row.tsx",
+  "apps/web/src/screens/settings-kit/stat-tile.tsx",
+  "apps/web/src/shell/offline-read.tsx",
+  "apps/web/src/shell/route-title.tsx",
+  "apps/web/src/shell/settings-crumb.tsx",
+];
 
+export function isTailwindSource(path: string): boolean {
+  return shadcnModuleFiles.includes(path);
+}
 const tailwindRootSelectors = new Set([
   ":root",
   "[data-theme]",

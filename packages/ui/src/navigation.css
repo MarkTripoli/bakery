@@ -1028,7 +1028,7 @@ a.bakery-application-rail__link:hover {
   content: "";
   inset: var(--space-0);
   pointer-events: none;
-  position: fixed;
+  position: absolute;
   z-index: var(--layer-behind);
 }
 
@@ -1405,11 +1405,20 @@ a.bakery-application-rail__link:hover {
 
 .bakery-app-shell--rail .bakery-app-shell__sidebar,
 .bakery-app-shell--pane .bakery-app-shell__sidebar {
-  align-self: flex-start;
+  align-self: stretch;
+  background-color: var(--sidebar);
+  border-inline-end: var(--border-default) solid var(--sidebar-border);
+}
+
+.bakery-app-shell--rail
+  .bakery-app-shell__sidebar
+  > [data-slot="shell-sidebar"],
+.bakery-app-shell--pane
+  .bakery-app-shell__sidebar
+  > [data-slot="shell-sidebar"] {
   block-size: 100dvb;
   inset-block-start: 0;
-  /* No overflow clipping: the workspace and account popovers open out of
-     the sidebar over the work column. */
+  min-block-size: 0;
   position: sticky;
 }
 
@@ -1539,6 +1548,14 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell--sheet .bakery-app-shell__main {
   padding-inline: max(var(--gutter), env(safe-area-inset-left))
     max(var(--gutter), env(safe-area-inset-right));
+}
+
+.bakery-app-shell--sheet .bakery-app-shell__main,
+.bakery-app-shell--sheet[data-main-inset] .bakery-app-shell__main {
+  padding-block-end: calc(
+    var(--space-10) + var(--space-4) + var(--space-0-5) +
+      env(safe-area-inset-bottom)
+  );
 }
 
 .bakery-app-shell__status {

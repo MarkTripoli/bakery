@@ -112,12 +112,13 @@ const toast = (page: Page) => page.getByTestId("update-toast");
 const PHONE_MAX_WIDTH = 743;
 
 const expectToastNearBottom = async (page: Page) => {
-  const box = (await toast(page).boundingBox())!;
   const { width, height } = page.viewportSize()!;
-  const gap = Math.round(height - (box.y + box.height));
   const [least, most] = width <= PHONE_MAX_WIDTH ? [72, 80] : [16, 24];
-  expect(gap).toBeGreaterThanOrEqual(least);
-  expect(gap).toBeLessThanOrEqual(most);
+  await expect.poll(async () => {
+    const box = (await toast(page).boundingBox())!;
+    const gap = Math.round(height - (box.y + box.height));
+    return gap >= least && gap <= most;
+  }).toBe(true);
 };
 
 test("before the switch: a bar says Bakery is about to be updated, with nothing to press", async ({ page }) => {
@@ -159,8 +160,10 @@ test("away after the pause: the being-updated page, typed text kept, then Bakery
   await expect(updating(page)).toBeVisible();
   // The phone and tablet section picker is not drawn while Bakery is being
   // updated; the desktop list stays, as part of the frame (design-ux, #59).
-  const picker = page.locator('[data-ui-component="sectionNavigation"]');
-  const shown = page.locator('[data-ui-component="sectionNavigation"]:visible');
+  const pickerSlots =
+    '[data-slot="section-navigation"], [data-slot="section-navigation-menu"], [data-slot="section-navigation-index"]';
+  const picker = page.locator(pickerSlots);
+  const shown = page.locator(pickerSlots).locator("visible=true");
   if (test.info().project.name === "mobile") {
     await expect(picker).toHaveCount(0);
   } else await expect(shown.first()).toBeVisible();
@@ -172,7 +175,7 @@ test("away after the pause: the being-updated page, typed text kept, then Bakery
   await expect(title).toHaveCSS("font-weight", "600");
   await expect(title).not.toHaveCSS(
     "color",
-    await updating(page).locator(".ui-feedback-description p").first()
+    await updating(page).locator('[data-slot="empty-description"]').first()
       .evaluate((node) => getComputedStyle(node).color),
   );
   const gap = await page.evaluate(() => {

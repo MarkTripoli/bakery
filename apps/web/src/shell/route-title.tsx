@@ -1,5 +1,4 @@
 import type { AnyRouter } from "@tanstack/react-router";
-import { VisuallyHidden } from "@bakery/ui";
 import { useEffect, useState } from "react";
 import {
   PRODUCT_NAME,
@@ -60,13 +59,13 @@ export function RouteTitle(
   }, [router]);
 
   return (
-    <VisuallyHidden
+    <div
       aria-atomic="true"
       aria-live="polite"
-      as="div"
+      className="sr-only"
       data-testid="route-announcer"
     >
       {announcement}
-    </VisuallyHidden>
+    </div>
   );
 }

@@ -1096,6 +1096,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
   if (wellFormed && read.isPending) {
     return (
       <>
+        <SkillToast />
         {breadcrumbs}
         <SkillPageFrame wide data-testid="skill-page">
           {heading}
@@ -1118,6 +1119,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
     const offline = asyncKindForError(read.error) === "offline";
     return (
       <>
+        <SkillToast />
         {breadcrumbs}
         <SkillPageFrame wide data-testid="skill-page">
           {heading}
@@ -1164,9 +1166,9 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
 
   return (
     <>
+      <SkillToast />
       {breadcrumbs}
       <SkillPageFrame wide data-testid="skill-page">
-        <SkillToast />
         <SkillView key={skill.id} skill={skill} />
       </SkillPageFrame>
     </>

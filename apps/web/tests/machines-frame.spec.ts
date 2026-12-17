@@ -67,7 +67,9 @@ for (const entry of PAGES) {
     test("has no settings list, a Machines trail, Machines selected, one main landmark", async ({ page }) => {
       await page.goto(entry.path);
       await expect(page.getByTestId(entry.testId)).toBeVisible();
-      await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+      await expect(page.locator("[data-slot=section-navigation]")).toHaveCount(
+        0,
+      );
       await expect(page.getByText("Settings sections")).toHaveCount(0);
       const phone = (page.viewportSize()?.width ?? 0) < 744;
       if (phone) {
@@ -84,7 +86,7 @@ for (const entry of PAGES) {
       await expect(page.getByRole("main")).toHaveCount(1);
       if ((page.viewportSize()?.width ?? 0) >= 1024) {
         await expect(
-          page.locator(".bakery-sidebar").getByRole("link", {
+          page.locator('[data-slot="shell-sidebar"]').getByRole("link", {
             name: "Machines",
             exact: true,
           }),

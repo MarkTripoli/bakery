@@ -1,7 +1,21 @@
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
+import { Panel } from "@/components/page-layout";
+import { ProviderMark } from "@/components/provider-mark";
+import { SettingsRow } from "./settings-kit/settings-row.tsx";
+import { SettingsContent, PageHeader } from "@/components/ui/page-header";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { ProviderInfo } from "./monitoring/monitoring-display.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+
+const MARKED_PROVIDERS: readonly string[] = [
+  "github",
+  "linear",
+  "openai",
+  "openrouter",
+  "opentelemetry",
+  "sentry",
+];
 
 export type MonitoringProviderChooserScreenProps = {
   readonly state: "loading" | "error" | "ready";
@@ -22,13 +36,15 @@ export function MonitoringProviderChooserScreen(
   props: MonitoringProviderChooserScreenProps,
 ) {
   const { translate } = useI18n();
+  const providerHasMark = (provider: string) =>
+    MARKED_PROVIDERS.includes(provider);
   const ordered = [
-    ...props.providers.filter((entry) => UI.providerHasMark(entry.key)),
-    ...props.providers.filter((entry) => !UI.providerHasMark(entry.key)),
+    ...props.providers.filter((entry) => providerHasMark(entry.key)),
+    ...props.providers.filter((entry) => !providerHasMark(entry.key)),
   ];
   return (
-    <UI.SettingsContent data-page="installation-monitoring-chooser">
-      <UI.PageHeader
+    <SettingsContent data-page="installation-monitoring-chooser">
+      <PageHeader
         description={translate("installation.monitoring.chooser.line")}
         flush
         title={translate("installation.monitoring.add")}
@@ -37,10 +53,7 @@ export function MonitoringProviderChooserScreen(
       {props.state === "loading"
         ? (
           <LoadingArea page>
-            <UI.Stack aria-busy="true" gap="compact">
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <SkeletonRows rows={2} />
           </LoadingArea>
         )
         : null}
@@ -48,9 +61,9 @@ export function MonitoringProviderChooserScreen(
         ? (
           <LoadFailed
             action={
-              <UI.Button onClick={props.onRetry} type="button">
+              <Button onClick={props.onRetry} type="button">
                 {translate("installation.monitoring.retry")}
-              </UI.Button>
+              </Button>
             }
             title={translate("installation.monitoring.error")}
           />
@@ -58,10 +71,10 @@ export function MonitoringProviderChooserScreen(
         : null}
       {props.state === "ready"
         ? (
-          <UI.Panel padding="flush">
-            <UI.Stack
+          <Panel className="gap-0 py-0 *:data-[slot=card-content]:gap-0 *:data-[slot=card-content]:px-0">
+            <div
+              className="flex min-w-0 flex-col gap-0"
               aria-label={translate("installation.monitoring.add")}
-              gap="none"
               role="list"
             >
               {ordered.map((provider) => (
@@ -70,16 +83,16 @@ export function MonitoringProviderChooserScreen(
                   key={provider.key}
                   role="listitem"
                 >
-                  <UI.SettingsIndexRow
+                  <SettingsRow
                     description={provider.description}
                     href={`/installation/monitoring/new?provider=${
                       encodeURIComponent(provider.key)
                     }`}
                     icon={
-                      <UI.ProviderMark
+                      <ProviderMark
                         name={provider.name}
                         provider={provider.key}
-                        size="header"
+                        className="size-8"
                       />
                     }
                     onClick={(event) => {
@@ -90,18 +103,18 @@ export function MonitoringProviderChooserScreen(
                   />
                 </div>
               ))}
-            </UI.Stack>
-          </UI.Panel>
+            </div>
+          </Panel>
         )
         : null}
-      <UI.Text variant="muted">
+      <p className="m-0 break-words text-sm text-muted-foreground">
         {translate("installation.monitoring.chooser.note")}
-      </UI.Text>
-      <UI.Inline gap="compact">
-        <UI.Button onClick={props.onCancel} type="button" variant="quiet">
+      </p>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+        <Button onClick={props.onCancel} type="button" variant="ghost">
           {translate("installation.monitoring.form.cancel")}
-        </UI.Button>
-      </UI.Inline>
-    </UI.SettingsContent>
+        </Button>
+      </div>
+    </SettingsContent>
   );
 }

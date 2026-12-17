@@ -21,7 +21,7 @@ test.describe("protected scope and auth boundary", () => {
     );
     await expect(page).toHaveURL("/settings");
     await expect(
-      page.locator('nav.bakery-application-rail a[aria-current="page"]'),
+      page.locator('[data-slot="nav-rail"] a[aria-current="page"]'),
     ).toHaveText("Settings");
   });
 

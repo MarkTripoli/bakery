@@ -1,6 +1,14 @@
 import { useBlocker } from "@tanstack/react-router";
 import { useEffect } from "react";
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ORGANIZATIONS_PATH } from "../app/auth-paths.ts";
 import { useUnsavedChangeCount } from "../app/unsaved-changes.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -34,31 +42,38 @@ export function OrganizationSwitchGuard(
     if (asking) onAsk?.();
   }, [asking, onAsk]);
   return (
-    <UI.AlertDialog
-      cancelAction={
-        <UI.Button
-          onClick={stay}
-          type="button"
-          variant="secondary"
-        >
-          {translate("shell.leave.stay")}
-        </UI.Button>
-      }
-      confirmAction={
-        <UI.Button
-          onClick={leave}
-          type="button"
-          variant="destructive"
-        >
-          {translate("shell.leave.confirm")}
-        </UI.Button>
-      }
-      onOpenChange={(open) => !open && stay()}
-      open={asking}
-      title={translate("shell.leave.title")}
-      variant="destructive"
-    >
-      <UI.Text>{translate("shell.leave.body")}</UI.Text>
-    </UI.AlertDialog>
+    <Dialog onOpenChange={(open) => !open && stay()} open={asking}>
+      <DialogContent
+        className="font-sans"
+        data-slot="leave-dialog"
+        role="alertdialog"
+        showCloseButton={false}
+      >
+        <DialogHeader>
+          <DialogTitle className="text-base">
+            {translate("shell.leave.title")}
+          </DialogTitle>
+          <DialogDescription>{translate("shell.leave.body")}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            className="pointer-coarse:h-11"
+            onClick={stay}
+            type="button"
+            variant="outline"
+          >
+            {translate("shell.leave.stay")}
+          </Button>
+          <Button
+            className="pointer-coarse:h-11"
+            onClick={leave}
+            type="button"
+            variant="destructive"
+          >
+            {translate("shell.leave.confirm")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

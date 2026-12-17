@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { SupportedLocale } from "@bakery/i18n";
-import { codeLanguage } from "@bakery/ui";
+import { codeLanguage } from "@/lib/code-language";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -57,8 +57,6 @@ export function ArtifactMismatchNotice(): ReactNode {
       </Alert>
       <p className="m-0 text-sm text-foreground/70">
         {t("files.preview.state.mismatchDescription")}
-        /** The artifact page's own preview: the body of the viewer, with its
-        title. */
       </p>
     </div>
   );

@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as UI from "@bakery/ui";
 import type { UserPreferences, UserPreferencesUpdate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { userPreferencesQueryOptions } from "../api/query.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { serverPresentation } from "../i18n/presentation.ts";
 import { asyncKindForError, isConflictFailure } from "./async-state.ts";
+import { readStoredLocale } from "./locale-cache.ts";
 import * as organizationSelection from "./organization-selection.ts";
 import { useProtectedScope } from "./query-scope-context.tsx";
 import type { ProtectedScope } from "./query-scope.ts";
 import { useSession } from "./session-context.tsx";
+import { useTheme } from "./theme-provider.tsx";
+import type { Theme } from "./theme.ts";
 
 /**
  * The scope presentation preferences are read under: the selected
@@ -43,7 +45,7 @@ export function ServerPresentation() {
   const api = useBakeryApi();
   const session = useSession();
   const { applyServerPresentation } = useI18n();
-  const { setTheme, theme } = UI.useTheme();
+  const { setTheme, theme } = useTheme();
   const identity = session.status === "authenticated" ? session.identity : null;
   const presentationScope = usePresentationScope();
   const preferences = useQuery({
@@ -60,7 +62,7 @@ export function ServerPresentation() {
       presentationScope.organizationId === null;
     // Until it settles, a visit that already painted from the cache keeps
     // that language rather than flashing the identity answer.
-    if (!settled && UI.readStoredLocale() !== null) return;
+    if (!settled && readStoredLocale() !== null) return;
     applyServerPresentation(
       serverPresentation({ identity, preferences: preferenceData }),
       { persist: settled },
@@ -156,9 +158,9 @@ export function usePreferenceSaver(): (
  * then saved to the server so it follows the person to other devices.
  */
 export function useThemePreference() {
-  const { setTheme, theme } = UI.useTheme();
+  const { setTheme, theme } = useTheme();
   const save = usePreferenceSaver();
-  const choose = useCallback((next: UI.Theme) => {
+  const choose = useCallback((next: Theme) => {
     setTheme(next);
     return save({ theme: next });
   }, [save, setTheme]);

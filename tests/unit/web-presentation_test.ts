@@ -9,7 +9,7 @@ import {
   applyLocaleToDocument,
   LOCALE_STORAGE_KEY,
   parseLocaleCache,
-} from "../../packages/ui/src/atoms/locale-cache.ts";
+} from "../../apps/web/src/app/locale-cache.ts";
 import { readFile } from "node:fs/promises";
 
 test("initial locale prefers a fixture override, then the cache, then the browser", () => {

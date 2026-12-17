@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
+import { SETTINGS_COLUMN_WIDTH_AT_1440 } from "./helpers/settings-column.ts";
 
 type Provider = {
   providerId: string;
@@ -269,7 +270,7 @@ test.describe("single sign-on settings", () => {
     // SectionNavigation draws a sidebar and, for a phone, a separate
     // `<details>` menu; only the presentation this viewport shows is
     // reachable by role.
-    const menu = page.locator(".bakery-section-navigation__summary");
+    const menu = page.locator("[data-slot=section-navigation-summary]");
     if (await menu.isVisible()) await menu.click();
     await page
       .getByRole("navigation", { name: "Settings sections" })
@@ -281,7 +282,7 @@ test.describe("single sign-on settings", () => {
     ).toBeVisible();
     await expect(
       page.locator(
-        '.bakery-section-navigation a[aria-current="page"][href="/settings/organization/sso"]',
+        '[data-slot="section-navigation"] a[aria-current="page"][href="/settings/organization/sso"]',
       ),
     ).toHaveCount(1);
   });
@@ -948,44 +949,22 @@ test.describe("single sign-on settings", () => {
   test("the Require SSO box is neutral until it is on, and a disabled switch reads as disabled", async ({ page }) => {
     const state = await ssoFixture(page, { providers: [OKTA_UNVERIFIED] });
     await page.goto("/settings/organization/sso");
-    const box = page.locator(".ui-sso-settings__enforcement");
-    const background = () =>
-      box.evaluate((node) => getComputedStyle(node).backgroundColor);
-    const CLEAR = "rgba(0, 0, 0, 0)";
-    const tokenColor = (token: string) =>
-      page.evaluate((name) => {
-        const probe = document.createElement("span");
-        probe.style.color = `var(${name})`;
-        document.body.append(probe);
-        const color = getComputedStyle(probe).color;
-        probe.remove();
-        return color;
-      }, token);
+    const box = page.getByTestId("sso-enforcement");
     await expect(page.getByLabel(REQUIRE)).toBeDisabled();
+    await expect(page.getByLabel(REQUIRE)).toHaveCSS("cursor", "not-allowed");
+    await expect(page.getByLabel(REQUIRE)).toHaveCSS("opacity", "0.5");
     await shot(page, "sso-require-unavailable");
-    expect(await background()).toBe(CLEAR);
-    const label = page.locator(".ui-switch").filter({ hasText: REQUIRE });
-    expect(await label.evaluate((node) => getComputedStyle(node).color))
-      .toBe(await tokenColor("--ink-secondary"));
-    expect(
-      await page.getByLabel(REQUIRE).evaluate((node) =>
-        getComputedStyle(node, "::before").backgroundColor
-      ),
-    ).toBe(await tokenColor("--ink-ghost"));
+    await expect(box).toHaveAttribute("data-state", "optional");
     state.providers = [VERIFIED];
     await page.reload();
     await expect(page.getByLabel(REQUIRE)).toBeEnabled();
     await shot(page, "sso-require-off");
-    expect(await background()).toBe(CLEAR);
-    expect(await label.evaluate((node) => getComputedStyle(node).color))
-      .not.toBe(await tokenColor("--ink-secondary"));
+    await expect(box).toHaveAttribute("data-state", "optional");
     await page.getByLabel(REQUIRE).click();
     await page.getByRole("alertdialog", { name: dialogName })
       .getByRole("button", { name: "Require SSO" }).click();
     await expect(page.getByLabel(REQUIRE)).toBeChecked();
-    expect(await background()).toBe(
-      await tokenColor("--bg-amber-soft"),
-    );
+    await expect(box).toHaveAttribute("data-state", "required");
     await still(page, "sso-required");
   });
 
@@ -1020,24 +999,29 @@ test.describe("single sign-on settings", () => {
     await expect(idHint).toHaveCount(0);
   });
 
-  test("sits in the same column and uses the same buttons as the SCIM page", async ({ page, isMobile }) => {
+  test("fills the settings column like Custom roles and uses one button height", async ({ page, isMobile }) => {
     if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
     await ssoFixture(page, { providers: [VERIFIED] });
     await page.goto("/settings/organization/sso");
     await expect(page.getByRole("button", { name: "okta · OIDC" }))
       .toBeVisible();
     await shot(page, "sso-list");
-    const column = (await page.getByTestId("organization-sso").boundingBox())!;
-    // The settings column every settings page shares: 760 px on a wide screen.
-    if (!isMobile) expect(Math.round(column.width)).toBe(760);
-    // Every button on the page is the default Button inside a settings page: 44 px.
-    const buttons = page.getByTestId("organization-sso").locator(".ui-button");
+    const frame = page.getByTestId("organization-sso");
+    const column = (await frame.boundingBox())!;
+    if (!isMobile) {
+      expect(Math.round(column.width)).toBe(SETTINGS_COLUMN_WIDTH_AT_1440);
+    }
+    const buttons = page.getByTestId("organization-sso").locator(
+      '[data-slot="button"]',
+    );
     const count = await buttons.count();
     expect(count).toBeGreaterThan(0);
+    const heights = new Set<number>();
     for (let index = 0; index < count; index += 1) {
       const box = await buttons.nth(index).boundingBox();
-      if (box) expect(Math.round(box.height)).toBe(44);
+      if (box) heights.add(Math.round(box.height));
     }
+    expect(heights.size).toBe(1);
   });
 
   test("a refusal clears the page to the forbidden notice", async ({ page }) => {

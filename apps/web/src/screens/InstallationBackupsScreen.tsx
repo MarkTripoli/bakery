@@ -1,6 +1,22 @@
-import { type MouseEvent, type ReactNode } from "react";
 import type { MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import { DataTable, StackedRow } from "@/components/ui/data-table";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@/components/ui/empty";
+import { ToneBadge } from "@/components/tone-badge";
+import { LoadFailedAction } from "@/components/load-failed";
+import {
+  DataText,
+  DetailItem,
+  DetailList,
+  Notice as NoticeBox,
+  PageFrame,
+  PageTitle,
+  Panel,
+} from "@/components/page-layout";
 import type {
   BackupDrill,
   BackupOffsite,
@@ -43,6 +59,11 @@ import {
   takenAt,
 } from "./backups/backups-model.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { ActionLink } from "./action-link.tsx";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { ExternalLink } from "./settings-kit/external-link.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
+import { StatTile } from "./settings-kit/stat-tile.tsx";
 
 const DETAIL_SEPARATOR = " \u00b7 ";
 
@@ -152,46 +173,6 @@ export function useFormatters(): Formatters {
   return { utc, local, span, ago, size, phrase, word };
 }
 
-function GuideLink(
-  { href, children, newTabHint }: {
-    readonly href: string;
-    readonly children: ReactNode;
-    readonly newTabHint?: "shown" | "spoken";
-  },
-) {
-  return (
-    <UI.Link href={href} newTabHint={newTabHint} variant="external">
-      {children}
-    </UI.Link>
-  );
-}
-
-function InternalLink(
-  { path, onNavigate, children, variant = "internal" }: {
-    readonly path: string;
-    readonly onNavigate: (path: string) => void;
-    readonly children: ReactNode;
-    readonly variant?: "internal" | "button";
-  },
-) {
-  return (
-    <UI.Link
-      href={path}
-      onClick={(event: MouseEvent<HTMLAnchorElement>) => {
-        if (
-          event.defaultPrevented || event.button !== 0 || event.metaKey ||
-          event.ctrlKey || event.shiftKey || event.altKey
-        ) return;
-        event.preventDefault();
-        onNavigate(path);
-      }}
-      variant={variant}
-    >
-      {children}
-    </UI.Link>
-  );
-}
-
 export function InstallationBackupsScreen(
   props: InstallationBackupsScreenProps,
 ) {
@@ -214,83 +195,70 @@ export function InstallationBackupsScreen(
 
   const headerActions = state === "ready" && status !== null
     ? (
-      <UI.Inline gap="compact" variant={phone ? "actions" : undefined}>
-        <InternalLink
-          onNavigate={props.onNavigate}
-          path={BACKUPS_SETTINGS_PATH}
-          variant="button"
+      <div className="flex flex-wrap items-center gap-2">
+        <ActionLink
+          appearance="button"
+          href={BACKUPS_SETTINGS_PATH}
+          onActivate={() => props.onNavigate(BACKUPS_SETTINGS_PATH)}
         >
           {translate("installation.backups.settings.open")}
-        </InternalLink>
+        </ActionLink>
         {noRunner ? null : (
-          <UI.Button
-            disabled={isBackingUp(status) || props.starting}
-            loading={props.starting}
+          <BusyButton
+            busy={props.starting}
+            disabled={isBackingUp(status)}
             onClick={props.onStart}
             type="button"
-            variant="primary"
           >
             {translate(
               isBackingUp(status) || props.starting
                 ? "installation.backups.start.busy"
                 : "installation.backups.start.label",
             )}
-          </UI.Button>
+          </BusyButton>
         )}
-      </UI.Inline>
+      </div>
     )
     : null;
 
   return (
-    <UI.SettingsContent data-page="installation-backups" variant="wide">
+    <PageFrame data-page="installation-backups" wide>
       {phone || headerActions === null
         ? null
         : <ShellSlot name="actions">{headerActions}</ShellSlot>}
-      <UI.Stack gap="standard">
-        <UI.PageHeader
-          actions={phone ? headerActions ?? undefined : undefined}
-          description={translate("installation.backups.description")}
-          flush
-          title={translate("installation.backups.title")}
-          variant="list"
-        />
-        {state === "loading"
-          ? (
-            <LoadingArea page>
-              <UI.Panel>
-                <UI.Stack
-                  aria-busy="true"
-                  aria-label={translate("installation.backups.loading")}
-                  gap="standard"
-                >
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                </UI.Stack>
-              </UI.Panel>
-            </LoadingArea>
-          )
-          : state === "error" || status === null
-          ? (
-            <UI.Panel>
-              <LoadFailed
-                action={
-                  <UI.Button onClick={props.onRetry} variant="secondary">
-                    {translate("core.actions.retry")}
-                  </UI.Button>
-                }
-                data-result="load-failed"
-                title={translate("installation.backups.error")}
+      <PageTitle
+        actions={phone ? headerActions ?? undefined : undefined}
+        subtitle={translate("installation.backups.description")}
+        title={translate("installation.backups.title")}
+      />
+      {state === "loading"
+        ? (
+          <LoadingArea page>
+            <Panel>
+              <SkeletonRows
+                label={translate("installation.backups.loading")}
+                rows={4}
               />
-            </UI.Panel>
-          )
-          : noRunner
-          ? <NoRunner {...props} />
-          : <Ready {...props} status={status} />}
-      </UI.Stack>
+            </Panel>
+          </LoadingArea>
+        )
+        : state === "error" || status === null
+        ? (
+          <LoadFailed
+            action={
+              <LoadFailedAction onClick={props.onRetry}>
+                {translate("core.actions.retry")}
+              </LoadFailedAction>
+            }
+            data-result="load-failed"
+            title={translate("installation.backups.error")}
+          />
+        )
+        : noRunner
+        ? <NoRunner {...props} />
+        : <Ready {...props} status={status} />}
       <RunnerKeyDialog onDone={props.onKeyDone} runnerKey={props.runnerKey} />
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }
 
@@ -298,35 +266,41 @@ function NoRunner(props: InstallationBackupsScreenProps) {
   const { translate } = useI18n();
   return (
     <>
-      <UI.Panel>
-        <UI.EmptyState
-          layout="centered"
-          action={
-            <UI.Inline gap="compact" variant="actions">
-              <UI.Button
-                loading={props.runnerKey.phase === "issuing"}
+      <Panel>
+        <Empty data-state-name="no-runner">
+          <EmptyHeader>
+            <h2 className="m-0 text-lg font-medium tracking-tight">
+              {translate("installation.backups.empty.title")}
+            </h2>
+            <EmptyDescription>
+              {translate("installation.backups.empty.body")}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <BusyButton
+                busy={props.runnerKey.phase === "issuing"}
                 onClick={props.onMakeKey}
                 type="button"
-                variant="primary"
               >
                 {translate("installation.backups.empty.makeKey")}
-              </UI.Button>
-              <GuideLink href={BACKUPS_RUNNER_GUIDE_HREF} newTabHint="spoken">
+              </BusyButton>
+              <ExternalLink
+                className="whitespace-nowrap"
+                href={BACKUPS_RUNNER_GUIDE_HREF}
+                newTabHint="spoken"
+              >
                 {translate("installation.backups.empty.guide")}
-              </GuideLink>
-            </UI.Inline>
-          }
-          data-state-name="no-runner"
-          description={translate("installation.backups.empty.body")}
-          title={translate("installation.backups.empty.title")}
-          variant="firstUse"
-        />
-      </UI.Panel>
+              </ExternalLink>
+            </div>
+          </EmptyContent>
+        </Empty>
+      </Panel>
       {props.runnerKey.phase === "failed"
         ? (
-          <UI.InlineNotice data-result="key-failed" role="alert" tone="error">
+          <NoticeBox data-result="key-failed" role="alert" tone="error">
             {translate("installation.backups.key.failed")}
-          </UI.InlineNotice>
+          </NoticeBox>
         )
         : null}
     </>
@@ -344,7 +318,7 @@ function Ready(
     nowMs: props.nowMs,
   });
   return (
-    <UI.Stack gap="standard">
+    <div className="flex min-w-0 flex-col gap-6">
       <StatusNotice notice={notice} />
       {props.startFailed ? <StartFailed /> : null}
       <Facts {...props} notice={notice} />
@@ -353,16 +327,16 @@ function Ready(
       <SettingsCard {...props} />
       <ServiceCard {...props} status={status} />
       <RestoringCard {...props} />
-    </UI.Stack>
+    </div>
   );
 }
 
 function StartFailed() {
   const { translate } = useI18n();
   return (
-    <UI.InlineNotice data-result="start-failed" role="alert" tone="error">
+    <NoticeBox data-result="start-failed" role="alert" tone="error">
       {translate("installation.backups.start.failed")}
-    </UI.InlineNotice>
+    </NoticeBox>
   );
 }
 
@@ -372,27 +346,30 @@ function StatusNotice(
   const { translate } = useI18n();
   const format = useFormatters();
   return (
-    <UI.Stack gap="compact">
-      <UI.InlineNotice
+    <div className="flex min-w-0 flex-col gap-2">
+      <NoticeBox
         data-notice={notice.id}
         role={notice.tone === "error" ? "alert" : "status"}
         tone={notice.tone}
       >
-        <UI.Stack gap="tight">
-          <UI.Text variant="strong">{format.phrase(notice.title)}</UI.Text>
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="m-0 font-medium">{format.phrase(notice.title)}</p>
           {notice.lines.map((line) => (
-            <UI.Text key={line.key}>{format.phrase(line)}</UI.Text>
+            <p className="m-0" key={line.key}>{format.phrase(line)}</p>
           ))}
-        </UI.Stack>
-      </UI.InlineNotice>
+        </div>
+      </NoticeBox>
       {notice.holdingWork
         ? (
-          <UI.Text data-result="holding-work" variant="caption">
+          <p
+            className="text-xs text-muted-foreground"
+            data-result="holding-work"
+          >
             {translate("installation.backups.notice.holding")}
-          </UI.Text>
+          </p>
         )
         : null}
-    </UI.Stack>
+    </div>
   );
 }
 
@@ -412,8 +389,8 @@ function Facts(
     : nextBackup(props.schedule, nowMs);
   const check = restoreCheckFact(props.drills.rows[0] ?? null);
   return (
-    <UI.Inline gap="standard" variant="thirds">
-      <UI.StatTile
+    <div className="grid min-w-0 gap-4 md:grid-cols-3">
+      <StatTile
         data-fact="last-good"
         detail={lastGood === null || bannerNamesAge
           ? undefined
@@ -423,18 +400,18 @@ function Facts(
           ? translate("installation.backups.facts.lastGood.value")
           : format.utc(lastGood)}
       />
-      <UI.StatTile
+      <StatTile
         data-fact="next"
         detail={next === null
           ? translate("installation.backups.facts.next.unknown")
           : next.kind === "off"
           ? (
-            <InternalLink
-              onNavigate={props.onNavigate}
-              path={BACKUPS_SETTINGS_PATH}
+            <ActionLink
+              href={BACKUPS_SETTINGS_PATH}
+              onActivate={() => props.onNavigate(BACKUPS_SETTINGS_PATH)}
             >
               {translate("installation.backups.facts.next.turnOn")}
-            </InternalLink>
+            </ActionLink>
           )
           : translate("installation.backups.facts.next.in", {
             span: format.span(
@@ -450,13 +427,13 @@ function Facts(
           ? translate("installation.backups.facts.next.off")
           : format.utc(next.iso)}
       />
-      <UI.StatTile
+      <StatTile
         data-fact="restore-check"
         detail={check.kind === "never"
           ? (
-            <GuideLink href={BACKUPS_DRILL_GUIDE_HREF}>
+            <ExternalLink href={BACKUPS_DRILL_GUIDE_HREF}>
               {translate("installation.backups.facts.check.guide")}
-            </GuideLink>
+            </ExternalLink>
           )
           : translate("installation.backups.facts.check.detail", {
             time: format.utc(check.recordedAt),
@@ -471,7 +448,7 @@ function Facts(
               : "installation.backups.facts.check.failed",
           )}
       />
-    </UI.Inline>
+    </div>
   );
 }
 
@@ -488,53 +465,54 @@ function MoreButton(
     <>
       {list.state === "error" && list.rows.length > 0
         ? (
-          <UI.InlineNotice
+          <NoticeBox
             action={
-              <UI.Button
+              <BusyButton
                 data-paged-retry={name}
                 onClick={onMore}
-                variant="secondary"
+                type="button"
+                variant="outline"
               >
                 {translate("core.actions.retry")}
-              </UI.Button>
+              </BusyButton>
             }
             data-result={`${name}-more-failed`}
             role="alert"
             tone="error"
           >
             {translate("installation.backups.moreError")}
-          </UI.InlineNotice>
+          </NoticeBox>
         )
         : null}
       {list.state === "error" && list.rows.length === 0
         ? (
-          <UI.InlineNotice
+          <NoticeBox
             action={
-              <UI.Button onClick={onRetry} variant="secondary">
+              <BusyButton onClick={onRetry} type="button" variant="outline">
                 {translate("core.actions.retry")}
-              </UI.Button>
+              </BusyButton>
             }
             data-result={`${name}-failed`}
             role="alert"
             tone="error"
           >
             {translate("installation.backups.listError")}
-          </UI.InlineNotice>
+          </NoticeBox>
         )
         : null}
       {list.hasMore && !(list.state === "error" && list.rows.length > 0)
         ? (
-          <UI.Inline>
-            <UI.Button
+          <div className="flex">
+            <BusyButton
+              busy={list.loadingMore}
               data-paged-more={name}
-              loading={list.loadingMore}
               onClick={onMore}
               type="button"
-              variant="secondary"
+              variant="outline"
             >
               {translate("installation.backups.showOlder")}
-            </UI.Button>
-          </UI.Inline>
+            </BusyButton>
+          </div>
         )
         : null}
     </>
@@ -550,10 +528,12 @@ function RunList(props: InstallationBackupsScreenProps) {
     const at = takenAt(run);
     const local = format.local(at);
     return (
-      <UI.Stack gap="none">
+      <span className="flex flex-col">
         <span>{format.utc(at)}</span>
-        {local === null ? null : <UI.Text variant="caption">{local}</UI.Text>}
-      </UI.Stack>
+        {local === null
+          ? null
+          : <span className="text-xs text-muted-foreground">{local}</span>}
+      </span>
     );
   };
   const keptIn = (run: BackupRun) => {
@@ -568,65 +548,76 @@ function RunList(props: InstallationBackupsScreenProps) {
     );
   const sizeOfRun = (run: BackupRun) =>
     run.sizeBytes === null ? missing(run) : format.size(run.sizeBytes);
+  const result = (run: BackupRun) => {
+    const outcome = runResult(run);
+    return (
+      <span className="flex flex-col items-start gap-1">
+        <ToneBadge tone={outcome.tone}>{translate(outcome.key)}</ToneBadge>
+        {outcome.cause === null
+          ? null
+          : (
+            <span className="text-xs text-muted-foreground">
+              {format.phrase(outcome.cause)}
+            </span>
+          )}
+      </span>
+    );
+  };
   if (runs.state === "ready" && runs.rows.length === 0) return null;
   return (
-    <UI.Panel padding="flush" data-section="backups">
-      <UI.PanelHead
-        divided
-        title={translate("installation.backups.list.title")}
-      />
+    <Panel
+      data-section="backups"
+      title={translate("installation.backups.list.title")}
+    >
       {runs.state === "loading"
         ? (
           <LoadingArea>
-            <UI.Stack aria-busy="true" gap="standard">
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <SkeletonRows rows={2} />
           </LoadingArea>
         )
         : phone
         ? (
-          <UI.Stack gap="none">
+          <div className="flex flex-col">
             {runs.rows.map((run) => {
               const outcome = runResult(run);
               return (
-                <UI.StackedRow
+                <StackedRow
                   data-run={run.id}
                   flush
                   key={run.id}
                   status={
-                    <UI.Badge tone={outcome.tone}>
+                    <ToneBadge tone={outcome.tone}>
                       {translate(outcome.key)}
-                    </UI.Badge>
+                    </ToneBadge>
                   }
                   title={format.utc(takenAt(run))}
                   titleLines="wrap"
                 >
-                  <UI.Stack gap="tight">
-                    <UI.Text variant="caption">
-                      {[
-                        translate(startedByKey(run)),
-                        sizeOfRun(run),
-                        keptIn(run),
-                      ].filter((part, index, parts) =>
-                        index === 0 || part !== parts[index - 1]
-                      ).join(DETAIL_SEPARATOR)}
-                    </UI.Text>
-                    {outcome.cause === null ? null : (
-                      <UI.Text variant="caption">
+                  <p className="m-0 text-xs text-muted-foreground">
+                    {[
+                      translate(startedByKey(run)),
+                      sizeOfRun(run),
+                      keptIn(run),
+                    ].filter((part, index, parts) =>
+                      index === 0 || part !== parts[index - 1]
+                    ).join(DETAIL_SEPARATOR)}
+                  </p>
+                  {outcome.cause === null
+                    ? null
+                    : (
+                      <p className="m-0 text-xs text-muted-foreground">
                         {format.phrase(outcome.cause)}
-                      </UI.Text>
+                      </p>
                     )}
-                  </UI.Stack>
-                </UI.StackedRow>
+                </StackedRow>
               );
             })}
-          </UI.Stack>
+          </div>
         )
         : runs.rows.length === 0
         ? null
         : (
-          <UI.DataTable
+          <DataTable
             caption={translate("installation.backups.list.title")}
             captionHidden
             columns={[
@@ -657,25 +648,7 @@ function RunList(props: InstallationBackupsScreenProps) {
               {
                 id: "result",
                 header: translate("installation.backups.list.result"),
-                cell: (run) => {
-                  const outcome = runResult(run);
-                  return (
-                    <UI.Stack gap="tight">
-                      <UI.Inline gap="compact">
-                        <UI.Badge tone={outcome.tone}>
-                          {translate(outcome.key)}
-                        </UI.Badge>
-                      </UI.Inline>
-                      {outcome.cause === null
-                        ? null
-                        : (
-                          <UI.Text variant="caption">
-                            {format.phrase(outcome.cause)}
-                          </UI.Text>
-                        )}
-                    </UI.Stack>
-                  );
-                },
+                cell: result,
               },
             ]}
             getRowAttributes={(run) => ({ "data-run": run.id })}
@@ -690,7 +663,7 @@ function RunList(props: InstallationBackupsScreenProps) {
         onMore={props.onMoreRuns}
         onRetry={props.onRetryRuns}
       />
-    </UI.Panel>
+    </Panel>
   );
 }
 
@@ -702,30 +675,38 @@ function DrillList(props: InstallationBackupsScreenProps) {
   const outcome = (drill: BackupDrill) => {
     const result = drillResult(drill);
     return (
-      <UI.Stack gap="tight">
-        <UI.Inline gap="compact">
-          <UI.Badge tone={result.passed ? "success" : "danger"}>
-            {translate(
-              result.passed
-                ? "installation.backups.drills.passed"
-                : "installation.backups.drills.failed",
-            )}
-          </UI.Badge>
-        </UI.Inline>
+      <span className="flex flex-col items-start gap-1">
+        <ToneBadge tone={result.passed ? "success" : "danger"}>
+          {translate(
+            result.passed
+              ? "installation.backups.drills.passed"
+              : "installation.backups.drills.failed",
+          )}
+        </ToneBadge>
         {result.cause === null
           ? null
-          : <UI.Text variant="caption">{translate(result.cause)}</UI.Text>}
+          : (
+            <span className="text-xs text-muted-foreground">
+              {translate(result.cause)}
+            </span>
+          )}
         {result.fix === null
           ? null
-          : <UI.Text variant="caption">{translate(result.fix)}</UI.Text>}
-        {result.failedChecks.length === 0 ? null : (
-          <UI.Text variant="caption">
-            {translate("installation.backups.drills.failedChecks", {
-              checks: result.failedChecks.join(", "),
-            })}
-          </UI.Text>
-        )}
-      </UI.Stack>
+          : (
+            <span className="text-xs text-muted-foreground">
+              {translate(result.fix)}
+            </span>
+          )}
+        {result.failedChecks.length === 0
+          ? null
+          : (
+            <span className="text-xs text-muted-foreground">
+              {translate("installation.backups.drills.failedChecks", {
+                checks: result.failedChecks.join(", "),
+              })}
+            </span>
+          )}
+      </span>
     );
   };
   const age = (drill: BackupDrill) =>
@@ -739,37 +720,39 @@ function DrillList(props: InstallationBackupsScreenProps) {
       span: format.span(spanOfSeconds(drill.rtoSeconds)),
     });
   return (
-    <UI.Panel padding="flush" data-section="restore-checks">
-      <UI.PanelHead
-        action={
-          <GuideLink href={BACKUPS_DRILL_GUIDE_HREF}>
-            {translate("installation.backups.drills.guide")}
-          </GuideLink>
-        }
-        divided
-        title={translate("installation.backups.drills.title")}
-      />
+    <Panel
+      action={
+        <ExternalLink href={BACKUPS_DRILL_GUIDE_HREF}>
+          {translate("installation.backups.drills.guide")}
+        </ExternalLink>
+      }
+      data-section="restore-checks"
+      title={translate("installation.backups.drills.title")}
+    >
       {drills.state === "loading"
         ? (
           <LoadingArea>
-            <UI.Skeleton shape="row" />
+            <SkeletonRows rows={1} />
           </LoadingArea>
         )
         : drills.rows.length === 0 && drills.state === "ready"
         ? (
-          <UI.EmptyState
-            data-result="no-drills"
-            description={translate("installation.backups.drills.emptyBody")}
-            span="column"
-            title={translate("installation.backups.drills.empty")}
-            variant="firstUse"
-          />
+          <Empty className="p-6 md:p-6" data-result="no-drills">
+            <EmptyHeader>
+              <h3 className="m-0 text-sm font-medium">
+                {translate("installation.backups.drills.empty")}
+              </h3>
+              <EmptyDescription>
+                {translate("installation.backups.drills.emptyBody")}
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         )
         : phone
         ? (
-          <UI.Stack gap="none">
+          <div className="flex flex-col">
             {drills.rows.map((drill) => (
-              <UI.StackedRow
+              <StackedRow
                 data-drill={drill.id}
                 flush
                 key={drill.id}
@@ -777,21 +760,21 @@ function DrillList(props: InstallationBackupsScreenProps) {
                 title={drill.backupName}
                 titleLines="wrap"
               >
-                <UI.Text variant="caption">
+                <p className="m-0 text-xs text-muted-foreground">
                   {[
                     format.utc(drill.recordedAt),
                     age(drill),
                     restoredIn(drill),
                   ].join(DETAIL_SEPARATOR)}
-                </UI.Text>
-              </UI.StackedRow>
+                </p>
+              </StackedRow>
             ))}
-          </UI.Stack>
+          </div>
         )
         : drills.rows.length === 0
         ? null
         : (
-          <UI.DataTable
+          <DataTable
             caption={translate("installation.backups.drills.title")}
             captionHidden
             columns={[
@@ -799,11 +782,7 @@ function DrillList(props: InstallationBackupsScreenProps) {
                 id: "backup",
                 header: translate("installation.backups.drills.backup"),
                 width: "22%",
-                cell: (drill) => (
-                  <UI.DataText fit variant="code">
-                    {drill.backupName}
-                  </UI.DataText>
-                ),
+                cell: (drill) => <DataText>{drill.backupName}</DataText>,
               },
               {
                 id: "checked",
@@ -841,7 +820,7 @@ function DrillList(props: InstallationBackupsScreenProps) {
         onMore={props.onMoreDrills}
         onRetry={props.onRetryDrills}
       />
-    </UI.Panel>
+    </Panel>
   );
 }
 
@@ -851,35 +830,40 @@ function SettingsCard(props: InstallationBackupsScreenProps) {
   const unavailable = translate("installation.backups.settings.unavailable");
   const { schedule, offsite, pointInTime } = props;
   return (
-    <UI.Panel data-section="settings">
-      <UI.PanelHead title={translate("installation.backups.settings.title")} />
-      <UI.DescriptionList labels="quiet">
-        <UI.DescriptionItem
+    <Panel
+      data-section="settings"
+      title={translate("installation.backups.settings.title")}
+    >
+      <DetailList>
+        <DetailItem
           data-fact="schedule"
-          description={schedule === null
+          title={translate("installation.backups.settings.schedule")}
+        >
+          {schedule === null
             ? unavailable
             : format.word(scheduleWords(schedule))}
-          title={translate("installation.backups.settings.schedule")}
-        />
-        <UI.DescriptionItem
+        </DetailItem>
+        <DetailItem
           data-fact="offsite"
-          description={offsite === null
+          title={translate("installation.backups.settings.offsite")}
+        >
+          {offsite === null
             ? unavailable
             : translate(offsiteWords(offsite.configured))}
-          title={translate("installation.backups.settings.offsite")}
-        />
-        <UI.DescriptionItem
+        </DetailItem>
+        <DetailItem
           data-fact="pitr"
-          description={pointInTime === null ? unavailable : translate(
+          title={translate("installation.backups.settings.pitr")}
+        >
+          {pointInTime === null ? unavailable : translate(
             pointInTimeWords(
               pointInTime.enabled,
               pointInTime.latestRestorableAt !== null,
             ),
           )}
-          title={translate("installation.backups.settings.pitr")}
-        />
-      </UI.DescriptionList>
-    </UI.Panel>
+        </DetailItem>
+      </DetailList>
+    </Panel>
   );
 }
 
@@ -908,48 +892,48 @@ function ServiceCard(
         value: "installation.backups.service.running",
       };
   return (
-    <UI.Panel data-section="service">
-      <UI.PanelHead title={translate("installation.backups.service.title")} />
-      <UI.DescriptionList labels="quiet">
-        <UI.DescriptionItem
-          data-fact="service"
-          description={span === null
-            ? translate(state.value)
-            : translate(state.value, {
-              ago: format.ago(span),
-              span: format.span(span),
-            })}
-          title={translate(state.label)}
-        />
-      </UI.DescriptionList>
-    </UI.Panel>
+    <Panel
+      data-section="service"
+      title={translate("installation.backups.service.title")}
+    >
+      <DetailList>
+        <DetailItem data-fact="service" title={translate(state.label)}>
+          {span === null ? translate(state.value) : translate(state.value, {
+            ago: format.ago(span),
+            span: format.span(span),
+          })}
+        </DetailItem>
+      </DetailList>
+    </Panel>
   );
 }
 
 function RestoringCard(props: InstallationBackupsScreenProps) {
   const { translate } = useI18n();
   return (
-    <UI.Panel data-section="restoring">
-      <UI.PanelHead title={translate("installation.backups.restoring.title")} />
-      <UI.Text variant="muted">
+    <Panel
+      data-section="restoring"
+      title={translate("installation.backups.restoring.title")}
+    >
+      <p className="m-0 text-sm text-muted-foreground">
         {translate("installation.backups.restoring.body")}
-      </UI.Text>
-      <UI.Inline gap="compact" variant="actions">
-        <GuideLink href={BACKUPS_RESTORE_GUIDE_HREF}>
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <ExternalLink href={BACKUPS_RESTORE_GUIDE_HREF}>
           {translate("installation.backups.restoring.guide")}
-        </GuideLink>
+        </ExternalLink>
         {props.restoreHeld
           ? (
-            <InternalLink
-              onNavigate={props.onNavigate}
-              path={BACKUPS_RESTORE_PATH}
-              variant="button"
+            <ActionLink
+              appearance="button"
+              href={BACKUPS_RESTORE_PATH}
+              onActivate={() => props.onNavigate(BACKUPS_RESTORE_PATH)}
             >
               {translate("installation.backups.restoring.finish")}
-            </InternalLink>
+            </ActionLink>
           )
           : null}
-      </UI.Inline>
-    </UI.Panel>
+      </div>
+    </Panel>
   );
 }

@@ -96,7 +96,7 @@ async function expectSelectedParent(page: Page, path: string) {
     path === "/settings" ||
     path.startsWith("/__fixtures__/auth/section-index-")
   ) {
-    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+    await expect(page.locator("[data-slot=section-navigation]")).toHaveCount(0);
     return;
   }
   if (path === "/settings/machines" || path.startsWith("/settings/machines/")) {
@@ -104,7 +104,7 @@ async function expectSelectedParent(page: Page, path: string) {
     await expect(page).toHaveURL((url) =>
       decodeURIComponent(url.pathname) === machinesPath
     );
-    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+    await expect(page.locator("[data-slot=section-navigation]")).toHaveCount(0);
     return;
   }
   if (
@@ -154,7 +154,7 @@ async function expectSelectedParent(page: Page, path: string) {
       : "/settings/appearance";
     await expect(
       page.locator(
-        `.bakery-section-navigation a[aria-current="page"][href="${expectedHref}"]`,
+        `[data-slot="section-navigation"] a[aria-current="page"][href="${expectedHref}"]`,
       ),
     ).toHaveCount(1);
     return;
@@ -162,7 +162,7 @@ async function expectSelectedParent(page: Page, path: string) {
   if (path === "/machines" || path.startsWith("/machines/")) {
     // Machines is a main rail destination, not a settings section: these pages
     // use the frame Work uses, so there is no settings navigation at all.
-    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+    await expect(page.locator("[data-slot=section-navigation]")).toHaveCount(0);
     return;
   }
   // Paper `settingsShell` fixtures (`isSettingsPath` in `auth-paths.ts`):
@@ -177,12 +177,10 @@ async function expectSelectedParent(page: Page, path: string) {
       path.startsWith(`${authFixture}${screen}-`)
     )
   ) {
-    // Sidebar list at desktop, `<details>` menu on phone — the container
-    // class is the one thing both modes share.
-    await expect(page.locator(".bakery-section-navigation").first())
+    await expect(page.locator("[data-slot=section-navigation]").first())
       .toBeAttached();
     await expect(
-      page.locator('.bakery-section-navigation a[aria-current="page"]'),
+      page.locator('[data-slot="section-navigation"] a[aria-current="page"]'),
     ).toHaveCount(0);
     return;
   }
@@ -209,7 +207,7 @@ async function expectSelectedParent(page: Page, path: string) {
 
   if (expected) {
     await expect(
-      page.locator('.bakery-section-navigation a[aria-current="page"]', {
+      page.locator('[data-slot="section-navigation"] a[aria-current="page"]', {
         hasText: expected,
       }).first(),
     ).toHaveAttribute("aria-current", "page");
@@ -303,7 +301,7 @@ async function assertRouteCase(
     await expect(page.locator("main h1")).toHaveCount(1, { timeout });
   });
   await expect(
-    page.locator(".bakery-section-navigation")
+    page.locator("[data-slot=section-navigation]")
       .getByRole("link", { name: "Settings", exact: true }),
   ).toHaveCount(0);
   await expectSelectedParent(page, route.path);
@@ -437,7 +435,7 @@ test.describe("settings routes and navigation", () => {
       await expect(page.locator("main h1")).toHaveText(route.heading);
       await expect(
         page.locator(
-          `.bakery-section-navigation a[aria-current="page"][href="${route.selected}"]`,
+          `[data-slot="section-navigation"] a[aria-current="page"][href="${route.selected}"]`,
         ),
       ).toHaveCount(1);
       await expect(page).toHaveURL(route.path);
@@ -513,7 +511,7 @@ test.describe("settings routes and navigation", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/settings");
     await expect(
-      page.locator("main .ui-settings-index-row").filter({
+      page.locator('main [data-slot="settings-row"]').filter({
         hasText: /^Connections/,
       }),
     ).toHaveCount(1);
@@ -610,7 +608,7 @@ test.describe("settings routes and navigation", () => {
       // One content width on every settings page (the personal pages used to
       // fill the main and Appearance was narrower).
       const width = await page.locator(
-        'main :is(.ui-settings-content, [data-slot="settings-content"])',
+        'main :is(.ui-settings-content, [data-slot="settings-content"], [data-slot="page-frame"])',
       ).first()
         .evaluate((node) => Math.round(node.getBoundingClientRect().width));
       columns.push(`${width}`);
@@ -631,7 +629,7 @@ test.describe("settings routes and navigation", () => {
       name: "Settings sections",
     }).first();
     // Two groups, in order, each a list named by its heading.
-    await expect(navigation.locator(".bakery-section-navigation__heading"))
+    await expect(navigation.locator("[data-slot=section-navigation-heading]"))
       .toHaveText(["Your account", "Organization"]);
     await expect(
       navigation.getByRole("list", { name: "Your account" }).getByRole("link"),
@@ -673,15 +671,15 @@ test.describe("settings routes and navigation", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/settings/sessions");
     await expect(page.getByText("This device")).toBeVisible();
-    await page.locator(".bakery-section-navigation__summary").click();
-    const sheet = page.locator(".bakery-section-navigation__mobile");
-    await expect(sheet.locator(".bakery-section-navigation__heading"))
+    await page.locator("[data-slot=section-navigation-summary]").click();
+    const sheet = page.locator("[data-slot=section-navigation-menu]");
+    await expect(sheet.locator("[data-slot=section-navigation-heading]"))
       .toHaveText(["Your account", "Organization"]);
     await shot(page, "settings-navigation-sheet");
     // Headings are not controls, and every link is reachable and not truncated.
     await expect(
       sheet.locator(
-        ".bakery-section-navigation__heading a, .bakery-section-navigation__heading button",
+        "[data-slot=section-navigation-heading] a, [data-slot=section-navigation-heading] button",
       ),
     )
       .toHaveCount(0);
@@ -701,7 +699,7 @@ test.describe("settings routes and navigation", () => {
     await page.goto("/settings");
     await expect(page).toHaveURL("/settings");
     await expect(page.locator("main h1")).toHaveText("Settings");
-    await expect(page.locator("main .ui-settings-index-row")).toHaveText([
+    await expect(page.locator('main [data-slot="settings-row"]')).toHaveText([
       /^Repositories/,
       /^Machines/,
       /^Issues/,
@@ -726,7 +724,7 @@ test.describe("settings routes and navigation", () => {
     await expect(page).toHaveURL("/settings");
     await expect(page.locator("main h1")).toHaveText("Settings");
     await expect(page.locator("main h1")).toBeFocused();
-    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+    await expect(page.locator("[data-slot=section-navigation]")).toHaveCount(0);
   });
 
   for (const [width, labelled] of [[1100, true], [1099, false]] as const) {
@@ -734,14 +732,15 @@ test.describe("settings routes and navigation", () => {
       await mockAuthenticatedSession(page);
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/tasks/new");
-      const sidebar = page.locator(".bakery-sidebar");
+      const sidebar = page.locator('[data-slot="shell-sidebar"]');
       await expect(sidebar).toBeVisible();
       if (labelled) {
         await expect(sidebar.getByText("Library", { exact: true }))
           .toBeVisible();
       }
-      await expect(sidebar).toHaveClass(
-        labelled ? /^(?!.*bakery-sidebar--compact)/ : /bakery-sidebar--compact/,
+      await expect(sidebar).toHaveAttribute(
+        "data-variant",
+        labelled ? "labelled" : "compact",
       );
     });
   }
@@ -766,7 +765,7 @@ test.describe("settings routes and navigation", () => {
     await expect(page).toHaveURL("/organization/settings");
     await expect(page.locator("main h1")).toHaveText("Organization settings");
     await expect(page.locator("main h1")).toBeFocused();
-    await expect(page.locator(".bakery-section-navigation")).toHaveCount(1);
+    await expect(page.locator("[data-slot=section-navigation]")).toHaveCount(1);
     const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
     await expect(breadcrumb).toContainText("Settings");
     await expect(breadcrumb).toContainText("Organization settings");
@@ -777,13 +776,12 @@ test.describe("settings routes and navigation", () => {
     await page.setViewportSize({ width: 1280, height: 960 });
     await page.goto("/tasks");
     await revealShellNavigation(page);
-    // The rail names the organization the person is in.
-    const switcher = page.locator('[data-ui-component="workspaceSwitcher"]');
+    const switcher = page.locator('[data-slot="workspace-switcher"]');
     await expect(switcher).toContainText("Fixture Org");
-    await switcher.locator("button[aria-expanded]").click();
+    await switcher.click();
     await expect(
-      page.getByRole("navigation", { name: "Switch organization" })
-        .getByRole("button"),
+      page.getByRole("menu", { name: "Switch organization" })
+        .getByRole("menuitem"),
     ).toHaveText([/Fixture Org/]);
   });
 });
@@ -802,10 +800,12 @@ test("a long rail label stays whole beside its unread count in the right-to-left
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/settings/sessions");
   await expect(page.locator("html")).toHaveAttribute("lang", "ar-XB");
-  const badged = page.locator(".bakery-application-rail__link[data-badged]");
-  await expect(badged.locator(".bakery-application-rail__badge"))
+  const badged = page.locator(
+    '[data-slot="nav-link"]:has([data-slot="nav-badge"])',
+  );
+  await expect(badged.locator('[data-slot="nav-badge"]'))
     .toContainText("99+");
-  const label = badged.locator(".bakery-application-rail__label");
+  const label = badged.locator('[data-slot="nav-label"]');
   await expect(label).toBeVisible();
   const lines = await label.evaluate((element) => {
     const range = document.createRange();
@@ -846,19 +846,19 @@ test("the account and organization triggers stay one row when a name is long, an
     .toBeVisible();
   for (
     const trigger of [
-      ".bakery-user-menu__trigger",
-      ".bakery-workspace-switcher__trigger",
+      '[data-slot="user-menu"]',
+      '[data-slot="workspace-switcher"]',
     ]
   ) {
     const row = page.locator(trigger).first();
     await expect(row).toBeVisible();
-    const name = row.locator("[class$='__name']");
+    const name = row.locator('[data-slot$="-name"]');
     const rowBox = (await row.boundingBox())!;
     const nameBox = (await name.boundingBox())!;
     expect(nameBox.height).toBeLessThan(28);
     expect(rowBox.height).toBeLessThan(60);
-    if (trigger === ".bakery-workspace-switcher__trigger") {
-      const chevron = row.locator("svg.ui-icon").last();
+    if (trigger === '[data-slot="workspace-switcher"]') {
+      const chevron = row.locator("svg").last();
       const chevronBox = (await chevron.boundingBox())!;
       expect(chevronBox.x + chevronBox.width).toBeLessThanOrEqual(
         rowBox.x + rowBox.width,
@@ -869,11 +869,10 @@ test("the account and organization triggers stay one row when a name is long, an
     }
   }
   await shot(page, "account-trigger-long-name");
-  const person = page.locator(".bakery-user-menu__name");
+  const person = page.locator('[data-slot="user-menu-name"]');
   await expect(person).toHaveAttribute("title", LONG_PERSON);
   await expect(person).toHaveCSS("text-overflow", "ellipsis");
-  // The full name is still the trigger's accessible name.
-  await expect(
-    page.locator(".bakery-user-menu .ui-popover__trigger"),
-  ).toContainText(LONG_PERSON);
+  await expect(page.locator('[data-slot="user-menu"]')).toContainText(
+    LONG_PERSON,
+  );
 });

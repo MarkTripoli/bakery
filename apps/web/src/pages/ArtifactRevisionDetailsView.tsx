@@ -1,7 +1,9 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { CheckIcon } from "lucide-react";
-import { ArtifactDescriptor, CodeBlock, DataText } from "@bakery/ui";
+import { CodeBlock } from "@/components/ui/code-block";
+import { DataText, DetailItem, DetailList } from "@/components/page-layout";
+import { InlineLink } from "@/components/ui/inline-link";
 import {
   DeliveryActionButton,
   DeliveryNotice,
@@ -30,6 +32,61 @@ function displayValue(
     : value;
 }
 
+function isSafeArtifactHref(href: string | undefined): href is string {
+  if (href === undefined || href.trim() === "") return false;
+  if (href.startsWith("/") && !href.startsWith("//")) return true;
+  try {
+    const protocol = new URL(href).protocol;
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function ArtifactDescriptor(
+  { artifactId, version, digest, size, mediaType, provenance, labels, href }: {
+    readonly artifactId: string;
+    readonly version: string;
+    readonly digest: string;
+    readonly size: string;
+    readonly mediaType: string;
+    readonly provenance: ReactNode;
+    readonly labels: Readonly<{
+      artifactId: ReactNode;
+      version: ReactNode;
+      digest: ReactNode;
+      size: ReactNode;
+      mediaType: ReactNode;
+      provenance: ReactNode;
+      link: ReactNode;
+    }>;
+    readonly href?: string | undefined;
+  },
+) {
+  return (
+    <div
+      data-slot="artifact-descriptor"
+      data-state="immutable"
+      data-variant="descriptor"
+      className="flex min-w-0 flex-col gap-3"
+    >
+      <DetailList>
+        <DetailItem title={labels.artifactId}>{artifactId}</DetailItem>
+        <DetailItem title={labels.version}>{version}</DetailItem>
+        <DetailItem title={labels.digest}>
+          <DataText>{digest}</DataText>
+        </DetailItem>
+        <DetailItem title={labels.size}>{size}</DetailItem>
+        <DetailItem title={labels.mediaType}>{mediaType}</DetailItem>
+        <DetailItem title={labels.provenance}>{provenance}</DetailItem>
+      </DetailList>
+      {isSafeArtifactHref(href)
+        ? <InlineLink className="text-sm" href={href}>{labels.link}</InlineLink>
+        : null}
+    </div>
+  );
+}
+
 function Detail({
   label,
   value,
@@ -53,7 +110,13 @@ function Detail({
     <div className="flex min-w-0 flex-col gap-0.5">
       <dt className="text-sm text-foreground/70">{label}</dt>
       <dd className="m-0 min-w-0 text-sm break-words">
-        <DataText variant={variant}>{value}</DataText>
+        <DataText
+          className={variant === "timestamp"
+            ? "text-muted-foreground"
+            : undefined}
+        >
+          {value}
+        </DataText>
       </dd>
     </div>
   );

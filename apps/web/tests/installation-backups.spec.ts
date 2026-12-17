@@ -328,7 +328,7 @@ async function accessible(page: Page) {
 }
 
 async function badgeKeepsItsOwnWidth(row: Locator) {
-  const spare = await row.locator("[data-ui-component='badge']").evaluate(
+  const spare = await row.locator("[data-slot='badge']").evaluate(
     (badge) => {
       const content = document.createRange();
       content.selectNodeContents(badge);
@@ -937,7 +937,9 @@ for (
       const title = dialog.getByRole("heading", {
         name: "The backup service key",
       });
-      const dismiss = dialog.locator(".ui-feedback-dismiss");
+      const dismiss = dialog.getByRole("button", {
+        name: "Close once the key is copied",
+      });
       await expect(dialog).toHaveAttribute("aria-busy", "true");
       await expect(dismiss).toBeDisabled();
       const [heading, close] = [

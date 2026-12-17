@@ -132,7 +132,7 @@ test("development fixture alias preserves controller states and phone navigation
     .toBeVisible();
   await expect(
     page.locator(
-      '.bakery-section-navigation a[href="/installation/settings"]',
+      '[data-slot="section-navigation"] a[href="/installation/settings"]',
     ),
   ).toHaveAttribute("aria-current", "page");
 
@@ -140,22 +140,24 @@ test("development fixture alias preserves controller states and phone navigation
     .boundingBox();
   expect(menu?.width).toBeGreaterThanOrEqual(44);
   expect(menu?.height).toBeGreaterThanOrEqual(44);
-  const section = await page.locator(".bakery-section-navigation__summary")
+  const section = await page.locator("[data-slot=section-navigation-summary]")
     .boundingBox();
   expect(section?.height).toBeGreaterThanOrEqual(44);
-  await expect(page.locator(".bakery-top-bar__title")).toHaveText("Server");
+  await expect(page.locator('[data-slot="top-bar-title"]')).toHaveText(
+    "Server",
+  );
 
   f.fail(503);
   await page.getByRole("radio", { name: /^Closed/ }).check();
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.locator('[data-ui-component="installationSettingsForm"]'))
+  await expect(page.locator('[data-slot="installation-settings-form"]'))
     .toHaveAttribute("data-state", "error");
   await page.getByRole("button", { name: "Discard", exact: true }).click();
 
   f.fail(409);
   await page.getByRole("radio", { name: /^Closed/ }).check();
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.locator('[data-ui-component="installationSettingsForm"]'))
+  await expect(page.locator('[data-slot="installation-settings-form"]'))
     .toHaveAttribute("data-state", "conflict");
 });
 
@@ -200,7 +202,7 @@ for (
     expect(menuBox.x).toBeGreaterThanOrEqual(0);
     expect(menuBox.y).toBeGreaterThanOrEqual(0);
     expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width);
-    await expect(menu.getByRole("button", { name: "Sign out" }))
+    await expect(menu.getByRole("menuitem", { name: "Sign out" }))
       .toBeInViewport();
     await still(page, "installation-account-menu");
   });
@@ -305,7 +307,7 @@ test("loading and saving disable duplicate submission", async ({ page }) => {
     .toBeVisible();
   await page.getByRole("radio", { name: /^Closed/ }).check();
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.locator('[data-ui-component="installationSettingsForm"]'))
+  await expect(page.locator('[data-slot="installation-settings-form"]'))
     .toHaveAttribute("data-state", "saving");
   await expect(page.getByRole("radio", { name: /^Closed/ })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Save settings" }))
@@ -355,11 +357,11 @@ for (
     await expect.poll(async () => (await sizeOf(invitation))?.height ?? 0)
       .toBeGreaterThanOrEqual(44);
     const glyph = invitation.locator(
-      "+ .ui-installation-settings__radio-glyph",
+      "~ [data-slot='radio-glyph']",
     );
     await expect.poll(() => sizeOf(glyph)).toEqual({ width: 18, height: 18 });
     await invitation.focus();
-    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown", { delay: 50 });
     await expect(page.getByRole("radio", { name: /^Closed/ })).toBeChecked();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(
@@ -368,7 +370,7 @@ for (
       ),
     ).toBe(true);
     if (viewport.width === 390) {
-      const bottomBar = await page.locator(".bakery-bottom-nav")
+      const bottomBar = await page.locator('[data-slot="bottom-nav"]')
         .boundingBox();
       const visibleBottom = bottomBar?.y ?? viewport.height;
       for (const name of ["Save settings", "Discard"]) {

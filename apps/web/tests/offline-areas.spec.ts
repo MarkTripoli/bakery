@@ -31,7 +31,7 @@ for (
       const providers = page.getByRole("heading", { name: "By provider" });
       await expect(providers).toBeVisible();
       await goOffline(page);
-      const period = page.getByRole("group", { name: "Period" });
+      const period = page.getByRole("radiogroup", { name: "Period" });
       await period.getByText("Last 7 days", { exact: true }).click();
       const line = page.getByTestId("offline-read");
       await expect(line).toHaveText(OFFLINE_LINE);
@@ -161,12 +161,12 @@ test("the sidebar draws no placeholder for an organization it cannot read offlin
   await page.goto("/notifications");
   await asked;
   await revealShellNavigation(page);
-  const rail = page.locator('[data-ui-component="sidebarNav"]:visible');
-  await expect(rail.locator("[data-ui-component=skeleton]")).not.toHaveCount(0);
+  const rail = page.locator('[data-slot="shell-sidebar"]:visible');
+  await expect(rail.locator('[data-slot="skeleton"]')).not.toHaveCount(0);
   await goOffline(page);
   release();
   await expect(rail.getByText("Organization", { exact: true })).toBeVisible();
-  await expect(rail.locator("[data-ui-component=skeleton]")).toHaveCount(0);
+  await expect(rail.locator('[data-slot="skeleton"]')).toHaveCount(0);
   await context.setOffline(false);
   await expect(rail.getByText("Fixture Org", { exact: true })).toBeVisible();
 });
@@ -223,8 +223,9 @@ test.describe("desktop: a sidebar area never read, opened offline", () => {
         `You’re offline. ${area.said} when the connection is back.`,
       );
       await expectScene(main, "offline");
-      const art = (await main.locator('[data-ui-component="scene"]')
-        .boundingBox())!;
+      const art =
+        (await main.locator('[data-ui-component="scene"], [data-slot="scene"]')
+          .boundingBox())!;
       const words = (await line.boundingBox())!;
       expect(Math.round(art.width)).toBe(160);
       expect(Math.abs(art.x - words.x)).toBeLessThanOrEqual(1);
@@ -383,7 +384,9 @@ for (
         await expectScene(main, "offline");
         expect(
           Math.round(
-            (await main.locator('[data-ui-component="scene"]').boundingBox())!
+            (await main.locator(
+              '[data-ui-component="scene"], [data-slot="scene"]',
+            ).boundingBox())!
               .width,
           ),
         ).toBe(viewport.name === "phone" ? 128 : 160);

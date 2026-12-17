@@ -36,7 +36,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { MessageKey } from "@bakery/i18n";
 import type { AuditEventItem } from "../api/client.ts";
@@ -497,7 +496,7 @@ export function AuditEventsPage({ scope: audience }: {
       when: (
         <Button
           aria-pressed={selected?.id === row.id}
-          className="h-auto w-full cursor-pointer justify-start rounded-none border-0 p-0 text-left font-normal whitespace-nowrap underline-offset-4 hover:bg-transparent hover:underline active:not-aria-[haspopup]:translate-y-0"
+          className="h-auto w-full cursor-pointer justify-start rounded-none border-0 p-0 text-left font-normal whitespace-normal underline-offset-4 hover:bg-transparent hover:underline active:not-aria-[haspopup]:translate-y-0"
           onClick={() => setSelected(row)}
           type="button"
           variant="ghost"
@@ -561,10 +560,7 @@ export function AuditEventsPage({ scope: audience }: {
         >
           {COLUMN_IDS.map((id) => (
             <TableCell
-              className={cn(
-                "py-3 align-top",
-                id === "when" ? null : "whitespace-normal",
-              )}
+              className="py-3 align-top whitespace-normal"
               key={id}
             >
               {cells[id]}

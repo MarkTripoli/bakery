@@ -1,4 +1,5 @@
-import * as UI from "@bakery/ui";
+import { DataText } from "@/components/page-layout";
+import { Notice } from "@/components/page-layout";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { plainAnswer } from "./alerts-display.ts";
@@ -36,26 +37,26 @@ export function TestResult<Notice extends string>(
   if (test === null || test.state === "sending") return null;
   if (test.state === "failed") {
     return (
-      <UI.InlineNotice tone="error">
+      <Notice tone="error">
         {translate(notices[test.notice])}
-      </UI.InlineNotice>
+      </Notice>
     );
   }
   const result = test.result;
   if (result.ok) {
     return (
-      <UI.InlineNotice tone="success">
+      <Notice tone="success">
         <strong>{translate(words.passed)}</strong>{" "}
         {translate(words.passedBody, {
           status: result.status ?? 0,
           ms: result.tookMs,
         })}
-      </UI.InlineNotice>
+      </Notice>
     );
   }
   const answer = plainAnswer(result.answer);
   return (
-    <UI.InlineNotice tone="error">
+    <Notice tone="error">
       <strong>{translate(words.failed)}</strong>{" "}
       {result.status !== null && words.failedBody !== undefined
         ? translate(words.failedBody, {
@@ -65,7 +66,7 @@ export function TestResult<Notice extends string>(
         : `${result.reason ?? ""} ${
           translate(words.took, { ms: result.tookMs })
         }`}
-      {answer !== null ? <UI.DataText>{answer}</UI.DataText> : null}
-    </UI.InlineNotice>
+      {answer !== null ? <DataText>{answer}</DataText> : null}
+    </Notice>
   );
 }

@@ -3,7 +3,6 @@ import { useUnsavedChanges } from "../app/unsaved-changes.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supportedLocales } from "@bakery/i18n";
 import type { MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   organizationQueryOptions,
@@ -28,6 +27,7 @@ import {
   AppearanceScreen,
 } from "../screens/AppearanceScreen.tsx";
 import type { SecurityAsyncKind } from "../screens/security-async.tsx";
+import { useTheme } from "../app/theme-provider.tsx";
 
 const LOCALE_NAME_KEYS: Readonly<Record<string, MessageKey>> = {
   en: "organizationSettings.language.name.en",
@@ -58,7 +58,7 @@ export function AppearancePage() {
   const scope = usePresentationScope();
   const queryClient = useQueryClient();
   const { locale, translate } = useI18n();
-  const { resolvedTheme } = UI.useTheme();
+  const { resolvedTheme } = useTheme();
   const { choose, theme } = useThemePreference();
   useRestoreOrganizationScope();
   const restoring = organizationSelection.hasRemembered();

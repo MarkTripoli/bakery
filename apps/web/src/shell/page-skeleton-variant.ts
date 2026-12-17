@@ -1,4 +1,4 @@
-type PageSkeletonVariant = "table" | "detail" | "settings" | "task";
+export type PageSkeletonVariant = "table" | "detail" | "settings" | "task";
 
 export const ROUTE_PENDING_MS = 200;
 

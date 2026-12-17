@@ -2,8 +2,9 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import * as UI from "@bakery/ui";
 import "./styles/tailwind.css";
+import { loadAppFonts } from "./app/fonts.ts";
+import { ThemeProvider } from "./app/theme-provider.tsx";
 import { createBakeryApiClient } from "./api/client.ts";
 import { ApiProvider } from "./api/context.tsx";
 import { ServerPresentation } from "./app/server-presentation.tsx";
@@ -43,7 +44,7 @@ function RoutedApplication() {
 function Application() {
   const { direction, locale } = useI18n();
   return (
-    <UI.ThemeProvider direction={direction} locale={locale}>
+    <ThemeProvider direction={direction} locale={locale}>
       <QueryClientProvider client={queryClient}>
         <QueryScopeProvider queryClient={queryClient}>
           <ApiProvider client={apiClient}>
@@ -55,9 +56,11 @@ function Application() {
           </ApiProvider>
         </QueryScopeProvider>
       </QueryClientProvider>
-    </UI.ThemeProvider>
+    </ThemeProvider>
   );
 }
+
+loadAppFonts();
 
 createRoot(
   document.getElementById("root")!,

@@ -10,6 +10,7 @@ import {
 import { highlightCode } from "@lezer/highlight";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
+import { useOverflowClip } from "@/components/ui/code/use-overflow-clip";
 import {
   markInvisible,
   splitMarks,
@@ -39,6 +40,7 @@ export type MarkdownLabels = {
 export type MarkdownPreviewProps = {
   readonly text: string;
   readonly labels: MarkdownLabels;
+  readonly cut?: boolean;
 };
 
 const markClass =
@@ -408,11 +410,24 @@ function listClass(marker: "list-disc" | "list-decimal"): string {
   return cn("m-0 ps-5 leading-7", marker);
 }
 
-export function MarkdownPreview({ text, labels }: MarkdownPreviewProps) {
+export function MarkdownPreview(
+  { text, labels, cut = false }: MarkdownPreviewProps,
+) {
   const split = splitFrontMatter(text);
+  const box = useRef<HTMLDivElement>(null);
+  const clipped = useOverflowClip(box, cut, text);
   return (
     <div
-      className="ui-markdown flex min-w-0 flex-col gap-4 text-sm leading-6 text-foreground [overflow-wrap:anywhere]"
+      className={cn(
+        "ui-markdown flex min-w-0 flex-col gap-4 text-sm leading-6 text-foreground [overflow-wrap:anywhere]",
+        cut &&
+          "max-h-80 overflow-clip [&_pre]:overflow-clip [&_[role=group]]:overflow-clip",
+        cut && clipped && "mask-b-from-[calc(100%-3rem)]",
+      )}
+      data-clipped={clipped ? "true" : undefined}
+      data-cut={cut ? "panel" : undefined}
+      inert={cut || undefined}
+      ref={box}
       data-state="default"
       data-ui-component="markdownPreview"
       data-variant="default"

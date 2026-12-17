@@ -1,28 +1,30 @@
-import * as UI from "@bakery/ui";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
 import { TWO_FACTOR_SETTINGS_PATH } from "../app/auth-paths.ts";
 import type { TwoFactorFailure } from "../app/two-factor-failures.ts";
 import { formatWait } from "../app/retry-wait.ts";
 import { TwoFactorSteps } from "./two-factor-steps.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { fieldDescription, FormField } from "@/components/form-field";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { ButtonRow } from "./settings-kit/button-row.tsx";
+import { SecretInput } from "./settings-kit/secret-input.tsx";
+import {
+  OneTimeCodeInput,
+  BackupCodeList,
+} from "./settings-kit/two-factor.tsx";
 
-/** Exported so the container can focus the field a failure rejected. */
 export const BACKUP_CODES_PASSWORD_INPUT_ID = "backup-codes-password";
 export const BACKUP_CODES_CODE_INPUT_ID = "backup-codes-code";
 
 export type BackupCodesView =
-  /**
-   * Paper `default`/`copied`/`regenerated`: a set of codes to save once.
-   * `regenerated` swaps the notice for the "new codes are ready" one, and
-   * `copied` is the same view after the copy action reported success.
-   */
   | {
     readonly kind: "codes";
     readonly codes: readonly string[];
     readonly regenerated: boolean;
     readonly copied: boolean;
   }
-  /** Paper `regenerate`/`invalid`: confirm before replacing the set. */
   | {
     readonly kind: "regenerate";
     readonly password: string;
@@ -35,20 +37,12 @@ export type BackupCodesScreenProps = {
   readonly failure: TwoFactorFailure | null;
   readonly onPasswordChange: (password: string) => void;
   readonly onCodeChange: (code: string) => void;
-  /** Submits the regeneration form. */
   readonly onSubmit: () => void;
   readonly onCopy: () => void;
   readonly onDownload: () => void;
-  /** "I've saved these codes" — leaves for the protection overview. */
   readonly onAcknowledge: () => void;
 };
 
-/**
- * `/settings/security/two-factor/backup-codes` presenter — Paper
- * `backup-codes` (auth.js `protectionScreen`): the saved-once code plate
- * with its copy/download actions and live copy confirmation, and the
- * password + authenticator confirmation that replaces the whole set.
- */
 export function BackupCodesScreen(
   {
     failure,
@@ -66,32 +60,30 @@ export function BackupCodesScreen(
   const navigate = useNavigate();
   const notice = failure?.kind === "notice"
     ? (
-      <UI.InlineNotice tone="error">
+      <Notice tone="error">
         {failure.retryAfterSeconds === null
           ? translate(failure.messageKey)
           : translate(failure.messageKey, {
             wait: formatWait(failure.retryAfterSeconds, locale),
           })}
-      </UI.InlineNotice>
+      </Notice>
     )
     : null;
 
   if (view.kind === "regenerate") {
     return (
-      <UI.SettingsContent data-testid="backup-codes">
-        <UI.PageHeader
-          flush
-          variant="list"
-          description={translate(
+      <PageFrame data-testid="backup-codes">
+        <PageTitle
+          title={translate("auth.settings.backupCodes.regenerateTitle")}
+          subtitle={translate(
             "auth.settings.backupCodes.regenerateDescription",
           )}
-          title={translate("auth.settings.backupCodes.regenerateTitle")}
         />
-        <UI.Panel>
-          <UI.Stack gap="standard">
-            <UI.InlineNotice tone="warning">
+        <Panel>
+          <div className="flex flex-col gap-4">
+            <Notice tone="warning">
               {translate("auth.settings.backupCodes.regenerateWarning")}
-            </UI.InlineNotice>
+            </Notice>
             {notice}
             <form
               onSubmit={(event) => {
@@ -99,20 +91,27 @@ export function BackupCodesScreen(
                 onSubmit();
               }}
             >
-              <UI.Stack gap="standard">
-                <UI.Field
+              <div className="flex flex-col gap-4">
+                <FormField
                   error={failure?.kind === "invalidPassword"
                     ? translate("auth.settings.backupCodes.passwordError")
                     : undefined}
                   htmlFor={BACKUP_CODES_PASSWORD_INPUT_ID}
                   label={translate("auth.twoFactor.confirmPassword")}
                 >
-                  <UI.PasswordInput
+                  <SecretInput
+                    aria-describedby={fieldDescription(
+                      BACKUP_CODES_PASSWORD_INPUT_ID,
+                      failure?.kind === "invalidPassword"
+                        ? translate("auth.settings.backupCodes.passwordError")
+                        : undefined,
+                      undefined,
+                    )}
                     autoComplete="current-password"
                     id={BACKUP_CODES_PASSWORD_INPUT_ID}
                     invalid={failure?.kind === "invalidPassword"}
                     name="password"
-                    onChange={onPasswordChange}
+                    onValueChange={onPasswordChange}
                     placeholder={translate(
                       "auth.twoFactor.currentPasswordPlaceholder",
                     )}
@@ -122,8 +121,8 @@ export function BackupCodesScreen(
                     }}
                     value={view.password}
                   />
-                </UI.Field>
-                <UI.Field
+                </FormField>
+                <FormField
                   error={failure?.kind === "invalidCode" ||
                       failure?.kind === "factorProofRequired"
                     ? translate("auth.twoFactor.invalid")
@@ -132,7 +131,15 @@ export function BackupCodesScreen(
                   htmlFor={BACKUP_CODES_CODE_INPUT_ID}
                   label={translate("auth.twoFactor.code")}
                 >
-                  <UI.OneTimeCodeInput
+                  <OneTimeCodeInput
+                    describedBy={fieldDescription(
+                      BACKUP_CODES_CODE_INPUT_ID,
+                      failure?.kind === "invalidCode" ||
+                        failure?.kind === "factorProofRequired"
+                        ? translate("auth.twoFactor.invalid")
+                        : undefined,
+                      translate("auth.twoFactor.codeHint"),
+                    )}
                     id={BACKUP_CODES_CODE_INPUT_ID}
                     invalid={failure?.kind === "invalidCode" ||
                       failure?.kind === "factorProofRequired"}
@@ -144,77 +151,75 @@ export function BackupCodesScreen(
                     )}
                     value={view.code}
                   />
-                </UI.Field>
-                <UI.Inline gap="compact">
-                  <UI.Button loading={pending} type="submit">
+                </FormField>
+                <ButtonRow>
+                  <BusyButton busy={pending} type="submit">
                     {translate(
                       pending
                         ? "auth.common.pendingAction"
                         : "auth.settings.backupCodes.generateNewCodes",
                     )}
-                  </UI.Button>
-                  <UI.Button
+                  </BusyButton>
+                  <Button
                     onClick={() =>
                       void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
                     type="button"
-                    variant="quiet"
+                    variant="ghost"
                   >
                     {translate("auth.settings.backupCodes.cancel")}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.Stack>
+                  </Button>
+                </ButtonRow>
+              </div>
             </form>
-          </UI.Stack>
-        </UI.Panel>
-      </UI.SettingsContent>
+          </div>
+        </Panel>
+      </PageFrame>
     );
   }
 
   return (
-    <UI.SettingsContent data-testid="backup-codes">
-      <UI.PageHeader
-        flush
-        variant="list"
-        description={translate("auth.twoFactor.backupDescription")}
+    <PageFrame data-testid="backup-codes">
+      <PageTitle
         title={translate("auth.twoFactor.backupTitle")}
+        subtitle={translate("auth.twoFactor.backupDescription")}
       />
       {view.regenerated ? null : <TwoFactorSteps current={3} />}
-      <UI.Panel>
-        <UI.Stack gap="standard">
-          <UI.InlineNotice tone="success">
+      <Panel>
+        <div className="flex flex-col gap-4">
+          <Notice tone="success">
             {translate(
               view.regenerated
                 ? "auth.settings.backupCodes.regeneratedNotice"
                 : "auth.settings.backupCodes.saveNotice",
             )}
-          </UI.InlineNotice>
+          </Notice>
           {notice}
-          <UI.BackupCodeList codes={view.codes} />
-          <UI.Text variant="muted">
+          <BackupCodeList codes={view.codes} />
+          <p className="text-sm text-muted-foreground">
             {translate("auth.settings.backupCodes.keepSafeNotice")}
-          </UI.Text>
-          <UI.Inline gap="compact">
-            <UI.Button onClick={onCopy} variant="secondary">
+          </p>
+          <ButtonRow>
+            <Button onClick={onCopy} variant="outline">
               {translate(
                 view.copied ? "auth.twoFactor.copied" : "auth.twoFactor.copy",
               )}
-            </UI.Button>
-            <UI.Button onClick={onDownload} variant="secondary">
+            </Button>
+            <Button onClick={onDownload} variant="outline">
               {translate("auth.twoFactor.download")}
-            </UI.Button>
-          </UI.Inline>
-          <UI.Text role="status" variant="hint">
+            </Button>
+          </ButtonRow>
+          <p className="text-xs text-muted-foreground" role="status">
             {view.copied
               ? translate("auth.settings.backupCodes.copiedStatus")
               : ""}
-          </UI.Text>
-          <UI.Inline gap="compact">
-            <UI.Button onClick={onAcknowledge}>
+          </p>
+          <ButtonRow>
+            <Button onClick={onAcknowledge}>
               {translate("auth.twoFactor.acknowledge")}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
-      </UI.Panel>
-    </UI.SettingsContent>
+            </Button>
+          </ButtonRow>
+        </div>
+      </Panel>
+    </PageFrame>
   );
 }

@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import type { MouseEvent } from "react";
 import type { MessageKey } from "@bakery/i18n";
-import * as UI from "@bakery/ui";
+import {
+  type SectionNavigationItem,
+  SectionNavigation,
+} from "@/components/ui/section-navigation";
 import { useBakeryApi } from "../api/context.tsx";
 import { effectiveAccessQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -9,11 +12,6 @@ import { useSession } from "../app/session-context.tsx";
 import { I18nText, useI18n } from "../i18n/I18nProvider.tsx";
 import type { ShellViewport } from "../app/responsive.ts";
 
-/**
- * Production Settings navigation. The `settings-*` ids keep production
- * destinations distinct from the synthetic `__fixtures__` model.
- */
-/** Settings that belong to the signed-in person. */
 export const productionAccountRoutes = [
   {
     id: "settings-profile",
@@ -40,14 +38,13 @@ export const productionAccountRoutes = [
     label: <I18nText id="shell.navigation.access" />,
     href: "/settings/access",
   },
-] satisfies readonly UI.SectionNavigationItem[];
+] satisfies readonly SectionNavigationItem[];
 
 const memberOrganizationItemIds: ReadonlySet<string> = new Set([
   "settings-organization-service-accounts",
   "settings-organization-integrations",
 ]);
 
-/** Settings that change the organization for everyone in it. */
 export const productionOrganizationRoutes = [
   {
     id: "settings-organization-access",
@@ -119,13 +116,8 @@ export const productionOrganizationRoutes = [
     label: <I18nText id="shell.navigation.userProvisioning" />,
     href: "/settings/scim",
   },
-] satisfies readonly UI.SectionNavigationItem[];
+] satisfies readonly SectionNavigationItem[];
 
-/**
- * The navigation item that owns a settings path: the path itself, or the
- * section a sub-page belongs to (Passkeys under Account & security), so the
- * section stays selected on its sub-pages.
- */
 export function owningSettingsHref(pathname: string): string {
   const hrefs = [...productionAccountRoutes, ...productionOrganizationRoutes]
     .map((item) => item.href);
@@ -135,7 +127,6 @@ export function owningSettingsHref(pathname: string): string {
     pathname;
 }
 
-/** The name each section goes by in the breadcrumb, before its page has claimed one. */
 const SECTION_LABEL_KEYS: Readonly<Record<string, MessageKey>> = {
   "/settings/profile": "shell.navigation.profile",
   "/settings/security": "shell.navigation.security",
@@ -159,7 +150,6 @@ const SECTION_LABEL_KEYS: Readonly<Record<string, MessageKey>> = {
   "/settings/scim": "shell.navigation.userProvisioning",
 };
 
-/** The section a settings path belongs to, as a message key, or `null` outside the sections. */
 export function settingsSectionKey(pathname: string): MessageKey | null {
   return SECTION_LABEL_KEYS[owningSettingsHref(pathname)] ?? null;
 }
@@ -172,7 +162,7 @@ export function ProductionSettingsNavigation({
   readonly currentPath: string;
   readonly onNavigate: (
     event: MouseEvent<HTMLAnchorElement>,
-    item: UI.SectionNavigationItem,
+    item: SectionNavigationItem,
   ) => void;
   readonly viewport: ShellViewport;
 }) {
@@ -192,7 +182,7 @@ export function ProductionSettingsNavigation({
       memberOrganizationItemIds.has(item.id)
     );
   return (
-    <UI.SectionNavigation
+    <SectionNavigation
       currentPath={owningSettingsHref(currentPath)}
       groups={[
         {

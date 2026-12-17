@@ -63,7 +63,7 @@ const POPOVER =
 const QUIET = "text-xs text-muted-foreground";
 const TOUCH = "pointer-coarse:h-11";
 const EDITOR =
-  "block min-h-32 min-w-0 cursor-text bg-transparent px-4 pt-4 pb-2 font-sans text-sm leading-6 whitespace-pre-wrap text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset rounded-lg [overflow-wrap:anywhere] data-[empty=true]:before:pointer-events-none data-[empty=true]:before:absolute data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]";
+  "relative block min-h-32 min-w-0 cursor-text bg-transparent px-4 pt-4 pb-2 font-sans text-sm leading-6 whitespace-pre-wrap text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset rounded-lg [overflow-wrap:anywhere] data-[empty=true]:before:pointer-events-none data-[empty=true]:before:absolute data-[empty=true]:before:inset-x-4 data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]";
 
 function ItemIcon({ glyph }: { glyph: PromptChip["glyph"] }) {
   const Icon = chipIcon(glyph);

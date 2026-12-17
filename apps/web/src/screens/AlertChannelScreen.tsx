@@ -1,4 +1,20 @@
-import * as UI from "@bakery/ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { BusyButton } from "./settings-kit/busy-button.tsx";
+import { SwitchField } from "./settings-kit/toggle-field.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
+import { ConfirmDialog } from "./settings-kit/confirm-dialog.tsx";
+import {
+  Panel,
+  Notice,
+  DetailList,
+  DetailItem,
+  DataText,
+} from "@/components/page-layout";
+import { FormField, fieldDescription } from "@/components/form-field";
+import { ToneBadge } from "@/components/tone-badge";
+import { SettingsContent, PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@bakery/i18n";
 import type { MessageKey } from "@bakery/i18n";
 import type { AlertChannelTestResult } from "../api/client.ts";
@@ -97,255 +113,268 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
 
   if (state === "notFound") {
     return (
-      <UI.EmptyState
+      <SettingsEmpty
         headingLevel={1}
         action={
-          <UI.Button onClick={props.onBack} type="button" variant="secondary">
+          <Button onClick={props.onBack} type="button" variant="outline">
             {translate(`${A}rule.notFound.back`)}
-          </UI.Button>
+          </Button>
         }
         description={translate(`${A}channel.notFound.body`)}
-        inset="page"
-        layout="centered"
         title={translate(`${A}channel.notFound.title`)}
-        titleStyle="heading"
-        variant="filtered"
       />
     );
   }
   if (state === "loading") {
     return (
-      <UI.SettingsContent data-page="installation-alert-channel">
+      <SettingsContent data-page="installation-alert-channel">
         <LoadingArea page>
-          <UI.Stack aria-busy="true" gap="compact">
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <SkeletonRows rows={2} />
         </LoadingArea>
-      </UI.SettingsContent>
+      </SettingsContent>
     );
   }
   if (state === "error") {
     return (
-      <UI.SettingsContent data-page="installation-alert-channel">
+      <SettingsContent data-page="installation-alert-channel">
         <LoadFailed
           action={
-            <UI.Button
-              onClick={props.onRetry}
-              type="button"
-              variant="secondary"
-            >
+            <Button onClick={props.onRetry} type="button" variant="outline">
               {translate(`${A}retry`)}
-            </UI.Button>
+            </Button>
           }
           headingLevel={1}
           title={translate(`${A}channel.error`)}
         />
-      </UI.SettingsContent>
+      </SettingsContent>
     );
   }
 
   const words = editing === null ? null : CHANNEL_STATE_WORDS[editing.state];
   const missing = draft.name.trim() === "" || draft.address.trim() === "";
-  const secretPanel = props.issued === null ? null : (
-    <UI.Panel>
-      <UI.PanelHead title={translate(`${A}channel.secretHeading`)} />
-      <UI.Text>{translate(`${A}channel.secretLine`)}</UI.Text>
-      <UI.DataText>{props.issued.secret}</UI.DataText>
-      <UI.Text variant="muted">{translate(`${A}channel.secretOnce`)}</UI.Text>
-      <UI.Inline gap="standard">
-        <UI.Button onClick={props.onCopy} type="button" variant="secondary">
-          {translate(
-            props.copied
-              ? `${A}channel.secretCopied`
-              : `${A}channel.secretCopy`,
-          )}
-        </UI.Button>
-        <UI.Button onClick={props.onSecretDone} type="button">
-          {translate(`${A}channel.secretDone`)}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Panel>
-  );
+  const secretPanel = props.issued === null
+    ? null
+    : (
+      <Panel title={translate(`${A}channel.secretHeading`)}>
+        <p className="m-0 break-words text-sm text-foreground">
+          {translate(`${A}channel.secretLine`)}
+        </p>
+        <DataText>{props.issued.secret}</DataText>
+        <p className="m-0 break-words text-sm text-muted-foreground">
+          {translate(`${A}channel.secretOnce`)}
+        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
+          <Button onClick={props.onCopy} type="button" variant="outline">
+            {translate(
+              props.copied
+                ? `${A}channel.secretCopied`
+                : `${A}channel.secretCopy`,
+            )}
+          </Button>
+          <Button onClick={props.onSecretDone} type="button">
+            {translate(`${A}channel.secretDone`)}
+          </Button>
+        </div>
+      </Panel>
+    );
 
   if (props.issued?.created === true) {
     return (
-      <UI.SettingsContent data-page="installation-alert-channel">
-        <UI.PageHeader title={props.issued.name} variant="split" />
+      <SettingsContent data-page="installation-alert-channel">
+        <PageHeader title={props.issued.name} variant="split" />
         {secretPanel}
-      </UI.SettingsContent>
+      </SettingsContent>
     );
   }
 
-  const testSection = editing === null ? null : (
-    <UI.Panel>
-      <UI.PanelHead title={translate(`${A}channel.test.heading`)} />
-      <UI.Text variant="muted">{translate(`${A}channel.test.line`)}</UI.Text>
-      <UI.Inline gap="standard">
-        <UI.Button
-          disabled={props.test?.state === "sending" || props.dirty}
-          onClick={props.onTest}
-          type="button"
-          variant="secondary"
-        >
-          {translate(
-            props.test?.state === "sending"
-              ? `${A}channel.test.sending`
-              : `${A}channel.test.button`,
-          )}
-        </UI.Button>
-      </UI.Inline>
-      {props.dirty
-        ? (
-          <UI.Text variant="muted">
-            {translate(`${A}channel.test.needsSave`)}
-          </UI.Text>
-        )
-        : null}
-      <div aria-live="polite" role="status">
-        <TestResult
-          notices={CHANNEL_NOTICE_KEYS}
-          test={props.test}
-          words={CHANNEL_TEST_WORDS}
-        />
-      </div>
-    </UI.Panel>
-  );
+  const testSection = editing === null
+    ? null
+    : (
+      <Panel title={translate(`${A}channel.test.heading`)}>
+        <p className="m-0 break-words text-sm text-muted-foreground">
+          {translate(`${A}channel.test.line`)}
+        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
+          <Button
+            disabled={props.test?.state === "sending" || props.dirty}
+            onClick={props.onTest}
+            type="button"
+            variant="outline"
+          >
+            {translate(
+              props.test?.state === "sending"
+                ? `${A}channel.test.sending`
+                : `${A}channel.test.button`,
+            )}
+          </Button>
+        </div>
+        {props.dirty
+          ? (
+            <p className="m-0 break-words text-sm text-muted-foreground">
+              {translate(`${A}channel.test.needsSave`)}
+            </p>
+          )
+          : null}
+        <div aria-live="polite" role="status">
+          <TestResult
+            notices={CHANNEL_NOTICE_KEYS}
+            test={props.test}
+            words={CHANNEL_TEST_WORDS}
+          />
+        </div>
+      </Panel>
+    );
 
   const fields = (
-    <UI.Panel>
-      <UI.PanelHead title={translate(`${A}channel.connection`)} />
-      <UI.Field
+    <Panel title={translate(`${A}channel.connection`)}>
+      <FormField
         error={issues?.name}
         hint={translate(`${A}channel.nameHelp`)}
         htmlFor="alert-channel-name"
         label={translate(`${A}channel.name`)}
       >
-        <UI.TextInput
+        <Input
+          aria-describedby={fieldDescription(
+            "alert-channel-name",
+            issues?.name,
+            translate(`${A}channel.nameHelp`),
+          )}
           autoComplete="off"
           id="alert-channel-name"
-          invalid={issues?.name !== undefined}
+          aria-invalid={issues?.name !== undefined || undefined}
           name="name"
-          onChange={(value) => props.onChange({ ...draft, name: value })}
+          onChange={({ currentTarget: { value } }) =>
+            props.onChange({ ...draft, name: value })}
           type="text"
           value={draft.name}
+          className="pointer-coarse:h-11"
         />
-      </UI.Field>
-      <UI.Field
+      </FormField>
+      <FormField
         error={issues?.address}
         hint={translate(`${A}channel.addressHelp`)}
         htmlFor="alert-channel-address"
         label={translate(`${A}channel.address`)}
       >
-        <UI.TextInput
+        <Input
+          aria-describedby={fieldDescription(
+            "alert-channel-address",
+            issues?.address,
+            translate(`${A}channel.addressHelp`),
+          )}
           autoComplete="off"
           id="alert-channel-address"
-          invalid={issues?.address !== undefined}
+          aria-invalid={issues?.address !== undefined || undefined}
           name="address"
-          onChange={(value) => props.onChange({ ...draft, address: value })}
+          onChange={({ currentTarget: { value } }) =>
+            props.onChange({ ...draft, address: value })}
           type="text"
           value={draft.address}
+          className="pointer-coarse:h-11"
         />
-      </UI.Field>
-    </UI.Panel>
+      </FormField>
+    </Panel>
   );
   const actions = (
-    <UI.Inline data-form-actions gap="compact">
-      <UI.Button
+    <div
+      className="flex min-w-0 flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch"
+      data-form-actions
+    >
+      <BusyButton
         disabled={missing || (editing !== null && !props.dirty)}
-        loading={props.saving}
+        busy={props.saving}
         onClick={props.onSave}
         type="button"
       >
         {translate(
           editing === null ? `${A}channel.save` : `${A}channel.saveEdit`,
         )}
-      </UI.Button>
-      <UI.Button
-        onClick={props.onCancel}
-        type="button"
-        variant="quiet"
-      >
+      </BusyButton>
+      <Button onClick={props.onCancel} type="button" variant="ghost">
         {translate(`${A}channel.cancel`)}
-      </UI.Button>
-    </UI.Inline>
+      </Button>
+    </div>
   );
-  const removeSection = editing === null ? null : (
-    <UI.Panel>
-      <UI.PanelHead title={translate(`${A}channel.removeHeading`)} />
-      <UI.Text variant="muted">
-        {translate(`${A}channel.removeBody`)}
-      </UI.Text>
-      <UI.Inline gap="standard">
-        <UI.Button
-          onClick={() => props.onRemoveAsk(true)}
-          type="button"
-          variant="destructive-quiet"
-        >
-          {translate(`${A}channel.remove`)}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Panel>
-  );
-  const secretSection = editing === null ? null : (
-    <UI.Panel>
-      <UI.PanelHead title={translate(`${A}channel.secretHeading`)} />
-      <UI.Text variant="muted">
-        {translate(`${A}channel.secretLine`)}
-      </UI.Text>
-      {editing.signingSecretCreatedAt === null ? null : (
-        <UI.Text>
-          {translate(`${A}channel.secretMade`, {
-            date: when(editing.signingSecretCreatedAt),
-          })}
-        </UI.Text>
-      )}
-      <UI.Inline gap="standard">
-        <UI.Button
-          onClick={() => props.onRotateAsk(true)}
-          type="button"
-          variant="secondary"
-        >
-          {translate(`${A}channel.secretNew`)}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Panel>
-  );
-  const statusSection = editing === null ? null : (
-    <UI.Panel>
-      <UI.PanelHead title={translate(`${A}channel.status.sectionHeading`)} />
-      <UI.DescriptionList>
-        <UI.DescriptionItem
-          description={editing.lastAnswerAt === null
-            ? translate(`${A}channel.status.never`)
-            : `${when(editing.lastAnswerAt)}${
-              editing.lastAnswerReason === null || editing.state === "failing"
-                ? ""
-                : ` · ${editing.lastAnswerReason}`
-            }`}
-          title={translate(`${A}channel.status.heading`)}
-        />
-      </UI.DescriptionList>
-    </UI.Panel>
-  );
+  const removeSection = editing === null
+    ? null
+    : (
+      <Panel title={translate(`${A}channel.removeHeading`)}>
+        <p className="m-0 break-words text-sm text-muted-foreground">
+          {translate(`${A}channel.removeBody`)}
+        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
+          <Button
+            onClick={() => props.onRemoveAsk(true)}
+            type="button"
+            variant="destructive"
+          >
+            {translate(`${A}channel.remove`)}
+          </Button>
+        </div>
+      </Panel>
+    );
+  const secretSection = editing === null
+    ? null
+    : (
+      <Panel title={translate(`${A}channel.secretHeading`)}>
+        <p className="m-0 break-words text-sm text-muted-foreground">
+          {translate(`${A}channel.secretLine`)}
+        </p>
+        {editing.signingSecretCreatedAt === null
+          ? null
+          : (
+            <p className="m-0 break-words text-sm text-foreground">
+              {translate(`${A}channel.secretMade`, {
+                date: when(editing.signingSecretCreatedAt),
+              })}
+            </p>
+          )}
+        <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:flex-col max-sm:items-stretch">
+          <Button
+            onClick={() => props.onRotateAsk(true)}
+            type="button"
+            variant="outline"
+          >
+            {translate(`${A}channel.secretNew`)}
+          </Button>
+        </div>
+      </Panel>
+    );
+  const statusSection = editing === null
+    ? null
+    : (
+      <Panel title={translate(`${A}channel.status.sectionHeading`)}>
+        <DetailList>
+          <DetailItem title={translate(`${A}channel.status.heading`)}>
+            {editing.lastAnswerAt === null
+              ? translate(`${A}channel.status.never`)
+              : `${when(editing.lastAnswerAt)}${
+                editing.lastAnswerReason === null || editing.state === "failing"
+                  ? ""
+                  : ` · ${editing.lastAnswerReason}`
+              }`}
+          </DetailItem>
+        </DetailList>
+      </Panel>
+    );
   return (
-    <UI.SettingsContent data-page="installation-alert-channel">
-      <UI.PageHeader
+    <SettingsContent data-page="installation-alert-channel">
+      <PageHeader
         subtitle={editing === null || words === null ? undefined : (
           <>
-            <UI.Badge tone={words.tone}>{translate(words.key)}</UI.Badge>
+            <ToneBadge tone={words.tone}>{translate(words.key)}</ToneBadge>
             <span>{translate(`${A}channels.kind.webhook`)}</span>
           </>
         )}
         summary={editing === null ? undefined : (
-          <UI.Switch
+          <SwitchField
             checked={editing.enabled}
             disabled={props.togglePending}
-            onChange={(event) => props.onToggle(event.currentTarget.checked)}
+            onCheckedChange={(checked) => props.onToggle(checked)}
             pending={props.togglePending}
           >
             {translate(`${A}channel.sendingOn`)}
-          </UI.Switch>
+          </SwitchField>
         )}
         title={editing === null
           ? translate(`${A}channel.titleNew`)
@@ -354,40 +383,40 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
       />
       {editing?.state === "failing"
         ? (
-          <UI.AlertBanner tone="error">
+          <Notice tone="error">
             <strong>
               {translate(`${A}channel.failing`, { name: editing.name })}
             </strong>{" "}
             {editing.lastAnswerReason ?? ""}
-          </UI.AlertBanner>
+          </Notice>
         )
         : null}
       {props.notice !== null
         ? (
-          <UI.InlineNotice
+          <Notice
             action={props.notice === "conflict"
               ? (
-                <UI.Button
+                <Button
                   onClick={props.onReload}
                   type="button"
-                  variant="secondary"
+                  variant="outline"
                 >
                   {translate(`${A}channel.reload`)}
-                </UI.Button>
+                </Button>
               )
               : undefined}
             tone="error"
           >
             {translate(CHANNEL_NOTICE_KEYS[props.notice])}
-          </UI.InlineNotice>
+          </Notice>
         )
         : null}
       {editing === null
         ? (
-          <UI.Stack gap="spacious">
+          <div className="flex min-w-0 flex-col gap-6">
             {fields}
             {actions}
-          </UI.Stack>
+          </div>
         )
         : (
           <ViewTabs
@@ -402,21 +431,21 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
                     : `${A}channel.tabs.settings`,
                 ),
                 content: (
-                  <UI.Stack gap="spacious">
+                  <div className="flex min-w-0 flex-col gap-6">
                     {fields}
                     {actions}
                     {removeSection}
-                  </UI.Stack>
+                  </div>
                 ),
               },
               {
                 id: "test",
                 label: translate(`${A}channel.tabs.test`),
                 content: (
-                  <UI.Stack gap="spacious">
+                  <div className="flex min-w-0 flex-col gap-6">
                     {statusSection}
                     {testSection}
-                  </UI.Stack>
+                  </div>
                 ),
               },
               {
@@ -427,25 +456,25 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
             ]}
           />
         )}
-      <UI.AlertDialog
+      <ConfirmDialog
         cancelAction={
-          <UI.Button
+          <Button
             onClick={() => props.onRemoveAsk(false)}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate(`${A}channel.removeCancel`)}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <BusyButton
             disabled={props.togglePending}
-            loading={props.togglePending}
+            busy={props.togglePending}
             onClick={props.onRemove}
             type="button"
           >
             {translate(`${A}channel.removeConfirm`)}
-          </UI.Button>
+          </BusyButton>
         }
         onOpenChange={(open) => {
           if (!open) props.onRemoveAsk(false);
@@ -454,29 +483,28 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
         title={translate(`${A}channel.removeTitle`, {
           name: editing?.name ?? "",
         })}
-        variant="destructive"
       >
         {translate(`${A}channel.removeBody`)}
-      </UI.AlertDialog>
-      <UI.AlertDialog
+      </ConfirmDialog>
+      <ConfirmDialog
         cancelAction={
-          <UI.Button
+          <Button
             onClick={() => props.onRotateAsk(false)}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate(`${A}channel.removeCancel`)}
-          </UI.Button>
+          </Button>
         }
         confirmAction={
-          <UI.Button
+          <BusyButton
             disabled={props.togglePending}
-            loading={props.togglePending}
+            busy={props.togglePending}
             onClick={props.onRotate}
             type="button"
           >
             {translate(`${A}channel.secretNewConfirm`)}
-          </UI.Button>
+          </BusyButton>
         }
         onOpenChange={(open) => {
           if (!open) props.onRotateAsk(false);
@@ -485,7 +513,7 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
         title={translate(`${A}channel.secretNew`)}
       >
         {translate(`${A}channel.secretNewBody`)}
-      </UI.AlertDialog>
-    </UI.SettingsContent>
+      </ConfirmDialog>
+    </SettingsContent>
   );
 }

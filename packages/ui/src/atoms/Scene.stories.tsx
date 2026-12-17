@@ -14,9 +14,19 @@ export default meta;
 export const Contract: StoryObj = {
   render: () => (
     <Stack>
-      <Scene data-testid="scene-area" scene="empty-tasks" />
-      <Scene data-testid="scene-page" scene="not-found" size="page" />
-      <Scene data-testid="scene-named" decorative={false} scene="offline" />
+      <Scene data-testid="scene-area" scene="empty-tasks" theme="light" />
+      <Scene
+        data-testid="scene-page"
+        scene="not-found"
+        size="page"
+        theme="light"
+      />
+      <Scene
+        data-testid="scene-named"
+        decorative={false}
+        scene="offline"
+        theme="light"
+      />
     </Stack>
   ),
 };

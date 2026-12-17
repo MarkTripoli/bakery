@@ -2334,6 +2334,7 @@ export function WorkflowEditorPage(
       ? translate("library.editor.panel.problems")
       : undefined,
     focusTitle: () => !selectedFromCard.current,
+    covered: attaching !== null || removingOther !== null,
     toast: noticeNode(true),
     status: viewed !== null || reading
       ? null
@@ -2515,6 +2516,7 @@ export function WorkflowEditorPage(
             {phone && !reading && !historyOpen && panelName !== null
               ? (
                 <Button
+                  aria-controls="editor-step-panel"
                   aria-haspopup="dialog"
                   data-testid="editor-step-bar"
                   className="bottom-[calc(var(--shell-bottom-inset,0px)+0.75rem)]!"
@@ -2788,7 +2790,7 @@ export function WorkflowEditorPage(
   const checkRow = showsSteps
     ? (
       <div
-        className="flex flex-wrap items-center justify-between gap-4"
+        className="flex min-h-5 flex-wrap items-center justify-between gap-4"
         data-ui-region="workflow-check"
       >
         {problems ?? <span />}
@@ -2800,7 +2802,7 @@ export function WorkflowEditorPage(
     : loading
     ? (
       <div
-        className="flex flex-wrap items-center justify-between gap-4"
+        className="flex min-h-5 flex-wrap items-center justify-between gap-4"
         data-ui-region="workflow-check-placeholder"
       >
         <Skeleton className="motion-reduce:animate-none h-4 w-48" />
@@ -2897,7 +2899,7 @@ export function WorkflowEditorPage(
             ? (
               <Skeleton
                 className={phone
-                  ? "motion-reduce:animate-none h-10 w-full"
+                  ? "motion-reduce:animate-none h-11 w-full"
                   : "motion-reduce:animate-none h-9 w-24"}
               />
             )
@@ -2939,6 +2941,7 @@ export function WorkflowEditorPage(
       )}
       {attaching === null ? null : (
         <ArtifactAlertDialog
+          aboveSheet
           open
           title={say("confirm.title", {})}
           onOpenChange={(open) => {
@@ -3007,6 +3010,7 @@ export function WorkflowEditorPage(
       )}
       {removingOther === null ? null : (
         <ArtifactAlertDialog
+          aboveSheet
           open
           title={removingOther.owner === ""
             ? say("removeOther.titleUnnamed", {})

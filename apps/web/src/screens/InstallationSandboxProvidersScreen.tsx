@@ -1,10 +1,19 @@
-import * as UI from "@bakery/ui";
 import { formatDate, formatNumber } from "@bakery/i18n";
+import { PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { ToneBadge } from "@/components/tone-badge";
+import { Button } from "@/components/ui/button";
+import {
+  DataTable,
+  type DataTableColumn,
+  StackedRow,
+} from "@/components/ui/data-table";
 import type { SandboxProvider } from "../api/client.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
 import { SANDBOX_STATUS_WORDS } from "./sandbox/sandbox-display.ts";
 
 const S = "installation.sandbox." as const;
@@ -23,93 +32,74 @@ export function InstallationSandboxProvidersScreen(
 ) {
   const { translate, locale, timeZone } = useI18n();
   const phone = useShellViewport() === "phone";
+  const addButton = (
+    <Button onClick={props.onAdd} type="button">
+      {translate(`${S}add`)}
+    </Button>
+  );
   const header = (
-    <UI.PageHeader
+    <PageTitle
       actions={props.state === "ready" && props.providers.length > 0 &&
           props.canAdd
-        ? (
-          <UI.Button onClick={props.onAdd} type="button" variant="primary">
-            {translate(`${S}add`)}
-          </UI.Button>
-        )
+        ? addButton
         : undefined}
-      description={translate(`${S}description`)}
-      flush
-      ruled={false}
+      subtitle={translate(`${S}description`)}
       title={translate(`${S}title`)}
-      variant="list"
     />
   );
 
   if (props.state === "notFound") {
     return (
-      <UI.EmptyState
+      <SettingsEmpty
         description={translate(`${S}notFound.body`)}
-        inset="page"
-        layout="centered"
         title={translate(`${S}notFound.title`)}
-        variant="filtered"
       />
     );
   }
   if (props.state !== "ready") {
     return (
-      <UI.SettingsContent
-        data-page="installation-sandbox-providers"
-        variant="wide"
-      >
+      <PageFrame data-page="installation-sandbox-providers" wide>
         {header}
         {props.state === "loading"
           ? (
-            <UI.Panel>
+            <Panel>
               <LoadingArea page>
-                <UI.Stack aria-busy="true" gap="compact">
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                </UI.Stack>
+                <SkeletonRows rows={2} />
               </LoadingArea>
-            </UI.Panel>
+            </Panel>
           )
           : (
-            <UI.Panel>
+            <Panel>
               <LoadFailed
                 action={
-                  <UI.Button onClick={props.onRetry} type="button">
+                  <Button onClick={props.onRetry} type="button">
                     {translate(`${S}retry`)}
-                  </UI.Button>
+                  </Button>
                 }
                 title={translate(`${S}error`)}
               />
-            </UI.Panel>
+            </Panel>
           )}
-      </UI.SettingsContent>
+      </PageFrame>
     );
   }
   if (props.providers.length === 0) {
     return (
-      <UI.SettingsContent
-        data-page="installation-sandbox-providers"
-        variant="wide"
-      >
+      <PageFrame data-page="installation-sandbox-providers" wide>
         {header}
-        <UI.EmptyState
-          action={props.canAdd
-            ? (
-              <UI.Button onClick={props.onAdd} type="button" variant="primary">
-                {translate(`${S}add`)}
-              </UI.Button>
-            )
-            : undefined}
+        <SettingsEmpty
+          action={props.canAdd ? addButton : undefined}
+          className="border"
           description={translate(
             props.canAdd ? `${S}empty.body` : `${S}empty.noneToAdd`,
           )}
           title={translate(`${S}empty.title`)}
         />
-      </UI.SettingsContent>
+      </PageFrame>
     );
   }
 
-  const columns: UI.DataTableColumn<SandboxProvider>[] = [
+  const columns: DataTableColumn<SandboxProvider>[] = [
     {
       id: "provider",
       header: translate(`${S}column.provider`),
@@ -130,7 +120,7 @@ export function InstallationSandboxProvidersScreen(
       width: "120px",
       cell: (provider) => {
         const words = SANDBOX_STATUS_WORDS[provider.status];
-        return <UI.Badge tone={words.tone}>{translate(words.key)}</UI.Badge>;
+        return <ToneBadge tone={words.tone}>{translate(words.key)}</ToneBadge>;
       },
     },
     {
@@ -164,37 +154,32 @@ export function InstallationSandboxProvidersScreen(
           }),
     },
   ];
-  const actionColumn: UI.DataTableColumn<SandboxProvider> = {
+  const actionColumn: DataTableColumn<SandboxProvider> = {
     id: "action",
-    header: (
-      <UI.VisuallyHidden>{translate(`${S}column.action`)}</UI.VisuallyHidden>
-    ),
+    header: <span className="sr-only">{translate(`${S}column.action`)}</span>,
     width: "104px",
     cell: (provider) => (
-      <UI.Button
+      <Button
         onClick={() => props.onOpen(provider)}
         type="button"
-        variant="secondary"
+        variant="outline"
       >
         {translate(
           provider.status === "key_rejected" ? `${S}row.fix` : `${S}row.open`,
         )}
-      </UI.Button>
+      </Button>
     ),
   };
 
   return (
-    <UI.SettingsContent
-      data-page="installation-sandbox-providers"
-      variant="wide"
-    >
+    <PageFrame data-page="installation-sandbox-providers" wide>
       {header}
-      {phone
-        ? (
-          <UI.Panel padding="flush">
-            <UI.Stack
+      <Panel className="py-0">
+        {phone
+          ? (
+            <div
               aria-label={translate(`${S}title`)}
-              gap="none"
+              className="flex flex-col"
               role="list"
             >
               {props.providers.map((provider) => (
@@ -203,24 +188,26 @@ export function InstallationSandboxProvidersScreen(
                   key={provider.id}
                   role="listitem"
                 >
-                  <UI.StackedRow
+                  <StackedRow
+                    flush
                     status={columns[1].cell(provider)}
                     title={columns[0].cell(provider)}
                   >
                     {columns.slice(2).map((column) => (
-                      <UI.Text key={column.id} variant="caption">
+                      <span
+                        className="text-xs text-muted-foreground"
+                        key={column.id}
+                      >
                         {column.header}: {column.cell(provider)}
-                      </UI.Text>
+                      </span>
                     ))}
-                  </UI.StackedRow>
+                  </StackedRow>
                 </div>
               ))}
-            </UI.Stack>
-          </UI.Panel>
-        )
-        : (
-          <UI.Panel padding="flush">
-            <UI.DataTable
+            </div>
+          )
+          : (
+            <DataTable
               caption={translate(`${S}title`)}
               captionHidden
               columns={[...columns, actionColumn]}
@@ -228,13 +215,12 @@ export function InstallationSandboxProvidersScreen(
                 "data-provider": provider.id,
               })}
               getRowKey={(provider) => provider.id}
-              inset="edge"
               rowSize="single"
               rows={[...props.providers]}
               variant="ruled"
             />
-          </UI.Panel>
-        )}
-    </UI.SettingsContent>
+          )}
+      </Panel>
+    </PageFrame>
   );
 }

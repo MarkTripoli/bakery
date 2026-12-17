@@ -1,5 +1,22 @@
 import { useState } from "react";
-import * as UI from "@bakery/ui";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { FormField } from "@/components/form-field";
+import { HelpTip } from "@/components/help-tip";
+import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
+import {
+  DataTable,
+  type DataTableColumn,
+  StackedRow,
+} from "@/components/ui/data-table";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { formatDate } from "@bakery/i18n";
 import type { UsageSummary } from "../api/client.ts";
 import { useShellViewport } from "../app/responsive.ts";
@@ -21,16 +38,10 @@ import {
   type UsagePeriod,
 } from "./usage/usage-window.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
-
-/**
- * Installation-wide usage, for installation administrators.
- *
- * The rule the whole screen is built around: an unknown is never a zero, and a
- * figure that is not confirmed is never added to one that is. Three figures sit
- * side by side for that reason - a confirmed total, an amount reported but not
- * yet backed by a receipt, and a count of records whose cost nobody knows.
- * Collapsing them into one number would be a lie about which part is evidence.
- */
+import { SegmentedChoice } from "./settings-kit/choices.tsx";
+import { SettingsEmpty } from "./settings-kit/settings-empty.tsx";
+import { SkeletonRows } from "./settings-kit/skeleton-rows.tsx";
+import { StatTile } from "./settings-kit/stat-tile.tsx";
 
 export type InstallationUsageScreenProps = {
   readonly summary: UsageSummary | null;
@@ -75,7 +86,6 @@ export function InstallationUsageScreen(
   const money = useMoney();
   const phone = useShellViewport() === "phone";
   const [providerOpen, setProviderOpen] = useState(false);
-  // Formatted here, so the count is an argument the catalogue can inflect on.
   const records = (count: number) =>
     translate(recordKey(count), { count: String(count) });
 
@@ -101,7 +111,7 @@ export function InstallationUsageScreen(
       ? translate("installation.usage.provider.all")
       : providerName(provider)
   }`;
-  const providerItems: UI.MenuItem[] = [
+  const providerItems = [
     {
       id: "all",
       label: translate("installation.usage.provider.all"),
@@ -115,58 +125,63 @@ export function InstallationUsageScreen(
         selected: name === provider,
       })),
   ];
-  const FieldRow = phone ? UI.Stack : UI.Inline;
   const customRow = period === "custom"
     ? (
-      <UI.Stack gap="compact">
-        <FieldRow gap="compact">
-          <UI.Field
+      <div className="flex min-w-0 flex-col gap-2">
+        <div
+          className={cn(
+            "flex min-w-0 gap-3",
+            phone ? "flex-col" : "flex-row flex-wrap",
+          )}
+        >
+          <FormField
             htmlFor="usage-from"
             label={translate("installation.usage.period.from")}
           >
-            <UI.TextInput
+            <Input
               autoComplete="off"
               id="usage-from"
               name="from"
-              onChange={(from) => onCustomChange({ from, to: customTo })}
+              onChange={(event) =>
+                onCustomChange({ from: event.target.value, to: customTo })}
               type="date"
               value={customFrom}
             />
-          </UI.Field>
-          <UI.Field
+          </FormField>
+          <FormField
             htmlFor="usage-to"
             label={translate("installation.usage.period.to")}
           >
-            <UI.TextInput
+            <Input
               autoComplete="off"
               id="usage-to"
               name="to"
-              onChange={(to) => onCustomChange({ from: customFrom, to })}
+              onChange={(event) =>
+                onCustomChange({ from: customFrom, to: event.target.value })}
               type="date"
               value={customTo}
             />
-          </UI.Field>
-        </FieldRow>
+          </FormField>
+        </div>
         {periodError === "tooLong" || periodError === "reversed"
           ? (
-            <UI.Text role="alert" variant="error">
+            <p className="m-0 text-sm text-destructive" role="alert">
               {translate(
                 periodError === "tooLong"
                   ? "installation.usage.period.tooLong"
                   : "installation.usage.period.reversed",
               )}
-            </UI.Text>
+            </p>
           )
           : null}
-      </UI.Stack>
+      </div>
     )
     : null;
   const filters = (
-    <UI.Inline gap="compact">
-      <UI.SegmentedControl
-        aria-label={periodWord}
-        name="usage-period"
-        onChange={(value) => {
+    <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:flex-nowrap">
+      <SegmentedChoice
+        label={periodWord}
+        onValueChange={(value) => {
           if (isUsagePeriod(value)) onPeriodChange(value);
         }}
         options={USAGE_PERIODS.map((choice) => ({
@@ -175,64 +190,66 @@ export function InstallationUsageScreen(
         }))}
         value={period}
       />
-      <UI.Popover
-        align="end"
-        floating={phone}
-        label={providerWord}
-        onOpenChange={setProviderOpen}
-        open={providerOpen}
-        trigger={
-          <>
+      <Popover onOpenChange={setProviderOpen} open={providerOpen}>
+        <PopoverTrigger asChild>
+          <Button aria-label={providerLabel} type="button" variant="outline">
             {providerLabel}
-            <UI.IconGlyph name="chevron-down" size="small" />
-          </>
-        }
-        triggerAppearance="toolbar"
-        triggerLabel={providerLabel}
-        variant="interactive"
-      >
-        <UI.Menu
+            <ChevronDownIcon aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
           aria-label={providerWord}
-          items={providerItems}
-          onSelect={(id) => {
-            onProviderChange(id === "all" ? null : id);
-            setProviderOpen(false);
-          }}
-          variant="selection"
-        />
-      </UI.Popover>
-    </UI.Inline>
+          className="flex w-56 max-w-[calc(100vw-2rem)] flex-col gap-0.5 p-1"
+        >
+          {providerItems.map((item) => (
+            <Button
+              aria-pressed={item.selected}
+              className="justify-between"
+              key={item.id}
+              onClick={() => {
+                onProviderChange(item.id === "all" ? null : item.id);
+                setProviderOpen(false);
+              }}
+              type="button"
+              variant="ghost"
+            >
+              {item.label}
+              {item.selected ? <CheckIcon aria-hidden="true" /> : null}
+            </Button>
+          ))}
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 
   const notice = completeness === "partial" && summary
     ? (
-      <UI.InlineNotice tone="warning">
-        <UI.Stack gap="tight">
-          <strong>{translate("installation.usage.partial.title")}</strong>
-          <span>
-            {translate(
-              summary.unverifiedCount > 0 && summary.unknownCount > 0
-                ? "installation.usage.partial.body"
-                : summary.unverifiedCount > 0
-                ? "installation.usage.partial.unverifiedOnly"
-                : "installation.usage.partial.unknownOnly",
-              {
-                unverified: summary.unverifiedCount,
-                unknown: summary.unknownCount,
-              },
-            )}
-          </span>
-        </UI.Stack>
-      </UI.InlineNotice>
+      <Notice
+        title={translate("installation.usage.partial.title")}
+        tone="warning"
+      >
+        {translate(
+          summary.unverifiedCount > 0 && summary.unknownCount > 0
+            ? "installation.usage.partial.body"
+            : summary.unverifiedCount > 0
+            ? "installation.usage.partial.unverifiedOnly"
+            : "installation.usage.partial.unknownOnly",
+          {
+            unverified: summary.unverifiedCount,
+            unknown: summary.unknownCount,
+          },
+        )}
+      </Notice>
     )
     : completeness === "unknown"
     ? (
-      <UI.InlineNotice tone="information">
-        <UI.Stack gap="tight">
-          <strong>{translate("installation.usage.unknown.title")}</strong>
-          <span>{translate("installation.usage.unknown.body")}</span>
-        </UI.Stack>
-      </UI.InlineNotice>
+      <Notice
+        title={translate("installation.usage.unknown.title")}
+        tone="information"
+      >
+        {translate("installation.usage.unknown.body")}
+      </Notice>
     )
     : null;
   const emptyDescription = translate("installation.usage.empty.body", {
@@ -251,70 +268,65 @@ export function InstallationUsageScreen(
   });
 
   return (
-    <UI.SettingsContent data-page="installation-usage" variant="wide">
-      <UI.PageHeader
+    <PageFrame data-page="installation-usage" wide>
+      <PageTitle
         actions={filters}
-        actionsLayout="inline"
-        description={translate("installation.usage.description")}
-        flush
-        heroActions
+        className="md:*:data-[slot=page-title-actions]:shrink-0"
+        subtitle={translate("installation.usage.description")}
         title={translate("installation.usage.title")}
-        variant="list"
       />
       {customRow}
       {state === "ready" ? notice : null}
       {state === "empty"
         ? (
-          <UI.Panel>
-            <UI.EmptyState
-              action={period === "last30"
-                ? undefined
-                : (
-                  <UI.Button onClick={onShowLast30Days} variant="secondary">
-                    {translate("installation.usage.empty.action")}
-                  </UI.Button>
-                )}
+          <Panel>
+            <SettingsEmpty
+              action={period === "last30" ? undefined : (
+                <Button
+                  onClick={onShowLast30Days}
+                  type="button"
+                  variant="outline"
+                >
+                  {translate("installation.usage.empty.action")}
+                </Button>
+              )}
               description={emptyDescription}
-              layout="centered"
               title={translate("installation.usage.empty.title")}
-              variant="filtered"
             />
-          </UI.Panel>
+          </Panel>
         )
         : null}
       {state === "error"
         ? (
-          <UI.Panel>
+          <Panel>
             <LoadFailed
               action={
-                <UI.Button onClick={onRetry} variant="secondary">
+                <Button onClick={onRetry} type="button" variant="outline">
                   {translate("installation.usage.retry")}
-                </UI.Button>
+                </Button>
               }
               title={translate("installation.usage.error")}
             />
-          </UI.Panel>
+          </Panel>
         )
         : null}
       {state === "loading"
         ? (
           <LoadingArea page>
-            <UI.Stack
+            <div
               aria-label={translate("installation.usage.loading")}
+              className="flex flex-col gap-4"
               role="status"
             >
-              <UI.Inline gap="standard" variant="thirds">
-                <UI.Skeleton shape="surface" />
-                <UI.Skeleton shape="surface" />
-                <UI.Skeleton shape="surface" />
-              </UI.Inline>
-              <UI.Panel>
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Panel>
-            </UI.Stack>
+              <div className="grid gap-4 md:grid-cols-3">
+                <Skeleton className="h-28 w-full" />
+                <Skeleton className="h-28 w-full" />
+                <Skeleton className="h-28 w-full" />
+              </div>
+              <Panel>
+                <SkeletonRows rows={4} />
+              </Panel>
+            </div>
           </LoadingArea>
         )
         : null}
@@ -323,84 +335,89 @@ export function InstallationUsageScreen(
           <>
             {offline && lastUpdated !== null
               ? (
-                <UI.Text variant="muted">
+                <p className="m-0 text-sm text-muted-foreground">
                   {translate("installation.usage.lastUpdated", {
                     time: lastUpdated,
                   })}
-                </UI.Text>
+                </p>
               )
               : null}
-            <UI.Inline gap="standard" variant="thirds">
-              <UI.StatTile
+            <div className="grid gap-4 md:grid-cols-3">
+              <StatTile
                 detail={confirmed.noReceipts
                   ? translate("installation.usage.confirmed.noReceipts")
                   : translate("installation.usage.confirmed.detail")}
                 help={{
-                  label: translate("installation.usage.confirmed.label"),
                   text: translate("installation.usage.confirmed.help"),
+                  label: translate("installation.usage.confirmed.label"),
                 }}
                 aria-label={translate("installation.usage.confirmed.label")}
                 label={translate("installation.usage.confirmed.label")}
-                value={confirmed.noReceipts || summary === null
-                  ? "\u2014"
-                  : money(confirmed.value)}
+                value={
+                  <span className="text-2xl tracking-tight">
+                    {confirmed.noReceipts || summary === null
+                      ? "\u2014"
+                      : money(confirmed.value)}
+                  </span>
+                }
               />
-              <UI.StatTile
+              <StatTile
                 detail={translate("installation.usage.unverified.detail", {
                   records: records(summary?.unverifiedCount ?? 0),
                 })}
                 help={{
-                  label: translate("installation.usage.unverified.label"),
                   text: translate("installation.usage.unverified.help"),
+                  label: translate("installation.usage.unverified.label"),
                 }}
                 aria-label={translate("installation.usage.unverified.label")}
                 label={translate("installation.usage.unverified.label")}
-                value={summary ? money(summary.unverifiedCostUsd) : "\u2014"}
+                value={
+                  <span className="text-2xl tracking-tight">
+                    {summary ? money(summary.unverifiedCostUsd) : "\u2014"}
+                  </span>
+                }
               />
-              <UI.StatTile
+              <StatTile
                 detail={translate("installation.usage.unknownCount.detail")}
                 help={{
-                  label: translate("installation.usage.unknownCount.label"),
                   text: translate("installation.usage.unknownCount.help"),
+                  label: translate("installation.usage.unknownCount.label"),
                 }}
                 aria-label={translate("installation.usage.unknownCount.label")}
                 label={translate("installation.usage.unknownCount.label")}
-                value={summary ? records(summary.unknownCount) : "\u2014"}
+                value={
+                  <span className="text-2xl tracking-tight">
+                    {summary ? records(summary.unknownCount) : "\u2014"}
+                  </span>
+                }
               />
-            </UI.Inline>
-            <UI.Panel padding="flush">
-              <UI.PanelHead
-                divided
-                title={translate("installation.usage.byProvider.heading")}
-              />
+            </div>
+            <Panel title={translate("installation.usage.byProvider.heading")}>
               <UsageProviderTable rows={providerRows(rows)} />
-            </UI.Panel>
+            </Panel>
             {budgets.length > 0
               ? (
-                <UI.Panel padding="flush">
-                  <UI.PanelHead
-                    divided
-                    title={translate("installation.usage.budgets.heading")}
-                  />
-                  {provider === null ? null : (
-                    <UI.Text variant="caption">
-                      {translate("installation.usage.budgets.allProviders", {
-                        provider: providerName(provider),
-                      })}
-                    </UI.Text>
-                  )}
+                <Panel title={translate("installation.usage.budgets.heading")}>
+                  {provider === null
+                    ? null
+                    : (
+                      <p className="m-0 text-xs text-muted-foreground">
+                        {translate("installation.usage.budgets.allProviders", {
+                          provider: providerName(provider),
+                        })}
+                      </p>
+                    )}
                   <UsageBudgetTable accounts={budgets} />
-                </UI.Panel>
+                </Panel>
               )
               : null}
           </>
         )
         : null}
-    </UI.SettingsContent>
+    </PageFrame>
   );
 }
 
-/** Money in the page's words: an amount under a cent reads "Less than $0.01", never "$0.00". */
 function useMoney(): (amount: string) => string {
   const { translate, locale } = useI18n();
   return (amount) =>
@@ -412,27 +429,23 @@ function useMoney(): (amount: string) => string {
     );
 }
 
-/** Provider figures, with the total as the last row. */
 function UsageProviderTable({ rows }: { readonly rows: ProviderRow[] }) {
   const { translate } = useI18n();
   const money = useMoney();
-  // The wire value is a fallback, never a guess: a route this page has no
-  // word for prints itself rather than being called one of the five.
   const routeWord = (route: string) => {
     const key = billingKey(route);
     return key === null ? route : translate(key);
   };
-  // Formatted here, so the count is an argument the catalogue can inflect on.
   const records = (count: number) =>
     translate(recordKey(count), { count: String(count) });
   const phone = useShellViewport() === "phone";
-  const columns: UI.DataTableColumn<ProviderRow>[] = [
+  const columns: DataTableColumn<ProviderRow>[] = [
     {
       id: "provider",
       rowHeader: true,
       header: translate("installation.usage.byProvider.provider"),
       cell: (row) => (
-        <UI.Stack gap="none">
+        <span className="flex flex-col">
           <span>
             {row.key === "total"
               ? translate("installation.usage.byProvider.total")
@@ -441,11 +454,11 @@ function UsageProviderTable({ rows }: { readonly rows: ProviderRow[] }) {
           {row.key === "total" || row.billingType === ""
             ? null
             : (
-              <UI.Text variant="muted">
+              <span className="text-xs text-muted-foreground">
                 {routeWord(row.billingType)}
-              </UI.Text>
+              </span>
             )}
-        </UI.Stack>
+        </span>
       ),
     },
     {
@@ -453,13 +466,9 @@ function UsageProviderTable({ rows }: { readonly rows: ProviderRow[] }) {
       header: translate("installation.usage.byProvider.confirmed"),
       align: "end",
       cell: (row) => {
-        // A subscription is not $0.00 of usage: it is cost that arrived
-        // as a flat fee, and printing zero would say the work was free.
         if (row.subscription) {
           return translate("installation.usage.subscriptionIncluded");
         }
-        // A total that is zero has nothing to add up, and a provider whose
-        // confirmed cost is zero has no receipt: both are a dash.
         const figure = moneyOrDash(row.knownCostUsd);
         return figure === null ? "\u2014" : money(figure);
       },
@@ -474,7 +483,6 @@ function UsageProviderTable({ rows }: { readonly rows: ProviderRow[] }) {
       id: "unknown",
       header: translate("installation.usage.byProvider.unknown"),
       align: "end",
-      // Nothing unknown is "None": a bare 0 beside "1 record" reads as a count of something else.
       cell: (row) =>
         row.unknownCount === 0
           ? translate("installation.usage.none")
@@ -492,7 +500,7 @@ function UsageProviderTable({ rows }: { readonly rows: ProviderRow[] }) {
     );
   }
   return (
-    <UI.DataTable<ProviderRow>
+    <DataTable<ProviderRow>
       caption={translate("installation.usage.byProvider.caption")}
       captionHidden
       columns={columns}
@@ -506,14 +514,13 @@ function UsageProviderTable({ rows }: { readonly rows: ProviderRow[] }) {
   );
 }
 
-/** Budgets, with the scope the account covers spelled out. */
 function UsageBudgetTable(
   { accounts }: { readonly accounts: UsageSummary["budgetAccounts"] },
 ) {
   const { translate } = useI18n();
   const money = useMoney();
   const phone = useShellViewport() === "phone";
-  const columns: UI.DataTableColumn<BudgetRow>[] = [
+  const columns: DataTableColumn<BudgetRow>[] = [
     {
       id: "budget",
       header: translate("installation.usage.budgets.budget"),
@@ -539,14 +546,12 @@ function UsageBudgetTable(
     {
       id: "reserved",
       header: (
-        <UI.Inline gap="compact">
+        <span className="inline-flex items-center gap-1">
           <span>{translate("installation.usage.budgets.reserved")}</span>
-          <UI.HelpTip
-            label={translate("installation.usage.budgets.reserved")}
-          >
+          <HelpTip label={translate("installation.usage.budgets.reserved")}>
             {translate("installation.usage.budgets.reservedHelp")}
-          </UI.HelpTip>
-        </UI.Inline>
+          </HelpTip>
+        </span>
       ),
       align: "end",
       cell: (row) => money(row.reservedUsd),
@@ -565,7 +570,7 @@ function UsageBudgetTable(
     );
   }
   return (
-    <UI.DataTable<BudgetRow>
+    <DataTable<BudgetRow>
       caption={translate("installation.usage.budgets.caption")}
       captionHidden
       columns={columns}
@@ -575,49 +580,41 @@ function UsageBudgetTable(
   );
 }
 
-/**
- * Rows as a phone shows them: no table to split words, each record a stacked
- * row with its first column as the title and every other value labelled.
- */
 function StackedRecords<Row>(
   { caption, columns, getRowKey, labels = {}, rows }: {
     readonly caption: string;
-    readonly columns: readonly UI.DataTableColumn<Row>[];
+    readonly columns: readonly DataTableColumn<Row>[];
     readonly getRowKey: (row: Row) => string;
-    /** Plain-text names for columns whose header is more than text. */
+
     readonly labels?: Readonly<Record<string, string>>;
     readonly rows: readonly Row[];
   },
 ) {
   return (
-    <UI.Stack aria-label={caption} gap="none" role="list">
+    <div aria-label={caption} className="flex flex-col" role="list">
       {rows.map((row) => (
         <div key={getRowKey(row)} role="listitem">
-          <UI.StackedRow title={columns[0].cell(row)}>
+          <StackedRow flush title={columns[0].cell(row)}>
             {columns.slice(1).map((column) => (
-              <UI.Text key={column.id} variant="caption">
+              <span className="text-xs text-muted-foreground" key={column.id}>
                 {labels[column.id] ??
                   (typeof column.header === "string"
                     ? column.header
                     : column.id)}: {column.cell(row)}
-              </UI.Text>
+              </span>
             ))}
-          </UI.StackedRow>
+          </StackedRow>
         </div>
       ))}
-    </UI.Stack>
+    </div>
   );
 }
 
-/** Budget rows, with the scope the account covers spelled out. */
 export function budgetRows(
   accounts: UsageSummary["budgetAccounts"],
 ): BudgetRow[] {
   return accounts.map((account) => ({
     key: `${account.scope}:${account.runId ?? ""}:${account.periodStart}`,
-    // The server names a scope; a person reads which budget it is. A run
-    // account is about one run, and saying "run" alone would leave them
-    // guessing which.
     scopeLabel: account.runId === null ? account.scope : "run",
     limitUsd: account.limitUsd,
     settledUsd: account.settledUsd,
@@ -633,7 +630,6 @@ export type BudgetRow = {
   readonly reservedUsd: string;
 };
 
-/** Each period choice and the words for it. */
 const PERIOD_MESSAGES = {
   last7: "installation.usage.period.last7",
   last30: "installation.usage.period.last30",

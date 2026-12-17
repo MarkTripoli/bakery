@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { CapacityBanner } from "@bakery/ui";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { ArtifactNotice } from "./ArtifactPublish.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -84,18 +84,31 @@ export function ArtifactStorageView(
     </Button>
   );
   return (
-    <CapacityBanner
-      state={state}
-      title={title}
-      description={description}
-      actions={usage
-        ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-xs text-foreground/70">{usage}</p>
-            {button}
-          </div>
-        )
-        : button}
-    />
+    <section
+      role="status"
+      data-slot="capacity-banner"
+      data-variant="storage"
+      data-state={state}
+      className={cn(
+        "flex min-w-0 flex-col gap-4 rounded-md border bg-background p-6 text-foreground [overflow-wrap:anywhere]",
+        state === "warning" ? "border-warning/50" : "border-border",
+      )}
+    >
+      <h2 className="m-0 text-base font-semibold">{title}</h2>
+      <p className="m-0 text-sm text-muted-foreground">{description}</p>
+      <div
+        data-slot="capacity-banner-actions"
+        className="flex min-w-0 flex-wrap items-center gap-3"
+      >
+        {usage
+          ? (
+            <div className="flex flex-col gap-2">
+              <p className="m-0 text-xs text-foreground/70">{usage}</p>
+              {button}
+            </div>
+          )
+          : button}
+      </div>
+    </section>
   );
 }

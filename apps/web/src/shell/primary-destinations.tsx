@@ -1,6 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import {
+  AppWindowIcon,
+  BookIcon,
+  Building2Icon,
+  FolderGit2Icon,
+  FolderOpenIcon,
+  InboxIcon,
+  LibraryIcon,
+  ListTodoIcon,
+  type LucideIcon,
+  MonitorIcon,
+  PlugIcon,
+  ServerCogIcon,
+  ServerIcon,
+  SettingsIcon,
+  TerminalIcon,
+  ZapIcon,
+} from "lucide-react";
+import type { NavItem } from "@/components/shell/nav-items";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   installationSettingsQueryOptions,
@@ -48,12 +66,12 @@ export function useWorkHref(): string {
 }
 
 export type Destinations = {
-  readonly primary: readonly UI.ApplicationRailItem[];
-  readonly secondary: readonly UI.ApplicationRailItem[];
-  readonly elsewhere: readonly UI.ApplicationRailItem[];
+  readonly primary: readonly NavItem[];
+  readonly secondary: readonly NavItem[];
+  readonly elsewhere: readonly NavItem[];
 };
 
-type Sample = readonly [string, string, UI.IconGlyphProps["name"]];
+type Sample = readonly [string, string, LucideIcon];
 
 export function usePrimaryDestinations(
   { fixture, pathname }: {
@@ -85,19 +103,19 @@ export function usePrimaryDestinations(
     id: string,
     label: string,
     href: string,
-    icon: UI.IconGlyphProps["name"],
-  ): UI.ApplicationRailItem => ({
+    Icon: LucideIcon,
+  ): NavItem => ({
     id,
     label,
     href,
     matchPath: href,
-    icon: <UI.IconGlyph name={icon} />,
+    icon: <Icon aria-hidden="true" />,
   });
   const settings = link(
     "settings",
     translate("shell.states.settingsTitle"),
     SETTINGS_PATH,
-    "gear",
+    SettingsIcon,
   );
 
   const sampleRail = (samples: readonly Sample[]): Destinations => ({
@@ -111,32 +129,32 @@ export function usePrimaryDestinations(
     elsewhere: [],
   });
   const sampleLead: readonly Sample[] = [
-    ["work", translate("shell.navigation.work"), "work-list"],
+    ["work", translate("shell.navigation.work"), ListTodoIcon],
     [
       "applications",
       translate("shell.navigation.applications"),
-      "applications",
+      AppWindowIcon,
     ],
-    ["sessions", translate("shell.navigation.sessionsArea"), "terminal"],
+    ["sessions", translate("shell.navigation.sessionsArea"), TerminalIcon],
   ];
   if (isNorthwindFixturePath(pathname)) {
     return sampleRail([
       ...sampleLead,
-      ["workers", translate("shell.navigation.workers"), "monitor"],
-      ["library", translate("shell.navigation.library"), "book"],
-      ["automations", translate("shell.navigation.automations"), "lightning"],
+      ["workers", translate("shell.navigation.workers"), MonitorIcon],
+      ["library", translate("shell.navigation.library"), BookIcon],
+      ["automations", translate("shell.navigation.automations"), ZapIcon],
     ]);
   }
   if (isSsoFixturePath(pathname)) {
     return sampleRail([
       ...sampleLead,
-      ["machines", translate("shell.navigation.machines"), "monitor"],
+      ["machines", translate("shell.navigation.machines"), MonitorIcon],
       [
         "integrations",
         translate("shell.navigation.integrations"),
-        "integration",
+        PlugIcon,
       ],
-      ["automations", translate("shell.navigation.automations"), "lightning"],
+      ["automations", translate("shell.navigation.automations"), ZapIcon],
     ]);
   }
 
@@ -155,13 +173,13 @@ export function usePrimaryDestinations(
     : {};
   const pluginGroup = translate("shell.navigation.pluginsGroup");
   const pluginEntries = pluginPages.data?.items ?? [];
-  const pluginItems: UI.ApplicationRailItem[] = [
+  const pluginItems: NavItem[] = [
     ...pluginEntries.slice(0, 6).map((entry) => ({
       ...link(
         `plugin-${entry.installId}-${entry.pageId}`,
         entry.title,
         `/plugins/${entry.installId}/${entry.pageId}`,
-        "integration",
+        PlugIcon,
       ),
       group: pluginGroup,
     })),
@@ -171,7 +189,7 @@ export function usePrimaryDestinations(
           "plugins-more",
           translate("shell.navigation.morePluginPages"),
           "/settings/organization/plugins",
-          "integration",
+          PlugIcon,
         ),
         group: pluginGroup,
       }]
@@ -180,13 +198,13 @@ export function usePrimaryDestinations(
 
   return {
     primary: [
-      link("work", translate("shell.navigation.work"), workHref, "tasks"),
+      link("work", translate("shell.navigation.work"), workHref, ListTodoIcon),
       {
         ...link(
           "inbox",
           translate("shell.navigation.inbox"),
           "/notifications",
-          "inbox",
+          InboxIcon,
         ),
         ...unreadMarker,
       },
@@ -194,19 +212,19 @@ export function usePrimaryDestinations(
         "files",
         translate("shell.navigation.files"),
         "/files",
-        "folder-open",
+        FolderOpenIcon,
       ),
       link(
         "library",
         translate("shell.navigation.library"),
         "/library",
-        "library",
+        LibraryIcon,
       ),
       link(
         "machines",
         translate("shell.navigation.machines"),
         "/machines",
-        "server",
+        ServerIcon,
       ),
       ...pluginItems,
     ],
@@ -216,19 +234,19 @@ export function usePrimaryDestinations(
         "projects",
         translate("shell.navigation.projects"),
         "/projects",
-        "repository",
+        FolderGit2Icon,
       ),
       link(
         "organization-settings",
         translate("shell.navigation.organizationSettings"),
         ORGANIZATION_SETTINGS_PATH,
-        "building",
+        Building2Icon,
       ),
       link(
         "organization-storage",
         translate("shell.navigation.organizationStorage"),
         ORGANIZATION_STORAGE_PATH,
-        "server-cog",
+        ServerCogIcon,
       ),
       ...(installation.isSuccess
         ? [
@@ -236,7 +254,7 @@ export function usePrimaryDestinations(
             "installation-settings",
             translate("settings.installation.title"),
             "/installation/settings",
-            "server-cog",
+            ServerCogIcon,
           ),
         ]
         : []),
