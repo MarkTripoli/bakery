@@ -169,7 +169,7 @@ for (
       if (viewport.name === "desktop") {
         // The rail lists Files, and marks it as the page the person is on.
         await expect(
-          page.locator('nav.bakery-application-rail a[aria-current="page"]'),
+          page.locator('[data-slot="nav-rail"] a[aria-current="page"]'),
         ).toHaveText("Files");
       }
       await page.mouse.move(700, 700);

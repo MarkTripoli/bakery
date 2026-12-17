@@ -9,7 +9,9 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 registerPageHealth(test);
 
 const inboxLink = (page: Page) =>
-  page.locator(".bakery-sidebar").getByRole("link", { name: /^Inbox/ });
+  page.locator('[data-slot="shell-sidebar"]').getByRole("link", {
+    name: /^Inbox/,
+  });
 
 test.describe("desktop: unread count on Inbox", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -76,7 +78,7 @@ test.describe("phone: Inbox tab", () => {
     await page.evaluate(() => {
       (globalThis as unknown as { keep: boolean }).keep = true;
     });
-    await page.locator(".bakery-bottom-nav")
+    await page.locator('[data-slot="bottom-nav"]')
       .getByRole("link", { name: /^Inbox/ }).click();
     await expect(page).toHaveURL(/\/notifications$/);
     expect(

@@ -2,7 +2,9 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useQueryErrorResetBoundary } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import * as UI from "@bakery/ui";
+import { StatusPage } from "@/components/shell/status-page";
+import { DataText } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   browserOnLine,
@@ -24,9 +26,13 @@ function GoToWork() {
   const navigate = useNavigate();
   const workPath = useWorkPath();
   return (
-    <UI.Button onClick={() => void navigate({ to: workPath })} type="button">
+    <Button
+      className="pointer-coarse:h-11"
+      onClick={() => void navigate({ to: workPath })}
+      type="button"
+    >
       {translate("shell.states.statusGoToWork")}
-    </UI.Button>
+    </Button>
   );
 }
 
@@ -49,21 +55,20 @@ function RequestId({ requestId }: { readonly requestId: string }) {
   return (
     <>
       <span>{translate("shell.states.statusRequestId")}</span>
-      <UI.DataText data-testid="status-request-id" variant="code">
-        {requestId}
-      </UI.DataText>
-      <UI.Button
+      <DataText data-testid="status-request-id">{requestId}</DataText>
+      <Button
+        className="pointer-coarse:h-11"
         onClick={() => void copy()}
         type="button"
-        variant="secondary"
+        variant="outline"
       >
         {translate(
           copied ? "shell.states.statusCopied" : "shell.states.statusCopy",
         )}
-      </UI.Button>
-      <UI.VisuallyHidden as="div" role="status">
+      </Button>
+      <div className="sr-only" role="status">
         {copied ? translate("shell.states.statusCopied") : ""}
-      </UI.VisuallyHidden>
+      </div>
     </>
   );
 }
@@ -71,7 +76,7 @@ function RequestId({ requestId }: { readonly requestId: string }) {
 export function NotFoundStatus() {
   const { translate } = useI18n();
   return (
-    <UI.StatusPage
+    <StatusPage
       action={<GoToWork />}
       data-testid="status-not-found"
       description={translate("shell.states.statusNotFoundDescription")}
@@ -84,7 +89,7 @@ export function NotFoundStatus() {
 export function ForbiddenStatus() {
   const { translate } = useI18n();
   return (
-    <UI.StatusPage
+    <StatusPage
       action={<GoToWork />}
       data-testid="forbidden-state"
       description={translate("shell.states.statusForbiddenDescription")}
@@ -113,7 +118,7 @@ function useAutoRetry(kind: StatusKind, retry: () => void) {
 function OfflineStatus({ action }: { readonly action: ReactNode }) {
   const { translate } = useI18n();
   return (
-    <UI.StatusPage
+    <StatusPage
       action={action}
       data-testid="status-offline"
       description={translate("shell.states.statusOfflineDescription")}
@@ -137,18 +142,18 @@ export function ErrorStatus({ error, reset }: ErrorComponentProps) {
   useAutoRetry(kind, retry);
   if (kind === "forbidden") return <ForbiddenStatus />;
   const tryAgain = (
-    <UI.Button onClick={retry} type="button">
+    <Button className="pointer-coarse:h-11" onClick={retry} type="button">
       {translate(
         kind === "reconnecting"
           ? "shell.states.statusTryNow"
           : "core.actions.retry",
       )}
-    </UI.Button>
+    </Button>
   );
   if (kind === "offline") return <OfflineStatus action={tryAgain} />;
   if (kind === "reconnecting") {
     return (
-      <UI.StatusPage
+      <StatusPage
         action={tryAgain}
         data-testid="status-reconnecting"
         description={translate("shell.states.statusReconnectingDescription")}
@@ -159,7 +164,7 @@ export function ErrorStatus({ error, reset }: ErrorComponentProps) {
   }
   if (kind === "maintenance") {
     return (
-      <UI.StatusPage
+      <StatusPage
         action={tryAgain}
         data-testid="status-maintenance"
         description={translate("shell.states.statusMaintenanceDescription")}
@@ -169,7 +174,7 @@ export function ErrorStatus({ error, reset }: ErrorComponentProps) {
     );
   }
   return (
-    <UI.StatusPage
+    <StatusPage
       action={tryAgain}
       data-testid="status-server-error"
       description={translate("shell.states.statusServerErrorDescription")}
