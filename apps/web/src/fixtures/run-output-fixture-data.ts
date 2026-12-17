@@ -240,7 +240,63 @@ export function runOutputFixtureData(state: string): RunOutputFixtureData {
         reconnecting: "Reconnecting",
         download: "Download",
         open: "Open",
+        details: "Details",
       },
+      details: createElement(
+        "dl",
+        {
+          className:
+            "grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm [overflow-wrap:anywhere]",
+        },
+        createElement(
+          "div",
+          { className: "contents" },
+          createElement("dt", { className: "text-muted-foreground" }, "ID"),
+          createElement("dd", null, "00000000-0000-4000-8000-000000000102"),
+        ),
+        createElement(
+          "div",
+          { className: "contents" },
+          createElement(
+            "dt",
+            { className: "text-muted-foreground" },
+            "Version",
+          ),
+          createElement("dd", null, "3"),
+        ),
+        createElement(
+          "div",
+          { className: "contents" },
+          createElement("dt", { className: "text-muted-foreground" }, "Digest"),
+          createElement("dd", null, "a".repeat(64)),
+        ),
+        createElement(
+          "div",
+          { className: "contents" },
+          createElement("dt", { className: "text-muted-foreground" }, "Size"),
+          createElement("dd", null, "97 bytes"),
+        ),
+        createElement(
+          "div",
+          { className: "contents" },
+          createElement(
+            "dt",
+            { className: "text-muted-foreground" },
+            "Media type",
+          ),
+          createElement("dd", null, "text/plain"),
+        ),
+        createElement(
+          "div",
+          { className: "contents" },
+          createElement(
+            "dt",
+            { className: "text-muted-foreground" },
+            "Provenance",
+          ),
+          createElement("dd", null, "00000000-0000-4000-8000-000000000104"),
+        ),
+      ),
       preview: createElement(
         "pre",
         { dir: "ltr" },
