@@ -172,7 +172,12 @@ export function WorkSessionFixture() {
           versions={[]}
           version={version}
           onVersionChange={setVersion}
-          preview={<CodeBlock code={brief} />}
+          preview={
+            <CodeBlock
+              className="whitespace-pre-wrap break-words"
+              code={brief}
+            />
+          }
         />
       }
     >

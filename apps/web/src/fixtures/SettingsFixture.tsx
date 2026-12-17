@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import { Notice } from "@/components/page-layout";
 import { useState } from "react";
 import {
   type SectionNavigationItem,
@@ -7,7 +8,6 @@ import {
   THEMES,
   useTheme,
 } from "@bakery/ui";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { NoAccessState, NothingHereState } from "@/components/states";
@@ -168,21 +168,21 @@ export function SettingsFixturePage(
         )
         : kind === "email"
         ? (
-          <FixtureNotice>
+          <Notice tone="warning">
             {translate("shell.states.conflictDescription")}
-          </FixtureNotice>
+          </Notice>
         )
         : kind === "sessions"
         ? (
-          <FixtureNotice>
+          <Notice tone="warning">
             {translate("shell.states.staleDescription")}
-          </FixtureNotice>
+          </Notice>
         )
         : kind === "clients"
         ? (
-          <FixtureNotice>
+          <Notice tone="information">
             {translate("shell.states.reconnectingDescription")}
-          </FixtureNotice>
+          </Notice>
         )
         : kind === "access"
         ? (
@@ -198,14 +198,6 @@ export function SettingsFixturePage(
           />
         )}
     </div>
-  );
-}
-
-function FixtureNotice({ children }: { readonly children: string }) {
-  return (
-    <Alert>
-      <AlertDescription>{children}</AlertDescription>
-    </Alert>
   );
 }
 

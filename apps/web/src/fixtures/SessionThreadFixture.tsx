@@ -371,9 +371,18 @@ export function SessionThreadFixture() {
             className="flex flex-col gap-4"
             role="status"
           >
-            <Skeleton className="h-5 w-full" data-ui-component="skeleton" />
-            <Skeleton className="h-5 w-full" data-ui-component="skeleton" />
-            <Skeleton className="h-5 w-full" data-ui-component="skeleton" />
+            <Skeleton
+              className="h-5 w-full bg-foreground/10"
+              data-ui-component="skeleton"
+            />
+            <Skeleton
+              className="h-5 w-5/6 bg-foreground/10"
+              data-ui-component="skeleton"
+            />
+            <Skeleton
+              className="h-5 w-2/3 bg-foreground/10"
+              data-ui-component="skeleton"
+            />
           </div>
         )
         : fixture.error
