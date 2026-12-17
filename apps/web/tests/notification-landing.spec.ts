@@ -442,7 +442,7 @@ test.describe("Opening a notification", () => {
       anchor: null,
     });
     await open(page);
-    const notice = page.locator(".ui-inline-notice", {
+    const notice = page.getByRole("status").filter({
       hasText: "The part this notification was about is no longer here.",
     });
     await expect(notice).toBeVisible();

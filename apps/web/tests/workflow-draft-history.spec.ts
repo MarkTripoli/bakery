@@ -158,7 +158,7 @@ test("a change a proposal wrote reads as Bakery's, accepted by the person, and l
     cells,
   ) =>
     cells.flatMap((cell) => {
-      const node = cell.querySelector("p")?.firstChild;
+      const node = cell.querySelector("span")?.firstChild;
       if (!(node instanceof Text)) return ["no text"];
       const text = node.data;
       return [...text.matchAll(/\S+/g)].filter((word) => {
@@ -293,7 +293,7 @@ test("History first opened offline says so with no loading rows, and loads when 
     .toHaveText(
       "You’re offline. The history loads when the connection is back.",
     );
-  await expect(panel(page).locator(".ui-skeleton")).toHaveCount(0);
+  await expect(panel(page).locator('[data-slot="skeleton"]')).toHaveCount(0);
   await context.setOffline(false);
   await expect(panel(page).getByRole("row")).toHaveCount(3);
 });

@@ -50,16 +50,35 @@ async function pageHeading(page: Page) {
 
 test("signing out leaves no stale page name in the tab", async ({ page }) => {
   await adminMachinesFixture(page);
+  let signedOut = false;
+  await page.route("**/v1/me", (route) =>
+    signedOut
+      ? route.fulfill({
+        status: 401,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/auth-required",
+          title: "Authentication required",
+          status: 401,
+          detail: "Authentication is required.",
+          code: "AUTH_REQUIRED",
+          requestId: "00000000-0000-4000-8000-000000000210",
+          traceId: "00000000-0000-4000-8000-000000000211",
+          retryable: false,
+        }),
+      })
+      : route.fallback());
   await page.route(
     (url) => url.pathname.endsWith("/sign-out"),
-    (route) =>
-      route.request().method() === "POST"
-        ? route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: "{}",
-        })
-        : route.fallback(),
+    (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      signedOut = true;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: "{}",
+      });
+    },
   );
   await page.goto("/machines");
   await expect(page).toHaveTitle("Machines · Bakery");

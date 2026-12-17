@@ -144,6 +144,15 @@
 @source "../pages/library/SaveToLibraryDialog.tsx";
 @source "../pages/library/MakeCopyDialog.tsx";
 @source "../pages/library/DraftKeptNotice.tsx";
+@source "../pages/library/DraftHistoryPanel.tsx";
+@source "../pages/library/PublishSummary.tsx";
+@source "../pages/library/StartPanel.tsx";
+@source "../pages/library/StepPanel.tsx";
+@source "../pages/library/SuggestedEdits.tsx";
+@source "../pages/library/TaskPanel.tsx";
+@source "../pages/library/ViewingNotice.tsx";
+@source "../pages/library/WorkflowDiagram.tsx";
+@source "../pages/library/WorkflowEditorPage.tsx";
 @source "../pages/MachineLoading.tsx";
 @source "../pages/TasksPage.tsx";
 @source "../pages/NewTaskComposer.tsx";
