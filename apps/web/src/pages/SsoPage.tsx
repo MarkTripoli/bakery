@@ -410,6 +410,7 @@ export function SsoPage() {
                         >
                           <div className="flex min-w-0 flex-col items-start gap-0.5 text-sm">
                             <Button
+                              data-slot="sso-provider-link"
                               variant="link"
                               className="h-auto cursor-pointer justify-start p-0 text-left font-medium break-words whitespace-normal text-foreground underline-offset-4 hover:underline focus-visible:underline"
                               onClick={() =>
