@@ -76,10 +76,9 @@ export function ShellStateFixture() {
         )
         : state === "error"
         ? (
-          <LoadFailedState
-            description={translate("shell.states.errorDescription")}
-            title={translate("shell.states.errorTitle")}
-          />
+          <p className="m-0 text-sm text-foreground" role="alert">
+            {translate("shell.states.errorDescription")}
+          </p>
         )
         : state === "forbidden"
         ? (
