@@ -13,6 +13,9 @@ import { canonicalJson, sha256Hex } from "./workflow-compiler/canonical.ts";
 /** Most observations one `quality.check` result may carry. */
 export const CHECK_OBSERVATION_MAX_ITEMS = 32;
 
+export const FAILED_CHECK_EVIDENCE_SLOT_PREFIX = "failed-check-";
+export const CHECK_EVIDENCE_SCHEMA = "bakery.check-evidence/v1";
+
 export const CHECK_BLOCKED_HOSTS_MAX_ITEMS = 3;
 export const CHECK_BLOCKED_HOST_MAX_LENGTH = 80;
 

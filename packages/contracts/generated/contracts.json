@@ -94126,7 +94126,7 @@
             "exitCode"
           ],
           "additionalProperties": false,
-          "description": "One required check that did not pass on a candidate, as handed to a repair step. It names the recorded check run and the machine-readable outcome, never the command output, so a repair prompt carries facts the server verified and no text a command could have forged."
+          "description": "One required check that did not pass on a candidate, as handed to a repair step. It names the recorded check run and the machine-readable outcome, never the command output; the server pins the check run's evidence artifact to the repair step instead, and the repair prompt shows the end of that output as untrusted text."
         },
         "RunBlockingTask": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -367758,7 +367758,7 @@
         "exitCode"
       ],
       "additionalProperties": false,
-      "description": "One required check that did not pass on a candidate, as handed to a repair step. It names the recorded check run and the machine-readable outcome, never the command output, so a repair prompt carries facts the server verified and no text a command could have forged."
+      "description": "One required check that did not pass on a candidate, as handed to a repair step. It names the recorded check run and the machine-readable outcome, never the command output; the server pins the check run's evidence artifact to the repair step instead, and the repair prompt shows the end of that output as untrusted text."
     },
     "RunBlockingTask": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

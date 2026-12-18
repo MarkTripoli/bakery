@@ -16,6 +16,12 @@ import {
   repairCommitMessage,
   repairDisputeResult,
 } from "../../../apps/worker/src/harness-common.ts";
+import {
+  checkOutputTail,
+  REPAIR_CHECK_OUTPUT_MAX_CHARS,
+  withFailedCheckOutput,
+} from "../../../apps/worker/src/repair-check-output.ts";
+import type { JobAssignment } from "../../../apps/worker/src/types.ts";
 import { gitText } from "../harness.ts";
 import {
   FAKE_CLAUDE_VERSION_PRELUDE,
@@ -538,12 +544,35 @@ export function registerWorkerRepairCases(): void {
     );
 
     repairTest(
-      `${adapter.name} reports a repair that changed nothing as the unchanged revision`,
+      `${adapter.name} stops a repair of a failed check that changed nothing`,
+      () =>
+        withRepair(adapter, "none", async ({ repository, profile, driver }) => {
+          const fault = faultOf(
+            await driver.executor.execute(
+              repairAssignment(profile, inputFor(repository)),
+              new AbortController().signal,
+            ),
+          );
+          assertEquals(fault.code, `${adapter.prefix}_NO_CHANGES`);
+          assertStringIncludes(String(fault.detail), "changed no file");
+          assertStringIncludes(String(fault.detail), "unit");
+          assertEquals(
+            await gitText(repository.dir, ["rev-parse", "HEAD"]),
+            repository.revision,
+          );
+        }),
+    );
+
+    repairTest(
+      `${adapter.name} reports a findings-only repair that changed nothing as the unchanged revision`,
       () =>
         withRepair(adapter, "none", async ({ repository, profile, driver }) => {
           const result = completed(
             await driver.executor.execute(
-              repairAssignment(profile, inputFor(repository)),
+              repairAssignment(
+                profile,
+                inputFor(repository, { failedChecks: [] }),
+              ),
               new AbortController().signal,
             ),
           );
@@ -714,4 +743,110 @@ export function registerWorkerRepairCases(): void {
       }
     },
   );
+  repairTest(
+    "the repair prompt shows each failed check's command and the end of its pinned output",
+    async () => {
+      const repository = await candidateRepository();
+      try {
+        const profile = await reviewProfile({ baseSha: repository.baseSha });
+        const assignment = repairAssignment(
+          profile,
+          inputFor(repository, {
+            findings: [],
+            failedChecks: [
+              FAILED_UNIT,
+              failedCheck({ checkId: "lint", reason: "exit_nonzero" }),
+            ],
+          }),
+        );
+        const request = readRepairInput(assignment, { prefix: "TEST_HARNESS" });
+        if ("status" in request) throw new Error("NOT_A_REQUEST");
+        const noisy = `${
+          "progress line\n".repeat(600)
+        }\u001b[31mFound 1 not formatted file.\u001b[0m\r\nsrc/a.ts`;
+        const evidence = new TextEncoder().encode(JSON.stringify({
+          schema: "bakery.check-evidence/v1",
+          checkId: "unit",
+          stdout: noisy,
+          stderr: "error: exit 20",
+        }));
+        const digest = "a".repeat(64);
+        const pinned = {
+          ...assignment,
+          leaseToken: "lease",
+          fence: "1",
+          workerSessionId: crypto.randomUUID(),
+          workerSessionGeneration: "1",
+          contextInputs: [{
+            entryKind: "file",
+            slot: "failed-check-1",
+            path: "failed-check-1/unit.json",
+            digest,
+            sizeBytes: evidence.byteLength,
+            mediaType: "application/json",
+            kind: "check",
+          }],
+        } as unknown as JobAssignment;
+        const reads: string[] = [];
+        const enriched = await withFailedCheckOutput(
+          request,
+          pinned,
+          (attemptId) => {
+            reads.push(attemptId);
+            return Promise.resolve({
+              inputs: [{
+                artifactVersionId: crypto.randomUUID(),
+                artifactId: crypto.randomUUID(),
+                digest,
+                sizeBytes: evidence.byteLength,
+                mediaType: "application/json",
+                contentBase64: btoa(String.fromCharCode(...evidence)),
+              }],
+              facts: null,
+            });
+          },
+        );
+        assertEquals(reads, [pinned.attemptId]);
+        const unit = enriched.failedChecks.find(({ checkId }) =>
+          checkId === "unit"
+        )!;
+        assert(unit.output !== undefined, "no output reached the request");
+        assert(unit.output.length <= REPAIR_CHECK_OUTPUT_MAX_CHARS);
+        assertStringIncludes(unit.output, "[earlier output cut]");
+        assertStringIncludes(
+          unit.output,
+          "Found 1 not formatted file.\nsrc/a.ts",
+        );
+        assertStringIncludes(unit.output, "[stderr]\nerror: exit 20");
+        assertFalse(unit.output.includes("\u001b"));
+        assertFalse(unit.output.includes("\r"));
+        assertEquals(
+          enriched.failedChecks.find(({ checkId }) => checkId === "lint")
+            ?.output,
+          undefined,
+        );
+        const prompt = buildRepairPrompt(enriched);
+        assertStringIncludes(prompt, '"outputTail": "[earlier output cut]');
+        assertStringIncludes(prompt, "Found 1 not formatted file.");
+        assertStringIncludes(prompt, '"argv": [');
+        assertStringIncludes(prompt, '"outputTail": null');
+        assertStringIncludes(prompt, "Run the command yourself");
+        assertEquals(
+          await withFailedCheckOutput(request, assignment, undefined),
+          request,
+        );
+      } finally {
+        await disposeRepository(repository);
+      }
+    },
+  );
+
+  repairTest("a short check output is kept whole", () => {
+    assertEquals(
+      checkOutputTail("\u001b[1mok\u001b[0m\n", "", 100),
+      "[stdout]\nok",
+    );
+    assertEquals(checkOutputTail("", "  \n", 100), "");
+    return Promise.resolve();
+  });
 }

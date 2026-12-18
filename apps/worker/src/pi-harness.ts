@@ -1,3 +1,4 @@
+import { withFailedCheckOutput } from "./repair-check-output.ts";
 import {
   chmod,
   copyFile,
@@ -61,6 +62,8 @@ import {
 } from "./native-output.ts";
 import {
   buildRepairPrompt,
+  repairMustChangeFiles,
+  repairNoChangesDetail,
   createHarnessBusyLatch,
   HARNESS_REPAIR_ACTION,
   harnessCanceledOutcome,
@@ -1866,7 +1869,13 @@ async function executePiHarness(
     harnessWorktreeGuard(options)?.stateDir,
   );
   const prompt = repair !== undefined
-    ? buildRepairPrompt(repair)
+    ? buildRepairPrompt(
+      await withFailedCheckOutput(
+        repair,
+        assignment,
+        options.readAttemptContext,
+      ),
+    )
     : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
@@ -2152,7 +2161,8 @@ async function executePiHarness(
       commitFailureRetryable: false,
       digestMismatchCode: "PI_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "PI_HARNESS",
-      requireChanges: repair === undefined,
+      requireChanges: repairMustChangeFiles(repair),
+      noChangesDetail: repairNoChangesDetail(repair),
       secrets: patchSecrets,
       restoreTarget: restore,
       restoreStateDir: harnessWorktreeGuard(options)?.stateDir,
