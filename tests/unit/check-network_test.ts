@@ -85,7 +85,13 @@ test("a check names its tool by PATH and keeps an absolute tool as it is", () =>
     argv: ["/bin/sh", "-c", "true"],
   });
   assertEquals(absolute.args.slice(-4), ["--", "/bin/sh", "-c", "true"]);
-  assertEquals(bare.args.at(-3), "--");
+  assertEquals(bare.args.slice(-5), [
+    "--",
+    "/usr/bin/env",
+    "--",
+    "pnpm",
+    "install",
+  ]);
 });
 
 test("the real launcher accepts the arguments a check builds for a bare tool name", () => {
