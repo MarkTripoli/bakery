@@ -124,8 +124,9 @@ function EditableStartWorkflow(
   const [seen, setSeen] = useState(fields);
   if (seen !== fields) {
     setSeen(fields);
-    const declaredNow =
-      choices.find((one) => one.id === fields.workflow)?.inputs ?? [];
+    const declaredNow = choices.find((one) =>
+      one.id === fields.workflow
+    )?.inputs ?? [];
     setDraft((held) =>
       Object.fromEntries(
         Object.entries(fields.inputs).map(([name, value]) => {
@@ -234,50 +235,50 @@ function EditableStartWorkflow(
             </NativeSelect>
           </FormField>
         )}
-      {chosen === undefined
-        ? null
-        : (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm font-medium">
-              {translate("library.editor.startWorkflow.inputs.heading")}
-            </p>
-            {declared.length === 0
-              ? (
-                <p className="text-sm text-muted-foreground">
-                  {translate("library.editor.startWorkflow.inputs.none")}
-                </p>
-              )
-              : declared.map((input) => {
-                const id = `${base}-input-${input.name}`;
-                const problem = inputProblems[input.name];
-                return (
-                  <FormField
-                    error={problem}
-                    htmlFor={id}
-                    key={input.name}
-                    label={input.required
-                      ? translate("library.editor.startWorkflow.inputs.required", {
+      {chosen === undefined ? null : (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm font-medium">
+            {translate("library.editor.startWorkflow.inputs.heading")}
+          </p>
+          {declared.length === 0
+            ? (
+              <p className="text-sm text-muted-foreground">
+                {translate("library.editor.startWorkflow.inputs.none")}
+              </p>
+            )
+            : declared.map((input) => {
+              const id = `${base}-input-${input.name}`;
+              const problem = inputProblems[input.name];
+              return (
+                <FormField
+                  error={problem}
+                  htmlFor={id}
+                  key={input.name}
+                  label={input.required
+                    ? translate(
+                      "library.editor.startWorkflow.inputs.required",
+                      {
                         name: input.name,
-                      })
-                      : input.name}
-                    required={input.required}
-                  >
-                    <Input
-                      aria-describedby={fieldDescription(id, problem, undefined)}
-                      aria-invalid={problem === undefined ? undefined : true}
-                      autoComplete="off"
-                      id={id}
-                      name={id}
-                      onChange={(event) =>
-                        type(input, event.currentTarget.value)}
-                      type="text"
-                      value={draft[input.name] ?? ""}
-                    />
-                  </FormField>
-                );
-              })}
-          </div>
-        )}
+                      },
+                    )
+                    : input.name}
+                  required={input.required}
+                >
+                  <Input
+                    aria-describedby={fieldDescription(id, problem, undefined)}
+                    aria-invalid={problem === undefined ? undefined : true}
+                    autoComplete="off"
+                    id={id}
+                    name={id}
+                    onChange={(event) => type(input, event.currentTarget.value)}
+                    type="text"
+                    value={draft[input.name] ?? ""}
+                  />
+                </FormField>
+              );
+            })}
+        </div>
+      )}
       <About stepId={props.stepId} />
     </div>
   );
