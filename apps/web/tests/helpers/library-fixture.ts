@@ -115,6 +115,8 @@ export type Options = {
   skills?: { items: unknown[] } | "fail";
   /** The skills the picker may offer (the skills list read): the skills, or "fail". Empty by default. */
   catalog?: unknown[] | "fail" | "forbidden" | "hold";
+  /** The evaluation runs, newest first, or "fail" / "forbidden" / "hold" for a read that cannot be answered. */
+  evaluations?: unknown[] | "fail" | "forbidden" | "hold";
   editorLoad?: "hold" | "fail";
   /** Milliseconds the draft save takes to answer, so a test can edit while one is in flight. */
   saveDelayMs?: number;
@@ -493,6 +495,23 @@ export async function libraryFixture(page: Page, options: Options = {}) {
   await page.route(
     (url) => /^\/v1\/workflows\/[^/]+\/edit-proposals$/.test(url.pathname),
     (route) => route.fulfill(json({ items: [], nextCursor: null })),
+  );
+  await page.route(
+    (url) => url.pathname === "/v1/evaluation-batches",
+    (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const answer = options.evaluations;
+      if (answer === "fail") {
+        return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
+      if (answer === "forbidden") {
+        return route.fulfill(problem(403, "AUTH_FORBIDDEN"));
+      }
+      if (answer === "hold") return new Promise<void>(() => {});
+      return route.fulfill(
+        json({ items: answer ?? [], nextCursor: null }),
+      );
+    },
   );
   await page.route(
     (url) => url.pathname === "/v1/skills",

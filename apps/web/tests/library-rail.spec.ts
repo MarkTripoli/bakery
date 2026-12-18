@@ -29,6 +29,78 @@ const catalogSkill = (n: number, name: string) => ({
   version: 1,
 });
 
+const evaluationRun = (
+  n: number,
+  version: number,
+  passed: number,
+  over: Record<string, unknown> = {},
+) => ({
+  id: uuid(9000 + n),
+  datasetId: uuid(9900),
+  datasetName: "Support questions",
+  caseCount: 10,
+  datasetDigest: "sha256:aaaa",
+  candidate: { kind: "workflowVersion", id: uuid(9901), version },
+  candidateDefinition: {
+    definitionId: uuid(9901),
+    name: "Reviewed coding",
+    catalogKey: null,
+  },
+  baseline: null,
+  baselineDefinition: null,
+  scorers: [],
+  repetitions: 1,
+  minPassRate: 0.8,
+  pinDigest: "b".repeat(64),
+  state: "completed",
+  requiredCount: 10,
+  measuredCount: 10,
+  counts: {
+    passed,
+    failed: 10 - passed,
+    error: 0,
+    unscored: 0,
+    canceled: 0,
+    skipped: 0,
+    missing: 0,
+  },
+  gate: { decision: "met", rule: "at least 80%", blockers: [] },
+  hiddenCount: 0,
+  canceledAt: null,
+  canceledBy: null,
+  runId: null,
+  completedAt: "2026-11-20T12:02:30.000Z",
+  createdAt: "2026-11-20T12:00:00.000Z",
+  updatedAt: "2026-11-20T12:02:30.000Z",
+  version: 2,
+  optionalReport: null,
+  budget: {
+    limitUsd: null,
+    settledUsd: "1.50",
+    estimatedUsd: "0",
+    unknownCount: 0,
+    status: "none",
+    blocksNewAttempts: false,
+    oldestUnknownAt: null,
+  },
+  ...over,
+});
+
+const OLDER = evaluationRun(1, 3, 6, {
+  createdAt: "2026-11-19T12:00:00.000Z",
+  completedAt: "2026-11-19T12:01:00.000Z",
+  budget: {
+    limitUsd: null,
+    settledUsd: "0.80",
+    estimatedUsd: "0",
+    unknownCount: 0,
+    status: "none",
+    blocksNewAttempts: false,
+    oldestUnknownAt: null,
+  },
+});
+const NEWER = evaluationRun(2, 4, 9);
+
 const WORLD: Options = {
   workflows: [definition(10, "Release train")],
   agents: [
@@ -76,6 +148,59 @@ for (
       const skills = await panel(page, "Skills");
       await expect(skills.getByRole("link", { name: "Checkout conventions" }))
         .toHaveAttribute("href", `/library/skills/${uuid(8001)}`);
+    });
+
+    test("the latest evaluation shows both versions and links to the comparison", async ({ page }) => {
+      await open(page, { ...WORLD, evaluations: [NEWER, OLDER] });
+      const region = await panel(page, "Latest evaluation");
+      await expect(region.getByRole("link")).toHaveText(
+        "Reviewed coding: version 3 and version 4",
+      );
+      await expect(region.getByRole("link")).toHaveAttribute(
+        "href",
+        `/library/evaluations/${OLDER.id}/compare?other=${NEWER.id}`,
+      );
+      const cards = region.getByTestId("library-rail-evaluation-card");
+      await expect(cards).toHaveCount(2);
+      await expect(cards.nth(0)).toContainText("6 of 10 passed");
+      await expect(cards.nth(0)).toContainText("$0.80");
+      await expect(cards.nth(0)).toContainText("1 min");
+      await expect(cards.nth(0)).toHaveAttribute("data-tone", "neutral");
+      await expect(cards.nth(1)).toContainText("9 of 10 passed");
+      await expect(cards.nth(1)).toContainText("$1.50");
+      await expect(cards.nth(1)).toContainText("3 min");
+      await expect(cards.nth(1)).toHaveAttribute("data-tone", "success");
+      await expect(region.getByRole("button", { name: /Keep|Go back/ }))
+        .toHaveCount(0);
+    });
+
+    test("the latest evaluation says when there are none", async ({ page }) => {
+      await open(page, { ...WORLD, evaluations: [] });
+      await expect(await panel(page, "Latest evaluation")).toContainText(
+        "No evaluations yet.",
+      );
+    });
+
+    test("the latest evaluation says so when it cannot load, and offers to try again", async ({ page }) => {
+      await open(page, { ...WORLD, evaluations: "fail" });
+      const region = await panel(page, "Latest evaluation");
+      await expect(region).toContainText("Bakery couldn't load this.");
+      await expect(
+        region.getByRole("button", { name: "Try again: Latest evaluation" }),
+      ).toBeVisible();
+    });
+
+    test("the latest evaluation says the person has no access when refused", async ({ page }) => {
+      await open(page, { ...WORLD, evaluations: "forbidden" });
+      await expect(await panel(page, "Latest evaluation")).toContainText(
+        "You don't have access to this.",
+      );
+    });
+
+    test("the latest evaluation shows loading while its read is out", async ({ page }) => {
+      await open(page, { ...WORLD, evaluations: "hold" });
+      await expect((await panel(page, "Latest evaluation")).getByLabel("Loading"))
+        .toBeVisible();
     });
 
     test("Manage agents and View all switch to their tabs", async ({ page }) => {

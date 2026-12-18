@@ -25,6 +25,7 @@ import {
 import { TaskStateIcon } from "@/components/task-list/task-list";
 import { useBakeryApi } from "../api/context.tsx";
 import {
+  evaluationBatchesQueryOptions,
   libraryAgentsQueryOptions,
   metricSeriesQueryOptions,
   notificationsInfiniteQueryOptions,
@@ -47,6 +48,14 @@ import {
   type DefinitionBadge,
 } from "./library/library-state.ts";
 import { displayAgentName } from "./library/agent-state.ts";
+import {
+  compareSideVersion,
+  compareTitle,
+  olderFirst,
+} from "./library/evaluations-compare.ts";
+import { pinTitle, type Words } from "./library/evaluations-state.ts";
+import { usd } from "../screens/usage/usage-money.ts";
+import type { EvaluationBatch } from "../api/client.ts";
 
 const INBOX_PAGE_SIZE = 30;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -392,6 +401,84 @@ export function NewTaskRail(
 }
 
 const LIBRARY_RAIL_ROWS = 5;
+const MINUTE_SECONDS = 60;
+const HOUR_MINUTES = 60;
+
+type Translate = ReturnType<typeof useI18n>["translate"];
+
+function latestComparison(runs: readonly EvaluationBatch[]) {
+  const latest = runs[0];
+  if (latest === undefined) return null;
+  const partner = runs.slice(1).find((run) =>
+    run.datasetDigest === latest.datasetDigest
+  );
+  if (partner === undefined) return null;
+  const order = olderFirst(latest, partner);
+  const first = order.id === latest.id ? latest : partner;
+  const second = first === latest ? partner : latest;
+  return { id: order.id, other: order.other, first, second };
+}
+
+function passRateOf(run: EvaluationBatch): number {
+  return run.requiredCount === 0 ? 0 : run.counts.passed / run.requiredCount;
+}
+
+function durationText(run: EvaluationBatch, t: Translate): string {
+  if (run.completedAt === null) return t("library.rail.evaluation.running");
+  const seconds = Math.max(
+    0,
+    Math.round(
+      (Date.parse(run.completedAt) - Date.parse(run.createdAt)) / 1000,
+    ),
+  );
+  if (seconds < MINUTE_SECONDS) {
+    return t("library.rail.evaluation.seconds", { count: seconds });
+  }
+  const minutes = Math.round(seconds / MINUTE_SECONDS);
+  if (minutes < HOUR_MINUTES) {
+    return t("library.rail.evaluation.minutes", { count: minutes });
+  }
+  return t("library.rail.evaluation.hours", {
+    hours: Math.floor(minutes / HOUR_MINUTES),
+    minutes: minutes % HOUR_MINUTES,
+  });
+}
+
+function EvaluationCard(
+  { better, label, run }: {
+    readonly run: EvaluationBatch;
+    readonly label: string;
+    readonly better: boolean;
+  },
+) {
+  const { translate: t } = useI18n();
+  return (
+    <div
+      className={`flex min-w-0 flex-1 flex-col gap-1 rounded-md border p-2 text-xs ${
+        better ? "border-success/40 bg-success/5" : "border-border"
+      }`}
+      data-testid="library-rail-evaluation-card"
+      data-tone={better ? "success" : "neutral"}
+    >
+      <p className="m-0 truncate font-medium">{label}</p>
+      <p className="m-0">
+        {t("library.rail.evaluation.passed", {
+          passed: run.counts.passed,
+          required: run.requiredCount,
+        })}
+      </p>
+      <p className="m-0 text-muted-foreground">
+        {usd(
+          run.budget.settledUsd,
+          (smallest) =>
+            t("library.evaluation.cost.lessThanCent", { amount: smallest }),
+        )}
+        {" · "}
+        {durationText(run, t)}
+      </p>
+    </div>
+  );
+}
 
 const AGENT_BADGE_KEYS = {
   inUse: "library.badge.inUse",
@@ -413,6 +500,13 @@ export function LibraryRail() {
     ...skillsQueryOptions(api, scope, {}, LIBRARY_RAIL_ROWS),
     enabled,
   });
+  const evaluations = useInfiniteQuery({
+    ...evaluationBatchesQueryOptions(api, scope),
+    enabled,
+  });
+  const comparison = latestComparison(
+    evaluations.data?.pages.flatMap((page) => page.items) ?? [],
+  );
   const unnamed = t("library.agent.unnamed");
   const agentRows = byName(agents.data?.items ?? []).slice(
     0,
@@ -505,6 +599,79 @@ export function LibraryRail() {
             </RailList>
           )}
       </RailPanel>
+      <RailPanel phone={phone} title={t("library.rail.evaluation.title")}>
+        {evaluations.isPending
+          ? <RailLoading label={t("tasks.rails.loading")} />
+          : evaluations.isError
+          ? (
+            <RailFailed
+              error={evaluations.error}
+              panel={t("library.rail.evaluation.title")}
+              onRetry={() => void evaluations.refetch()}
+            />
+          )
+          : evaluations.data.pages[0]?.items.length === 0
+          ? <RailNote>{t("library.rail.evaluation.none")}</RailNote>
+          : comparison === null
+          ? <RailNote>{t("library.rail.evaluation.noComparison")}</RailNote>
+          : <EvaluationSummary comparison={comparison} />}
+      </RailPanel>
     </>
+  );
+}
+
+function EvaluationSummary(
+  { comparison }: {
+    readonly comparison: NonNullable<ReturnType<typeof latestComparison>>;
+  },
+) {
+  const { translate: t } = useI18n();
+  const { first, second } = comparison;
+  const title = compareTitle(
+    first,
+    second,
+    (run) => pinTitle(run.candidate, run.candidateDefinition),
+  );
+  const text = (words: Words) => t(words.key, words.values);
+  const heading = title.kind === "same"
+    ? t("library.compare.title.same", {
+      name: title.name,
+      left: title.left,
+      right: title.right,
+    })
+    : t("library.compare.title.two", {
+      left: text(title.left),
+      right: text(title.right),
+    });
+  const labelOf = (side: "left" | "right", run: EvaluationBatch) => {
+    const version = compareSideVersion(first, second, side);
+    return version === null
+      ? text(pinTitle(run.candidate, run.candidateDefinition))
+      : t("library.compare.side.version", { version });
+  };
+  const firstRate = passRateOf(first);
+  const secondRate = passRateOf(second);
+  return (
+    <div className="flex flex-col gap-2">
+      <RowLink
+        to="/library/evaluations/$batchId/compare"
+        params={{ batchId: comparison.id }}
+        search={{ other: comparison.other }}
+      >
+        {heading}
+      </RowLink>
+      <div className="flex gap-2">
+        <EvaluationCard
+          run={first}
+          label={labelOf("left", first)}
+          better={firstRate > secondRate}
+        />
+        <EvaluationCard
+          run={second}
+          label={labelOf("right", second)}
+          better={secondRate > firstRate}
+        />
+      </div>
+    </div>
   );
 }

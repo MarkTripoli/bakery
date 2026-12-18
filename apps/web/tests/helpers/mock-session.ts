@@ -362,6 +362,17 @@ export async function mockAuthenticatedSession(page: Page): Promise<void> {
       body: JSON.stringify({ items: [], nextCursor: null }),
     });
   });
+  await page.route(
+    (url) => url.pathname === "/v1/evaluation-batches",
+    (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items: [], nextCursor: null }),
+      });
+    },
+  );
   await page.route("**/v1/installation/settings", (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     return route.fulfill({
