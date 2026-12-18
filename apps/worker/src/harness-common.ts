@@ -872,6 +872,18 @@ export async function startFreshFromPinnedBase(
   if (ownedRun !== null && await copyBelongsToRun(cwd, ownedRun, pinned)) {
     return null;
   }
+  const status = await runHarnessGit(cwd, [
+    "status",
+    "--porcelain=v1",
+    "--untracked-files=all",
+  ]);
+  if (status.code !== 0 || status.stdout.length > 0) {
+    return startFreshFault(
+      failurePrefix,
+      "DIRTY",
+      `The machine's copy at ${cwd} has uncommitted or untracked changes, so it was left as it is. Commit or remove them there, then retry the run.`,
+    );
+  }
   if (
     !await copyHasCommit(cwd, pinned) && !await fetchPinnedBase(cwd, pinned)
   ) {
@@ -898,6 +910,13 @@ export async function startFreshFromPinnedBase(
       );
     }
   }
+  if (ownedRun !== null && !await claimCopyForRun(cwd, ownedRun, pinned)) {
+    return startFreshFault(
+      failurePrefix,
+      "FAILED",
+      "Bakery could not record which run owns the machine's copy, so the copy was left as it is.",
+    );
+  }
   for (const args of [["reset", "--hard", pinned], ["clean", "-fd"]]) {
     const step = await runHarnessGit(cwd, args);
     if (step.code !== 0) {
@@ -907,13 +926,6 @@ export async function startFreshFromPinnedBase(
         `git ${args[0]} failed: ${boundedNativeDiagnostic(step.stderr)}`,
       );
     }
-  }
-  if (ownedRun !== null && !await claimCopyForRun(cwd, ownedRun, pinned)) {
-    return startFreshFault(
-      failurePrefix,
-      "FAILED",
-      "The copy was reset to the pinned commit, but Bakery could not record which run owns it.",
-    );
   }
   return null;
 }

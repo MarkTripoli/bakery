@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startFreshFromPinnedBase } from "../../apps/worker/src/harness-common.ts";
+import { withRunIdentity } from "../../apps/server/src/modules/workflow-adapter/run-identity.ts";
+import { runIdMatchesRun } from "../../packages/persistence/src/repository-admission.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 
 const PREFIX = "TEST_HARNESS";
@@ -232,4 +234,91 @@ test("a pinned commit the copy lacks is fetched from the copy's origin remote", 
     await rm(repo.dir, { recursive: true });
     await rm(upstream, { recursive: true });
   }
+});
+
+test("a copy with uncommitted or untracked work is refused and the work stays", async () => {
+  const repo = await prepareScratchRepository("start-fresh-dirty-");
+  try {
+    const earlier = await commitEarlierChange(repo.dir, repo.notesPath);
+    await writeFile(join(repo.dir, "built.txt"), "edited by hand\n");
+    await writeFile(join(repo.dir, "untracked.txt"), "new by hand\n");
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(repo.baseSha, RUN),
+      ATTEMPT,
+      PREFIX,
+    );
+    assertEquals(faultCode(outcome), "TEST_HARNESS_START_FRESH_DIRTY");
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), earlier);
+    assertEquals(
+      await gitText(repo.dir, ["status", "--porcelain"]),
+      "M built.txt\n?? untracked.txt",
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("when the run cannot be recorded as the copy's owner the copy is left as it is", async () => {
+  const repo = await prepareScratchRepository("start-fresh-unclaimed-");
+  try {
+    const earlier = await commitEarlierChange(repo.dir, repo.notesPath);
+    await mkdir(join(repo.dir, ".git", "refs", "bakery"), { recursive: true });
+    await writeFile(
+      join(repo.dir, ".git", "refs", "bakery", "owner"),
+      "not a ref directory\n",
+    );
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(repo.baseSha, RUN),
+      ATTEMPT,
+      PREFIX,
+    );
+    assertEquals(faultCode(outcome), "TEST_HARNESS_START_FRESH_FAILED");
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), earlier);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("admission accepts only the job's own run id", () => {
+  assertEquals(runIdMatchesRun({ bakeryRunId: RUN }, RUN), true);
+  assertEquals(runIdMatchesRun({}, RUN), true);
+  assertEquals(runIdMatchesRun({ bakeryRunId: OTHER_RUN }, RUN), false);
+  assertEquals(runIdMatchesRun({ bakeryRunId: 7 }, RUN), false);
+});
+
+test("only repository harness jobs carry the run id", () => {
+  const run = { startFresh: true, repository: true, runId: RUN };
+  assertEquals(
+    withRunIdentity({ a: 1 }, { ...run, action: "harness.implement" }),
+    {
+      a: 1,
+      startFresh: true,
+      bakeryRunId: RUN,
+    },
+  );
+  assertEquals(
+    withRunIdentity({ a: 1 }, { ...run, action: "harness.repair" }),
+    {
+      a: 1,
+      bakeryRunId: RUN,
+    },
+  );
+  assertEquals(
+    withRunIdentity({ a: 1 }, { ...run, action: "quality.check" }),
+    { a: 1 },
+  );
+  assertEquals(
+    withRunIdentity({ a: 1 }, { ...run, action: "review.independent" }),
+    { a: 1 },
+  );
+  assertEquals(
+    withRunIdentity({ a: 1 }, {
+      ...run,
+      repository: false,
+      action: "harness.implement",
+    }),
+    { a: 1, startFresh: true },
+  );
 });

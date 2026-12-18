@@ -135,6 +135,7 @@ import { countRetiredAttempts } from "../execution/step-retry.ts";
 import { runFixedWorkflow } from "./fixed-workflow.ts";
 import { isEngineSettledStepAction } from "@bakery/contracts/implemented-actions";
 import type { EngineStepRunner } from "./engine-steps.ts";
+import { withRunIdentity } from "./run-identity.ts";
 import {
   declaredDocumentOutputOf,
   nextPlanStep,
@@ -3195,13 +3196,12 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const notedInput = stepNotes.length === 0
           ? input
           : { ...input, stepNotes: stepNotes.map((note) => note.body) };
-        const freshInput = action === "harness.implement" &&
-            jsonRecord(row.runSnapshot)?.startFresh === true
-          ? { ...notedInput, startFresh: true }
-          : notedInput;
-        const jobInput = action.startsWith("harness.") && profileContext.success
-          ? { ...freshInput, bakeryRunId: row.runId }
-          : freshInput;
+        const jobInput = withRunIdentity(notedInput, {
+          action,
+          startFresh: jsonRecord(row.runSnapshot)?.startFresh === true,
+          repository: profileContext.success,
+          runId: row.runId,
+        });
         if (!executionJobInputFitsTransport(jobInput)) {
           throw new StandardError({ code: "STATE_CONFLICT" });
         }

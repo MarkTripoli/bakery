@@ -95,7 +95,7 @@ const ADMISSION_ADDED_ROOT_KEYS: readonly string[] = [
   "bakeryRunId",
 ];
 
-function runIdMatchesRun(
+export function runIdMatchesRun(
   input: Record<string, unknown>,
   runId: string,
 ): boolean {
