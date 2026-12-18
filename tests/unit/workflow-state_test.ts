@@ -139,11 +139,12 @@ test("the readouts count every drawn step and only the cards flagged for setup",
     { id: "tell", uses: "people.tag" },
     { id: "onboard", uses: "agent.freeform" },
     { id: "nurture", uses: "agent.freeform" },
+    { id: "checks", uses: "quality.check" },
     { id: "stop", uses: "workflow.stop", end: true as const },
   ];
   assertEquals(
     readoutCounts(drawn, new Set(["research", "nurture", "start", "gone"])),
-    { steps: 5, agents: 3, approvals: 1, toFix: 2 },
+    { steps: 6, agents: 3, approvals: 1, toFix: 2 },
   );
   assertEquals(readoutCounts([], new Set(["start"])), {
     steps: 0,

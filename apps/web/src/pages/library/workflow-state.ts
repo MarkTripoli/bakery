@@ -189,10 +189,10 @@ export function readoutCounts(
   const real = drawn.filter((step) => step.end !== true);
   const approvals = real.filter((step) => step.uses === "human.approval")
     .length;
-  const people = real.filter((step) => step.uses === "people.tag").length;
   return {
     steps: real.length,
-    agents: real.length - approvals - people,
+    agents: real.filter((step) => ACTION_FAMILY[step.uses] === "agents")
+      .length,
     approvals,
     toFix: real.filter((step) => flagged.has(step.id)).length,
   };
