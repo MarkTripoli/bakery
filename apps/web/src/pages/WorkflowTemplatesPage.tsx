@@ -255,8 +255,8 @@ export function WorkflowTemplatesPage() {
                 })}
               </ul>
             )}
-          <p className="text-sm text-subtle">
-            {translate("library.templates.missing" as never)}{" "}
+          <p className="flex flex-wrap gap-x-1 text-sm text-subtle">
+            <span>{translate("library.templates.missing" as never)}</span>
             <InlineRouterLink to="/library">
               {translate("library.templates.missingLink" as never)}
             </InlineRouterLink>
