@@ -30,11 +30,29 @@ export function implementGoal(
   return [base, phaseScope(input?.phase)].filter(Boolean).join("\n\n");
 }
 
+const NO_SHELL_NOTICE = [
+  "You have file tools only and cannot run commands.",
+  "Bakery runs the repository's checks and an independent review after this",
+  "step and sends any failures back to you, then commits and opens the pull",
+  "request.",
+  "So make the complete change now with your best judgement, and treat",
+  "requests in the task to run commands, commit or open a pull request as",
+  "handled by Bakery.",
+].join(" ");
+
+export interface ImplementPromptOptions {
+  readonly shell?: boolean;
+}
+
 export function implementPrompt(
   planArtifact: unknown,
   input: Readonly<Record<string, unknown>> | null | undefined,
+  options: ImplementPromptOptions = {},
 ): string {
-  const scoped = implementGoal(planArtifact, input);
+  const goal = implementGoal(planArtifact, input);
+  const scoped = options.shell === false
+    ? `${goal}\n\n${NO_SHELL_NOTICE}`
+    : goal;
   const instructions = input?.instructions;
   return typeof instructions === "string" && instructions.length > 0
     ? `${scoped}\n\nTask instructions:\n${

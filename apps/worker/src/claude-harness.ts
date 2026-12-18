@@ -1605,7 +1605,7 @@ async function executeClaudeHarness(
         options.readAttemptContext,
       ),
     )
-    : withStepNotes(implementPrompt(planArtifact, input), input);
+    : withStepNotes(implementPrompt(planArtifact, input, { shell: false }), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `chore: apply bakery plan ${planArtifact}`;

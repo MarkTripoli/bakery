@@ -218,3 +218,17 @@ test("the coding prompt names the one phase to build (#429)", () => {
   assert(!only.includes("Earlier phases") && !only.includes("later phases"));
   assert(!implementPrompt("artifact-1", {}).includes("Build only phase"));
 });
+
+test("the coding prompt says whether the agent has a shell", () => {
+  const input = { instructions: "Run the tests and open a PR." };
+  const withShell = implementPrompt("artifact-1", input);
+  const explicitShell = implementPrompt("artifact-1", input, { shell: true });
+  const noShell = implementPrompt("artifact-1", input, { shell: false });
+  assertEquals(explicitShell, withShell);
+  assert(!withShell.includes("cannot run commands"));
+  assert(noShell.includes("You have file tools only and cannot run commands."));
+  assert(noShell.includes("sends any failures back to you"));
+  assert(noShell.includes("opens the pull request"));
+  assert(noShell.includes("handled by Bakery."));
+  assert(noShell.endsWith("Task instructions:\nRun the tests and open a PR."));
+});
