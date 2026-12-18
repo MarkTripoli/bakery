@@ -1,3 +1,4 @@
+import type { StructuredPullRequestDescription } from "@bakery/contracts/artifact-kinds";
 import type { PgTransactionClient } from "../../platform/database.ts";
 
 const DESCRIPTION_MAX_CODE_POINTS = 65_536;
@@ -62,4 +63,14 @@ export async function readPullRequestDescription(
     return { kind: "refused", reason: "description_too_long" };
   }
   return { kind: "read", text };
+}
+
+export function descriptionMismatch(
+  structured: Extract<StructuredPullRequestDescription, { kind: "valid" }>,
+  headSha: string | undefined,
+): string | null {
+  return headSha === undefined ||
+      headSha.toLowerCase().startsWith(structured.evidenceSha)
+    ? null
+    : "description_evidence_not_for_head";
 }

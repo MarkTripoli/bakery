@@ -534,13 +534,13 @@ export const FIXED_CODING_REVIEWED_PRESET: WorkflowPresetDefinition = Object
 const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
   Object.freeze({
     "deliver-oneshot":
-      "1afc6d3aeef0a0f3dbc6c32da3aa609ca8d9ce3f0d023244fa0469ef74947e7b",
+      "32e83f806d06cbed6f148495e9bd43861357ad36baa7b90bc35d778dff7fdb7f",
     "deliver-lean":
-      "3c35096fdee20789ddc8c3b439e24b515bf6836f05f5a53581e565d2939214ed",
+      "08fb81bbec54fe922c3fbcd8b830516ac86dbda05c8a4c92a8558a4dd3bc2238",
     "deliver-full":
-      "f05cc0bc26af112ffa1313c34a4435d96a21e564278f507756af74296d335e4b",
+      "a3e54edf9aef2d2f6a08eb4132349c1ebccfb08ebc57ed6149b9e231c587dcc0",
     "deliver-prd":
-      "60a1a08073d2fb3d0521a6f3c3e06c9b368bbd7385e326add20836870cec666f",
+      "15737f80d1135f3ebbc19164b642bb437cc47af0fde9d6ede971bc1be6651714",
   });
 
 const DELIVER_NAME_KEYS: Readonly<Record<DeliverTemplateId, string>> = Object

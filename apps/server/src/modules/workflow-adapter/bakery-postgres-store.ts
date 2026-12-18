@@ -30,6 +30,10 @@ import {
   type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
 import { DELIVER_OUTPUT_KINDS } from "@bakery/contracts/deliver-templates";
+import {
+  pullRequestHeadContext,
+  pullRequestRepositoryContext,
+} from "@bakery/contracts/artifact-kinds";
 import { StandardError } from "@bakery/contracts/http";
 import { workerActionOutputCarriesSession } from "@bakery/contracts/contracts";
 import {
@@ -229,13 +233,28 @@ function reviewerDispatch(snapshot: unknown, stepKey: string): boolean {
     );
 }
 
-function verificationDispatch(snapshot: unknown, stepKey: string): boolean {
+function dispatchedOutputKind(
+  snapshot: unknown,
+  stepKey: string,
+): string | undefined {
   const document = jsonRecord(jsonRecord(snapshot)?.runtime)?.document;
-  return document !== undefined &&
-    stepOutputKind(
-        document as WorkflowSemanticDocument,
-        parseStepKey(stepKey).qualifiedId,
-      ) === DELIVER_OUTPUT_KINDS.verification;
+  return document === undefined ? undefined : stepOutputKind(
+    document as WorkflowSemanticDocument,
+    parseStepKey(stepKey).qualifiedId,
+  );
+}
+
+function verificationDispatch(snapshot: unknown, stepKey: string): boolean {
+  return dispatchedOutputKind(snapshot, stepKey) ===
+    DELIVER_OUTPUT_KINDS.verification;
+}
+
+function pullRequestDescriptionDispatch(
+  snapshot: unknown,
+  stepKey: string,
+): boolean {
+  return dispatchedOutputKind(snapshot, stepKey) ===
+    DELIVER_OUTPUT_KINDS.pr_description;
 }
 
 export type VerificationEvidenceReader = (
@@ -293,6 +312,58 @@ async function withVerificationEvidence(
     ],
   );
   return { ...value, prompt: `${value.prompt}\n\n${evidence.prompt}` };
+}
+
+async function withPullRequestDescriptionContext(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    runId: string;
+    action: string;
+    repositoryId: string | null;
+    describes: boolean;
+    value: JsonRecord;
+    readEvidence: VerificationEvidenceReader | undefined;
+  },
+): Promise<JsonRecord> {
+  const { value } = options;
+  if (
+    !options.describes || options.action !== "agent.freeform" ||
+    options.repositoryId === null || typeof value.prompt !== "string"
+  ) return value;
+  const repository = (await transaction.query<{ owner: string; name: string }>(
+    `select owner, name from bakery.repositories
+      where organization_id = $1 and id = $2`,
+    [options.organizationId, options.repositoryId],
+  )).rows[0];
+  const revision = typeof value.revision === "string"
+    ? value.revision
+    : undefined;
+  const evidence = options.readEvidence === undefined || revision === undefined
+    ? undefined
+    : await options.readEvidence(transaction, {
+      organizationId: options.organizationId,
+      runId: options.runId,
+      revision,
+      tools: Array.isArray(value.allowedTools)
+        ? value.allowedTools.filter((tool): tool is string =>
+          typeof tool === "string"
+        )
+        : [],
+    });
+  return {
+    ...value,
+    prompt: [
+      value.prompt,
+      ...(repository === undefined ? [] : [
+        pullRequestRepositoryContext(repository.owner, repository.name),
+      ]),
+      ...(revision === undefined ? [] : [
+        pullRequestHeadContext(revision),
+      ]),
+      ...(evidence === undefined ? [] : [evidence.prompt]),
+    ].join("\n\n"),
+  };
 }
 
 function eventPayload(data: unknown): JsonRecord {
@@ -3308,7 +3379,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
         ) {
           throw new StandardError({ code: "STATE_CONFLICT" });
         }
-        const value = await withVerificationEvidence(transaction, {
+        const evidenced = await withVerificationEvidence(transaction, {
           organizationId: row.organizationId,
           runId: row.runId,
           runStepId: row.runStepId,
@@ -3316,6 +3387,16 @@ export function createBakeryPostgresWorkflowRepository(options: {
           verification: planDispatch !== null &&
             verificationDispatch(row.runSnapshot, row.stepKey),
           value: declaredValue,
+          readEvidence: options.verificationEvidence,
+        });
+        const value = await withPullRequestDescriptionContext(transaction, {
+          organizationId: row.organizationId,
+          runId: row.runId,
+          action,
+          repositoryId: row.runRepositoryId,
+          describes: planDispatch !== null &&
+            pullRequestDescriptionDispatch(row.runSnapshot, row.stepKey),
+          value: evidenced,
           readEvidence: options.verificationEvidence,
         });
         assertActionInput(action, value);

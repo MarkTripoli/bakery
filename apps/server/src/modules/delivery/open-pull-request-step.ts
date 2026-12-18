@@ -8,7 +8,11 @@ import type {
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
 import { referenceOf } from "../work/artifact-publish-step.ts";
-import { readPullRequestDescription } from "./pull-request-description.ts";
+import {
+  descriptionMismatch,
+  readPullRequestDescription,
+} from "./pull-request-description.ts";
+import { structuredPullRequestDescription } from "@bakery/contracts/artifact-kinds";
 import { publicationEvidenceRefusals } from "./publication-evidence.ts";
 import { openPullRequestForRun } from "./pull-request-registration.ts";
 
@@ -87,7 +91,14 @@ async function runOpen(
       "description_and_body_both_given",
     );
   }
+  if (descriptionRef !== null && parsed.data.title !== undefined) {
+    return failed(
+      "PULL_REQUEST_DESCRIPTION_REFUSED",
+      "description_and_title_both_given",
+    );
+  }
   let body = parsed.data.body;
+  let title = parsed.data.title;
   if (descriptionRef !== null) {
     const description = await withPgTransaction(
       database,
@@ -101,7 +112,16 @@ async function runOpen(
     if (description.kind === "refused") {
       return failed("PULL_REQUEST_DESCRIPTION_REFUSED", description.reason);
     }
-    body = description.text;
+    const structured = structuredPullRequestDescription(description.text);
+    if (structured.kind === "invalid") {
+      return failed("PULL_REQUEST_DESCRIPTION_REFUSED", structured.reason);
+    }
+    const mismatch = descriptionMismatch(structured, parsed.data.headSha);
+    if (mismatch !== null) {
+      return failed("PULL_REQUEST_DESCRIPTION_REFUSED", mismatch);
+    }
+    body = structured.body;
+    title = structured.title;
   }
   try {
     const pullRequest = await openPullRequestForRun(database, dependencies, {
@@ -114,7 +134,7 @@ async function runOpen(
       ...(parsed.data.baseBranch === undefined
         ? {}
         : { baseBranch: parsed.data.baseBranch }),
-      ...(parsed.data.title === undefined ? {} : { title: parsed.data.title }),
+      ...(title === undefined ? {} : { title }),
       ...(body === undefined ? {} : { body }),
       ...(parsed.data.draft === true ? { draft: true } : {}),
       ...(descriptionRef === null ? {} : { readBack: true }),

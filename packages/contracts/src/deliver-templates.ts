@@ -1,5 +1,10 @@
 import { FREEFORM_READ_ONLY_TOOLS } from "./freeform-tools.ts";
-import { MAX_DOCUMENT_PHASES, VERDICT_LINE_RULE } from "./artifact-kinds.ts";
+import {
+  MAX_DOCUMENT_PHASES,
+  PULL_REQUEST_EVIDENCE_RULE,
+  PULL_REQUEST_TITLE_LINE_RULE,
+  VERDICT_LINE_RULE,
+} from "./artifact-kinds.ts";
 import { FROM_DECISION_STOP_OUTCOME } from "./human-approval.ts";
 import {
   reviewStopSentence,
@@ -635,7 +640,7 @@ function tail(planStep: string, afterSignoff: string): Json[] {
     writer(
       "pr_description",
       ["verification_result"],
-      "Write the description of the pull request for this change: what it does and why, how it was checked (from the verification), and what the reviewer should look at first. Use the repository's own pull request template if it has one. Start with the answer in plain words and keep it short.",
+      `Write the pull request for this change. ${PULL_REQUEST_TITLE_LINE_RULE} Fill in the repository's own pull request template if it has one (look in .github and the repository's authoring guide): what the change does and why, how it was checked (from the verification), and what the reviewer should look at first. Link only to the repository named below, never to a placeholder such as OWNER/REPOSITORY. When the brief names an issue, add a line "Closes #<number>" for it. ${PULL_REQUEST_EVIDENCE_RULE} Start with the answer in plain words and keep it short.`,
       [
         ["brief", BRIEF_REF],
         ["plan", artifactOf(planStep)],

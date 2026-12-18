@@ -424,7 +424,9 @@ test("a delivery.open_pull_request step opens the pull request from a descriptio
         broker: fixture.broker,
       },
     });
-    const text = "## What changed\n\nThe retry now waits.\n\n- one\n- two\n";
+    const body =
+      "## What changed\n\nThe retry now waits.\n\n- one\n- two\n\n## Evidence @ abcdef1\n\nAll checks passed.\n";
+    const text = `Title: fix(retry): wait before retrying\n\n${body}`;
     const description = await seedMarkdown(fixture, seed, runId, {
       name: "pr-description",
       text,
@@ -460,7 +462,11 @@ test("a delivery.open_pull_request step opens the pull request from a descriptio
         stepKey,
         iteration: 1,
         action: "delivery.open_pull_request",
-        input: { headBranch: `bakery/${stepKey}`, title: stepKey, ...input },
+        input: {
+          headBranch: `bakery/${stepKey}`,
+          ...(Object.hasOwn(input, "description") ? {} : { title: stepKey }),
+          ...input,
+        },
       });
     const refusal = (result: Awaited<ReturnType<typeof attempt>>) => [
       result.kind,
@@ -496,6 +502,29 @@ test("a delivery.open_pull_request step opens the pull request from a descriptio
         "description_and_body_both_given",
       ],
     );
+    const chatter = await seedMarkdown(fixture, seed, runId, {
+      name: "pr-chatter",
+      text: "Here is the description:\n\n```markdown\n" + body + "```\n",
+      mediaType: "text/markdown",
+    });
+    assertEquals(
+      refusal(await attempt("desc-chatter", { description: chatter })),
+      [
+        "failed",
+        "PULL_REQUEST_DESCRIPTION_REFUSED",
+        "description_title_missing",
+      ],
+    );
+    assertEquals(
+      refusal(
+        await attempt("desc-titled", { description, title: "Other title" }),
+      ),
+      [
+        "failed",
+        "PULL_REQUEST_DESCRIPTION_REFUSED",
+        "description_and_title_both_given",
+      ],
+    );
     assertEquals(fixture.github.openedPullRequests().length, 0);
 
     fixture.github.rewriteOpenedBodies((body) => `${body}\nEdited elsewhere`);
@@ -511,7 +540,11 @@ test("a delivery.open_pull_request step opens the pull request from a descriptio
     assertEquals(opened.kind, "completed", JSON.stringify(opened));
     const requests = fixture.github.openedPullRequests();
     assertEquals(requests.length, mismatched + 1);
-    assertEquals(requests[mismatched]!.body, text);
+    assertEquals(requests[mismatched]!.body, body);
+    assertEquals(
+      requests[mismatched]!.title,
+      "fix(retry): wait before retrying",
+    );
     assertEquals(requests[mismatched]!.draft, true);
 
     const plain = await attempt("desc-plain", {});
