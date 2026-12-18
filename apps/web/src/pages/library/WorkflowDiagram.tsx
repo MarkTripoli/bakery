@@ -4,11 +4,8 @@ import {
   lazy,
   type ReactNode,
   Suspense,
-  useCallback,
-  useEffect,
   useId,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { IconGlyph } from "@/components/icon-glyph";
@@ -16,7 +13,6 @@ import { CanvasFrame } from "@/components/workflow/canvas-frame";
 import { OutlineList, OutlineRow } from "@/components/workflow/outline";
 import { StepCard } from "@/components/workflow/step-card";
 import { StepGroup } from "@/components/workflow/step-group";
-import { SearchField } from "@/components/search-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,10 +25,15 @@ import { ArtifactNotice } from "../ArtifactPublish.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
+import { StepPicker } from "@/components/workflow/step-picker";
 import {
+  ACTION_FAMILY,
+  ACTION_ICONS,
   ACTION_LINES,
   ACTION_TITLES,
   PICKER_STEPS,
+  STEP_FAMILIES,
+  SUGGESTED_STEPS,
   stepGlyph,
   stepLine,
   stepName as authoredName,
@@ -45,6 +46,7 @@ import {
   WIRE_LENGTH,
 } from "./canvas-graph.ts";
 import type { SuggestionMark } from "./suggested-edit.ts";
+import type { CanvasHistory } from "./WorkflowCanvas.tsx";
 import {
   type AgentName,
   cannotRunLine,
@@ -127,6 +129,7 @@ export type DiagramProps = {
   readonly marks?: ReadonlyMap<string, SuggestionMark>;
   readonly agentName?: AgentName;
   readonly workflowOf?: WorkflowOf;
+  readonly history?: CanvasHistory;
 };
 
 const MARK_TONE: Readonly<Record<SuggestionMark, string>> = {
@@ -176,6 +179,7 @@ export function WorkflowDiagram(
     canManage,
     detail,
     editable,
+    history,
     lines,
     marks,
     onAdd,
@@ -211,102 +215,54 @@ export function WorkflowDiagram(
     return key === undefined ? undefined : translate(key as never);
   };
 
-  // The picker's body: a search field, then the step types with the same one
-  // sentence each shows on its card. A bare list of links pushed the diagram
-  // down and said nothing about what each step does (#67 UX ruling
-  // 6934081003 fix 2, spec in 6900431228).
-  const [pickQuery, setPickQuery] = useState("");
-  const offered = (offer ?? PICKER_STEPS).filter((uses) => {
-    const needle = pickQuery.trim().toLowerCase();
-    return needle === "" ||
-      title(uses).toLowerCase().includes(needle) ||
-      (line(uses) ?? "").toLowerCase().includes(needle);
-  });
-  // The picker's list scrolls, so it says so: a 24px fade at whichever end has
-  // rows hidden past it, and none when everything fits (#67 UX ruling
-  // 6942486257, option 1). QA found the last visible row sliced mid-glyph with
-  // no scrollbar painted, which read as a broken render rather than "there is
-  // more". The rule is about overflow, not a breakpoint, so the phone sheet
-  // follows it too.
-  const [listFade, setListFade] = useState({ top: false, bottom: false });
-  const listEl = useRef<HTMLElement | null>(null);
-  const measureListFade = useCallback((list: HTMLElement | null) => {
-    if (!list) return;
-    const { scrollTop, clientHeight, scrollHeight } = list;
-    // One pixel of slack: sub-pixel layout rounds scrollHeight, and a strict
-    // comparison would leave the fade on at the very end of the list.
-    const top = scrollTop > 0;
-    const bottom = scrollTop + clientHeight < scrollHeight - 1;
-    setListFade((was) =>
-      was.top === top && was.bottom === bottom ? was : { top, bottom }
-    );
-  }, []);
-  useEffect(() => {
-    // A narrower search changes what is hidden; re-measure after that render.
-    measureListFade(listEl.current);
-  }, [measureListFade, pickQuery]);
-  const listWatch = useRef<ResizeObserver | null>(null);
-  const setListEl = useCallback((node: HTMLElement | null) => {
-    listWatch.current?.disconnect();
-    listWatch.current = null;
-    listEl.current = node;
-    measureListFade(node);
-    if (node !== null && typeof ResizeObserver !== "undefined") {
-      listWatch.current = new ResizeObserver(() => measureListFade(node));
-      listWatch.current.observe(node);
-    }
-  }, [measureListFade]);
-
-  const pickerBody = (
-    <div
-      className="flex max-h-full min-h-0 flex-col gap-2"
-      data-testid="step-picker"
-    >
-      {offer === undefined
-        ? null
-        : (
-          <p className="text-sm text-foreground/70" data-variant="muted">
-            {translate("library.editor.picker.limited")}
-          </p>
-        )}
-      <SearchField
-        label={translate("library.editor.picker.search" as never)}
-        onChange={setPickQuery}
-        value={pickQuery}
-      />
-      <div
-        className="flex min-h-0 flex-[0_1_auto] flex-col gap-2 overflow-y-auto data-[picker-fade-bottom=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-var(--space-6)),transparent)] data-[picker-fade-top=true]:[mask-image:linear-gradient(to_bottom,transparent,black_var(--space-6))] data-[picker-fade-top=true]:data-[picker-fade-bottom=true]:[mask-image:linear-gradient(to_bottom,transparent,black_var(--space-6),black_calc(100%-var(--space-6)),transparent)]"
-        data-picker-fade-bottom={listFade.bottom ? "true" : undefined}
-        data-picker-fade-top={listFade.top ? "true" : undefined}
-        data-picker-list="true"
-        onScroll={(event) => measureListFade(event.currentTarget)}
-        ref={setListEl}
-      >
-        {offered.length === 0
-          ? (
-            <p className="text-sm text-foreground/70" data-variant="muted">
-              {translate("library.editor.picker.none" as never)}
-            </p>
-          )
-          : offered.map((uses) => (
-            <Button
-              className="h-auto justify-start py-2 text-left whitespace-normal"
-              key={uses}
-              variant="ghost"
-              data-pick-step={uses}
-              onClick={() => onPick(uses)}
-            >
-              <span data-pick-body="true">
-                <span data-pick-title="true">{title(uses)}</span>
-                <span data-pick-line="true">{line(uses)}</span>
-              </span>
-            </Button>
-          ))}
-      </div>
-      <Button variant="outline" onClick={onPickClose}>
-        {translate("library.editor.picker.cancel" as never)}
-      </Button>
-    </div>
+  const kindOf = (uses: string): string | undefined => {
+    const family = ACTION_FAMILY[uses];
+    return family === undefined
+      ? undefined
+      : translate(`library.editor.kind.${family}` as never);
+  };
+  const pickerHeading = (afterId: string | null): string =>
+    afterId === null
+      ? translate("library.editor.picker.atStart" as never)
+      : translate("library.editor.picker.after" as never, {
+        after: title(treeStepUses(tree, afterId) ?? afterId),
+      });
+  const pickerFor = (afterId: string | null, inSheet = false): ReactNode => (
+    <StepPicker
+      groups={STEP_FAMILIES.map((family) => ({
+        id: family,
+        label: translate(`library.editor.family.${family}` as never),
+      }))}
+      {...(inSheet ? {} : { heading: pickerHeading(afterId) })}
+      items={(offer ?? PICKER_STEPS).map((uses) => {
+        const glyph = ACTION_ICONS[uses];
+        return {
+          id: uses,
+          title: title(uses),
+          line: line(uses),
+          group: ACTION_FAMILY[uses] ?? "agents",
+          ...(glyph === undefined
+            ? {}
+            : { icon: <IconGlyph name={glyph as never} size="small" /> }),
+        };
+      })}
+      labels={{
+        search: translate("library.editor.picker.search" as never),
+        all: translate("library.editor.picker.all" as never),
+        none: translate("library.editor.picker.none" as never),
+        close: translate("library.editor.picker.cancel" as never),
+        suggested: translate("library.editor.picker.suggested" as never),
+        move: translate("library.editor.picker.keysMove" as never),
+        add: translate("library.editor.picker.keysAdd" as never),
+        chips: translate("library.editor.picker.chips" as never),
+      }}
+      {...(offer === undefined
+        ? {}
+        : { notice: translate("library.editor.picker.limited") })}
+      onClose={onPickClose}
+      onPick={onPick}
+      suggested={SUGGESTED_STEPS}
+    />
   );
 
   const drawn = useMemo<Tree>(() => ({
@@ -416,6 +372,7 @@ export function WorkflowDiagram(
       0,
     );
 
+  const [pickerRoom, setPickerRoom] = useState<number | null>(null);
   const addControl = (afterId: string | null): ReactNode => {
     if (!editable || !canManage) return null;
     if (addAfter !== undefined && !addAfter.has(afterId)) return null;
@@ -440,6 +397,8 @@ export function WorkflowDiagram(
           <PopoverTrigger asChild>
             <Button
               aria-label={addLabel}
+              onClick={(event) =>
+                setPickerRoom(roomAround(event.currentTarget))}
               className="size-11 rounded-full hover:bg-transparent"
               size="icon"
               variant="ghost"
@@ -455,17 +414,28 @@ export function WorkflowDiagram(
           <PopoverContent
             align="start"
             aria-label={addLabel}
-            className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col overflow-hidden"
+            className="flex max-h-(--radix-popover-content-available-height) w-80 backdrop-blur-xl flex-col overflow-hidden"
             collisionBoundary={open
               ? document.querySelector('[data-ui-region="workflow-canvas"]')
               : undefined}
             collisionPadding={16}
+            style={pickerRoom === null ? undefined : { maxHeight: pickerRoom }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              globalThis.document.querySelector<HTMLElement>(
+                `[data-connector="${CSS.escape(afterId ?? "")}"] button`,
+              )?.focus();
+            }}
             onKeyDown={(event) => {
               if (event.key !== "Tab" || event.shiftKey) return;
-              const reachable = event.currentTarget.querySelectorAll<
-                HTMLElement
-              >(
-                "button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])",
+              const reachable = [
+                ...event.currentTarget.querySelectorAll<HTMLElement>(
+                  "button, input, a[href], [tabindex]",
+                ),
+              ].filter((element) =>
+                element.tabIndex >= 0 &&
+                !element.matches(":disabled") &&
+                element.getClientRects().length > 0
               );
               if (document.activeElement !== reachable[reachable.length - 1]) {
                 return;
@@ -474,7 +444,7 @@ export function WorkflowDiagram(
               onPickClose();
             }}
           >
-            {pickerBody}
+            {pickerFor(afterId)}
           </PopoverContent>
         </Popover>
         {phone && open
@@ -486,9 +456,9 @@ export function WorkflowDiagram(
               }}
               open
               side="bottom"
-              title={translate("library.editor.picker.title" as never)}
+              title={pickerHeading(afterId)}
             >
-              {pickerBody}
+              {pickerFor(afterId, true)}
             </EditorSheet>
           )
           : null}
@@ -521,7 +491,10 @@ export function WorkflowDiagram(
       ? undefined
       : lines?.get(node.id) ?? stepLine(node, translate);
     const extra = drawing ? undefined : detail?.(node.uses, node.id);
-    return { codeOnly, drawing, extra, glyph, summary };
+    const tone = node.problem === undefined
+      ? "needs" as const
+      : "problem" as const;
+    return { codeOnly, drawing, extra, glyph, summary, tone };
   };
   const insideBox = useMemo(
     () =>
@@ -568,9 +541,11 @@ export function WorkflowDiagram(
           icon={facts.glyph === undefined
             ? undefined
             : <IconGlyph name={facts.glyph as never} size="small" />}
+          kind={kindOf(node.uses)}
           title={titleOf(node)}
           selected={selectedId === node.id}
           needsSetup={facts.drawing}
+          tone={facts.tone}
           needsSetupLabel={translate("library.editor.card.needsSetup" as never)}
           writtenInCode={node.code === undefined ? undefined : (
             translate("library.editor.card.writtenInCode" as never, {
@@ -599,6 +574,7 @@ export function WorkflowDiagram(
     <div data-card="start">
       <StepCard
         icon={<IconGlyph name="lightning" size="small" />}
+        kind={translate("library.editor.kind.start" as never)}
         title={start?.title ??
           translate("library.editor.howItStarts")}
         summary={start?.line ??
@@ -1163,7 +1139,14 @@ export function WorkflowDiagram(
               drag: translate("library.editor.canvas.drag" as never),
               zoomIn: translate("library.editor.canvas.zoomIn" as never),
               zoomOut: translate("library.editor.canvas.zoomOut" as never),
+              undo: translate("library.editor.canvas.undo" as never),
+              redo: translate("library.editor.canvas.redo" as never),
+              zoom: (percent) =>
+                translate("library.editor.canvas.zoomLevel" as never, {
+                  percent,
+                }),
             }}
+            history={history}
             mode={mode}
             renderAdd={renderAdd}
             renderBlock={renderBlock}
@@ -1225,4 +1208,17 @@ function CodeMark({ label }: { label: string }) {
       </span>
     </span>
   );
+}
+
+const PICKER_MAX = 448;
+const PICKER_MARGIN = 24;
+
+function roomAround(anchor: Element): number | null {
+  const canvas = anchor.closest('[data-ui-region="workflow-canvas"]');
+  if (canvas === null) return null;
+  const edge = canvas.getBoundingClientRect();
+  const at = anchor.getBoundingClientRect();
+  const room = Math.max(at.top - edge.top, edge.bottom - at.bottom) -
+    PICKER_MARGIN;
+  return Math.max(Math.min(room, PICKER_MAX), 0);
 }

@@ -2682,7 +2682,8 @@ for (
       await expect(skills.locator("[data-skill-status]")).toHaveCount(0);
       await expect(page.getByText("Removed the missing skill from Implement."))
         .toBeVisible();
-      await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Undo", exact: true }))
+        .toHaveCount(0);
       await expect(page.getByTestId("editor-problems")).toHaveText(
         "Ready to publish",
       );
@@ -2955,7 +2956,7 @@ for (
       // The removal is saved (no skills left on the step), then Undo saves it back.
       await expect.poll(() => seen.draftSaves.length).toBe(1);
       expect(savedSkills(seen).skills).toBeUndefined();
-      await page.getByRole("button", { name: "Undo" }).click();
+      await page.getByRole("button", { name: "Undo", exact: true }).click();
       await expect(skills).toContainText("Version 2 · comes with Bakery");
       await expect.poll(() => savedSkills(seen).skills).toEqual([uuid(7000)]);
     });
@@ -3624,9 +3625,9 @@ for (
         await expect(steps).toContainText("Write the pull request description");
         await expect(steps).toContainText("Push the branch");
         await expect(steps).toContainText("Open the pull request");
-        const names = await steps.locator("[data-card]:not([data-card=start])")
-          .allInnerTexts();
-        const text = names.map((name) => name.split("\n")[0]);
+        const text = await steps.locator(
+          "[data-card]:not([data-card=start]) :is(.ui-step-card__title, .ui-outline__title)",
+        ).allInnerTexts();
         expect(text.slice(-3)).toEqual([
           "Write the pull request description",
           "Push the branch",

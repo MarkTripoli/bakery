@@ -238,7 +238,7 @@
   }
 }
 
-[data-needs-setup="true"] {
+[data-needs-setup="true"]:not([data-ui-component="stepCard"]) {
   outline: var(--border-emphasis) solid var(--status-red);
   outline-offset: var(--space-1);
 }

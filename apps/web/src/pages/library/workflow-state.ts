@@ -145,6 +145,41 @@ export const PICKER_STEPS: readonly string[] = [
  * Library and the editor say the same thing (design-ux, #432). An action with
  * no name here keeps showing its own identifier.
  */
+export type StepFamily = "agents" | "checks" | "people";
+
+export const STEP_FAMILIES: readonly StepFamily[] = [
+  "agents",
+  "checks",
+  "people",
+];
+
+export const ACTION_FAMILY: Readonly<Record<string, StepFamily>> = {
+  "task.brief": "agents",
+  "rpi.research": "agents",
+  "rpi.design": "agents",
+  "rpi.plan": "agents",
+  "harness.implement": "agents",
+  "harness.repair": "agents",
+  "agent.review": "agents",
+  "review.independent": "agents",
+  "agent.freeform": "agents",
+  "quality.check": "checks",
+  "delivery.merge": "checks",
+  "delivery.prepare": "checks",
+  "delivery.deploy": "checks",
+  "delivery.health": "checks",
+  "artifact.publish": "checks",
+  "workflow.stop": "checks",
+  "human.approval": "people",
+  "people.tag": "people",
+};
+
+export const SUGGESTED_STEPS: readonly string[] = [
+  "human.approval",
+  "people.tag",
+  "agent.freeform",
+];
+
 export const ACTION_TITLES: Readonly<Record<string, MessageKey>> = {
   "task.brief": "library.workflow.action.taskBrief",
   "rpi.research": "library.workflow.action.rpiResearch",

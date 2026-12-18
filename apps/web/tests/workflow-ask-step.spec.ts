@@ -410,7 +410,7 @@ test.describe("workflow editor: Ask a person", () => {
     await expect.poll(() => server.saves.length).toBe(1);
     await expect(card(page)).toHaveCount(0);
     await page.clock.runFor(1_500);
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(card(page)).toHaveCount(1);
   });
 

@@ -172,7 +172,7 @@ test.describe("workflow editor: how it starts", () => {
     await expect.poll(() => server.saves.at(-1)).toEqual([]);
     await expect(rows(page)).toHaveCount(0);
     await expect(page.getByText("Automatic start 1 deleted")).toBeVisible();
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(rows(page)).toHaveCount(1);
     await expect.poll(() => server.saves.at(-1)).toEqual([written]);
   });
