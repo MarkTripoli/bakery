@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDownIcon } from "lucide-react";
-import { LoadFailedAction } from "@/components/load-failed";
 import { Notice, Panel } from "@/components/page-layout";
 import { NothingHereState } from "@/components/states";
 import { ToneBadge } from "@/components/tone-badge";
@@ -68,7 +67,8 @@ import {
   resultWords,
   type Words,
 } from "./library/evaluations-state.ts";
-import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
+import { FailedState } from "@/components/ui/list-state";
 
 const SHORT_ID_LENGTH = 8;
 
@@ -373,29 +373,24 @@ export function EvaluationComparePage(
               />
             )
             : (
-              <LoadFailed
-                error={failed.error}
+              <FailedState
+                body={translate(
+                  offline
+                    ? "library.offlineDescription"
+                    : "library.error.description",
+                )}
+                kind={offline ? "offline" : "server-error"}
+                onRetry={() => {
+                  void left.refetch();
+                  void right.refetch();
+                  void comparison.refetch();
+                }}
+                retryLabel={translate("library.evaluation.error.retry")}
                 title={translate(
                   offline
                     ? "library.offlineTitle"
                     : "library.compare.error.title",
                 )}
-                description={translate(
-                  offline
-                    ? "library.offlineDescription"
-                    : "library.error.description",
-                )}
-                action={
-                  <LoadFailedAction
-                    onClick={() => {
-                      void left.refetch();
-                      void right.refetch();
-                      void comparison.refetch();
-                    }}
-                  >
-                    {translate("library.evaluation.error.retry")}
-                  </LoadFailedAction>
-                }
               />
             )}
         </SettingsContent>

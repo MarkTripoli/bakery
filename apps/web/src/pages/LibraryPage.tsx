@@ -37,7 +37,7 @@ import {
 } from "../api/query.ts";
 import { asyncKindForError, failureStatus } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
-import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import { ListNoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
@@ -428,7 +428,7 @@ export function LibraryPage() {
     : tab === "skills"
     ? <SkillsTab onNewSkill={openNewSkill} offline={offlineNow} />
     : forbidden
-    ? <NoAccess page={translate("library.title" as never)} />
+    ? <ListNoAccess page={translate("library.title" as never)} />
     : loading
     ? (
       <LoadingArea page>

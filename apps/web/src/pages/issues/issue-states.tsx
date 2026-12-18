@@ -2,21 +2,19 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   EmptyState,
-  ErrorState,
+  FailedState,
   LoadingRows,
-  NoAccessState,
+  PageNoAccess,
 } from "@/components/ui/list-state";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 export function IssueNoAccess({ page }: { readonly page: string }) {
   const { translate } = useI18n();
   return (
-    <div data-state="no-access" data-testid="no-access">
-      <NoAccessState
-        body={translate("shell.states.noAccessDescription")}
-        title={translate("shell.states.noAccessTitle", { page })}
-      />
-    </div>
+    <PageNoAccess
+      body={translate("shell.states.noAccessDescription")}
+      title={translate("shell.states.noAccessTitle", { page })}
+    />
   );
 }
 
@@ -53,30 +51,7 @@ export function IssueEmpty(
   );
 }
 
-export function IssueFailed(
-  { title, body, retryLabel, onRetry, kind = "server-error" }: {
-    readonly title: string;
-    readonly body: string;
-    readonly retryLabel: string;
-    readonly onRetry: () => void;
-    readonly kind?: "server-error" | "offline";
-  },
-) {
-  return (
-    <div
-      data-failure={kind}
-      data-slot="load-failed"
-      data-state="load-failed"
-    >
-      <ErrorState
-        body={body}
-        onRetry={onRetry}
-        retryLabel={retryLabel}
-        title={title}
-      />
-    </div>
-  );
-}
+export const IssueFailed = FailedState;
 
 export function IssueLoading(
   { label, rows }: { readonly label: string; readonly rows?: number },

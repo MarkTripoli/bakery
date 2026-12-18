@@ -25,7 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { HelpTip } from "@/components/help-tip";
 import { NothingHereState } from "@/components/states";
 import { ArtifactAlertDialog, ArtifactNotice } from "./ArtifactPublish.tsx";
-import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import { ListNoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import type { EvaluationBatch, EvaluationBatchResult } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -73,7 +73,8 @@ import {
   nextBatchSize,
   pendingMeasurements,
 } from "./library/evaluations-start.ts";
-import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
+import { FailedState } from "@/components/ui/list-state";
 import { UsageMeter } from "./batches/batch-parts.tsx";
 
 const BADGE_VARIANT = {
@@ -703,7 +704,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
         <SettingsContent data-testid="evaluation-page" variant="wide">
           {heading}
           {refused
-            ? <NoAccess page={translate("library.title")} />
+            ? <ListNoAccess page={translate("library.title")} />
             : missing
             ? (
               <NothingHereState
@@ -718,26 +719,22 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
               />
             )
             : (
-              <LoadFailed
-                error={run.error}
+              <FailedState
+                body={translate(
+                  asyncKindForError(run.error) === "offline"
+                    ? "library.offlineDescription"
+                    : "library.error.description",
+                )}
+                kind={asyncKindForError(run.error) === "offline"
+                  ? "offline"
+                  : "server-error"}
+                onRetry={() => void run.refetch()}
+                retryLabel={translate("library.evaluation.error.retry")}
                 title={translate(
                   asyncKindForError(run.error) === "offline"
                     ? "library.offlineTitle"
                     : "library.evaluation.error.title",
                 )}
-                description={translate(
-                  asyncKindForError(run.error) === "offline"
-                    ? "library.offlineDescription"
-                    : "library.error.description",
-                )}
-                action={
-                  <Button
-                    variant="outline"
-                    onClick={() => void run.refetch()}
-                  >
-                    {translate("library.evaluation.error.retry")}
-                  </Button>
-                }
               />
             )}
         </SettingsContent>

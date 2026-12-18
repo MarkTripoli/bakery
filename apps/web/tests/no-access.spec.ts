@@ -4,6 +4,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { expectListState } from "./helpers/list-state.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 
@@ -107,14 +108,15 @@ const LOCK_STATE_PAGES: ReadonlySet<string> = new Set([
   "/tasks/issues",
   "/files",
   "/delivery",
+  "/library",
+  "/library?tab=agents",
+  "/library?tab=skills",
+  "/library?tab=evaluations",
 ]);
 
 async function expectNoAccessLook(state: Locator, path: string) {
   if (LOCK_STATE_PAGES.has(path)) {
-    await expect(state.locator('[data-slot="list-state"]')).toHaveAttribute(
-      "data-state-kind",
-      "no-access",
-    );
+    await expectListState(state, "no-access");
     return;
   }
   await expectScene(state, "forbidden");

@@ -12,7 +12,8 @@ import { Progress } from "@/components/ui/progress";
 import { PageFrame } from "@/components/page-layout";
 import { PageHero } from "@/components/ui/page-hero";
 import { Panel } from "@/components/ui/panel";
-import { LoadingRows } from "@/components/ui/list-state";
+import { FailedState, LoadingRows } from "@/components/ui/list-state";
+import { asyncKindForError } from "../app/async-state.ts";
 import { IssueEmpty, IssueNoAccess } from "./issues/issue-states.tsx";
 import { cn } from "@/lib/utils";
 import { ToneBadge } from "@/components/tone-badge";
@@ -39,7 +40,7 @@ import { issueNumber, type IssueRow } from "./issue-state.ts";
 import { say } from "./batches/say.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
-import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const PAGE_SIZE = 25;
 const BATCHES_PATH = "/tasks/issues/batches";
@@ -219,19 +220,14 @@ export function BatchesListPage() {
     body = <IssueNoAccess page={translate("batches.title" as never)} />;
   } else if (list.isError) {
     body = (
-      <LoadFailed
-        error={list.error}
-        variant="region"
+      <FailedState
+        body={translate("issues.error.description" as never)}
+        kind={asyncKindForError(list.error) === "offline"
+          ? "offline"
+          : "server-error"}
+        onRetry={() => void list.refetch()}
+        retryLabel={translate("batches.retry" as never)}
         title={translate("batches.error.title" as never)}
-        action={
-          <Button
-            variant="outline"
-            className="pointer-coarse:h-11"
-            onClick={() => void list.refetch()}
-          >
-            {translate("batches.retry" as never)}
-          </Button>
-        }
       />
     );
   } else if (list.isPending) {
