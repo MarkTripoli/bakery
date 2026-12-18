@@ -31,6 +31,8 @@ const relayScript = new URL(
   import.meta.url,
 ).pathname;
 
+const EGRESS_SCRATCH = "/tmp";
+
 type Result = { code: number | null; out: string; err: string };
 
 type Target = { port: number; hits: () => number; server: Server };
@@ -273,11 +275,13 @@ test("a bad allowlist stops the launch before the command runs", async () => {
 
 test("the relay and its scratch directory are gone when the command ends", async () => {
   const before = new Set(
-    readdirSync(tmpdir()).filter((name) => name.startsWith("bakery-egress-")),
+    readdirSync(EGRESS_SCRATCH).filter((name) =>
+      name.startsWith("bakery-egress-")
+    ),
   );
   const result = await runInside("127.0.0.1:9", "process.exit(3)");
   assertEquals(result.code, 3, result.err);
-  const after = readdirSync(tmpdir()).filter((name) =>
+  const after = readdirSync(EGRESS_SCRATCH).filter((name) =>
     name.startsWith("bakery-egress-") && !before.has(name)
   );
   assertEquals(after, []);
