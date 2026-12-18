@@ -213,16 +213,6 @@ body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation-duration: 0s;
-  }
-
-  .btn {
-    transition: none;
-  }
-}
-
 .buttons {
   display: flex;
   flex-direction: column;
@@ -490,5 +480,19 @@ body {
 
   .buttons--dialog .btn {
     inline-size: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 0s;
+  }
+
+  .btn {
+    transition: none;
+  }
+
+  .chooser__box {
+    transition: none;
   }
 }
