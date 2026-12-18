@@ -2761,9 +2761,14 @@ export function WorkflowEditorPage(
         onClick={() => setProblemsOpen(true)}
       >
         <ToneDot tone="warning">
-          {translate("library.editor.check.fix" as never, {
-            count: problemCount,
-          })}
+          {counts.toFix > 0 && counts.toFix < problemCount
+            ? translate("library.editor.check.fixInSteps" as never, {
+              count: problemCount,
+              steps: counts.toFix,
+            })
+            : translate("library.editor.check.fix" as never, {
+              count: problemCount,
+            })}
         </ToneDot>
         <ChevronDownIcon aria-hidden="true" />
       </Button>

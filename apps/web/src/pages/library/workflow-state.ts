@@ -237,7 +237,7 @@ export const ACTION_ICONS: Readonly<Record<string, string>> = {
   "agent.freeform": "document",
   "artifact.publish": "file",
   "human.approval": "person",
-  "people.tag": "person",
+  "people.tag": "bell",
   "workflow.stop": "close",
   "tool.call": "integration",
 };

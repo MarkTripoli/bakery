@@ -8023,6 +8023,7 @@
   "library.editor.readout.agents": "Agent steps",
   "library.editor.readout.approvals": "Approvals",
   "library.editor.check.fix": "{count, plural, one {# problem to fix before publishing} other {# problems to fix before publishing}}",
+  "library.editor.check.fixInSteps": "{count} problems in {steps, plural, one {# step} other {# steps}} to fix before publishing",
   "library.editor.back": "Back to the workflow",
   "library.editor.version": "Editing version {version}",
   "library.editor.readOnly": "Read only",

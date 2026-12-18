@@ -224,7 +224,11 @@ export function WorkflowDiagram(
   };
   const pickerHeading = (afterId: string | null): string =>
     afterId === null
-      ? translate("library.editor.picker.atStart" as never)
+      ? translate(
+        (tree.nodes.length === 0
+          ? "library.editor.picker.atStart"
+          : "library.editor.picker.title") as never,
+      )
       : translate("library.editor.picker.after" as never, {
         after: title(treeStepUses(tree, afterId) ?? afterId),
       });
@@ -421,7 +425,7 @@ export function WorkflowDiagram(
           <PopoverContent
             align="start"
             aria-label={addLabel}
-            className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col overflow-hidden data-closed:hidden"
+            className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col overflow-hidden bg-background bg-[linear-gradient(var(--popover),var(--popover))] data-closed:hidden"
             collisionBoundary={open
               ? document.querySelector('[data-ui-region="workflow-canvas"]')
               : undefined}

@@ -102,7 +102,9 @@ test("a workflow nothing uses yet says it is a draft", async ({ page }) => {
 test("problems are one button in the check line that opens each with Show me", async ({ page }) => {
   await open(page, { validation: "errors" });
   const problems = head(page).getByTestId("editor-problems");
-  await expect(problems).toHaveText("2 problems to fix before publishing");
+  await expect(problems).toHaveText(
+    "2 problems in 1 step to fix before publishing",
+  );
   await problems.click();
   await expect(page.getByTestId("editor-problem-list")).toBeVisible();
   await windowStill(page, "editor-frame-problems");
