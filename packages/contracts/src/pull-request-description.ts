@@ -50,16 +50,18 @@ const CONVENTIONAL_TITLE = new RegExp(
 const FENCE_OPENER = /^[ \t]{0,3}(?:`{3,}|~{3,})[ \t]*([A-Za-z]*)/;
 const MARKDOWN_FENCE_INFO = new Set(["markdown", "md"]);
 const TEMPLATE_PLACEHOLDER = /\bOWNER\/REPOSITORY\b/;
-const LEVEL_TWO_HEADING = /^##[ \t]+\S/;
 const EVIDENCE_HEADING =
   /^##[ \t]+Evidence[ \t]+@[ \t]+`?([0-9a-f]{7,40})`?[ \t]*$/;
 
 export const PULL_REQUEST_EVIDENCE_RULE =
-  'End the description with a section headed "## Evidence @ <short-sha>" for the head commit, built from Bakery\'s recorded check and review evidence.';
+  'Give the description one section headed "## Evidence @ <short-sha>" for the head commit, built from Bakery\'s recorded check and review evidence, where the template puts its evidence or else at the end.';
 
 function evidenceShaOf(lines: readonly string[]): string | undefined {
-  const last = lines.filter((line) => LEVEL_TWO_HEADING.test(line)).at(-1);
-  return last === undefined ? undefined : EVIDENCE_HEADING.exec(last)?.[1];
+  const headings = lines.flatMap((line) => {
+    const sha = EVIDENCE_HEADING.exec(line)?.[1];
+    return sha === undefined ? [] : [sha];
+  });
+  return headings.length === 1 ? headings[0] : undefined;
 }
 
 function invalid(
@@ -125,7 +127,7 @@ export function structuredPullRequestDescription(
   if (evidenceSha === undefined) {
     return invalid(
       "description_evidence_missing",
-      `The pull request description does not end with its evidence section. ${PULL_REQUEST_EVIDENCE_RULE}`,
+      `The pull request description needs exactly one evidence section. ${PULL_REQUEST_EVIDENCE_RULE}`,
     );
   }
   return { kind: "valid", title, body, evidenceSha };

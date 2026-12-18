@@ -109,7 +109,7 @@ test("the template's OWNER/REPOSITORY placeholder is refused", () => {
   );
 });
 
-test("a blank body, or one that does not end with its evidence section, is refused", () => {
+test("a blank body, or one without exactly one evidence section, is refused", () => {
   assertEquals(reason("Title: fix: x\n\n  \n"), "description_body_blank");
   assertEquals(
     reason(document("fix: x", "## Purpose\n\nWhy.\n")),
@@ -117,7 +117,10 @@ test("a blank body, or one that does not end with its evidence section, is refus
   );
   assertEquals(
     reason(
-      document("fix: x", "## Evidence @ cd2600435\n\n## Notes\n\nLater.\n"),
+      document(
+        "fix: x",
+        "## Evidence @ cd2600435\n\n## Evidence @ abcdef1\n\nTwice.\n",
+      ),
     ),
     "description_evidence_missing",
   );
@@ -175,5 +178,17 @@ test("the description step is told the real repository and the head commit", () 
     pullRequestHeadContext("cd2600435" + "0".repeat(31)),
     "The head commit is cd2600435" + "0".repeat(31) +
       ', so the evidence section is headed "## Evidence @ cd26004350".',
+  );
+});
+
+test("the evidence section may sit before the template's Verification section", () => {
+  assertEquals(
+    reason(
+      document(
+        "fix: x",
+        BODY + "\n## Verification\n\n- [ ] Backend verified (reviewer).\n",
+      ),
+    ),
+    "valid",
   );
 });
