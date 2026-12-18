@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/empty";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { CanvasFrame } from "@/components/workflow/canvas-frame";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   machineCurrentWorkQueryOptions,
@@ -108,12 +109,16 @@ function Dot({ tone }: { readonly tone: "ok" | "live" | "needs" | "idle" }) {
   );
 }
 
+type NodePlace = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+};
+
 function GraphNode(
-  { href, x, y, width, icon, title, sub, look, dot, testId }: {
+  { href, place, icon, title, sub, look, dot, testId }: {
     readonly href: string;
-    readonly x: number;
-    readonly y: number;
-    readonly width: number;
+    readonly place?: NodePlace;
     readonly icon: ReactNode;
     readonly title: string;
     readonly sub: string;
@@ -128,17 +133,18 @@ function GraphNode(
       data-testid={testId}
       data-look={look}
       className={cn(
-        "absolute flex items-center gap-3 rounded-lg border px-3.5 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
+        "flex items-center gap-3 rounded-lg border px-3.5 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
+        place === undefined ? "relative w-full" : "absolute",
         look === "plain" && "border-border bg-card",
         look === "needs" &&
           "border-warning/70 bg-card shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-warning)_12%,transparent)]",
         look === "pending" && "border-dashed border-border bg-transparent",
         look === "off" && "border-border/60 bg-transparent opacity-60",
       )}
-      style={{
-        left: rem(x),
-        top: rem(y),
-        width: rem(width),
+      style={place === undefined ? { height: rem(NODE_HEIGHT) } : {
+        left: rem(place.x),
+        top: rem(place.y),
+        width: rem(place.width),
         height: rem(NODE_HEIGHT),
       }}
     >
@@ -187,6 +193,130 @@ function machineLine(
   }
 }
 
+function TaskCard(
+  { task, place }: { readonly task: TaskNode; readonly place?: NodePlace },
+) {
+  const { translate } = useI18n();
+  const ago = useAgo();
+  return (
+    <GraphNode
+      testId="overview-task"
+      href={`/tasks/${task.id}`}
+      place={place}
+      icon={<ListTodoIcon aria-hidden="true" />}
+      title={task.title}
+      sub={translate(
+        task.state === "running"
+          ? "overview.graph.taskRunning"
+          : "overview.graph.taskWaiting",
+        { since: ago(task.since) },
+      )}
+      look={task.state === "running" ? "plain" : "pending"}
+      dot={task.state === "running" ? "live" : undefined}
+    />
+  );
+}
+
+function MachineCard(
+  { machine, place }: {
+    readonly machine: MachineNode;
+    readonly place?: NodePlace;
+  },
+) {
+  const { translate } = useI18n();
+  const ago = useAgo();
+  return (
+    <GraphNode
+      testId="overview-machine"
+      href={`/machines/${machine.id}`}
+      place={place}
+      icon={machine.state === "offline" || machine.state === "revoked"
+        ? <ServerOffIcon aria-hidden="true" />
+        : <ServerIcon aria-hidden="true" />}
+      title={machine.name}
+      sub={machineLine(machine, translate, ago)}
+      look={machine.state === "revoked"
+        ? "off"
+        : machine.needsYou
+        ? "needs"
+        : "plain"}
+      dot={machine.state === "online"
+        ? "ok"
+        : machine.state === "draining"
+        ? "idle"
+        : machine.state === "offline"
+        ? "needs"
+        : undefined}
+    />
+  );
+}
+
+function StackedGraph(
+  { tasks, machines }: {
+    readonly tasks: readonly TaskNode[];
+    readonly machines: readonly MachineNode[];
+  },
+) {
+  const { translate } = useI18n();
+  const shownTasks = tasks.slice(0, ROWS_SHOWN);
+  const shownMachines = machines.slice(0, ROWS_SHOWN);
+  return (
+    <section
+      aria-label={translate("overview.graph.label")}
+      className="grid gap-5"
+    >
+      <div className="grid gap-2">
+        <h2 className="text-sm font-medium">
+          {translate("overview.graph.tasksHeading")}
+        </h2>
+        {shownTasks.length === 0
+          ? (
+            <p className="text-sm text-muted-foreground">
+              {translate("overview.graph.noTasks")}
+            </p>
+          )
+          : shownTasks.map((task) => <TaskCard key={task.id} task={task} />)}
+        {tasks.length > ROWS_SHOWN
+          ? (
+            <span className="text-sm">
+              <AppLink href="/tasks" variant="quiet">
+                {translate("overview.graph.moreTasks", {
+                  count: tasks.length - ROWS_SHOWN,
+                })}
+              </AppLink>
+            </span>
+          )
+          : null}
+      </div>
+      <div className="grid gap-2">
+        <h2 className="text-sm font-medium">
+          {translate("overview.graph.machinesHeading")}
+        </h2>
+        {shownMachines.length === 0
+          ? (
+            <p className="text-sm text-muted-foreground">
+              {translate("overview.graph.noMachines")}
+            </p>
+          )
+          : shownMachines.map((machine) => (
+            <MachineCard key={machine.id} machine={machine} />
+          ))}
+        {machines.length > ROWS_SHOWN
+          ? (
+            <span className="text-sm">
+              <AppLink href="/machines" variant="quiet">
+                {translate("overview.graph.moreMachines", {
+                  count: machines.length - ROWS_SHOWN,
+                })}
+              </AppLink>
+            </span>
+          )
+          : null}
+      </div>
+    </section>
+  );
+}
+
 function Graph(
   { tasks, machines }: {
     readonly tasks: readonly TaskNode[];
@@ -194,7 +324,6 @@ function Graph(
   },
 ) {
   const { translate } = useI18n();
-  const ago = useAgo();
   const shownTasks = tasks.slice(0, ROWS_SHOWN);
   const shownMachines = machines.slice(0, ROWS_SHOWN);
   const rows = Math.max(shownTasks.length, shownMachines.length, 1) +
@@ -259,23 +388,10 @@ function Graph(
             </p>
           )
           : shownTasks.map((task, index) => (
-            <GraphNode
+            <TaskCard
               key={task.id}
-              testId="overview-task"
-              href={`/tasks/${task.id}`}
-              x={0}
-              y={index * ROW_HEIGHT}
-              width={TASK_WIDTH}
-              icon={<ListTodoIcon aria-hidden="true" />}
-              title={task.title}
-              sub={translate(
-                task.state === "running"
-                  ? "overview.graph.taskRunning"
-                  : "overview.graph.taskWaiting",
-                { since: ago(task.since) },
-              )}
-              look={task.state === "running" ? "plain" : "pending"}
-              dot={task.state === "running" ? "live" : undefined}
+              task={task}
+              place={{ x: 0, y: index * ROW_HEIGHT, width: TASK_WIDTH }}
             />
           ))}
         {shownMachines.length === 0
@@ -288,30 +404,14 @@ function Graph(
             </p>
           )
           : shownMachines.map((machine, index) => (
-            <GraphNode
+            <MachineCard
               key={machine.id}
-              testId="overview-machine"
-              href={`/machines/${machine.id}`}
-              x={MACHINE_X}
-              y={index * ROW_HEIGHT}
-              width={MACHINE_WIDTH}
-              icon={machine.state === "offline" || machine.state === "revoked"
-                ? <ServerOffIcon aria-hidden="true" />
-                : <ServerIcon aria-hidden="true" />}
-              title={machine.name}
-              sub={machineLine(machine, translate, ago)}
-              look={machine.state === "revoked"
-                ? "off"
-                : machine.needsYou
-                ? "needs"
-                : "plain"}
-              dot={machine.state === "online"
-                ? "ok"
-                : machine.state === "draining"
-                ? "idle"
-                : machine.state === "offline"
-                ? "needs"
-                : undefined}
+              machine={machine}
+              place={{
+                x: MACHINE_X,
+                y: index * ROW_HEIGHT,
+                width: MACHINE_WIDTH,
+              }}
             />
           ))}
         {tasks.length > ROWS_SHOWN
@@ -567,6 +667,7 @@ function OverviewEmpty() {
 }
 
 export function OverviewPage() {
+  const phone = useIsMobile();
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate, locale } = useI18n();
@@ -726,14 +827,24 @@ export function OverviewPage() {
         {empty ? <OverviewEmpty /> : (
           <>
             <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_23rem]">
-              <CanvasFrame
-                variant="fill"
-                loading={loading}
-                aria-label={translate("overview.graph.label")}
-                className="max-xl:order-2"
-              >
-                {loading ? null : <Graph tasks={taskList} machines={nodes} />}
-              </CanvasFrame>
+              {phone === true && !loading
+                ? (
+                  <div className="max-xl:order-2">
+                    <StackedGraph tasks={taskList} machines={nodes} />
+                  </div>
+                )
+                : (
+                  <CanvasFrame
+                    variant="fill"
+                    loading={loading}
+                    aria-label={translate("overview.graph.label")}
+                    className="max-xl:order-2"
+                  >
+                    {loading
+                      ? null
+                      : <Graph tasks={taskList} machines={nodes} />}
+                  </CanvasFrame>
+                )}
               <div className="min-w-0 max-xl:order-1">
                 {loading ? null : <NeedsYou items={needsList} />}
               </div>

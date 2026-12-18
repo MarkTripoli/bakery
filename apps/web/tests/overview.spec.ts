@@ -237,8 +237,17 @@ for (
         `/tasks/${RUNNING.id}`,
       );
       await expect(tasks.nth(1)).toHaveAttribute("data-look", "pending");
-      await expect(page.locator(`[data-wire="${RUNNING.id}"]`))
-        .toHaveCount(1);
+      if (viewport.width < 768) {
+        await expect(main.getByRole("heading", { name: "Tasks", level: 2 }))
+          .toBeVisible();
+        await expect(
+          main.getByRole("heading", { name: "Machines", level: 2 }),
+        ).toBeVisible();
+        await expect(page.locator("[data-wire]")).toHaveCount(0);
+      } else {
+        await expect(page.locator(`[data-wire="${RUNNING.id}"]`))
+          .toHaveCount(1);
+      }
       const machines = page.getByTestId("overview-machine");
       await expect(machines).toHaveCount(4);
       await expect(machines.filter({ hasText: "mac-mini-qa" }))
