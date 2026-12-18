@@ -25,6 +25,8 @@ type Target = { port: number; hits: () => number; server: Server };
 const TOKEN = `probe-${randomUUID()}`;
 const REACHABLE_HOST = "reach.example.test";
 const OTHER_HOST = "other.example.test";
+const WORKER_STATE_DIRECTORY_LENGTH = 64;
+const UNIX_SOCKET_PATH_MAX = 107;
 
 async function target(label: string): Promise<Target> {
   let hits = 0;
@@ -71,6 +73,7 @@ const listing = (path) => { try { return fs.readdirSync(path); } catch (error) {
 `;
 
 type Fixture = {
+  root: string;
   state: string;
   attemptRoot: string;
   worktree: string;
@@ -79,9 +82,14 @@ type Fixture = {
 };
 
 async function fixture(): Promise<Fixture> {
-  const state = mkdtempSync(join(tmpdir(), "bakery-check-network-"));
+  const root = mkdtempSync(join(tmpdir(), "bakery-check-network-"));
+  const state = join(
+    root,
+    "s".repeat(Math.max(1, WORKER_STATE_DIRECTORY_LENGTH - root.length - 1)),
+  );
+  mkdirSync(state);
   writeFileSync(join(state, "registration.json"), "secret");
-  const attemptRoot = join(state, "checks", "attempt");
+  const attemptRoot = join(state, "checks", randomUUID());
   const worktree = join(attemptRoot, "worktree");
   const repository = mkdtempSync(join(tmpdir(), "bakery-check-repository-"));
   for (const directory of ["worktree", "home", "tmp"]) {
@@ -92,7 +100,7 @@ async function fixture(): Promise<Fixture> {
     revision: "b".repeat(40),
     baseSha: "a".repeat(40),
   });
-  return { state, attemptRoot, worktree, repository, cache };
+  return { root, state, attemptRoot, worktree, repository, cache };
 }
 
 type Result = { code: number | null; out: string; err: string };
@@ -145,7 +153,7 @@ async function runProbe(
 }
 
 function cleanup(setup: Fixture): void {
-  rmSync(setup.state, { recursive: true, force: true });
+  rmSync(setup.root, { recursive: true, force: true });
   rmSync(setup.repository, { recursive: true, force: true });
 }
 
@@ -164,6 +172,10 @@ test("a check with listed hosts reaches only those hosts on 443 and nothing else
   };
   const { result, setup } = await runProbe([REACHABLE_HOST], listed, dial);
   try {
+    assert(
+      join(setup.attemptRoot, "tmp", "bakery-egress-XXXXXXXX", "relay.sock")
+        .length > UNIX_SOCKET_PATH_MAX,
+    );
     assertEquals(result.code, 0, result.err);
     const seen = JSON.parse(result.out.trim().split("\n").at(-1)!);
     assertEquals(seen.reachable, "got:listed-ok");
