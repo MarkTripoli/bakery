@@ -26,8 +26,10 @@ import { isEngineProjectionAction } from "@bakery/contracts/workflow-action-regi
 import {
   isReviewerStep,
   parseStepKey,
+  stepOutputKind,
   type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
+import { DELIVER_OUTPUT_KINDS } from "@bakery/contracts/deliver-templates";
 import { StandardError } from "@bakery/contracts/http";
 import { workerActionOutputCarriesSession } from "@bakery/contracts/contracts";
 import {
@@ -69,6 +71,7 @@ import {
 } from "../work/files-workspaces.ts";
 import {
   stepTimeStopSentence,
+  UNVERIFIED_STOP_SENTENCE,
   workingTimeStopSentence,
 } from "@bakery/contracts/review-evidence";
 import { createTranslator, timelineStepName } from "@bakery/i18n";
@@ -140,12 +143,14 @@ import { withRunIdentity } from "./run-identity.ts";
 import {
   declaredDocumentOutputOf,
   nextPlanStep,
+  overruledVerificationReason,
   planActionAgentsFromSnapshot,
   planInputsFromSnapshot,
   planRuntimeFromSnapshot,
   PlanStateError,
   type PlanStepRow,
   planTaskFromSnapshot,
+  rulingVerdict,
 } from "./plan-state.ts";
 const terminalStatuses: Record<string, true> = {
   completed: true,
@@ -222,6 +227,68 @@ function reviewerDispatch(snapshot: unknown, stepKey: string): boolean {
       document as WorkflowSemanticDocument,
       parseStepKey(stepKey).qualifiedId,
     );
+}
+
+function verificationDispatch(snapshot: unknown, stepKey: string): boolean {
+  const document = jsonRecord(jsonRecord(snapshot)?.runtime)?.document;
+  return document !== undefined &&
+    stepOutputKind(
+        document as WorkflowSemanticDocument,
+        parseStepKey(stepKey).qualifiedId,
+      ) === DELIVER_OUTPUT_KINDS.verification;
+}
+
+export type VerificationEvidenceReader = (
+  transaction: PgTransactionClient,
+  input: Readonly<{
+    organizationId: string;
+    runId: string;
+    revision: string;
+    tools: readonly string[];
+  }>,
+) => Promise<Readonly<{ prompt: string; gaps: readonly string[] }>>;
+
+async function withVerificationEvidence(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    runId: string;
+    action: string;
+    runStepId: string;
+    verification: boolean;
+    value: JsonRecord;
+    readEvidence: VerificationEvidenceReader | undefined;
+  },
+): Promise<JsonRecord> {
+  const { value, readEvidence } = options;
+  if (
+    readEvidence === undefined || !options.verification ||
+    options.action !== "agent.freeform" ||
+    typeof value.prompt !== "string" || typeof value.revision !== "string"
+  ) return value;
+  const tools = Array.isArray(value.allowedTools)
+    ? value.allowedTools.filter((tool): tool is string =>
+      typeof tool === "string"
+    )
+    : [];
+  const evidence = await readEvidence(transaction, {
+    organizationId: options.organizationId,
+    runId: options.runId,
+    revision: value.revision,
+    tools,
+  });
+  await transaction.query(
+    `update bakery.run_steps
+        set dispatch = dispatch || jsonb_build_object('verificationGaps', $4::jsonb)
+      where organization_id = $1 and run_id = $2 and id = $3`,
+    [
+      options.organizationId,
+      options.runId,
+      options.runStepId,
+      JSON.stringify(evidence.gaps),
+    ],
+  );
+  return { ...value, prompt: `${value.prompt}\n\n${evidence.prompt}` };
 }
 
 function eventPayload(data: unknown): JsonRecord {
@@ -1091,7 +1158,8 @@ async function askPlan(
     `select step.step_key as "stepKey", step.iteration, step.status, step.output,
             step.error ->> 'code' as "errorCode",
             version.metadata -> 'documentPhases' as "documentPhases",
-            version.metadata -> 'documentVerdict' as "documentVerdict"
+            version.metadata -> 'documentVerdict' as "documentVerdict",
+            step.dispatch -> 'verificationGaps' as "verificationGaps"
        from bakery.run_steps step
        left join bakery.artifact_versions version
          on version.organization_id = step.organization_id
@@ -1911,6 +1979,41 @@ export const WORKFLOW_STOP_OPERATION = "workflow.stop.complete";
  * transaction rolls back and the step is still pending, so a retry re-runs the
  * whole ending rather than finding a completed step over a run that never ended.
  */
+async function verificationStopReason(
+  transaction: PgTransactionClient,
+  row: AdmissionStepRow,
+  reason: string | undefined,
+): Promise<string | undefined> {
+  if (reason !== UNVERIFIED_STOP_SENTENCE) return reason;
+  const found = await transaction.query<
+    { documentVerdict: unknown; verificationGaps: unknown }
+  >(
+    `select version.metadata -> 'documentVerdict' as "documentVerdict",
+            step.dispatch -> 'verificationGaps' as "verificationGaps"
+       from bakery.run_steps step
+       join bakery.artifact_versions version
+         on version.organization_id = step.organization_id
+        and version.run_step_id = step.id
+        and version.id::text = step.output #>> '{artifacts,0,versionId}'
+      where step.organization_id = $1 and step.run_id = $2
+        and step.status = 'completed' and step.dispatch ? 'verificationGaps'
+      order by step.finished_at desc nulls last
+      limit 1`,
+    [row.organizationId, row.runId],
+  );
+  const saved = found.rows[0];
+  if (
+    saved === undefined ||
+    rulingVerdict(saved.documentVerdict, saved.verificationGaps) ===
+      saved.documentVerdict
+  ) return reason;
+  return overruledVerificationReason(
+    (saved.verificationGaps as unknown[]).filter((gap): gap is string =>
+      typeof gap === "string"
+    ),
+  );
+}
+
 async function completeStopStep(
   transaction: PgTransactionClient,
   row: AdmissionStepRow,
@@ -1949,6 +2052,7 @@ async function completeStopStep(
     return { key, terminal: true };
   }
 
+  const reason = await verificationStopReason(transaction, row, stop.reason);
   await stopRun(transaction, {
     organizationId: row.organizationId,
     runId: row.runId,
@@ -1956,7 +2060,7 @@ async function completeStopStep(
     fromDecision: (input as { outcome?: unknown } | null)?.outcome ===
       FROM_DECISION_STOP_OUTCOME,
     outcome: stop.outcome,
-    reason: stop.reason ??
+    reason: reason ??
       "The workflow ended the run from a workflow.stop step.",
     runStepId: row.runStepId,
     decidedBy: row.requestedBy,
@@ -1980,7 +2084,7 @@ async function completeStopStep(
             version = version + 1
       where organization_id = $1 and id = $2
         and status not in ('completed', 'failed', 'canceled', 'skipped', 'needs_human')`,
-    [row.organizationId, row.runStepId, stop.outcome, stop.reason ?? null],
+    [row.organizationId, row.runStepId, stop.outcome, reason ?? null],
   );
   if (completed.rowCount !== 1) {
     throw new Error("WORKFLOW_STOP_STEP_UPDATE_FAILED");
@@ -2497,6 +2601,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
   engineSteps?: EngineStepRunner;
   /** The host's view of a plan run (`$delivery`, a halt); none leaves both unresolved. */
   planHost?: PlanHostReader;
+  verificationEvidence?: VerificationEvidenceReader;
 }): BakeryPostgresWorkflowRepository {
   if (
     !Number.isSafeInteger(options.maxAttempts) || options.maxAttempts < 1 ||
@@ -3174,14 +3279,25 @@ export function createBakeryPostgresWorkflowRepository(options: {
             agent,
           ),
         );
-        const value = jsonRecord(resolvedInput);
+        const declaredValue = jsonRecord(resolvedInput);
         if (
-          !value || Object.hasOwn(value, "repositoryProfile") ||
-          (Object.hasOwn(value, "repositoryId") &&
-            value.repositoryId !== row.runRepositoryId)
+          !declaredValue ||
+          Object.hasOwn(declaredValue, "repositoryProfile") ||
+          (Object.hasOwn(declaredValue, "repositoryId") &&
+            declaredValue.repositoryId !== row.runRepositoryId)
         ) {
           throw new StandardError({ code: "STATE_CONFLICT" });
         }
+        const value = await withVerificationEvidence(transaction, {
+          organizationId: row.organizationId,
+          runId: row.runId,
+          runStepId: row.runStepId,
+          action,
+          verification: planDispatch !== null &&
+            verificationDispatch(row.runSnapshot, row.stepKey),
+          value: declaredValue,
+          readEvidence: options.verificationEvidence,
+        });
         assertActionInput(action, value);
         const input = profileContext.success
           ? { ...value, repositoryProfile: profileContext.data }
@@ -3649,6 +3765,7 @@ export function createBakeryFixedWorkflow(options: {
   engineRetries: number;
   budgetPolicy?: BudgetPolicy;
   planHost?: PlanHostReader;
+  verificationEvidence?: VerificationEvidenceReader;
   /** Settles the steps a pack owns; none fails them with a stable code. */
   engineSteps?: EngineStepRunner;
   /** Durable operations one function run may use; a test sets it small. */
@@ -3661,6 +3778,7 @@ export function createBakeryFixedWorkflow(options: {
     maxAttempts: options.maxAttempts,
     budgetPolicy: options.budgetPolicy,
     planHost: options.planHost,
+    verificationEvidence: options.verificationEvidence,
     engineSteps: options.engineSteps,
   });
   const engineRetries = options.engineRetries as
@@ -4254,6 +4372,7 @@ export function createBakeryWorkflowRecovery(options: {
   limit?: number;
   budgetPolicy?: BudgetPolicy;
   planHost?: PlanHostReader;
+  verificationEvidence?: VerificationEvidenceReader;
   engineSteps?: EngineStepRunner;
 }) {
   const repository = createBakeryPostgresWorkflowRepository({
@@ -4261,6 +4380,7 @@ export function createBakeryWorkflowRecovery(options: {
     maxAttempts: 1,
     budgetPolicy: options.budgetPolicy,
     planHost: options.planHost,
+    verificationEvidence: options.verificationEvidence,
     engineSteps: options.engineSteps,
   });
   const limit = options.limit ?? 50;

@@ -4,7 +4,7 @@ import {
   sweepLaneStacks,
 } from "./ci/lane-stacks.ts";
 import { spawn, spawnSync } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { availableParallelism, constants as osConstants } from "node:os";
 import { dirname } from "node:path";
@@ -57,6 +57,11 @@ const validPath = (path: string): boolean =>
   /^[A-Za-z0-9._/-]+$/.test(path);
 if (paths.some((path) => !validPath(path))) {
   console.error("Test paths must stay within the selected lane");
+  process.exit(2);
+}
+const missingPaths = paths.filter((path) => !existsSync(path));
+if (missingPaths.length > 0) {
+  console.error(`No such test path: ${missingPaths.join(", ")}`);
   process.exit(2);
 }
 if (lane === "connected" || lane === "native" || lane === "r2") {

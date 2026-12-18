@@ -166,5 +166,5 @@ export {
   documentOutputSlot,
   SERVER_WRITTEN_DOCUMENTS,
 } from "./document-slots.ts";
-export { isReviewerStep } from "./passes/reviewer-inputs.ts";
+export { isReviewerStep, stepOutputKind } from "./passes/reviewer-inputs.ts";
 export { stepSkillsOf } from "./step-skills.ts";

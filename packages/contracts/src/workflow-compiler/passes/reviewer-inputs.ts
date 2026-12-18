@@ -39,6 +39,14 @@ export function isReviewerStep(
   );
 }
 
+export function stepOutputKind(
+  document: WorkflowSemanticDocument,
+  qualifiedId: string,
+): string | undefined {
+  return actionsOf(document.steps, []).find(({ path }) => path === qualifiedId)
+    ?.node.outputs?.[0]?.kind;
+}
+
 export function checkReviewerInputs(
   document: WorkflowSemanticDocument,
   locations: NodeLocations,
