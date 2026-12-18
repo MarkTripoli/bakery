@@ -10307,6 +10307,12 @@ const transportSchemas = {
           "type": "boolean",
           "required": false,
           "description": "Present and true when the person starting the run asked to start fresh: before building, the harness clears the machine's copy of the repository back to the commit the run is pinned to, keeping the earlier change on a saved reference."
+        },
+        {
+          "name": "bakeryRunId",
+          "type": "uuid",
+          "required": false,
+          "description": "Run this implement step belongs to, added by the server for a repository run. The harness uses it to tell whether the machine's copy of the repository already holds this run's own work, and otherwise starts the run's first build from the commit the run is pinned to."
         }
       ]
     },
@@ -10381,6 +10387,12 @@ const transportSchemas = {
             "maxItems": 32
           },
           "description": "Required checks that did not pass on this candidate, with the check run id, check id, result, reason and exit code of each; empty when only blocking findings drive the repair."
+        },
+        {
+          "name": "bakeryRunId",
+          "type": "uuid",
+          "required": false,
+          "description": "Run this repair step belongs to, added by the server for a repository run. The harness uses it to tell whether the machine's copy of the repository already holds this run's own work, and otherwise starts the run's first build from the commit the run is pinned to."
         }
       ]
     },

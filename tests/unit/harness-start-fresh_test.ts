@@ -9,6 +9,10 @@ import {
   releaseRunClaim,
   startFreshFromPinnedBase,
 } from "../../apps/worker/src/harness-common.ts";
+import {
+  jobAssignmentPayloadSchema,
+  unfundedJobAssignmentPayloadSchema,
+} from "../../packages/contracts/src/contracts.ts";
 import { withRunIdentity } from "../../apps/server/src/modules/workflow-adapter/run-identity.ts";
 import { runIdMatchesRun } from "../../packages/persistence/src/repository-admission.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
@@ -582,4 +586,59 @@ test("a paused older attempt cannot mark the run settled after a newer attempt r
   } finally {
     await rm(repo.dir, { recursive: true });
   }
+});
+
+const RUN_ID = "88888888-8888-4888-8888-888888888888";
+
+function queuedAssignment(action: string, input: Record<string, unknown>) {
+  return {
+    action,
+    requirements: {},
+    input: withRunIdentity(input, {
+      action,
+      startFresh: action === "harness.implement",
+      repository: true,
+      runId: RUN_ID,
+    }),
+    currentCheckpoints: [],
+    agentConfig: {},
+    skillRefs: [],
+    agentVersionId: "44444444-4444-4444-8444-444444444444",
+    billing: null,
+    installationReservationId: null,
+  };
+}
+
+test("a queued repository harness job that carries its run id passes the assignment schema", () => {
+  const assignments = [
+    queuedAssignment("harness.implement", {
+      repositoryId: "77777777-7777-4777-8777-777777777777",
+      planArtifact: "66666666-6666-4666-8666-666666666666",
+      instructions: "Build the phase.",
+      phase: { number: 1, total: 1, title: "Add a shell option" },
+    }),
+    queuedAssignment("harness.repair", {
+      repositoryId: "77777777-7777-4777-8777-777777777777",
+      revision: "a".repeat(40),
+      findings: [],
+      failedChecks: [],
+    }),
+  ];
+  for (const assignment of assignments) {
+    assertEquals(assignment.input.bakeryRunId, RUN_ID);
+    const parsed = unfundedJobAssignmentPayloadSchema.safeParse(assignment);
+    assertEquals(parsed.success, true, JSON.stringify(parsed.error?.issues));
+  }
+});
+
+test("the assignment schema refuses a run id that is not a uuid", () => {
+  const assignment = queuedAssignment("harness.implement", {
+    repositoryId: "77777777-7777-4777-8777-777777777777",
+    planArtifact: "66666666-6666-4666-8666-666666666666",
+  });
+  const parsed = jobAssignmentPayloadSchema.safeParse({
+    ...assignment,
+    input: { ...assignment.input, bakeryRunId: "not-a-run" },
+  });
+  assertEquals(parsed.success, false);
 });
