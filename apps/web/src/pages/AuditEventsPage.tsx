@@ -502,7 +502,7 @@ export function AuditEventsPage({ scope: audience }: {
           type="button"
           variant="ghost"
         >
-          <time dateTime={row.createdAt}>
+          <time className="whitespace-nowrap" dateTime={row.createdAt}>
             {when.format(new Date(row.createdAt))}
           </time>
         </Button>

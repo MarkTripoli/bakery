@@ -561,7 +561,9 @@ for (
       await context.setOffline(true);
       await expect(page.getByTestId("offline-read")).toBeVisible();
       await expect(page.getByRole("link", { name: "docs" })).toBeVisible();
-      await expect(page.locator('[data-ui-component="scene"]')).toHaveCount(0);
+      await expect(
+        page.locator('[data-ui-component="scene"], [data-slot="scene"]'),
+      ).toHaveCount(0);
       await context.setOffline(false);
     });
 

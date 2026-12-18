@@ -13,6 +13,14 @@ export function composeFailureMessage(code: number, stderr: string): string {
     : `S3_FIXTURE_COMPOSE_FAILED_${code}: ${detail}`;
 }
 
+const PORT_RACE_ATTEMPTS = 3;
+
+export function lostPortRace(error: unknown): boolean {
+  return error instanceof Error &&
+    error.message.startsWith("S3_FIXTURE_COMPOSE_FAILED_") &&
+    error.message.includes("address already in use");
+}
+
 export async function openSkillS3Fixture() {
   if (!process.env["DOCKER_HOST"]) throw new Error("DOCKER_HOST_REQUIRED");
   const project = `bakery-e05-r2-${crypto.randomUUID().slice(0, 8)}`;
@@ -43,7 +51,15 @@ export async function openSkillS3Fixture() {
   };
   let client: S3Client | undefined;
   try {
-    await compose("up", "-d", "s3-fixture");
+    for (let attempt = 1;; attempt++) {
+      try {
+        await compose("up", "-d", "s3-fixture");
+        break;
+      } catch (error) {
+        if (attempt >= PORT_RACE_ATTEMPTS || !lostPortRace(error)) throw error;
+        await compose("down", "-v", "--remove-orphans");
+      }
+    }
     const address = await compose("port", "s3-fixture", "9090");
     const endpoint = `http://${address}`;
     let ready = false;

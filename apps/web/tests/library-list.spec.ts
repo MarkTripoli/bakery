@@ -255,7 +255,7 @@ for (
       ).toBeVisible();
       await expect(
         section(page, "library-organization").locator(
-          '[data-ui-component="scene"]',
+          '[data-ui-component="scene"], [data-slot="scene"]',
         ),
       ).toHaveCount(0);
       await page.mouse.move(700, 700);

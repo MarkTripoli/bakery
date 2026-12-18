@@ -210,14 +210,16 @@ export function InstallationAlertsScreen(
       id: "name",
       header: translate(`${A}channels.column.name`),
       cell: (channel) => (
-        <RouterLink
-          data-name="true"
-          params={{ channelId: channel.id }}
-          to="/installation/monitoring/alerts/channels/$channelId"
-          variant="quiet"
-        >
-          {channel.name}
-        </RouterLink>
+        <span className="inline-flex min-h-7 items-center">
+          <RouterLink
+            data-name="true"
+            params={{ channelId: channel.id }}
+            to="/installation/monitoring/alerts/channels/$channelId"
+            variant="quiet"
+          >
+            {channel.name}
+          </RouterLink>
+        </span>
       ),
     },
     {

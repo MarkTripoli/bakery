@@ -290,7 +290,7 @@ test("a suggested change is read beside the draft, applied, and undone", async (
   await expect(panel(page)).toContainText("Adds Write the task brief");
   await expect(panel(page)).toContainText("Removes Review");
   await expect(phone() ? card(page, "review") : block(page, "review"))
-    .toHaveCSS("opacity", "0.6");
+    .toHaveCSS("opacity", "0.55");
   await expect(panel(page).getByRole("link", { name: "Open conversation" }))
     .toBeVisible();
   await panel(page).getByRole("button", { name: "Write the task brief" })

@@ -555,7 +555,9 @@ for (
       await expect(
         row(page, 201).getByRole("button", { name: /^Start work/ }),
       ).toHaveCount(0);
-      await expect(page.locator('[data-ui-component="scene"]')).toHaveCount(0);
+      await expect(
+        page.locator('[data-ui-component="scene"], [data-slot="scene"]'),
+      ).toHaveCount(0);
       failing = false;
       await page.getByRole("button", { name: "Try again" }).click();
       await expect(banner).toHaveCount(0);
