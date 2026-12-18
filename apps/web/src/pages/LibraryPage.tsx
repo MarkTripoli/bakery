@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronLeftIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { SettingsContent } from "@/components/ui/page-header";
 import { LibraryHero } from "@/components/skills/library-hero";
 import { Button } from "@/components/ui/button";
@@ -757,22 +757,34 @@ export function LibraryPage() {
                   replace: true,
                 })}
             >
-              <TabsList
-                {...tabStrip}
-                aria-label={translate("library.tabs.label" as never)}
-                className="w-full max-w-full justify-start overflow-x-auto [scrollbar-width:none] data-[fade-left=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-16))] data-[fade-right=true]:[mask-image:linear-gradient(to_left,transparent,black_var(--space-16))] data-[fade-left=true]:data-[fade-right=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-16),black_calc(100%-var(--space-16)),transparent)]"
-                variant="line"
-              >
-                {libraryTabs.map((item) => (
-                  <TabsTrigger
-                    className="flex-none"
-                    key={item.id}
-                    value={item.id}
-                  >
-                    {item.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
+              <div className="relative">
+                <TabsList
+                  {...tabStrip}
+                  aria-label={translate("library.tabs.label" as never)}
+                  className="peer w-full max-w-full justify-start overflow-x-auto [scrollbar-width:none] data-[fade-left=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-16))] data-[fade-right=true]:[mask-image:linear-gradient(to_left,transparent,black_var(--space-16))] data-[fade-left=true]:data-[fade-right=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-16),black_calc(100%-var(--space-16)),transparent)]"
+                  variant="line"
+                >
+                  {libraryTabs.map((item) => (
+                    <TabsTrigger
+                      className="flex-none"
+                      key={item.id}
+                      value={item.id}
+                    >
+                      {item.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                <ChevronLeftIcon
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-0 hidden size-4 -translate-y-1/2 text-muted-foreground peer-data-[fade-left=true]:block"
+                  data-slot="tab-strip-more"
+                />
+                <ChevronRightIcon
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 right-0 hidden size-4 -translate-y-1/2 text-muted-foreground peer-data-[fade-right=true]:block"
+                  data-slot="tab-strip-more"
+                />
+              </div>
               {libraryTabs.map((item) => (
                 <TabsContent key={item.id} value={item.id}>
                   {tab === item.id ? content : null}

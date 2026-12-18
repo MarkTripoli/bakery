@@ -111,6 +111,7 @@ const LOCK_STATE_PAGES: ReadonlySet<string> = new Set([
   "/library",
   "/library?tab=agents",
   "/library?tab=skills",
+  "/library?tab=memory",
   "/library?tab=evaluations",
 ]);
 
