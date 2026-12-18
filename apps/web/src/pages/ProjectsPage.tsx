@@ -14,11 +14,8 @@ import {
 import { Loader2Icon, SearchIcon, XIcon } from "lucide-react";
 import { NothingHereState } from "@/components/states";
 import { ArtifactAlertDialog, ArtifactNotice } from "./ArtifactPublish.tsx";
-import {
-  Breadcrumbs,
-  PageHeader,
-  SettingsContent,
-} from "@/components/ui/page-header";
+import { Breadcrumbs, SettingsContent } from "@/components/ui/page-header";
+import { PageHero } from "@/components/ui/page-hero";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type { ApplicationResponse, RepositoryResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -276,18 +273,15 @@ export function ProjectsPage() {
         />
       </ShellSlot>
       <SettingsContent data-testid="projects-page" variant="wide">
-        <PageHeader
-          variant="list"
-          flush
-          heroActions
+        <PageHero
           title={translate("projects.list.title" as never)}
-          subtitle={lead}
+          lead={lead}
           actions={canManage && !empty
             ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {phone ? null : newApplicationButton}
+              <>
                 {addButton}
-              </div>
+                {phone ? null : newApplicationButton}
+              </>
             )
             : null}
         />
@@ -459,7 +453,7 @@ export function ProjectsPage() {
                       data-trailing-popover=""
                     >
                       <div className="flex flex-col gap-1">
-                        <h2 className="text-base font-medium">
+                        <h2 className="text-lg font-medium">
                           {application.name}
                           {application.archivedAt !== null
                             ? (
@@ -474,7 +468,7 @@ export function ProjectsPage() {
                             )
                             : null}
                         </h2>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm text-subtle">
                           {translate(
                             "projects.list.application.count" as never,
                             { count: own.length },

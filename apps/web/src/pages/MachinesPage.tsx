@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { Translator } from "@bakery/i18n";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { SearchIcon, XIcon } from "lucide-react";
+import { GaugeIcon, SearchIcon, ServerIcon, XIcon } from "lucide-react";
+import { Breadcrumbs, SettingsContent } from "@/components/ui/page-header";
+import { PageHero } from "@/components/ui/page-hero";
 import {
-  Breadcrumbs,
-  PageHeader,
-  SettingsContent,
-} from "@/components/ui/page-header";
+  PageWithRail,
+  RailPanel,
+  RailStat,
+} from "@/components/page-rail/page-rail";
+import { useShellViewport } from "../app/responsive.ts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -140,14 +143,47 @@ export function MachinesPage() {
     retryingFirst === null && rows.length === 0 && !workers.isPending;
   const connectivityKind = asyncKindForConnectivity(connectivity);
   const working = rows.filter((row) => machineBadge(row) !== "retired");
+  const online = working.filter((row) => row.connectivity === "online").length;
+  const used = working.reduce((sum, row) => sum + row.activeAttemptCount, 0);
+  const slots = working.reduce((sum, row) => sum + row.slots, 0);
   const lead = working.length === 0 || workers.isPending
     ? translate("machines.description")
     : translate("machines.lead.counts" as never, {
-      online: working.filter((row) => row.connectivity === "online").length,
+      online,
       total: working.length,
-      used: working.reduce((sum, row) => sum + row.activeAttemptCount, 0),
-      slots: working.reduce((sum, row) => sum + row.slots, 0),
+      used,
+      slots,
     });
+  const phone = useShellViewport() === "phone";
+  const capacity = working.length === 0 || workers.isPending ? null : (
+    <RailPanel
+      phone={phone}
+      title={translate("machines.rail.capacity" as never)}
+    >
+      <ul className="m-0 flex list-none flex-col p-0">
+        <RailStat
+          icon={<GaugeIcon />}
+          label={translate("machines.rail.slots" as never)}
+          value={translate("machines.rail.ofTotal" as never, {
+            count: used,
+            total: slots,
+          })}
+        />
+        <RailStat
+          icon={<ServerIcon />}
+          label={translate("machines.rail.online" as never)}
+          value={translate("machines.rail.ofTotal" as never, {
+            count: online,
+            total: working.length,
+          })}
+        />
+      </ul>
+    </RailPanel>
+  );
+  const withRail = (body: ReactNode) =>
+    capacity === null
+      ? body
+      : <PageWithRail rail={capacity}>{body}</PageWithRail>;
   const inventoried = visible.filter((row) => machineBadge(row) !== "retired");
   const components = useQueries({
     queries: inventoried.map((row) =>
@@ -186,12 +222,9 @@ export function MachinesPage() {
       </ShellSlot>
       <SettingsContent data-testid="machines-page" variant="wide">
         <div data-paged-heading="machines">
-          <PageHeader
-            flush
-            heroActions
-            variant="list"
+          <PageHero
             title={translate("machines.title")}
-            subtitle={lead}
+            lead={lead}
             actions={canAdd && !emptyCardShown ? addMachine : null}
           />
         </div>
@@ -270,7 +303,7 @@ export function MachinesPage() {
               }
             />
           )
-          : (
+          : withRail(
             <div className="flex flex-col gap-4">
               {nextWorkerCursor
                 ? (
@@ -416,7 +449,7 @@ export function MachinesPage() {
                   </Button>
                 )
                 : null}
-            </div>
+            </div>,
           )}
       </SettingsContent>
     </>

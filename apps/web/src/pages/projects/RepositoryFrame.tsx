@@ -2,11 +2,8 @@ import { type ReactNode, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronLeftIcon } from "lucide-react";
-import {
-  Breadcrumbs,
-  PageHeader,
-  SettingsContent,
-} from "@/components/ui/page-header";
+import { Breadcrumbs, SettingsContent } from "@/components/ui/page-header";
+import { PageHero } from "@/components/ui/page-hero";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InlineLink } from "@/components/ui/inline-link";
@@ -244,12 +241,9 @@ export function RepositoryFrame(
     <>
       <RepositoryBreadcrumbs name={current === undefined ? undefined : title} />
       <SettingsContent data-testid={testId} variant="wide">
-        <PageHeader
-          variant="list"
-          flush
-          heroActions
+        <PageHero
           title={title}
-          subtitle={current === undefined ? undefined : subtitle}
+          lead={current === undefined ? undefined : subtitle}
           actions={actions}
         />
         {saved
