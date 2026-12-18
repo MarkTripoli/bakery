@@ -777,6 +777,7 @@ function recordValue(value: unknown, key: string): unknown {
 
 const RUN_OWNER_REFS = "refs/bakery/owner/";
 const RUN_PARKED_REFS = "refs/bakery/parked/";
+const RUN_SETTLED_REFS = "refs/bakery/settled/";
 const RUN_ID_PATTERN = /^[0-9A-Za-z][0-9A-Za-z_-]{0,127}$/;
 
 function gitLine(output: { stdout: Uint8Array }): string {
@@ -832,6 +833,37 @@ async function parkedWorkOfRun(
   return await isAncestor(cwd, pinned, sha) ? sha : null;
 }
 
+async function parkRunWork(
+  cwd: string,
+  runId: string,
+  claim: string,
+  head: string,
+): Promise<boolean> {
+  const settledRef = `${RUN_SETTLED_REFS}${runId}`;
+  const settled = await runHarnessGit(cwd, [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    settledRef,
+  ]);
+  if (settled.code !== 0 || gitLine(settled) !== claim) return true;
+  const parkedRef = `${RUN_PARKED_REFS}${runId}`;
+  const parked = await runHarnessGit(cwd, [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    parkedRef,
+  ]);
+  const earlier = parked.code === 0 ? gitLine(parked) : "";
+  if (earlier.length > 0 && !await isAncestor(cwd, earlier, head)) {
+    return true;
+  }
+  return (await runHarnessGit(cwd, ["update-ref", parkedRef, head, earlier]))
+        .code === 0 &&
+    (await runHarnessGit(cwd, ["update-ref", "-d", settledRef, claim]))
+        .code === 0;
+}
+
 export async function claimCopyForRun(
   cwd: string,
   runId: string,
@@ -848,17 +880,16 @@ export async function claimCopyForRun(
   const earlier = gitLine(listed).split("\n").filter((ref) => ref.length > 0);
   for (const ref of earlier) {
     const otherRun = ref.slice(RUN_OWNER_REFS.length);
-    if (otherRun !== runId && head.code === 0) {
-      const parked = await runHarnessGit(cwd, [
-        "update-ref",
-        `${RUN_PARKED_REFS}${otherRun}`,
-        gitLine(head),
-      ]);
-      if (parked.code !== 0) return null;
-    }
-    if ((await runHarnessGit(cwd, ["update-ref", "-d", ref])).code !== 0) {
-      return null;
-    }
+    const owner = await runHarnessGit(cwd, ["rev-parse", "--verify", ref]);
+    if (owner.code !== 0) return null;
+    if (
+      otherRun !== runId && head.code === 0 &&
+      !await parkRunWork(cwd, otherRun, gitLine(owner), gitLine(head))
+    ) return null;
+    if (
+      (await runHarnessGit(cwd, ["update-ref", "-d", ref, gitLine(owner)]))
+        .code !== 0
+    ) return null;
   }
   const claim = await runHarnessGit(cwd, [
     "-c",
@@ -984,6 +1015,21 @@ export async function startFreshFromPinnedBase(
         `git ${args[0]} failed: ${boundedNativeDiagnostic(step.stderr)}`,
       );
     }
+  }
+  if (
+    ownedRun !== null && claim !== null &&
+    (await runHarnessGit(cwd, [
+        "update-ref",
+        `${RUN_SETTLED_REFS}${ownedRun}`,
+        claim,
+      ])).code !== 0
+  ) {
+    await releaseRunClaim(cwd, ownedRun, claim);
+    return startFreshFault(
+      failurePrefix,
+      "FAILED",
+      "Bakery could not record that the run now holds the machine's copy.",
+    );
   }
   if (parked !== null && ownedRun !== null) {
     await runHarnessGit(cwd, [

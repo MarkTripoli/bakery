@@ -117,6 +117,7 @@ test("a run that pins no commit is refused and nothing changes", async () => {
 });
 
 const RUN = "6f1c2f1e-5b7a-4d47-9b8e-2a0c3d4e5f60";
+const THIRD_RUN = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
 const OTHER_RUN = "0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d";
 
 const runInput = (baseSha: string, runId: string) => ({
@@ -462,6 +463,63 @@ test("a reset that fails leaves no owner ref, so the retry still starts from the
     );
     assertEquals(retried, null);
     assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("a claim that never reached its reset does not replace the run's parked work", async () => {
+  const repo = await prepareScratchRepository("start-fresh-dead-claim-");
+  try {
+    await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(repo.baseSha, RUN),
+      ATTEMPT,
+      PREFIX,
+    );
+    const firstRunWork = await commitEarlierChange(repo.dir, repo.notesPath);
+    await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(repo.baseSha, OTHER_RUN),
+      "attempt-b",
+      PREFIX,
+    );
+    await writeFile(join(repo.dir, "other.txt"), "other run\n");
+    await gitText(repo.dir, ["add", "other.txt"]);
+    await gitText(repo.dir, ["commit", "--quiet", "-m", "other run"]);
+    const otherRunWork = await gitText(repo.dir, ["rev-parse", "HEAD"]);
+    assertEquals(
+      (await claimCopyForRun(repo.dir, RUN, repo.baseSha, "attempt-a-died")) !==
+        null,
+      true,
+    );
+    assertEquals(
+      await startFreshFromPinnedBase(
+        repo.dir,
+        runInput(repo.baseSha, THIRD_RUN),
+        "attempt-c",
+        PREFIX,
+      ),
+      null,
+    );
+    assertEquals(
+      await gitText(repo.dir, ["rev-parse", `refs/bakery/parked/${RUN}`]),
+      firstRunWork,
+    );
+    assertEquals(
+      await gitText(repo.dir, ["rev-parse", `refs/bakery/parked/${OTHER_RUN}`]),
+      otherRunWork,
+    );
+    assertEquals(
+      await startFreshFromPinnedBase(
+        repo.dir,
+        runInput(repo.baseSha, RUN),
+        "attempt-a-resumed",
+        PREFIX,
+      ),
+      null,
+    );
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), firstRunWork);
   } finally {
     await rm(repo.dir, { recursive: true });
   }
