@@ -1,16 +1,15 @@
 import type { HTMLAttributes, ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { Tone } from "@/components/tone-badge";
 
 export type StatusTone = Tone;
 
-const DOT_FILL: Record<StatusTone, string> = {
-  neutral: "bg-muted-foreground",
-  success: "bg-success",
-  warning: "bg-warning",
-  danger: "bg-destructive",
-  information: "bg-primary",
+const DOT_COLOR: Record<StatusTone, string> = {
+  neutral: "text-faint",
+  success: "text-success",
+  warning: "text-orange",
+  danger: "text-danger",
+  information: "text-info",
 };
 
 const DOT_VARIANT: Record<StatusTone, string> = {
@@ -27,21 +26,23 @@ export function StatusDot(
     & Readonly<{ tone: StatusTone; children: ReactNode }>,
 ) {
   return (
-    <Badge
-      variant="ghost"
+    <span
       {...props}
       data-slot="status-dot"
       data-variant={DOT_VARIANT[tone]}
       className={cn(
-        "h-auto gap-1.5 rounded-none px-0 py-0 text-foreground hover:bg-transparent hover:text-foreground",
+        "inline-flex w-fit items-center gap-2.5 text-sm text-foreground",
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className={cn("size-2 shrink-0 rounded-full", DOT_FILL[tone])}
+        className={cn(
+          "size-1.5 shrink-0 rounded-full bg-current",
+          DOT_COLOR[tone],
+        )}
       />
       {children}
-    </Badge>
+    </span>
   );
 }

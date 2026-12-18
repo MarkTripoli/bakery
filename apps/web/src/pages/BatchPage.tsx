@@ -16,7 +16,8 @@ import {
 import { InlineLink } from "@/components/ui/inline-link";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Notice, PageTitle } from "../components/page-layout.tsx";
+import { Notice } from "../components/page-layout.tsx";
+import { PageHero } from "@/components/ui/page-hero";
 import type { BatchIssueResponse, BatchResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -29,7 +30,7 @@ import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
+import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import { reasonSentence } from "./IssuesList.tsx";
 import { issueNumber, type IssueRow, issueSnapshot } from "./issue-state.ts";
 import {
@@ -457,7 +458,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
       className="flex flex-col gap-2"
       data-testid={`batch-meter-${kind}`}
     >
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xs text-subtle">{label}</span>
       <span className="text-sm font-medium">{valueText}</span>
       <UsageMeter
         label={label}
@@ -466,7 +467,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
         valueText={valueText}
         state={state}
       />
-      <span className="text-xs text-muted-foreground">{help}</span>
+      <span className="text-xs text-subtle">{help}</span>
     </div>
   );
   const spendText = reading.spend.over === null
@@ -512,7 +513,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
     return reason === null ? issueLink(issue) : (
       <div className="flex flex-col">
         {issueLink(issue)}
-        <span className="text-xs text-muted-foreground">{reason}</span>
+        <span className="text-xs text-subtle">{reason}</span>
       </div>
     );
   };
@@ -561,11 +562,8 @@ export function BatchPage({ batchId }: { batchId: string }) {
       <BatchBreadcrumbs
         current={translate("batches.page.title" as never, { repository })}
       />
-      {headerNodes.length > 0 && !phone
-        ? <ShellSlot name="actions">{headerRow}</ShellSlot>
-        : null}
       <div className="flex flex-col gap-6" data-testid="batch-page">
-        <PageTitle
+        <PageHero
           title={
             <>
               {translate("batches.page.title" as never, { repository })}{" "}
@@ -574,40 +572,34 @@ export function BatchPage({ batchId }: { batchId: string }) {
               </ToneBadge>
             </>
           }
-          subtitle={
-            <div className="flex flex-col gap-2">
-              <p className="m-0 text-sm text-muted-foreground">
-                {translate("batches.page.subtitle" as never, {
-                  name: lookups.personName(batch.startedBy) ?? someone,
-                  time: lookups.time(batch.startedAt),
-                  mode,
-                })}
-              </p>
-              {batch.presetId === null ? null : (
-                <p
-                  className="m-0 text-sm text-muted-foreground"
-                  data-testid="batch-workflow"
-                >
-                  {workflowSentence[0]}
-                  <InlineLink
-                    href={`/library/built-in/${batch.presetId}`}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      void navigate({
-                        to: "/library/built-in/$presetId",
-                        params: { presetId: batch.presetId as string },
-                      });
-                    }}
-                  >
-                    {workflowName}
-                  </InlineLink>
-                  {workflowSentence[1]}
-                </p>
-              )}
-            </div>
-          }
-          actions={headerNodes.length === 0 || !phone ? null : headerRow}
+          lead={translate("batches.page.subtitle" as never, {
+            name: lookups.personName(batch.startedBy) ?? someone,
+            time: lookups.time(batch.startedAt),
+            mode,
+          })}
+          actions={headerNodes.length === 0 ? null : headerRow}
         />
+        {batch.presetId === null ? null : (
+          <p
+            className="m-0 -mt-3 text-sm text-subtle"
+            data-testid="batch-workflow"
+          >
+            {workflowSentence[0]}
+            <InlineLink
+              href={`/library/built-in/${batch.presetId}`}
+              onClick={(event) => {
+                event.preventDefault();
+                void navigate({
+                  to: "/library/built-in/$presetId",
+                  params: { presetId: batch.presetId as string },
+                });
+              }}
+            >
+              {workflowName}
+            </InlineLink>
+            {workflowSentence[1]}
+          </p>
+        )}
         {notice === null ? null : (
           <Notice
             tone="error"
@@ -640,12 +632,12 @@ export function BatchPage({ batchId }: { batchId: string }) {
             <span className="font-medium text-foreground">
               {say(translate, banner.title)}
             </span>
-            <span className="text-muted-foreground">
+            <span className="text-subtle">
               {say(translate, banner.body)}
             </span>
             {banner.extra === undefined ? null : (
               <span
-                className="text-muted-foreground"
+                className="text-subtle"
                 data-testid="batch-banner-waiting"
               >
                 {say(translate, banner.extra)}
@@ -684,13 +676,13 @@ export function BatchPage({ batchId }: { batchId: string }) {
                 className="flex flex-col gap-2"
                 data-testid="batch-meter-spend"
               >
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-subtle">
                   {translate("batches.meter.spend.label" as never)}
                 </span>
                 <span className="text-sm font-medium">
                   {lookups.money(reading.spend.value)}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-subtle">
                   {translate("batches.meter.spend.noLimit" as never)}
                 </span>
               </div>
@@ -710,7 +702,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
             <h2 className="m-0 text-base font-medium">
               {translate("batches.issues.heading" as never)}
             </h2>
-            <p className="m-0 text-sm text-muted-foreground">
+            <p className="m-0 text-sm text-subtle">
               {translate("batches.issues.summary" as never, {
                 merged,
                 passed: rows.passedOver.length,
@@ -719,7 +711,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
           </div>
           {tableRows.length === 0
             ? (
-              <p className="m-0 text-sm text-muted-foreground">
+              <p className="m-0 text-sm text-subtle">
                 {translate("batches.issues.empty" as never)}
               </p>
             )
@@ -749,11 +741,11 @@ export function BatchPage({ batchId }: { batchId: string }) {
                       {passedOverReason(issue) === null
                         ? null
                         : (
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-xs text-subtle">
                             {passedOverReason(issue)}
                           </span>
                         )}
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-subtle">
                         {[
                           position === null ? null : `${position}`,
                           issue.startedAt === null
@@ -774,7 +766,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
                   {translate("batches.issues.caption" as never)}
                 </caption>
                 <thead>
-                  <tr className="border-b text-left text-xs text-muted-foreground">
+                  <tr className="border-b text-left text-xs text-subtle">
                     <th scope="col" className="w-14 px-2 py-2 font-medium">
                       {translate("batches.issues.col.position" as never)}
                     </th>

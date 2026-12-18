@@ -55,7 +55,7 @@ export function ChoiceRadio(
       <RadioGroupItem value={value} className="mt-0.5" />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="font-medium">{title}</span>
-        <span className="text-muted-foreground">{description}</span>
+        <span className="text-subtle">{description}</span>
       </span>
     </Label>
   );

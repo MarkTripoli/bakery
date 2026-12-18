@@ -16,7 +16,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { HelpTip } from "../components/help-tip.tsx";
 import { DetailItem, DetailList, Notice } from "../components/page-layout.tsx";
 import { ToneBadge } from "@/components/tone-badge";
-import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import { useAccessRefusal } from "../app/no-access.tsx";
+import { IssueNoAccess } from "./issues/issue-states.tsx";
+import { LoadingRows } from "@/components/ui/list-state";
 import { useBakeryApi } from "../api/context.tsx";
 import type { TicketRequestIntent } from "../api/client.ts";
 import {
@@ -70,6 +72,13 @@ import {
   unreadableOf,
 } from "./issue-state.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
+import { useMarkdownLabels } from "../app/text-content.ts";
+import { MarkdownPreview } from "../components/markdown-preview.tsx";
+
+function IssueDescription({ text }: { readonly text: string }) {
+  const labels = useMarkdownLabels();
+  return <MarkdownPreview labels={labels} text={text} />;
+}
 
 const DEPENDENCY_TONE = {
   done: "success",
@@ -167,7 +176,7 @@ function ReasonNext(
         </ReasonButton>
       )
       : (
-        <p className="m-0 text-sm text-muted-foreground">
+        <p className="m-0 text-sm text-subtle">
           {translate("issues.next.askAdmin" as never)}
         </p>
       );
@@ -183,14 +192,14 @@ function ReasonNext(
         </ReasonButton>
       )
       : (
-        <p className="m-0 text-sm text-muted-foreground">
+        <p className="m-0 text-sm text-subtle">
           {translate("issues.next.askAdminDefaultAgents" as never)}
         </p>
       );
   }
   if (action.kind === "askAdmin") {
     return (
-      <p className="m-0 text-sm text-muted-foreground">
+      <p className="m-0 text-sm text-subtle">
         {translate("issues.next.askAdmin" as never)}
       </p>
     );
@@ -325,17 +334,19 @@ export function IssuePage(
     return (
       <>
         <div className="flex min-w-0 flex-col gap-4">
-          <h1 className="m-0 text-2xl font-semibold tracking-tight break-words">
+          <h1 className="m-0 pt-2 text-3xl leading-9 font-semibold tracking-tight wrap-anywhere text-foreground">
             {translate("issues.title" as never)}
           </h1>
           {back}
           <LoadingArea page>
             <div className="flex min-w-0 flex-col gap-4" aria-busy="true">
-              <p className="m-0 text-sm text-muted-foreground" role="status">
+              <p className="m-0 text-sm text-subtle" role="status">
                 {translate("issues.loading" as never)}
               </p>
-              <Skeleton className="h-6 w-full" />
-              <Skeleton className="h-32 w-full" />
+              <LoadingRows
+                label={translate("issues.loading" as never)}
+                rows={3}
+              />
             </div>
           </LoadingArea>
         </div>
@@ -346,12 +357,12 @@ export function IssuePage(
     return (
       <>
         <div className="flex min-w-0 flex-col gap-4">
-          <h1 className="m-0 text-2xl font-semibold tracking-tight break-words">
+          <h1 className="m-0 pt-2 text-3xl leading-9 font-semibold tracking-tight wrap-anywhere text-foreground">
             {translate("issues.title" as never)}
           </h1>
           {notFound || refused ? null : back}
           {refused
-            ? <NoAccess page={translate("issues.title" as never)} />
+            ? <IssueNoAccess page={translate("issues.title" as never)} />
             : notFound
             ? (
               <Notice
@@ -501,7 +512,7 @@ export function IssuePage(
           : null}
         {offer === "startWhenReady"
           ? (
-            <p className="m-0 text-sm text-muted-foreground">
+            <p className="m-0 text-sm text-subtle">
               {translate("issues.card.startWhenReadyNote" as never)}
             </p>
           )
@@ -590,7 +601,7 @@ export function IssuePage(
                 )
                 : null}
             </div>
-            <p className="m-0 text-xs text-muted-foreground">
+            <p className="m-0 text-xs text-subtle">
               {offer === "startWhenReady" && waitingOn !== ""
                 ? translate("issues.card.startWhenReadyCaption" as never, {
                   dependency: waitingOn,
@@ -608,7 +619,7 @@ export function IssuePage(
         )
         : offline
         ? (
-          <p className="m-0 text-xs text-muted-foreground">
+          <p className="m-0 text-xs text-subtle">
             {translate("issues.card.offline" as never)}
           </p>
         )
@@ -617,7 +628,7 @@ export function IssuePage(
         ? (
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="m-0 text-sm text-muted-foreground">
+              <p className="m-0 text-sm text-subtle">
                 {translate("issues.card.passed" as never, {
                   count: passing,
                 })}
@@ -639,7 +650,7 @@ export function IssuePage(
               ? checks.filter((entry) => entry.status === "pass").map((
                 entry,
               ) => (
-                <p className="m-0 text-sm text-muted-foreground" key={entry.id}>
+                <p className="m-0 text-sm text-subtle" key={entry.id}>
                   {translate(`issues.check.${entry.id}` as never)}
                 </p>
               ))
@@ -653,7 +664,7 @@ export function IssuePage(
           <div className="flex flex-wrap items-center gap-2">
             {checkedAge !== null
               ? (
-                <p className="m-0 text-sm text-muted-foreground">
+                <p className="m-0 text-sm text-subtle">
                   {checkedAge === "now"
                     ? translate("issues.card.checkedNow" as never)
                     : translate("issues.card.checked" as never, {
@@ -793,10 +804,10 @@ export function IssuePage(
           onDismiss={() => setRefusal(null)}
         />
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="m-0 text-2xl font-semibold tracking-tight break-words">
+          <h1 className="m-0 pt-2 text-3xl leading-9 font-semibold tracking-tight wrap-anywhere text-foreground">
             {number === null ? snapshot.title : `#${number} ${snapshot.title}`}
           </h1>
-          <p className="m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-sm text-subtle">
             {snapshot.repository} · {translate(
               (closed ? "issues.page.closed" : "issues.page.open") as never,
             )} ·{" "}
@@ -828,13 +839,14 @@ export function IssuePage(
         />
         {description.body !== ""
           ? (
-            <div className="flex min-w-0 flex-col gap-2">
-              {description.body.split(/\n{2,}/).map((paragraph, index) => (
-                <p className="m-0 text-sm" key={index}>{paragraph}</p>
-              ))}
+            <div
+              className="flex min-w-0 max-w-[72ch] flex-col gap-2"
+              data-testid="issue-description"
+            >
+              <IssueDescription text={description.body} />
               {description.truncated
                 ? (
-                  <p className="m-0 text-sm text-muted-foreground">
+                  <p className="m-0 text-sm text-subtle">
                     {translate("issues.page.partial" as never)} ·{" "}
                     <InlineLink
                       href={row.safeUrl}
@@ -898,7 +910,7 @@ export function IssuePage(
                 : null}
               {links.parent !== null || links.subIssues > 0
                 ? (
-                  <p className="m-0 text-sm text-muted-foreground">
+                  <p className="m-0 text-sm text-subtle">
                     {[
                       links.parent
                         ? translate("issues.page.parent" as never, {

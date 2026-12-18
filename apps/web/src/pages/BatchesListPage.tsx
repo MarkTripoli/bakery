@@ -9,9 +9,11 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
-import { PageFrame, PageTitle } from "@/components/page-layout";
-import { NothingHereState } from "@/components/states";
+import { PageFrame } from "@/components/page-layout";
+import { PageHero } from "@/components/ui/page-hero";
+import { Panel } from "@/components/ui/panel";
+import { LoadingRows } from "@/components/ui/list-state";
+import { IssueEmpty, IssueNoAccess } from "./issues/issue-states.tsx";
 import { cn } from "@/lib/utils";
 import { ToneBadge } from "@/components/tone-badge";
 import type { BatchResponse } from "../api/client.ts";
@@ -20,7 +22,7 @@ import {
   batchesListQueryOptions,
   externalTicketQueryOptions,
 } from "../api/query.ts";
-import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import { useAccessRefusal } from "../app/no-access.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useSession } from "../app/session-context.tsx";
@@ -198,7 +200,7 @@ export function BatchesListPage() {
       </div>
       {list.isSuccess && batches.length > 0
         ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-subtle">
             {list.hasNextPage
               ? translate("batches.list.showing" as never, {
                 shown: batches.length,
@@ -214,7 +216,7 @@ export function BatchesListPage() {
 
   let body;
   if (forbidden) {
-    body = <NoAccess page={translate("batches.title" as never)} />;
+    body = <IssueNoAccess page={translate("batches.title" as never)} />;
   } else if (list.isError) {
     body = (
       <LoadFailed
@@ -236,151 +238,155 @@ export function BatchesListPage() {
     body = (
       <LoadingArea page>
         <div
-          className="flex flex-col gap-4"
           role="list"
           aria-label={translate("batches.list.caption" as never)}
           aria-busy="true"
         >
-          {[0, 1, 2].map((index) => (
-            <div key={index} role="listitem">
-              <Skeleton className="h-9 w-full" />
-            </div>
-          ))}
+          <div role="listitem">
+            <LoadingRows
+              label={translate("batches.list.caption" as never)}
+              rows={3}
+            />
+          </div>
         </div>
       </LoadingArea>
     );
   } else if (batches.length === 0) {
     body = (
-      <NothingHereState
+      <IssueEmpty
         title={translate("batches.empty.title" as never)}
-        description={translate("batches.empty.description" as never)}
+        body={translate("batches.empty.description" as never)}
       />
     );
   } else if (phone) {
     body = (
-      <div
-        className="flex flex-col divide-y"
-        role="list"
-        aria-label={translate("batches.list.caption" as never)}
-      >
-        {batches.map((batch) => (
-          <div
-            key={batch.id}
-            role="listitem"
-            data-batch-id={batch.id}
-            className="flex min-w-0 flex-col gap-1.5 py-3"
-          >
-            <div className="flex min-w-0 items-start justify-between gap-2">
-              <div className="min-w-0 text-sm font-medium break-words">
-                {repositoryLink(batch)}
+      <Panel className="min-w-0">
+        <div
+          className="flex flex-col divide-y divide-line"
+          role="list"
+          aria-label={translate("batches.list.caption" as never)}
+        >
+          {batches.map((batch) => (
+            <div
+              key={batch.id}
+              role="listitem"
+              data-batch-id={batch.id}
+              className="flex min-w-0 flex-col gap-1.5 px-5 py-4"
+            >
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <div className="min-w-0 text-sm font-medium break-words">
+                  {repositoryLink(batch)}
+                </div>
+                {stateBadge(batch)}
               </div>
-              {stateBadge(batch)}
+              <p className="text-xs text-subtle">
+                {translate("batches.list.phoneLine" as never, {
+                  done: batch.issuesDone,
+                  max: batch.maxIssues,
+                  spent: lookups.money(dollars(batch.spentUsd)),
+                  time: lookups.time(batch.startedAt),
+                })}
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {translate("batches.list.phoneLine" as never, {
-                done: batch.issuesDone,
-                max: batch.maxIssues,
-                spent: lookups.money(dollars(batch.spentUsd)),
-                time: lookups.time(batch.startedAt),
-              })}
-            </p>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </Panel>
     );
   } else {
     body = (
-      <table className="w-full table-fixed border-collapse text-left text-sm">
-        <caption className="sr-only">
-          {translate("batches.list.caption" as never)}
-        </caption>
-        <thead>
-          <tr className="border-b">
-            <th
-              scope="col"
-              className=" px-4 py-2 font-medium text-muted-foreground"
-            >
-              {translate("batches.col.repository" as never)}
-            </th>
-            <th
-              scope="col"
-              className="w-[132px] px-4 py-2 font-medium text-muted-foreground"
-            >
-              {translate("batches.col.state" as never)}
-            </th>
-            <th
-              scope="col"
-              className="w-[128px] px-4 py-2 font-medium text-muted-foreground"
-            >
-              {translate("batches.col.merged" as never)}
-            </th>
-            <th
-              scope="col"
-              className="w-[132px] px-4 py-2 font-medium text-muted-foreground"
-            >
-              {translate("batches.col.spent" as never)}
-            </th>
-            <th
-              scope="col"
-              className="w-[260px] px-4 py-2 font-medium text-muted-foreground"
-            >
-              {translate("batches.col.started" as never)}
-            </th>
-            <th
-              scope="col"
-              className="w-[200px] px-4 py-2 font-medium text-muted-foreground"
-            >
-              {translate("batches.col.why" as never)}
-            </th>
-            <th
-              scope="col"
-              className="w-[96px] px-4 py-2 font-medium text-muted-foreground text-end"
-            >
-              <span className="sr-only">
-                {translate("batches.open" as never)}
-              </span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {batches.map((batch) => (
-            <tr
-              key={batch.id}
-              data-batch-id={batch.id}
-              className="border-b align-middle last:border-b-0"
-            >
-              <td className="px-4 py-3 font-medium break-words">
-                {repositoryLink(batch)}
-              </td>
-              <td className="px-4 py-3">{stateBadge(batch)}</td>
-              <td className="px-4 py-3">
-                <div className="flex flex-col gap-1">
-                  <span>{mergedText(batch)}</span>
-                  <Progress
-                    aria-label={translate("batches.col.merged" as never)}
-                    aria-valuetext={mergedText(batch)}
-                    className="w-24"
-                    value={mergedShare(batch)}
-                  />
-                </div>
-              </td>
-              <td className="px-4 py-3">{spentText(batch)}</td>
-              <td className="px-4 py-3 whitespace-nowrap">
-                {startedLine(batch)}
-              </td>
-              <td
-                className={cn(
-                  "px-4 py-3",
-                  batch.state === "finished" ? null : "text-muted-foreground",
-                )}
+      <Panel className="min-w-0 overflow-x-auto">
+        <table className="w-full table-fixed border-collapse text-left text-sm">
+          <caption className="sr-only">
+            {translate("batches.list.caption" as never)}
+          </caption>
+          <thead>
+            <tr className="border-b border-line">
+              <th
+                scope="col"
+                className=" px-4 py-2 text-xs font-normal text-subtle"
               >
-                {whyText(batch)}
-              </td>
-              <td className="px-4 py-3 text-end">{openButton(batch)}</td>
+                {translate("batches.col.repository" as never)}
+              </th>
+              <th
+                scope="col"
+                className="w-[132px] px-4 py-2 text-xs font-normal text-subtle"
+              >
+                {translate("batches.col.state" as never)}
+              </th>
+              <th
+                scope="col"
+                className="w-[128px] px-4 py-2 text-xs font-normal text-subtle"
+              >
+                {translate("batches.col.merged" as never)}
+              </th>
+              <th
+                scope="col"
+                className="w-[132px] px-4 py-2 text-xs font-normal text-subtle"
+              >
+                {translate("batches.col.spent" as never)}
+              </th>
+              <th
+                scope="col"
+                className="w-[260px] px-4 py-2 text-xs font-normal text-subtle"
+              >
+                {translate("batches.col.started" as never)}
+              </th>
+              <th
+                scope="col"
+                className="w-[200px] px-4 py-2 text-xs font-normal text-subtle"
+              >
+                {translate("batches.col.why" as never)}
+              </th>
+              <th
+                scope="col"
+                className="w-[96px] px-4 py-2 text-xs font-normal text-subtle text-end"
+              >
+                <span className="sr-only">
+                  {translate("batches.open" as never)}
+                </span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {batches.map((batch) => (
+              <tr
+                key={batch.id}
+                data-batch-id={batch.id}
+                className="border-b border-line align-middle last:border-b-0"
+              >
+                <td className="px-4 py-3 font-medium break-words">
+                  {repositoryLink(batch)}
+                </td>
+                <td className="px-4 py-3">{stateBadge(batch)}</td>
+                <td className="px-4 py-3">
+                  <div className="flex flex-col gap-1">
+                    <span>{mergedText(batch)}</span>
+                    <Progress
+                      aria-label={translate("batches.col.merged" as never)}
+                      aria-valuetext={mergedText(batch)}
+                      className="w-24"
+                      value={mergedShare(batch)}
+                    />
+                  </div>
+                </td>
+                <td className="px-4 py-3">{spentText(batch)}</td>
+                <td className="px-4 py-3 break-words">
+                  {startedLine(batch)}
+                </td>
+                <td
+                  className={cn(
+                    "px-4 py-3",
+                    batch.state === "finished" ? null : "text-subtle",
+                  )}
+                >
+                  {whyText(batch)}
+                </td>
+                <td className="px-4 py-3 text-end">{openButton(batch)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
     );
   }
 
@@ -389,10 +395,10 @@ export function BatchesListPage() {
       <ShellActiveNavigation id="work" />
       <BatchBreadcrumbs />
       <PageFrame wide data-testid="batches-page">
-        <PageTitle
-          title={translate("batches.title" as never)}
-          subtitle={translate("batches.description" as never)}
+        <PageHero
           actions={startButton}
+          lead={translate("batches.description" as never)}
+          title={translate("batches.title" as never)}
         />
         {forbidden ? null : toolbar}
         {body}
