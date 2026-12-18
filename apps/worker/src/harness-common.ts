@@ -920,6 +920,13 @@ export async function startFreshFromPinnedBase(
   for (const args of [["reset", "--hard", pinned], ["clean", "-fd"]]) {
     const step = await runHarnessGit(cwd, args);
     if (step.code !== 0) {
+      if (ownedRun !== null) {
+        await runHarnessGit(cwd, [
+          "update-ref",
+          "-d",
+          `${RUN_OWNER_REFS}${ownedRun}`,
+        ]);
+      }
       return startFreshFault(
         failurePrefix,
         "FAILED",

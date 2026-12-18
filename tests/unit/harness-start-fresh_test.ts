@@ -322,3 +322,38 @@ test("only repository harness jobs carry the run id", () => {
     { a: 1, startFresh: true },
   );
 });
+
+test("a reset that fails leaves no owner ref, so the retry still starts from the pinned commit", async () => {
+  const repo = await prepareScratchRepository("start-fresh-reset-fails-");
+  const lock = join(repo.dir, ".git", "index.lock");
+  try {
+    await commitEarlierChange(repo.dir, repo.notesPath);
+    await writeFile(lock, "");
+    const failed = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(repo.baseSha, RUN),
+      ATTEMPT,
+      PREFIX,
+    );
+    assertEquals(faultCode(failed), "TEST_HARNESS_START_FRESH_FAILED");
+    assertEquals(
+      await gitText(repo.dir, [
+        "for-each-ref",
+        "--format=%(refname)",
+        "refs/bakery/owner/",
+      ]),
+      "",
+    );
+    await rm(lock);
+    const retried = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(repo.baseSha, RUN),
+      "attempt-retry",
+      PREFIX,
+    );
+    assertEquals(retried, null);
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
