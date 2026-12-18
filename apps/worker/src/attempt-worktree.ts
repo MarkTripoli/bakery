@@ -333,7 +333,8 @@ export async function addStandaloneCheckout(
   );
   if (common === "aborted") return { state: "aborted", added: false };
   if (common.code !== 0) return { state: "unavailable", added: false };
-  const sharedObjects = join(common.stdout.trim(), "objects");
+  const commonDirectory = common.stdout.trim();
+  const sharedObjects = join(commonDirectory, "objects");
   const initialized = await git(
     dirname(layout.worktree),
     ["init", "--quiet", layout.worktree],
@@ -349,9 +350,11 @@ export async function addStandaloneCheckout(
     `${sharedObjects}\n`,
   );
   await copyFile(
-    join(common.stdout.trim(), "shallow"),
+    join(commonDirectory, "shallow"),
     join(ownGitDirectory, "shallow"),
-  ).catch(() => undefined);
+  ).catch((error: unknown) => {
+    if (!isNotFound(error)) throw error;
+  });
   const checkedOut = await git(
     layout.worktree,
     ["checkout", "--quiet", "--detach", revision],
@@ -372,23 +375,6 @@ export async function addStandaloneCheckout(
   return head.code === 0 && head.stdout.trim() === revision
     ? { state: "ready", added: false }
     : { state: "unavailable", added: false };
-}
-
-export async function worktreeAdministrationDirectory(
-  options: AttemptWorktreeOptions,
-  layout: AttemptLayout,
-  signal: AbortSignal,
-): Promise<string | undefined> {
-  const result = await git(
-    layout.worktree,
-    ["rev-parse", "--absolute-git-dir"],
-    options.limits?.gitMs ?? ATTEMPT_WORKTREE_LIMITS.gitMs,
-    signal,
-    options.limits,
-  );
-  if (result === "aborted" || result.code !== 0) return undefined;
-  const directory = result.stdout.trim();
-  return directory === "" ? undefined : directory;
 }
 
 export class UnaddressableCheckoutName extends Error {

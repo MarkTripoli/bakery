@@ -294,10 +294,6 @@ test("a check that rewrites the worktree's git pointer cannot reach the state fo
       "--detach",
       setup.worktree,
     ]);
-    const administration = git(setup.worktree, [
-      "rev-parse",
-      "--absolute-git-dir",
-    ]);
     const network = createCheckNetwork({
       stateDir: setup.state,
       gateway: false,
@@ -308,7 +304,6 @@ test("a check that rewrites the worktree's git pointer cannot reach the state fo
       worktree: setup.worktree,
       cacheDirectory: setup.cache.directory,
       repository: setup.repository,
-      administration,
     });
     const environment = {
       HOME: join(setup.attemptRoot, "home"),

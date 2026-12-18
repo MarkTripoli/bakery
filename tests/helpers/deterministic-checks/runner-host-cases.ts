@@ -310,10 +310,6 @@ export function registerRunnerHostCases(): void {
           assertEquals(request.repository, scratch.dir);
           assertStringIncludes(request.cacheDirectory, "check-caches");
         }
-        assertEquals(
-          recorded.opened.map(({ administration }) => administration),
-          [undefined, undefined, undefined],
-        );
         const argvs = recorded.launched().map(({ argv }) => argv[0]);
         assertEquals(argvs.length, 6);
       } finally {

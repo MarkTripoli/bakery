@@ -83,40 +83,6 @@ import {
 } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
 
-/**
- * The worker `quality.check` executor. It checks the candidate
- * revision out into a throwaway standalone repository that borrows the operator
- * repository's objects read-only and owns its git config, runs each selected fixed-policy command there and reports what
- * the process did. Only the process status, the deadline and the output cap
- * decide a result: stdout and stderr are evidence, never a verdict, so a
- * command that prints `PASS` or forged JSON and exits 1 is still `failed`.
- *
- * Trust boundary, stated plainly: the commands are candidate code that runs
- * with the worker user's privileges, with a scrubbed environment, an isolated
- * HOME and TMPDIR, its own process group, a deadline and an output cap. The
- * worker is the trust root. The server recomputes every identity from its own
- * admission pins and verifies this report before it records anything.
- *
- * The worker credential files live in the same state directory as the attempt
- * roots, so where the root sits is not a defense: a candidate command running
- * as the worker user can read them. What the runner does guarantee is that the
- * root is a fresh 0700 subdirectory beside no credential file and that the
- * child environment is built from a closed list that names none of them.
- *
- * Time is bounded twice. Each command has the configured command deadline, and
- * the whole attempt (checkout, tool probes and commands) shares one code-owned
- * budget, so many slow commands cannot hold a worker for hours. A command still
- * running when the budget ends is cut and is `failed/deadline`; checks that had
- * not started are `unavailable/skipped`, which blocks a required check like any
- * other missing evidence. The checkout has its own, shorter deadline; an
- * exceeded checkout is `unavailable/revision_unavailable`.
- *
- * A command can lock directories or write-protect a tree, which nothing can
- * delete. Cleanup first gives the owner full access to every directory it
- * created, without following a symlink, so an attempt root never outlives its
- * attempt. It touches only paths below the attempt root.
- */
-
 const CHECK_ACTION = "quality.check";
 /** Where the runner keeps its attempt roots and how it names an unsafe one. */
 const CHECK_ATTEMPT_SCOPE: AttemptScope = Object.freeze({

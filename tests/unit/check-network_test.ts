@@ -8,7 +8,6 @@ import {
   realpathSync,
   rmSync,
   statSync,
-  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -605,122 +604,24 @@ test("a check network without its launcher refuses and starts nothing", async ()
   }
 });
 
-type AdministrationFixture = {
-  state: string;
-  repository: string;
-  administration: string;
-  request: Session["request"];
-};
-
-function administrationFixture(): AdministrationFixture {
+test("a check gets only its attempt root and cache as writable folders", async () => {
   const fixture = sessionFixture([]);
-  const administration = join(fixture.repository, ".git", "worktrees", "w1");
-  mkdirSync(administration, { recursive: true });
-  writeFileSync(
-    join(fixture.request.worktree, ".git"),
-    `gitdir: ${administration}\n`,
-  );
-  return {
-    state: fixture.state,
-    repository: fixture.repository,
-    administration,
-    request: { ...fixture.request, administration },
-  };
-}
-
-async function openWith(
-  fixture: AdministrationFixture,
-  request: Session["request"],
-) {
-  const network = createCheckNetwork({
-    stateDir: fixture.state,
-    gateway: false,
-    ...stubLaunchers,
-  });
-  return await network.open(request);
-}
-
-function cleanUp(fixture: { state: string; repository: string }): void {
-  rmSync(fixture.state, { recursive: true, force: true });
-  rmSync(fixture.repository, { recursive: true, force: true });
-}
-
-test("the worktree's git folder, found before any check ran, is the only extra writable folder", async () => {
-  const fixture = administrationFixture();
   try {
-    const session = await openWith(fixture, fixture.request);
-    const writable = flagValues(
-      session.launch(["/bin/true"], {}).args,
-      "--rw",
-    );
-    assert(writable.includes(realpathSync(fixture.administration)));
-    assertEquals(writable, [
-      realpathSync(fixture.request.attemptRoot),
-      realpathSync(fixture.request.cacheDirectory),
-      realpathSync(fixture.administration),
-    ]);
-  } finally {
-    cleanUp(fixture);
-  }
-});
-
-test("a check that rewrites the worktree's .git file cannot move the writable folder", async () => {
-  const fixture = administrationFixture();
-  try {
-    writeFileSync(
-      join(fixture.request.worktree, ".git"),
-      `gitdir: ${fixture.state}\n`,
-    );
-    const session = await openWith(fixture, fixture.request);
-    const args = session.launch(["/bin/true"], {}).args;
-    const writable = flagValues(args, "--rw");
-    assertEquals(writable.includes(realpathSync(fixture.state)), false);
-    assert(writable.includes(realpathSync(fixture.administration)));
-    assertEquals(flagValues(args, "--hide"), [realpathSync(fixture.state)]);
-  } finally {
-    cleanUp(fixture);
-  }
-});
-
-test("a git folder outside the repository's worktrees folder is refused", async () => {
-  const fixture = administrationFixture();
-  const escape = join(fixture.repository, ".git", "worktrees", "escape");
-  symlinkSync(fixture.state, escape);
-  try {
-    for (
-      const administration of [
-        fixture.state,
-        fixture.repository,
-        join(fixture.repository, ".git"),
-        escape,
-        join(fixture.state, "missing"),
-      ]
-    ) {
-      let refusal: unknown;
-      try {
-        await openWith(fixture, { ...fixture.request, administration });
-      } catch (error) {
-        refusal = error;
-      }
-      assert(refusal instanceof CheckNetworkUnavailableError, administration);
-    }
-  } finally {
-    cleanUp(fixture);
-  }
-});
-
-test("a worktree with no known git folder gets no extra writable folder", async () => {
-  const fixture = administrationFixture();
-  try {
-    const session = await openWith(fixture, {
-      ...fixture.request,
-      administration: undefined,
+    const network = createCheckNetwork({
+      stateDir: fixture.state,
+      gateway: false,
+      ...stubLaunchers,
     });
+    const session = await network.open(fixture.request);
     assertEquals(
-      flagValues(session.launch(["/bin/true"], {}).args, "--rw").length,
-      2,
+      flagValues(session.launch(["/bin/true"], {}).args, "--rw"),
+      [
+        realpathSync(fixture.request.attemptRoot),
+        realpathSync(fixture.request.cacheDirectory),
+      ],
     );
   } finally {
-    cleanUp(fixture);
+    rmSync(fixture.state, { recursive: true, force: true });
+    rmSync(fixture.repository, { recursive: true, force: true });
   }
 });
