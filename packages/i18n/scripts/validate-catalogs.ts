@@ -58,6 +58,7 @@ const namespacePrefixes = [
   "mentions.",
   // Batches (#58): the list, the start page and a batch's own page.
   "batches.",
+  "overview.",
   // Provider copy: `integrations.<slug>.*` is the one namespace where a provider's
   // own strings live, and `check-provider-literals.ts` exempts exactly it. The two
   // rails have to agree, so the prefix is allowed here rather than the keys moved.

@@ -96,16 +96,6 @@ function Detail({
   readonly value: string;
   readonly variant?: "identifier" | "timestamp";
 }) {
-  /**
-   * A labelled, scrollable source block. The accessible name comes from a
-   * visible heading instead of an `aria-label` on the `<pre>`: `<pre>` maps to
-   * role `generic`, which prohibits an accessible name (axe
-   * `aria-prohibited-attr`). The block therefore takes `role="region"` — a role
-   * that legitimately names — and points at that heading, so the keyboard stop
-   * `state="overflowing"` creates for `.ui-code-block`'s always-`overflow:auto`
-   * box (WCAG 2.1.1 scrollable region) is a named stop rather than an anonymous
-   * one.
-   */
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <dt className="text-sm text-foreground/70">{label}</dt>

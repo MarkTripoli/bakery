@@ -703,7 +703,7 @@ export function MachineDetailPage(
   const readouts = workerData && !missing
     ? (
       <div
-        className="flex flex-wrap items-center gap-6"
+        className="flex flex-wrap items-center gap-6 pt-2 pb-4"
         data-ui-region="machine-readouts"
       >
         {isRetired ? null : (

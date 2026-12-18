@@ -1,0 +1,9 @@
+:root {
+  --target-min: var(--target-coarse);
+}
+
+@media (pointer: fine) {
+  :root {
+    --target-min: var(--target-fine);
+  }
+}

@@ -214,7 +214,7 @@ function CodeBox(
       <pre
         aria-label={scrolls ? label : undefined}
         className={cn(
-          "ui-markdown__code m-0 box-border w-0 min-w-full overflow-x-auto whitespace-pre rounded-md bg-muted p-4 font-mono text-sm leading-6 text-foreground outline-none [font-variant-ligatures:none] [overflow-wrap:normal]",
+          "m-0 box-border w-0 min-w-full overflow-x-auto whitespace-pre rounded-md bg-muted p-4 font-mono text-sm leading-6 text-foreground outline-none [font-variant-ligatures:none] [overflow-wrap:normal]",
           fade.left && !fade.right &&
             "[mask-image:linear-gradient(to_right,transparent,black_1.5rem)]",
           fade.right && !fade.left &&

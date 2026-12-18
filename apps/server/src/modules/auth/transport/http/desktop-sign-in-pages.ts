@@ -57,10 +57,6 @@ function escapeHtml(value: string): string {
     .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-/**
- * Colours are the design tokens of `apps/web/src/styles/legacy/foundations/theme.css`
- * (light, then dark), copied in as values: these pages load no app CSS.
- */
 const STYLE = `
 :root{color-scheme:light dark;--fg:#141A24;--fg-muted:#5D6675;--canvas:#F5F6F8;--surface:#FFFFFF;--border:#E3E6EB;--control-border:#8A939F;--primary:#141A24;--primary-fg:#FFFFFF;--primary-hover:#262E3B;--focus:#0B63C6;font-family:Geist,system-ui,sans-serif;line-height:1.5;color:var(--fg);background:var(--canvas)}
 @media (prefers-color-scheme:dark){:root{--fg:#F2F4F8;--fg-muted:#A3ACBA;--canvas:#0B0E14;--surface:#12161E;--border:#2D3542;--control-border:#59657A;--primary:#F2F4F8;--primary-fg:#0B0E14;--primary-hover:#DCE0E7;--focus:#4A93E6}}

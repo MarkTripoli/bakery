@@ -2456,7 +2456,7 @@ async function fileActions(page: Page) {
     return page.locator('[data-ui-region="tool-artifacts-viewer"]');
   }
   await trigger.click();
-  return page.locator(".ui-popover__content");
+  return page.locator('[data-slot="popover-content"]');
 }
 
 test("a task artifact opens in the viewer and pages through the file list", async ({ page }) => {
@@ -3013,7 +3013,7 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
       .toBeLessThan(triggerBox.height);
     expect(triggerBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
     await actionsTrigger.click();
-    const rows = page.locator(".ui-popover__content li");
+    const rows = page.locator('[data-slot="popover-content"] li');
     const shown = await rows.evaluateAll((items) =>
       items.map((item) => ({
         height: item.getBoundingClientRect().height,

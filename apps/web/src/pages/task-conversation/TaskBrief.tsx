@@ -357,7 +357,7 @@ function TaskBriefForm(
       data-ui-region="task-brief"
       noValidate
       onSubmit={(event) => void save(event)}
-      className="flex flex-col gap-3 font-sans text-sm text-foreground"
+      className="flex scroll-mb-2 flex-col gap-3 font-sans text-sm text-foreground"
     >
       {locked && (
         <Notice

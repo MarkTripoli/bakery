@@ -1,0 +1,178 @@
+:root {
+  --border-default: 1px;
+  --border-none: 0;
+  --corner: calc(var(--ui-scale) * 0.875rem);
+  --corner-xl: calc(var(--corner) * 1.25);
+  --crumb-h: calc(var(--ui-scale) * 3.8125rem);
+  --duration-disclosure: 180ms;
+  --duration-reduced: 1ms;
+  --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
+  --focus-offset: 2px;
+  --focus-width: 2px;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --font-sans: Geist, system-ui, sans-serif;
+  --font-ui: Inter, system-ui, sans-serif;
+  --layer-sticky: 1;
+  --layer-tooltip: 1;
+  --layout-measure-prose: 68ch;
+  --layout-sidebar: 204px;
+  --radius-circle: 50%;
+  --radius-control: 4px;
+  --radius-lg: 8px;
+  --radius-md: 6px;
+  --radius-sheet: 12px;
+  --radius-sm: 4px;
+  --size-checkbox: 16px;
+  --size-dismiss: 28px;
+  --size-field: 34px;
+  --size-row: 44px;
+  --sp-32: 32px;
+  --sp-8: 8px;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --target-coarse: 44px;
+  --target-fine: 28px;
+  --text-body: 400 13px/19px var(--font-ui);
+  --text-heading: 500 22px/28px var(--font-ui);
+  --text-small: 400 12px/16px var(--font-ui);
+  --text-small-medium: 500 12px/16px var(--font-ui);
+  --text-title: 600 15px/21px var(--font-ui);
+  --type-auth-body: 400 14px/21px var(--font-sans);
+  --type-auth-button: 500 14px/22px var(--font-sans);
+  --type-body: 400 14px/20px var(--font-sans);
+  --type-data: 400 13px/20px var(--font-mono);
+  --type-heading-page: 600 24px/32px var(--font-sans);
+  --type-heading-subsection: 600 16px/24px var(--font-sans);
+  --type-hint: 400 13px/20px var(--font-sans);
+  --type-label: 500 13px/20px var(--font-sans);
+  --ui-scale: 0.875;
+  --accent: #5560cc;
+  --accent-fill: #5e6ad2;
+  --accent-hover: #4a55be;
+  --accent-ink: #ffffff;
+  --accent-wash: #0000000f;
+  --ambient:
+    radial-gradient(
+    56rem 36rem at 10% -8%,
+    rgba(94, 106, 210, 0.1),
+    transparent 62%
+  ),
+    radial-gradient(
+    44rem 30rem at 94% 2%,
+    rgba(40, 42, 48, 0.07),
+    transparent 60%
+  ),
+    radial-gradient(
+    40rem 28rem at 52% 52%,
+    rgba(40, 42, 48, 0.06),
+    transparent 66%
+  ),
+    radial-gradient(
+    46rem 30rem at 82% 104%,
+    rgba(94, 106, 210, 0.08),
+    transparent 62%
+  ),
+    radial-gradient(
+    30rem 22rem at 16% 82%,
+    rgba(40, 42, 48, 0.05),
+    transparent 66%
+  );
+  --background: #eeeef0;
+  --bg-amber-soft: var(--warning-soft);
+  --bg-card: var(--card);
+  --bg-danger-soft: var(--danger-soft);
+  --bg-elevated: var(--popover);
+  --bg-hover: var(--accent-wash);
+  --bg-hover-strong: var(--accent-wash);
+  --bg-panel: var(--card);
+  --bg-selected: var(--accent-wash);
+  --bg-subtle: var(--muted);
+  --bg-success-soft: var(--success-soft);
+  --bg-workspace: var(--background);
+  --border: #00000014;
+  --border-control: var(--input);
+  --border-hairline: var(--border);
+  --border-input: #7c8089;
+  --border-strong: var(--input);
+  --card: #ffffff94;
+  --cmd-bg: var(--popover);
+  --cmd-border: var(--border);
+  --cmd-ink: var(--popover-foreground);
+  --cmd-key: var(--muted);
+  --cmd-muted: var(--muted-foreground);
+  --cmd-selected: var(--accent-wash);
+  --cmd-shortcut: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--input);
+  --color-canvas: var(--background);
+  --color-control-border: var(--input);
+  --color-destructive: #be3341;
+  --color-fg: var(--foreground);
+  --color-fg-disabled: #9aa3b1;
+  --color-fg-muted: var(--muted-foreground);
+  --color-focus: #0b63c6;
+  --color-presence-1: #2563eb;
+  --color-presence-1-surface: #cfddfb;
+  --color-presence-2: #c2410c;
+  --color-presence-2-surface: #f2d5ca;
+  --color-presence-3: #15803d;
+  --color-presence-3-surface: #cce3d4;
+  --color-presence-4: #7e22ce;
+  --color-presence-4-surface: #e3cef4;
+  --color-presence-5: #be185d;
+  --color-presence-5-surface: #f1ccdb;
+  --color-presence-6: #0f766e;
+  --color-presence-6-surface: #cae1df;
+  --color-primary: #141a24;
+  --color-primary-foreground: #ffffff;
+  --color-primary-hover: #262e3b;
+  --color-status-neutral: var(--muted-foreground);
+  --color-status-neutral-surface: var(--muted);
+  --color-status-success: var(--success);
+  --color-status-success-surface: var(--success-soft);
+  --color-status-warning: var(--warning);
+  --color-status-warning-surface: var(--warning-soft);
+  --color-surface: var(--card);
+  --color-surface-raised: var(--card);
+  --color-surface-subtle: var(--card);
+  --danger: #cf4d4d;
+  --danger-soft: color-mix(in oklab, var(--danger) 14%, transparent);
+  --foreground: #282a30;
+  --ink-muted: var(--muted-foreground);
+  --ink-primary: var(--foreground);
+  --ink-secondary: var(--muted-foreground);
+  --ink-strong: var(--foreground);
+  --input: #00000024;
+  --muted: #0000000a;
+  --muted-foreground: #5c5b63;
+  --orange: #a94a1b;
+  --popover: #ffffffd9;
+  --popover-foreground: #282a30;
+  --primary: #5e6ad2;
+  --ring: #7070ff;
+  --secondary: #ffffffcc;
+  --status-amber: #804e05;
+  --status-green: #10673b;
+  --status-red: #a33015;
+  --success: #1f8a37;
+  --success-soft: color-mix(in oklab, var(--success) 14%, transparent);
+  --warning: #a16207;
+  --warning-soft: color-mix(in oklab, var(--warning) 14%, transparent);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --crumb-h: calc(var(--ui-scale) * 3.25rem);
+    --ui-scale: 1;
+  }
+}

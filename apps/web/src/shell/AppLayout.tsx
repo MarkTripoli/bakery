@@ -31,7 +31,6 @@ import { useOrganizationSwitch } from "./use-organization-switch.ts";
 import { useRecentTasks } from "./use-recent-tasks.ts";
 import { roleMessageKey } from "../app/organization-role.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
-import "../styles/legacy/index.css";
 import { AppShell } from "@/components/shell/app-shell";
 import {
   CommandSearch,
@@ -380,6 +379,9 @@ function usePageTitle(pathname: string): string | undefined {
   }
   if (pathname === "/delivery") {
     return translate("shell.navigation.delivery");
+  }
+  if (pathname === "/overview") {
+    return translate("shell.navigation.overview");
   }
   if (
     pathname === INSTALLATION_INTEGRATIONS_PATH ||
