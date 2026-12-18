@@ -3470,6 +3470,8 @@
   "delivery.empty.period.body": "No pull request was merged and no task was delivered between {from} and {to}.",
   "delivery.empty.period.action": "Show last 30 days",
   "settings.audit.title": "Activity log",
+  "settings.audit.rail.title": "Kept for good",
+  "settings.audit.rail.body": "Entries can't be edited or removed. Export them for your own records at any time.",
   "settings.audit.description.organization": "Changes to members, roles and settings in {organization}, newest first.",
   "settings.audit.description.installation": "Changes that affect every organization, newest first.",
   "settings.audit.loading": "Loading the activity log.",

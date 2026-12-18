@@ -40,7 +40,7 @@ function AuthThemeButton() {
 export function AuthFrame({ children }: { readonly children: ReactNode }) {
   return (
     <div
-      className="flex min-h-dvh flex-col bg-muted/40 pb-12 font-sans text-foreground antialiased dark:bg-background"
+      className="flex min-h-dvh flex-col bg-background pb-[calc(3rem+env(safe-area-inset-bottom))] font-sans text-foreground antialiased"
       data-slot="auth-frame"
     >
       <header
@@ -49,15 +49,15 @@ export function AuthFrame({ children }: { readonly children: ReactNode }) {
       >
         <AuthThemeButton />
       </header>
-      <main className="m-auto flex w-full max-w-100 min-w-0 flex-col gap-6 px-4 wrap-anywhere">
+      <main className="m-auto flex w-full max-w-104 min-w-0 flex-col gap-7 px-4 wrap-anywhere md:px-6">
         <div
-          className="flex items-center justify-center gap-2.5 text-base font-semibold"
+          className="flex items-center justify-center gap-3 text-xl font-semibold"
           data-slot="auth-brand"
         >
           <LogoMark />
           <span aria-hidden="true">Bakery</span>
         </div>
-        <Card className="[--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(8)]">
+        <Card className="rounded-xl [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(8)]">
           <CardContent className="gap-5">{children}</CardContent>
         </Card>
       </main>
@@ -75,7 +75,7 @@ export function AuthHeading(
   return (
     <div className="flex flex-col gap-1.5 text-center" {...props}>
       <h1
-        className="text-xl font-semibold tracking-tight text-balance outline-none"
+        className="text-2xl font-semibold tracking-tight text-balance outline-none"
         tabIndex={-1}
       >
         {title}

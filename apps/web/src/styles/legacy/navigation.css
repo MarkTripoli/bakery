@@ -122,39 +122,6 @@
   }
 }
 
-.bakery-app-shell[data-appearance="installation"],
-.bakery-app-shell[data-appearance="installation"] .bakery-app-shell__header {
-  background: var(--background);
-}
-
-[data-theme="dark"] .bakery-app-shell[data-appearance="installation"],
-[data-theme="dark"]
-  .bakery-app-shell[data-appearance="installation"]
-  .bakery-app-shell__header {
-  background: var(--card);
-}
-
-.bakery-app-shell[data-appearance="installation"] .bakery-app-shell__header {
-  padding-inline: var(--space-8);
-}
-
-.bakery-app-shell[data-appearance="installation"] .bakery-app-shell__main {
-  padding-block-start: calc(var(--space-8) + var(--space-1));
-}
-
-@media (max-width: 743px) {
-  .bakery-app-shell[data-appearance="installation"].bakery-app-shell--sheet
-    .bakery-app-shell__header {
-    min-block-size: calc(var(--target-coarse) + var(--space-3));
-    padding-block: var(--space-0);
-    padding-inline: max(var(--space-3), env(safe-area-inset-left))
-      max(var(--space-3), env(safe-area-inset-right));
-  }
-  .bakery-app-shell[data-appearance="installation"] .bakery-app-shell__main {
-    padding-block-start: var(--space-8);
-  }
-}
-
 .bakery-app-shell[data-appearance="organization"],
 .bakery-app-shell[data-appearance="organization"] .bakery-app-shell__header {
   background: var(--background);

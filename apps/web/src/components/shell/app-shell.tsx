@@ -49,7 +49,7 @@ export type AppShellProps = Readonly<{
   navigationDismissLabel?: string;
   state?: "default" | "loading" | "error";
   variant?: AppShellVariant;
-  appearance?: "installation" | "organization";
+  appearance?: "organization";
 }>;
 
 function SkipLink({ label }: { readonly label: string }) {

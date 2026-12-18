@@ -66,6 +66,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { PageHero } from "@/components/ui/page-hero";
+import { PANEL_SURFACE } from "@/components/ui/panel";
 import { Notice } from "../../pages/task-conversation/Notice.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 
@@ -171,8 +172,7 @@ export function NoticeButton(
 const ON_PAGE_MUTED = "text-subtle";
 const SOURCE_ITEM =
   "aria-checked:border-foreground/40 aria-checked:bg-accent aria-checked:font-medium pointer-coarse:h-11";
-const CARD =
-  "frost-card rounded-lg border bg-card text-card-foreground shadow-(--shadcn-panel-shadow) reduced-transparency:bg-solid reduced-transparency:bg-none reduced-transparency:backdrop-filter-none";
+const CARD = PANEL_SURFACE;
 
 function IconAction(
   { icon: Icon, label, onClick }: {

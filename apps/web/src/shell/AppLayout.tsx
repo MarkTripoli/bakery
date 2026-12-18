@@ -672,8 +672,6 @@ function ShellFrame() {
     <AppShell
       appearance={viewport === "phone"
         ? undefined
-        : installationSettings
-        ? "installation"
         : organizationSettings
         ? "organization"
         : undefined}
