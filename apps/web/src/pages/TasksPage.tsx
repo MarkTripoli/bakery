@@ -1,5 +1,8 @@
 import {
+  type ComponentProps,
+  lazy,
   type ReactNode,
+  Suspense,
   useEffect,
   useId,
   useMemo,
@@ -85,7 +88,6 @@ import { kindText } from "./files/files-state.ts";
 import { TaskStartRun } from "./TaskStartRun.tsx";
 import { TaskSessionView } from "./task-session-view.tsx";
 import { isContentTask } from "./task-conversation/model.ts";
-import { TaskConversation } from "./task-conversation/TaskConversation.tsx";
 import type { PlanReviewAsk } from "./task-conversation/WorkflowPlan.tsx";
 
 import { useTaskReadSync } from "./task-read-sync.ts";
@@ -111,6 +113,12 @@ import {
 } from "../shell/offline-read.tsx";
 
 const ArtifactLink = createLink(ArtifactPreview);
+
+const TaskConversation = lazy(() =>
+  import("./task-conversation/TaskConversation.tsx").then((module) => ({
+    default: module.TaskConversation,
+  }))
+);
 
 export function TasksPage(
   {
@@ -303,147 +311,19 @@ function Detail(
   });
   // A failed refresh keeps the last good read mounted, so the run controls
   // keep their uncertain receipt.
-  const task = query.data;
-  if (task && !missing && !forbidden) {
-    return (
-      <TaskConversation
-        task={task}
-        references={references}
-        questionDefaults={questionDefaults}
-        planOpen={landingStep?.kind === "question" ||
-          landingStep?.kind === "approval"}
-        arrivedToReply={landingStep?.kind === "message"}
-        banner={
-          <>
-            {viewport === "phone" && isContentTask(task) &&
-              task.currentRunId && (
-              <VideoReadNotice
-                key={`video-read-${task.currentRunId}`}
-                runId={task.currentRunId}
-              />
-            )}
-            {partGone && (
-              <Notice tone="information">
-                {t("notifications.landing.partGone")}
-              </Notice>
-            )}
-          </>
-        }
-        onReviewStep={() => {
-          setReviewAsk(null);
-          reviewStep();
-        }}
-        onReviewPlan={(ask) => {
-          setReviewAsk(ask);
-          reviewStep();
-        }}
-        state={syncConnectivity === "reconnecting" ? "reconnecting" : "ready"}
-        renderStepReview={() =>
-          reviewingStep && task.currentRunId
-            ? (
-              <StepApprovalPane
-                key={`${task.currentRunId}-${reviewAsk ?? "review"}`}
-                initialAsk={reviewAsk}
-                content={isContentTask(task)}
-                description={task.description}
-                taskId={id}
-                runId={task.currentRunId}
-                online={online}
-                onClose={() => setReviewingStep(false)}
-                onDecided={(decision, announcement) => {
-                  setReviewingStep(false);
-                  setDecisionNote(
-                    announcement ??
-                      t(`tasks.stepApproval.announce.${decision}`),
-                  );
-                  globalThis.setTimeout(
-                    () => document.getElementById("task-run-heading")?.focus(),
-                    0,
-                  );
-                }}
-              />
-            )
-            : null}
-        taskContent={task.currentRunId && isContentTask(task)
-          ? (
-            <>
-              {reviewingStep ? null : (
-                <RunMediaPanel
-                  key={`video-${task.currentRunId}`}
-                  taskId={id}
-                  runId={task.currentRunId}
-                />
-              )}
-              <TaskArtifactPane
-                key={task.currentRunId}
-                taskId={id}
-                runId={task.currentRunId}
-                drafts={contentDrafts(t)}
-                connectivity={syncConnectivity}
-                onShown={setShownArtifactId}
-              />
-            </>
-          )
-          : undefined}
-        extras={
-          <>
-            <div aria-live="polite" role="status" className="sr-only">
-              {arrival}
-            </div>
-            <div
-              aria-live="polite"
-              role="status"
-              className="sr-only"
-              data-ui-region="step-approval-announcement"
-            >
-              {decisionNote}
-            </div>
-            {!online && (
-              <Notice tone="warning">
-                {t("tasks.live.offline")}
-              </Notice>
-            )}
-            {query.isError && (
-              <Notice
-                tone="warning"
-                action={
-                  <Button
-                    variant="outline"
-                    onClick={() => void query.refetch()}
-                  >
-                    {t("tasks.live.retry")}
-                  </Button>
-                }
-              >
-                {t("tasks.detail.refreshFailed")}
-              </Notice>
-            )}
-            <TaskLiveReads
-              task={task}
-              enabled={!query.isError && valid}
-              landingStepId={landingStepId}
-              onReviewStep={reviewStep}
-              onConnectivity={setSyncConnectivity}
-              artifacts={task.currentRunId
-                ? (
-                  <TaskArtifacts
-                    hideEmpty
-                    taskId={id}
-                    presentation="run"
-                    runId={task.currentRunId}
-                    drafts={isContentTask(task) ? contentDrafts(t) : undefined}
-                    shownAbove={shownArtifactId}
-                  />
-                )
-                : undefined}
-            />
-            {task.currentRunId ? null : <TaskArtifacts hideEmpty taskId={id} />}
-          </>
-        }
-      />
-    );
-  }
-  return (
+  const loadingRows = (
+    <div
+      aria-busy="true"
+      aria-label={t("tasks.detail.loading")}
+      className="flex flex-col gap-4"
+    >
+      {[0, 1, 2].map((row) => <Skeleton className="h-10 w-full" key={row} />)}
+    </div>
+  );
+  const detailFrame = (
+    state: ComponentProps<typeof TaskSessionView>["state"],
+    body: ReactNode,
+  ) => (
     <TaskSessionView
       layout={viewport === "phone" ? "sheet" : "rail"}
       title={t("tasks.detail.pageTitle")}
@@ -451,74 +331,213 @@ function Detail(
         { label: t("tasks.queue.title"), href: "/tasks" },
         { label: t("tasks.detail.pageTitle") },
       ]}
-      state={forbidden
-        ? "forbidden"
-        : missing || query.isError || scopeFailure !== null
-        ? "error"
-        : query.isPending && online
-        ? "loading"
-        : "ready"}
+      state={state}
       messages={[]}
     >
-      {forbidden
-        ? <NoAccess page={t("tasks.queue.title")} />
-        : missing
-        ? (
-          <NothingHereState
-            title={t("tasks.detail.unavailable.title")}
-            description={t("tasks.detail.unavailable.body")}
-            action={{
-              label: t("tasks.detail.unavailable.back"),
-              onClick: () => void navigate(leaveDeadEnd({ to: "/tasks" })),
-            }}
-          />
-        )
-        : !online
-        ? <OfflineRead message={t("shell.states.areaOfflineTask")} page />
-        : query.isError || scopeFailure !== null
-        ? (
-          <LoadFailed
-            error={query.error}
-            title={t("tasks.detail.failed.title")}
-            description={t("tasks.error.description")}
-            action={
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="secondary"
-                  disabled={query.isFetching}
-                  aria-busy={query.isFetching || undefined}
-                  onClick={scopeFailure !== null
-                    ? scopeRestore.retry
-                    : () => void query.refetch()}
-                >
-                  {t(
-                    query.isFetching
-                      ? "tasks.live.retrying"
-                      : "tasks.live.retry",
-                  )}
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => void navigate({ to: "/tasks" })}
-                >
-                  {t("tasks.detail.unavailable.back")}
-                </Button>
-              </div>
-            }
-          />
-        )
-        : (
-          <div
-            aria-busy="true"
-            aria-label={t("tasks.detail.loading")}
-            className="flex flex-col gap-4"
-          >
-            {[0, 1, 2].map((row) => (
-              <Skeleton className="h-10 w-full" key={row} />
-            ))}
-          </div>
-        )}
+      {body}
     </TaskSessionView>
+  );
+  const task = query.data;
+  if (task && !missing && !forbidden) {
+    return (
+      <Suspense fallback={detailFrame("loading", loadingRows)}>
+        <TaskConversation
+          task={task}
+          references={references}
+          questionDefaults={questionDefaults}
+          planOpen={landingStep?.kind === "question" ||
+            landingStep?.kind === "approval"}
+          arrivedToReply={landingStep?.kind === "message"}
+          banner={
+            <>
+              {viewport === "phone" && isContentTask(task) &&
+                task.currentRunId && (
+                <VideoReadNotice
+                  key={`video-read-${task.currentRunId}`}
+                  runId={task.currentRunId}
+                />
+              )}
+              {partGone && (
+                <Notice tone="information">
+                  {t("notifications.landing.partGone")}
+                </Notice>
+              )}
+            </>
+          }
+          onReviewStep={() => {
+            setReviewAsk(null);
+            reviewStep();
+          }}
+          onReviewPlan={(ask) => {
+            setReviewAsk(ask);
+            reviewStep();
+          }}
+          state={syncConnectivity === "reconnecting" ? "reconnecting" : "ready"}
+          renderStepReview={() =>
+            reviewingStep && task.currentRunId
+              ? (
+                <StepApprovalPane
+                  key={`${task.currentRunId}-${reviewAsk ?? "review"}`}
+                  initialAsk={reviewAsk}
+                  content={isContentTask(task)}
+                  description={task.description}
+                  taskId={id}
+                  runId={task.currentRunId}
+                  online={online}
+                  onClose={() => setReviewingStep(false)}
+                  onDecided={(decision, announcement) => {
+                    setReviewingStep(false);
+                    setDecisionNote(
+                      announcement ??
+                        t(`tasks.stepApproval.announce.${decision}`),
+                    );
+                    globalThis.setTimeout(
+                      () =>
+                        document.getElementById("task-run-heading")?.focus(),
+                      0,
+                    );
+                  }}
+                />
+              )
+              : null}
+          taskContent={task.currentRunId && isContentTask(task)
+            ? (
+              <>
+                {reviewingStep ? null : (
+                  <RunMediaPanel
+                    key={`video-${task.currentRunId}`}
+                    taskId={id}
+                    runId={task.currentRunId}
+                  />
+                )}
+                <TaskArtifactPane
+                  key={task.currentRunId}
+                  taskId={id}
+                  runId={task.currentRunId}
+                  drafts={contentDrafts(t)}
+                  connectivity={syncConnectivity}
+                  onShown={setShownArtifactId}
+                />
+              </>
+            )
+            : undefined}
+          extras={
+            <>
+              <div aria-live="polite" role="status" className="sr-only">
+                {arrival}
+              </div>
+              <div
+                aria-live="polite"
+                role="status"
+                className="sr-only"
+                data-ui-region="step-approval-announcement"
+              >
+                {decisionNote}
+              </div>
+              {!online && (
+                <Notice tone="warning">
+                  {t("tasks.live.offline")}
+                </Notice>
+              )}
+              {query.isError && (
+                <Notice
+                  tone="warning"
+                  action={
+                    <Button
+                      variant="outline"
+                      onClick={() => void query.refetch()}
+                    >
+                      {t("tasks.live.retry")}
+                    </Button>
+                  }
+                >
+                  {t("tasks.detail.refreshFailed")}
+                </Notice>
+              )}
+              <TaskLiveReads
+                task={task}
+                enabled={!query.isError && valid}
+                landingStepId={landingStepId}
+                onReviewStep={reviewStep}
+                onConnectivity={setSyncConnectivity}
+                artifacts={task.currentRunId
+                  ? (
+                    <TaskArtifacts
+                      hideEmpty
+                      taskId={id}
+                      presentation="run"
+                      runId={task.currentRunId}
+                      drafts={isContentTask(task)
+                        ? contentDrafts(t)
+                        : undefined}
+                      shownAbove={shownArtifactId}
+                    />
+                  )
+                  : undefined}
+              />
+              {task.currentRunId
+                ? null
+                : <TaskArtifacts hideEmpty taskId={id} />}
+            </>
+          }
+        />
+      </Suspense>
+    );
+  }
+  return detailFrame(
+    forbidden
+      ? "forbidden"
+      : missing || query.isError || scopeFailure !== null
+      ? "error"
+      : query.isPending && online
+      ? "loading"
+      : "ready",
+    forbidden
+      ? <NoAccess page={t("tasks.queue.title")} />
+      : missing
+      ? (
+        <NothingHereState
+          title={t("tasks.detail.unavailable.title")}
+          description={t("tasks.detail.unavailable.body")}
+          action={{
+            label: t("tasks.detail.unavailable.back"),
+            onClick: () => void navigate(leaveDeadEnd({ to: "/tasks" })),
+          }}
+        />
+      )
+      : !online
+      ? <OfflineRead message={t("shell.states.areaOfflineTask")} page />
+      : query.isError || scopeFailure !== null
+      ? (
+        <LoadFailed
+          error={query.error}
+          title={t("tasks.detail.failed.title")}
+          description={t("tasks.error.description")}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                disabled={query.isFetching}
+                aria-busy={query.isFetching || undefined}
+                onClick={scopeFailure !== null
+                  ? scopeRestore.retry
+                  : () => void query.refetch()}
+              >
+                {t(
+                  query.isFetching ? "tasks.live.retrying" : "tasks.live.retry",
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => void navigate({ to: "/tasks" })}
+              >
+                {t("tasks.detail.unavailable.back")}
+              </Button>
+            </div>
+          }
+        />
+      )
+      : loadingRows,
   );
 }
 
