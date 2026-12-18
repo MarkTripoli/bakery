@@ -200,15 +200,15 @@ function QuestionRow(
             )}
           </p>
           {row.lines.map((line, index) => (
-            <p key={index} className="m-0 line-clamp-2 text-sm">{line}</p>
+            <p key={index} className="m-0 text-sm break-words">{line}</p>
           ))}
-          <p className="m-0 text-xs text-muted-foreground">
+          <p className="m-0 text-xs text-subtle">
             {translate("issues.work.question.asked" as never, {
               when: ago(row.askedAt, translate),
             })}
           </p>
           {canWrite ? null : (
-            <p className="m-0 text-xs text-muted-foreground">
+            <p className="m-0 text-xs text-subtle">
               {translate("issues.work.question.cannot" as never)}
             </p>
           )}
@@ -250,7 +250,7 @@ function RepositoryLine(
       title={
         <div className="flex flex-wrap items-center gap-2">
           <p className="m-0 text-sm">{target.role}</p>
-          <p className="m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-sm text-subtle">
             {repository.data
               ? `${repository.data.owner}/${repository.data.name}`
               : translate("issues.work.repositoryLoading" as never)}
@@ -349,7 +349,7 @@ function NoteLine(
     : "retry";
   return (
     <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-      <p className="m-0 text-sm text-muted-foreground">
+      <p className="m-0 text-sm text-subtle">
         {translate("issues.work.note.label" as never)}: {words}
       </p>
       {action === "view"
@@ -642,7 +642,7 @@ export function IssueWork(
               {reason !== null && !stopping && !cardReasons.includes(reason)
                 ? <p className="m-0 text-sm">{reasonSentence(reason)}</p>
                 : null}
-              <p className="m-0 text-sm text-muted-foreground">
+              <p className="m-0 text-sm text-subtle">
                 {[
                   translate(`issues.work.by.${byKey(by)}` as never, {
                     label: by.kind === "label" ? by.label ?? "" : "",
@@ -698,7 +698,7 @@ export function IssueWork(
               : null}
             {stopsBeforeStart(request)
               ? (
-                <p className="m-0 text-xs text-muted-foreground">
+                <p className="m-0 text-xs text-subtle">
                   {translate("issues.work.stop.beforeStart" as never)}
                 </p>
               )

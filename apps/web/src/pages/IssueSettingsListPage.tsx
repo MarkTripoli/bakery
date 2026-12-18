@@ -3,9 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Notice, PageFrame, PageTitle } from "@/components/page-layout";
-import { NothingHereState } from "@/components/states";
+import { Notice, PageFrame } from "@/components/page-layout";
+import { PageHero } from "@/components/ui/page-hero";
+import { Panel } from "@/components/ui/panel";
+import { LoadingRows } from "@/components/ui/list-state";
+import { IssueEmpty, IssueNoAccess } from "./issues/issue-states.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   connectionRepositoriesQueryOptions,
@@ -18,7 +20,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { IssueSourceNotConnectedState } from "@/components/issue-source-not-connected";
 import { sourceRows } from "./issue-sources.ts";
-import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import { useAccessRefusal } from "../app/no-access.tsx";
 import {
   badgeOf,
   formOf,
@@ -74,9 +76,9 @@ export function IssueSettingsListPage() {
 
   return (
     <PageFrame data-testid="issue-settings-list">
-      <PageTitle
+      <PageHero
+        lead={translate("issues.settings.description")}
         title={translate("issues.settings.title")}
-        subtitle={translate("issues.settings.description")}
       />
       {notAdmin && !refused && !notConnected
         ? (
@@ -86,11 +88,11 @@ export function IssueSettingsListPage() {
         )
         : null}
       {refused
-        ? <NoAccess page={translate("issues.settings.title")} />
+        ? <IssueNoAccess page={translate("issues.settings.title")} />
         : loading
         ? (
           <LoadingArea page>
-            <Skeleton className="h-9 w-full" data-shape="row" />
+            <LoadingRows label={translate("issues.settings.title")} rows={3} />
           </LoadingArea>
         )
         : failed
@@ -126,9 +128,9 @@ export function IssueSettingsListPage() {
         )
         : rows.length === 0
         ? (
-          <NothingHereState
+          <IssueEmpty
             title={translate("issues.settings.empty.title")}
-            description={translate("issues.settings.empty.description")}
+            body={translate("issues.settings.empty.description")}
             action={isAdmin
               ? {
                 label: translate("issues.settings.empty.open"),
@@ -141,84 +143,86 @@ export function IssueSettingsListPage() {
           />
         )
         : (
-          <ul
-            className="m-0 flex list-none flex-col divide-y rounded-lg border p-0"
-            data-testid="issue-settings-rows"
-          >
-            {rows.map((row) => {
-              const form = formOf(row.source);
-              const badge = badgeOf(row.source);
-              const age = readAgeOf(row.source, now);
-              const name = `${row.repository.owner}/${row.repository.name}`;
-              return (
-                <li
-                  className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between"
-                  data-testid="issue-settings-row"
-                  key={row.repository.id}
-                >
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <span className="text-sm font-medium break-words">
-                      {name}
-                    </span>
-                    <span className="text-sm text-muted-foreground">
-                      {form.enabled
-                        ? translate("issues.settings.row.taking", {
-                          label: form.start,
-                          automatic: translate(
-                            form.automatic
-                              ? "issues.settings.row.automatic"
-                              : "issues.settings.row.manual",
-                          ),
-                        })
-                        : translate("issues.settings.row.notTaking")}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={BADGE_VARIANT[badge]}>
-                      {translate(`issues.settings.badge.${badge}` as never)}
-                    </Badge>
-                    {age === null
-                      ? null
-                      : (
-                        <span className="text-sm text-muted-foreground">
-                          {age === "now"
-                            ? translate("issues.settings.read.now")
-                            : translate(
-                              `issues.settings.read.${age.unit}` as never,
-                              { count: age.count },
-                            )}
-                        </span>
-                      )}
-                    <Button
-                      className="pointer-coarse:h-11"
-                      disabled={offline}
-                      onClick={() => {
-                        if (row.source === null) {
+          <Panel className="min-w-0">
+            <ul
+              className="m-0 flex list-none flex-col divide-y divide-line p-0"
+              data-testid="issue-settings-rows"
+            >
+              {rows.map((row) => {
+                const form = formOf(row.source);
+                const badge = badgeOf(row.source);
+                const age = readAgeOf(row.source, now);
+                const name = `${row.repository.owner}/${row.repository.name}`;
+                return (
+                  <li
+                    className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between"
+                    data-testid="issue-settings-row"
+                    key={row.repository.id}
+                  >
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="text-sm font-medium break-words">
+                        {name}
+                      </span>
+                      <span className="text-sm text-subtle">
+                        {form.enabled
+                          ? translate("issues.settings.row.taking", {
+                            label: form.start,
+                            automatic: translate(
+                              form.automatic
+                                ? "issues.settings.row.automatic"
+                                : "issues.settings.row.manual",
+                            ),
+                          })
+                          : translate("issues.settings.row.notTaking")}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={BADGE_VARIANT[badge]}>
+                        {translate(`issues.settings.badge.${badge}` as never)}
+                      </Badge>
+                      {age === null
+                        ? null
+                        : (
+                          <span className="text-sm text-subtle">
+                            {age === "now"
+                              ? translate("issues.settings.read.now")
+                              : translate(
+                                `issues.settings.read.${age.unit}` as never,
+                                { count: age.count },
+                              )}
+                          </span>
+                        )}
+                      <Button
+                        className="pointer-coarse:h-11"
+                        disabled={offline}
+                        onClick={() => {
+                          if (row.source === null) {
+                            void navigate({
+                              to: "/tasks/issues",
+                              search: { choose: true },
+                            });
+                            return;
+                          }
                           void navigate({
-                            to: "/tasks/issues",
-                            search: { choose: true },
+                            to: "/tasks/issues/settings/$sourceId",
+                            params: { sourceId: row.source.id },
                           });
-                          return;
-                        }
-                        void navigate({
-                          to: "/tasks/issues/settings/$sourceId",
-                          params: { sourceId: row.source.id },
-                        });
-                      }}
-                      type="button"
-                      variant={row.source === null ? "default" : "outline"}
-                    >
-                      {translate(
-                        row.source === null
-                          ? "issues.settings.row.setUp"
-                          : "issues.settings.row.open",
-                      )}
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                        }}
+                        type="button"
+                        variant={row.source === null ? "default" : "outline"}
+                      >
+                        {translate(
+                          row.source === null
+                            ? "issues.settings.row.setUp"
+                            : "issues.settings.row.open",
+                        )}
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
         )}
     </PageFrame>
   );

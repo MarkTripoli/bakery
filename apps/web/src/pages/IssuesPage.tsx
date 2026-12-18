@@ -14,10 +14,15 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Notice, PageFrame, PageTitle, Panel } from "@/components/page-layout";
-import { NothingHereState } from "@/components/states";
+import { Notice, PageFrame } from "@/components/page-layout";
+import { PageHero } from "@/components/ui/page-hero";
+import { Panel } from "@/components/ui/panel";
 import { IssueSourceNotConnectedState } from "@/components/issue-source-not-connected";
-import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
+import {
+  IssueEmpty,
+  IssueFailed,
+  IssueNoAccess,
+} from "./issues/issue-states.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   connectionRepositoriesQueryOptions,
@@ -27,7 +32,7 @@ import {
   ticketSourcesListQueryOptions,
 } from "../api/query.ts";
 import { asyncKindForError } from "../app/async-state.ts";
-import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import { useAccessRefusal } from "../app/no-access.tsx";
 import { usePagedFocus } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -324,12 +329,12 @@ export function IssuesPage() {
         <PageFrame wide data-testid="issues-page">
           <div className="flex min-w-0 flex-col gap-4">
             <WorkTabs selected="issues" />
-            <PageTitle
+            <PageHero
+              lead={translate("issues.description")}
               title={translate("issues.title")}
-              subtitle={translate("issues.description")}
             />
           </div>
-          <NoAccess page={translate("issues.title")} />
+          <IssueNoAccess page={translate("issues.title")} />
         </PageFrame>
       </>
     );
@@ -341,10 +346,10 @@ export function IssuesPage() {
       <PageFrame wide data-testid="issues-page">
         <div className="flex min-w-0 flex-col gap-4">
           <WorkTabs selected="issues" />
-          <PageTitle
-            title={translate("issues.title")}
-            subtitle={translate("issues.description")}
+          <PageHero
             actions={actions}
+            lead={translate("issues.description")}
+            title={translate("issues.title")}
           />
         </div>
         <StartWorkNotices
@@ -395,43 +400,32 @@ export function IssuesPage() {
               <div className="flex min-w-0 flex-1 flex-col gap-4">
                 {sources.isSuccess && enabledSources.length === 0
                   ? (
-                    <Panel>
-                      <NothingHereState
-                        size="panel"
-                        scene="empty-workers"
-                        title={translate("issues.notTaking.title")}
-                        description={translate(
-                          isAdmin
-                            ? "issues.notTaking.description"
-                            : "issues.notTaking.askAdmin",
-                        )}
-                      />
-                    </Panel>
+                    <IssueEmpty
+                      title={translate("issues.notTaking.title")}
+                      body={translate(
+                        isAdmin
+                          ? "issues.notTaking.description"
+                          : "issues.notTaking.askAdmin",
+                      )}
+                    />
                   )
                   : issues.isError && rows.length === 0
                   ? (
-                    <Panel>
-                      <LoadFailedState
-                        scene={loadOffline ? "offline" : "server-error"}
-                        title={translate(
-                          loadOffline
-                            ? "issues.offline.title"
-                            : "issues.error.title",
-                        )}
-                        description={translate(
-                          loadOffline
-                            ? "issues.offline.description"
-                            : "issues.error.description",
-                        )}
-                        action={
-                          <LoadFailedAction
-                            onClick={() => void issues.refetch()}
-                          >
-                            {translate("issues.retry")}
-                          </LoadFailedAction>
-                        }
-                      />
-                    </Panel>
+                    <IssueFailed
+                      kind={loadOffline ? "offline" : "server-error"}
+                      title={translate(
+                        loadOffline
+                          ? "issues.offline.title"
+                          : "issues.error.title",
+                      )}
+                      body={translate(
+                        loadOffline
+                          ? "issues.offline.description"
+                          : "issues.error.description",
+                      )}
+                      retryLabel={translate("issues.retry")}
+                      onRetry={() => void issues.refetch()}
+                    />
                   )
                   : (
                     <div className="flex min-w-0 flex-col gap-4">
@@ -514,7 +508,7 @@ export function IssuesPage() {
                       </div>
                       {age !== null
                         ? (
-                          <p className="text-sm text-muted-foreground">
+                          <p className="text-sm text-subtle">
                             {age === "now"
                               ? translate("issues.updatedNow")
                               : translate("issues.updated", {
@@ -528,16 +522,12 @@ export function IssuesPage() {
                           </p>
                         )
                         : null}
-                      <Panel
-                        className={visible.length === 0 && !loading
-                          ? undefined
-                          : "[&>[data-slot=card-content]]:px-0"}
-                      >
+                      <div className="flex min-w-0 flex-col">
                         {visible.length === 0 && !loading && searching &&
                             searchingKey !== null
                           ? (
                             <p
-                              className="text-sm text-muted-foreground"
+                              className="px-5 py-4 text-sm text-subtle"
                               role="status"
                             >
                               {translate(searchingKey)}
@@ -553,12 +543,11 @@ export function IssuesPage() {
                           )
                           : visible.length === 0 && !loading && neverRead
                           ? refresh.isPending ? null : (
-                            <NothingHereState
-                              size="panel"
+                            <IssueEmpty
                               title={translate(
                                 "issues.neverRead.title",
                               )}
-                              description={translate(
+                              body={translate(
                                 isAdmin
                                   ? "issues.neverRead.description"
                                   : "issues.neverRead.askAdmin",
@@ -567,13 +556,12 @@ export function IssuesPage() {
                           )
                           : visible.length === 0 && !loading && needle !== ""
                           ? (
-                            <NothingHereState
-                              size="panel"
+                            <IssueEmpty
+                              testId="issues-no-match"
                               title={translate("issues.noMatch.title")}
-                              description={translate(
+                              body={translate(
                                 "issues.noMatch.description",
                               )}
-                              scene="empty-search"
                               action={{
                                 label: translate(
                                   sourceId === ""
@@ -590,15 +578,11 @@ export function IssuesPage() {
                           )
                           : visible.length === 0 && !loading
                           ? (
-                            <NothingHereState
-                              size="panel"
-                              scene={filter !== "canStart" || sourceId !== ""
-                                ? "empty-search"
-                                : undefined}
+                            <IssueEmpty
                               title={translate(
                                 `issues.empty.${filter}.title`,
                               )}
-                              description={emptyDescription}
+                              body={emptyDescription}
                               action={filter === "canStart"
                                 ? {
                                   label: translate("issues.filter.open"),
@@ -608,29 +592,31 @@ export function IssuesPage() {
                             />
                           )
                           : (
-                            <div data-paged-list="issues">
-                              <IssuesList
-                                offered={startOffered}
-                                repositoryOff={repositoryOff}
-                                inBatch={inBatch}
-                                onStart={(row) => {
-                                  opener.current =
-                                    document.activeElement instanceof
-                                        HTMLElement
-                                      ? document.activeElement
-                                      : null;
-                                  setRefusal(null);
-                                  setWorkStarted(false);
-                                  setStartFor(row);
-                                }}
-                                rows={loading ? [] : visible}
-                                loading={loading}
-                                phone={phone}
-                                translate={translate}
-                              />
-                            </div>
+                            <Panel className="min-w-0 overflow-hidden">
+                              <div data-paged-list="issues">
+                                <IssuesList
+                                  offered={startOffered}
+                                  repositoryOff={repositoryOff}
+                                  inBatch={inBatch}
+                                  onStart={(row) => {
+                                    opener.current =
+                                      document.activeElement instanceof
+                                          HTMLElement
+                                        ? document.activeElement
+                                        : null;
+                                    setRefusal(null);
+                                    setWorkStarted(false);
+                                    setStartFor(row);
+                                  }}
+                                  rows={loading ? [] : visible}
+                                  loading={loading}
+                                  phone={phone}
+                                  translate={translate}
+                                />
+                              </div>
+                            </Panel>
                           )}
-                      </Panel>
+                      </div>
                       {issues.isFetchNextPageError
                         ? (
                           <Notice tone="error">

@@ -14,19 +14,21 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { InlineLink } from "@/components/ui/inline-link";
-import { Notice, PageTitle } from "../../components/page-layout.tsx";
+import { Notice } from "../../components/page-layout.tsx";
+import { PageHero } from "@/components/ui/page-hero";
 import {
-  LoadFailedState,
+  EmptyState,
+  ErrorState,
   LoadingRows,
-  NothingHereState,
-} from "../../components/states.tsx";
+  NoAccessState,
+} from "@/components/ui/list-state";
 import { useBakeryApi } from "../../api/context.tsx";
 import { fileLibraryEntriesQueryOptions } from "../../api/query.ts";
 import { leaveDeadEnd } from "../../app/dead-end.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
+import { useAccessRefusal } from "../../app/no-access.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import { ShellActiveNavigation } from "../../shell/shell-slots.tsx";
 import {
@@ -212,12 +214,20 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
       <>
         <ShellActiveNavigation id="files" />
         <div className="flex flex-col gap-6" data-testid="files-page">
-          <PageTitle
-            className={phone ? "sr-only" : undefined}
-            title={translate("files.title")}
-            subtitle={translate("files.description")}
-          />
-          <NoAccess page={translate("files.title")} />
+          <div className={phone ? "sr-only" : undefined}>
+            <PageHero
+              lead={translate("files.description")}
+              title={translate("files.title")}
+            />
+          </div>
+          <div data-testid="no-access">
+            <NoAccessState
+              body={translate("shell.states.noAccessDescription")}
+              title={translate("shell.states.noAccessTitle", {
+                page: translate("files.title"),
+              })}
+            />
+          </div>
         </div>
       </>
     );
@@ -227,11 +237,12 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
     <>
       <ShellActiveNavigation id="files" />
       <div className="flex flex-col gap-6" data-testid="files-page">
-        <PageTitle
-          className={phone ? "sr-only" : undefined}
-          title={translate("files.title")}
-          subtitle={translate("files.description")}
-        />
+        <div className={phone ? "sr-only" : undefined}>
+          <PageHero
+            lead={translate("files.description")}
+            title={translate("files.title")}
+          />
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {phone
             ? (
@@ -326,23 +337,26 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           )
           : missing
           ? (
-            <NothingHereState
+            <EmptyState
+              action={
+                <Button
+                  onClick={() => void navigate(leaveDeadEnd({ to: "/files" }))}
+                  variant="outline"
+                >
+                  {translate("files.notFound.action")}
+                </Button>
+              }
+              body={translate("files.notFound.description")}
               title={translate("files.notFound.title")}
-              description={translate("files.notFound.description")}
-              action={{
-                label: translate("files.notFound.action"),
-                onClick: () => void navigate(leaveDeadEnd({ to: "/files" })),
-              }}
             />
           )
           : list.isError
           ? (
-            <LoadFailedState
+            <ErrorState
+              body={translate("files.errorBody")}
+              onRetry={() => void list.refetch()}
+              retryLabel={translate("files.retry")}
               title={translate("files.error")}
-              action={{
-                label: translate("files.retry"),
-                onClick: () => void list.refetch(),
-              }}
             />
           )
           : list.isPending
@@ -353,9 +367,9 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           )
           : rows.length === 0
           ? (
-            <NothingHereState
+            <EmptyState
+              body={translate("files.empty.description")}
               title={translate("files.empty.title")}
-              description={translate("files.empty.description")}
             />
           )
           : (

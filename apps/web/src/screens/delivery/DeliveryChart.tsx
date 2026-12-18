@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadFailedState } from "@/components/load-failed";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -79,8 +79,8 @@ export function DeliveryChart(
   }));
   const gapCount = chartMissingDays(points, to);
   return (
-    <Card className="px-6" data-section="delivery-over-time">
-      <div className="flex flex-col gap-4">
+    <Panel className="px-6 py-5">
+      <div className="flex flex-col gap-4" data-section="delivery-over-time">
         <h2 className="m-0 text-base font-medium text-foreground">
           {translate("delivery.chart.heading")}
         </h2>
@@ -162,6 +162,6 @@ export function DeliveryChart(
             />
           )}
       </div>
-    </Card>
+    </Panel>
   );
 }

@@ -7,7 +7,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { PageHeader, SettingsContent } from "@/components/ui/page-header";
+import { SettingsContent } from "@/components/ui/page-header";
+import { LibraryHero } from "@/components/skills/library-hero";
 import { XIcon } from "lucide-react";
 import { AppToast } from "@/components/app-toast";
 import { FormField } from "@/components/form-field";
@@ -445,9 +446,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
       <>
         {breadcrumbs}
         <SettingsContent data-testid="workflow-page" variant="wide">
-          <PageHeader
-            variant="list"
-            flush
+          <LibraryHero
             title={translate("library.workflow.breadcrumb" as never)}
           />
           <LoadingArea page>
@@ -468,9 +467,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
       <>
         {breadcrumbs}
         <SettingsContent data-testid="workflow-page" variant="wide">
-          <PageHeader
-            variant="list"
-            flush
+          <LibraryHero
             title={translate("library.workflow.breadcrumb" as never)}
           />
           {notFound
@@ -667,11 +664,9 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
     <>
       {breadcrumbs}
       <SettingsContent data-testid="workflow-page" variant="wide">
-        <PageHeader
-          variant="list"
-          flush
+        <LibraryHero
           title={current.name}
-          subtitle={
+          lead={
             <div className="flex flex-col gap-2">
               {current.description !== null && current.description !== ""
                 ? (
@@ -705,7 +700,6 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               {moreMenu}
             </div>
           }
-          heroActions
         />
         <div className="flex flex-col gap-6">
           {!canManage

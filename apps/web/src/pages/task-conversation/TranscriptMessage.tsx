@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { MessageActions } from "@/components/ui/message-actions-clean";
+import { MessageActions } from "@/components/ui/ai-elements-lazy";
 import { ENTER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n/I18nProvider.tsx";

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { NoAccessLine, NoAccessState } from "@/components/states";
+import { PageNoAccess } from "@/components/ui/list-state";
 import { useBakeryApi } from "../api/context.tsx";
 import { organizationsListQueryOptions } from "../api/query.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -39,6 +40,16 @@ export function NoAccess({ page }: { readonly page: string }) {
       data-testid="no-access"
       title={translate("shell.states.noAccessTitle", { page })}
       description={translate("shell.states.noAccessDescription")}
+    />
+  );
+}
+
+export function ListNoAccess({ page }: { readonly page: string }) {
+  const { translate } = useI18n();
+  return (
+    <PageNoAccess
+      body={translate("shell.states.noAccessDescription")}
+      title={translate("shell.states.noAccessTitle", { page })}
     />
   );
 }

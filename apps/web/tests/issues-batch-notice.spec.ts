@@ -72,7 +72,7 @@ for (
         "1 of 5 merged, working on #204",
       );
       await expect(dot(page)).toHaveText("Running");
-      await expect(dot(page)).toHaveAttribute("data-variant", "information");
+      await expect(dot(page)).toHaveAttribute("data-tone", "info");
       await chooseFilter(page, "All open");
       // The one being worked on wears it; no other open issue does.
       await expect(row(page, 204)).toContainText("In the batch");
@@ -110,7 +110,7 @@ for (
       await expect(notice(page)).toContainText(
         "1 of 5 merged, #204 is waiting for approval",
       );
-      await expect(dot(page)).toHaveAttribute("data-variant", "warning");
+      await expect(dot(page)).toHaveAttribute("data-tone", "warning");
       await snap(page, "issues-batch-waiting-approval");
     });
 
@@ -120,7 +120,7 @@ for (
       await expect(notice(page)).toContainText(
         "1 of 5 merged, #204 is waiting for an answer",
       );
-      await expect(dot(page)).toHaveAttribute("data-variant", "warning");
+      await expect(dot(page)).toHaveAttribute("data-tone", "warning");
     });
 
     test("a running batch that has chosen no issue yet says it is choosing the next one", async ({ page }) => {
@@ -151,7 +151,7 @@ for (
         "It asks before starting the next issue.",
       );
       await expect(dot(page)).toHaveText("Waiting");
-      await expect(dot(page)).toHaveAttribute("data-variant", "warning");
+      await expect(dot(page)).toHaveAttribute("data-tone", "warning");
       await chooseFilter(page, "Closed");
       await expect(row(page, 190)).toContainText("In the batch");
       await snap(page, "issues-batch-waiting-next");
@@ -170,7 +170,7 @@ for (
         "1 of 5 merged, working on #204",
       );
       await expect(dot(page)).toHaveText("Paused");
-      await expect(dot(page)).toHaveAttribute("data-variant", "information");
+      await expect(dot(page)).toHaveAttribute("data-tone", "info");
       await chooseFilter(page, "All open");
       await expect(row(page, 204)).toContainText("In the batch");
       await snap(page, "issues-batch-paused");

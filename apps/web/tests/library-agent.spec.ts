@@ -78,7 +78,7 @@ for (
         level: 1,
       });
       await expect(title).toBeVisible();
-      await expect(title).toHaveClass(/text-muted-foreground/);
+      await expect(title.locator(".text-subtle")).toHaveText("Unnamed agent");
       await expect(
         page.getByText("This agent has no versions yet.", { exact: true }),
       )

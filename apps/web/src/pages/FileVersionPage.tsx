@@ -1,9 +1,14 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { PageFrame, PageTitle } from "@/components/page-layout";
-import { NothingHereState } from "@/components/states";
-import { Empty, EmptyDescription } from "@/components/ui/empty";
+import { PageFrame } from "@/components/page-layout";
+import { Button } from "@/components/ui/button";
+import { PageHero } from "@/components/ui/page-hero";
+import {
+  EmptyState,
+  LoadingRows,
+  NoAccessState,
+} from "@/components/ui/list-state";
 import { useBakeryApi } from "../api/context.tsx";
 import { storageFileAtVersionQueryOptions } from "../api/query.ts";
 import { leaveDeadEnd } from "../app/dead-end.ts";
@@ -11,7 +16,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
-import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import { useAccessRefusal } from "../app/no-access.tsx";
 
 export function FileVersionPage({ versionId }: { readonly versionId: string }) {
   const api = useBakeryApi();
@@ -39,30 +44,42 @@ export function FileVersionPage({ versionId }: { readonly versionId: string }) {
     <>
       <ShellActiveNavigation id="files" />
       <PageFrame data-testid="file-version-page">
-        <PageTitle
+        <PageHero
+          lead={translate("files.description")}
           title={translate("files.title")}
-          subtitle={translate("files.description")}
         />
         {found.isError && refuses(found.error)
-          ? <NoAccess page={translate("files.title")} />
+          ? (
+            <div data-testid="no-access">
+              <NoAccessState
+                body={translate("shell.states.noAccessDescription")}
+                title={translate("shell.states.noAccessTitle", {
+                  page: translate("files.title"),
+                })}
+              />
+            </div>
+          )
           : found.isError
           ? (
-            <NothingHereState
+            <EmptyState
+              action={
+                <Button
+                  onClick={() => void navigate(leaveDeadEnd({ to: "/files" }))}
+                  variant="outline"
+                >
+                  {translate("files.notFound.action")}
+                </Button>
+              }
+              body={translate("files.version.notFound.description")}
               title={translate("files.version.notFound.title")}
-              description={translate("files.version.notFound.description")}
-              action={{
-                label: translate("files.notFound.action"),
-                onClick: () => void navigate(leaveDeadEnd({ to: "/files" })),
-              }}
             />
           )
           : (
             <LoadingArea page>
-              <Empty role="status">
-                <EmptyDescription>
-                  {translate("files.version.finding")}
-                </EmptyDescription>
-              </Empty>
+              <LoadingRows
+                label={translate("files.version.finding")}
+                rows={1}
+              />
             </LoadingArea>
           )}
       </PageFrame>

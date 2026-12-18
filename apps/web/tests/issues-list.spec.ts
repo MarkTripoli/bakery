@@ -11,7 +11,6 @@ import {
 } from "./helpers/issues-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
-import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
@@ -581,7 +580,8 @@ for (
       await page.goto("/tasks/issues");
       const error = loadFailed(page);
       await expect(error).toContainText("Issues could not be loaded.");
-      await expectScene(error, "server-error");
+      await expect(error).toHaveAttribute("data-failure", "server-error");
+      await expect(error.getByRole("alert")).toBeVisible();
       await expect(page.getByTestId("issues-missing-hint")).toHaveCount(0);
       await page.mouse.move(700, 700);
       await still(page, "issues-error");
@@ -767,7 +767,10 @@ for (
       await search.fill("zzzz");
       await expect(page.getByRole("heading", { name: "No issues match" }))
         .toBeVisible();
-      await expectScene(page.getByTestId("issues-page"), "empty-search");
+      await expect(page.getByTestId("issues-no-match")).toHaveAttribute(
+        "data-state",
+        "empty",
+      );
       await still(page, "issues-no-match");
       await page.locator('[data-state="empty"]').getByRole(
         "button",

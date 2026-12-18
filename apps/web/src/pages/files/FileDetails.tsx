@@ -10,8 +10,8 @@ import {
   DetailItem,
   DetailList,
   Notice,
-  PageTitle,
 } from "../../components/page-layout.tsx";
+import { PageHero } from "@/components/ui/page-hero";
 import { NothingHereState } from "../../components/states.tsx";
 import { HelpTip } from "../../components/help-tip.tsx";
 import { ActionMenu } from "./action-menu.tsx";
@@ -691,9 +691,9 @@ export function FileDetails(
           </InlineLink>
         )
         : null}
-      <PageTitle
+      <PageHero
         title={file.displayName ?? file.name}
-        subtitle={
+        lead={
           <span
             className="flex flex-wrap items-center gap-2"
             data-header="named"

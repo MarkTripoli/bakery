@@ -128,3 +128,34 @@ export function LoadingRows(
     </Panel>
   );
 }
+
+export function PageNoAccess(
+  { title, body }: { readonly title: string; readonly body: string },
+) {
+  return (
+    <div data-state="no-access" data-testid="no-access">
+      <NoAccessState body={body} title={title} />
+    </div>
+  );
+}
+
+export function FailedState(
+  { title, body, retryLabel, onRetry, kind = "server-error" }: {
+    readonly title: string;
+    readonly body: string;
+    readonly retryLabel: string;
+    readonly onRetry: () => void;
+    readonly kind?: "server-error" | "offline";
+  },
+) {
+  return (
+    <div data-failure={kind} data-slot="load-failed" data-state="load-failed">
+      <ErrorState
+        body={body}
+        onRetry={onRetry}
+        retryLabel={retryLabel}
+        title={title}
+      />
+    </div>
+  );
+}

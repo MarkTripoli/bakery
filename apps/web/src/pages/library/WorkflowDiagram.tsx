@@ -1160,6 +1160,7 @@ export function WorkflowDiagram(
             labels={{
               canvas: translate("library.editor.canvas.label" as never),
               fit: translate("library.editor.canvas.fit" as never),
+              drag: translate("library.editor.canvas.drag" as never),
               zoomIn: translate("library.editor.canvas.zoomIn" as never),
               zoomOut: translate("library.editor.canvas.zoomOut" as never),
             }}

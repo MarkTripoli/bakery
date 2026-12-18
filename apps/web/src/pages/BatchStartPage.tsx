@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import {
-  Empty,
-  EmptyContent,
-  EmptyHeader,
-  EmptyDescription,
-} from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { InlineLink } from "@/components/ui/inline-link";
 import { Label } from "@/components/ui/label";
@@ -18,7 +12,9 @@ import { RadioGroup } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fieldDescription, FormField } from "../components/form-field.tsx";
-import { Notice, PageTitle } from "../components/page-layout.tsx";
+import { Notice } from "../components/page-layout.tsx";
+import { PageHero } from "@/components/ui/page-hero";
+import { IssueEmpty, IssueNoAccess } from "./issues/issue-states.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   batchStartableQueryOptions,
@@ -27,7 +23,6 @@ import {
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
-import { NoAccess } from "../app/no-access.tsx";
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import {
   type ContinueMode,
@@ -340,7 +335,7 @@ export function BatchStartPage() {
           value={form[name]}
           onChange={(event) => change({ [name]: event.target.value })}
         />
-        <p className="m-0 text-sm text-muted-foreground">{unit}</p>
+        <p className="m-0 text-sm text-subtle">{unit}</p>
       </div>
     </FormField>
   );
@@ -436,8 +431,8 @@ export function BatchStartPage() {
               key={issue.externalTicketId}
               role="listitem"
             >
-              <p className="m-0 text-sm text-muted-foreground">{index + 1}.</p>
-              <p className="m-0 text-sm min-w-0 truncate">
+              <p className="m-0 text-sm text-subtle">{index + 1}.</p>
+              <p className="m-0 min-w-0 text-sm break-words">
                 <InlineLink
                   href={`/tasks/issues/${issue.externalTicketId}`}
                   onClick={(event) => {
@@ -457,7 +452,7 @@ export function BatchStartPage() {
             </div>
           ))}
         </div>
-        <p className="m-0 text-xs text-muted-foreground">
+        <p className="m-0 text-xs text-subtle">
           {translate(
             (view.more
               ? "batches.start.startable.more"
@@ -481,10 +476,8 @@ export function BatchStartPage() {
         <ShellActiveNavigation id="work" />
         <BatchBreadcrumbs current={translate("batches.start.title" as never)} />
         <div className="flex flex-col gap-6" data-testid="batch-start-page">
-          <PageTitle
-            title={translate("batches.start.title" as never)}
-          />
-          <NoAccess page={translate("batches.title" as never)} />
+          <PageHero title={translate("batches.start.title" as never)} />
+          <IssueNoAccess page={translate("batches.title" as never)} />
         </div>
       </>
     );
@@ -496,46 +489,33 @@ export function BatchStartPage() {
         <ShellActiveNavigation id="work" />
         <BatchBreadcrumbs current={translate("batches.start.title" as never)} />
         <div className="flex flex-col gap-6" data-testid="batch-start-page">
-          <PageTitle
+          <PageHero
             title={translate("batches.start.title" as never)}
-            subtitle={translate("batches.start.description" as never)}
+            lead={translate("batches.start.description" as never)}
           />
-          <Empty
-            data-state="empty"
-            className="gap-4 p-8 font-sans text-foreground"
-          >
-            <EmptyHeader>
-              <h2 className="m-0 text-lg font-medium tracking-tight">
-                {translate("batches.start.empty.title" as never)}
-              </h2>
-              {lookups.accessSettled
-                ? (
-                  <EmptyDescription>
-                    {translate(
-                      (lookups.isAdmin
-                        ? "batches.start.empty.description"
-                        : "batches.start.empty.descriptionMember") as never,
-                    )}
-                  </EmptyDescription>
-                )
-                : null}
-            </EmptyHeader>
-            {lookups.isAdmin
-              ? (
-                <EmptyContent>
-                  <InlineLink
-                    href="/tasks/issues/settings"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      void navigate({ to: "/tasks/issues/settings" });
-                    }}
-                  >
-                    {translate("batches.start.spend.blocked.link" as never)}
-                  </InlineLink>
-                </EmptyContent>
+          <IssueEmpty
+            title={translate("batches.start.empty.title" as never)}
+            body={lookups.accessSettled
+              ? translate(
+                (lookups.isAdmin
+                  ? "batches.start.empty.description"
+                  : "batches.start.empty.descriptionMember") as never,
               )
-              : null}
-          </Empty>
+              : ""}
+            action={lookups.isAdmin
+              ? (
+                <InlineLink
+                  href="/tasks/issues/settings"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void navigate({ to: "/tasks/issues/settings" });
+                  }}
+                >
+                  {translate("batches.start.spend.blocked.link" as never)}
+                </InlineLink>
+              )
+              : undefined}
+          />
         </div>
       </>
     );
@@ -552,9 +532,9 @@ export function BatchStartPage() {
         copy={LEAVE_COPY}
       />
       <div className="flex flex-col gap-6" data-testid="batch-start-page">
-        <PageTitle
+        <PageHero
           title={translate("batches.start.title" as never)}
-          subtitle={translate("batches.start.description" as never)}
+          lead={translate("batches.start.description" as never)}
         />
         {lookups.unread ? <OfflineRead /> : null}
         <div
@@ -596,7 +576,7 @@ export function BatchStartPage() {
                 <p
                   id="batch-repository-note"
                   className={repositoryProblem === null
-                    ? "m-0 text-xs text-muted-foreground"
+                    ? "m-0 text-xs text-subtle"
                     : "m-0 text-xs text-destructive"}
                   role={repositoryProblem === null ? undefined : "alert"}
                 >
@@ -693,7 +673,7 @@ export function BatchStartPage() {
                     )}
                 </Notice>
               )}
-              <p className="m-0 text-xs text-muted-foreground">
+              <p className="m-0 text-xs text-subtle">
                 {workflowHint}
               </p>
             </div>
@@ -733,7 +713,7 @@ export function BatchStartPage() {
                       error={spendProblem}
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="m-0 text-sm text-muted-foreground">$</p>
+                        <p className="m-0 text-sm text-subtle">$</p>
                         <Input
                           className="w-28 pointer-coarse:h-11"
                           autoComplete="off"
@@ -760,13 +740,13 @@ export function BatchStartPage() {
                   spendProblem !== undefined
                 ? null
                 : (
-                  <p className="m-0 text-xs text-muted-foreground">
+                  <p className="m-0 text-xs text-subtle">
                     {translate("batches.start.limits.smallestNote" as never, {
                       amount: smallestText,
                     })}
                   </p>
                 )}
-              <p className="m-0 text-sm text-muted-foreground">
+              <p className="m-0 text-sm text-subtle">
                 {translate(
                   (spendRequired
                     ? "batches.start.limits.note"

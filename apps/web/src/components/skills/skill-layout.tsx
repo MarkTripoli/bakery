@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { PageTitle } from "../page-layout.tsx";
+import { LibraryHero } from "./library-hero.tsx";
 
 export {
   ChoiceOption,
@@ -22,7 +22,5 @@ export function SkillPageHeader(
     actions?: ReactNode;
   }>,
 ) {
-  return (
-    <PageTitle bordered title={title} subtitle={subtitle} actions={actions} />
-  );
+  return <LibraryHero actions={actions} lead={subtitle} title={title} />;
 }
