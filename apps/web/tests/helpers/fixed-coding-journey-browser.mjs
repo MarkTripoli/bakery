@@ -77,6 +77,11 @@ async function openMenu(page) {
   }
   await expect(runActionsMenu(page)).toBeVisible();
 }
+async function closeMenu(page) {
+  if (!await runActionsMenu(page).isVisible()) return;
+  await page.keyboard.press("Escape");
+  await expect(runActionsMenu(page)).toHaveCount(0);
+}
 const composer = (page) => page.getByRole("form", { name: "New task" });
 
 async function release(input) {
@@ -410,6 +415,7 @@ async function pauseResume(page, input, context) {
         await expect.poll(() => listed("Pause run"), { timeout: 30_000 })
           .toBe(capability.canRequest);
       } else {
+        await closeMenu(page);
         await expect(control(page, "Resume run")).toHaveCount(
           capability.canRequest && status === "paused" ? 1 : 0,
           { timeout: 30_000 },

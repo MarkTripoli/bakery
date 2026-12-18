@@ -283,10 +283,10 @@ async function run() {
       await page.getByRole("heading", { name: "Seeded durable task", level: 1 })
         .waitFor({ state: "visible", timeout: 20_000 });
       await openRunTool(page);
-      await showRunSteps(page);
       await expect(page.getByTestId("run-id-row")).toContainText(
         runId.slice(0, 8),
       );
+      await showRunSteps(page);
       await expect(inspectStep(page)).toHaveCount(1);
       console.error("SEEDED_BROWSER_STEP", phase, "loaded-run-and-step");
       // One "Run actions" menu lists only what the server allows; a finished
@@ -299,10 +299,10 @@ async function run() {
       if (phase === "terminal") {
         await page.reload({ waitUntil: "domcontentloaded" });
         await openRunTool(page);
-        await showRunSteps(page);
         await expect(page.getByTestId("run-id-row")).toContainText(
           runId.slice(0, 8),
         );
+        await showRunSteps(page);
         await expect(inspectStep(page)).toHaveCount(1);
         await expect(page.getByText(/^Current run: /)).toHaveText(
           "Current run: Completed",
