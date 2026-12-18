@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "cn";
+import { PANEL_SURFACE } from "@/components/ui/panel";
 import {
   BreadcrumbItem,
   BreadcrumbLink,
@@ -235,7 +236,7 @@ export function SettingsSection(
       </h2>
       {variant === "card"
         ? (
-          <div className="frost-card border bg-card shadow-(--shadcn-panel-shadow) reduced-transparency:bg-solid reduced-transparency:bg-none reduced-transparency:backdrop-filter-none rounded-lg px-4 py-2 text-card-foreground">
+          <div className={cn(PANEL_SURFACE, "px-4 py-2")}>
             {children}
           </div>
         )

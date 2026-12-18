@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { PageHero } from "@/components/ui/page-hero";
+import { PANEL_SURFACE } from "@/components/ui/panel";
 import "./inbox.css";
 
 export type InboxTile =
@@ -207,7 +208,7 @@ export function InboxFrame(
       data-variant={selectAll === undefined ? "plain" : "selectable"}
       onValueChange={onView}
       value={view}
-      className="frost-card min-w-0 gap-0 rounded-lg border bg-card text-card-foreground shadow-(--shadcn-panel-shadow) reduced-transparency:bg-solid reduced-transparency:bg-none reduced-transparency:backdrop-filter-none"
+      className={cn(PANEL_SURFACE, "min-w-0 gap-0")}
     >
       <div
         data-slot="inbox-head"

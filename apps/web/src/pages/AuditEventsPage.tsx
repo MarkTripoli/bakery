@@ -9,6 +9,7 @@ import {
   Notice,
   Panel,
 } from "@/components/page-layout";
+import { RailPanel } from "@/components/page-rail/page-rail";
 import { SelectField } from "@/components/select-field";
 import { SettingsPage } from "@/components/settings/settings-page";
 import { LoadingRows, NothingHereState } from "@/components/states";
@@ -51,7 +52,6 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { AuditExportDialog } from "./AuditExportDialog.tsx";
-import { RailPanel } from "@/components/page-rail/page-rail";
 import { AuditRetentionControl } from "./AuditRetentionControl.tsx";
 
 export type AuditScope = "organization" | "installation";

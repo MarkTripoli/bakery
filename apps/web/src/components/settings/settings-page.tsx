@@ -49,6 +49,7 @@ export function SettingsPage(
           <PageWithRail rail={rail}>
             <PageFrame data-testid={testId} wide>
               <PageTitle
+                bordered
                 title={title}
                 subtitle={description}
                 actions={actions}
@@ -59,7 +60,12 @@ export function SettingsPage(
         )
         : (
           <PageFrame data-testid={testId} wide>
-            <PageTitle title={title} subtitle={description} actions={actions} />
+            <PageTitle
+              bordered
+              title={title}
+              subtitle={description}
+              actions={actions}
+            />
             {children}
           </PageFrame>
         )}

@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { cn } from "cn";
 
+export const PANEL_SURFACE =
+  "frost-card rounded-lg border bg-card text-card-foreground shadow-(--shadcn-panel-shadow) reduced-transparency:bg-solid reduced-transparency:bg-none reduced-transparency:backdrop-filter-none";
+
 export type Tone = "neutral" | "success" | "warning" | "danger" | "info";
 
 export function Panel(
@@ -14,7 +17,7 @@ export function Panel(
     <section
       aria-label={label}
       className={cn(
-        "frost-card rounded-lg border bg-card text-card-foreground shadow-(--shadcn-panel-shadow) reduced-transparency:bg-solid reduced-transparency:bg-none reduced-transparency:backdrop-filter-none",
+        PANEL_SURFACE,
         className,
       )}
       data-slot="panel"

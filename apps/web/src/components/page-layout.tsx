@@ -127,10 +127,7 @@ export function Panel(
     <Card
       {...props}
       size="sm"
-      className={cn(
-        "min-w-0 md:[--card-spacing:--spacing(6)]",
-        className,
-      )}
+      className={cn("min-w-0 md:[--card-spacing:--spacing(6)]", className)}
     >
       {title === undefined ? null : (
         <CardHeader>
