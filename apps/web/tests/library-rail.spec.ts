@@ -199,7 +199,9 @@ for (
 
     test("the latest evaluation shows loading while its read is out", async ({ page }) => {
       await open(page, { ...WORLD, evaluations: "hold" });
-      await expect((await panel(page, "Latest evaluation")).getByLabel("Loading"))
+      await expect(
+        (await panel(page, "Latest evaluation")).getByLabel("Loading"),
+      )
         .toBeVisible();
     });
 
