@@ -55,6 +55,8 @@
     "docs/technical-design/artifacts-mocks/source/",
     "docs/technical-design/artifacts-mocks/site/",
     "docs/technical-design/redesign-mocks/site/",
+    "docs/technical-design/workflow-builder-mocks/site/",
+    "docs/technical-design/workflow-builder-mocks/source/",
     "apps/desktop/web/foundations/",
     "apps/desktop/web/fonts/",
     "**/node_modules",

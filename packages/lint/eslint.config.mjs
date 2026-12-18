@@ -47,6 +47,8 @@ export default [
       "apps/desktop/web/foundations/**",
       "apps/desktop/web/fonts/**",
       "docs/technical-design/redesign-mocks/site/**",
+      "docs/technical-design/workflow-builder-mocks/site/**",
+      "docs/technical-design/workflow-builder-mocks/source/**",
     ],
   },
   {
