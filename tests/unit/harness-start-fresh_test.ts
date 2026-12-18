@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   claimCopyForRun,
+  markRunSettled,
   releaseRunClaim,
   startFreshFromPinnedBase,
 } from "../../apps/worker/src/harness-common.ts";
@@ -520,6 +521,64 @@ test("a claim that never reached its reset does not replace the run's parked wor
       null,
     );
     assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), firstRunWork);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("a paused older attempt cannot mark the run settled after a newer attempt reclaimed it", async () => {
+  const repo = await prepareScratchRepository("start-fresh-stale-settle-");
+  try {
+    const older = await claimCopyForRun(
+      repo.dir,
+      RUN,
+      repo.baseSha,
+      "attempt-older",
+    );
+    const newer = await claimCopyForRun(
+      repo.dir,
+      RUN,
+      repo.baseSha,
+      "attempt-newer",
+    );
+    assertEquals(older !== null && newer !== null, true);
+    assertEquals(await markRunSettled(repo.dir, RUN, newer ?? ""), true);
+    const newerWork = await commitEarlierChange(repo.dir, repo.notesPath);
+    assertEquals(await markRunSettled(repo.dir, RUN, older ?? ""), false);
+    assertEquals(
+      await gitText(repo.dir, ["rev-parse", `refs/bakery/settled/${RUN}`]),
+      newer ?? "",
+    );
+    assertEquals(
+      await startFreshFromPinnedBase(
+        repo.dir,
+        runInput(repo.baseSha, OTHER_RUN),
+        "attempt-other",
+        PREFIX,
+      ),
+      null,
+    );
+    assertEquals(
+      await gitText(repo.dir, ["rev-parse", `refs/bakery/parked/${RUN}`]),
+      newerWork,
+    );
+    assertEquals(
+      await gitText(repo.dir, [
+        "rev-parse",
+        "refs/bakery/replaced/attempt-other",
+      ]),
+      newerWork,
+    );
+    assertEquals(
+      await startFreshFromPinnedBase(
+        repo.dir,
+        runInput(repo.baseSha, RUN),
+        "attempt-resumed",
+        PREFIX,
+      ),
+      null,
+    );
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), newerWork);
   } finally {
     await rm(repo.dir, { recursive: true });
   }

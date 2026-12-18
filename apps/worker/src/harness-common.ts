@@ -914,6 +914,39 @@ export async function claimCopyForRun(
     : null;
 }
 
+async function refValue(cwd: string, ref: string): Promise<string> {
+  const value = await runHarnessGit(cwd, [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    ref,
+  ]);
+  return value.code === 0 ? gitLine(value) : "";
+}
+
+export async function markRunSettled(
+  cwd: string,
+  runId: string,
+  claim: string,
+): Promise<boolean> {
+  const ownerRef = `${RUN_OWNER_REFS}${runId}`;
+  const settledRef = `${RUN_SETTLED_REFS}${runId}`;
+  if (await refValue(cwd, ownerRef) !== claim) return false;
+  const earlier = await refValue(cwd, settledRef);
+  if (
+    (await runHarnessGit(cwd, ["update-ref", settledRef, claim, earlier]))
+      .code !== 0
+  ) return false;
+  if (await refValue(cwd, ownerRef) === claim) return true;
+  await runHarnessGit(
+    cwd,
+    earlier.length > 0
+      ? ["update-ref", settledRef, earlier, claim]
+      : ["update-ref", "-d", settledRef, claim],
+  );
+  return false;
+}
+
 export async function releaseRunClaim(
   cwd: string,
   runId: string,
@@ -1018,11 +1051,7 @@ export async function startFreshFromPinnedBase(
   }
   if (
     ownedRun !== null && claim !== null &&
-    (await runHarnessGit(cwd, [
-        "update-ref",
-        `${RUN_SETTLED_REFS}${ownedRun}`,
-        claim,
-      ])).code !== 0
+    !await markRunSettled(cwd, ownedRun, claim)
   ) {
     await releaseRunClaim(cwd, ownedRun, claim);
     return startFreshFault(
