@@ -41,6 +41,7 @@ export type ConnectedRepositoryTokenSource = (
 export type ConnectedBranch = {
   name: string;
   committedAt: string | null;
+  headSha: string | null;
 };
 
 export type ConnectedBranchLister = (
@@ -208,6 +209,27 @@ function basicAuthorization(token: string): string {
   return btoa(`x-access-token:${token}`);
 }
 
+export type ConnectedSource = {
+  row: ConnectedRepositoryRow;
+  token: string;
+};
+
+export async function readConnectedSource(
+  transaction: PgTransactionClient,
+  dependencies: ConnectedRepositoryDependencies,
+  scope: { organizationId: string; repositoryId: string },
+  signal: AbortSignal,
+): Promise<ConnectedSource> {
+  const row = await loadConnectedRepository(
+    transaction,
+    scope.organizationId,
+    scope.repositoryId,
+  );
+  if (dependencies.readToken === null) sourceUnreadable();
+  const token = await dependencies.readToken(transaction, row, signal);
+  return { row, token };
+}
+
 export async function fetchConnectedRepositorySnapshot(
   transaction: PgTransactionClient,
   dependencies: ConnectedRepositoryDependencies,
@@ -219,13 +241,27 @@ export async function fetchConnectedRepositorySnapshot(
   signal: AbortSignal,
   branch?: string,
 ): Promise<ConnectedRepositorySnapshot> {
-  const row = await loadConnectedRepository(
-    transaction,
-    scope.organizationId,
-    scope.repositoryId,
+  return await fetchConnectedSnapshot(
+    await readConnectedSource(transaction, dependencies, scope, signal),
+    dependencies,
+    scope,
+    signal,
+    branch,
   );
-  if (dependencies.readToken === null) sourceUnreadable();
-  const token = await dependencies.readToken(transaction, row, signal);
+}
+
+export async function fetchConnectedSnapshot(
+  source: ConnectedSource,
+  dependencies: ConnectedRepositoryDependencies,
+  scope: {
+    organizationId: string;
+    applicationId: string;
+    repositoryId: string;
+  },
+  signal: AbortSignal,
+  branch?: string,
+): Promise<ConnectedRepositorySnapshot> {
+  const { row, token } = source;
   const origin = dependencies.gitOrigin;
   const url = `${origin}/${encodeURIComponent(row.owner)}/${
     encodeURIComponent(row.name)

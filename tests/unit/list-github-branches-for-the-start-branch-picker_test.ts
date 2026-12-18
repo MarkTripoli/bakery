@@ -12,14 +12,20 @@ function answering(body: unknown, requests: Request[] = []): typeof fetch {
   };
 }
 
-test("the branch search asks GitHub's GraphQL API with the installation token and returns each branch with its newest commit date", async () => {
+test("the branch search asks GitHub's GraphQL API with the installation token and returns each branch with its newest commit and its date", async () => {
   const requests: Request[] = [];
   const lister = createGitHubBranchLister(answering({
     data: {
       repository: {
         refs: {
           nodes: [
-            { name: "main", target: { committedDate: "2026-02-01T10:00:00Z" } },
+            {
+              name: "main",
+              target: {
+                oid: "a".repeat(40),
+                committedDate: "2026-02-01T10:00:00Z",
+              },
+            },
             { name: "empty", target: null },
           ],
         },
@@ -32,8 +38,12 @@ test("the branch search asks GitHub's GraphQL API with the installation token an
     new AbortController().signal,
   );
   assertEquals(branches, [
-    { name: "main", committedAt: "2026-02-01T10:00:00Z" },
-    { name: "empty", committedAt: null },
+    {
+      name: "main",
+      committedAt: "2026-02-01T10:00:00Z",
+      headSha: "a".repeat(40),
+    },
+    { name: "empty", committedAt: null, headSha: null },
   ]);
   assertEquals(requests.length, 1);
   assertEquals(requests[0].method, "POST");
