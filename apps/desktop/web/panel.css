@@ -327,8 +327,40 @@ body {
   margin: 0;
   inline-size: 1rem;
   block-size: 1rem;
-  accent-color: var(--shadcn-primary);
+  display: grid;
+  place-content: center;
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--shadcn-input);
   border-radius: 50%;
+  box-shadow: 0 1px 2px 0 oklch(0 0 0 / 5%);
+  cursor: pointer;
+}
+
+[data-theme="dark"] .chooser__head input[type="radio"] {
+  background: color-mix(in oklab, var(--shadcn-input) 30%, transparent);
+}
+
+.chooser__head input[type="radio"]::before {
+  content: "";
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--shadcn-primary);
+  scale: 0;
+}
+
+.chooser__head input[type="radio"]:checked {
+  border-color: var(--shadcn-primary);
+}
+
+.chooser__head input[type="radio"]:checked::before {
+  scale: 1;
+}
+
+.chooser__head input[type="radio"]:focus-visible {
+  border-color: var(--shadcn-ring);
+  box-shadow: var(--focus-ring);
 }
 
 .chooser__label {
