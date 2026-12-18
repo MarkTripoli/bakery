@@ -2,10 +2,9 @@ import { REPOSITORY_INSPECTION_LIMITS as LIMITS } from "@bakery/config";
 import type { Context } from "hono";
 import { RepositoryInspectionSourceChunkSchema } from "@bakery/contracts/repository-inspection";
 import { StandardError } from "@bakery/contracts/http";
-import { assertActiveLease, lockAttempt } from "../execution/events.ts";
+import { claimAttempt, leaseProof } from "../execution/attempt-claim.ts";
 import { jsonResponse } from "../execution/http.ts";
 import {
-  assertAttemptMutationSession,
   type ExecutionRouteOptions,
   readAttemptId,
   sha256Hex,
@@ -45,29 +44,17 @@ export async function repositoryInspectionSourceRoute(
   }
   const offset = integer(context.req.query("offset"), LIMITS.envelopeBytes, 0);
   const maximum = integer(context.req.query("maxBytes"), LIMITS.chunkBytes, 1);
-  const token = context.req.header("X-Worker-Lease-Token");
-  const fence = context.req.header("X-Worker-Fence");
-  const sessionId = context.req.header("X-Worker-Session-Id");
-  const generation = context.req.header("X-Worker-Session-Generation");
-  if (
-    !token || token.length > 512 || !fence || !generation || !sessionId ||
-    !/^[1-9][0-9]{0,19}$/.test(fence) || !/^[1-9][0-9]{0,19}$/.test(generation)
-  ) {
-    throw new StandardError({ code: "MALFORMED_REQUEST" });
-  }
-  const tokenHash = await sha256Hex(token);
+  const proof = leaseProof(context.req.raw.headers);
   const chunk = await workerTransaction(
     options.database,
     context.req.raw.headers,
     async (transaction, identity) => {
-      const attempt = await lockAttempt(transaction, identity, attemptId);
-      assertAttemptMutationSession(
-        identity.host,
-        attempt,
-        sessionId,
-        generation,
-      );
-      assertActiveLease(attempt, identity, tokenHash, fence);
+      const { attempt } = await claimAttempt({
+        transaction,
+        identity,
+        attemptId,
+        proof,
+      });
       const job = await transaction.query<
         { status: string; cancel_requested_at: Date | null }
       >(

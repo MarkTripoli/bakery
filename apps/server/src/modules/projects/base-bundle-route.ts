@@ -1,13 +1,15 @@
 import type { Context } from "hono";
 import { StandardError } from "@bakery/contracts/http";
 import { z } from "zod";
-import { assertActiveLease, lockAttempt } from "../execution/events.ts";
 import {
-  assertAttemptMutationSession,
+  claimAttempt,
+  type LeaseProof,
+  leaseProof,
+} from "../execution/attempt-claim.ts";
+import {
   type ExecutionRouteOptions,
   type PgTransactionClient,
   readAttemptId,
-  sha256Hex,
   type WorkerIdentity,
   workerTransaction,
 } from "../execution/shared.ts";
@@ -21,7 +23,6 @@ import {
 export const BASE_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
 export const BASE_SHA_HEADER = "X-Bakery-Base-Sha";
 const BASE_BUNDLE_DEADLINE_MS = 150_000;
-const POSITIVE = /^[1-9][0-9]{0,19}$/;
 
 const PinnedBaseSchema = z.object({
   repositoryId: z.string().uuid().describe(
@@ -42,25 +43,6 @@ function unavailable(reason: string): never {
   throw new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 }
 
-export type LeaseHeaders = {
-  token: string;
-  fence: string;
-  sessionId: string;
-  generation: string;
-};
-
-export function leaseHeaders(headers: Headers): LeaseHeaders {
-  const token = headers.get("X-Worker-Lease-Token");
-  const fence = headers.get("X-Worker-Fence");
-  const sessionId = headers.get("X-Worker-Session-Id");
-  const generation = headers.get("X-Worker-Session-Generation");
-  if (
-    !token || token.length > 512 || !fence || !generation || !sessionId ||
-    !POSITIVE.test(fence) || !POSITIVE.test(generation)
-  ) malformed();
-  return { token, fence, sessionId, generation };
-}
-
 export function pinnedBase(
   input: unknown,
 ): { repositoryId: string; baseSha: string } {
@@ -77,28 +59,17 @@ export async function authorizeBaseBundle(
   transaction: PgTransactionClient,
   identity: WorkerIdentity,
   attemptId: string,
-  lease: LeaseHeaders,
+  proof: LeaseProof,
   connected: ConnectedRepositoryDependencies,
   signal: AbortSignal,
 ): Promise<{ source: ConnectedSource; baseSha: string }> {
-  const attempt = await lockAttempt(
+  const { attempt } = await claimAttempt({
     transaction,
     identity,
     attemptId,
-    "no key update",
-  );
-  assertAttemptMutationSession(
-    identity.host,
-    attempt,
-    lease.sessionId,
-    lease.generation,
-  );
-  assertActiveLease(
-    attempt,
-    identity,
-    await sha256Hex(lease.token),
-    lease.fence,
-  );
+    proof,
+    lock: "no key update",
+  });
   const job = await transaction.query<
     { status: string; cancel_requested_at: Date | null; input: unknown }
   >(
@@ -128,7 +99,7 @@ export async function repositoryBaseBundleRoute(
 ): Promise<Response> {
   const attemptId = readAttemptId(context);
   if (new URL(context.req.url).search !== "") malformed();
-  const lease = leaseHeaders(context.req.raw.headers);
+  const proof = leaseProof(context.req.raw.headers);
   const connected = options.connectedRepositories;
   if (connected === undefined) unavailable("source_unreadable");
   const signal = AbortSignal.timeout(BASE_BUNDLE_DEADLINE_MS);
@@ -140,7 +111,7 @@ export async function repositoryBaseBundleRoute(
         transaction,
         identity,
         attemptId,
-        lease,
+        proof,
         connected,
         signal,
       ),

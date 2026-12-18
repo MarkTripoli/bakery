@@ -4,8 +4,6 @@ import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   authorizeBaseBundle,
-  type LeaseHeaders,
-  leaseHeaders,
   pinnedBase,
   repositoryBaseBundleRoute,
 } from "../../apps/server/src/modules/projects/base-bundle-route.ts";
@@ -16,6 +14,10 @@ import type {
   WorkerIdentity,
 } from "../../apps/server/src/modules/execution/shared.ts";
 import type { ConnectedRepositoryDependencies } from "../../apps/server/src/modules/projects/connected-source.ts";
+import {
+  type LeaseProof,
+  leaseProof,
+} from "../../apps/server/src/modules/execution/attempt-claim.ts";
 import { sha256Hex } from "../../apps/server/src/modules/execution/shared.ts";
 
 const ORG = "0d3c1b9a-8e7f-4a6b-9c5d-4e3f2a1b0c9d";
@@ -27,11 +29,11 @@ const REPOSITORY = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
 const PINNED = "c".repeat(40);
 const TOKEN = "lease-token";
 
-const lease: LeaseHeaders = {
-  token: TOKEN,
+const lease: LeaseProof = {
+  leaseToken: TOKEN,
   fence: "7",
-  sessionId: SESSION,
-  generation: "3",
+  workerSessionId: SESSION,
+  workerSessionGeneration: "3",
 };
 
 const host = {
@@ -144,7 +146,10 @@ test("a live lease gets the job's own pinned commit from its connected repositor
 
 test("a fenced, foreign, stale or expired lease is refused before any repository read", async () => {
   assertEquals(await refusal({}, { ...lease, fence: "6" }), "LEASE_FENCED");
-  assertEquals(await refusal({}, { ...lease, token: "other" }), "LEASE_FENCED");
+  assertEquals(
+    await refusal({}, { ...lease, leaseToken: "other" }),
+    "LEASE_FENCED",
+  );
   assertEquals(
     await refusal({ attempt: { jobCurrentFence: "8" } }),
     "LEASE_FENCED",
@@ -158,7 +163,7 @@ test("a fenced, foreign, stale or expired lease is refused before any repository
     "LEASE_EXPIRED",
   );
   assertEquals(
-    await refusal({}, { ...lease, generation: "2" }),
+    await refusal({}, { ...lease, workerSessionGeneration: "2" }),
     "LEASE_FENCED",
   );
 });
@@ -215,7 +220,7 @@ test("lease headers must all be present and well formed", () => {
     "X-Worker-Session-Id": SESSION,
     "X-Worker-Session-Generation": "3",
   };
-  assertEquals(leaseHeaders(new Headers(complete)), lease);
+  assertEquals(leaseProof(new Headers(complete)), lease);
   for (
     const broken of [
       { "X-Worker-Fence": "0" },
@@ -226,7 +231,7 @@ test("lease headers must all be present and well formed", () => {
   ) {
     let code = "";
     try {
-      leaseHeaders(new Headers({ ...complete, ...broken }));
+      leaseProof(new Headers({ ...complete, ...broken }));
     } catch (error) {
       code = error instanceof StandardError ? error.code : "other";
     }

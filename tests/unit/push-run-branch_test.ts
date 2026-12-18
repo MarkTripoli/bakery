@@ -9,9 +9,11 @@ import {
 import { runBranchName } from "../../apps/server/src/modules/delivery/push-run-branch-step.ts";
 import { gitText } from "../helpers/harness.ts";
 import {
-  renderHarnessBundle,
+  HARNESS_BUNDLE_MEDIA_TYPE,
+  publishHarnessPatch,
   startFreshFromPinnedBase,
 } from "../../apps/worker/src/harness-common.ts";
+import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { writeFile, stat, rm, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { makeTempDir as makeScratchDir } from "../helpers/temp.ts";
@@ -660,13 +662,42 @@ for (const remoteHasHistory of [true, false]) {
         );
       }
       const copy = await shallowCopyAtBase(root, upstream, base);
-      const headSha = await commit(copy, "work.txt");
-      const bundleBytes = await renderHarnessBundle(
-        copy,
-        base,
-        headSha,
-        "TEST_HARNESS",
-      );
+      await writeFile(`${copy}/work.txt`, "work");
+      const published: { mediaType: string; bytes: Uint8Array }[] = [];
+      const publication = await publishHarnessPatch({
+        assignment: localAssignment(),
+        repository: copy,
+        baseSha: base,
+        signal: new AbortController().signal,
+        publish: async (artifact) => {
+          published.push(artifact);
+          const digest = await crypto.subtle.digest(
+            "SHA-256",
+            new Uint8Array(artifact.bytes),
+          );
+          return {
+            artifactId: crypto.randomUUID(),
+            versionId: crypto.randomUUID(),
+            sha256: Array.from(
+              new Uint8Array(digest),
+              (byte) => byte.toString(16).padStart(2, "0"),
+            ).join(""),
+          };
+        },
+        commitMessage: "work",
+        commitUserEmail: "push@bakery.local",
+        commitUserName: "Push",
+        artifactName: "work.patch",
+        source: "test",
+        commitFailureCode: "TEST_COMMIT_FAILED",
+        digestMismatchCode: "TEST_DIGEST_MISMATCH",
+        requireChanges: true,
+      });
+      assert("headSha" in publication, JSON.stringify(publication));
+      const headSha = publication.headSha;
+      const bundleBytes = published.find((artifact) =>
+        artifact.mediaType === HARNESS_BUNDLE_MEDIA_TYPE
+      )!.bytes;
       assertEquals(bundlePrerequisites(bundleBytes), [base]);
       const remoteUrl = `file://${remote}`;
       const record = recording(remoteUrl);

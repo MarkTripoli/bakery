@@ -65,7 +65,8 @@ const CURL_RESOLVE = "http.curloptResolve=";
 const REMOTE_PREFIX = FETCH_CONFIG.length + 2;
 const COMMIT_ID = /^[0-9a-f]{40}$/;
 export const BASE_BUNDLE_FILE = "base.bundle";
-const BASE_BUNDLE = [
+export const BASE_BUNDLE_BYTES = 268_435_456;
+export const BASE_BUNDLE = [
   "bundle",
   "create",
   "--quiet",

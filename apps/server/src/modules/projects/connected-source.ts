@@ -3,6 +3,8 @@ import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import {
+  BASE_BUNDLE,
+  BASE_BUNDLE_BYTES,
   BASE_BUNDLE_FILE,
   fixedLauncherCommand,
   gitLauncherArgs,
@@ -246,21 +248,10 @@ export async function fetchConnectedRepositorySnapshot(
   );
 }
 
-export const BASE_BUNDLE_MAX_BYTES = 268_435_456;
-
 function connectedUrl(origin: string, row: ConnectedRepositoryRow): string {
   return `${origin}/${encodeURIComponent(row.owner)}/${
     encodeURIComponent(row.name)
   }.git`;
-}
-
-function fetchWithReadHeader(
-  directory: string,
-  token: string,
-  args: string[],
-  signal: AbortSignal,
-): Promise<string> {
-  return runLauncher(directory, args, signal, token);
 }
 
 export async function fetchConnectedBaseBundle(
@@ -280,9 +271,8 @@ export async function fetchConnectedBaseBundle(
     makeRepositoryCheckDirectory)();
   try {
     await runLauncher(directory, ["init", "--bare"], signal);
-    await fetchWithReadHeader(
+    await runLauncher(
       directory,
-      token,
       [
         ...FETCH_CONFIG,
         "-c",
@@ -295,6 +285,7 @@ export async function fetchConnectedBaseBundle(
         baseSha,
       ],
       signal,
+      token,
     ).catch(async (error) => {
       if (await packReachedSizeCap(directory)) sourceTooLarge();
       throw error;
@@ -307,19 +298,19 @@ export async function fetchConnectedBaseBundle(
     if (fetched !== baseSha) sourceUnreadable();
     await runLauncher(
       directory,
-      ["bundle", "create", "--quiet", BASE_BUNDLE_FILE, "FETCH_HEAD"],
+      [...BASE_BUNDLE],
       signal,
     ).catch(async (error) => {
       const written = await stat(`${directory}/${BASE_BUNDLE_FILE}`).catch(
         () => null,
       );
-      if (written !== null && written.size >= BASE_BUNDLE_MAX_BYTES) {
+      if (written !== null && written.size >= BASE_BUNDLE_BYTES) {
         sourceTooLarge();
       }
       throw error;
     });
     const bundlePath = `${directory}/${BASE_BUNDLE_FILE}`;
-    if ((await stat(bundlePath)).size > BASE_BUNDLE_MAX_BYTES) sourceTooLarge();
+    if ((await stat(bundlePath)).size > BASE_BUNDLE_BYTES) sourceTooLarge();
     const read = await readFile(bundlePath);
     const bytes = new Uint8Array(read.byteLength);
     bytes.set(read);
@@ -351,17 +342,22 @@ export async function fetchConnectedSnapshot(
   const cleanup = () => rm(directory, { recursive: true });
   try {
     await runLauncher(directory, ["init", "--bare"], signal);
-    await fetchWithReadHeader(directory, token, [
-      ...FETCH_CONFIG,
-      "-c",
-      `http.curloptResolve=${approved.curlResolve}`,
-      "fetch",
-      "--no-tags",
-      "--depth=1",
-      "--",
-      url,
-      `refs/heads/${branch ?? row.defaultBranch}`,
-    ], signal).catch(async (error) => {
+    await runLauncher(
+      directory,
+      [
+        ...FETCH_CONFIG,
+        "-c",
+        `http.curloptResolve=${approved.curlResolve}`,
+        "fetch",
+        "--no-tags",
+        "--depth=1",
+        "--",
+        url,
+        `refs/heads/${branch ?? row.defaultBranch}`,
+      ],
+      signal,
+      token,
+    ).catch(async (error) => {
       if (await packReachedSizeCap(directory)) sourceTooLarge();
       if (
         branch !== undefined && error instanceof StandardError &&

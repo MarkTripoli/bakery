@@ -16,6 +16,7 @@
  */
 
 import type { PgTransactionClient } from "@bakery/persistence";
+import { StandardError } from "@bakery/contracts/http";
 import {
   assertActiveLease,
   type AttemptLockMode,
@@ -23,6 +24,30 @@ import {
 } from "./events.ts";
 import { assertAttemptMutationSession, type WorkerIdentity } from "./shared.ts";
 import { sha256Hex } from "../../platform/canonical-json.ts";
+
+export type LeaseProof = Readonly<{
+  leaseToken: string;
+  fence: string;
+  workerSessionId: string;
+  workerSessionGeneration: string;
+}>;
+
+const LEASE_NUMBER = /^[1-9][0-9]{0,19}$/;
+
+export function leaseProof(headers: Headers): LeaseProof {
+  const leaseToken = headers.get("X-Worker-Lease-Token");
+  const fence = headers.get("X-Worker-Fence");
+  const workerSessionId = headers.get("X-Worker-Session-Id");
+  const workerSessionGeneration = headers.get("X-Worker-Session-Generation");
+  if (
+    !leaseToken || leaseToken.length > 512 || !fence || !workerSessionId ||
+    !workerSessionGeneration || !LEASE_NUMBER.test(fence) ||
+    !LEASE_NUMBER.test(workerSessionGeneration)
+  ) {
+    throw new StandardError({ code: "MALFORMED_REQUEST" });
+  }
+  return { leaseToken, fence, workerSessionId, workerSessionGeneration };
+}
 
 export type ClaimedAttempt = Readonly<{
   transaction: PgTransactionClient;
