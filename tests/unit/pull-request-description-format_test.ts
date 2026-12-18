@@ -2,6 +2,8 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   BUILT_IN_ARTIFACT_KINDS,
+  pullRequestHeadContext,
+  pullRequestRepositoryContext,
   structuredPullRequestDescription,
 } from "../../packages/contracts/src/artifact-kinds.ts";
 import {
@@ -10,8 +12,6 @@ import {
 } from "../../packages/contracts/src/deliver-templates.ts";
 import {
   descriptionMismatch,
-  pullRequestHeadContext,
-  pullRequestRepositoryContext,
 } from "../../apps/server/src/modules/delivery/pull-request-description.ts";
 
 const BODY = [

@@ -8,6 +8,8 @@ import {
 export {
   PULL_REQUEST_EVIDENCE_RULE,
   PULL_REQUEST_TITLE_LINE_RULE,
+  pullRequestHeadContext,
+  pullRequestRepositoryContext,
   structuredPullRequestDescription,
 } from "./pull-request-description.ts";
 export type { StructuredPullRequestDescription } from "./pull-request-description.ts";

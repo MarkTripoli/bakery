@@ -132,3 +132,16 @@ export function structuredPullRequestDescription(
   }
   return { kind: "valid", title, body, evidenceSha };
 }
+
+export function pullRequestRepositoryContext(
+  owner: string,
+  name: string,
+): string {
+  return `The repository is ${owner}/${name} on GitHub. Link its issues as https://github.com/${owner}/${name}/issues/<number> and its files as https://github.com/${owner}/${name}/blob/<commit>/<path>.`;
+}
+
+export function pullRequestHeadContext(revision: string): string {
+  return `The head commit is ${revision}, so the evidence section is headed "## Evidence @ ${
+    revision.slice(0, 10)
+  }".`;
+}

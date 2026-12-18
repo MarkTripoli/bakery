@@ -33,7 +33,7 @@ import { DELIVER_OUTPUT_KINDS } from "@bakery/contracts/deliver-templates";
 import {
   pullRequestHeadContext,
   pullRequestRepositoryContext,
-} from "../delivery/pull-request-description.ts";
+} from "@bakery/contracts/artifact-kinds";
 import { StandardError } from "@bakery/contracts/http";
 import { workerActionOutputCarriesSession } from "@bakery/contracts/contracts";
 import {
