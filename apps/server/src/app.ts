@@ -206,6 +206,7 @@ import {
   type TaskActionHandlers,
 } from "./task-actions.ts";
 import {
+  createBaseRefresh,
   createProjectsActionRegistry,
   createProjectsHandlers,
 } from "./modules/projects/index.ts";
@@ -607,6 +608,9 @@ export function createApp(options: {
     options.taskHandlers ??
       createWorkTaskHandlers(options.config.auth.secret, {
         trackerReaders,
+        baseRefresh: createBaseRefresh(
+          githubConnectedRepositories(installationTokenBroker),
+        ),
         budget: options.config.budget,
         agentSpawn: options.config.agentSpawn,
         storageLocalRoot: options.config.storageLocalRoot?.root,

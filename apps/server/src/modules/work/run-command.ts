@@ -80,7 +80,10 @@ import {
   type ScopeProfileDefaults,
   type WorkspaceRequirement,
 } from "@bakery/contracts/scope-profiles";
-import { isStartBranchProfile } from "../projects/binding.ts";
+import {
+  isStartBranchProfile,
+  resolveExecutableBinding,
+} from "../projects/binding.ts";
 import { readProjectScopeProfile } from "../projects/scope-profiles.ts";
 import {
   formatMicroUsd,
@@ -843,6 +846,60 @@ export async function loadActiveWorkflowVersionId(
   return row.active_version_id;
 }
 
+export async function repinTaskToCurrentBase(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  task: TaskAdmissionRow,
+): Promise<TaskAdmissionRow> {
+  if (
+    task.status !== "draft" || task.current_run_id !== null ||
+    task.repository_id === null
+  ) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "repository_profile_not_current" },
+    });
+  }
+  const current = await resolveExecutableBinding(
+    transaction,
+    organizationId,
+    requireTaskApplication(task),
+    task.repository_id,
+  );
+  if (current.repositoryProfileId === task.repository_profile_id) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "repository_profile_not_current" },
+    });
+  }
+  await transaction.query(
+    `update bakery.tasks
+        set repository_profile_id = $3, repository_profile_revision = $4,
+            repository_profile_digest = $5, observation_id = $6,
+            observation_digest = $7, base_revision = $8, updated_at = now()
+      where organization_id = $1 and id = $2 and status = 'draft'
+        and current_run_id is null`,
+    [
+      organizationId,
+      task.id,
+      current.repositoryProfileId,
+      current.repositoryProfileRevision,
+      current.repositoryProfileDigest,
+      current.observationId,
+      current.observationDigest,
+      current.baseSha,
+    ],
+  );
+  return Object.assign(task, {
+    repository_profile_id: current.repositoryProfileId,
+    repository_profile_revision: current.repositoryProfileRevision,
+    repository_profile_digest: current.repositoryProfileDigest,
+    observation_id: current.observationId,
+    observation_digest: current.observationDigest,
+    base_revision: current.baseSha,
+  });
+}
+
 async function loadProfile(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -900,10 +957,17 @@ async function loadProfile(
     !(profileConfig.success &&
       isStartBranchProfile(profileConfig.data, profile.default_branch))
   ) {
-    throw new StandardError({
-      code: "STATE_CONFLICT",
-      params: { reason: "repository_profile_not_current" },
-    });
+    const repinned = await repinTaskToCurrentBase(
+      transaction,
+      organizationId,
+      task,
+    );
+    return await loadProfile(
+      transaction,
+      organizationId,
+      repinned,
+      repinned.repository_profile_id ?? undefined,
+    );
   }
   if (
     task.repository_profile_revision === null ||

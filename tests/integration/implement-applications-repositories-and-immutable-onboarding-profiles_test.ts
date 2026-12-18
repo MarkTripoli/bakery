@@ -7241,9 +7241,9 @@ test("a repository's branches are listed with its default branch first, then the
   const gitRoot = await makeTempDir({ prefix: "branch-list-git-" });
   const searches: { query: string; limit: number }[] = [];
   const answers = [
-    { name: "older", committedAt: "2026-01-02T00:00:00Z" },
-    { name: "main", committedAt: "2026-01-03T00:00:00Z" },
-    { name: "newest", committedAt: "2026-01-04T00:00:00Z" },
+    { name: "older", committedAt: "2026-01-02T00:00:00Z", headSha: null },
+    { name: "main", committedAt: "2026-01-03T00:00:00Z", headSha: null },
+    { name: "newest", committedAt: "2026-01-04T00:00:00Z", headSha: null },
   ];
   try {
     const harness = await openRepositoryInspectionHarness(

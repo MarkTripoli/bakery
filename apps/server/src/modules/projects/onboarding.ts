@@ -196,6 +196,18 @@ function startBranchRefusal(reason: string): never {
   throw new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 }
 
+export async function startDefaultBranchCheck(
+  context: ActionContext,
+  dependencies: ConnectedRepositoryDependencies,
+  repositoryId: string,
+) {
+  return await onboardRepository(
+    { ...context, params: { ...context.params, id: repositoryId } },
+    dependencies,
+    undefined,
+  );
+}
+
 async function onboardRepository(
   context: ActionContext,
   dependencies: ConnectedRepositoryDependencies,

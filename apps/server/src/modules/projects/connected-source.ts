@@ -41,6 +41,7 @@ export type ConnectedRepositoryTokenSource = (
 export type ConnectedBranch = {
   name: string;
   committedAt: string | null;
+  headSha: string | null;
 };
 
 export type ConnectedBranchLister = (
