@@ -301,8 +301,7 @@ function eventPayload(data: unknown): JsonRecord {
   return jsonRecord(record.payload) ?? record;
 }
 
-const DATABASE_PERMISSION_DENIED =
-  "WORKFLOW_DATABASE_PERMISSION_DENIED:The server could not save this step's records.";
+const DATABASE_PERMISSION_DENIED = "WORKFLOW_DATABASE_PERMISSION_DENIED";
 
 function isPermissionDenied(error: unknown): boolean {
   for (

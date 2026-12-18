@@ -1170,6 +1170,7 @@
   "tasks.run.stepReason.memoryTooLarge": "This output is too large to save to memory.",
   "tasks.run.stepReason.attemptsUsed": "This step used all its tries.",
   "tasks.run.stepReason.stepLimit": "The run reached its limit on steps.",
+  "tasks.run.stepReason.notSaved": "Bakery couldn't save this step's records, so the run stopped. Start a new run; if it stops here again, contact your Bakery admin.",
   "tasks.run.stepReason.setup": "Bakery can't run this step as the workflow sets it up. Change the workflow, then start a new run.",
   "tasks.run.stepReason.setupAskEditor": "Bakery can't run this step as the workflow sets it up. Ask someone who can change workflows to look at it.",
   "tasks.run.stepReason.targetNoRecord": "The deployment target has no record of this deployment.",

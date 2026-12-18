@@ -2,8 +2,7 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { deterministicWorkflowFailure } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 
-const DENIED =
-  "WORKFLOW_DATABASE_PERMISSION_DENIED:The server could not save this step's records.";
+const DENIED = "WORKFLOW_DATABASE_PERMISSION_DENIED";
 
 function pgError(message: string, code: string): Error {
   return Object.assign(new Error(message), { code });
