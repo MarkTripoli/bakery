@@ -85,6 +85,7 @@ export function HostedFormPage() {
     Readonly<Record<string, string | boolean>>
   >({});
   const send = useMutation<WorkflowStartReceipt, HostedFormFailure>({
+    mutationKey: ["public", "workflow-form-submit"],
     mutationFn: async () => {
       const response = await fetch(address, {
         method: "POST",
