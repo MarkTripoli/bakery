@@ -16,8 +16,10 @@ import {
 import {
   type ConnectedRepositoryDependencies,
   type ConnectedSource,
+  connectedSourceFailureRecord,
   fetchConnectedBaseBundle,
   readConnectedSource,
+  reportStageFailure,
 } from "./connected-source.ts";
 
 export const BASE_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
@@ -101,7 +103,12 @@ export async function repositoryBaseBundleRoute(
   if (new URL(context.req.url).search !== "") malformed();
   const proof = leaseProof(context.req.raw.headers);
   const connected = options.connectedRepositories;
-  if (connected === undefined) unavailable("source_unreadable");
+  if (connected === undefined) {
+    reportStageFailure(
+      connectedSourceFailureRecord("configuration", null, new Uint8Array()),
+    );
+    unavailable("source_unreadable");
+  }
   const signal = AbortSignal.timeout(BASE_BUNDLE_DEADLINE_MS);
   const read = await workerTransaction(
     options.database,

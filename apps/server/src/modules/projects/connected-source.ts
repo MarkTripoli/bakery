@@ -141,6 +141,7 @@ export async function loadConnectedRepository(
 }
 
 export type ConnectedSourceStage =
+  | "configuration"
   | "address"
   | "init"
   | "fetch"
@@ -181,7 +182,7 @@ export function connectedSourceFailureRecord(
   };
 }
 
-function reportStageFailure(record: ConnectedSourceFailureRecord): void {
+export function reportStageFailure(record: ConnectedSourceFailureRecord): void {
   console.warn(JSON.stringify(record));
 }
 
