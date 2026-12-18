@@ -27,6 +27,12 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -131,12 +137,22 @@ import type {
   WorkflowVersionSkills,
 } from "../../api/client.ts";
 import { WorkflowDiagram } from "./WorkflowDiagram.tsx";
+import { EmptyStart } from "@/components/workflow/empty-start";
+import { newStart } from "./start-list.ts";
+import {
+  GitPullRequestIcon,
+  SquareKanbanIcon,
+  TagIcon,
+  UserRoundIcon,
+} from "lucide-react";
 import { DiagramViewSwitch, useDiagramView } from "./diagram-view.tsx";
 import { versionSource } from "./copy-workflow.ts";
 import {
   applyEdits,
   type DefinitionEdit,
   definitionOf,
+  canRedo,
+  canUndo,
   editorReducer,
   editorStateOf,
   type EditorStep,
@@ -217,6 +233,7 @@ import {
   canUse,
   newestFirst,
   newestPublished,
+  readoutCounts,
   stepName,
 } from "./workflow-state.ts";
 import {
@@ -259,6 +276,46 @@ function ToneDot(
       />
       <span>{children}</span>
     </span>
+  );
+}
+
+const EMPTY_START_EVENTS = [
+  "work_item.opened",
+  "work_item.labeled",
+  "change_request.opened",
+] as const;
+
+const EMPTY_START_ICONS: Readonly<Record<string, ReactNode>> = {
+  hand: <UserRoundIcon />,
+  "work_item.opened": <SquareKanbanIcon />,
+  "work_item.labeled": <TagIcon />,
+  "change_request.opened": <GitPullRequestIcon />,
+};
+
+function ReadoutButton(
+  { label, onClick, unit, value }: Readonly<
+    { label: string; onClick: () => void; unit: string; value: number }
+  >,
+) {
+  return (
+    <Button
+      className="h-auto flex-col-reverse items-start gap-2 rounded-md p-1 -m-1 font-normal hover:bg-muted"
+      data-testid="editor-readout-fix"
+      data-ui-component="statTile"
+      onClick={onClick}
+      type="button"
+      variant="ghost"
+    >
+      <span className="text-[0.6875rem] leading-3.5 tracking-[0.08em] text-muted-foreground uppercase">
+        {label}
+      </span>
+      <span className="flex items-baseline gap-1.5 text-[1.875rem] leading-none font-light tracking-[-0.03em] tabular-nums">
+        {value}
+        <span className="text-sm font-normal tracking-normal text-orange-600 dark:text-orange-400">
+          {unit}
+        </span>
+      </span>
+    </Button>
   );
 }
 
@@ -1630,6 +1687,43 @@ export function WorkflowEditorPage(
   >(null);
 
   const problemCount = rows.length;
+  const firstFlagged = stepsOfTree(tree).find((one) =>
+    problemsByStep.has(one.id)
+  );
+  const stepless = steps.length === 0 && rawSteps !== null &&
+    rawSteps.length === 0;
+  const counts = readoutCounts(
+    stepsOfTree(tree),
+    new Set(problemsByStep.keys()),
+  );
+  const openStep = (id: string) => {
+    setHistoryOpen(false);
+    selectedFromCard.current = true;
+    setStepSheetOpen(viewport === "tablet");
+    setSelectedId(id);
+  };
+  const selectStep = (id: string) => {
+    openStep(id);
+    focusBlock(id);
+  };
+  const [startChosen, setStartChosen] = useState(false);
+  const emptyStart = editable && !startChosen && steps.length === 0 &&
+    editor.starts.length === 0;
+  const chooseStart = (id: string) => {
+    setStartChosen(true);
+    if (id === "hand") {
+      setPickerAfter(null);
+      return;
+    }
+    dispatch({
+      kind: "starts",
+      starts: [{
+        ...newStart(editor.starts),
+        on: { kind: "event", eventKind: id, filter: {} },
+      }],
+    });
+    selectStep(START_ID);
+  };
   const shown = otherUnused === undefined
     ? {
       changes,
@@ -2438,68 +2532,101 @@ export function WorkflowEditorPage(
             data-canvas-column=""
             ref={shellBottomInset}
           >
-            <WorkflowDiagram
-              viewKey={draft?.id ?? ""}
-              workflowOf={seatCatalog.workflowOf}
-              tree={showsSuggestion ? previewTree : tree}
-              selectedId={reading ? null : selectedId}
-              {...(showsSuggestion && suggested.preview !== null
-                ? { marks: suggested.preview.marks }
-                : {})}
-              problems={problemsByStep}
-              lines={cardLines}
-              {...(startCard === undefined ? {} : { start: startCard })}
-              canManage={canEdit}
-              editable={editable && !reading}
-              {...(addAfter === undefined || reading
-                ? {}
-                : { addAfter, addBefore, offer: GROUP_STEP_TYPES })}
-              onAdd={(afterId) => setPickerAfter(afterId)}
-              onSelect={reading ? () => undefined : (id) => {
-                setHistoryOpen(false);
-                selectedFromCard.current = true;
-                setStepSheetOpen(viewport === "tablet");
-                setSelectedId(id);
-              }}
-              {...(reading ? {} : { onClear: closePanel })}
-              onViewAsCode={() => setCodeOpen(true)}
-              pickerAt={pickerAfter}
-              onPick={(uses) => {
-                const afterId = pickerAfter ?? null;
-                const id = freeStepId(editor, uses, nodeIds(rawSteps));
-                const opening = grouped ? groupStarts.get(afterId) : undefined;
-                const list = grouped
-                  ? opening?.list ??
-                    steps.find((one) => one.id === afterId)?.list
-                  : undefined;
-                const step = {
-                  id,
-                  uses,
-                  agentVersionId: null,
-                  skills: [],
-                  ...(uses === APPROVAL_ACTION
-                    ? { approval: NEW_APPROVAL }
-                    : {}),
-                  ...(uses === NOTIFY_ACTION ? { notify: NEW_NOTIFY } : {}),
-                  ...(uses === TASK_ACTION ? { task: NEW_TASK } : {}),
-                  ...(list === undefined ? {} : { list }),
-                };
-                dispatch({ kind: "add", step });
-                if (opening !== undefined) {
-                  const first = steps.findIndex((one) => one.list === list);
-                  dispatch({ kind: "move", id, index: first });
-                } else if (afterId !== null) {
-                  const at = steps.findIndex((one) => one.id === afterId);
-                  dispatch({ kind: "move", id, index: at + 1 });
-                }
-                setPickerAfter(undefined);
-                selectedFromCard.current = true;
-                setStepSheetOpen(viewport === "tablet");
-                setSelectedId(id);
-              }}
-              onPickClose={() => setPickerAfter(undefined)}
-              view={diagramView}
-            />
+            {emptyStart
+              ? (
+                <EmptyStart
+                  choices={["hand", ...EMPTY_START_EVENTS].map((id) => ({
+                    id,
+                    icon: EMPTY_START_ICONS[id],
+                    title: id === "hand"
+                      ? translate("library.editor.emptyStart.hand" as never)
+                      : translate(`library.editor.start.event.${id}` as never),
+                    line: translate(
+                      `library.editor.emptyStart.line.${
+                        id.replace(".", "_")
+                      }` as never,
+                    ),
+                  }))}
+                  description={translate(
+                    "library.editor.emptyStart.description" as never,
+                  )}
+                  onChoose={chooseStart}
+                  or={translate("library.editor.emptyStart.or" as never)}
+                  template={
+                    <RouterLink to="/library">
+                      {translate("library.editor.emptyStart.template" as never)}
+                    </RouterLink>
+                  }
+                  title={translate("library.editor.emptyStart.title" as never)}
+                />
+              )
+              : (
+                <WorkflowDiagram
+                  history={{
+                    undo: () => dispatch({ kind: "undo" }),
+                    redo: () => dispatch({ kind: "redo" }),
+                    canUndo: editable && !reading && canUndo(editor),
+                    canRedo: editable && !reading && canRedo(editor),
+                  }}
+                  viewKey={draft?.id ?? ""}
+                  workflowOf={seatCatalog.workflowOf}
+                  tree={showsSuggestion ? previewTree : tree}
+                  selectedId={reading ? null : selectedId}
+                  {...(showsSuggestion && suggested.preview !== null
+                    ? { marks: suggested.preview.marks }
+                    : {})}
+                  problems={problemsByStep}
+                  lines={cardLines}
+                  {...(startCard === undefined ? {} : { start: startCard })}
+                  canManage={canEdit}
+                  editable={editable && !reading}
+                  {...(addAfter === undefined || reading
+                    ? {}
+                    : { addAfter, addBefore, offer: GROUP_STEP_TYPES })}
+                  onAdd={(afterId) => setPickerAfter(afterId)}
+                  onSelect={reading ? () => undefined : openStep}
+                  {...(reading ? {} : { onClear: closePanel })}
+                  onViewAsCode={() => setCodeOpen(true)}
+                  pickerAt={pickerAfter}
+                  onPick={(uses) => {
+                    const afterId = pickerAfter ?? null;
+                    const id = freeStepId(editor, uses, nodeIds(rawSteps));
+                    const opening = grouped
+                      ? groupStarts.get(afterId)
+                      : undefined;
+                    const list = grouped
+                      ? opening?.list ??
+                        steps.find((one) => one.id === afterId)?.list
+                      : undefined;
+                    const step = {
+                      id,
+                      uses,
+                      agentVersionId: null,
+                      skills: [],
+                      ...(uses === APPROVAL_ACTION
+                        ? { approval: NEW_APPROVAL }
+                        : {}),
+                      ...(uses === NOTIFY_ACTION ? { notify: NEW_NOTIFY } : {}),
+                      ...(uses === TASK_ACTION ? { task: NEW_TASK } : {}),
+                      ...(list === undefined ? {} : { list }),
+                    };
+                    dispatch({ kind: "add", step });
+                    if (opening !== undefined) {
+                      const first = steps.findIndex((one) => one.list === list);
+                      dispatch({ kind: "move", id, index: first });
+                    } else if (afterId !== null) {
+                      const at = steps.findIndex((one) => one.id === afterId);
+                      dispatch({ kind: "move", id, index: at + 1 });
+                    }
+                    setPickerAfter(undefined);
+                    selectedFromCard.current = true;
+                    setStepSheetOpen(viewport === "tablet");
+                    setSelectedId(id);
+                  }}
+                  onPickClose={() => setPickerAfter(undefined)}
+                  view={diagramView}
+                />
+              )}
             <WorkflowDock
               activeId={activeVersionId}
               canvasId={draft.id}
@@ -2587,7 +2714,12 @@ export function WorkflowEditorPage(
       : null
   );
   const notSaved = unsent;
-  const chip = problemChipOf(problemCount, notSaved, checkState);
+  const chip = problemChipOf(
+    problemCount,
+    notSaved,
+    checkState,
+    stepless,
+  );
   const checkAgain = () => checkNow(steps, editor.edits);
   const problems = viewed !== null || chip === "hidden"
     ? null
@@ -2607,6 +2739,14 @@ export function WorkflowEditorPage(
         </Button>
       </div>
     )
+    : chip === "empty"
+    ? (
+      <span data-testid="editor-problems">
+        <ToneDot tone="neutral">
+          {translate("library.editor.emptyToPublish" as never)}
+        </ToneDot>
+      </span>
+    )
     : chip === "clean"
     ? (
       <span data-testid="editor-problems">
@@ -2621,9 +2761,14 @@ export function WorkflowEditorPage(
         onClick={() => setProblemsOpen(true)}
       >
         <ToneDot tone="warning">
-          {translate("library.editor.check.fix" as never, {
-            count: problemCount,
-          })}
+          {counts.toFix > 0 && counts.toFix < problemCount
+            ? translate("library.editor.check.fixInSteps" as never, {
+              count: problemCount,
+              steps: counts.toFix,
+            })
+            : translate("library.editor.check.fix" as never, {
+              count: problemCount,
+            })}
         </ToneDot>
         <ChevronDownIcon aria-hidden="true" />
       </Button>
@@ -2697,7 +2842,7 @@ export function WorkflowEditorPage(
       </PopoverContent>
     </Popover>
   );
-  const publishButton = (
+  const publishReady = (
     <Button
       aria-busy={publishAfterSave || undefined}
       disabled={publishAfterSave}
@@ -2708,6 +2853,25 @@ export function WorkflowEditorPage(
         : null}
       {translate("library.editor.publish" as never)}
     </Button>
+  );
+  const publishButton = !stepless ? publishReady : (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            data-testid="editor-publish-empty"
+            tabIndex={0}
+          >
+            <Button disabled>
+              {translate("library.editor.publish" as never)}
+            </Button>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>
+          {translate("library.editor.publish.emptyWhy" as never)}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 
   const titleButtons = (
@@ -2748,12 +2912,6 @@ export function WorkflowEditorPage(
         })}
     </p>
   );
-  const agentSteps =
-    steps.filter((one) =>
-      one.uses !== APPROVAL_ACTION && one.uses !== NOTIFY_ACTION
-    ).length;
-  const approvalSteps = steps.filter((one) => one.uses === APPROVAL_ACTION)
-    .length;
   const readouts = showsSteps
     ? (
       <div
@@ -2762,16 +2920,24 @@ export function WorkflowEditorPage(
       >
         <ReadoutTile
           label={translate("library.editor.readout.steps" as never)}
-          value={steps.length}
+          value={counts.steps}
         />
         <ReadoutTile
           label={translate("library.editor.readout.agents" as never)}
-          value={agentSteps}
+          value={counts.agents}
         />
         <ReadoutTile
           label={translate("library.editor.readout.approvals" as never)}
-          value={approvalSteps}
+          value={counts.approvals}
         />
+        {firstFlagged === undefined || viewed !== null ? null : (
+          <ReadoutButton
+            label={translate("library.editor.readout.needsSetup" as never)}
+            onClick={() => selectStep(firstFlagged.id)}
+            unit={translate("library.editor.readout.toFix" as never)}
+            value={counts.toFix}
+          />
+        )}
       </div>
     )
     : loading

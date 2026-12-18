@@ -9,12 +9,18 @@ import {
   useState,
 } from "react";
 import {
-  ControlButton,
-  Controls,
+  Maximize2Icon,
+  MinusIcon,
+  PlusIcon,
+  Redo2Icon,
+  Undo2Icon,
+} from "lucide-react";
+import {
   type Edge,
   Handle,
   type Node,
   type NodeProps,
+  Panel,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -26,6 +32,7 @@ import {
 import ELK from "elkjs/lib/elk-api.js";
 import { useFocusThroughRedraws } from "./use-focus-through-redraws.ts";
 import { CanvasFrame, CanvasPanHint } from "@/components/workflow/canvas-frame";
+import { Button } from "@/components/ui/button";
 import {
   type CanvasBlock,
   type CanvasGraph,
@@ -51,6 +58,7 @@ export type WorkflowCanvasProps = Readonly<{
   selectedId: string | null;
   onClear?: (() => void) | undefined;
   view?: string | undefined;
+  history?: CanvasHistory | undefined;
   labels: Readonly<
     {
       canvas: string;
@@ -58,8 +66,18 @@ export type WorkflowCanvasProps = Readonly<{
       zoomOut: string;
       fit: string;
       drag: string;
+      undo: string;
+      redo: string;
+      zoom: (percent: number) => string;
     }
   >;
+}>;
+
+export type CanvasHistory = Readonly<{
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
 }>;
 
 type Render = Pick<WorkflowCanvasProps, "renderBlock" | "renderAdd">;
@@ -80,6 +98,9 @@ const isContainer = (block: CanvasBlock) =>
 
 const LAYOUT_PATIENCE_MS = 6000;
 
+const TOOL_ROOM = 56;
+const EDITOR_MIN_FIT = 0.5;
+
 let engine: InstanceType<typeof ELK> | undefined;
 function elk(): InstanceType<typeof ELK> {
   engine ??= new ELK({
@@ -98,9 +119,19 @@ function CanvasNode({ data }: NodeProps<Node<BlockData>>) {
   const { block } = data;
   return (
     <>
-      <Handle type="target" position={Position.Top} isConnectable={false} />
+      <Handle
+        className="invisible"
+        isConnectable={false}
+        position={Position.Top}
+        type="target"
+      />
       {renderBlock(block)}
-      <Handle type="source" position={Position.Bottom} isConnectable={false} />
+      <Handle
+        className="invisible"
+        isConnectable={false}
+        position={Position.Bottom}
+        type="source"
+      />
       {renderAdd(block)}
     </>
   );
@@ -113,8 +144,16 @@ function estimatedHeight(graph: CanvasGraph): number {
 }
 
 function Surface(props: WorkflowCanvasProps) {
-  const { graph, labels, mode, renderAdd, renderBlock, selectedId, view } =
-    props;
+  const {
+    graph,
+    history,
+    labels,
+    mode,
+    renderAdd,
+    renderBlock,
+    selectedId,
+    view,
+  } = props;
   useFocusThroughRedraws("workflow-canvas");
   const flow = useReactFlow();
   const stores = useReactFlowStoreApi();
@@ -281,7 +320,16 @@ function Surface(props: WorkflowCanvasProps) {
 
   const pageFit = bounds.w === 0 ? 1 : width / (bounds.w + 2 * PAD);
   const pans = mode === "page" && width > 0 && pageFit < FIT_FLOOR;
-  const zoom = mode !== "page" || width === 0 || pageFit >= 1
+  const editorFit = width === 0 || height === 0 || bounds.w === 0
+    ? 1
+    : Math.min(
+      1,
+      (width - 2 * PAD) / bounds.w,
+      (height - 2 * PAD - TOOL_ROOM) / bounds.h,
+    );
+  const zoom = mode !== "page"
+    ? Math.max(EDITOR_MIN_FIT, editorFit)
+    : width === 0 || pageFit >= 1
     ? 1
     : pans
     ? PAN_ZOOM
@@ -308,7 +356,7 @@ function Surface(props: WorkflowCanvasProps) {
           zoom,
         },
     );
-  }, [laid, width, bounds.w, zoom, mode, view, settled]);
+  }, [laid, width, bounds.w, bounds.h, zoom, mode, view, settled]);
 
   const panelOpen = selectedId !== null;
   const panelWasOpen = useRef(panelOpen);
@@ -385,7 +433,7 @@ function Surface(props: WorkflowCanvasProps) {
         width,
         height,
         side: PANEL_CLEARANCE,
-        end: PAD,
+        end: PAD + TOOL_ROOM,
         floor: PAGE_MIN_ZOOM,
       },
       rest.current,
@@ -405,7 +453,7 @@ function Surface(props: WorkflowCanvasProps) {
     : Math.min(
       1,
       (width - 2 * PAD) / bounds.w,
-      (height - 2 * PAD) / bounds.h,
+      (height - 2 * PAD - TOOL_ROOM) / bounds.h,
     );
   const frameHeight = laid === null
     ? estimatedHeight(graph)
@@ -460,37 +508,59 @@ function Surface(props: WorkflowCanvasProps) {
           zoomOnPinch={mode === "editor"}
           zoomOnScroll={false}
         >
-          {(mode === "editor" && larger) || sideways
+          {mode === "editor" || larger || sideways
             ? (
-              <Controls
+              <Panel
                 aria-label={labels.canvas}
-                orientation="horizontal"
-                showFitView={false}
-                showInteractive={false}
-                showZoom={false}
+                className="flex items-center gap-0.5 rounded-lg border border-border bg-popover/95 p-1 text-popover-foreground shadow-sm backdrop-blur"
+                data-canvas-tools="true"
+                position="bottom-left"
+                role="toolbar"
               >
-                <ControlButton
-                  aria-label={labels.zoomOut}
+                {history === undefined ? null : (
+                  <>
+                    <ToolButton
+                      disabled={!history.canUndo}
+                      label={labels.undo}
+                      onClick={history.undo}
+                    >
+                      <Undo2Icon />
+                    </ToolButton>
+                    <ToolButton
+                      disabled={!history.canRedo}
+                      label={labels.redo}
+                      onClick={history.redo}
+                    >
+                      <Redo2Icon />
+                    </ToolButton>
+                    <span
+                      aria-hidden="true"
+                      className="mx-1 h-5 w-px bg-border"
+                    />
+                  </>
+                )}
+                <ToolButton
+                  label={labels.zoomOut}
                   onClick={() => {
                     keepZoom();
                     void flow.zoomOut();
                   }}
-                  title={labels.zoomOut}
                 >
-                  {"\u2212"}
-                </ControlButton>
-                <ControlButton
-                  aria-label={labels.zoomIn}
+                  <MinusIcon />
+                </ToolButton>
+                <ZoomReadout label={labels.zoom} />
+                <ToolButton
+                  label={labels.zoomIn}
                   onClick={() => {
                     keepZoom();
                     void flow.zoomIn();
                   }}
-                  title={labels.zoomIn}
                 >
-                  +
-                </ControlButton>
-                <ControlButton
+                  <PlusIcon />
+                </ToolButton>
+                <ToolButton
                   data-fit="true"
+                  label={labels.fit}
                   onClick={() => {
                     keepZoom();
                     void flow.setViewport({
@@ -500,9 +570,9 @@ function Surface(props: WorkflowCanvasProps) {
                     });
                   }}
                 >
-                  {labels.fit}
-                </ControlButton>
-              </Controls>
+                  <Maximize2Icon />
+                </ToolButton>
+              </Panel>
             )
             : null}
         </ReactFlow>
@@ -512,10 +582,48 @@ function Surface(props: WorkflowCanvasProps) {
   );
 }
 
+function ToolButton(
+  { children, disabled = false, label, onClick, ...data }: Readonly<{
+    children: ReactNode;
+    disabled?: boolean;
+    label: string;
+    onClick: () => void;
+    "data-fit"?: string;
+  }>,
+) {
+  return (
+    <Button
+      {...data}
+      aria-label={label}
+      className="pointer-coarse:size-11"
+      disabled={disabled}
+      onClick={onClick}
+      size="icon-sm"
+      title={label}
+      type="button"
+      variant="ghost"
+    >
+      {children}
+    </Button>
+  );
+}
+
 export default function WorkflowCanvas(props: WorkflowCanvasProps) {
   return (
     <ReactFlowProvider>
       <Surface {...props} />
     </ReactFlowProvider>
+  );
+}
+
+function ZoomReadout({ label }: { label: (percent: number) => string }) {
+  const scale = useViewportStore((state) => state.transform[2]);
+  return (
+    <span
+      className="w-11 text-center text-xs text-muted-foreground tabular-nums"
+      data-canvas-zoom="true"
+    >
+      {label(Math.round(scale * 100))}
+    </span>
   );
 }
