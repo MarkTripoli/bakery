@@ -140,7 +140,15 @@ export function NotificationsPage(
       JSON.stringify({ entry: entryKey, y: globalThis.scrollY }),
     );
     onOpenRow?.(row);
-  }, [entryKey, onOpenRow]);
+    if (row.read || scope.organizationId === null) return;
+    void client.setNotificationRead({
+      organizationId: scope.organizationId,
+      id: row.id,
+      read: true,
+      expectedCasVersion: row.revision,
+      idempotencyKey: `read-${row.id}-${row.revision}-true`,
+    }).then((result) => result.ok ? refresh() : undefined, () => undefined);
+  }, [client, entryKey, onOpenRow, refresh, scope.organizationId]);
 
   const scrollRestored = useRef(false);
   useEffect(() => {
