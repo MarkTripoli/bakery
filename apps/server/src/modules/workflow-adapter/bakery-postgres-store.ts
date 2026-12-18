@@ -76,6 +76,7 @@ import {
 } from "../work/files-workspaces.ts";
 import {
   stepTimeStopSentence,
+  UNVERIFIED_STOP_SENTENCE,
   workingTimeStopSentence,
 } from "@bakery/contracts/review-evidence";
 import { createTranslator, timelineStepName } from "@bakery/i18n";
@@ -147,12 +148,14 @@ import { withRunIdentity } from "./run-identity.ts";
 import {
   declaredDocumentOutputOf,
   nextPlanStep,
+  overruledVerificationReason,
   planActionAgentsFromSnapshot,
   planInputsFromSnapshot,
   planRuntimeFromSnapshot,
   PlanStateError,
   type PlanStepRow,
   planTaskFromSnapshot,
+  rulingVerdict,
 } from "./plan-state.ts";
 const terminalStatuses: Record<string, true> = {
   completed: true,
@@ -1971,6 +1974,41 @@ export const WORKFLOW_STOP_OPERATION = "workflow.stop.complete";
  * transaction rolls back and the step is still pending, so a retry re-runs the
  * whole ending rather than finding a completed step over a run that never ended.
  */
+async function verificationStopReason(
+  transaction: PgTransactionClient,
+  row: AdmissionStepRow,
+  reason: string | undefined,
+): Promise<string | undefined> {
+  if (reason !== UNVERIFIED_STOP_SENTENCE) return reason;
+  const found = await transaction.query<
+    { documentVerdict: unknown; verificationGaps: unknown }
+  >(
+    `select version.metadata -> 'documentVerdict' as "documentVerdict",
+            step.dispatch -> 'verificationGaps' as "verificationGaps"
+       from bakery.run_steps step
+       join bakery.artifact_versions version
+         on version.organization_id = step.organization_id
+        and version.run_step_id = step.id
+        and version.id::text = step.output #>> '{artifacts,0,versionId}'
+      where step.organization_id = $1 and step.run_id = $2
+        and step.status = 'completed' and step.dispatch ? 'verificationGaps'
+      order by step.finished_at desc nulls last
+      limit 1`,
+    [row.organizationId, row.runId],
+  );
+  const saved = found.rows[0];
+  if (
+    saved === undefined ||
+    rulingVerdict(saved.documentVerdict, saved.verificationGaps) ===
+      saved.documentVerdict
+  ) return reason;
+  return overruledVerificationReason(
+    (saved.verificationGaps as unknown[]).filter((gap): gap is string =>
+      typeof gap === "string"
+    ),
+  );
+}
+
 async function completeStopStep(
   transaction: PgTransactionClient,
   row: AdmissionStepRow,
@@ -2009,6 +2047,7 @@ async function completeStopStep(
     return { key, terminal: true };
   }
 
+  const reason = await verificationStopReason(transaction, row, stop.reason);
   await stopRun(transaction, {
     organizationId: row.organizationId,
     runId: row.runId,
@@ -2016,7 +2055,7 @@ async function completeStopStep(
     fromDecision: (input as { outcome?: unknown } | null)?.outcome ===
       FROM_DECISION_STOP_OUTCOME,
     outcome: stop.outcome,
-    reason: stop.reason ??
+    reason: reason ??
       "The workflow ended the run from a workflow.stop step.",
     runStepId: row.runStepId,
     decidedBy: row.requestedBy,
@@ -2040,7 +2079,7 @@ async function completeStopStep(
             version = version + 1
       where organization_id = $1 and id = $2
         and status not in ('completed', 'failed', 'canceled', 'skipped', 'needs_human')`,
-    [row.organizationId, row.runStepId, stop.outcome, stop.reason ?? null],
+    [row.organizationId, row.runStepId, stop.outcome, reason ?? null],
   );
   if (completed.rowCount !== 1) {
     throw new Error("WORKFLOW_STOP_STEP_UPDATE_FAILED");

@@ -5,7 +5,10 @@ import {
   verificationEvidenceGaps,
   verificationEvidencePrompt,
 } from "../../apps/server/src/modules/delivery/verification-evidence.ts";
-import { recordsFromRows } from "../../apps/server/src/modules/workflow-adapter/plan-state.ts";
+import {
+  overruledVerificationReason,
+  recordsFromRows,
+} from "../../apps/server/src/modules/workflow-adapter/plan-state.ts";
 import { deliverTemplateDefinition } from "../../packages/contracts/src/deliver-templates.ts";
 import { stepOutputKind } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
@@ -161,4 +164,21 @@ test("the agent's approval stands when Bakery's evidence for the head has no gap
     "approve",
   );
   assertEquals(verificationStatus(undefined), "approve");
+});
+
+test("a server overrule stops the run naming each saved gap", () => {
+  const gaps = verificationEvidenceGaps({
+    ...passing(),
+    checksBlocked: true,
+    checks: passing().checks.map((check) =>
+      check.checkId === "lint"
+        ? { ...check, status: "failed", reason: "failed", exitCode: 1 }
+        : check
+    ),
+    review: { headSha: HEAD, status: "changes_requested", blockingFindings: 1 },
+  });
+  assertEquals(
+    overruledVerificationReason(gaps),
+    "Verification approved, but Bakery's evidence doesn't support it: The required check lint is failed; The independent review of this head asked for changes, with 1 blocking findings.",
+  );
 });

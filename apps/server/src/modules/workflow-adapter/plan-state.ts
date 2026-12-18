@@ -158,6 +158,13 @@ export function rulingVerdict(
     : verdict;
 }
 
+export function overruledVerificationReason(
+  gaps: readonly string[],
+): string {
+  const named = gaps.map((gap) => gap.replace(/\.$/, "")).join("; ");
+  return `Verification approved, but Bakery's evidence doesn't support it: ${named}.`;
+}
+
 export function documentSlotsOf(
   document: WorkflowSemanticDocument,
 ): ReadonlyMap<string, string> {
