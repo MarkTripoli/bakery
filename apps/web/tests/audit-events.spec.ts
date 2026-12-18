@@ -756,12 +756,12 @@ test.describe("organization audit log", () => {
       .toBeFocused();
   });
 
-  test("Export sits in the side panel and retention is a quiet section below the log", async ({ page }) => {
+  test("Export sits in the side rail and retention is a quiet section below the log", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await organizationAuditFixture(page, { items: [orgRow(3)] });
     await page.goto("/settings/audit");
     await expect(
-      page.locator('[data-slot="rail-panel"]').getByRole("button", {
+      page.locator('[data-slot="page-rail"]').getByRole("button", {
         name: "Export",
       }),
     ).toBeVisible();

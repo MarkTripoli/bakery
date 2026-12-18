@@ -255,8 +255,9 @@ test("no tasks at all offers one primary New task button", async ({ page }) => {
     "Describe what you want done and an agent starts on it.",
   );
   await expectScene(empty, "empty-tasks");
-  const art = (await empty.locator('[data-ui-component="scene"]')
-    .boundingBox())!;
+  const art =
+    (await empty.locator('[data-ui-component="scene"], [data-slot="scene"]')
+      .boundingBox())!;
   const title = (await empty.getByRole("heading").boundingBox())!;
   const phone = (page.viewportSize()?.width ?? 1280) <= 743;
   expect(Math.round(art.width)).toBe(phone ? 128 : 160);
@@ -273,7 +274,7 @@ test("an empty list keeps its picture when the theme changes while offline", asy
   await prepare(page);
   await page.goto("/tasks");
   const empty = page.locator('[data-slot="tasks-empty"]');
-  const art = empty.locator('[data-ui-component="scene"]');
+  const art = empty.locator('[data-ui-component="scene"], [data-slot="scene"]');
   await expectScene(empty, "empty-tasks");
   const light = await art.getAttribute("src");
   await page.waitForLoadState("networkidle");
