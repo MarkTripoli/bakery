@@ -140,8 +140,54 @@ export async function loadConnectedRepository(
   return row;
 }
 
+export type ConnectedSourceStage =
+  | "address"
+  | "init"
+  | "fetch"
+  | "verify"
+  | "bundle";
+
+export const LAUNCHER_STDERR_TAIL_CHARACTERS = 2048;
+
+export type ConnectedSourceFailureRecord = {
+  component: "projects";
+  event: "connected_source_stage_failed";
+  stage: ConnectedSourceStage;
+  exitCode: number | null;
+  stderrTail: string;
+};
+
+function tokenForms(token: string | undefined): string[] {
+  if (token === undefined || token === "") return [];
+  return [token, btoa(`x-access-token:${token}`)];
+}
+
+export function connectedSourceFailureRecord(
+  stage: ConnectedSourceStage,
+  exitCode: number | null,
+  stderr: Uint8Array,
+  token?: string,
+): ConnectedSourceFailureRecord {
+  const redacted = tokenForms(token).reduce(
+    (text, secret) => text.split(secret).join("[redacted]"),
+    new TextDecoder().decode(stderr),
+  );
+  return {
+    component: "projects",
+    event: "connected_source_stage_failed",
+    stage,
+    exitCode,
+    stderrTail: redacted.slice(-LAUNCHER_STDERR_TAIL_CHARACTERS),
+  };
+}
+
+function reportStageFailure(record: ConnectedSourceFailureRecord): void {
+  console.warn(JSON.stringify(record));
+}
+
 async function runLauncher(
   directory: string,
+  stage: ConnectedSourceStage,
   args: string[],
   signal: AbortSignal,
   readToken?: string,
@@ -154,7 +200,7 @@ async function runLauncher(
     env: {},
     stdin: readToken === undefined ? "null" : "piped",
     stdout: "piped",
-    stderr: "null",
+    stderr: "piped",
   }).spawn();
   if (readToken !== undefined) {
     const writer = child.stdin.getWriter();
@@ -171,7 +217,17 @@ async function runLauncher(
   try {
     const output = await child.output();
     if (stopped) dependencyUnavailable();
-    if (!output.success) sourceUnreadable();
+    if (!output.success) {
+      reportStageFailure(
+        connectedSourceFailureRecord(
+          stage,
+          output.code,
+          output.stderr,
+          readToken,
+        ),
+      );
+      sourceUnreadable();
+    }
     return new TextDecoder().decode(output.stdout).trim();
   } finally {
     clearTimeout(timer);
@@ -266,13 +322,19 @@ export async function fetchConnectedBaseBundle(
   const approved = await approveAddress(
     { resolveHost: nodeResolver, publicAddressesOnly: false },
     url,
-  ).catch(() => sourceUnreadable());
+  ).catch(() => {
+    reportStageFailure(
+      connectedSourceFailureRecord("address", null, new Uint8Array()),
+    );
+    return sourceUnreadable();
+  });
   const directory = await (dependencies.makeCheckDirectory ??
     makeRepositoryCheckDirectory)();
   try {
-    await runLauncher(directory, ["init", "--bare"], signal);
+    await runLauncher(directory, "init", ["init", "--bare"], signal);
     await runLauncher(
       directory,
+      "fetch",
       [
         ...FETCH_CONFIG,
         "-c",
@@ -292,12 +354,23 @@ export async function fetchConnectedBaseBundle(
     });
     const fetched = await runLauncher(
       directory,
+      "verify",
       ["rev-parse", "--verify", "FETCH_HEAD^{commit}"],
       signal,
     );
-    if (fetched !== baseSha) sourceUnreadable();
+    if (fetched !== baseSha) {
+      reportStageFailure(
+        connectedSourceFailureRecord(
+          "verify",
+          0,
+          new TextEncoder().encode("fetched commit is not the pinned base"),
+        ),
+      );
+      sourceUnreadable();
+    }
     await runLauncher(
       directory,
+      "bundle",
       [...BASE_BUNDLE],
       signal,
     ).catch(async (error) => {
@@ -336,14 +409,20 @@ export async function fetchConnectedSnapshot(
   const approved = await approveAddress(
     { resolveHost: nodeResolver, publicAddressesOnly: false },
     url,
-  ).catch(() => sourceUnreadable());
+  ).catch(() => {
+    reportStageFailure(
+      connectedSourceFailureRecord("address", null, new Uint8Array()),
+    );
+    return sourceUnreadable();
+  });
   const directory = await (dependencies.makeCheckDirectory ??
     makeRepositoryCheckDirectory)();
   const cleanup = () => rm(directory, { recursive: true });
   try {
-    await runLauncher(directory, ["init", "--bare"], signal);
+    await runLauncher(directory, "init", ["init", "--bare"], signal);
     await runLauncher(
       directory,
+      "fetch",
       [
         ...FETCH_CONFIG,
         "-c",
@@ -372,6 +451,7 @@ export async function fetchConnectedSnapshot(
     });
     const snapshotSha = await runLauncher(
       directory,
+      "verify",
       ["rev-parse", "--verify", "FETCH_HEAD^{commit}"],
       signal,
     );

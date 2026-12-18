@@ -155,3 +155,38 @@ test("a connected repository Bakery cannot get a token for is source_unreadable,
     assertEquals(outage.code, "DEPENDENCY_UNAVAILABLE");
   }
 });
+
+async function warningsDuring(run: () => Promise<unknown>): Promise<unknown[]> {
+  const warnings: unknown[] = [];
+  const original = console.warn;
+  console.warn = (line: unknown) => {
+    warnings.push(JSON.parse(String(line)));
+  };
+  try {
+    await run().catch(() => undefined);
+  } finally {
+    console.warn = original;
+  }
+  return warnings;
+}
+
+test("a read token Bakery cannot get logs the token stage and why, with no token", async () => {
+  const forbidden = await warningsDuring(() =>
+    refusal(
+      REGISTRATION_ID,
+      () => Promise.reject(new GitHubReadFailure("forbidden", null)),
+    )
+  );
+  const unregistered = await warningsDuring(() =>
+    refusal(null, () => Promise.reject(new Error("not reached")))
+  );
+  const expected = (reason: string) => [{
+    component: "projects",
+    event: "connected_source_stage_failed",
+    stage: "token",
+    reason,
+    connectionId: row.connectionId,
+  }];
+  assertEquals(forbidden, expected("forbidden"));
+  assertEquals(unregistered, expected("app_unregistered"));
+});
