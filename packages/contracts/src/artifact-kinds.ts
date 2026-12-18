@@ -1,5 +1,16 @@
 import { z } from "zod";
 import { canonicalJson } from "./workflow-compiler/canonical.ts";
+import {
+  PULL_REQUEST_EVIDENCE_RULE,
+  PULL_REQUEST_TITLE_LINE_RULE,
+  structuredPullRequestDescription,
+} from "./pull-request-description.ts";
+export {
+  PULL_REQUEST_EVIDENCE_RULE,
+  PULL_REQUEST_TITLE_LINE_RULE,
+  structuredPullRequestDescription,
+} from "./pull-request-description.ts";
+export type { StructuredPullRequestDescription } from "./pull-request-description.ts";
 import type {
   ArtifactProbeKind,
   ArtifactProbeResult,
@@ -30,6 +41,7 @@ export const PLATFORM_RULE_TYPES = Object.freeze(
     "numberedPhases",
     "numberedScenes",
     "statedVerdict",
+    "pullRequestDescription",
     "probedMediaType",
     "maxPixels",
     "maxDurationSeconds",
@@ -461,7 +473,8 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
     markdownDocumentKind(
       "pr-description",
       "Pull request description",
-      "What the change does and why, how it was checked, and what the reviewer should look at. Bakery uses it as the pull request's description.",
+      `The pull request's title and description: what the change does and why, how it was checked, and what the reviewer should look at. ${PULL_REQUEST_TITLE_LINE_RULE} ${PULL_REQUEST_EVIDENCE_RULE}`,
+      { content: ["pullRequestDescription"] },
     ),
     markdownDocumentKind(
       "implementation-receipt",
@@ -905,6 +918,10 @@ function applyRule(
     return documentVerdict(text) !== null ? null : defect(
       `Kind ${definition.key} needs one verdict. ${VERDICT_LINE_RULE}`,
     );
+  }
+  if (rule.type === "pullRequestDescription") {
+    const reading = structuredPullRequestDescription(text);
+    return reading.kind === "valid" ? null : defect(reading.message);
   }
   if (rule.type === "numberedScenes") {
     return documentScenes(text, value) !== null ? null : defect(

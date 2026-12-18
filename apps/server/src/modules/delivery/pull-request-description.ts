@@ -1,3 +1,4 @@
+import type { StructuredPullRequestDescription } from "@bakery/contracts/artifact-kinds";
 import type { PgTransactionClient } from "../../platform/database.ts";
 
 const DESCRIPTION_MAX_CODE_POINTS = 65_536;
@@ -62,4 +63,27 @@ export async function readPullRequestDescription(
     return { kind: "refused", reason: "description_too_long" };
   }
   return { kind: "read", text };
+}
+
+export function descriptionMismatch(
+  structured: Extract<StructuredPullRequestDescription, { kind: "valid" }>,
+  headSha: string | undefined,
+): string | null {
+  return headSha === undefined ||
+      headSha.toLowerCase().startsWith(structured.evidenceSha)
+    ? null
+    : "description_evidence_not_for_head";
+}
+
+export function pullRequestRepositoryContext(
+  owner: string,
+  name: string,
+): string {
+  return `The repository is ${owner}/${name} on GitHub. Link its issues as https://github.com/${owner}/${name}/issues/<number> and its files as https://github.com/${owner}/${name}/blob/<commit>/<path>.`;
+}
+
+export function pullRequestHeadContext(revision: string): string {
+  return `The head commit is ${revision}, so the evidence section is headed "## Evidence @ ${
+    revision.slice(0, 10)
+  }".`;
 }

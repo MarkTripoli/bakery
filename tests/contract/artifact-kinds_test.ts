@@ -177,6 +177,7 @@ test("the platform rule types are the whole closed set", () => {
       "numberedPhases",
       "numberedScenes",
       "statedVerdict",
+      "pullRequestDescription",
       "probedMediaType",
       "maxPixels",
       "maxDurationSeconds",
