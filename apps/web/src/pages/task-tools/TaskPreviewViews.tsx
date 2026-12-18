@@ -503,7 +503,10 @@ export function PreviewReady(
   const widths: readonly PreviewWidth[] = ["fit", "laptop", "phone"];
   const showsFrame = frame.kind !== "notConfigured";
   return (
-    <div className="flex flex-col gap-2" data-ui-region="tool-preview-ready">
+    <div
+      className="flex min-h-0 flex-auto flex-col gap-2"
+      data-ui-region="tool-preview-ready"
+    >
       {showsFrame
         ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -531,9 +534,7 @@ export function PreviewReady(
                 onValueChange={(value) => {
                   if (value === "") return;
                   setWidth(
-                    widths.find((option) =>
-                      option === value
-                    ) ?? "fit",
+                    widths.find((option) => option === value) ?? "fit",
                   );
                 }}
               >

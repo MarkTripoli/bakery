@@ -22,7 +22,6 @@ import {
 import { cn } from "@/lib/utils";
 import { PageHero } from "@/components/ui/page-hero";
 import { PANEL_SURFACE } from "@/components/ui/panel";
-import "./inbox.css";
 
 export type InboxTile =
   | "check"
@@ -126,7 +125,7 @@ function BulkBar(
       className={cn(
         "flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2",
         dock &&
-          "sticky z-10 gap-1 rounded-b-lg border-t border-line bg-popover px-2 py-2 backdrop-blur-xl",
+          "sticky z-10 gap-1 rounded-b-lg border-t border-line bg-popover px-2 py-2 backdrop-blur-xl max-[743px]:bottom-[calc(var(--border-default)+var(--space-1)+max(var(--space-1),env(safe-area-inset-bottom))+var(--space-10)+var(--space-2)+var(--space-0-5))]",
       )}
     >
       <span

@@ -46,7 +46,8 @@ export function StepCard(
         "ui-step-card h-auto justify-start disabled:opacity-100 whitespace-normal font-normal flex w-full min-w-[min(18rem,100%)] max-w-72 cursor-pointer items-start gap-2 rounded-md border border-border bg-card p-2 text-start text-card-foreground shadow-sm hover:border-foreground/40 hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
         selected &&
           "ui-step-card--selected border-foreground shadow-[inset_0_0_0_1px_var(--color-foreground)] hover:border-foreground",
-        needsSetup && "ui-step-card--needs-setup border-destructive",
+        needsSetup &&
+          "ui-step-card--needs-setup border-destructive outline-2 outline-offset-1 outline-(--status-red)",
         faded && "opacity-60",
         className,
       )}

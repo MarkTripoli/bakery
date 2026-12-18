@@ -78,7 +78,10 @@ export function TaskPreviewTool(props: TaskPreviewToolProps) {
   const { translate } = useI18n();
   const [notice, setNotice] = useState<string | null>(null);
   return (
-    <div className="flex flex-col" data-ui-region="tool-preview">
+    <div
+      className="flex min-h-0 flex-auto flex-col px-4"
+      data-ui-region="tool-preview"
+    >
       {notice === null ? null : (
         <Alert
           data-testid="preview-command-reset-notice"

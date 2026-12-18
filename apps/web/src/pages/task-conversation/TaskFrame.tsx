@@ -142,7 +142,7 @@ export function TaskFrame(
     <div
       data-slot="task-page"
       className={cn(
-        "flex w-full min-w-0",
+        "flex w-full min-w-0 [--target-min:var(--target-coarse)]",
         phone ? "h-dvh" : "h-full",
       )}
     >

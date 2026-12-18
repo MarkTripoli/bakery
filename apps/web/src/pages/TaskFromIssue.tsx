@@ -33,7 +33,7 @@ function IssueLine(
     : `${snapshot.repository}#${number}`;
   return (
     <div
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+      className="flex flex-wrap items-center gap-x-2 gap-y-0 text-sm"
       data-ui-region="issue-line"
     >
       <span className="text-subtle">

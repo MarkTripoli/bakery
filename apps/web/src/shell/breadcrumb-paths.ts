@@ -23,7 +23,9 @@ export function useBreadcrumbNavigation(): void {
         event.ctrlKey || event.shiftKey || event.altKey
       ) return;
       const link = event.target instanceof Element
-        ? event.target.closest<HTMLAnchorElement>(".ui-breadcrumbs a[href]")
+        ? event.target.closest<HTMLAnchorElement>(
+          '[data-slot="breadcrumbs"] a[href]',
+        )
         : null;
       if (!link || (link.target && link.target !== "_self")) return;
       const url = new URL(link.href, globalThis.location.href);

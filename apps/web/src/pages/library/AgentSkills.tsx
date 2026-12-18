@@ -160,7 +160,7 @@ export function AgentSkills(
   const open = (next: Dialog, menuTrigger?: string) => {
     const trigger = menuTrigger === undefined ? null : document.querySelector<
       HTMLElement
-    >(`[data-skill-binding="${CSS.escape(menuTrigger)}"] .ui-popover__trigger`);
+    >(`[data-skill-binding="${CSS.escape(menuTrigger)}"] [aria-haspopup]`);
     opener.current = trigger ??
       (document.activeElement instanceof HTMLElement
         ? document.activeElement

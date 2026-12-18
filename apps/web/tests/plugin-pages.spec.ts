@@ -388,7 +388,9 @@ test("on a phone the buttons sit under the title, the frame fills the window and
   // The Plugins group has as much room below its last page as above its
   // heading, so the account menu under it does not read as one of its pages.
   await openRail(page);
-  const section = page.locator('[data-slot="nav-group"]');
+  const section = page.locator('[data-slot="nav-group"]').filter({
+    has: page.getByRole("group", { name: "Plugins" }),
+  });
   const groupBox = await box(section);
   const heading = await box(
     section.locator('[data-slot="nav-group-heading"]'),

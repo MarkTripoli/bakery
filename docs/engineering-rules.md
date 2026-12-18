@@ -38,9 +38,10 @@ read-only. Use shared UI primitives/semantic tokens; no feature-local shells.
 
 UI is built from shadcn/ui on Tailwind CSS v4 and Radix. Its components are
 copied into `apps/web/src/components/ui` with their MIT notice and read the
-`--shadcn-` theme variables in `apps/web/src/styles/tailwind.css`. The app
-shell and the older screens still read the shared tokens and component styles
-in `apps/web/src/styles/legacy`. Product pages in `apps/web` own routing,
+`--shadcn-` theme variables in `apps/web/src/styles/tailwind.css`. The shared
+design tokens, theme, font faces and global focus and motion rules live in
+`apps/web/src/styles/foundations` and `apps/web/src/styles/base.css`; there
+are no component stylesheets. Product pages in `apps/web` own routing,
 queries and mutations.
 
 CI runner placement (#330): every lane a pull request runs, the aggregate and

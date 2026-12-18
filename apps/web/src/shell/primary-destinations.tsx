@@ -10,6 +10,7 @@ import {
   LibraryIcon,
   ListTodoIcon,
   type LucideIcon,
+  LayoutDashboardIcon,
   MonitorIcon,
   PlugIcon,
   ServerCogIcon,
@@ -226,6 +227,15 @@ export function usePrimaryDestinations(
         "/machines",
         ServerIcon,
       ),
+      {
+        ...link(
+          "overview",
+          translate("shell.navigation.overview"),
+          "/overview",
+          LayoutDashboardIcon,
+        ),
+        group: translate("shell.navigation.organization"),
+      },
       ...pluginItems,
     ],
     secondary: [settings],
