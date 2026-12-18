@@ -417,7 +417,6 @@ body {
 .panel--dialog {
   inline-size: min(460px, calc(100% - 2rem));
   background-color: var(--shadcn-solid);
-  box-shadow: var(--shadcn-float-shadow);
 }
 
 .buttons--dialog {
