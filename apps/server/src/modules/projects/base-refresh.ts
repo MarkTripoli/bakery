@@ -207,7 +207,8 @@ export type BaseRefreshWatcher = Readonly<{
   stop(): void;
 }>;
 
-export const BASE_REFRESH_LOCK = "bakery.repository_base_refresh";
+export const BASE_REFRESH_LEASE_MS = 600_000;
+export const BASE_REFRESH_MAX_PAGES = 20;
 const RETRY_BACKOFF_LIMIT = 5;
 
 type SweepCursor = { updatedAt: Date; id: string };
@@ -219,24 +220,80 @@ type ChangedTask = {
   repository_id: string;
 };
 
-type Retry = { scope: RepositoryScope; attempts: number; dueAt: number };
+type DueRepository = { organization_id: string; repository_id: string };
 
 const UNFINISHED: ReadonlySet<BaseRefreshOutcome> = new Set([
   "head_unknown",
   "check_refused",
 ]);
 
+export function retryDelayMs(intervalMs: number, attempts: number): number {
+  return intervalMs *
+    2 ** Math.min(Math.max(attempts - 1, 0), RETRY_BACKOFF_LIMIT);
+}
+
+async function takeLease(
+  transaction: PgTransactionClient,
+  scope: RepositoryScope,
+  owner: string,
+  leaseMs: number,
+): Promise<number | null> {
+  const result = await transaction.query<{ attempts: number }>(
+    `insert into bakery.repository_base_refreshes as r (
+       organization_id, repository_id, lease_owner, leased_until)
+     values ($1, $2, $3,
+       clock_timestamp() + $4::double precision * interval '1 millisecond')
+     on conflict (organization_id, repository_id) do update
+       set lease_owner = excluded.lease_owner,
+           leased_until = excluded.leased_until,
+           updated_at = clock_timestamp()
+     where r.leased_until is null or r.leased_until < clock_timestamp()
+     returning r.attempts`,
+    [scope.organizationId, scope.repositoryId, owner, leaseMs],
+  );
+  return result.rows[0]?.attempts ?? null;
+}
+
+async function releaseLease(
+  transaction: PgTransactionClient,
+  scope: RepositoryScope,
+  owner: string,
+  failure: { code: string; retryInMs: number } | null,
+): Promise<void> {
+  await transaction.query(
+    `update bakery.repository_base_refreshes
+        set lease_owner = null,
+            leased_until = null,
+            attempts = case when $4::text is null then 0 else attempts + 1 end,
+            next_attempt_at = case when $4::text is null then null
+              else clock_timestamp() + $5::double precision * interval '1 millisecond' end,
+            last_error_code = $4::text,
+            updated_at = clock_timestamp()
+      where organization_id = $1 and repository_id = $2 and lease_owner = $3`,
+    [
+      scope.organizationId,
+      scope.repositoryId,
+      owner,
+      failure?.code ?? null,
+      failure?.retryInMs ?? 0,
+    ],
+  );
+}
+
 export function createBaseRefreshWatcher(options: {
   transact: Transact;
   refresh: (scope: RepositoryScope) => Promise<BaseRefreshOutcome>;
   intervalMs?: number;
   batch?: number;
-  now?: () => number;
+  maxPages?: number;
+  leaseMs?: number;
+  owner?: string;
 }): BaseRefreshWatcher {
   const intervalMs = options.intervalMs ?? BASE_REFRESH_INTERVAL_MS;
   const batch = options.batch ?? BASE_REFRESH_BATCH;
-  const now = options.now ?? Date.now;
-  const retries = new Map<string, Retry>();
+  const maxPages = options.maxPages ?? BASE_REFRESH_MAX_PAGES;
+  const leaseMs = options.leaseMs ?? BASE_REFRESH_LEASE_MS;
+  const owner = options.owner ?? crypto.randomUUID();
   let cursor: SweepCursor | null = null;
   let running: Promise<void> | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -244,18 +301,16 @@ export function createBaseRefreshWatcher(options: {
   const keyOf = (scope: RepositoryScope) =>
     `${scope.organizationId}/${scope.repositoryId}`;
 
-  const scheduleRetry = (scope: RepositoryScope): void => {
-    const key = keyOf(scope);
-    const attempts = (retries.get(key)?.attempts ?? 0) + 1;
-    const delay = intervalMs * 2 ** Math.min(attempts - 1, RETRY_BACKOFF_LIMIT);
-    retries.set(key, { scope, attempts, dueAt: now() + delay });
-  };
-
   const refreshOne = async (scope: RepositoryScope): Promise<void> => {
+    const attempts = await options.transact((transaction) =>
+      takeLease(transaction, scope, owner, leaseMs)
+    );
+    if (attempts === null) return;
+    let failure: { code: string; retryInMs: number } | null = null;
+    const retryInMs = retryDelayMs(intervalMs, attempts + 1);
     try {
       const outcome = await options.refresh(scope);
-      if (UNFINISHED.has(outcome)) scheduleRetry(scope);
-      else retries.delete(keyOf(scope));
+      if (UNFINISHED.has(outcome)) failure = { code: outcome, retryInMs };
       console.info(JSON.stringify({
         component: "projects",
         event: "repository_base_refresh",
@@ -263,7 +318,7 @@ export function createBaseRefreshWatcher(options: {
         repositoryId: scope.repositoryId,
       }));
     } catch (error) {
-      scheduleRetry(scope);
+      failure = { code: "refresh_failed", retryInMs };
       console.warn(JSON.stringify({
         component: "projects",
         event: "repository_base_refresh_failed",
@@ -271,47 +326,76 @@ export function createBaseRefreshWatcher(options: {
         errorClass: error instanceof Error ? error.name : typeof error,
       }));
     }
+    await options.transact((transaction) =>
+      releaseLease(transaction, scope, owner, failure)
+    );
   };
 
-  const claim = (): Promise<RepositoryScope[]> =>
-    options.transact(async (transaction) => {
-      const lock = await transaction.query<{ locked: boolean }>(
-        "select pg_try_advisory_xact_lock(hashtextextended($1::text, 0)) as locked",
-        [BASE_REFRESH_LOCK],
-      );
-      if (lock.rows[0]?.locked !== true) return [];
-      const claimed = new Map<string, RepositoryScope>();
-      for (;;) {
-        const page = await transaction.query<ChangedTask>(
+  const changedRepositories = async (): Promise<RepositoryScope[]> => {
+    const claimed = new Map<string, RepositoryScope>();
+    const highWater = await options.transact(async (transaction) =>
+      (await transaction.query<{ high_water: Date }>(
+        "select clock_timestamp() as high_water",
+      )).rows[0]?.high_water ?? null
+    );
+    if (highWater === null) return [];
+    for (let page = 0; page < maxPages; page += 1) {
+      const rows = await options.transact(async (transaction) =>
+        (await transaction.query<ChangedTask>(
           `select t.id, t.updated_at, t.organization_id, t.repository_id
              from bakery.tasks t
             where t.repository_id is not null
+              and t.updated_at <= $5::timestamptz
               and (t.updated_at, t.id) > (
                 coalesce($1::timestamptz,
-                  clock_timestamp() - $3::double precision * interval '1 millisecond'),
+                  $5::timestamptz - $3::double precision * interval '1 millisecond'),
                 coalesce($2::uuid, '00000000-0000-0000-0000-000000000000'::uuid))
             order by t.updated_at, t.id
             limit $4`,
-          [cursor?.updatedAt ?? null, cursor?.id ?? null, intervalMs, batch],
-        );
-        for (const row of page.rows) {
-          const scope = {
-            organizationId: row.organization_id,
-            repositoryId: row.repository_id,
-          };
-          claimed.set(keyOf(scope), scope);
-          cursor = { updatedAt: row.updated_at, id: row.id };
-        }
-        if (page.rows.length < batch) return [...claimed.values()];
+          [
+            cursor?.updatedAt ?? null,
+            cursor?.id ?? null,
+            intervalMs,
+            batch,
+            highWater,
+          ],
+        )).rows
+      );
+      for (const row of rows) {
+        const scope = {
+          organizationId: row.organization_id,
+          repositoryId: row.repository_id,
+        };
+        claimed.set(keyOf(scope), scope);
+        cursor = { updatedAt: row.updated_at, id: row.id };
       }
-    });
+      if (rows.length < batch) break;
+    }
+    return [...claimed.values()];
+  };
+
+  const dueRetries = (): Promise<RepositoryScope[]> =>
+    options.transact(async (transaction) =>
+      (await transaction.query<DueRepository>(
+        `select organization_id, repository_id
+           from bakery.repository_base_refreshes
+          where next_attempt_at <= clock_timestamp()
+            and (leased_until is null or leased_until < clock_timestamp())
+          order by next_attempt_at, organization_id, repository_id
+          limit $1`,
+        [batch],
+      )).rows.map((row) => ({
+        organizationId: row.organization_id,
+        repositoryId: row.repository_id,
+      }))
+    );
 
   const sweep = async (): Promise<void> => {
     const due = new Map<string, RepositoryScope>();
-    for (const scope of await claim()) due.set(keyOf(scope), scope);
-    for (const [key, retry] of retries) {
-      if (retry.dueAt <= now()) due.set(key, retry.scope);
+    for (const scope of await changedRepositories()) {
+      due.set(keyOf(scope), scope);
     }
+    for (const scope of await dueRetries()) due.set(keyOf(scope), scope);
     for (const scope of due.values()) await refreshOne(scope);
   };
 

@@ -238,59 +238,100 @@ function taskRow(at: number, id: string, repositoryId: string): TaskRow {
   };
 }
 
-function sweepDatabase(tasks: TaskRow[]) {
+type LeaseRow = {
+  owner: string | null;
+  leasedUntil: number | null;
+  attempts: number;
+  nextAttemptAt: number | null;
+  lastError: string | null;
+};
+
+function sweepDatabase(tasks: TaskRow[], start = 1_000) {
   const pages: unknown[][] = [];
-  let holder: number | null = null;
-  let transactions = 0;
+  const leases = new Map<string, LeaseRow>();
+  const clock = { now: start };
   let open = 0;
+  const answer = (sql: string, given: unknown[]): unknown[] => {
+    if (sql.includes("as high_water")) {
+      return [{ high_water: new Date(clock.now) }];
+    }
+    if (sql.includes("from bakery.tasks t")) {
+      pages.push(given);
+      const [givenAt, after, windowMs, limit, high] = given as [
+        Date | null,
+        string | null,
+        number,
+        number,
+        Date,
+      ];
+      const at = givenAt ?? new Date(high.getTime() - windowMs);
+      return tasks.filter((row) =>
+        row.updated_at <= high && (row.updated_at > at ||
+          (row.updated_at.getTime() === at.getTime() && row.id > (after ?? "")))
+      ).slice(0, limit);
+    }
+    if (sql.includes("insert into bakery.repository_base_refreshes")) {
+      const [org, repo, owner, leaseMs] = given as [
+        string,
+        string,
+        string,
+        number,
+      ];
+      const key = `${org}/${repo}`;
+      const row = leases.get(key) ??
+        {
+          owner: null,
+          leasedUntil: null,
+          attempts: 0,
+          nextAttemptAt: null,
+          lastError: null,
+        };
+      if (row.leasedUntil !== null && row.leasedUntil >= clock.now) return [];
+      row.owner = owner;
+      row.leasedUntil = clock.now + leaseMs;
+      leases.set(key, row);
+      return [{ attempts: row.attempts }];
+    }
+    if (sql.includes("update bakery.repository_base_refreshes")) {
+      const [org, repo, owner, code, retryInMs] = given as [
+        string,
+        string,
+        string,
+        string | null,
+        number,
+      ];
+      const row = leases.get(`${org}/${repo}`);
+      if (row === undefined || row.owner !== owner) return [];
+      row.owner = null;
+      row.leasedUntil = null;
+      row.attempts = code === null ? 0 : row.attempts + 1;
+      row.nextAttemptAt = code === null ? null : clock.now + retryInMs;
+      row.lastError = code;
+      return [];
+    }
+    if (sql.includes("from bakery.repository_base_refreshes")) {
+      return [...leases.entries()].filter(([, row]) =>
+        row.nextAttemptAt !== null && row.nextAttemptAt <= clock.now &&
+        (row.leasedUntil === null || row.leasedUntil < clock.now)
+      ).map(([key]) => {
+        const [organization_id, repository_id] = key.split("/");
+        return { organization_id, repository_id };
+      });
+    }
+    return [];
+  };
   const transact: Transact = async (work) => {
-    transactions += 1;
     open += 1;
-    const id = transactions;
     try {
       return await work({
-        query: (sql: string, values?: unknown[]) => {
-          const given = values ?? [];
-          if (sql.includes("pg_try_advisory_xact_lock")) {
-            const locked = holder === null || holder === id;
-            if (locked) holder = id;
-            return Promise.resolve({ rows: [{ locked }] });
-          }
-          pages.push(given);
-          const [at, after, , limit] = given as [
-            Date | null,
-            string | null,
-            number,
-            number,
-          ];
-          const rows = tasks.filter((row) =>
-            at === null || row.updated_at > at ||
-            (row.updated_at.getTime() === at.getTime() &&
-              row.id > (after ?? ""))
-          ).slice(0, limit);
-          return Promise.resolve({ rows });
-        },
+        query: (sql: string, values?: unknown[]) =>
+          Promise.resolve({ rows: answer(sql, values ?? []) }),
       } as unknown as PgTransactionClient);
     } finally {
       open -= 1;
-      if (holder === id) holder = null;
     }
   };
-  const holdLock = async (work: () => Promise<void>): Promise<void> => {
-    holder = -1;
-    try {
-      await work();
-    } finally {
-      holder = null;
-    }
-  };
-  return {
-    transact,
-    pages,
-    holdLock,
-    open: () => open,
-    locked: () => holder !== null,
-  };
+  return { transact, pages, leases, clock, open: () => open };
 }
 
 test("the watcher pages through every changed task and resumes after the last one it handled", async () => {
@@ -322,68 +363,123 @@ test("the watcher pages through every changed task and resumes after the last on
   assertEquals(database.pages[3]?.slice(0, 2), [new Date(3), "e"]);
 });
 
-test("a sweep that cannot take the claim lock claims nothing", async () => {
-  const database = sweepDatabase([taskRow(1, "a", "repo-1")]);
+test("one sweep reads a bounded number of pages and stops at the time it started", async () => {
+  const tasks = Array.from(
+    { length: 10 },
+    (_, index) => taskRow(index + 1, `t${index}`, `repo-${index}`),
+  );
+  tasks.push(taskRow(5_000, "late", "repo-late"));
+  const database = sweepDatabase(tasks);
   const seen: string[] = [];
   const watcher = createBaseRefreshWatcher({
     transact: database.transact,
+    batch: 2,
+    maxPages: 3,
     refresh: (target) => {
       seen.push(target.repositoryId);
       return Promise.resolve("current");
     },
   });
-  await database.holdLock(() => watcher.tick());
-  assertEquals(seen, []);
-  assertEquals(database.pages.length, 0);
+  await watcher.tick();
+  assertEquals(database.pages.length, 3);
+  assertEquals(seen, [
+    "repo-0",
+    "repo-1",
+    "repo-2",
+    "repo-3",
+    "repo-4",
+    "repo-5",
+  ]);
+  await watcher.tick();
+  await watcher.tick();
+  assertEquals(seen.includes("repo-9"), true);
+  assertEquals(seen.includes("repo-late"), false);
 });
 
-test("no transaction or lock is held while a repository is refreshed", async () => {
+test("no transaction is open while a repository is refreshed, and its lease is held", async () => {
   const database = sweepDatabase([taskRow(1, "a", "repo-1")]);
   let openDuringRefresh = -1;
-  let lockedDuringRefresh = true;
+  let leasedDuringRefresh = false;
   const watcher = createBaseRefreshWatcher({
     transact: database.transact,
     refresh: () => {
       openDuringRefresh = database.open();
-      lockedDuringRefresh = database.locked();
+      leasedDuringRefresh = database.leases.get("org-1/repo-1")?.owner !== null;
       return Promise.resolve("check_started");
     },
   });
   await watcher.tick();
   assertEquals(openDuringRefresh, 0);
-  assertEquals(lockedDuringRefresh, false);
+  assertEquals(leasedDuringRefresh, true);
+  assertEquals(database.leases.get("org-1/repo-1")?.owner, null);
 });
 
-test("a repository whose head read timed out is retried with no new task activity", async () => {
+test("a second server sweeping the same repository at the same time does no external work", async () => {
   const database = sweepDatabase([taskRow(1, "a", "repo-1")]);
-  let clock = 0;
+  const seen: string[] = [];
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let entered = () => {};
+  const inside = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const first = createBaseRefreshWatcher({
+    transact: database.transact,
+    refresh: async (target) => {
+      seen.push(`first:${target.repositoryId}`);
+      entered();
+      await held;
+      return "check_started";
+    },
+  });
+  const second = createBaseRefreshWatcher({
+    transact: database.transact,
+    refresh: (target) => {
+      seen.push(`second:${target.repositoryId}`);
+      return Promise.resolve("check_started");
+    },
+  });
+  const sweeping = first.tick();
+  await inside;
+  await second.tick();
+  release();
+  await sweeping;
+  assertEquals(seen, ["first:repo-1"]);
+});
+
+test("a timed-out repository is retried after a restart with no new task activity", async () => {
+  const database = sweepDatabase([taskRow(940, "a", "repo-1")]);
   const outcomes: BaseRefreshOutcome[] = [
     "head_unknown",
     "head_unknown",
     "current",
   ];
   const seen: number[] = [];
-  const watcher = createBaseRefreshWatcher({
-    transact: database.transact,
-    intervalMs: 100,
-    now: () => clock,
-    refresh: () => {
-      seen.push(clock);
-      return Promise.resolve(outcomes.shift() ?? "current");
-    },
-  });
-  await watcher.tick();
-  clock = 50;
-  await watcher.tick();
-  clock = 100;
-  await watcher.tick();
-  clock = 250;
-  await watcher.tick();
-  clock = 300;
-  await watcher.tick();
-  clock = 10_000;
-  await watcher.tick();
-  assertEquals(seen, [0, 100, 300]);
+  const server = () =>
+    createBaseRefreshWatcher({
+      transact: database.transact,
+      intervalMs: 100,
+      refresh: () => {
+        seen.push(database.clock.now);
+        return Promise.resolve(outcomes.shift() ?? "current");
+      },
+    });
+  await server().tick();
+  assertEquals(database.leases.get("org-1/repo-1")?.lastError, "head_unknown");
+  database.clock.now += 50;
+  await server().tick();
+  database.clock.now += 50;
+  await server().tick();
+  database.clock.now += 150;
+  await server().tick();
+  database.clock.now += 50;
+  await server().tick();
+  database.clock.now += 10_000;
+  await server().tick();
+  assertEquals(seen, [1_000, 1_100, 1_300]);
+  assertEquals(database.leases.get("org-1/repo-1")?.attempts, 0);
 });
 
 test("the readiness check is inspected with no transaction open", async () => {
@@ -411,9 +507,15 @@ function slotTransaction(answers: {
   version: number;
   activeProfileId: string;
   inFlight: boolean;
+  latestRevision?: number;
 }): PgTransactionClient {
   return {
     query: (sql: string) => {
+      if (sql.includes("max(revision)")) {
+        return Promise.resolve({
+          rows: [{ max: answers.latestRevision ?? 0 }],
+        });
+      }
       if (sql.includes("from bakery.applications a")) {
         return Promise.resolve({ rows: [{ id: "app", archived_at: null }] });
       }
@@ -482,7 +584,21 @@ test("a check whose repository changed while it was inspected is not recorded", 
     "org-1",
     planned,
   );
-  assertEquals(free.version, 3);
+  assertEquals(free.repository.version, 3);
+});
+
+test("a profile published while the check was inspected moves the check to the next revision", async () => {
+  const claimed = await claimInspectionSlot(
+    slotTransaction({
+      version: 3,
+      activeProfileId: "profile-1",
+      inFlight: false,
+      latestRevision: 7,
+    }),
+    "org-1",
+    planned,
+  );
+  assertEquals(claimed.nextRevision, 8);
 });
 
 test("a repin that changes no task row is refused", async () => {

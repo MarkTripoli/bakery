@@ -881,6 +881,10 @@
         "module": "delivery",
         "migration": "apps/server/src/modules/delivery/migrations/bakery/0330_repair_allowances.sql"
       },
+      "repository_base_refreshes": {
+        "module": "projects",
+        "migration": "apps/server/src/modules/projects/migrations/bakery/0454_repository_base_refreshes.sql"
+      },
       "repository_onboardings": {
         "module": "projects",
         "migration": "apps/server/src/modules/projects/migrations/bakery/0048_issue46_trusted_inspection.sql"

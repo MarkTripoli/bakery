@@ -219,7 +219,6 @@ type OnboardingPlan = {
   repository: LockedRepository;
   baseline: { id: string; revision: number; digest: string };
   config: z.output<typeof RepositoryVersionedProfileConfigSchema>;
-  nextRevision: number;
   branch: string | undefined;
   operatorMapped: boolean;
   scope: {
@@ -287,7 +286,7 @@ export async function claimInspectionSlot(
   transaction: PgTransactionClient,
   organizationId: string,
   planned: Pick<LockedRepository, "id" | "version" | "active_profile_id">,
-): Promise<LockedRepository> {
+): Promise<{ repository: LockedRepository; nextRevision: number }> {
   const repository = await lockInspectionRepository(
     transaction,
     organizationId,
@@ -303,7 +302,15 @@ export async function claimInspectionSlot(
     });
   }
   await refuseInspectionInFlight(transaction, organizationId, planned.id);
-  return repository;
+  const maximum = await transaction.query<{ max: number }>(
+    `select coalesce(max(revision), 0) as max from bakery.repository_profiles
+      where organization_id = $1 and repository_id = $2`,
+    [organizationId, planned.id],
+  );
+  return {
+    repository,
+    nextRevision: (maximum.rows[0]?.max ?? 0) + 1,
+  };
 }
 
 async function planOnboarding(
@@ -360,11 +367,6 @@ async function planOnboarding(
       params: { reason: "baseline_stale" },
     });
   }
-  const maximum = await transaction.query<{ max: number }>(
-    `select coalesce(max(revision), 0) as max from bakery.repository_profiles
-      where organization_id = $1 and repository_id = $2`,
-    [organizationId, repositoryId],
-  );
   const trustedScope = {
     organizationId,
     applicationId: repository.application_id,
@@ -383,7 +385,6 @@ async function planOnboarding(
       digest: baseline.digest,
     },
     config: config.data,
-    nextRevision: (maximum.rows[0]?.max ?? 0) + 1,
     branch,
     operatorMapped,
     scope: {
@@ -429,7 +430,7 @@ async function recordOnboarding(
 ): Promise<string> {
   const { organizationId, repositoryId, principalId } = request;
   const { branch, baseline, scope } = plan;
-  const repository = await claimInspectionSlot(
+  const { repository, nextRevision } = await claimInspectionSlot(
     transaction,
     organizationId,
     plan.repository,
@@ -475,7 +476,7 @@ async function recordOnboarding(
     ...(branch === undefined ? {} : { branch }),
     profile: {
       id: crypto.randomUUID(),
-      revision: plan.nextRevision,
+      revision: nextRevision,
       digest: await profileDigest(observedConfig),
       config: observedConfig,
     },
