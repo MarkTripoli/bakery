@@ -301,11 +301,28 @@ function eventPayload(data: unknown): JsonRecord {
   return jsonRecord(record.payload) ?? record;
 }
 
-function isDeterministicWorkflowError(error: unknown): boolean {
+const DATABASE_PERMISSION_DENIED =
+  "WORKFLOW_DATABASE_PERMISSION_DENIED:The server could not save this step's records.";
+
+function isPermissionDenied(error: unknown): boolean {
+  for (
+    let current: unknown = error, depth = 0;
+    current instanceof Error && depth < 4;
+    current = current.cause, depth += 1
+  ) {
+    if ((current as { code?: unknown }).code === "42501") return true;
+    if (current.message.startsWith("permission denied for ")) return true;
+  }
+  return false;
+}
+
+export function deterministicWorkflowFailure(error: unknown): string | null {
+  if (isPermissionDenied(error)) return DATABASE_PERMISSION_DENIED;
   const message = error instanceof Error ? error.message : String(error);
   const code = message.split(":", 1)[0] ?? message;
-  return deterministicWorkflowErrors[code] === true;
+  return deterministicWorkflowErrors[code] === true ? code : null;
 }
+
 type LogicalRow = {
   organizationId: string;
   runId: string;
@@ -3836,7 +3853,8 @@ export function createBakeryFixedWorkflow(options: {
         limit: 1,
       }],
       onFailure: async ({ event, error, step }) => {
-        if (!isDeterministicWorkflowError(error)) return;
+        const failure = deterministicWorkflowFailure(error);
+        if (failure === null) return;
         const original = jsonRecord(event.data.event);
         if (!original) return;
         const ownerToken = typeof original.id === "string"
@@ -3847,13 +3865,9 @@ export function createBakeryFixedWorkflow(options: {
         if (
           typeof runId !== "string" || runId.trim() === "" || !ownerToken
         ) return;
-        const code = (error instanceof Error ? error.message : String(error))
-          .split(":", 1)[0] ?? "WORKFLOW_ENGINE_FAILURE";
-        // Catch-time projection is authoritative while the owner fence is live.
-        // onFailure below remains a retry-safe fallback for exhausted retries.
         await step.run(
           `fallback-project-engine-failure-${runId}`,
-          () => repository.markEngineFailure(runId, code, ownerToken),
+          () => repository.markEngineFailure(runId, failure, ownerToken),
         );
       },
       triggers: [{ event: "bakery/run.requested.v1" }],
@@ -4341,12 +4355,8 @@ export function createBakeryFixedWorkflow(options: {
           }
           return { status: "superseded" as const };
         }
-        if (isDeterministicWorkflowError(error)) {
-          const message = error instanceof Error
-            ? error.message
-            : String(error);
-          const code = message.split(":", 1)[0] ??
-            "WORKFLOW_ENGINE_FAILURE";
+        const failure = deterministicWorkflowFailure(error);
+        if (failure !== null) {
           const activeOwner = owner;
           if (
             activeOwner && typeof runId === "string" && runId.trim() !== ""
@@ -4354,13 +4364,13 @@ export function createBakeryFixedWorkflow(options: {
             try {
               await step.run(
                 `project-engine-failure-${runId}-${activeOwner.generation}`,
-                () => repository.markEngineFailure(runId, code, activeOwner),
+                () => repository.markEngineFailure(runId, failure, activeOwner),
               );
             } catch {
               // onFailure retries the fenced projection after this throw.
             }
           }
-          throw new NonRetriableError(message, { cause: error });
+          throw new NonRetriableError(failure, { cause: error });
         }
         throw error;
       } finally {
