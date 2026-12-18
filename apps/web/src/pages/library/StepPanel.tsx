@@ -25,6 +25,10 @@ import {
 import { NotifyPanelBody, type NotifyPanelProps } from "./NotifyPanel.tsx";
 import { StartPanelBody, type StartPanelProps } from "./StartPanel.tsx";
 import { TaskPanelBody, type TaskPanelProps } from "./TaskPanel.tsx";
+import {
+  StartWorkflowPanelBody,
+  type StartWorkflowPanelProps,
+} from "./StartWorkflowPanel.tsx";
 import { EditorPanel } from "./EditorPanel.tsx";
 import { SeatEditor } from "./SeatEditor.tsx";
 import type { SeatCatalog } from "./seat-catalog.ts";
@@ -158,6 +162,7 @@ export type PanelTarget =
     readonly approval?: ApprovalPanelProps | undefined;
     readonly notify?: NotifyPanelProps | undefined;
     readonly task?: TaskPanelProps | undefined;
+    readonly startWorkflow?: StartWorkflowPanelProps | undefined;
     /** The skills the step names (#431). */
     readonly skills: StepSkills;
     /** The picker that attaches a skill; null when the page cannot edit. */
@@ -348,6 +353,8 @@ export function StepPanel(
     ? "library.editor.ask.panelLine"
     : target.notify !== undefined
     ? "library.editor.notify.panelLine"
+    : target.startWorkflow !== undefined
+    ? "library.editor.startWorkflow.panelLine"
     : ACTION_LINES[target.uses];
   const line = lineKey === undefined ? undefined : translate(lineKey as never);
 
@@ -423,6 +430,12 @@ export function StepPanel(
         {target.task === undefined
           ? null
           : <TaskPanelBody key={target.task.stepId} {...target.task} />}
+        {target.startWorkflow === undefined ? null : (
+          <StartWorkflowPanelBody
+            key={target.startWorkflow.stepId}
+            {...target.startWorkflow}
+          />
+        )}
         {target.approval === undefined ? null : (
           <ApprovalPanelBody
             key={target.approval.stepId}

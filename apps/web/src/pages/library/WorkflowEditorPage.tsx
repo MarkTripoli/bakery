@@ -231,6 +231,15 @@ import {
   taskProblems,
 } from "./task-step.ts";
 import {
+  isStartWorkflowField,
+  NEW_START_WORKFLOW,
+  START_WORKFLOW_ACTION,
+  type StartWorkflowProblem,
+  startWorkflowOfNode,
+  startWorkflowProblems,
+} from "./start-workflow-step.ts";
+import type { StartWorkflowChoice } from "./StartWorkflowPanel.tsx";
+import {
   SuggestedEditNotice,
   SuggestedEditPanel,
   useSuggestedEdits,
@@ -414,6 +423,7 @@ type ProblemRow = {
     | ApprovalProblem["field"]
     | NotifyProblem["field"]
     | TaskProblem["field"]
+    | StartWorkflowProblem["field"]
     | "start";
   readonly start?: Omit<StartFocus, "request">;
   readonly blocking?: boolean;
@@ -427,10 +437,14 @@ function approvalPart(uses: string, node: Record<string, unknown>) {
   const approval = uses === APPROVAL_ACTION ? approvalOfNode(node) : null;
   const notify = uses === NOTIFY_ACTION ? notifyOfNode(node) : null;
   const task = uses === TASK_ACTION ? taskOfNode(node) : null;
+  const startWorkflow = uses === START_WORKFLOW_ACTION
+    ? startWorkflowOfNode(node)
+    : null;
   return {
     ...(approval === null ? {} : { approval }),
     ...(notify === null ? {} : { notify }),
     ...(task === null ? {} : { task }),
+    ...(startWorkflow === null ? {} : { startWorkflow }),
   };
 }
 
@@ -1128,7 +1142,17 @@ export function WorkflowEditorPage(
       held.route !== undefined &&
       (held.id === selectedId ||
         held.route.seats.some((seat) => seat.workflow !== undefined))
-    ),
+    ) || steps.some((held) => held.startWorkflow !== undefined),
+  );
+  const startChoices = useMemo<readonly StartWorkflowChoice[]>(
+    () =>
+      seatCatalog.workflows.map((one) => ({
+        id: one.id,
+        name: one.name,
+        inputs: one.versions.find((version) => version.published)?.inputs ??
+          [],
+      })),
+    [seatCatalog.workflows],
   );
   const [checker, setChecker] = useState<CheckFindings>(NO_FINDINGS);
   const [checkRecord, setCheckRecord] = useState<CheckRecord>(NO_CHECK);
@@ -1501,9 +1525,44 @@ export function WorkflowEditorPage(
     }
     return found;
   }, [steps, translate]);
+  const startWorkflowIssues = useMemo(() => {
+    const found = new Map<
+      string,
+      readonly (StartWorkflowProblem & { readonly sentence: string })[]
+    >();
+    for (const step of steps) {
+      if (step.startWorkflow === undefined) continue;
+      const target = step.startWorkflow.workflow;
+      const declared = startChoices.find((one) => one.id === target)?.inputs ??
+        null;
+      const issues = startWorkflowProblems(step.startWorkflow, declared).map(
+        (problem) => ({
+          ...problem,
+          sentence: translate(
+            `library.editor.startWorkflow.problem.${problem.kind}` as never,
+            { name: problem.name } as never,
+          ),
+        }),
+      );
+      if (issues.length > 0) found.set(step.id, issues);
+    }
+    return found;
+  }, [steps, startChoices, translate]);
   const cardLines = useMemo<ReadonlyMap<string, string>>(() => {
     const lines = new Map<string, string>();
     for (const step of steps) {
+      if (step.startWorkflow !== undefined) {
+        const target = step.startWorkflow.workflow;
+        const name = startChoices.find((one) => one.id === target)?.name;
+        lines.set(
+          step.id,
+          target === ""
+            ? translate("library.editor.startWorkflow.card.empty")
+            : name === undefined
+            ? translate("library.editor.startWorkflow.card.unknown")
+            : translate("library.editor.startWorkflow.card.line", { name }),
+        );
+      }
       if (step.notify !== undefined) {
         const line = notifyCardLine(step.notify, choices, lists, translate);
         if (line !== null) lines.set(step.id, line);
@@ -1525,7 +1584,7 @@ export function WorkflowEditorPage(
       );
     }
     return lines;
-  }, [steps, people, members.data, choices, lists, translate]);
+  }, [steps, people, members.data, choices, lists, startChoices, translate]);
   const needs = useMemo(
     () => startNeeds(draft?.normalizedSpec),
     [draft],
@@ -1563,7 +1622,12 @@ export function WorkflowEditorPage(
   const problemsByStep = useMemo<ReadonlyMap<string, string>>(() => {
     const merged = new Map(checker.byStep);
     for (
-      const [id, issues] of [...approvalIssues, ...notifyIssues, ...taskIssues]
+      const [id, issues] of [
+        ...approvalIssues,
+        ...notifyIssues,
+        ...taskIssues,
+        ...startWorkflowIssues,
+      ]
     ) {
       merged.set(id, issues[0].sentence);
     }
@@ -1577,6 +1641,7 @@ export function WorkflowEditorPage(
     approvalIssues,
     notifyIssues,
     taskIssues,
+    startWorkflowIssues,
     skillProblemSteps,
     startIssues,
   ]);
@@ -1651,6 +1716,16 @@ export function WorkflowEditorPage(
           blocking: true,
         });
       }
+      for (const issue of startWorkflowIssues.get(step.id) ?? []) {
+        out.push({
+          key: `start-workflow-${step.id}-${issue.kind}-${issue.name}`,
+          name: stepName(step, translate),
+          sentence: issue.sentence,
+          stepId: step.id,
+          field: issue.field,
+          blocking: true,
+        });
+      }
       for (const issue of approvalIssues.get(step.id) ?? []) {
         out.push({
           key: `ask-${step.id}-${issue.field}-${issue.name}`,
@@ -1707,6 +1782,7 @@ export function WorkflowEditorPage(
     notifyIssues,
     notifyNotes,
     taskIssues,
+    startWorkflowIssues,
     startIssues,
     translate,
   ]);
@@ -2215,6 +2291,43 @@ export function WorkflowEditorPage(
           ? { field: focusRequest.field, request: focusRequest.request }
           : null,
       },
+      startWorkflow: live?.startWorkflow === undefined ? undefined : {
+        stepId: live.id,
+        fields: live.startWorkflow,
+        onChange: canChange(live)
+          ? (
+            fields: NonNullable<EditorStep["startWorkflow"]>,
+            typing?: string,
+          ) =>
+            dispatch({
+              kind: "startWorkflow",
+              id: live.id,
+              startWorkflow: fields,
+              ...(typing === undefined ? {} : { typing }),
+            })
+          : undefined,
+        state: seatCatalog.state === "failed"
+          ? "failed" as const
+          : seatCatalog.state === "ready"
+          ? "ready" as const
+          : "loading" as const,
+        choices: startChoices,
+        onRetry: () => {
+          void queryClient.invalidateQueries();
+        },
+        workflowProblem: startWorkflowIssues.get(live.id)?.find((one) =>
+          one.field === "workflow"
+        )?.sentence,
+        inputProblems: Object.fromEntries(
+          (startWorkflowIssues.get(live.id) ?? [])
+            .filter((one) => one.field === "input")
+            .map((one) => [one.name, one.sentence]),
+        ),
+        focus: focusRequest?.stepId === live.id &&
+            isStartWorkflowField(focusRequest.field)
+          ? { field: focusRequest.field, request: focusRequest.request }
+          : null,
+      },
       agentFromSetup: checker.unboundActions.has(step.uses),
       code: step.code,
       problem: step.problem === undefined
@@ -2260,6 +2373,8 @@ export function WorkflowEditorPage(
     notifyIssues,
     notifyNotes,
     taskIssues,
+    startWorkflowIssues,
+    startChoices,
     choices,
     lists,
     rememberNext,
@@ -2667,6 +2782,9 @@ export function WorkflowEditorPage(
                         : {}),
                       ...(uses === NOTIFY_ACTION ? { notify: NEW_NOTIFY } : {}),
                       ...(uses === TASK_ACTION ? { task: NEW_TASK } : {}),
+                      ...(uses === START_WORKFLOW_ACTION
+                        ? { startWorkflow: NEW_START_WORKFLOW }
+                        : {}),
                       ...(list === undefined ? {} : { list }),
                     };
                     dispatch({ kind: "add", step });
