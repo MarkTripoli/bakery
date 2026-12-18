@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createLink } from "@tanstack/react-router";
 import {
+  BotIcon,
   CheckIcon,
   CircleCheckIcon,
   ClockIcon,
   GitMergeIcon,
+  ScrollTextIcon,
   WorkflowIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,8 +25,10 @@ import {
 import { TaskStateIcon } from "@/components/task-list/task-list";
 import { useBakeryApi } from "../api/context.tsx";
 import {
+  libraryAgentsQueryOptions,
   metricSeriesQueryOptions,
   notificationsInfiniteQueryOptions,
+  skillsQueryOptions,
   tasksListQueryOptions,
 } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -37,6 +41,8 @@ import {
 } from "../screens/delivery/delivery-display.ts";
 import { relativeTime } from "./session-thread-model.ts";
 import { STAGE_ROWS, stageOf } from "./task-list/rows.ts";
+import { byName, definitionBadge } from "./library/library-state.ts";
+import { displayAgentName } from "./library/agent-state.ts";
 
 const INBOX_PAGE_SIZE = 30;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -65,7 +71,7 @@ function TaskLink({ id, title }: { id: string; title: string }) {
   return <RowLink to="/tasks/$taskId" params={{ taskId: id }}>{title}</RowLink>;
 }
 
-function RailFailed(
+export function RailFailed(
   { error, onRetry, panel }: {
     readonly error: unknown;
     readonly panel: string;
@@ -374,6 +380,120 @@ export function NewTaskRail(
                   />
                 );
               })}
+            </RailList>
+          )}
+      </RailPanel>
+    </>
+  );
+}
+
+const LIBRARY_RAIL_ROWS = 5;
+
+export function LibraryRail() {
+  const { translate: t } = useI18n();
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const enabled = useEnabled();
+  const phone = usePhone();
+  const agents = useQuery({
+    ...libraryAgentsQueryOptions(api, scope),
+    enabled,
+  });
+  const skills = useInfiniteQuery({
+    ...skillsQueryOptions(api, scope, {}, LIBRARY_RAIL_ROWS),
+    enabled,
+  });
+  const unnamed = t("library.agent.unnamed" as never);
+  const agentRows = byName(agents.data?.items ?? []).slice(
+    0,
+    LIBRARY_RAIL_ROWS,
+  );
+  const skillRows = (skills.data?.pages[0]?.items ?? []).slice(
+    0,
+    LIBRARY_RAIL_ROWS,
+  );
+  return (
+    <>
+      <RailPanel
+        phone={phone}
+        title={t("library.rail.agents.title")}
+        action={
+          <ActionLink to="/library" search={{ tab: "agents" }}>
+            {t("library.rail.agents.all")}
+          </ActionLink>
+        }
+      >
+        {agents.isPending
+          ? <RailLoading label={t("tasks.rails.loading")} />
+          : agents.isError
+          ? (
+            <RailFailed
+              error={agents.error}
+              panel={t("library.rail.agents.title")}
+              onRetry={() => void agents.refetch()}
+            />
+          )
+          : agentRows.length === 0
+          ? <RailNote>{t("library.rail.agents.none")}</RailNote>
+          : (
+            <RailList>
+              {agentRows.map((agent) => (
+                <RailRow
+                  key={agent.id}
+                  icon={<BotIcon aria-hidden="true" />}
+                  label={
+                    <RowLink
+                      to="/library/agents/$agentId"
+                      params={{ agentId: agent.id }}
+                    >
+                      {displayAgentName(agent.name, unnamed)}
+                    </RowLink>
+                  }
+                  meta={t(
+                    `library.badge.${definitionBadge(agent)}` as never,
+                  )}
+                />
+              ))}
+            </RailList>
+          )}
+      </RailPanel>
+      <RailPanel
+        phone={phone}
+        title={t("library.rail.skills.title")}
+        action={
+          <ActionLink to="/library" search={{ tab: "skills" }}>
+            {t("library.rail.skills.all")}
+          </ActionLink>
+        }
+      >
+        {skills.isPending
+          ? <RailLoading label={t("tasks.rails.loading")} />
+          : skills.isError
+          ? (
+            <RailFailed
+              error={skills.error}
+              panel={t("library.rail.skills.title")}
+              onRetry={() => void skills.refetch()}
+            />
+          )
+          : skillRows.length === 0
+          ? <RailNote>{t("library.rail.skills.none")}</RailNote>
+          : (
+            <RailList>
+              {skillRows.map((skill) => (
+                <RailRow
+                  key={skill.id}
+                  icon={<ScrollTextIcon aria-hidden="true" />}
+                  label={
+                    <RowLink
+                      to="/library/skills/$skillId"
+                      params={{ skillId: skill.id }}
+                    >
+                      {skill.name}
+                    </RowLink>
+                  }
+                />
+              ))}
             </RailList>
           )}
       </RailPanel>
