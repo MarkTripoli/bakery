@@ -1712,6 +1712,7 @@ export type HarnessPatchPublicationOptions = {
   readonly digestMismatchCode: string;
   readonly gitFailurePrefix?: string;
   readonly requireChanges?: boolean;
+  readonly noChangesDetail?: string;
   readonly faultTitle?: string;
   /**
    * Secrets that must never leave the host (lease token plus configured output
@@ -1878,7 +1879,8 @@ export async function publishHarnessPatch(
   if (options.requireChanges && patch.length === 0) {
     return harnessFault(
       `${prefix}_NO_CHANGES`,
-      "The agent finished without changing any file. Read its transcript.",
+      options.noChangesDetail ??
+        "The agent finished without changing any file. Read its transcript.",
       422,
       false,
       options.faultTitle,
@@ -2055,12 +2057,6 @@ export type RepairFinding = {
   readonly detail: string;
 };
 
-/**
- * One required check that did not pass, with the fixed command that Bakery
- * reruns (`argv`, from the job's pinned policy; null when the profile pins no
- * command of that id). It carries no evidence text on purpose: the reason and
- * exit code are facts the server verified, output text is not.
- */
 export type RepairFailedCheck = {
   readonly checkRunId: string;
   readonly checkId: string;
@@ -2068,6 +2064,7 @@ export type RepairFailedCheck = {
   readonly reason: string;
   readonly exitCode: number | null;
   readonly argv: readonly string[] | null;
+  readonly output?: string;
 };
 
 /** A validated `harness.repair` input, ready for a prompt. */
@@ -2152,13 +2149,6 @@ function promptDataJson(value: unknown): string {
     .replaceAll(">", "\\u003e");
 }
 
-/**
- * The repair prompt every adapter sends. It carries the blocking findings and,
- * for each failed check, the check id, reason, exit code and the argv of the
- * fixed command; never the output of any command. The findings come from a
- * reviewer model and the checks from candidate code, so both sit in one data
- * block the prompt calls untrusted.
- */
 export function buildRepairPrompt(request: RepairRequest): string {
   const data = {
     revision: request.revision,
@@ -2167,13 +2157,21 @@ export function buildRepairPrompt(request: RepairRequest): string {
       index,
     ) => ({ id: repairFindingId(index), severity, path, line, detail })),
     failedChecks: request.failedChecks.map((
-      { checkId, result, reason, exitCode, argv },
-    ) => ({ checkId, result, reason, exitCode, argv })),
+      { checkId, result, reason, exitCode, argv, output },
+    ) => ({
+      checkId,
+      result,
+      reason,
+      exitCode,
+      argv,
+      outputTail: output ?? null,
+    })),
   };
   return [
     `Repair candidate revision ${request.revision} inside the current repository working tree.`,
     "The working tree is clean at exactly that revision.",
     "Edit files in place so that every blocking review finding and every failed check in the data block is fixed. Make the smallest change that fixes them and leave unrelated files alone.",
+    "Each failed check names the exact command Bakery reruns and, when it was captured, the end of that command's output. Run the command yourself to reproduce the failure and again to confirm your fix. A failed check is fixed only by changing files: when the check still fails after your change, keep working on it.",
     "Do not commit, push, publish, or contact external services other than the model provider itself. Bakery commits your change, reruns the listed checks and starts a fresh independent review.",
     "If a blocking finding is not a real problem, change nothing for it. Instead end your final answer with one line for each such finding, written exactly as: disputed <id>: <your evidence in one sentence>. Every finding without such a line is taken as fixed.",
     "",
@@ -2231,6 +2229,22 @@ export function repairDisputeResult(
       [fingerprint, evidence],
     ) => ({ fingerprint, evidence })),
   };
+}
+
+export function repairMustChangeFiles(
+  repair: RepairRequest | undefined,
+): boolean {
+  return repair === undefined || repair.failedChecks.length > 0;
+}
+
+export function repairNoChangesDetail(
+  repair: RepairRequest | undefined,
+): string | undefined {
+  if (repair === undefined || repair.failedChecks.length === 0) {
+    return undefined;
+  }
+  const checks = repair.failedChecks.map(({ checkId }) => checkId).join(", ");
+  return `The repair changed no file, so the failed check(s) ${checks} would fail again exactly as before. The run stops here instead of rerunning them. Read the repair transcript and the check output.`;
 }
 
 export function repairCommitMessage(revision: string): string {

@@ -1,3 +1,4 @@
+import { withFailedCheckOutput } from "./repair-check-output.ts";
 import {
   chmod,
   copyFile,
@@ -61,6 +62,8 @@ import type { ExecutionOutcome } from "./executor.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
   buildRepairPrompt,
+  repairMustChangeFiles,
+  repairNoChangesDetail,
   createHarnessBusyLatch,
   HARNESS_REPAIR_ACTION,
   harnessCanceledOutcome,
@@ -369,7 +372,13 @@ async function executeCodexHarness(
   );
 
   const prompt = repair !== undefined
-    ? buildRepairPrompt(repair)
+    ? buildRepairPrompt(
+      await withFailedCheckOutput(
+        repair,
+        assignment,
+        options.readAttemptContext,
+      ),
+    )
     : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
@@ -569,7 +578,8 @@ async function executeCodexHarness(
       commitFailureCode: "CODEX_HARNESS_COMMIT_FAILED",
       digestMismatchCode: "CODEX_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CODEX_HARNESS",
-      requireChanges: repair === undefined,
+      requireChanges: repairMustChangeFiles(repair),
+      noChangesDetail: repairNoChangesDetail(repair),
       secrets: patchSecrets,
       restoreTarget: restore,
       restoreStateDir: harnessWorktreeGuard(options)?.stateDir,

@@ -4,6 +4,7 @@ import {
   type SpawnedChild,
 } from "@bakery/config/process";
 import {
+  CHECK_EVIDENCE_SCHEMA,
   CHECK_OBSERVATION_MAX_ITEMS,
   CHECK_REVISION_PATTERN,
   type CheckReason,
@@ -104,7 +105,6 @@ const CHECK_CONTEXT_GOAL =
 const CHECK_CONTEXT_STEP_KEY = "quality.check";
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]{1,128}$/;
 const MAX_DURATION_MS = 86_400_000;
-const EVIDENCE_SCHEMA = "bakery.check-evidence/v1";
 const REDACTION_MARKER = "[REDACTED]";
 
 /** Environment variable that names the one pinned rule binding the command. */
@@ -952,7 +952,7 @@ async function executeCheck(
           ? ""
           : redactText(new TextDecoder().decode(tail.bytes()), secrets);
       const bytes = new TextEncoder().encode(evidenceJson({
-        schema: EVIDENCE_SCHEMA,
+        schema: CHECK_EVIDENCE_SCHEMA,
         checkId: planned.checkId,
         kind: "command",
         result: observed.result,

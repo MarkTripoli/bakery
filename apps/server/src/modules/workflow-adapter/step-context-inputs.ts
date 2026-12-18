@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { readsByRange } from "@bakery/contracts/worker-input-read";
+import { FAILED_CHECK_EVIDENCE_SLOT_PREFIX } from "@bakery/contracts/check-evidence";
 import { anyWriterOnlyArtifact } from "../knowledge/reviewer-isolation.ts";
 import {
   folderInputDigest,
@@ -208,6 +209,60 @@ function artifactReference(
 export type StepSlot = Readonly<
   { slot: string; value: unknown; fileName?: string }
 >;
+
+export async function withFailedCheckEvidenceSlots(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    runId: string;
+    action: string;
+    input: Readonly<Record<string, unknown>>;
+    declared: readonly StepSlot[];
+  },
+): Promise<readonly StepSlot[]> {
+  const failedChecks = options.input.failedChecks;
+  if (options.action !== "harness.repair" || !Array.isArray(failedChecks)) {
+    return options.declared;
+  }
+  const checkRunIds = failedChecks.flatMap((check) => {
+    const id = (check as { checkRunId?: unknown } | null)?.checkRunId;
+    return typeof id === "string" && UUID_PATTERN.test(id) ? [id] : [];
+  });
+  if (
+    checkRunIds.length === 0 ||
+    options.declared.length >= MAX_STEP_CONTEXT_INPUTS
+  ) return options.declared;
+  const evidence = await transaction.query<
+    { id: string; check_id: string; evidence_version_id: string }
+  >(
+    `select run.id, run.check_id, run.evidence_version_id
+       from bakery.check_runs run
+       join bakery.artifact_versions version
+         on version.organization_id = run.organization_id
+        and version.id = run.evidence_version_id
+      where run.organization_id = $1 and run.run_id = $2
+        and run.id = any($3::uuid[])
+        and version.publication_status = 'current'`,
+    [options.organizationId, options.runId, checkRunIds],
+  );
+  const versionOf = new Map(
+    evidence.rows.map((row) => [row.id, row] as const),
+  );
+  const taken = new Set(options.declared.map((item) => item.slot));
+  const slots = [...options.declared];
+  for (const [index, checkRunId] of checkRunIds.entries()) {
+    const row = versionOf.get(checkRunId);
+    const slot = `${FAILED_CHECK_EVIDENCE_SLOT_PREFIX}${index + 1}`;
+    if (row === undefined || taken.has(slot)) continue;
+    if (slots.length >= MAX_STEP_CONTEXT_INPUTS) break;
+    slots.push({
+      slot,
+      value: row.evidence_version_id,
+      fileName: `${row.check_id}.json`,
+    });
+  }
+  return slots;
+}
 
 export async function withRunAttachmentSlots(
   transaction: PgTransactionClient,
