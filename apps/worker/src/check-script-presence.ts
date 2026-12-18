@@ -1,5 +1,5 @@
 import { access, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { relative, resolve, sep } from "node:path";
 
 const PNPM_BUILT_INS: ReadonlySet<string> = new Set([
   "add",
@@ -110,12 +110,30 @@ export async function isGonePnpmScript(
   return !(await presence.hasBin(call.script));
 }
 
+const PACKAGE_JSON = "package.json";
+
+export function binPathInside(checkout: string, name: string): string | null {
+  if (
+    name.length === 0 || name.includes("/") || name.includes("\\") ||
+    name === "." || name === ".."
+  ) return null;
+  const root = resolve(checkout);
+  const path = resolve(root, "node_modules", ".bin", name);
+  const inside = relative(root, path);
+  if (inside.startsWith("..") || inside.startsWith(sep) || inside === "") {
+    return null;
+  }
+  return path;
+}
+
 async function rootScripts(
   checkout: string,
 ): Promise<ReadonlySet<string> | null> {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(await readFile(join(checkout, "package.json"), "utf8"));
+    parsed = JSON.parse(
+      await readFile(resolve(checkout, PACKAGE_JSON), "utf8"),
+    );
   } catch {
     return null;
   }
@@ -138,9 +156,10 @@ export async function checkoutScriptPresence(
   return {
     scripts: await rootScripts(checkout),
     hasBin: async (name) => {
-      if (name.includes("/") || name === "." || name === "..") return false;
+      const path = binPathInside(checkout, name);
+      if (path === null) return false;
       try {
-        await access(join(checkout, "node_modules", ".bin", name));
+        await access(path);
         return true;
       } catch {
         return false;

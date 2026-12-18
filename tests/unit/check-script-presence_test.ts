@@ -5,6 +5,7 @@ import {
   deriveCheckVerdict,
 } from "../../packages/contracts/src/check-evidence.ts";
 import {
+  binPathInside,
   isGonePnpmScript,
   pnpmScriptCall,
   type ScriptPresence,
@@ -125,5 +126,15 @@ test("the check row says the command is gone in plain words", () => {
   assertEquals(
     (en as Record<string, string>)[sentence.key],
     "This check's command is gone from the repository. Update the check in Settings > Repository rules.",
+  );
+});
+
+test("a bin name that could leave the checkout is never looked up", () => {
+  for (const name of ["../x", "a/b", "a\\b", ".", "..", ""]) {
+    assertEquals(binPathInside("/work/checkout", name), null, name);
+  }
+  assertEquals(
+    binPathInside("/work/checkout", "tsc"),
+    "/work/checkout/node_modules/.bin/tsc",
   );
 });
