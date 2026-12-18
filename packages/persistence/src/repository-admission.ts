@@ -1844,21 +1844,37 @@ async function wasContinuedTo(
   return continued.rows.length > 0;
 }
 
-function withoutRecordedVerificationEvidence(
+const RECORDED_PROMPT_SUFFIXES = [
+  "pullRequestDescriptionContext",
+  "verificationEvidence",
+] as const;
+
+function withoutRecordedSuffix(
   jobInput: object,
-  stepDispatch: unknown,
+  recorded: unknown,
 ): object {
-  const evidence = stepDispatch !== null && typeof stepDispatch === "object"
-    ? (stepDispatch as { verificationEvidence?: unknown }).verificationEvidence
-    : undefined;
   const { prompt } = jobInput as { prompt?: unknown };
-  if (typeof evidence !== "string" || typeof prompt !== "string") {
+  if (typeof recorded !== "string" || typeof prompt !== "string") {
     return jobInput;
   }
-  const suffix = `\n\n${evidence}`;
+  const suffix = `\n\n${recorded}`;
   return prompt.endsWith(suffix)
     ? { ...jobInput, prompt: prompt.slice(0, -suffix.length) }
     : jobInput;
+}
+
+function withoutRecordedPromptSuffixes(
+  jobInput: object,
+  stepDispatch: unknown,
+): object {
+  if (stepDispatch === null || typeof stepDispatch !== "object") {
+    return jobInput;
+  }
+  const recorded = stepDispatch as Record<string, unknown>;
+  return RECORDED_PROMPT_SUFFIXES.reduce(
+    (input, key) => withoutRecordedSuffix(input, recorded[key]),
+    jobInput,
+  );
 }
 
 async function jobInputMatchesFrozen(
@@ -1873,7 +1889,7 @@ async function jobInputMatchesFrozen(
 ): Promise<boolean> {
   const matches = (jobInput: object) =>
     storedInputMatches(input.step, jobInput, ADMISSION_ADDED_ROOT_KEYS);
-  const jobInput = withoutRecordedVerificationEvidence(
+  const jobInput = withoutRecordedPromptSuffixes(
     input.jobInput,
     input.step.stepDispatch,
   );
