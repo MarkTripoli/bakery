@@ -4646,8 +4646,15 @@ test("a message is copied whole from the action under it", async ({ page, contex
     .toBe(
       "I reviewed the repository profile. The plan adds a readiness check.",
     );
-  await expect(message.locator(".ui-mac__tip").filter({ hasText: "Copied" }))
-    .toHaveCSS("opacity", "1");
+  const copiedTip = message.locator(".ui-mac__tip").filter({
+    hasText: "Copied",
+  });
+  await expect(copiedTip).toHaveCSS("opacity", "1");
+  const text = (await message.getByText("I reviewed the repository profile.")
+    .boundingBox())!;
+  expect((await copiedTip.boundingBox())!.y).toBeGreaterThanOrEqual(
+    text.y + text.height,
+  );
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
