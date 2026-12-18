@@ -10,6 +10,7 @@
     "./artifact-kinds": "./src/artifact-kinds.ts",
     "./video-factory-template": "./src/video-factory-template.ts",
     "./blank-workflow-template": "./src/blank-workflow-template.ts",
+    "./team-workflow-templates": "./src/team-workflow-templates.ts",
     "./artifact-probe": "./src/artifact-probe.ts",
     "./auth-provider-client": "./src/auth-provider-client.ts",
     "./check-evidence": "./src/check-evidence.ts",

@@ -246,6 +246,16 @@ function registerVerdictCases(): void {
           };
           assertEquals(input.revision, HEADS[0]);
           assert(input.repositoryProfile?.baseSha);
+          const gaps = await world.fixture.pgDatabase.query<
+            { gaps: unknown }
+          >(
+            `select dispatch -> 'verificationGaps' as gaps
+               from bakery.run_steps
+              where organization_id = $1 and run_id = $2
+                and step_key = 'verification'`,
+            [world.fixture.organizationId, world.runId],
+          );
+          assertEquals(gaps.rows[0]?.gaps, []);
           const outcome = await answer(
             step,
             `# Verification\n\nVerdict: ${verdict}\n`,

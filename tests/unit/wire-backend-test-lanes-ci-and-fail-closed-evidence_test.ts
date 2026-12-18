@@ -2182,6 +2182,7 @@ test("every script step holding a credential or untrusted text reaches only its 
       "api.github.com",
     "ci.yml: Record the nightly outcome as a tracking issue": '""',
     "deploy-qa.yml: Deploy and verify QA": '""',
+    "description-policy.yml: Maintainers only": '""',
     "description-policy.yml: Validate live issue metadata": "api.github.com",
     "description-policy.yml: Validate live PR and owning issue metadata":
       "api.github.com",

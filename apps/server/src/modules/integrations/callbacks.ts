@@ -1517,6 +1517,19 @@ export function githubConnectedRepositories(
   };
 }
 
+function reportReadTokenFailure(
+  row: ConnectedRepositoryRow,
+  reason: string,
+): void {
+  console.warn(JSON.stringify({
+    component: "projects",
+    event: "connected_source_stage_failed",
+    stage: "token",
+    reason,
+    connectionId: row.connectionId,
+  }));
+}
+
 async function mintReadToken(
   transaction: PgTransactionClient,
   broker: InstallationTokenBroker,
@@ -1526,7 +1539,13 @@ async function mintReadToken(
   const credentials = await readAppCredentials(transaction);
   if (
     credentials === null || credentials.registrationId !== row.registrationId
-  ) sourceUnreadable();
+  ) {
+    reportReadTokenFailure(
+      row,
+      credentials === null ? "app_unregistered" : "registration_changed",
+    );
+    sourceUnreadable();
+  }
   const target: TokenTarget = {
     connectionId: row.connectionId,
     generation: broker.generation(row.connectionId),
@@ -1546,14 +1565,21 @@ async function mintReadToken(
       if (error.kind === "rate_limited" || error.kind === "timeout") {
         throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
       }
+      reportReadTokenFailure(row, error.kind);
       sourceUnreadable();
     }
     if (
       error instanceof StandardError &&
       error.code === "STATE_CONFLICT"
-    ) sourceUnreadable();
+    ) {
+      reportReadTokenFailure(row, String(error.params?.reason ?? "conflict"));
+      sourceUnreadable();
+    }
     throw error;
   }
-  if (minted.kind !== "minted") sourceUnreadable();
+  if (minted.kind !== "minted") {
+    reportReadTokenFailure(row, minted.kind);
+    sourceUnreadable();
+  }
   return minted.token;
 }

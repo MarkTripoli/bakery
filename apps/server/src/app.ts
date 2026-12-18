@@ -890,6 +890,9 @@ export function createApp(options: {
       workerBuildDir: options.config.workerBuildDir,
       pluginBroker,
       workerReleases,
+      connectedRepositories: githubConnectedRepositories(
+        installationTokenBroker,
+      ),
       ...(skillFileStore
         ? { pluginBundles: new ScopedOrganizationBlobStore(skillFileStore) }
         : {}),

@@ -303,6 +303,7 @@ function registerRepairCases(): void {
           assertEquals(repair.job.input, {
             repositoryId: world.repository.repositoryId,
             revision: HEADS[0],
+            bakeryRunId: world.runId,
             findings: [],
             failedChecks: [failedCheckOf(required.id)],
           });
@@ -400,6 +401,7 @@ function registerRepairCases(): void {
         assertEquals(repair.job.input, {
           repositoryId: world.repository.repositoryId,
           revision: HEADS[0],
+          bakeryRunId: world.runId,
           findings: [blocker, major],
           failedChecks: [],
         });
