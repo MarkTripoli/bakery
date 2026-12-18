@@ -32,6 +32,7 @@ import {
 import { DELIVER_OUTPUT_KINDS } from "@bakery/contracts/deliver-templates";
 import {
   readVerificationEvidence,
+  verificationEvidenceGaps,
   verificationEvidencePrompt,
 } from "../delivery/verification-evidence.ts";
 import { StandardError } from "@bakery/contracts/http";
@@ -245,6 +246,7 @@ async function withVerificationEvidence(
     organizationId: string;
     runId: string;
     action: string;
+    runStepId: string;
     verification: boolean;
     value: JsonRecord;
   },
@@ -259,6 +261,17 @@ async function withVerificationEvidence(
     runId: options.runId,
     revision: value.revision,
   });
+  await transaction.query(
+    `update bakery.run_steps
+        set dispatch = dispatch || jsonb_build_object('verificationGaps', $4::jsonb)
+      where organization_id = $1 and run_id = $2 and id = $3`,
+    [
+      options.organizationId,
+      options.runId,
+      options.runStepId,
+      JSON.stringify(verificationEvidenceGaps(evidence)),
+    ],
+  );
   const tools = Array.isArray(value.allowedTools)
     ? value.allowedTools.filter((tool): tool is string =>
       typeof tool === "string"
@@ -1137,7 +1150,8 @@ async function askPlan(
     `select step.step_key as "stepKey", step.iteration, step.status, step.output,
             step.error ->> 'code' as "errorCode",
             version.metadata -> 'documentPhases' as "documentPhases",
-            version.metadata -> 'documentVerdict' as "documentVerdict"
+            version.metadata -> 'documentVerdict' as "documentVerdict",
+            step.dispatch -> 'verificationGaps' as "verificationGaps"
        from bakery.run_steps step
        left join bakery.artifact_versions version
          on version.organization_id = step.organization_id
@@ -3232,6 +3246,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const value = await withVerificationEvidence(transaction, {
           organizationId: row.organizationId,
           runId: row.runId,
+          runStepId: row.runStepId,
           action,
           verification: planDispatch !== null &&
             verificationDispatch(row.runSnapshot, row.stepKey),

@@ -5,6 +5,7 @@ import {
   verificationEvidenceGaps,
   verificationEvidencePrompt,
 } from "../../apps/server/src/modules/delivery/verification-evidence.ts";
+import { recordsFromRows } from "../../apps/server/src/modules/workflow-adapter/plan-state.ts";
 import { deliverTemplateDefinition } from "../../packages/contracts/src/deliver-templates.ts";
 import { stepOutputKind } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
@@ -124,4 +125,41 @@ test("the Deliver verification step is found by its output kind", async () => {
     stepOutputKind(result.document, "pr_description"),
     "bakery-pr-description",
   );
+});
+
+function verificationStatus(gaps: unknown): unknown {
+  const record = recordsFromRows([{
+    stepKey: "verification",
+    iteration: 0,
+    status: "completed",
+    output: { artifacts: [{ versionId: "v" }] },
+    documentVerdict: "approve",
+    verificationGaps: gaps,
+  }], new Map([["verification", "verification"]])).get("verification");
+  assert(record?.status === "completed");
+  return (record.output as {
+    outputs: { verification: { facts: { status: unknown } } };
+  }).outputs.verification.facts.status;
+}
+
+test("the server records changes when the agent approves despite a failed required check", () => {
+  const base = passing();
+  const gaps = verificationEvidenceGaps({
+    ...base,
+    checksBlocked: true,
+    checks: base.checks.map((check) =>
+      check.checkId === "lint"
+        ? { ...check, status: "failed", reason: "failed", exitCode: 1 }
+        : check
+    ),
+  });
+  assertEquals(verificationStatus(gaps), "changes");
+});
+
+test("the agent's approval stands when Bakery's evidence for the head has no gaps", () => {
+  assertEquals(
+    verificationStatus(verificationEvidenceGaps(passing())),
+    "approve",
+  );
+  assertEquals(verificationStatus(undefined), "approve");
 });

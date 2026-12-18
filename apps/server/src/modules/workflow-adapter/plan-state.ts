@@ -145,7 +145,18 @@ export type PlanStepRow = Readonly<{
   errorCode?: string | null;
   documentPhases?: unknown;
   documentVerdict?: unknown;
+  verificationGaps?: unknown;
 }>;
+
+export function rulingVerdict(
+  verdict: unknown,
+  verificationGaps: unknown,
+): unknown {
+  return verdict === "approve" && Array.isArray(verificationGaps) &&
+      verificationGaps.length > 0
+    ? "changes"
+    : verdict;
+}
 
 export function documentSlotsOf(
   document: WorkflowSemanticDocument,
@@ -285,7 +296,7 @@ function withDocumentSlot(
       }
       : {}),
     ...(typeof row.documentVerdict === "string"
-      ? { status: row.documentVerdict }
+      ? { status: rulingVerdict(row.documentVerdict, row.verificationGaps) }
       : {}),
   };
   const document = Object.keys(facts).length === 0
