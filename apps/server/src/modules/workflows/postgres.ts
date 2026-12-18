@@ -1471,6 +1471,7 @@ export async function publishWorkflowVersion(
   const chainErrors = report.valid
     ? await workflowChainIssues(transaction, {
       organizationId,
+      principalId,
       workflowId,
       definition: draft.definition,
     })
@@ -1634,6 +1635,7 @@ export async function activateWorkflowVersion(
   );
   const chainErrors = await workflowChainIssues(transaction, {
     organizationId,
+    principalId,
     workflowId,
     definition: target.normalized_spec,
   });
@@ -1857,6 +1859,7 @@ export async function validateWorkflowDocument(
   const chainErrors = report.valid
     ? await workflowChainIssues(transaction, {
       organizationId,
+      principalId,
       workflowId: null,
       definition,
     })

@@ -27,6 +27,7 @@ import {
   PlanStateError,
 } from "../workflow-adapter/plan-state.ts";
 import { admitChildRun } from "./child-run-admission.ts";
+import { principalMayRunWorkflow } from "./workflow-run-access.ts";
 
 export const WORKFLOW_START_PACING = Object.freeze({
   retryMs: 30_000,
@@ -266,6 +267,26 @@ async function startChild(
     return failed(
       "WORKFLOW_START_NO_OWNER",
       `${target.name} couldn't start: it has no owner to run as.`,
+    );
+  }
+  const starter = await transaction.query<{ requestedBy: string }>(
+    `select requested_by as "requestedBy" from bakery.workflow_runs
+      where organization_id = $1 and id = $2`,
+    [request.organizationId, request.runId],
+  );
+  const requestedBy = starter.rows[0]?.requestedBy;
+  if (
+    requestedBy === undefined ||
+    !await principalMayRunWorkflow(
+      transaction,
+      request.organizationId,
+      requestedBy,
+      input.workflow,
+    )
+  ) {
+    return failed(
+      "WORKFLOW_START_NOT_ALLOWED",
+      `${target.name} wasn't started: the person who started this run can't run it.`,
     );
   }
   const chain = await runChain(

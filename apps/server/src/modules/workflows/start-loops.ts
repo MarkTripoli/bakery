@@ -7,6 +7,7 @@ import {
   WORKFLOW_START_ACTION,
 } from "@bakery/contracts/workflow-chains";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { principalMayRunWorkflow } from "../work/workflow-run-access.ts";
 import type { WorkflowValidationIssue } from "./validation.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,6 +68,7 @@ export async function workflowChainIssues(
   facts: Readonly<{
     organizationId: string;
     workflowId: string | null;
+    principalId: string;
     definition: unknown;
   }>,
 ): Promise<WorkflowValidationIssue[]> {
@@ -115,6 +117,24 @@ export async function workflowChainIssues(
         code: "workflow_start_unavailable",
         message:
           "The workflow this step starts does not exist in this organization.",
+      });
+    }
+  }
+  for (const step of steps) {
+    if (!known.has(step.target) && step.target !== self) continue;
+    const allowed = await principalMayRunWorkflow(
+      transaction,
+      facts.organizationId,
+      facts.principalId,
+      step.target,
+    );
+    if (!allowed) {
+      issues.push({
+        path: step.path,
+        code: "workflow_start_not_allowed",
+        message: `You can't run ${
+          names.get(step.target) ?? "that workflow"
+        }, so this step can't start it.`,
       });
     }
   }

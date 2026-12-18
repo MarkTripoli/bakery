@@ -11,11 +11,14 @@ import {
 import { apiCall, expectJson } from "../helpers/fixed-coding-preset.ts";
 import { publishWorkflow } from "../helpers/pinned-rules.ts";
 import {
+  addMember,
   api,
   type SeededRun,
   seedRun,
   seedStep,
 } from "../helpers/run-requests.ts";
+import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
+import { workflowChainIssues } from "../../apps/server/src/modules/workflows/start-loops.ts";
 
 const answers = [
   { id: "yes", label: "Yes, make it" },
@@ -423,5 +426,73 @@ test("publishing a chain that would start itself is refused with a plain reason"
       ),
       body,
     );
+  });
+});
+
+test("a Start a workflow step is refused when the publisher can't run the target", async () => {
+  await withFixture(async (fixture) => {
+    const target = await publishResearch(fixture, "research-guarded");
+    const viewer = await addMember(fixture, "Viewer", "viewer");
+    try {
+      const definition = researchDefinition("starter", [{
+        id: "kick",
+        uses: "workflow.start",
+        with: { workflow: target.workflowId, with: { topic: "x" } },
+      }]);
+      const issuesFor = (principalId: string) =>
+        withPgTransaction(
+          fixture.runtimePgDatabase,
+          (transaction) =>
+            workflowChainIssues(transaction, {
+              organizationId: fixture.organizationId,
+              workflowId: null,
+              principalId,
+              definition,
+            }),
+        );
+      const forViewer = await issuesFor(viewer.principalId);
+      assertEquals(forViewer.map((issue) => [issue.path, issue.code]), [
+        ["/steps/0/with/workflow", "workflow_start_not_allowed"],
+      ]);
+      assert(forViewer[0]!.message.includes("research-guarded"));
+      assertEquals(await issuesFor(fixture.principalId), []);
+    } finally {
+      await cleanupAuthFixture(fixture.pgDatabase, [viewer.email]);
+    }
+  });
+});
+
+test("a Start a workflow step starts nothing when the run's requester can't run the target", async () => {
+  await withFixture(async (fixture) => {
+    const target = await publishResearch(fixture, "research-requester");
+    const viewer = await addMember(fixture, "Viewer", "viewer");
+    try {
+      const run = await seedRun(fixture);
+      await fixture.pgDatabase.query(
+        `update bakery.workflow_runs set requested_by = $3
+          where organization_id = $1 and id = $2`,
+        [fixture.organizationId, run.runId, viewer.principalId],
+      );
+      await seedStep(fixture, run, "kick");
+      const runner = createWorkflowStartStepRunner({
+        database: fixture.runtimePgDatabase,
+      });
+      const done = await runner.run(
+        requestFor(fixture, run, "kick", "workflow.start", {
+          workflow: target.workflowId,
+          with: { topic: "x" },
+        }),
+      );
+      assert(done.kind === "failed");
+      assertEquals(done.code, "WORKFLOW_START_NOT_ALLOWED");
+      const children = await fixture.pgDatabase.query(
+        `select 1 from bakery.workflow_runs
+          where organization_id = $1 and spawned_by_run_id = $2`,
+        [fixture.organizationId, run.runId],
+      );
+      assertEquals(children.rows.length, 0);
+    } finally {
+      await cleanupAuthFixture(fixture.pgDatabase, [viewer.email]);
+    }
   });
 });
