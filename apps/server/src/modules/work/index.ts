@@ -42,12 +42,6 @@ import {
   resolveReferences,
   withTaskReferences,
 } from "./task-references.ts";
-import {
-  createdTaskRepository,
-  type RepositoryBaseRefresh,
-  startedTaskRepository,
-  withBaseRefresh,
-} from "./base-refresh-hook.ts";
 export function createWorkTaskHandlers(
   secret: string,
   options: {
@@ -56,7 +50,6 @@ export function createWorkTaskHandlers(
     storageLocalRoot?: string;
     blobStore?: OrganizationBlobStore;
     trackerReaders?: TrackerReaders;
-    baseRefresh?: RepositoryBaseRefresh;
   } = {},
 ) {
   return {
@@ -64,11 +57,7 @@ export function createWorkTaskHandlers(
     ...createTaskQueryHandlers(secret),
     ...createRunQueryHandlers(secret),
     ...createUsageQueryHandlers(),
-    create: withBaseRefresh(
-      withTaskReferences(withAgentTaskChecks(createTaskCommand)),
-      options.baseRefresh,
-      createdTaskRepository,
-    ),
+    create: withTaskReferences(withAgentTaskChecks(createTaskCommand)),
     referencesResolve: resolveReferences,
     referencesList: listTaskReferences,
     referencesSearch: createReferenceSearchHandler(
@@ -79,20 +68,16 @@ export function createWorkTaskHandlers(
     createDependency: createTaskDependencyCommand,
     deleteDependency: deleteTaskDependencyCommand,
     runsCreate: withAgentSpawnChecks(
-      withBaseRefresh(
-        (
-          context: Parameters<typeof createRunCommand>[0],
-          input: Parameters<typeof createRunCommand>[1],
-        ) =>
-          createRunCommand(context, input, {
-            storageConnections: defaultStorageConnections({
-              storageLocalRoot: options.storageLocalRoot,
-            }),
-            blobStore: options.blobStore,
+      (
+        context: Parameters<typeof createRunCommand>[0],
+        input: Parameters<typeof createRunCommand>[1],
+      ) =>
+        createRunCommand(context, input, {
+          storageConnections: defaultStorageConnections({
+            storageLocalRoot: options.storageLocalRoot,
           }),
-        options.baseRefresh,
-        startedTaskRepository,
-      ),
+          blobStore: options.blobStore,
+        }),
       options.agentSpawn ?? DEFAULT_AGENT_SPAWN,
     ),
     previewGet: readTaskPreview,

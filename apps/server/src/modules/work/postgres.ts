@@ -1,4 +1,5 @@
 import type { ActionContext } from "@bakery/contracts/action-registry";
+import { refreshRepositoryBase } from "./base-refresh-hook.ts";
 import {
   requireCommandMetadata,
   StandardError,
@@ -402,6 +403,7 @@ export const createTaskCommand = async (
     context,
   );
   const value = input as TaskCreateInput;
+  await refreshRepositoryBase(context, value.repositoryId);
   const applicationId = value.applicationId ?? null;
   if (applicationId !== null) {
     await assertApplication(transaction, organizationId, applicationId);

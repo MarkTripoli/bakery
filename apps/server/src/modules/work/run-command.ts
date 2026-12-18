@@ -1,4 +1,5 @@
 import { toRunEnvironment } from "./run-environment.ts";
+import { refreshStartedTaskBase } from "./base-refresh-hook.ts";
 import { z } from "zod";
 import { type ActionContext } from "@bakery/contracts/action-registry";
 import {
@@ -1181,6 +1182,7 @@ export async function createRunCommand(
   requireCommandMetadata(context);
   const taskId = context.params.id;
   if (!taskId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  await refreshStartedTaskBase(context, taskId);
   const taskScope = await loadTaskScope(
     transaction,
     organizationId,

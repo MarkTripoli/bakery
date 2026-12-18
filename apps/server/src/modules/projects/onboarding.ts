@@ -44,6 +44,10 @@ import {
 import { recordCheckHostDefaults } from "./check-hosts.ts";
 import { detectPreviewCommandDefault } from "./preview-command-rules.ts";
 import { recordPreviewCommandDefault } from "./preview-command.ts";
+import {
+  BAKERY_PRINCIPAL_ID,
+  ensureBakeryPrincipal,
+} from "../catalog/bakery-principal.ts";
 
 type LockedRepository = {
   id: string;
@@ -201,10 +205,13 @@ export async function startDefaultBranchCheck(
   dependencies: ConnectedRepositoryDependencies,
   repositoryId: string,
 ) {
+  const { transaction } = requireWorkTransaction(context);
+  await ensureBakeryPrincipal(transaction);
   return await onboardRepository(
     { ...context, params: { ...context.params, id: repositoryId } },
     dependencies,
     undefined,
+    BAKERY_PRINCIPAL_ID,
   );
 }
 
@@ -212,10 +219,11 @@ async function onboardRepository(
   context: ActionContext,
   dependencies: ConnectedRepositoryDependencies,
   requestedBranch: string | undefined,
+  requestedBy?: string,
 ) {
-  const { transaction, organizationId, principalId } = requireWorkTransaction(
-    context,
-  );
+  const { transaction, organizationId, principalId: caller } =
+    requireWorkTransaction(context);
+  const principalId = requestedBy ?? caller;
   const repositoryId = pathId(context);
   const repository = await lockInspectionRepository(
     transaction,
