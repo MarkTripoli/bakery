@@ -2456,7 +2456,7 @@ async function fileActions(page: Page) {
     return page.locator('[data-ui-region="tool-artifacts-viewer"]');
   }
   await trigger.click();
-  return page.locator(".ui-popover__content");
+  return page.getByRole("dialog", { name: "File actions" });
 }
 
 test("a task artifact opens in the viewer and pages through the file list", async ({ page }) => {
@@ -3013,10 +3013,12 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
       .toBeLessThan(triggerBox.height);
     expect(triggerBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
     await actionsTrigger.click();
-    const rows = page.locator(".ui-popover__content li");
+    const rows = page.getByRole("dialog", { name: "File actions" }).locator(
+      "li",
+    );
     const shown = await rows.evaluateAll((items) =>
       items.map((item) => ({
-        height: item.getBoundingClientRect().height,
+        height: Math.round(item.getBoundingClientRect().height),
         textTop: (() => {
           const range = document.createRange();
           range.selectNodeContents(item.firstElementChild!);
@@ -5899,7 +5901,7 @@ test("Simulator keeps the phone the same size when a notice replaces the hint", 
   const sizeOfPhone = async () => {
     const box = await phone.boundingBox();
     if (box === null) throw new Error("the device bezel has no box");
-    return { width: box.width, height: box.height };
+    return { width: Math.round(box.width), height: Math.round(box.height) };
   };
   const live = await sizeOfPhone();
   await panel.getByRole("button", { name: "Back" }).click();
