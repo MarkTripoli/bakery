@@ -171,7 +171,7 @@ test.describe("workflow editor: how it starts", () => {
       .click();
     await expect.poll(() => server.saves.at(-1)).toEqual([]);
     await expect(rows(page)).toHaveCount(0);
-    await expect(page.getByText("Automatic start 1 deleted")).toBeVisible();
+    await expect(page.getByText("Trigger 1 deleted")).toBeVisible();
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(rows(page)).toHaveCount(1);
     await expect.poll(() => server.saves.at(-1)).toEqual([written]);
@@ -598,6 +598,12 @@ test.describe("workflow editor: form and webhook starts", () => {
     await add(page).click();
     await field(page, "When").selectOption("@form");
     await expect(page.getByTestId("start-fields-editor")).toBeVisible();
+    await expect(page.getByText("Runs when someone fills in this form."))
+      .toBeVisible();
+    await expect(rows(page).first()).toContainText("Trigger");
+    await expect(rows(page).first()).not.toContainText("Trigger 1 of");
+    await expect(page.getByRole("textbox", { name: "Signing secret" }))
+      .toHaveCount(0);
     await expect(page.getByTestId("start-address-state")).toHaveAttribute(
       "data-live",
       "false",

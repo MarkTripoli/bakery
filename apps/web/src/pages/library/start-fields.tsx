@@ -211,7 +211,7 @@ function FieldRow(
           <XIcon aria-hidden="true" />
         </Button>
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="flex flex-col gap-2">
         <FormField
           htmlFor={`${base}-name`}
           label={translate("library.editor.start.field.name")}

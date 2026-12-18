@@ -1922,7 +1922,7 @@ export function WorkflowEditorPage(
               if (removed >= 0) {
                 setNotice({
                   kind: "deleted",
-                  name: translate("library.editor.start.heading", {
+                  name: translate("library.editor.start.named", {
                     number: removed + 1,
                   }),
                 });

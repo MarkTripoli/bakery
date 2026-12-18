@@ -124,7 +124,11 @@ export function StartPanelBody(props: StartPanelProps) {
   return (
     <div className="flex flex-col gap-4" data-testid="start-fields">
       <p className="text-sm">
-        {translate("library.editor.startsByHand")}
+        {starts[0] === undefined
+          ? translate("library.editor.startsByHand")
+          : starts.length > 1
+          ? copy("intro.several")
+          : copy(`intro.${starts[0].on.kind}`)}
       </p>
       {starts.map((start, index) => (
         <div
@@ -134,7 +138,9 @@ export function StartPanelBody(props: StartPanelProps) {
         >
           <Separator />
           <p className="text-sm font-medium">
-            {copy("heading", { number: index + 1 })}
+            {starts.length === 1
+              ? copy("headingOnly")
+              : copy("heading", { number: index + 1, total: starts.length })}
           </p>
           {onChange === undefined
             ? <ReadOnlyStart {...props} start={start} />
