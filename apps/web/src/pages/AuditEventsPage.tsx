@@ -224,7 +224,7 @@ type ColumnId = (typeof COLUMN_IDS)[number];
 const COLUMN_LAYOUT: Readonly<
   Record<ColumnId, { header: MessageKey; className: string }>
 > = {
-  when: { header: "settings.audit.column.when", className: "w-1/5" },
+  when: { header: "settings.audit.column.when", className: "w-44" },
   actor: { header: "settings.audit.column.actor", className: "w-1/5" },
   action: { header: "settings.audit.column.action", className: "w-2/9" },
   target: { header: "settings.audit.column.target", className: "" },
@@ -502,7 +502,7 @@ export function AuditEventsPage({ scope: audience }: {
           type="button"
           variant="ghost"
         >
-          <time dateTime={row.createdAt}>
+          <time className="whitespace-nowrap" dateTime={row.createdAt}>
             {when.format(new Date(row.createdAt))}
           </time>
         </Button>

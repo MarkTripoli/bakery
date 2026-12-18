@@ -109,6 +109,9 @@ export function MemoryFactActions(
         idempotencyKey: key(),
       });
       if (!result.ok) throw result.error;
+      if (result.data.currentRevisionId !== null) {
+        mine.current.add(result.data.currentRevisionId);
+      }
       intent.current = null;
       setNotice(done);
     } catch (error) {
