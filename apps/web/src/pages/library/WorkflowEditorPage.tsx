@@ -72,12 +72,17 @@ import {
   automaticStarts,
   type DraftStart,
   eventRepositoryId,
+  fieldNameOf,
   inputLabel,
+  newStart,
   sameStarts,
   savedStart,
   startNeeds,
   startProblems,
   startsOfVersion,
+  type StartRepository,
+  toAddressed,
+  toSchedule,
 } from "./start-list.ts";
 import { startCardOf } from "./start-card.ts";
 import type { StartFocus } from "./StartPanel.tsx";
@@ -138,12 +143,14 @@ import type {
 } from "../../api/client.ts";
 import { WorkflowDiagram } from "./WorkflowDiagram.tsx";
 import { EmptyStart } from "@/components/workflow/empty-start";
-import { newStart } from "./start-list.ts";
+import { cronOf, NEW_SCHEDULE } from "./start-schedule.ts";
 import {
+  CalendarClockIcon,
+  FileTextIcon,
   GitPullRequestIcon,
   SquareKanbanIcon,
-  TagIcon,
   UserRoundIcon,
+  WebhookIcon,
 } from "lucide-react";
 import { DiagramViewSwitch, useDiagramView } from "./diagram-view.tsx";
 import { versionSource } from "./copy-workflow.ts";
@@ -279,17 +286,37 @@ function ToneDot(
   );
 }
 
-const EMPTY_START_EVENTS = [
+const EMPTY_START_ADDRESSED = ["form", "webhook"] as const;
+const EMPTY_START_CHOICES = [
+  "form",
+  "schedule",
+  "webhook",
   "work_item.opened",
-  "work_item.labeled",
   "change_request.opened",
+  "hand",
 ] as const;
+type EmptyStartChoiceId = (typeof EMPTY_START_CHOICES)[number];
 
-const EMPTY_START_ICONS: Readonly<Record<string, ReactNode>> = {
-  hand: <UserRoundIcon />,
+const EMPTY_START_ICONS: Readonly<Record<EmptyStartChoiceId, ReactNode>> = {
+  form: <FileTextIcon />,
+  schedule: <CalendarClockIcon />,
+  webhook: <WebhookIcon />,
   "work_item.opened": <SquareKanbanIcon />,
-  "work_item.labeled": <TagIcon />,
   "change_request.opened": <GitPullRequestIcon />,
+  hand: <UserRoundIcon />,
+};
+
+function emptyStartTitleKey(id: EmptyStartChoiceId): string {
+  return id === "hand" || id === "form" || id === "schedule" ||
+      id === "webhook"
+    ? `library.editor.emptyStart.${id}`
+    : `library.editor.start.event.${id}`;
+}
+
+const NO_REPOSITORY: StartRepository = {
+  id: "",
+  name: "",
+  eventRepositoryId: null,
 };
 
 function ReadoutButton(
@@ -1505,7 +1532,8 @@ export function WorkflowEditorPage(
   );
   const repositories = useQuery({
     ...repositoriesAllQueryOptions(api, scope),
-    enabled: scope.organizationId !== null && editor.starts.length > 0,
+    enabled: scope.organizationId !== null &&
+      (editor.starts.length > 0 || steps.length === 0),
   });
   const startIssues = useMemo(
     () =>
@@ -1513,7 +1541,14 @@ export function WorkflowEditorPage(
         ...problem,
         sentence: translate(
           `library.editor.start.problem.row.${problem.kind}`,
-          { number: problem.number, name: inputLabel(problem.name) },
+          {
+            trigger: editor.starts.length === 1
+              ? translate("library.editor.start.headingOnly")
+              : translate("library.editor.start.named", {
+                number: problem.number,
+              }),
+            name: inputLabel(problem.name),
+          },
         ),
         target: {
           startId: problem.startId,
@@ -1715,13 +1750,38 @@ export function WorkflowEditorPage(
       setPickerAfter(null);
       return;
     }
-    dispatch({
-      kind: "starts",
-      starts: [{
-        ...newStart(editor.starts),
-        on: { kind: "event", eventKind: id, filter: {} },
-      }],
-    });
+    const first = repositories.data?.[0];
+    const repository: StartRepository = first === undefined ? NO_REPOSITORY : {
+      id: first.id,
+      name: `${first.owner}/${first.name}`,
+      eventRepositoryId: eventRepositoryId(first.providerRepoId),
+    };
+    const blank = newStart(editor.starts);
+    const fieldLabel = translate("library.editor.start.fieldDefault");
+    const start = id === "schedule"
+      ? toSchedule(blank, {
+        cron: cronOf(NEW_SCHEDULE),
+        timezone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }, repository)
+      : (EMPTY_START_ADDRESSED as readonly string[]).includes(id)
+      ? toAddressed(
+        blank,
+        id === "form"
+          ? {
+            kind: "form",
+            title: translate("library.editor.start.formTitleDefault"),
+          }
+          : { kind: "webhook" },
+        {
+          name: fieldNameOf(fieldLabel),
+          label: fieldLabel,
+          type: "longText",
+          required: true,
+        },
+        first === undefined ? undefined : repository,
+      )
+      : { ...blank, on: { kind: "event" as const, eventKind: id, filter: {} } };
+    dispatch({ kind: "starts", starts: [start] });
     selectStep(START_ID);
   };
   const shown = otherUnused === undefined
@@ -1838,6 +1898,7 @@ export function WorkflowEditorPage(
       return {
         kind: "start",
         starts: {
+          workflowId,
           starts: editor.starts,
           unlisted,
           needs,
@@ -1868,7 +1929,7 @@ export function WorkflowEditorPage(
               if (removed >= 0) {
                 setNotice({
                   kind: "deleted",
-                  name: translate("library.editor.start.heading", {
+                  name: translate("library.editor.start.named", {
                     number: removed + 1,
                   }),
                 });
@@ -2535,12 +2596,10 @@ export function WorkflowEditorPage(
             {emptyStart
               ? (
                 <EmptyStart
-                  choices={["hand", ...EMPTY_START_EVENTS].map((id) => ({
+                  choices={EMPTY_START_CHOICES.map((id) => ({
                     id,
                     icon: EMPTY_START_ICONS[id],
-                    title: id === "hand"
-                      ? translate("library.editor.emptyStart.hand" as never)
-                      : translate(`library.editor.start.event.${id}` as never),
+                    title: translate(emptyStartTitleKey(id) as never),
                     line: translate(
                       `library.editor.emptyStart.line.${
                         id.replace(".", "_")

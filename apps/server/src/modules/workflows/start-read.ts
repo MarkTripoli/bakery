@@ -23,6 +23,12 @@ export function readStarts(starts: readonly WorkflowStart[]): WorkflowStart[] {
       }
       continue;
     }
+    if (start.on.kind === "webhook" || start.on.kind === "form") {
+      if (!namesRepository(start.inputs)) {
+        throw refused("start_repository_missing", start.id);
+      }
+      continue;
+    }
     const declared = neutralFieldsOf(start.on.eventKind);
     if (declared === undefined) {
       throw refused("start_event_kind_unknown", start.id);

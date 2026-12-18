@@ -40,8 +40,7 @@ const openStart = (page: Page) =>
 const rows = (page: Page) => page.getByTestId("start-row");
 const field = (page: Page, name: string, exact = false) =>
   rows(page).first().getByRole("combobox", { name, exact });
-const add = (page: Page) =>
-  page.getByRole("button", { name: "Add an automatic start" });
+const add = (page: Page) => page.getByRole("button", { name: "Add a trigger" });
 
 test.describe("workflow editor: how it starts", () => {
   test("a start is added, scoped to a repository and saved with the draft", async ({ page }) => {
@@ -56,7 +55,7 @@ test.describe("workflow editor: how it starts", () => {
     await still(page, "starts-none");
     await add(page).click();
     await expect(startCard(page)).toContainText(
-      "From a task · 1 automatic start",
+      "From a task · 1 trigger",
     );
     await expect(field(page, "Repository")).toHaveValue("");
     await expect(field(page, "Repository").locator("option")).toHaveText([
@@ -78,7 +77,7 @@ test.describe("workflow editor: how it starts", () => {
     await still(page, "starts-event");
   });
 
-  test("without spend limits an automatic start asks for no spend amount", async ({ page }) => {
+  test("without spend limits a trigger asks for no spend amount", async ({ page }) => {
     const server = await editor(page, { spendLimits: false });
     await openStart(page);
     await add(page).click();
@@ -100,7 +99,7 @@ test.describe("workflow editor: how it starts", () => {
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(
-      "Automatic start 1: choose a repository.",
+      "Trigger: choose a repository.",
     );
     await expect(dialog.getByRole("button", { name: "Publish and use" }))
       .toHaveCount(0);
@@ -125,7 +124,7 @@ test.describe("workflow editor: how it starts", () => {
     });
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.getByRole("alertdialog")).toContainText(
-      "Publish and use also switches on 1 automatic start.",
+      "Publish and use also switches on 1 trigger.",
     );
     await still(page, "starts-publish");
   });
@@ -159,7 +158,7 @@ test.describe("workflow editor: how it starts", () => {
     };
     const server = await editor(page, { starts: [written] });
     await expect(startCard(page)).toContainText(
-      "From a task · 1 automatic start",
+      "From a task · 1 trigger",
     );
     await openStart(page);
     await expect(field(page, "Repeats")).toHaveValue("custom");
@@ -167,11 +166,11 @@ test.describe("workflow editor: how it starts", () => {
       .toHaveText("As written: */15 2 * * *");
     await expect(field(page, "Time", true)).toHaveCount(0);
     await expect(field(page, "Time zone")).toHaveValue("Europe/London");
-    await page.getByRole("button", { name: "Remove automatic start 1" })
+    await page.getByRole("button", { name: "Remove trigger 1" })
       .click();
     await expect.poll(() => server.saves.at(-1)).toEqual([]);
     await expect(rows(page)).toHaveCount(0);
-    await expect(page.getByText("Automatic start 1 deleted")).toBeVisible();
+    await expect(page.getByText("Trigger 1 deleted")).toBeVisible();
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(rows(page)).toHaveCount(1);
     await expect.poll(() => server.saves.at(-1)).toEqual([written]);
@@ -205,10 +204,10 @@ test.describe("workflow editor: how it starts", () => {
     await still(page, "starts-schedule");
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.getByRole("alertdialog")).toContainText(
-      "Publish and use also switches on 1 automatic start.",
+      "Publish and use also switches on 1 trigger.",
     );
     await expect(page.getByRole("alertdialog")).not.toContainText(
-      "Automatic starts changed.",
+      "Triggers changed.",
     );
     await page.getByRole("button", { name: "Keep editing" }).click();
     await field(page, "When").selectOption("work_item.opened");
@@ -351,7 +350,7 @@ test.describe("workflow editor: a published workflow", () => {
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(
-      "Automatic start 1: fix the spend limit.",
+      "Trigger: fix the spend limit.",
     );
     await expect(dialog).toContainText("How it starts");
     await expect(dialog).not.toContainText("Started by hand");
@@ -414,7 +413,7 @@ test.describe("workflow editor: a published workflow", () => {
       await publish.click();
       await expect(dialog).toContainText("Use version 2");
       await expect(dialog).toContainText(
-        "Using it also switches on 1 automatic start.",
+        "Using it also switches on 1 trigger.",
       );
       await expect(dialog.getByRole("button", { name: "Publish only" }))
         .toHaveCount(0);
@@ -471,9 +470,23 @@ test.describe("workflow editor: a published workflow", () => {
     await editor(page, { starts: [SCHEDULE], inUse: "none" });
     await page.goto(`/library/workflows/${WORKFLOW.id}`);
     await expect(startCard(page)).toContainText("How it starts");
-    await expect(startCard(page)).toContainText("1 automatic start");
+    await expect(startCard(page)).toContainText("1 trigger");
     await expect(page.getByText("Started by hand")).toHaveCount(0);
     await still(page, "starts-workflow-page");
+  });
+
+  test("with several triggers a problem names the trigger by number", async ({ page }) => {
+    await editor(page, {
+      starts: [
+        { ...SCHEDULE, id: "nightly-1", inputs: { repositoryId: API.id } },
+        { ...SCHEDULE, id: "nightly-2" },
+      ],
+    });
+    await openStart(page);
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("Trigger 2: choose a repository.");
+    await expect(dialog).not.toContainText("Trigger 1:");
   });
 });
 
@@ -507,7 +520,7 @@ test.describe("workflow editor: the start panel is reachable", () => {
     test(`the panel scrolls to its last control, keeps its header clear of the top bar and covers nothing at ${size.width}x${size.height}`, async ({ page }) => {
       const panel = await openPanel(page, size);
       const last = panel.getByRole("button", {
-        name: "Remove automatic start 3",
+        name: "Remove trigger 3",
       });
       const box = await panel.boundingBox();
       await page.mouse.move(box!.x + box!.width / 2, box!.y + 120);
@@ -555,7 +568,7 @@ test.describe("workflow editor: the start panel is reachable", () => {
         await page.evaluate(() => matchMedia("(pointer: coarse)").matches),
       ).toBe(true);
       const remove = panel.getByRole("button", {
-        name: "Remove automatic start 1",
+        name: "Remove trigger 1",
       });
       await remove.scrollIntoViewIfNeeded();
       const box = await remove.boundingBox();
@@ -577,3 +590,114 @@ function topmost(element: Element): boolean {
   );
   return hit !== null && element.contains(hit);
 }
+
+test.describe("workflow editor: form and webhook starts", () => {
+  test("a form start takes typed fields and shows its link until it goes live", async ({ page }) => {
+    const server = await editor(page);
+    const keys: string[] = [];
+    await page.route(
+      (url) => url.pathname.startsWith(`/v1/workflows/${WORKFLOW.id}/starts/`),
+      (route) => {
+        keys.push(new URL(route.request().url()).searchParams.get("key") ?? "");
+        return route.fulfill(json({
+          webhookUrl: "http://localhost/v1/workflow-hooks/a/b/c",
+          formUrl: "http://localhost/forms/a/b/c",
+          signingSecret: "bkwhsec_example",
+          live: false,
+        }));
+      },
+    );
+    await openStart(page);
+    await add(page).click();
+    await field(page, "When").selectOption("@form");
+    await expect(page.getByTestId("start-fields-editor")).toBeVisible();
+    await expect(page.getByText("Runs when someone fills in this form."))
+      .toBeVisible();
+    await expect(rows(page).first()).toContainText("Trigger");
+    await expect(rows(page).first()).not.toContainText("Trigger 1 of");
+    await expect(page.getByRole("textbox", { name: "Signing secret" }))
+      .toHaveCount(0);
+    await expect(page.getByTestId("start-address-state")).toHaveAttribute(
+      "data-live",
+      "false",
+    );
+    await expect(page.getByRole("textbox", { name: "Form link" }))
+      .toHaveValue("http://localhost/forms/a/b/c");
+    await expect.poll(() => {
+      const saved = server.saves.at(-1)?.[0] as
+        | { on?: { kind?: string; fields?: unknown[] } }
+        | undefined;
+      return saved?.on?.kind === "form" ? saved.on.fields?.length : 0;
+    }).toBe(1);
+    await expect(startCard(page)).toContainText("Contact us form is filled in");
+    expect(
+      keys.length > 0 && keys.every((key) => /^[A-Za-z0-9_-]{24}$/.test(key)),
+    )
+      .toBe(true);
+  });
+});
+
+const HOSTED = "/forms/" + WORKFLOW.id + "/intake/HostedToken0000000000000000";
+const HOSTED_API = "**/v1/workflow-forms/**";
+
+test.describe("hosted form", () => {
+  test("a form that cannot load says so and offers another try", async ({ page }) => {
+    await installWorkflowEditor(page);
+    await page.route(HOSTED_API, (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ title: "Unavailable", status: 503 }),
+      }));
+    await page.goto(HOSTED);
+    const error = page.getByTestId("hosted-form-error");
+    await expect(error).toContainText("This form couldn't load");
+    await expect(error).toContainText(
+      "Try again in a moment. If it keeps happening, ask whoever sent you the link.",
+    );
+    await expect(page.getByRole("button", { name: "Try again" }))
+      .toBeVisible();
+    await still(page, "hosted-form-error");
+  });
+
+  test("a required yes or no question is marked and says what is wrong", async ({ page }) => {
+    await installWorkflowEditor(page);
+    await page.route(
+      HOSTED_API,
+      (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              title: "Book a demo",
+              fields: [{
+                name: "agree",
+                label: "May we email you?",
+                type: "yesNo",
+                required: true,
+              }],
+            }),
+          })
+          : route.fulfill({
+            status: 422,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              title: "Invalid",
+              status: 422,
+              issues: [{ path: ["values", "agree"], message: "Required" }],
+            }),
+          }),
+    );
+    await page.goto(HOSTED);
+    const question = page.locator("[data-slot='form-field']");
+    await expect(question).toContainText("May we email you?");
+    await expect(question.locator("label > span[aria-hidden='true']"))
+      .toHaveText("*");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(question).toContainText("Fill this in with a valid value.");
+    await expect(page.getByRole("checkbox", { name: "May we email you?" }))
+      .toHaveAttribute("aria-invalid", "true");
+    await still(page, "hosted-form-yes-no-required");
+  });
+});

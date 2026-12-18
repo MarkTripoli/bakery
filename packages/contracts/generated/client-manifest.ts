@@ -2437,6 +2437,28 @@ export const clientManifest = {
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/workflows/{id}/starts/{startId}/address",
+      "action": "workflowStartAddresses.get",
+      "access": "Admin",
+      "permission": "workflowVersion:manage",
+      "input": "WorkflowStartAddressGet",
+      "output": "WorkflowStartAddress",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
       "method": "POST",
       "path": "/v1/workflows/{id}/edit-proposals",
       "action": "workflowEditProposals.create",
@@ -23325,6 +23347,7 @@ export const clientManifest = {
             "workflowDefinitionProposalDecisions.create",
             "workflowDraftRevisions.list",
             "workflowDraftUndos.create",
+            "workflowStartAddresses.get",
             "workflowEditProposals.create",
             "workflowEditProposals.list",
             "workflowEditProposals.get",
@@ -41197,6 +41220,37 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "One input a person sends to the Android emulator of a task from the Simulator tab: a tap, a key press or typed text. The server passes it to the emulator on the task's machine and keeps nothing of it."
     },
+    "WorkflowStartAddressGet": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Workflow whose start the address belongs to; this is the {id} path segment."
+        },
+        "startId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Identifier of the webhook or form start within the workflow's versions; this is the {startId} path segment. WorkflowStartAddressGet.startId must contain at least 1 characters. WorkflowStartAddressGet.startId must contain at most 64 characters."
+        },
+        "key": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "description": "Address key the start carries in the version being edited; a new key gives a new address and signing secret. WorkflowStartAddressGet.key must contain at least 16 characters. WorkflowStartAddressGet.key must contain at most 64 characters."
+        }
+      },
+      "required": [
+        "id",
+        "startId",
+        "key"
+      ],
+      "additionalProperties": false,
+      "description": "Asks for the public address of one webhook or form start, as an editor of the workflow sees it in the start's settings."
+    },
     "PluginState": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -58341,6 +58395,7 @@ export const clientManifest = {
                   "workflowDefinitionProposalDecisions.create",
                   "workflowDraftRevisions.list",
                   "workflowDraftUndos.create",
+                  "workflowStartAddresses.get",
                   "workflowEditProposals.create",
                   "workflowEditProposals.list",
                   "workflowEditProposals.get",
@@ -86644,6 +86699,7 @@ export const clientManifest = {
             "workflowDefinitionProposalDecisions.create",
             "workflowDraftRevisions.list",
             "workflowDraftUndos.create",
+            "workflowStartAddresses.get",
             "workflowEditProposals.create",
             "workflowEditProposals.list",
             "workflowEditProposals.get",
@@ -148766,6 +148822,39 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "The answer to one input sent to a task's emulator: whether the machine delivered it to the device."
+    },
+    "WorkflowStartAddress": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "webhookUrl": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Web address a sending app posts JSON to, signed with the signing secret."
+        },
+        "formUrl": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Web address of the hosted form people open and fill in."
+        },
+        "signingSecret": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Secret a webhook sender uses to sign each body with HMAC-SHA256, sent as sha256= and the hex digest in the X-Bakery-Signature header."
+        },
+        "live": {
+          "type": "boolean",
+          "description": "Whether the workflow is switched on and the version in use carries this start with this key, so the address starts runs now."
+        }
+      },
+      "required": [
+        "webhookUrl",
+        "formUrl",
+        "signingSecret",
+        "live"
+      ],
+      "additionalProperties": false,
+      "description": "Public address of one webhook or form start and the secret a webhook sender signs each body with. The address only starts runs while the version in use carries the same start and key."
     }
   }
 } as const;

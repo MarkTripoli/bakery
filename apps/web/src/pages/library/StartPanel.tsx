@@ -20,15 +20,19 @@ import {
   budgetText,
   chosenRepository,
   type DraftStart,
+  fieldNameOf,
   inputLabel,
+  isAddressed,
   newStart,
   otherFilters,
+  placedByInputs,
   SCHEDULE_REPOSITORY,
   shownBudget,
   type StartNeed,
   type StartProblem,
   type StartRepository,
   textInput,
+  toAddressed,
   toEvent,
   toSchedule,
   withBriefInput,
@@ -46,6 +50,7 @@ import {
   timeZones,
 } from "./start-schedule.ts";
 import { useSpendLimited } from "../use-spend-limits.ts";
+import { AddressedFields } from "./start-fields.tsx";
 
 export type StartRepositories = {
   readonly state: "loading" | "failed" | "ready";
@@ -54,6 +59,7 @@ export type StartRepositories = {
 };
 
 export type StartPanelProps = {
+  readonly workflowId: string;
   readonly starts: readonly WorkflowStart[];
   readonly unlisted: boolean;
   readonly needs: readonly StartNeed[];
@@ -118,7 +124,11 @@ export function StartPanelBody(props: StartPanelProps) {
   return (
     <div className="flex flex-col gap-4" data-testid="start-fields">
       <p className="text-sm">
-        {translate("library.editor.startsByHand")}
+        {starts[0] === undefined
+          ? translate("library.editor.startsByHand")
+          : starts.length > 1
+          ? copy("intro.several")
+          : copy(`intro.${starts[0].on.kind}`)}
       </p>
       {starts.map((start, index) => (
         <div
@@ -128,7 +138,9 @@ export function StartPanelBody(props: StartPanelProps) {
         >
           <Separator />
           <p className="text-sm font-medium">
-            {copy("heading", { number: index + 1 })}
+            {starts.length === 1
+              ? copy("headingOnly")
+              : copy("heading", { number: index + 1, total: starts.length })}
           </p>
           {onChange === undefined
             ? <ReadOnlyStart {...props} start={start} />
@@ -193,7 +205,7 @@ function ReadOnlyStart(
   const copy = useStartCopy();
   const offline = useOffline();
   const spendLimited = useSpendLimited();
-  const need = start.on.kind === "schedule"
+  const need = placedByInputs(start.on)
     ? SCHEDULE_REPOSITORY
     : repositoryNeed(needs);
   const id = chosenRepository(start, need, repositories.list);
@@ -206,6 +218,13 @@ function ReadOnlyStart(
       <p className="text-sm">
         {start.on.kind === "event"
           ? eventName(start.on.eventKind, copy)
+          : start.on.kind === "webhook"
+          ? copy("readWebhook", { count: start.on.fields.length })
+          : start.on.kind === "form"
+          ? copy("readForm", {
+            title: start.on.title,
+            count: start.on.fields.length,
+          })
           : simple === null
           ? copy("schedule", {
             cron: start.on.cron,
@@ -238,6 +257,8 @@ function ReadOnlyStart(
 }
 
 const SCHEDULE_CHOICE = "@schedule";
+const WEBHOOK_CHOICE = "@webhook";
+const FORM_CHOICE = "@form";
 const CUSTOM_REPEAT = "custom";
 
 function ScheduleFields(
@@ -336,7 +357,7 @@ function ScheduleFields(
 }
 
 function StartFields(
-  { start, base, needs, problems, repositories, onChange }:
+  { start, base, needs, problems, repositories, onChange, workflowId }:
     & Omit<StartPanelProps, "onChange">
     & {
       readonly start: DraftStart;
@@ -362,9 +383,31 @@ function StartFields(
     ...(schedulable || on.kind === "schedule"
       ? [{ value: SCHEDULE_CHOICE, label: copy("onSchedule") }]
       : []),
+    ...(schedulable || on.kind === "webhook"
+      ? [{ value: WEBHOOK_CHOICE, label: copy("onWebhook") }]
+      : []),
+    ...(schedulable || on.kind === "form"
+      ? [{ value: FORM_CHOICE, label: copy("onForm") }]
+      : []),
   ];
   const choose = (value: string) => {
-    if (value === SCHEDULE_CHOICE) {
+    if (value === WEBHOOK_CHOICE || value === FORM_CHOICE) {
+      onChange(
+        toAddressed(
+          start,
+          value === FORM_CHOICE
+            ? { kind: "form", title: copy("formTitleDefault") }
+            : { kind: "webhook" },
+          {
+            name: fieldNameOf(copy("fieldDefault")),
+            label: copy("fieldDefault"),
+            type: "longText",
+            required: true,
+          },
+          repositories.list[0],
+        ),
+      );
+    } else if (value === SCHEDULE_CHOICE) {
       onChange(
         toSchedule(
           start,
@@ -375,7 +418,7 @@ function StartFields(
           repositories.list[0],
         ),
       );
-    } else if (on.kind === "schedule") {
+    } else if (on.kind !== "event") {
       onChange(
         toEvent(start, value, repositoryNeed(needs), repositories.list),
       );
@@ -392,7 +435,13 @@ function StartFields(
         label={copy("when")}
         onChange={(event) => choose(event.currentTarget.value)}
         options={options}
-        value={on.kind === "event" ? on.eventKind : SCHEDULE_CHOICE}
+        value={on.kind === "event"
+          ? on.eventKind
+          : on.kind === "webhook"
+          ? WEBHOOK_CHOICE
+          : on.kind === "form"
+          ? FORM_CHOICE
+          : SCHEDULE_CHOICE}
       />
       {repositories.state === "ready" && !schedulable
         ? (
@@ -414,11 +463,23 @@ function StartFields(
           />
         )
         : null}
+      {isAddressed(on)
+        ? (
+          <AddressedFields
+            base={base}
+            on={on}
+            onChange={onChange}
+            problem={problems.find((one) =>
+              one.startId === start.id && one.kind === "field"
+            )}
+            start={start}
+            workflowId={workflowId}
+          />
+        )
+        : null}
       <RepositoryField
         base={base}
-        need={on.kind === "schedule"
-          ? SCHEDULE_REPOSITORY
-          : repositoryNeed(needs)}
+        need={placedByInputs(on) ? SCHEDULE_REPOSITORY : repositoryNeed(needs)}
         onChange={onChange}
         problem={problems.find((one) =>
           one.startId === start.id && one.kind === "repository"
@@ -436,7 +497,11 @@ function StartFields(
             })}
           </p>
         )}
-      {needs.filter((need) => need.kind !== "repository").map((need) => (
+      {needs.filter((need) =>
+        need.kind !== "repository" &&
+        !(isAddressed(on) &&
+          on.fields.some((field) => field.name === need.name))
+      ).map((need) => (
         <NeedField
           base={base}
           key={need.name}

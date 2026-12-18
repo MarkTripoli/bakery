@@ -55,6 +55,7 @@ import { assertWorkflowSatisfiesRepositoryRules } from "./rule-guard.ts";
 import { loadCalledWorkflows, ownCalledVersions } from "./called-workflows.ts";
 import { workflowChainIssues } from "./start-loops.ts";
 import { readStarts } from "./start-read.ts";
+import { createStartAddressHandler } from "./start-address-read.ts";
 import { attributeAction } from "../auth/application/action-attribution.ts";
 import {
   assertMayPublishDefinition,
@@ -1900,6 +1901,7 @@ export async function validateWorkflowDocument(
 
 export function createWorkflowsHandlers(
   secret: string,
+  publicBaseUrl: string,
   packageDependencies: PackageDependencies = {},
 ): WorkflowsActionHandlers {
   const packages = createPackageHandlers(packageDependencies);
@@ -1926,6 +1928,7 @@ export function createWorkflowsHandlers(
     decideProposal: decideWorkflowDefinitionProposal,
     listDraftRevisions: createWorkflowDraftRevisionsListHandler(secret),
     undoDraft: undoWorkflowDraft,
+    getStartAddress: createStartAddressHandler(secret, publicBaseUrl),
     createEditProposal: createWorkflowEditProposal,
     listEditProposals: createWorkflowEditProposalsListHandler(secret),
     getEditProposal: getWorkflowEditProposal,

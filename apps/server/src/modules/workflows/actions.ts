@@ -109,6 +109,10 @@ export type WorkflowsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.Empty>,
   ) => Promise<z.output<typeof contractSchemas.WorkflowVersion>>;
+  getStartAddress: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.WorkflowStartAddressGet>,
+  ) => Promise<z.output<typeof contractSchemas.WorkflowStartAddress>>;
   createEditProposal: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowEditProposalCreate>,
@@ -383,6 +387,15 @@ export function createWorkflowsActionRegistry(
     explicitIdempotency: "key-and-if-match",
     successStatus: 200,
     handler: handlers.undoDraft,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowStartAddressesGet,
+    method: HttpMethod.Get,
+    path: "/v1/workflows/:id/starts/:startId/address",
+    input: contractSchemas.WorkflowStartAddressGet,
+    output: contractSchemas.WorkflowStartAddress,
+    policy: { ...queryPolicy, access: ActionAccess.Admin },
+    handler: handlers.getStartAddress,
   });
   registry.register({
     name: WorkflowImplementedAction.WorkflowEditProposalsCreate,

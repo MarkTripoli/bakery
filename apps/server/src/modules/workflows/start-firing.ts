@@ -118,7 +118,11 @@ function tickPrecedesLiveUse(
 
 export type StartTrigger =
   | Readonly<{ inboundEventId: string }>
-  | Readonly<{ scheduledAt: Date }>;
+  | Readonly<{ scheduledAt: Date }>
+  | Readonly<{
+    deliveryKey: string;
+    values: Readonly<Record<string, unknown>>;
+  }>;
 
 export async function fireStart(
   transaction: PgTransactionClient,
@@ -165,6 +169,7 @@ export async function fireStart(
   if (applicationId === undefined) return outcome("superseded");
 
   const scheduledFor = "scheduledAt" in trigger ? trigger.scheduledAt : null;
+  const delivery = "deliveryKey" in trigger ? trigger : null;
   if (
     scheduledFor !== null && tickPrecedesLiveUse(scheduledFor, definition)
   ) {
@@ -184,8 +189,8 @@ export async function fireStart(
     `insert into bakery.workflow_start_firings (
        organization_id, workflow_id, workflow_version_id, start_id,
        trigger_event_id, application_id, repository_id, actor_id, status,
-       failure_code, scheduled_for
-     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       failure_code, scheduled_for, delivery_key
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      on conflict do nothing
      returning id, version`,
     [
@@ -200,6 +205,7 @@ export async function fireStart(
       overRate ? "skipped" : "queued",
       overRate ? "rate_limited" : null,
       scheduledFor?.toISOString() ?? null,
+      delivery?.deliveryKey ?? null,
     ],
   );
   const firing = inserted.rows[0];
@@ -215,6 +221,7 @@ export async function fireStart(
     repositoryId: repository.id,
     actorId: definition.active_version_set_by,
     name: definition.name,
+    values: delivery?.values ?? {},
   }, outcome);
 }
 
@@ -228,6 +235,7 @@ type FiringToStart = Readonly<{
   repositoryId: string;
   actorId: string | null;
   name: string;
+  values: Readonly<Record<string, unknown>>;
 }>;
 
 async function startFiringIn(
@@ -316,7 +324,10 @@ async function startFiringIn(
           ? {}
           : { repositoryProfileId: task.repositoryProfileId }),
         budgetLimitUsd: String(start.budgetUsd ?? 0),
-        inputs: startRunInputs(start, firing.repositoryId),
+        inputs: {
+          ...startRunInputs(start, firing.repositoryId),
+          ...firing.values,
+        },
       });
       if (!runInput.success) {
         throw unprocessable(["inputs"], "run_input_invalid", runInput.error);

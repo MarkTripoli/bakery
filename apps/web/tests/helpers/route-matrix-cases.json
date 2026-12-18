@@ -224,6 +224,10 @@
     "path": "/invitations/$invitationId"
   },
   {
+    "id": "hosted-form",
+    "path": "/forms/$workflowId/$startId/$token"
+  },
+  {
     "id": "organizations",
     "path": "/organizations"
   },

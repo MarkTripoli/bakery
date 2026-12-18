@@ -214,6 +214,7 @@ import type {
   WorkflowDefinitionProposalListResponse,
   WorkflowDefinitionResponse,
   WorkflowDraftRevisionListResponse,
+  WorkflowStartAddressResponse,
   WorkflowEditProposalResponse,
   WorkflowPresetListResponse,
   WorkflowValidationInput,
@@ -4588,6 +4589,30 @@ export function workflowDraftRevisionsQueryOptions(
         }),
       ),
     enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowStartAddressQueryOptions(
+  client: Pick<BakeryApiClient, "getWorkflowStartAddress">,
+  scope: ApiScope,
+  address: {
+    readonly workflowId: string;
+    readonly startId: string;
+    readonly key: string;
+  },
+) {
+  return queryOptions<WorkflowStartAddressResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "library.workflowStartAddress", address),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.getWorkflowStartAddress({
+          organizationId: requireOrganization(scope),
+          ...address,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId) && address.workflowId !== "",
     retry: retryNetworkOnce,
   });
 }
