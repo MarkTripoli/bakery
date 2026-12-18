@@ -6485,7 +6485,7 @@ export function tasksCreatedSinceQueryOptions(
     queryFn: async ({ signal }) => {
       const items: TaskListResponse["items"] = [];
       let cursor: string | undefined;
-      for (let page = 0; page < 10; page += 1) {
+      for (;;) {
         const next = unwrap(
           await client.listTasks({
             organizationId: requireOrganization(scope),
@@ -6507,6 +6507,36 @@ export function tasksCreatedSinceQueryOptions(
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
     refetchInterval: 60_000,
+  });
+}
+
+export function tasksInViewQueryOptions(
+  client: Pick<BakeryApiClient, "listTasks">,
+  scope: ApiScope,
+  view: NonNullable<TaskCursorQuery["view"]>,
+) {
+  return queryOptions<TaskListResponse["items"], ApiFailure>({
+    queryKey: protectedQueryKey(scope, "tasks.list", { view, allPages: true }),
+    queryFn: async ({ signal }) => {
+      const items: TaskListResponse["items"] = [];
+      let cursor: string | undefined;
+      for (;;) {
+        const next = unwrap(
+          await client.listTasks({
+            organizationId: requireOrganization(scope),
+            view,
+            limit: 100,
+            cursor,
+            signal,
+          }),
+        );
+        items.push(...next.items);
+        if (next.nextCursor === null) return items;
+        cursor = next.nextCursor;
+      }
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
   });
 }
 

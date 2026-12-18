@@ -26,7 +26,7 @@ import {
   metricSeriesQueryOptions,
   organizationQueryOptions,
   tasksCreatedSinceQueryOptions,
-  tasksListQueryOptions,
+  tasksInViewQueryOptions,
   workersListQueryOptions,
 } from "../../api/query.ts";
 import { asyncKindForError } from "../../app/async-state.ts";
@@ -684,10 +684,10 @@ export function OverviewPage() {
   const week = weekWindow(now);
   const organization = useQuery(organizationQueryOptions(api, scope));
   const working = useQuery(
-    tasksListQueryOptions(api, scope, { view: "working", limit: 100 }),
+    tasksInViewQueryOptions(api, scope, "working"),
   );
   const needs = useQuery(
-    tasksListQueryOptions(api, scope, { view: "needs_you", limit: 100 }),
+    tasksInViewQueryOptions(api, scope, "needs_you"),
   );
   const workers = useQuery(workersListQueryOptions(api, scope, { limit: 100 }));
   const recent = useQuery(
@@ -750,11 +750,11 @@ export function OverviewPage() {
       </>
     );
   }
-  const tasks = working.data?.items ?? [];
+  const tasks = working.data ?? [];
   const nodes = machineNodes(machines, attempts);
   const taskList = taskNodes(tasks, nodes);
   const numbers = readouts(tasks, machines, nodes);
-  const needsList = needsYouItems(needs.data?.items ?? [], machines);
+  const needsList = needsYouItems(needs.data ?? [], machines);
   const days = weekDays(now, recent.data ?? [], merged.data ?? null);
   const released = merged.isSuccess ? releasedThisWeek(days) : null;
   const offline = longestOffline(nodes);
