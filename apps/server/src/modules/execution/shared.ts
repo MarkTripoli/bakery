@@ -31,6 +31,7 @@ import { reconcileFailedLifecycleTasks } from "../work/coordination-projection.t
 import type { SessionToolRegistry } from "./session-registry.ts";
 import type { McpInvokeDeps } from "../mcp/invoke.ts";
 import type { WorkerReleaseLookup } from "./worker-release.ts";
+import type { ConnectedRepositoryDependencies } from "../projects/connected-source.ts";
 
 const ENROLLMENT_TTL_MS = 10 * 60 * 1000;
 
@@ -172,6 +173,7 @@ type ExecutionRouteOptions = {
    */
   toolGateway?: McpInvokeDeps;
   workerReleases?: WorkerReleaseLookup;
+  connectedRepositories?: ConnectedRepositoryDependencies;
 };
 
 type HostRow = {

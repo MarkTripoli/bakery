@@ -69,6 +69,8 @@ import {
   repairDisputeResult,
   repairRevisionMismatch,
   requireCleanHarnessWorktree,
+  baseSupplierFor,
+  type BaseBundleReader,
   startFreshFromPinnedBase,
   runBoundedHarness,
   traceEnvironment,
@@ -226,6 +228,7 @@ export type ClaudeHarnessOptions = {
   readonly repositoryFor: (
     assignment: JobAssignment,
   ) => string | Promise<string>;
+  readonly readBaseBundle?: BaseBundleReader;
   readonly timeLimitMs?: number;
   /** Time limit of one coordinator turn; defaults to 180000 ms. */
   readonly coordinatorTimeLimitMs?: number;
@@ -1565,6 +1568,7 @@ async function executeClaudeHarness(
     assignment.input,
     assignment.attemptId,
     "CLAUDE_HARNESS",
+    baseSupplierFor(options.readBaseBundle, assignment),
   );
   if (fresh) return fresh;
   const baseSha = await harnessHeadRevision(worktree, "CLAUDE_HARNESS");

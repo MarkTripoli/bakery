@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import type { Stats } from "node:fs";
 import {
+  appendFile,
   chmod,
   lstat,
   mkdir,
@@ -784,6 +785,116 @@ function gitLine(output: { stdout: Uint8Array }): string {
   return new TextDecoder().decode(output.stdout).trim();
 }
 
+export type PinnedBaseSupplier = (
+  baseSha: string,
+  destination: string,
+) => Promise<boolean>;
+
+export type BaseBundleReader = (
+  assignment: JobAssignment,
+  baseSha: string,
+  destination: string,
+) => Promise<boolean>;
+
+export function baseSupplierFor(
+  reader: BaseBundleReader | undefined,
+  assignment: JobAssignment,
+): PinnedBaseSupplier | undefined {
+  return reader === undefined
+    ? undefined
+    : (baseSha, destination) => reader(assignment, baseSha, destination);
+}
+
+const BASE_BUNDLE_GIT_TIMEOUT_MS = 120_000;
+
+const LOCKED_GIT_ENV = Object.freeze({
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_TERMINAL_PROMPT: "0",
+  GIT_ALLOW_PROTOCOL: "file",
+  GIT_NO_REPLACE_OBJECTS: "1",
+  GIT_NO_LAZY_FETCH: "1",
+});
+
+const LOCKED_GIT_CONFIG = Object.freeze([
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "protocol.allow=never",
+  "-c",
+  "transfer.fsckObjects=true",
+  "-c",
+  "fetch.recurseSubmodules=false",
+  "-c",
+  "submodule.recurse=false",
+  "-c",
+  "fetch.writeCommitGraph=false",
+  "-c",
+  "gc.auto=0",
+  "-c",
+  "maintenance.auto=false",
+]);
+
+function lockedGit(cwd: string, args: readonly string[]) {
+  return runHarnessGit(cwd, [...LOCKED_GIT_CONFIG, ...args], {
+    env: { ...LOCKED_GIT_ENV },
+    timeoutMs: BASE_BUNDLE_GIT_TIMEOUT_MS,
+  });
+}
+
+async function shallowFilePath(cwd: string): Promise<string | null> {
+  const located = await lockedGit(cwd, ["rev-parse", "--git-path", "shallow"]);
+  return located.code === 0 ? resolvePath(cwd, gitLine(located)) : null;
+}
+
+async function unbundleBase(
+  cwd: string,
+  bundle: string,
+  pinned: string,
+): Promise<boolean> {
+  const fetch = [
+    "fetch",
+    "--quiet",
+    "--no-tags",
+    "--no-write-fetch-head",
+    "--",
+    bundle,
+    pinned,
+  ];
+  if ((await lockedGit(cwd, fetch)).code === 0) return true;
+  const shallow = await shallowFilePath(cwd);
+  if (shallow === null) return false;
+  const before = await readFile(shallow, "utf8").catch(() => null);
+  await appendFile(shallow, `${pinned}\n`, { mode: 0o644 });
+  if ((await lockedGit(cwd, fetch)).code === 0) return true;
+  if (before === null) await rm(shallow, { force: true });
+  else await writeFile(shallow, before);
+  return false;
+}
+
+async function takeBaseFromServer(
+  cwd: string,
+  pinned: string,
+  supply: PinnedBaseSupplier,
+): Promise<boolean> {
+  const directory = await mkdtemp(joinPath(tmpdir(), "bakery-base-"));
+  try {
+    const bundle = joinPath(directory, "base.bundle");
+    if (!await supply(pinned, bundle).catch(() => false)) return false;
+    if (
+      (await lockedGit(cwd, ["bundle", "verify", "--quiet", bundle])).code !== 0
+    ) return false;
+    const heads = await lockedGit(cwd, ["bundle", "list-heads", bundle]);
+    if (heads.code !== 0 || gitLine(heads) !== `${pinned} FETCH_HEAD`) {
+      return false;
+    }
+    return await unbundleBase(cwd, bundle, pinned) &&
+      await copyHasCommit(cwd, pinned);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 async function copyHasCommit(cwd: string, sha: string): Promise<boolean> {
   return (await runHarnessGit(cwd, ["cat-file", "-e", `${sha}^{commit}`]))
     .code === 0;
@@ -965,6 +1076,7 @@ export async function startFreshFromPinnedBase(
   input: unknown,
   attemptId: string,
   failurePrefix: string,
+  supplyBase?: PinnedBaseSupplier,
 ): Promise<ExecutionOutcome | null> {
   const runId = recordValue(input, "bakeryRunId");
   const ownedRun = typeof runId === "string" && RUN_ID_PATTERN.test(runId)
@@ -998,7 +1110,11 @@ export async function startFreshFromPinnedBase(
       `The machine's copy at ${cwd} has uncommitted or untracked changes, so it was left as it is. Commit or remove them there, then retry the run.`,
     );
   }
-  if (!await copyHasCommit(cwd, pinned)) {
+  if (
+    !await copyHasCommit(cwd, pinned) &&
+    (supplyBase === undefined ||
+      !await takeBaseFromServer(cwd, pinned, supplyBase))
+  ) {
     return startFreshFault(
       failurePrefix,
       "BASE_MISSING",

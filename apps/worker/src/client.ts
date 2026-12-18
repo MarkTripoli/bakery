@@ -1,3 +1,4 @@
+import { open } from "node:fs/promises";
 import { contractSchemas } from "../../../packages/contracts/src/contracts.ts";
 import {
   type ProviderPlacementList,
@@ -478,6 +479,9 @@ function requireOutputBinding(
 const MAX_RESPONSE_BYTES = 1_048_576;
 const MAX_CONTEXT_RESPONSE_BYTES = 48 * 1_048_576;
 const MAX_SKILL_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_BASE_BUNDLE_BYTES = 268_435_456;
+export const BASE_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
+const BASE_BUNDLE_DEADLINE_MS = 180_000;
 export const WORKER_PROTOCOL_VERSION = 2;
 const TERMINAL_EVENT_TYPES: Record<string, true> = {
   "job.succeeded": true,
@@ -2704,6 +2708,134 @@ export class WorkerApiClient {
       request,
       signal,
     );
+  }
+
+  async getRepositoryBaseBundle(
+    attemptId: string,
+    request: {
+      leaseToken: string;
+      fence: string;
+      workerSessionId: string;
+      workerSessionGeneration: string;
+      baseSha: string;
+    },
+    destination: string,
+    signal?: AbortSignal,
+  ): Promise<{ bytes: number }> {
+    if (!this.credential) {
+      throw new WorkerRequestError("WORKER_CREDENTIAL_MISSING", null, false);
+    }
+    if (!/^[0-9a-f]{40}$/.test(request.baseSha)) {
+      throw new WorkerRequestError("BASE_BUNDLE_REQUEST_INVALID", null, false);
+    }
+    const path = `/v1/job-attempts/${
+      encodeURIComponent(attemptId)
+    }/repository-base-bundle`;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    for (
+      const current of [this.lifecycleController.signal, signal].filter(
+        (value): value is AbortSignal => value !== undefined,
+      )
+    ) {
+      if (current.aborted) controller.abort();
+      else current.addEventListener("abort", abort, { once: true });
+    }
+    const timer = setTimeout(abort, BASE_BUNDLE_DEADLINE_MS);
+    const problemSecrets = [
+      this.credential,
+      request.leaseToken,
+      request.workerSessionId,
+    ];
+    const invalid = (code: string, status: number | null) =>
+      new WorkerRequestError(code, status, false);
+    try {
+      let response: Response;
+      try {
+        response = await this.fetcher(`${this.baseUrl}${path}`, {
+          method: "GET",
+          headers: {
+            Accept: BASE_BUNDLE_MEDIA_TYPE,
+            Authorization: `Bearer ${this.credential}`,
+            "X-Bakery-Worker-Protocol-Version": String(WORKER_PROTOCOL_VERSION),
+            "X-Worker-Lease-Token": request.leaseToken,
+            "X-Worker-Fence": request.fence,
+            "X-Worker-Session-Id": request.workerSessionId,
+            "X-Worker-Session-Generation": request.workerSessionGeneration,
+          },
+          signal: controller.signal,
+        });
+      } catch {
+        throw new WorkerRequestError(
+          controller.signal.aborted
+            ? "WORKER_REQUEST_ABORTED"
+            : "WORKER_NETWORK_ERROR",
+          null,
+          !controller.signal.aborted,
+        );
+      }
+      const protocolHeader = response.headers.get(
+        "X-Bakery-Worker-Protocol-Version",
+      );
+      if (protocolHeader !== String(WORKER_PROTOCOL_VERSION)) {
+        await response.body?.cancel().catch(() => undefined);
+        throw unversionedResponseError(
+          response.status,
+          protocolHeader,
+          undefined,
+        );
+      }
+      if (!response.ok) {
+        await throwWorkerHttpError(
+          response,
+          path,
+          this.logProblem,
+          problemSecrets,
+        );
+      }
+      const lengthText = response.headers.get("content-length") ?? "";
+      const declared = /^(?:0|[1-9][0-9]*)$/.test(lengthText)
+        ? Number(lengthText)
+        : Number.NaN;
+      if (
+        response.status !== 200 || !response.body ||
+        response.headers.get("content-type") !== BASE_BUNDLE_MEDIA_TYPE ||
+        response.headers.get("x-bakery-base-sha") !== request.baseSha ||
+        !hasNoStore(response) || !Number.isSafeInteger(declared) ||
+        declared < 1 || declared > MAX_BASE_BUNDLE_BYTES
+      ) {
+        await response.body?.cancel().catch(() => undefined);
+        throw invalid("BASE_BUNDLE_RESPONSE_INVALID", response.status);
+      }
+      const file = await open(destination, "wx", 0o600);
+      let written = 0;
+      try {
+        const reader = response.body.getReader();
+        while (true) {
+          const next = await reader.read();
+          if (next.done) break;
+          written += next.value.byteLength;
+          if (written > declared) {
+            await reader.cancel().catch(() => undefined);
+            throw invalid("BASE_BUNDLE_TOO_LARGE", response.status);
+          }
+          await file.write(next.value);
+        }
+      } catch (error) {
+        if (error instanceof WorkerRequestError) throw error;
+        throw invalid("WORKER_RESPONSE_BODY_INVALID", response.status);
+      } finally {
+        await file.close();
+      }
+      if (written !== declared) {
+        throw invalid("BASE_BUNDLE_RESPONSE_INVALID", response.status);
+      }
+      return { bytes: written };
+    } finally {
+      clearTimeout(timer);
+      this.lifecycleController.signal.removeEventListener("abort", abort);
+      signal?.removeEventListener("abort", abort);
+    }
   }
 
   async getRepositorySource(

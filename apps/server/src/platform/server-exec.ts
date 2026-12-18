@@ -63,6 +63,16 @@ const OBJECT_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 export const MAX_FETCH_BLOB_OBJECTS = 257;
 const CURL_RESOLVE = "http.curloptResolve=";
 const REMOTE_PREFIX = FETCH_CONFIG.length + 2;
+const COMMIT_ID = /^[0-9a-f]{40}$/;
+export const BASE_BUNDLE_FILE = "base.bundle";
+export const BASE_BUNDLE_BYTES = 268_435_456;
+export const BASE_BUNDLE = [
+  "bundle",
+  "create",
+  "--quiet",
+  BASE_BUNDLE_FILE,
+  "FETCH_HEAD",
+];
 const LS_TREE = ["ls-tree", "-r", "-z", "--full-tree", "FETCH_HEAD", "--"];
 
 function same(
@@ -121,6 +131,9 @@ export function gitLauncherArgs(
   if (command === "init" && rest.length === 1 && rest[0] === "--bare") {
     return ["init-bare", gitDirectory];
   }
+  if (same(args, 0, BASE_BUNDLE) && args.length === BASE_BUNDLE.length) {
+    return ["bundle-base", gitDirectory];
+  }
   if (same(args, 0, LS_TREE) && args.length <= LS_TREE.length + 1) {
     return ["ls-tree", gitDirectory, ...args.slice(LS_TREE.length)];
   }
@@ -148,7 +161,9 @@ export function gitLauncherArgs(
     args.length === REMOTE_PREFIX + FETCH_SNAPSHOT_FLAGS.length + 2
   ) {
     const [url, revision] = args.slice(-2) as [string, string];
-    return ["fetch-snapshot", gitDirectory, url, pin, revision];
+    return COMMIT_ID.test(revision)
+      ? ["fetch-base", gitDirectory, url, pin, revision]
+      : ["fetch-snapshot", gitDirectory, url, pin, revision];
   }
   if (pin !== undefined && same(args, REMOTE_PREFIX, FETCH_BLOBS_FLAGS)) {
     const [url, ...objects] = args.slice(

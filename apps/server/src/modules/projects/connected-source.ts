@@ -1,15 +1,11 @@
-import {
-  readdir,
-  readFile,
-  realpath,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import {
+  BASE_BUNDLE,
+  BASE_BUNDLE_BYTES,
+  BASE_BUNDLE_FILE,
   fixedLauncherCommand,
   gitLauncherArgs,
   makeRepositoryCheckDirectory,
@@ -148,6 +144,7 @@ async function runLauncher(
   directory: string,
   args: string[],
   signal: AbortSignal,
+  readToken?: string,
 ): Promise<string> {
   signal.throwIfAborted();
   const child = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
@@ -155,10 +152,15 @@ async function runLauncher(
     cwd: directory,
     clearEnv: true,
     env: {},
-    stdin: "null",
+    stdin: readToken === undefined ? "null" : "piped",
     stdout: "piped",
     stderr: "null",
   }).spawn();
+  if (readToken !== undefined) {
+    const writer = child.stdin.getWriter();
+    await writer.write(new TextEncoder().encode(`${readToken}\n`));
+    await writer.close();
+  }
   let stopped = false;
   const kill = () => {
     stopped = true;
@@ -205,10 +207,6 @@ function sourceTooLarge(): never {
   });
 }
 
-function basicAuthorization(token: string): string {
-  return btoa(`x-access-token:${token}`);
-}
-
 export type ConnectedSource = {
   row: ConnectedRepositoryRow;
   token: string;
@@ -250,6 +248,78 @@ export async function fetchConnectedRepositorySnapshot(
   );
 }
 
+function connectedUrl(origin: string, row: ConnectedRepositoryRow): string {
+  return `${origin}/${encodeURIComponent(row.owner)}/${
+    encodeURIComponent(row.name)
+  }.git`;
+}
+
+export async function fetchConnectedBaseBundle(
+  source: ConnectedSource,
+  dependencies: ConnectedRepositoryDependencies,
+  baseSha: string,
+  signal: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer>> {
+  if (!/^[0-9a-f]{40}$/.test(baseSha)) sourceUnreadable();
+  const { row, token } = source;
+  const url = connectedUrl(dependencies.gitOrigin, row);
+  const approved = await approveAddress(
+    { resolveHost: nodeResolver, publicAddressesOnly: false },
+    url,
+  ).catch(() => sourceUnreadable());
+  const directory = await (dependencies.makeCheckDirectory ??
+    makeRepositoryCheckDirectory)();
+  try {
+    await runLauncher(directory, ["init", "--bare"], signal);
+    await runLauncher(
+      directory,
+      [
+        ...FETCH_CONFIG,
+        "-c",
+        `http.curloptResolve=${approved.curlResolve}`,
+        "fetch",
+        "--no-tags",
+        "--depth=1",
+        "--",
+        url,
+        baseSha,
+      ],
+      signal,
+      token,
+    ).catch(async (error) => {
+      if (await packReachedSizeCap(directory)) sourceTooLarge();
+      throw error;
+    });
+    const fetched = await runLauncher(
+      directory,
+      ["rev-parse", "--verify", "FETCH_HEAD^{commit}"],
+      signal,
+    );
+    if (fetched !== baseSha) sourceUnreadable();
+    await runLauncher(
+      directory,
+      [...BASE_BUNDLE],
+      signal,
+    ).catch(async (error) => {
+      const written = await stat(`${directory}/${BASE_BUNDLE_FILE}`).catch(
+        () => null,
+      );
+      if (written !== null && written.size >= BASE_BUNDLE_BYTES) {
+        sourceTooLarge();
+      }
+      throw error;
+    });
+    const bundlePath = `${directory}/${BASE_BUNDLE_FILE}`;
+    if ((await stat(bundlePath)).size > BASE_BUNDLE_BYTES) sourceTooLarge();
+    const read = await readFile(bundlePath);
+    const bytes = new Uint8Array(read.byteLength);
+    bytes.set(read);
+    return bytes;
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+}
+
 export async function fetchConnectedSnapshot(
   source: ConnectedSource,
   dependencies: ConnectedRepositoryDependencies,
@@ -262,10 +332,7 @@ export async function fetchConnectedSnapshot(
   branch?: string,
 ): Promise<ConnectedRepositorySnapshot> {
   const { row, token } = source;
-  const origin = dependencies.gitOrigin;
-  const url = `${origin}/${encodeURIComponent(row.owner)}/${
-    encodeURIComponent(row.name)
-  }.git`;
+  const url = connectedUrl(dependencies.gitOrigin, row);
   const approved = await approveAddress(
     { resolveHost: nodeResolver, publicAddressesOnly: false },
     url,
@@ -275,16 +342,9 @@ export async function fetchConnectedSnapshot(
   const cleanup = () => rm(directory, { recursive: true });
   try {
     await runLauncher(directory, ["init", "--bare"], signal);
-    const configPath = `${directory}/config`;
-    const config = await readFile(configPath, "utf8");
-    await writeFile(
-      configPath,
-      `${config}[http]\n\textraHeader = Authorization: Basic ${
-        basicAuthorization(token)
-      }\n`,
-    );
-    try {
-      await runLauncher(directory, [
+    await runLauncher(
+      directory,
+      [
         ...FETCH_CONFIG,
         "-c",
         `http.curloptResolve=${approved.curlResolve}`,
@@ -294,22 +354,22 @@ export async function fetchConnectedSnapshot(
         "--",
         url,
         `refs/heads/${branch ?? row.defaultBranch}`,
-      ], signal).catch(async (error) => {
-        if (await packReachedSizeCap(directory)) sourceTooLarge();
-        if (
-          branch !== undefined && error instanceof StandardError &&
-          error.params?.reason === "source_unreadable"
-        ) {
-          throw new StandardError({
-            code: "STATE_CONFLICT",
-            params: { reason: "branch_not_found" },
-          });
-        }
-        throw error;
-      });
-    } finally {
-      await writeFile(configPath, config);
-    }
+      ],
+      signal,
+      token,
+    ).catch(async (error) => {
+      if (await packReachedSizeCap(directory)) sourceTooLarge();
+      if (
+        branch !== undefined && error instanceof StandardError &&
+        error.params?.reason === "source_unreadable"
+      ) {
+        throw new StandardError({
+          code: "STATE_CONFLICT",
+          params: { reason: "branch_not_found" },
+        });
+      }
+      throw error;
+    });
     const snapshotSha = await runLauncher(
       directory,
       ["rev-parse", "--verify", "FETCH_HEAD^{commit}"],
