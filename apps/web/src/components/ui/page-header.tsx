@@ -45,7 +45,7 @@ function PageTitle(
   return (
     <h1
       className={cn(
-        "text-2xl font-semibold tracking-tight",
+        "text-3xl leading-9 font-semibold tracking-tight wrap-anywhere",
         tone === "muted" ? "text-muted-foreground" : "text-foreground",
         hidden && "sr-only",
       )}
@@ -104,8 +104,16 @@ export function PageHeader(
             : null}
           {subtitle
             ? list
-              ? <div className="text-sm text-muted-foreground">{subtitle}</div>
-              : <p className="text-sm text-muted-foreground">{subtitle}</p>
+              ? (
+                <div className="max-w-2xl text-lg leading-8 text-subtle">
+                  {subtitle}
+                </div>
+              )
+              : (
+                <p className="max-w-2xl text-lg leading-8 text-subtle">
+                  {subtitle}
+                </p>
+              )
             : null}
         </div>
         {list && aside ? <div className="shrink-0">{aside}</div> : null}
@@ -227,7 +235,7 @@ export function SettingsSection(
       </h2>
       {variant === "card"
         ? (
-          <div className="rounded-xl border border-border bg-card px-4 py-2 text-card-foreground">
+          <div className="frost-card border bg-card shadow-(--shadcn-panel-shadow) reduced-transparency:bg-solid reduced-transparency:bg-none reduced-transparency:backdrop-filter-none rounded-lg px-4 py-2 text-card-foreground">
             {children}
           </div>
         )
