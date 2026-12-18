@@ -25,7 +25,6 @@ export type VerificationReview = Readonly<{
 export type VerificationEvidence = Readonly<{
   revision: string;
   candidateHeadSha: string | null;
-  checksHeadSha: string | null;
   checksBlocked: boolean;
   checks: readonly VerificationCheck[];
   review: VerificationReview | null;
@@ -42,9 +41,6 @@ export function verificationEvidenceGaps(
         evidence.candidateHeadSha ?? "unknown"
       }, not the head you are checking (${revision}).`,
     );
-  }
-  if (evidence.checksHeadSha !== revision) {
-    gaps.push(`Bakery has no check results judged at ${revision}.`);
   }
   const required = evidence.checks.filter((check) => check.mode === "require");
   if (required.length === 0) {
@@ -101,9 +97,7 @@ export function verificationEvidencePrompt(
   return [
     `Bakery's evidence for the head you are checking (${evidence.revision}):`,
     `You have only these tools: ${toolList}. You cannot run commands, so you cannot run checks yourself.`,
-    `Bakery already ran its checks and the independent review itself, and these are its results for commit ${
-      evidence.checksHeadSha ?? "unknown"
-    }:`,
+    `Bakery already ran its checks and the independent review itself, and these are its results for commit ${evidence.revision}:`,
     ...(evidence.checks.length === 0
       ? ["- No check results recorded"]
       : evidence.checks.map(checkLine)),
@@ -169,7 +163,6 @@ export async function readVerificationEvidence(
   return {
     revision,
     candidateHeadSha: evaluation.candidate?.headSha ?? null,
-    checksHeadSha: judged === null ? null : revision,
     checksBlocked: judged?.verdict.blocked ?? true,
     checks: judged === null ? [] : checksOf(judged.verdict, exitCodes),
     review: reviewOf(evaluation.review),

@@ -19,7 +19,6 @@ function passing(revision = HEAD): VerificationEvidence {
   return {
     revision,
     candidateHeadSha: HEAD,
-    checksHeadSha: HEAD,
     checksBlocked: false,
     checks: ["install", "format", "lint", "typecheck"].map((checkId) => ({
       checkId,
@@ -96,7 +95,7 @@ test("a required check that failed at the head is not met and the verdict must b
 
 test("no recorded checks or a review asking for changes is not met", () => {
   assert(
-    verificationEvidenceGaps({ ...passing(), checks: [], checksHeadSha: null })
+    verificationEvidenceGaps({ ...passing(), checks: [] })
       .length > 0,
   );
   assert(
