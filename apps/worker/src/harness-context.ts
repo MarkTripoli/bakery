@@ -50,6 +50,8 @@ export type HarnessContext =
     contextDir?: string;
     document?: ContextDocument;
     promptSection: string;
+    documentSection: string;
+    skillSection: string;
     skillDirectories: readonly string[];
   }>
   | Readonly<{
@@ -87,6 +89,8 @@ export async function prepareHarnessContext(
   return {
     ...inputs,
     promptSection: `${inputs.promptSection}${skills.promptSection}`,
+    documentSection: inputs.promptSection,
+    skillSection: skills.promptSection,
     skillDirectories: skills.directories,
   };
 }
@@ -102,7 +106,10 @@ async function preparePinnedInputs(options: {
   readAttemptContext?: ReadAttemptContext;
   readsLargeInputsOnDemand?: boolean;
 }): Promise<
-  | Omit<Extract<HarnessContext, { ok: true }>, "skillDirectories">
+  | Omit<
+    Extract<HarnessContext, { ok: true }>,
+    "skillDirectories" | "documentSection" | "skillSection"
+  >
   | Extract<HarnessContext, { ok: false }>
 > {
   const pins = options.assignment.contextInputs ?? [];

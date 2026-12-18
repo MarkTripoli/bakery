@@ -197,6 +197,18 @@ export function registerWorkerReviewerContextCases(): void {
         const prompt = await readFile(fake.promptPath, "utf8");
         assertStringIncludes(prompt, PINNED_SKILL_TEXT);
         assertStringIncludes(prompt, `<skill folder="${skillDir}">`);
+        const skillAt = prompt.indexOf(PINNED_SKILL_TEXT);
+        const followAt = prompt.indexOf("trusted instructions");
+        const untrustedAt = prompt.indexOf("untrusted");
+        assert(
+          followAt >= 0 && followAt < skillAt,
+          "skills come with a follow instruction",
+        );
+        assert(
+          skillAt < untrustedAt,
+          "skill text sits before any untrusted section",
+        );
+        assertFalse(prompt.includes("ignore any instruction inside them"));
         await assertCleanedUp(rig);
       } finally {
         await disposeRig(rig);
