@@ -576,6 +576,7 @@ for (
     ) {
       test(`opening an unread row by ${opening.how} lands on its page and marks it read`, async ({ page }) => {
         const { calls, rows } = await inboxFixture(page);
+        await page.route(/\/v1\/tasks\/[0-9a-f-]{36}$/, () => {});
         await page.goto("/notifications");
         await expect(page.getByRole("tab", { name: "Unread (3)" }))
           .toBeVisible();
@@ -584,9 +585,9 @@ for (
         );
         await expect(page).toHaveURL(/\/tasks\//);
         await expect.poll(() => rows[0]!.read).toBe(true);
-        expect(calls.patches).toContainEqual(
+        expect(calls.patches).toEqual([
           expect.objectContaining({ read: true }),
-        );
+        ]);
         await page.goBack();
         await expect(page.getByRole("tab", { name: "Unread (2)" }))
           .toBeVisible();
@@ -599,15 +600,16 @@ for (
 
     test("opening a row whose read save fails still lands and leaves it unread", async ({ page }) => {
       const { calls } = await inboxFixture(page, { failRead: true });
+      await page.route(/\/v1\/tasks\/[0-9a-f-]{36}$/, () => {});
       await page.goto("/notifications");
       await page.locator(inboxRowSelector(0)).getByRole("link").first()
         .click();
       await expect(page).toHaveURL(/\/tasks\//);
-      await expect.poll(() => calls.patches.length).toBeGreaterThan(0);
-      await expect(page.getByText("could not be saved")).toHaveCount(0);
+      await expect.poll(() => calls.patches.length).toBe(1);
       await page.goBack();
       await expect(page.getByRole("tab", { name: "Unread (3)" }))
         .toBeVisible();
+      await expect(page.getByText("could not be saved")).toHaveCount(0);
       await expect(page.locator(inboxRowSelector(0))).toHaveAttribute(
         "data-unread",
         "true",
