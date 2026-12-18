@@ -232,6 +232,14 @@ export function currentSidebars(): SavedSidebars {
   return saved;
 }
 
+export function sidebarsForOrganization(
+  panes: readonly ServerPane[],
+  current: SavedSidebars,
+  switched: boolean,
+): SavedSidebars {
+  return sidebarsFromPanes(panes, switched ? DEFAULT_SIDEBARS : current);
+}
+
 export function adoptSidebars(next: SavedSidebars) {
   store(next);
 }
