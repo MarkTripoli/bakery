@@ -175,3 +175,44 @@ test("a malformed base commit is refused before any request", async () => {
   );
   assertEquals(seen.length, 0);
 });
+
+test("a server refusal keeps its reason on the error and in the logged problem", async () => {
+  await withDirectory(async (directory) => {
+    const logged: string[] = [];
+    const client = new WorkerApiClient({
+      baseUrl: "https://worker.example.test",
+      credential: "synthetic-credential",
+      logger: (line) => logged.push(line),
+      fetcher: () =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              code: "STATE_CONFLICT",
+              detail: "This request conflicts with the current state.",
+              reason: "source_unreadable",
+              requestId: "request-1",
+            }),
+            {
+              status: 409,
+              headers: {
+                "content-type": "application/problem+json",
+                "X-Bakery-Worker-Protocol-Version": "2",
+              },
+            },
+          ),
+        ),
+    });
+    const error = await client.getRepositoryBaseBundle(
+      ATTEMPT,
+      lease,
+      join(directory, "base.bundle"),
+    ).then(() => undefined, (caught: unknown) => caught);
+    if (!(error instanceof WorkerRequestError)) throw error;
+    assertEquals(error.code, "STATE_CONFLICT");
+    assertEquals(error.reason, "source_unreadable");
+    const problem = logged.map((line) => JSON.parse(line)).find((entry) =>
+      entry.event === "problem_response"
+    );
+    assertEquals(problem?.reason, "source_unreadable");
+  });
+});

@@ -434,13 +434,18 @@ export class WorkerRequestError extends Error {
    */
   readonly serverProblem: boolean;
   readonly kindRefusal: string | undefined;
+  readonly reason: string | undefined;
 
   constructor(
     code: string,
     status: number | null,
     retryable: boolean,
     diagnostic?: string,
-    options?: { serverProblem?: boolean; kindRefusal?: string },
+    options?: {
+      serverProblem?: boolean;
+      kindRefusal?: string;
+      reason?: string;
+    },
   ) {
     super(code);
     this.name = "WorkerRequestError";
@@ -450,6 +455,7 @@ export class WorkerRequestError extends Error {
     this.diagnostic = diagnostic;
     this.serverProblem = options?.serverProblem ?? false;
     this.kindRefusal = options?.kindRefusal;
+    this.reason = options?.reason;
   }
 }
 
@@ -701,12 +707,22 @@ function problemDiagnostic(
       secrets,
     ),
     params,
+    reason: problemReason(problem),
     requestId: boundedProblemText(
       problem.requestId,
       PROBLEM_LOG_REQUEST_ID_BYTES,
       secrets,
     ),
   });
+}
+
+const PROBLEM_REASON = /^[a-z][a-z0-9_]{0,63}$/;
+
+function problemReason(problem: Record<string, unknown>): string | null {
+  return typeof problem.reason === "string" &&
+      PROBLEM_REASON.test(problem.reason)
+    ? problem.reason
+    : null;
 }
 
 function kindRefusalOf(
@@ -797,6 +813,7 @@ async function throwWorkerHttpError(
     {
       serverProblem: code !== "WORKER_PROTOCOL_UNSUPPORTED",
       kindRefusal: kindRefusalOf(problem, secrets),
+      reason: problemReason(problem) ?? undefined,
     },
   );
 }

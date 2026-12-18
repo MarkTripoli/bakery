@@ -96,6 +96,8 @@ function localGit(directory, gitArguments, protocols = "") {
       "core.fsmonitor=false",
       "-c",
       "protocol.allow=never",
+      "-c",
+      "pack.threads=1",
       ...gitArguments,
     ],
     env: environment(protocols),
