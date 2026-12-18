@@ -98,8 +98,7 @@ for (
         page.getByRole("heading", { name: "Where are we working?" }),
       ).toBeVisible();
       await page.emulateMedia({ colorScheme: "dark" });
-      const art = page.locator('[data-ui-component="logoMark"] img:visible')
-        .first();
+      const art = page.locator('[data-slot="logo-mark"] img:visible').first();
       await expect(art).toHaveAttribute("data-logo-variant", "color-dark");
       await expect.poll(() =>
         art.evaluate((image: HTMLImageElement) => image.naturalWidth)

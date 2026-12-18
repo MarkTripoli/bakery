@@ -618,8 +618,8 @@ export function WorkflowDiagram(
             <IconGlyph name={"code" as never} size="small" />
           </span>
           <span
-            aria-hidden="true"
             className="pointer-events-none invisible absolute top-full right-0 z-50 mt-1 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background group-hover/code:visible"
+            role="tooltip"
           >
             {editedInCode}
           </span>

@@ -43,6 +43,9 @@ async function cardsInside(group: Locator): Promise<string[]> {
 const saveStatus = (page: Page) =>
   page.getByRole("status").filter({ hasText: /\S/ });
 
+const saveStatusBehindDialog = (page: Page) =>
+  page.locator('[role="status"]').filter({ hasText: /\S/ });
+
 const publishButton = (page: Page) =>
   page.getByRole("button", { name: "Publish", exact: true });
 
@@ -1663,7 +1666,7 @@ test.describe("Publish and the save", () => {
     expect(JSON.stringify(seen.draftSaves.at(-1)!.body)).toContain(
       "review.independent",
     );
-    await expect(saveStatus(page)).toContainText("Saved");
+    await expect(saveStatusBehindDialog(page)).toContainText("Saved");
     await dialog.getByRole("button", { name: "Publish only" }).click();
     await expect.poll(() => published).not.toBe("");
     expect(JSON.parse(published).ifMatch).not.toBe("");
