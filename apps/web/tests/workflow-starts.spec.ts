@@ -40,8 +40,7 @@ const openStart = (page: Page) =>
 const rows = (page: Page) => page.getByTestId("start-row");
 const field = (page: Page, name: string, exact = false) =>
   rows(page).first().getByRole("combobox", { name, exact });
-const add = (page: Page) =>
-  page.getByRole("button", { name: "Add an automatic start" });
+const add = (page: Page) => page.getByRole("button", { name: "Add a trigger" });
 
 test.describe("workflow editor: how it starts", () => {
   test("a start is added, scoped to a repository and saved with the draft", async ({ page }) => {
@@ -56,7 +55,7 @@ test.describe("workflow editor: how it starts", () => {
     await still(page, "starts-none");
     await add(page).click();
     await expect(startCard(page)).toContainText(
-      "From a task · 1 automatic start",
+      "From a task · 1 trigger",
     );
     await expect(field(page, "Repository")).toHaveValue("");
     await expect(field(page, "Repository").locator("option")).toHaveText([
@@ -78,7 +77,7 @@ test.describe("workflow editor: how it starts", () => {
     await still(page, "starts-event");
   });
 
-  test("without spend limits an automatic start asks for no spend amount", async ({ page }) => {
+  test("without spend limits an trigger asks for no spend amount", async ({ page }) => {
     const server = await editor(page, { spendLimits: false });
     await openStart(page);
     await add(page).click();
@@ -100,7 +99,7 @@ test.describe("workflow editor: how it starts", () => {
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(
-      "Automatic start 1: choose a repository.",
+      "Trigger 1: choose a repository.",
     );
     await expect(dialog.getByRole("button", { name: "Publish and use" }))
       .toHaveCount(0);
@@ -125,7 +124,7 @@ test.describe("workflow editor: how it starts", () => {
     });
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.getByRole("alertdialog")).toContainText(
-      "Publish and use also switches on 1 automatic start.",
+      "Publish and use also switches on 1 trigger.",
     );
     await still(page, "starts-publish");
   });
@@ -159,7 +158,7 @@ test.describe("workflow editor: how it starts", () => {
     };
     const server = await editor(page, { starts: [written] });
     await expect(startCard(page)).toContainText(
-      "From a task · 1 automatic start",
+      "From a task · 1 trigger",
     );
     await openStart(page);
     await expect(field(page, "Repeats")).toHaveValue("custom");
@@ -167,7 +166,7 @@ test.describe("workflow editor: how it starts", () => {
       .toHaveText("As written: */15 2 * * *");
     await expect(field(page, "Time", true)).toHaveCount(0);
     await expect(field(page, "Time zone")).toHaveValue("Europe/London");
-    await page.getByRole("button", { name: "Remove automatic start 1" })
+    await page.getByRole("button", { name: "Remove trigger 1" })
       .click();
     await expect.poll(() => server.saves.at(-1)).toEqual([]);
     await expect(rows(page)).toHaveCount(0);
@@ -205,10 +204,10 @@ test.describe("workflow editor: how it starts", () => {
     await still(page, "starts-schedule");
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.getByRole("alertdialog")).toContainText(
-      "Publish and use also switches on 1 automatic start.",
+      "Publish and use also switches on 1 trigger.",
     );
     await expect(page.getByRole("alertdialog")).not.toContainText(
-      "Automatic starts changed.",
+      "Triggers changed.",
     );
     await page.getByRole("button", { name: "Keep editing" }).click();
     await field(page, "When").selectOption("work_item.opened");
@@ -351,7 +350,7 @@ test.describe("workflow editor: a published workflow", () => {
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(
-      "Automatic start 1: fix the spend limit.",
+      "Trigger 1: fix the spend limit.",
     );
     await expect(dialog).toContainText("How it starts");
     await expect(dialog).not.toContainText("Started by hand");
@@ -414,7 +413,7 @@ test.describe("workflow editor: a published workflow", () => {
       await publish.click();
       await expect(dialog).toContainText("Use version 2");
       await expect(dialog).toContainText(
-        "Using it also switches on 1 automatic start.",
+        "Using it also switches on 1 trigger.",
       );
       await expect(dialog.getByRole("button", { name: "Publish only" }))
         .toHaveCount(0);
@@ -471,7 +470,7 @@ test.describe("workflow editor: a published workflow", () => {
     await editor(page, { starts: [SCHEDULE], inUse: "none" });
     await page.goto(`/library/workflows/${WORKFLOW.id}`);
     await expect(startCard(page)).toContainText("How it starts");
-    await expect(startCard(page)).toContainText("1 automatic start");
+    await expect(startCard(page)).toContainText("1 trigger");
     await expect(page.getByText("Started by hand")).toHaveCount(0);
     await still(page, "starts-workflow-page");
   });
@@ -507,7 +506,7 @@ test.describe("workflow editor: the start panel is reachable", () => {
     test(`the panel scrolls to its last control, keeps its header clear of the top bar and covers nothing at ${size.width}x${size.height}`, async ({ page }) => {
       const panel = await openPanel(page, size);
       const last = panel.getByRole("button", {
-        name: "Remove automatic start 3",
+        name: "Remove trigger 3",
       });
       const box = await panel.boundingBox();
       await page.mouse.move(box!.x + box!.width / 2, box!.y + 120);
@@ -555,7 +554,7 @@ test.describe("workflow editor: the start panel is reachable", () => {
         await page.evaluate(() => matchMedia("(pointer: coarse)").matches),
       ).toBe(true);
       const remove = panel.getByRole("button", {
-        name: "Remove automatic start 1",
+        name: "Remove trigger 1",
       });
       await remove.scrollIntoViewIfNeeded();
       const box = await remove.boundingBox();
