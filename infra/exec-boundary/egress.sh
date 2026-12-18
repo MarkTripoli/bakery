@@ -57,7 +57,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-"$node" "$script" plan "$allow" "$runtime/hosts" "$runtime/map" "$runtime/addresses" || refuse "bad egress allowlist"
+"$node" "$script" plan "$allow" "$runtime/hosts" "$runtime/map" "$runtime/addresses" "$runtime/nsswitch.conf" || refuse "bad egress allowlist"
 if [ -n "$relay_socket" ]; then
   [[ $relay_socket == /* && -S $relay_socket ]] || refuse "no relay socket"
   "$LN" -s "$relay_socket" "$runtime/relay.sock" || refuse "cannot link the relay socket"
