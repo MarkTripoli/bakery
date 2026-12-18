@@ -59,6 +59,7 @@ const RELAY_SCRIPT = fileURLToPath(
   new URL("../scripts/egress-relay.ts", import.meta.url),
 );
 const PRIVATE_DIRECTORY_MODE = 0o700;
+const PATH_LOOKUP = "/usr/bin/env";
 const INHERITED_ENVIRONMENT_NAMES = Object.freeze([
   "PATH",
   "DENO_DIR",
@@ -231,7 +232,12 @@ export type CheckLaunch = Readonly<{
   args: readonly string[];
 }>;
 
+function absoluteArgv(argv: readonly string[]): readonly string[] {
+  return argv[0]?.startsWith("/") ? argv : [PATH_LOOKUP, "--", ...argv];
+}
+
 export function checkLaunch(input: CheckLauncherInput): CheckLaunch {
+  const argv = absoluteArgv(input.argv);
   const bwrap = input.bwrap === undefined ? [] : ["--bwrap", input.bwrap];
   const sandbox = [
     "--ro-root",
@@ -248,7 +254,7 @@ export function checkLaunch(input: CheckLauncherInput): CheckLaunch {
   if (input.hosts.length === 0) {
     return {
       executable: input.launcher,
-      args: [...bwrap, ...sandbox, "--no-net", "--", ...input.argv],
+      args: [...bwrap, ...sandbox, "--no-net", "--", ...argv],
     };
   }
   return {
@@ -268,7 +274,7 @@ export function checkLaunch(input: CheckLauncherInput): CheckLaunch {
       ...bwrap,
       ...sandbox,
       "--",
-      ...input.argv,
+      ...argv,
     ],
   };
 }

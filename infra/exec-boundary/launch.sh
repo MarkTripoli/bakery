@@ -248,7 +248,8 @@ trap 'rm -f "$info"' EXIT
 forward() {
   local text init target first
   target=$sandbox
-  text=$(<"$info")
+  text=
+  [ ! -r "$info" ] || text=$(<"$info")
   if [[ $text =~ \"child-pid\":\ *([0-9]+) ]]; then
     init=${BASH_REMATCH[1]}
     target=$init
