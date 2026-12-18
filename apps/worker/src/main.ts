@@ -3,6 +3,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { isNotFound, isPermissionDenied } from "@bakery/config/process";
 import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
+import type { BaseBundleReader } from "./harness-common.ts";
 import {
   AgentDetector,
   agentProbeTargets,
@@ -193,6 +194,24 @@ export async function main(
         ),
       }] as const
       : undefined;
+    const readBaseBundle: BaseBundleReader = async (
+      assignment,
+      baseSha,
+      destination,
+    ) => {
+      if (
+        assignment.workerSessionId === undefined ||
+        assignment.workerSessionGeneration === undefined
+      ) return false;
+      await client.getRepositoryBaseBundle(assignment.attemptId, {
+        leaseToken: assignment.leaseToken,
+        fence: String(assignment.fence),
+        workerSessionId: assignment.workerSessionId,
+        workerSessionGeneration: String(assignment.workerSessionGeneration),
+        baseSha,
+      }, destination);
+      return true;
+    };
     const publishArtifactFor =
       (assignment: JobAssignment): PublishArtifact => (request, signal) => {
         if (
@@ -525,6 +544,7 @@ export async function main(
       ? createClaudeHarnessExecutor({
         publishFor: publishArtifactFor,
         repositoryFor: () => claudeHarness.repository,
+        readBaseBundle,
         repository: claudeHarness.repository,
         timeLimitMs: claudeHarness.timeLimitMs,
         claudeExecutable: claudeHarness.executable,
@@ -554,6 +574,7 @@ export async function main(
         toolGateway,
         publishFor: publishArtifactFor,
         repositoryFor: () => piHarness.repository,
+        readBaseBundle,
         repository: piHarness.repository,
         timeLimitMs: piHarness.timeLimitMs,
         piExecutable: piHarness.executable,
@@ -577,6 +598,7 @@ export async function main(
         toolGateway,
         publishFor: publishArtifactFor,
         repositoryFor: () => codexHarness.repository,
+        readBaseBundle,
         repository: codexHarness.repository,
         timeLimitMs: codexHarness.timeLimitMs,
         codexExecutable: codexHarness.executable,

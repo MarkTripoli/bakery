@@ -100,6 +100,7 @@ import {
 } from "./worker-build.ts";
 import { renewLease, resultRoute } from "./results.ts";
 import { repositoryInspectionSourceRoute } from "../projects/inspection-source.ts";
+import { repositoryBaseBundleRoute } from "../projects/base-bundle-route.ts";
 import {
   createInngestHttpHandler,
   type IntegrationsBackgroundDependencies,
@@ -692,6 +693,13 @@ export function createExecutionRoutes(
     workerRouteHandler(
       options,
       (context) => repositoryInspectionSourceRoute(context, options),
+    ),
+  );
+  app.get(
+    "/v1/job-attempts/:id/repository-base-bundle",
+    workerRouteHandler(
+      options,
+      (context) => repositoryBaseBundleRoute(context, options),
     ),
   );
   app.get(

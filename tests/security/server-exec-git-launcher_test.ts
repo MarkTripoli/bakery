@@ -248,6 +248,74 @@ test("a snapshot fetch leaves its objects in place: git does not repack them in 
   }
 });
 
+test("the base operations fetch one pinned commit with its files and bundle it", async () => {
+  const root = await makeTempDir({ prefix: "bakery-git-base-" });
+  const served = await serveGitRepositories(`${root}/served`, null);
+  try {
+    await mkdir(`${root}/w`);
+    await mkdir(`${root}/served`);
+    await git(`${root}/w`, "init", "-q", "-b", "main");
+    await writeFile(`${root}/w/first`, "first\n");
+    await git(`${root}/w`, "add", ".");
+    await git(`${root}/w`, "commit", "-qm", "first");
+    await writeFile(`${root}/w/second`, "second\n");
+    await git(`${root}/w`, "add", ".");
+    await git(`${root}/w`, "commit", "-qm", "second");
+    const pinned = execFileSync(
+      "git",
+      ["-C", `${root}/w`, "rev-parse", "HEAD"],
+      {
+        encoding: "utf8",
+      },
+    ).trim();
+    await git(root, "clone", "-q", "--bare", "w", "served/r.git");
+    await git(
+      `${root}/served/r.git`,
+      "config",
+      "uploadpack.allowReachableSHA1InWant",
+      "true",
+    );
+    const destination = `${root}/fetched.git`;
+    assertEquals((await launch(["init-bare", destination])).code, 0);
+    const fetched = await launch([
+      "fetch-base",
+      destination,
+      `${served.origin}/r.git`,
+      `${new URL(served.origin).host}:127.0.0.1`,
+      pinned,
+    ]);
+    assertEquals(fetched.code, 0);
+    assertEquals((await launch(["bundle-base", destination])).code, 0);
+    const heads = execFileSync(
+      "git",
+      ["bundle", "list-heads", `${destination}/base.bundle`],
+      { encoding: "utf8" },
+    ).trim();
+    assertEquals(heads, `${pinned} FETCH_HEAD`);
+    await git(root, "init", "-q", "copy");
+    await git(
+      `${root}/copy`,
+      "bundle",
+      "unbundle",
+      `${destination}/base.bundle`,
+    );
+    assertEquals(
+      execFileSync("git", [
+        "-C",
+        `${root}/copy`,
+        "ls-tree",
+        "-r",
+        "--name-only",
+        pinned,
+      ], { encoding: "utf8" }).trim(),
+      "first\nsecond",
+    );
+  } finally {
+    await served.close();
+    await rm(root, { recursive: true });
+  }
+});
+
 test("a remote written as a bracketed address reaches git with its pin", async () => {
   const repo = await bareRepository();
   try {

@@ -8178,6 +8178,32 @@
     },
     {
       "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/job-attempts/{id}/repository-base-bundle",
+      "action": "worker.repositoryBaseBundle",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "IdPath",
+      "output": "RepositoryBaseBundleBytes",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read; no-store; serves only the commit pinned by the leased job's repository profile",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
+        "STATE_CONFLICT",
+        "CANCEL_REQUESTED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED",
+        "DEPENDENCY_UNAVAILABLE"
+      ],
+      "organizationContext": "none",
+      "implemented": false
+    },
+    {
+      "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/attempts/{id}/tools/secrets",
       "action": "worker.tools.secrets",
@@ -40989,6 +41015,57 @@
             },
             "500": {
               "description": "Internal server error."
+            }
+          }
+        }
+      },
+      "/v1/job-attempts/{id}/repository-base-bundle": {
+        "get": {
+          "operationId": "worker.repositoryBaseBundle",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RepositoryBaseBundleBytes"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT, CANCEL_REQUESTED, LEASE_EXPIRED, LEASE_FENCED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            },
+            "503": {
+              "description": "Service unavailable (DEPENDENCY_UNAVAILABLE)."
             }
           }
         }
@@ -73993,6 +74070,7 @@
                 "worker.heartbeat",
                 "worker.claim",
                 "worker.repositorySource",
+                "worker.repositoryBaseBundle",
                 "worker.tools.secrets",
                 "worker.attemptAccountPlacement",
                 "worker.modelKey",
@@ -131808,6 +131886,7 @@
                 "worker.heartbeat",
                 "worker.claim",
                 "worker.repositorySource",
+                "worker.repositoryBaseBundle",
                 "worker.tools.secrets",
                 "worker.attemptAccountPlacement",
                 "worker.modelKey",
@@ -132601,6 +132680,7 @@
                 "worker.heartbeat",
                 "worker.claim",
                 "worker.repositorySource",
+                "worker.repositoryBaseBundle",
                 "worker.tools.secrets",
                 "worker.attemptAccountPlacement",
                 "worker.modelKey",
@@ -133394,6 +133474,7 @@
                 "worker.heartbeat",
                 "worker.claim",
                 "worker.repositorySource",
+                "worker.repositoryBaseBundle",
                 "worker.tools.secrets",
                 "worker.attemptAccountPlacement",
                 "worker.modelKey",
@@ -183569,6 +183650,7 @@
                       "worker.heartbeat",
                       "worker.claim",
                       "worker.repositorySource",
+                      "worker.repositoryBaseBundle",
                       "worker.tools.secrets",
                       "worker.attemptAccountPlacement",
                       "worker.modelKey",
@@ -326398,6 +326480,12 @@
           "type": "string",
           "format": "binary"
         },
+        "RepositoryBaseBundleBytes": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "description": "A git bundle (application/x-git-bundle) holding the one commit the leased job's repository profile pins as its base, with its tree at depth 1, fetched by the server from the connected repository. Its single head is FETCH_HEAD at that commit; the X-Bakery-Base-Sha header names it. At most 256 MiB. Holds repository content only, never a credential.",
+          "type": "string",
+          "format": "binary"
+        },
         "WorkerBuildFileBytes": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "description": "The worker file (application/octet-stream) this server built from its own commit, the one the signed build manifest names by size and SHA-256. Holds code only, never a credential.",
@@ -346938,6 +347026,7 @@
             "worker.heartbeat",
             "worker.claim",
             "worker.repositorySource",
+            "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
             "worker.modelKey",
@@ -404941,6 +405030,7 @@
             "worker.heartbeat",
             "worker.claim",
             "worker.repositorySource",
+            "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
             "worker.modelKey",
@@ -405734,6 +405824,7 @@
             "worker.heartbeat",
             "worker.claim",
             "worker.repositorySource",
+            "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
             "worker.modelKey",
@@ -406527,6 +406618,7 @@
             "worker.heartbeat",
             "worker.claim",
             "worker.repositorySource",
+            "worker.repositoryBaseBundle",
             "worker.tools.secrets",
             "worker.attemptAccountPlacement",
             "worker.modelKey",
@@ -456852,6 +456944,7 @@
                   "worker.heartbeat",
                   "worker.claim",
                   "worker.repositorySource",
+                  "worker.repositoryBaseBundle",
                   "worker.tools.secrets",
                   "worker.attemptAccountPlacement",
                   "worker.modelKey",
@@ -599856,6 +599949,12 @@
     "WorkerBuildManifestBytes": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "description": "The signed release manifest (application/json) for the worker this server built from its own commit: the release envelope and payload, signed by the deployment's build key, valid 90 days and listing linux-x64 and linux-arm64. Holds code metadata only, never a secret.",
+      "type": "string",
+      "format": "binary"
+    },
+    "RepositoryBaseBundleBytes": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "A git bundle (application/x-git-bundle) holding the one commit the leased job's repository profile pins as its base, with its tree at depth 1, fetched by the server from the connected repository. Its single head is FETCH_HEAD at that commit; the X-Bakery-Base-Sha header names it. At most 256 MiB. Holds repository content only, never a credential.",
       "type": "string",
       "format": "binary"
     },

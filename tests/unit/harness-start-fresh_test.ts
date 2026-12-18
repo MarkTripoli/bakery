@@ -642,3 +642,158 @@ test("the assignment schema refuses a run id that is not a uuid", () => {
   });
   assertEquals(parsed.success, false);
 });
+
+async function upstreamAhead(dir: string, commits: number) {
+  const upstream = await mkdtemp(join(tmpdir(), "start-fresh-bundle-up-"));
+  await gitText(upstream, ["clone", "--quiet", dir, "."]);
+  await gitText(upstream, ["config", "user.email", "bakery-test@bakery.local"]);
+  await gitText(upstream, ["config", "user.name", "Bakery Test"]);
+  for (let index = 0; index < commits; index += 1) {
+    await writeFile(join(upstream, `later-${index}.txt`), `later ${index}\n`);
+    await gitText(upstream, ["add", "-A"]);
+    await gitText(upstream, ["commit", "--quiet", "-m", `later ${index}`]);
+  }
+  return { upstream, later: await gitText(upstream, ["rev-parse", "HEAD"]) };
+}
+
+async function serverStyleBundle(upstream: string, sha: string, to: string) {
+  const bare = await mkdtemp(join(tmpdir(), "start-fresh-bundle-srv-"));
+  try {
+    await gitText(bare, ["init", "--quiet", "--bare"]);
+    await gitText(bare, [
+      "fetch",
+      "--quiet",
+      "--no-tags",
+      "--depth=1",
+      `file://${upstream}`,
+      sha,
+    ]);
+    await gitText(bare, ["bundle", "create", "--quiet", to, "FETCH_HEAD"]);
+  } finally {
+    await rm(bare, { recursive: true });
+  }
+}
+
+test("a missing pinned commit is taken from the server's bundle and the reset goes ahead", async () => {
+  const repo = await prepareScratchRepository("start-fresh-bundle-");
+  const { upstream, later } = await upstreamAhead(repo.dir, 1);
+  try {
+    const asked: string[] = [];
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(later, RUN),
+      ATTEMPT,
+      PREFIX,
+      async (sha, destination) => {
+        asked.push(sha);
+        await serverStyleBundle(upstream, sha, destination);
+        return true;
+      },
+    );
+    assertEquals(outcome, null);
+    assertEquals(asked, [later]);
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), later);
+    assertEquals(await gitText(repo.dir, ["status", "--porcelain"]), "");
+    assertEquals(
+      await gitText(repo.dir, ["rev-parse", "--is-shallow-repository"]),
+      "false",
+    );
+    assertEquals(
+      await gitText(repo.dir, ["rev-list", "--count", "HEAD"]),
+      String(
+        Number(await gitText(repo.dir, ["rev-list", "--count", "HEAD~1"])) + 1,
+      ),
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(upstream, { recursive: true });
+  }
+});
+
+test("a bundled commit whose parent the copy lacks lands as a shallow boundary the copy can build on", async () => {
+  const repo = await prepareScratchRepository("start-fresh-bundle-shallow-");
+  const { upstream, later } = await upstreamAhead(repo.dir, 2);
+  try {
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(later, RUN),
+      ATTEMPT,
+      PREFIX,
+      async (sha, destination) => {
+        await serverStyleBundle(upstream, sha, destination);
+        return true;
+      },
+    );
+    assertEquals(outcome, null);
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), later);
+    assertEquals(
+      await gitText(repo.dir, ["rev-parse", "--is-shallow-repository"]),
+      "true",
+    );
+    await writeFile(join(repo.dir, "work.txt"), "built on the base\n");
+    await gitText(repo.dir, ["add", "work.txt"]);
+    await gitText(repo.dir, ["commit", "--quiet", "-m", "work"]);
+    assertEquals(
+      await gitText(repo.dir, ["rev-list", "--count", `${later}..HEAD`]),
+      "1",
+    );
+    assertEquals(
+      await gitText(repo.dir, ["diff", "--name-only", later, "HEAD"]),
+      "work.txt",
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(upstream, { recursive: true });
+  }
+});
+
+test("when the server cannot supply the base the refusal stands and nothing changes", async () => {
+  const repo = await prepareScratchRepository("start-fresh-bundle-refused-");
+  const { upstream, later } = await upstreamAhead(repo.dir, 1);
+  try {
+    for (
+      const supply of [
+        () => Promise.resolve(false),
+        () => Promise.reject(new Error("LEASE_FENCED")),
+        async (_sha: string, destination: string) => {
+          await writeFile(destination, "not a bundle\n");
+          return true;
+        },
+        async (_sha: string, destination: string) => {
+          await serverStyleBundle(upstream, repo.baseSha, destination);
+          return true;
+        },
+      ]
+    ) {
+      const outcome = await startFreshFromPinnedBase(
+        repo.dir,
+        runInput(later, RUN),
+        ATTEMPT,
+        PREFIX,
+        supply,
+      );
+      assertEquals(
+        faultCode(outcome),
+        "TEST_HARNESS_START_FRESH_BASE_MISSING",
+      );
+      assertEquals(
+        outcome !== null && outcome.status === "failed" &&
+          outcome.fault.detail.includes(`fetch origin ${later}`),
+        true,
+      );
+      assertEquals(
+        await gitText(repo.dir, ["rev-parse", "HEAD"]),
+        repo.baseSha,
+      );
+      assertEquals(
+        await gitText(repo.dir, ["cat-file", "-t", later]).catch(() =>
+          "absent"
+        ),
+        "absent",
+      );
+    }
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(upstream, { recursive: true });
+  }
+});

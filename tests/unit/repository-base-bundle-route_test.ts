@@ -1,0 +1,259 @@
+import { test } from "node:test";
+import { Hono } from "hono";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
+import { StandardError } from "../../packages/contracts/src/http.ts";
+import {
+  authorizeBaseBundle,
+  type LeaseHeaders,
+  leaseHeaders,
+  pinnedBase,
+  repositoryBaseBundleRoute,
+} from "../../apps/server/src/modules/projects/base-bundle-route.ts";
+import type {
+  ExecutionRouteOptions,
+  HostRow,
+  PgTransactionClient,
+  WorkerIdentity,
+} from "../../apps/server/src/modules/execution/shared.ts";
+import type { ConnectedRepositoryDependencies } from "../../apps/server/src/modules/projects/connected-source.ts";
+import { sha256Hex } from "../../apps/server/src/modules/execution/shared.ts";
+
+const ORG = "0d3c1b9a-8e7f-4a6b-9c5d-4e3f2a1b0c9d";
+const HOST = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const SESSION = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
+const ATTEMPT = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+const JOB = "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a";
+const REPOSITORY = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
+const PINNED = "c".repeat(40);
+const TOKEN = "lease-token";
+
+const lease: LeaseHeaders = {
+  token: TOKEN,
+  fence: "7",
+  sessionId: SESSION,
+  generation: "3",
+};
+
+const host = {
+  id: HOST,
+  organization_id: ORG,
+  protocol_version: 2,
+  worker_session_id: SESSION,
+  worker_session_generation: "3",
+} as HostRow;
+
+const identity: WorkerIdentity = { tokenHash: "unused", host };
+
+type Scenario = {
+  attempt?: Record<string, unknown>;
+  job?: Record<string, unknown> | null;
+};
+
+async function transactionFor(scenario: Scenario) {
+  const queries: string[] = [];
+  const attempt = {
+    id: ATTEMPT,
+    organizationId: ORG,
+    jobId: JOB,
+    workerHostId: HOST,
+    workerSessionId: SESSION,
+    workerSessionGeneration: "3",
+    fence: "7",
+    leaseTokenHash: await sha256Hex(TOKEN),
+    leaseExpiresAt: new Date(Date.now() + 60_000),
+    leaseExpired: false,
+    status: "running",
+    lastEventSeq: "0",
+    jobCurrentFence: "7",
+    ...scenario.attempt,
+  };
+  const job = scenario.job === undefined
+    ? {
+      status: "running",
+      cancel_requested_at: null,
+      input: {
+        repositoryProfile: {
+          repositoryId: REPOSITORY,
+          baseSha: PINNED,
+          revision: 1,
+        },
+      },
+    }
+    : scenario.job;
+  const transaction = {
+    query: (sql: string) => {
+      queries.push(sql);
+      if (sql.includes("from bakery.job_attempts attempt")) {
+        return Promise.resolve({ rows: [attempt] });
+      }
+      if (sql.includes("from bakery.jobs")) {
+        return Promise.resolve({ rows: job === null ? [] : [job] });
+      }
+      if (sql.includes("from bakery.repositories r")) {
+        return Promise.resolve({
+          rows: [{
+            owner: "acme",
+            name: "app",
+            defaultBranch: "main",
+            providerRepoId: "1",
+            connectionId: "c",
+            connectionStatus: "active",
+            installationStatus: "enabled",
+            installationExternalId: "9",
+            registrationId: "r",
+          }],
+        });
+      }
+      return Promise.reject(new Error(`unexpected query: ${sql}`));
+    },
+  } as unknown as PgTransactionClient;
+  return { transaction, queries };
+}
+
+const connected: ConnectedRepositoryDependencies = {
+  readToken: () => Promise.resolve("read-token"),
+  gitOrigin: "https://github.com",
+};
+
+async function authorize(scenario: Scenario, headers = lease) {
+  const { transaction } = await transactionFor(scenario);
+  return await authorizeBaseBundle(
+    transaction,
+    identity,
+    ATTEMPT,
+    headers,
+    connected,
+    AbortSignal.timeout(5_000),
+  );
+}
+
+async function refusal(scenario: Scenario, headers = lease) {
+  const error = await assertRejects(
+    () => authorize(scenario, headers),
+    StandardError,
+  );
+  return error.code;
+}
+
+test("a live lease gets the job's own pinned commit from its connected repository", async () => {
+  const read = await authorize({});
+  assertEquals(read.baseSha, PINNED);
+  assertEquals(read.source.token, "read-token");
+  assertEquals(read.source.row.owner, "acme");
+});
+
+test("a fenced, foreign, stale or expired lease is refused before any repository read", async () => {
+  assertEquals(await refusal({}, { ...lease, fence: "6" }), "LEASE_FENCED");
+  assertEquals(await refusal({}, { ...lease, token: "other" }), "LEASE_FENCED");
+  assertEquals(
+    await refusal({ attempt: { jobCurrentFence: "8" } }),
+    "LEASE_FENCED",
+  );
+  assertEquals(
+    await refusal({ attempt: { workerHostId: SESSION } }),
+    "LEASE_FENCED",
+  );
+  assertEquals(
+    await refusal({ attempt: { leaseExpired: true } }),
+    "LEASE_EXPIRED",
+  );
+  assertEquals(
+    await refusal({}, { ...lease, generation: "2" }),
+    "LEASE_FENCED",
+  );
+});
+
+test("a canceled or settled job gets no bundle", async () => {
+  assertEquals(
+    await refusal({
+      job: { status: "running", cancel_requested_at: new Date(), input: {} },
+    }),
+    "CANCEL_REQUESTED",
+  );
+  assertEquals(
+    await refusal({
+      job: { status: "completed", cancel_requested_at: null, input: {} },
+    }),
+    "CANCEL_REQUESTED",
+  );
+});
+
+test("a job whose profile pins no commit gets no bundle", async () => {
+  for (
+    const input of [
+      {},
+      { repositoryProfile: { repositoryId: REPOSITORY, baseSha: null } },
+      { repositoryProfile: { repositoryId: REPOSITORY, baseSha: "main" } },
+      { repositoryProfile: { repositoryId: "x", baseSha: PINNED } },
+    ]
+  ) {
+    const error = await assertRejects(
+      () =>
+        authorize({
+          job: { status: "running", cancel_requested_at: null, input },
+        }),
+      StandardError,
+    );
+    assertEquals(error.code, "STATE_CONFLICT");
+    assertEquals(
+      (error.params as { reason?: string }).reason,
+      "base_not_pinned",
+    );
+  }
+  assertEquals(
+    pinnedBase({
+      repositoryProfile: { repositoryId: REPOSITORY, baseSha: PINNED },
+    }),
+    { repositoryId: REPOSITORY, baseSha: PINNED },
+  );
+});
+
+test("lease headers must all be present and well formed", () => {
+  const complete = {
+    "X-Worker-Lease-Token": TOKEN,
+    "X-Worker-Fence": "7",
+    "X-Worker-Session-Id": SESSION,
+    "X-Worker-Session-Generation": "3",
+  };
+  assertEquals(leaseHeaders(new Headers(complete)), lease);
+  for (
+    const broken of [
+      { "X-Worker-Fence": "0" },
+      { "X-Worker-Fence": "x" },
+      { "X-Worker-Session-Generation": "" },
+      { "X-Worker-Lease-Token": "t".repeat(513) },
+    ]
+  ) {
+    let code = "";
+    try {
+      leaseHeaders(new Headers({ ...complete, ...broken }));
+    } catch (error) {
+      code = error instanceof StandardError ? error.code : "other";
+    }
+    assertEquals(code, "MALFORMED_REQUEST");
+  }
+});
+
+test("the repository-base-bundle route takes no query: a caller cannot name another commit", async () => {
+  const app = new Hono();
+  let thrown = "";
+  app.get("/v1/job-attempts/:id/repository-base-bundle", async (context) => {
+    try {
+      return await repositoryBaseBundleRoute(
+        context,
+        { connectedRepositories: connected } as ExecutionRouteOptions,
+      );
+    } catch (error) {
+      thrown = error instanceof StandardError ? error.code : "other";
+      return new Response(null, { status: 400 });
+    }
+  });
+  await app.fetch(
+    new Request(
+      `http://bakery.test/v1/job-attempts/${ATTEMPT}/repository-base-bundle?sha=${
+        "d".repeat(40)
+      }`,
+    ),
+  );
+  assertEquals(thrown, "MALFORMED_REQUEST");
+});

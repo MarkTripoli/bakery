@@ -43351,6 +43351,10 @@
       "body": "bytes",
       "description": "The signed release manifest (application/json) for the worker this server built from its own commit: the release envelope and payload, signed by the deployment's build key, valid 90 days and listing linux-x64 and linux-arm64. Holds code metadata only, never a secret."
     },
+    "RepositoryBaseBundleBytes": {
+      "body": "bytes",
+      "description": "A git bundle (application/x-git-bundle) holding the one commit the leased job's repository profile pins as its base, with its tree at depth 1, fetched by the server from the connected repository. Its single head is FETCH_HEAD at that commit; the X-Bakery-Base-Sha header names it. At most 256 MiB. Holds repository content only, never a credential."
+    },
     "WorkerBuildFileBytes": {
       "body": "bytes",
       "description": "The worker file (application/octet-stream) this server built from its own commit, the one the signed build manifest names by size and SHA-256. Holds code only, never a credential."

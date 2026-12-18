@@ -10,6 +10,7 @@ import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import {
+  BASE_BUNDLE_FILE,
   fixedLauncherCommand,
   gitLauncherArgs,
   makeRepositoryCheckDirectory,
@@ -248,6 +249,100 @@ export async function fetchConnectedRepositorySnapshot(
     signal,
     branch,
   );
+}
+
+export const BASE_BUNDLE_MAX_BYTES = 268_435_456;
+
+function connectedUrl(origin: string, row: ConnectedRepositoryRow): string {
+  return `${origin}/${encodeURIComponent(row.owner)}/${
+    encodeURIComponent(row.name)
+  }.git`;
+}
+
+async function fetchWithReadHeader(
+  directory: string,
+  token: string,
+  fetch: () => Promise<string>,
+): Promise<void> {
+  const configPath = `${directory}/config`;
+  const config = await readFile(configPath, "utf8");
+  await writeFile(
+    configPath,
+    `${config}[http]\n\textraHeader = Authorization: Basic ${
+      basicAuthorization(token)
+    }\n`,
+  );
+  try {
+    await fetch();
+  } finally {
+    await writeFile(configPath, config);
+  }
+}
+
+export async function fetchConnectedBaseBundle(
+  source: ConnectedSource,
+  dependencies: ConnectedRepositoryDependencies,
+  baseSha: string,
+  signal: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer>> {
+  if (!/^[0-9a-f]{40}$/.test(baseSha)) sourceUnreadable();
+  const { row, token } = source;
+  const url = connectedUrl(dependencies.gitOrigin, row);
+  const approved = await approveAddress(
+    { resolveHost: nodeResolver, publicAddressesOnly: false },
+    url,
+  ).catch(() => sourceUnreadable());
+  const directory = await (dependencies.makeCheckDirectory ??
+    makeRepositoryCheckDirectory)();
+  try {
+    await runLauncher(directory, ["init", "--bare"], signal);
+    await fetchWithReadHeader(
+      directory,
+      token,
+      () =>
+        runLauncher(directory, [
+          ...FETCH_CONFIG,
+          "-c",
+          `http.curloptResolve=${approved.curlResolve}`,
+          "fetch",
+          "--no-tags",
+          "--depth=1",
+          "--",
+          url,
+          baseSha,
+        ], signal).catch(async (error) => {
+          if (await packReachedSizeCap(directory)) sourceTooLarge();
+          throw error;
+        }),
+    );
+    const fetched = await runLauncher(
+      directory,
+      ["rev-parse", "--verify", "FETCH_HEAD^{commit}"],
+      signal,
+    );
+    if (fetched !== baseSha) sourceUnreadable();
+    await runLauncher(
+      directory,
+      ["bundle", "create", "--quiet", BASE_BUNDLE_FILE, "FETCH_HEAD"],
+      signal,
+    ).catch(async (error) => {
+      const written = await stat(`${directory}/${BASE_BUNDLE_FILE}`).catch(
+        () => null,
+      );
+      if (written !== null && written.size >= BASE_BUNDLE_MAX_BYTES) {
+        sourceTooLarge();
+      }
+      throw error;
+    });
+    const bundlePath = `${directory}/${BASE_BUNDLE_FILE}`;
+    if ((await stat(bundlePath)).size > BASE_BUNDLE_MAX_BYTES) sourceTooLarge();
+    const read = await readFile(bundlePath);
+    const bytes = new Uint8Array(read.byteLength);
+    bytes.set(read);
+    return bytes;
+  } finally {
+    await rm(directory, { recursive: true });
+  }
 }
 
 export async function fetchConnectedSnapshot(

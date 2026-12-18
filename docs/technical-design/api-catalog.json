@@ -7867,6 +7867,30 @@
     },
     {
       "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/job-attempts/{id}/repository-base-bundle",
+      "action": "worker.repositoryBaseBundle",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "IdPath",
+      "output": "RepositoryBaseBundleBytes",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read; no-store; serves only the commit pinned by the leased job's repository profile",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
+        "STATE_CONFLICT",
+        "CANCEL_REQUESTED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED",
+        "DEPENDENCY_UNAVAILABLE"
+      ]
+    },
+    {
+      "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/attempts/{id}/tools/secrets",
       "action": "worker.tools.secrets",

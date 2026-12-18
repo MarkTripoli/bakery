@@ -30,6 +30,8 @@ export const COMMIT_SHA = /^[0-9a-f]{40}$/;
 export const CANDIDATE_REF = "refs/bakery/candidate";
 const PUSH_DIRECTORY = /\/bakery-push-[A-Za-z0-9._+-]+\/repository\.git$/;
 const BUNDLE_FILE = "run.bundle";
+export const BASE_BUNDLE_FILE = "base.bundle";
+export const BASE_BUNDLE_BYTES = 268435456;
 const MAX_TOKEN_BYTES = 1024;
 const TOKEN_CHARACTERS = /^[\x21-\x7e]+$/;
 export const PUSH_TOKEN_VARIABLE = "BAKERY_PUSH_TOKEN";
@@ -339,6 +341,32 @@ function operation(name, directory, operands) {
         url,
         ...objects,
       ]);
+    }
+    case "fetch-base": {
+      requireCount(operands, (n) => n === 3);
+      const [url, pin, sha] = operands;
+      const remote = checkedRemote(url, pin);
+      checkCommitSha(sha);
+      return remoteGit(
+        directory,
+        remote,
+        `${BASE_BUNDLE_BYTES}:${BASE_BUNDLE_BYTES}`,
+        ["fetch", "--no-tags", "--depth=1", "--", url, sha],
+      );
+    }
+    case "bundle-base": {
+      requireCount(operands, (n) => n === 0);
+      const plan = localGit(directory, [
+        "bundle",
+        "create",
+        "--quiet",
+        `${directory}/${BASE_BUNDLE_FILE}`,
+        "FETCH_HEAD",
+      ]);
+      return {
+        ...plan,
+        args: [`--fsize=${BASE_BUNDLE_BYTES}:${BASE_BUNDLE_BYTES}`, ...plan.args],
+      };
     }
     case "bundle-heads":
       requireCount(operands, (n) => n === 0);

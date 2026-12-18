@@ -83,6 +83,8 @@ import {
   repairDisputeResult,
   repairRevisionMismatch,
   requireCleanHarnessWorktree,
+  baseSupplierFor,
+  type BaseBundleReader,
   startFreshFromPinnedBase,
   runBoundedHarness,
   traceEnvironment,
@@ -154,6 +156,7 @@ export type CodexHarnessOptions = {
   readonly repositoryFor: (
     assignment: JobAssignment,
   ) => string | Promise<string>;
+  readonly readBaseBundle?: BaseBundleReader;
   /** Explicit wall-clock limit for one bounded run. */
   readonly timeLimitMs?: number;
   /** Pinned `codex` executable; defaults to the operator's PATH. */
@@ -338,6 +341,7 @@ async function executeCodexHarness(
     assignment.input,
     assignment.attemptId,
     "CODEX_HARNESS",
+    baseSupplierFor(options.readBaseBundle, assignment),
   );
   if (fresh) return fresh;
   const baseSha = await harnessHeadRevision(worktree, "CODEX_HARNESS");

@@ -1331,6 +1331,9 @@ export function createApp(options: {
       workerBuildDir: options.config.workerBuildDir,
       pluginBroker,
       workerReleases,
+      connectedRepositories: githubConnectedRepositories(
+        installationTokenBroker,
+      ),
       artifactPreviewOrigin: previewOrigin,
       storageLocalRoot: options.config.storageLocalRoot?.root,
       ...(skillFileStore
