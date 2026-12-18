@@ -2612,7 +2612,7 @@ export function WorkflowEditorPage(
                   onChoose={chooseStart}
                   or={translate("library.editor.emptyStart.or" as never)}
                   template={
-                    <RouterLink to="/library">
+                    <RouterLink to="/library/workflows/templates">
                       {translate("library.editor.emptyStart.template" as never)}
                     </RouterLink>
                   }

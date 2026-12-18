@@ -675,10 +675,18 @@ export function LibraryPage() {
         : null}
     </div>
   );
-  const heroActions = refused
-    ? null
-    : tab === "workflows"
-    ? (canManage ? newWorkflowButton("default") : null)
+  const heroActions = refused ? null : tab === "workflows"
+    ? (
+      <>
+        {canManage ? newWorkflowButton("default") : null}
+        <Button
+          variant="outline"
+          onClick={() => void navigate({ to: "/library/workflows/templates" })}
+        >
+          {translate("library.templates.open" as never)}
+        </Button>
+      </>
+    )
     : tab === "skills"
     ? addSkillButtons
     : tab === "evaluations"

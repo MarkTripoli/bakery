@@ -40,6 +40,10 @@
     "path": "/library"
   },
   {
+    "id": "library-workflow-templates",
+    "path": "/library/workflows/templates"
+  },
+  {
     "id": "library-workflow",
     "path": "/library/workflows/$workflowId"
   },

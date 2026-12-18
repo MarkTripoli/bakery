@@ -27,8 +27,9 @@ import { useCreateDraft } from "./use-create-draft.ts";
  * page.
  */
 export function MakeCopyDialog(
-  { onClose, onMade, source }: {
+  { onClose, onMade, source, use = "copy" }: {
     readonly source: CopySource;
+    readonly use?: "copy" | "template";
     readonly onClose: () => void;
     /** Called with the new workflow once it has its draft. */
     readonly onMade: (workflow: WorkflowDefinitionResponse) => void;
@@ -36,8 +37,23 @@ export function MakeCopyDialog(
 ) {
   const { translate } = useI18n();
   const draft = useCreateDraft();
+  const words = use === "template"
+    ? {
+      title: "library.templates.dialog.title",
+      empty: "library.templates.dialog.empty",
+      note: "library.templates.dialog.note",
+      submit: "library.templates.dialog.submit",
+    }
+    : {
+      title: "library.copy.title",
+      empty: "library.copy.empty",
+      note: "library.copy.note",
+      submit: "library.copy.submit",
+    };
   const [name, setName] = useState(
-    copyName(source.name, translate("library.copy.suffix" as never)),
+    use === "template"
+      ? source.name
+      : copyName(source.name, translate("library.copy.suffix" as never)),
   );
   const [tried, setTried] = useState(false);
 
@@ -62,7 +78,7 @@ export function MakeCopyDialog(
     if (!next && !draft.pending) onClose();
   };
   const nameError = tried && empty
-    ? translate("library.copy.empty" as never)
+    ? translate(words.empty as never)
     : failure === "nameTaken" || failure === "nameRejected"
     ? translate(`library.draft.${failure}` as never)
     : undefined;
@@ -79,7 +95,7 @@ export function MakeCopyDialog(
         showCloseButton={false}
       >
         <DialogHeader className="flex-row items-center justify-between gap-2">
-          <DialogTitle>{translate("library.copy.title" as never)}</DialogTitle>
+          <DialogTitle>{translate(words.title as never)}</DialogTitle>
           <Button
             aria-label={translate("core.actions.close")}
             disabled={draft.pending}
@@ -130,7 +146,7 @@ export function MakeCopyDialog(
               />
             </FormField>
             <p className="text-sm text-foreground/70">
-              {translate("library.copy.note" as never, {
+              {translate(words.note as never, {
                 version: source.revision,
               })}
             </p>
@@ -164,7 +180,7 @@ export function MakeCopyDialog(
                 {translate(
                   (made !== null
                     ? "library.copy.retry"
-                    : "library.copy.submit") as never,
+                    : words.submit) as never,
                 )}
               </Button>
             </div>

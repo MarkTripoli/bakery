@@ -56,6 +56,7 @@ import { SkillPage } from "./pages/SkillPage.tsx";
 import { SkillUpdatePage } from "./pages/SkillUpdatePage.tsx";
 import { skillFilter, skillSearch } from "./pages/library/skills-state.ts";
 import { BuiltInWorkflowPage } from "./pages/BuiltInWorkflowPage.tsx";
+import { WorkflowTemplatesPage } from "./pages/WorkflowTemplatesPage.tsx";
 import { WorkflowPage } from "./pages/WorkflowPage.tsx";
 import { MachinesPage } from "./pages/MachinesPage.tsx";
 import { MachineDetailPage } from "./pages/MachineDetailPage.tsx";
@@ -347,6 +348,12 @@ export const routeCoverage = [
       "offline",
       "long-copy",
     ],
+  },
+  {
+    id: "library-workflow-templates",
+    path: "/library/workflows/templates",
+    classification: "production",
+    states: ["ready", "empty", "forbidden", "offline", "long-copy"],
   },
   {
     id: "library-workflow",
@@ -2003,6 +2010,15 @@ const workflowRoute = createRoute({
   component: () => (
     <WorkflowPage workflowId={workflowRoute.useParams().workflowId} />
   ),
+  errorComponent: ProtectedRouteError,
+});
+
+const workflowTemplatesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/workflows/templates",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: WorkflowTemplatesPage,
   errorComponent: ProtectedRouteError,
 });
 
@@ -3713,6 +3729,7 @@ const routeTree = rootRoute.addChildren([
   fileVersionRoute,
   filesPathRoute,
   libraryRoute,
+  workflowTemplatesRoute,
   workflowRoute,
   workflowEditorRoute,
   builtInWorkflowRoute,
