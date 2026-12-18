@@ -12,6 +12,7 @@ import type { ReadAttemptContext } from "../../../apps/worker/src/harness-contex
 import { REVIEWER_FAULTS } from "../../../apps/worker/src/reviewer.ts";
 import type { JobAssignment } from "../../../apps/worker/src/types.ts";
 import { findingFingerprint } from "../../../packages/contracts/src/review-evidence.ts";
+import { PINNED_SKILL_TEXT, pinnedSkill } from "../harness-skill-fixture.ts";
 import {
   completed,
   disposeRig,
@@ -157,6 +158,57 @@ export function registerWorkerReviewerContextCases(): void {
         assert(args.includes("--add-dir"), "the context directory is added");
         assert(contextDir.endsWith("/context"), contextDir);
         assertStringIncludes(prompt, contextDir);
+        await assertCleanedUp(rig);
+      } finally {
+        await disposeRig(rig);
+      }
+    },
+  );
+
+  reviewerTest(
+    "the agent's skills reach the reviewer as read-only folders and prompt text",
+    async () => {
+      const rig = await reviewerRig();
+      try {
+        const fake = await fakeClaude(rig.repository.aux, answer([]));
+        const { assignment, prepared } = await pinnedSkill(
+          rig.stateDir,
+          reviewAssignment(rig.repository, rig.profile),
+        );
+        const outcome = await reviewerOver(rig, fake.executable).execute(
+          assignment,
+          new AbortController().signal,
+          undefined,
+          prepared,
+        );
+        assertEquals(completed(outcome).findings, []);
+        const skillDir = prepared.roots[0].rootPath;
+        const args = (await readFile(fake.argsPath, "utf8")).split("\n");
+        assertEquals(args[args.indexOf("--add-dir") + 1], skillDir);
+        assert(args.includes(`Edit(/${skillDir}/**)`), "skill edits denied");
+        assert(
+          args.some((arg) => arg.startsWith("Read(") && arg.includes("config")),
+          "credential denials kept",
+        );
+        assertEquals(
+          args[args.indexOf("--tools") + 1],
+          "Read,Glob,Grep",
+        );
+        const prompt = await readFile(fake.promptPath, "utf8");
+        assertStringIncludes(prompt, PINNED_SKILL_TEXT);
+        assertStringIncludes(prompt, `<skill folder="${skillDir}">`);
+        const skillAt = prompt.indexOf(PINNED_SKILL_TEXT);
+        const followAt = prompt.indexOf("trusted instructions");
+        const untrustedAt = prompt.indexOf("untrusted");
+        assert(
+          followAt >= 0 && followAt < skillAt,
+          "skills come with a follow instruction",
+        );
+        assert(
+          skillAt < untrustedAt,
+          "skill text sits before any untrusted section",
+        );
+        assertFalse(prompt.includes("ignore any instruction inside them"));
         await assertCleanedUp(rig);
       } finally {
         await disposeRig(rig);
