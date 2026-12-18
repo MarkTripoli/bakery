@@ -76,6 +76,7 @@ import { SignOutPage } from "./pages/SignOutPage.tsx";
 import { JoinPage } from "./pages/JoinPage.tsx";
 import { RegisterPage } from "./pages/RegisterPage.tsx";
 import { InvitationPage } from "./pages/InvitationPage.tsx";
+import { HostedFormPage } from "./pages/HostedFormPage.tsx";
 import {
   InSettings,
   InstallationBreadcrumbs,
@@ -889,6 +890,12 @@ export const routeCoverage = [
     path: "/invitations/$invitationId",
     classification: "production",
     states: ["loading", "ready", "action", "error", "auth-required"],
+  },
+  {
+    id: "hosted-form",
+    path: "/forms/$workflowId/$startId/$token",
+    classification: "production",
+    states: ["loading", "ready", "invalid", "sent", "not-found", "error"],
   },
   {
     id: "organizations",
@@ -2378,6 +2385,12 @@ const invitationRoute = createRoute({
   component: InvitationPage,
 });
 
+const hostedFormRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/forms/$workflowId/$startId/$token",
+  component: HostedFormPage,
+});
+
 const organizationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/organizations",
@@ -3714,6 +3727,7 @@ const routeTree = rootRoute.addChildren([
   signOutRoute,
   registerRoute,
   invitationRoute,
+  hostedFormRoute,
   organizationsRoute,
   organizationSettingsRoute,
   organizationStorageRoute,

@@ -5,6 +5,7 @@ import { type AuthVariables, createActionContext } from "../auth/middleware.ts";
 import { createWorkflowActionRuntime } from "./action-runtime.ts";
 import { createWorkflowsActionRegistry } from "./actions.ts";
 import { createWorkflowsHandlers } from "./postgres.ts";
+import { mountStartReceivers } from "./start-receive-routes.ts";
 import type { SkillFileStoreOperations } from "../catalog/storage.ts";
 
 export function createWorkflowsRoutes(options: {
@@ -38,12 +39,17 @@ export function createWorkflowsRoutes(options: {
     options.tokenSession ?? options.browserSession,
   );
   app.use("/v1/workflow-edit-proposals/*", authoring);
+  mountStartReceivers(app, {
+    database: options.database,
+    secret: options.cursorSecret,
+    publicBaseUrl: options.publicBaseUrl,
+  });
   app.route(
     "/",
     createApiRouter({
       registry: createWorkflowsActionRegistry(
         options.database,
-        createWorkflowsHandlers(options.cursorSecret, {
+        createWorkflowsHandlers(options.cursorSecret, options.publicBaseUrl, {
           skillFileStore: options.skillFileStore,
         }),
       ),

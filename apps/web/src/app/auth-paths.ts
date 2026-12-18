@@ -75,7 +75,8 @@ export function isPublicAuthPath(pathname: string): boolean {
   ] as const;
   if (
     publicAuthPaths.includes(pathname as (typeof publicAuthPaths)[number]) ||
-    pathname.startsWith("/invitations/")
+    pathname.startsWith("/invitations/") ||
+    pathname.startsWith("/forms/")
   ) {
     return true;
   }

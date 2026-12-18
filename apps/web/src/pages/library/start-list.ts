@@ -1,6 +1,8 @@
 import {
   WORKFLOW_START_MAX_BUDGET_USD,
   type WorkflowStart,
+  type WorkflowStartField,
+  WorkflowStartFieldSchema,
   WorkflowStartsSchema,
 } from "@bakery/contracts/workflow-starts";
 import { canonicalJson } from "../projects/repository-state.ts";
@@ -15,7 +17,13 @@ export type StartNeed = {
 export type StartProblem = {
   readonly startId: string;
   readonly number: number;
-  readonly kind: "repository" | "title" | "text" | "unsupported" | "budget";
+  readonly kind:
+    | "repository"
+    | "title"
+    | "text"
+    | "unsupported"
+    | "budget"
+    | "field";
   readonly name: string;
 };
 
@@ -124,6 +132,7 @@ export function withBriefInput(
 
 const AMOUNT = /^(\d+(\.\d*)?|\.\d+)$/;
 const BUDGET_PROBLEM_NAME = "@budget";
+const FIELDS_PROBLEM_NAME = "@fields";
 
 function amount(text: string): number | null {
   const trimmed = text.trim();
@@ -195,17 +204,112 @@ export function toEvent(
   return withRepository(next, need, repository);
 }
 
+export type AddressedKind = "webhook" | "form";
+
+export function isAddressed(
+  on: WorkflowStart["on"],
+): on is Extract<WorkflowStart["on"], { kind: AddressedKind }> {
+  return on.kind === "webhook" || on.kind === "form";
+}
+
+export function placedByInputs(on: WorkflowStart["on"]): boolean {
+  return on.kind === "schedule" || isAddressed(on);
+}
+
+export function newAddressKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-")
+    .replaceAll("/", "_");
+}
+
+export function toAddressed(
+  start: DraftStart,
+  on:
+    | { readonly kind: "webhook" }
+    | { readonly kind: "form"; readonly title: string },
+  field: WorkflowStartField,
+  repository: StartRepository | undefined,
+): DraftStart {
+  const held = isAddressed(start.on) ? start.on : null;
+  const key = held?.key ?? newAddressKey();
+  const fields = held?.fields.length ? held.fields : [field];
+  const next: DraftStart = on.kind === "form"
+    ? {
+      ...start,
+      on: {
+        kind: "form",
+        key,
+        title: held?.kind === "form" ? held.title : on.title,
+        fields,
+      },
+    }
+    : { ...start, on: { kind: "webhook", key, fields: held?.fields ?? [] } };
+  return withTextInput(
+    next,
+    SCHEDULE_REPOSITORY.name,
+    textInput(start, SCHEDULE_REPOSITORY.name) || (repository?.id ?? ""),
+  );
+}
+
+export function withFields(
+  start: WorkflowStart,
+  fields: readonly WorkflowStartField[],
+): WorkflowStart {
+  return isAddressed(start.on)
+    ? { ...start, on: { ...start.on, fields: [...fields] } }
+    : start;
+}
+
+export function fieldNameOf(label: string): string {
+  const words = label.normalize("NFKD").replace(/[^A-Za-z0-9]+/g, " ").trim()
+    .split(" ").filter((word) => word !== "");
+  const joined = words.map((word, index) =>
+    index === 0
+      ? word.toLowerCase()
+      : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+  ).join("");
+  const name = /^[A-Za-z]/.test(joined) ? joined : `field${joined}`;
+  return name.slice(0, 64);
+}
+
+function badFields(start: WorkflowStart): boolean {
+  if (!isAddressed(start.on)) return false;
+  const names = start.on.fields.map((field) => field.name);
+  return new Set(names).size !== names.length ||
+    (start.on.kind === "form" &&
+      (start.on.fields.length === 0 || start.on.title.trim() === "")) ||
+    start.on.fields.some((field) =>
+      !WorkflowStartFieldSchema.safeParse(field).success
+    );
+}
+
+function suppliedByFields(start: WorkflowStart, need: StartNeed): boolean {
+  return isAddressed(start.on) &&
+    start.on.fields.some((field) => field.name === need.name);
+}
+
 export function startProblems(
   starts: readonly DraftStart[],
   needs: readonly StartNeed[],
 ): readonly StartProblem[] {
   return starts.flatMap((start, index) => {
-    const unplaced = start.on.kind === "schedule" &&
+    const unplaced = placedByInputs(start.on) &&
         !needs.some((need) => need.kind === "repository") &&
         textInput(start, SCHEDULE_REPOSITORY.name).trim() === ""
       ? [SCHEDULE_REPOSITORY]
       : [];
-    const required = [...unplaced, ...needs];
+    const required = [
+      ...unplaced,
+      ...needs.filter((need) => !suppliedByFields(start, need)),
+    ];
+    const fields: readonly StartProblem[] = badFields(start)
+      ? [{
+        startId: start.id,
+        number: index + 1,
+        kind: "field",
+        name: FIELDS_PROBLEM_NAME,
+      }]
+      : [];
     const budget: readonly StartProblem[] = start.budgetTyped === undefined
       ? []
       : [{
@@ -229,7 +333,7 @@ export function startProblems(
         }]
         : [];
     });
-    return [...missingInputs, ...budget];
+    return [...missingInputs, ...fields, ...budget];
   });
 }
 

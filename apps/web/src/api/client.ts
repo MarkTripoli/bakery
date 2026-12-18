@@ -548,6 +548,8 @@ export type SkillUseGrant = SkillUseGrantListResponse["items"][number];
 export type SkillSource = ClientOutputMap["SkillSource"];
 export type WorkflowVersionListResponse =
   ClientOutputMap["Page<WorkflowVersion>"];
+export type WorkflowStartAddressResponse =
+  ClientOutputMap["WorkflowStartAddress"];
 export type WorkflowDraftRevisionListResponse =
   ClientOutputMap["Page<WorkflowDraftRevision>"];
 export type WorkflowDraftRevisionResponse =
@@ -2862,6 +2864,13 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowDraftRevisionListResponse>>;
+  readonly getWorkflowStartAddress: (options: {
+    readonly organizationId: string;
+    readonly workflowId: string;
+    readonly startId: string;
+    readonly key: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowStartAddressResponse>>;
   readonly undoWorkflowDraft: (options: {
     readonly organizationId: string;
     readonly workflowId: string;
@@ -9420,6 +9429,25 @@ export function createBakeryApiClient({
             id: options.workflowId,
             ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
             ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getWorkflowStartAddress(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowStartAddresses.get"](
+          {
+            id: options.workflowId,
+            startId: options.startId,
+            key: options.key,
           },
           { signal: options.signal },
         );

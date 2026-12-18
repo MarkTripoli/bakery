@@ -18043,6 +18043,37 @@ const transportSchemas = {
         }
       ],
       "description": "One input a person sends to the Android emulator of a task from the Simulator tab: a tap, a key press or typed text. The server passes it to the emulator on the task's machine and keeps nothing of it."
+    },
+    "WorkflowStartAddressGet": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true,
+          "description": "Workflow whose start the address belongs to; this is the {id} path segment."
+        },
+        {
+          "name": "startId",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": "Identifier of the webhook or form start within the workflow's versions; this is the {startId} path segment."
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 16,
+            "maxLength": 64
+          },
+          "description": "Address key the start carries in the version being edited; a new key gives a new address and signing secret."
+        }
+      ],
+      "description": "Asks for the public address of one webhook or form start, as an editor of the workflow sees it in the start's settings."
     }
   },
   "projections": {
@@ -45565,6 +45596,27 @@ const transportSchemas = {
       "description": "The answer to one input sent to a task's emulator: whether the machine delivered it to the device.",
       "fieldDescriptions": {
         "accepted": "True once the emulator on the task's machine has taken the input; a failure is an error response instead, so this is always true."
+      }
+    },
+    "WorkflowStartAddress": {
+      "fields": [
+        "webhookUrl",
+        "formUrl",
+        "signingSecret",
+        "live"
+      ],
+      "fieldTypes": {
+        "webhookUrl": "string",
+        "formUrl": "string",
+        "signingSecret": "string",
+        "live": "boolean"
+      },
+      "description": "Public address of one webhook or form start and the secret a webhook sender signs each body with. The address only starts runs while the version in use carries the same start and key.",
+      "fieldDescriptions": {
+        "webhookUrl": "Web address a sending app posts JSON to, signed with the signing secret.",
+        "formUrl": "Web address of the hosted form people open and fill in.",
+        "signingSecret": "Secret a webhook sender uses to sign each body with HMAC-SHA256, sent as sha256= and the hex digest in the X-Bakery-Signature header.",
+        "live": "Whether the workflow is switched on and the version in use carries this start with this key, so the address starts runs now."
       }
     }
   },

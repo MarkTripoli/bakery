@@ -577,3 +577,43 @@ function topmost(element: Element): boolean {
   );
   return hit !== null && element.contains(hit);
 }
+
+test.describe("workflow editor: form and webhook starts", () => {
+  test("a form start takes typed fields and shows its link until it goes live", async ({ page }) => {
+    const server = await editor(page);
+    const keys: string[] = [];
+    await page.route(
+      (url) => url.pathname.startsWith(`/v1/workflows/${WORKFLOW.id}/starts/`),
+      (route) => {
+        keys.push(new URL(route.request().url()).searchParams.get("key") ?? "");
+        return route.fulfill(json({
+          webhookUrl: "http://localhost/v1/workflow-hooks/a/b/c",
+          formUrl: "http://localhost/forms/a/b/c",
+          signingSecret: "bkwhsec_example",
+          live: false,
+        }));
+      },
+    );
+    await openStart(page);
+    await add(page).click();
+    await field(page, "When").selectOption("@form");
+    await expect(page.getByTestId("start-fields-editor")).toBeVisible();
+    await expect(page.getByTestId("start-address-state")).toHaveAttribute(
+      "data-live",
+      "false",
+    );
+    await expect(page.getByRole("textbox", { name: "Form link" }))
+      .toHaveValue("http://localhost/forms/a/b/c");
+    await expect.poll(() => {
+      const saved = server.saves.at(-1)?.[0] as
+        | { on?: { kind?: string; fields?: unknown[] } }
+        | undefined;
+      return saved?.on?.kind === "form" ? saved.on.fields?.length : 0;
+    }).toBe(1);
+    await expect(startCard(page)).toContainText("Contact us form is filled in");
+    expect(
+      keys.length > 0 && keys.every((key) => /^[A-Za-z0-9_-]{24}$/.test(key)),
+    )
+      .toBe(true);
+  });
+});

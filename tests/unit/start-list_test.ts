@@ -8,6 +8,7 @@ import { neutralFieldsOf } from "../../apps/server/src/modules/integrations/neut
 import {
   chosenRepository,
   eventRepositoryId,
+  fieldNameOf,
   inputLabel,
   newStart,
   otherFilters,
@@ -15,10 +16,12 @@ import {
   startNeeds,
   startProblems,
   startsOfVersion,
+  toAddressed,
   toEvent,
   toSchedule,
   withBriefInput,
   withBudget,
+  withFields,
   withRepository,
   withTextInput,
 } from "../../apps/web/src/pages/library/start-list.ts";
@@ -238,4 +241,115 @@ test("an input is labelled with words, not its raw name", () => {
     ["planX", "XMLHttpRequest", "base_URL", "v2API"].map(inputLabel),
     ["Plan x", "XML http request", "Base URL", "V2 API"],
   );
+});
+
+const MESSAGE = {
+  name: "message",
+  label: "Message",
+  type: "longText",
+  required: true,
+} as const;
+
+test("a form start is valid for the contract, placed in a repository, with a fresh key", () => {
+  const form = toAddressed(
+    newStart([]),
+    { kind: "form", title: "Talk to sales" },
+    MESSAGE,
+    REPOSITORY,
+  );
+  assertEquals(
+    WorkflowStartsSchema.safeParse([savedStart(form)]).success,
+    true,
+  );
+  assertEquals(form.inputs, { repositoryId: REPOSITORY.id });
+  assertEquals(form.on.kind === "form" && form.on.fields, [MESSAGE]);
+  const other = toAddressed(
+    newStart([]),
+    { kind: "webhook" },
+    MESSAGE,
+    REPOSITORY,
+  );
+  assertEquals(
+    form.on.kind === "form" && other.on.kind === "webhook" &&
+      form.on.key !== other.on.key && /^[A-Za-z0-9_-]{24}$/.test(form.on.key),
+    true,
+  );
+});
+
+test("switching a form to a webhook keeps its key, fields and repository", () => {
+  const form = toAddressed(
+    newStart([]),
+    { kind: "form", title: "Talk to sales" },
+    MESSAGE,
+    REPOSITORY,
+  );
+  const hook = toAddressed(form, { kind: "webhook" }, MESSAGE, undefined);
+  assertEquals(hook.on.kind, "webhook");
+  assertEquals(
+    hook.on.kind === "webhook" && form.on.kind === "form" &&
+      hook.on.key === form.on.key,
+    true,
+  );
+  assertEquals(hook.on.kind === "webhook" && hook.on.fields, [MESSAGE]);
+  assertEquals(hook.inputs, { repositoryId: REPOSITORY.id });
+  const back = toEvent(hook, "work_item.opened", undefined, [REPOSITORY]);
+  assertEquals(back.on, {
+    kind: "event",
+    eventKind: "work_item.opened",
+    filter: { repositoryId: 42 },
+  });
+});
+
+test("a form or webhook start needs a repository and well-formed fields", () => {
+  const unplaced = toAddressed(
+    newStart([]),
+    { kind: "webhook" },
+    MESSAGE,
+    undefined,
+  );
+  assertEquals(startProblems([unplaced], []).map((one) => one.kind), [
+    "repository",
+  ]);
+  const form = toAddressed(
+    newStart([]),
+    { kind: "form", title: "Talk to sales" },
+    MESSAGE,
+    REPOSITORY,
+  );
+  assertEquals(startProblems([form], []), []);
+  const twice = withFields(form, [MESSAGE, MESSAGE]);
+  assertEquals(startProblems([twice], []).map((one) => one.kind), ["field"]);
+  assertEquals(
+    startProblems([withFields(form, [])], []).map((one) => one.kind),
+    ["field"],
+  );
+  assertEquals(
+    startProblems([withFields(form, [{ ...MESSAGE, name: "9lives" }])], [])
+      .map((one) => one.kind),
+    ["field"],
+  );
+});
+
+test("a required workflow input a field fills is not asked for again", () => {
+  const form = toAddressed(
+    newStart([]),
+    { kind: "form", title: "Talk to sales" },
+    { ...MESSAGE, name: "instructions" },
+    REPOSITORY,
+  );
+  const needs = startNeeds({
+    inputs: { instructions: { type: "string", required: true } },
+  });
+  assertEquals(startProblems([form], needs), []);
+  assertEquals(
+    startProblems([withFields(form, [MESSAGE])], needs).map((one) => one.name),
+    ["instructions"],
+  );
+});
+
+test("a field label becomes an input name a workflow can read", () => {
+  assertEquals(fieldNameOf("Company name"), "companyName");
+  assertEquals(fieldNameOf("E-mail address!"), "eMailAddress");
+  assertEquals(fieldNameOf("2024 budget"), "field2024Budget");
+  assertEquals(fieldNameOf("Café"), "cafe");
 });
