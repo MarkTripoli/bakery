@@ -5,6 +5,9 @@ import {
   connectedMappingDigest,
   connectedMappingRevision,
   type ConnectedRepositoryRow,
+  connectedSourceFailureRecord,
+  fetchConnectedBaseBundle,
+  LAUNCHER_STDERR_TAIL_CHARACTERS,
   fetchConnectedRepositorySnapshot,
   packReachedSizeCap,
   SNAPSHOT_PACK_BYTES,
@@ -143,4 +146,55 @@ test("a failed snapshot fetch that left a pack at the 256 MiB cap rejects as too
     await fetchReasonWithPackOf(SNAPSHOT_PACK_BYTES - 1),
     "source_unreadable",
   );
+});
+
+test("a launcher failure record names its stage, keeps a bounded stderr tail and never the token", () => {
+  const token = "ghs_secretvalue";
+  const basic = btoa(`x-access-token:${token}`);
+  const stderr = new TextEncoder().encode(
+    `${"x".repeat(5000)} sent ${token} as ${basic}\nfatal: could not read`,
+  );
+  const record = connectedSourceFailureRecord("fetch", 128, stderr, token);
+  assertEquals(record.stage, "fetch");
+  assertEquals(record.exitCode, 128);
+  assertEquals(record.stderrTail.length, LAUNCHER_STDERR_TAIL_CHARACTERS);
+  assertEquals(record.stderrTail.includes(token), false);
+  assertEquals(record.stderrTail.includes(basic), false);
+  assertEquals(
+    record.stderrTail.endsWith(
+      "sent [redacted] as [redacted]\nfatal: could not read",
+    ),
+    true,
+  );
+});
+
+test("a base bundle whose fetch fails logs the fetch stage with git's stderr and answers source_unreadable", async () => {
+  const token = "ghs_basebundletoken";
+  const warnings: Record<string, unknown>[] = [];
+  const original = console.warn;
+  console.warn = (line: unknown) => {
+    warnings.push(JSON.parse(String(line)));
+  };
+  try {
+    const error = await assertRejects(
+      () =>
+        fetchConnectedBaseBundle(
+          { row, token },
+          { readToken: null, gitOrigin: "http://127.0.0.1:1" },
+          "b".repeat(40),
+          new AbortController().signal,
+        ),
+      StandardError,
+    );
+    assertEquals(error.params?.reason, "source_unreadable");
+  } finally {
+    console.warn = original;
+  }
+  assertEquals(warnings.length, 1);
+  const [warning] = warnings;
+  assertEquals(warning?.event, "connected_source_stage_failed");
+  assertEquals(warning?.stage, "fetch");
+  assertEquals(warning?.exitCode, 128);
+  assertEquals(String(warning?.stderrTail).includes("127.0.0.1"), true);
+  assertEquals(JSON.stringify(warning).includes(token), false);
 });
