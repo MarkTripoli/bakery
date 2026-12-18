@@ -216,6 +216,25 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
   assertFalse(args.includes("Bash"));
 });
 
+test("the Claude build prompt says the agent has file tools only and no shell", async () => {
+  const scratch = await prepareScratchRepository("bakery-claude-no-shell-");
+  const promptPath = `${scratch.dir}/prompt.txt`;
+  const fake = await fakeClaude(
+    scratch.dir,
+    `cat > '${promptPath}'
+printf '%s\\n' '{"type":"system","subtype":"init","session_id":"${SESSION_ID}","claude_code_version":"2.1.0"}'
+printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_id":"${SESSION_ID}"}'`,
+  );
+  const outcome = await executorFor(scratch.dir, fake).execute(
+    await assignment(scratch.dir),
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "completed");
+  const prompt = await readFile(promptPath, "utf8");
+  assert(prompt.includes("You have file tools only and cannot run commands."));
+  assert(prompt.includes("handled by Bakery."));
+});
+
 test("Claude completes after a tool result line larger than 64 KiB", async () => {
   const scratch = await prepareScratchRepository("bakery-claude-long-line-");
   const fake = await fakeClaude(
