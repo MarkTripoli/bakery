@@ -225,7 +225,7 @@ for (
         .toContainText("1");
       await expect(readouts.filter({ hasText: "Machines online" }))
         .toContainText("of 3");
-      await expect(readouts.filter({ hasText: "Released this week" }))
+      await expect(readouts.filter({ hasText: "Merged this week" }))
         .toContainText("28");
       await expect(main.getByText(/mac-mini-qa last checked in/))
         .toBeVisible();

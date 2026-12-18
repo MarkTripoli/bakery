@@ -336,12 +336,13 @@ function Graph(
   return (
     <div
       data-pan
-      className="absolute inset-0 flex touch-pan-x touch-pan-y overflow-auto overscroll-contain p-4"
+      data-testid="overview-graph"
+      className="flex touch-pan-x touch-pan-y overflow-x-auto overscroll-contain rounded-xl border border-border bg-card/40 p-4"
     >
       <div
         role="group"
         aria-label={translate("overview.graph.label")}
-        className="relative m-auto shrink-0"
+        className="relative shrink-0"
         style={{ width: rem(GRAPH_WIDTH), height: rem(height) }}
       >
         <svg
@@ -356,15 +357,7 @@ function Graph(
               ? undefined
               : machineRow.get(task.machineId);
             if (target === undefined) {
-              return task.state === "waiting"
-                ? (
-                  <path
-                    key={task.id}
-                    d={`M${TASK_WIDTH} ${middle(index)} H${TASK_WIDTH + 60}`}
-                    strokeDasharray="2 5"
-                  />
-                )
-                : null;
+              return null;
             }
             const from = middle(index);
             const to = middle(target);
@@ -472,30 +465,39 @@ function NeedsYou({ items }: { readonly items: readonly NeedsYouItem[] }) {
       data-testid="overview-needs"
       className="flex min-h-0 flex-col rounded-xl border border-border bg-card/80 backdrop-blur-sm"
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls="overview-needs-body"
-        onClick={() => setOpen(!open)}
-        className="flex min-h-12 items-center gap-2.5 px-4 py-2 text-left text-sm font-medium xl:hidden"
-      >
-        <Dot tone={items.length > 0 ? "needs" : "ok"} />
-        <span className="min-w-0 flex-1">
-          {translate("overview.needs.count", { count: items.length })}
+      <div className="flex min-h-12 items-center gap-2 pr-4 xl:hidden">
+        <h2 className="min-w-0 flex-1 text-sm">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="overview-needs-body"
+            onClick={() => setOpen(!open)}
+            className="flex min-h-12 w-full items-center gap-2.5 py-2 pl-4 text-left text-sm font-medium"
+          >
+            <Dot tone={items.length > 0 ? "needs" : "ok"} />
+            <span className="min-w-0 flex-1">
+              {translate("overview.needs.count", { count: items.length })}
+            </span>
+            <ChevronUpIcon
+              aria-hidden="true"
+              className={cn(
+                "size-5 shrink-0 text-muted-foreground transition-transform",
+                open && "rotate-180",
+              )}
+            />
+          </button>
+        </h2>
+        <span className="inline-flex min-h-10 shrink-0 items-center text-xs">
+          <AppLink href="/notifications" variant="quiet">
+            {translate("overview.needs.openInbox")}
+          </AppLink>
         </span>
-        <ChevronUpIcon
-          aria-hidden="true"
-          className={cn(
-            "size-5 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-180",
-          )}
-        />
-      </button>
+      </div>
       <div
         id="overview-needs-body"
         className={cn("min-h-0 flex-col xl:flex", open ? "flex" : "hidden")}
       >
-        <div className="flex min-h-12 items-center gap-2.5 px-4 py-2 text-sm font-medium">
+        <div className="hidden min-h-12 items-center gap-2.5 px-4 py-2 text-sm font-medium xl:flex">
           <Dot tone={items.length > 0 ? "needs" : "ok"} />
           <h2 id="overview-needs-title" className="min-w-0 flex-1 text-sm">
             {translate("overview.needs.title")}
@@ -554,6 +556,10 @@ function Week({ days }: { readonly days: readonly WeekDay[] }) {
     1,
     ...days.map((day) => Math.max(day.started, day.released ?? 0)),
   );
+  const totalStarted = days.reduce((sum, day) => sum + day.started, 0);
+  const totalMerged = days.some((day) => day.released === null)
+    ? null
+    : days.reduce((sum, day) => sum + (day.released ?? 0), 0);
   const dayName = (at: string) =>
     formatDate(new Date(at), locale, { weekday: "short", timeZone: "UTC" });
   return (
@@ -575,14 +581,16 @@ function Week({ days }: { readonly days: readonly WeekDay[] }) {
               aria-hidden="true"
               className="size-2 rounded-xs bg-foreground/60"
             />
-            {translate("overview.week.started")}
+            {translate("overview.week.startedTotal", { count: totalStarted })}
           </span>
           <span className="flex items-center gap-1.5">
             <span
               aria-hidden="true"
               className="size-2 rounded-xs bg-foreground/25"
             />
-            {translate("overview.week.released")}
+            {totalMerged === null
+              ? translate("overview.week.mergedUnknown")
+              : translate("overview.week.mergedTotal", { count: totalMerged })}
           </span>
         </div>
       </div>
@@ -592,19 +600,21 @@ function Week({ days }: { readonly days: readonly WeekDay[] }) {
       >
         {days.map((day) => {
           const name = dayName(day.at);
+          const summary = day.released === null
+            ? translate("overview.week.dayUnknown", {
+              day: name,
+              started: day.started,
+            })
+            : translate("overview.week.day", {
+              day: name,
+              started: day.started,
+              released: day.released,
+            });
           return (
             <li
               key={day.at}
-              aria-label={day.released === null
-                ? translate("overview.week.dayUnknown", {
-                  day: name,
-                  started: day.started,
-                })
-                : translate("overview.week.day", {
-                  day: name,
-                  started: day.started,
-                  released: day.released,
-                })}
+              title={summary}
+              aria-label={summary}
               className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
             >
               <div
@@ -625,9 +635,6 @@ function Week({ days }: { readonly days: readonly WeekDay[] }) {
                 className="text-xs whitespace-nowrap text-muted-foreground"
               >
                 {name}
-                <span className="max-md:hidden">
-                  {` ${day.started} · ${day.released ?? "–"}`}
-                </span>
               </span>
             </li>
           );
@@ -826,7 +833,7 @@ export function OverviewPage() {
         </header>
         {empty ? <OverviewEmpty /> : (
           <>
-            <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_23rem]">
+            <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_23rem] xl:items-start">
               {phone === true && !loading
                 ? (
                   <div className="max-xl:order-2">
@@ -834,16 +841,20 @@ export function OverviewPage() {
                   </div>
                 )
                 : (
-                  <CanvasFrame
-                    variant="fill"
-                    loading={loading}
-                    aria-label={translate("overview.graph.label")}
-                    className="max-xl:order-2"
-                  >
-                    {loading
-                      ? null
-                      : <Graph tasks={taskList} machines={nodes} />}
-                  </CanvasFrame>
+                  loading
+                    ? (
+                      <CanvasFrame
+                        variant="fill"
+                        loading
+                        aria-label={translate("overview.graph.label")}
+                        className="max-xl:order-2"
+                      />
+                    )
+                    : (
+                      <div className="min-w-0 max-xl:order-2">
+                        <Graph tasks={taskList} machines={nodes} />
+                      </div>
+                    )
                 )}
               <div className="min-w-0 max-xl:order-1">
                 {loading ? null : <NeedsYou items={needsList} />}
