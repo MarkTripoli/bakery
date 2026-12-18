@@ -77,7 +77,7 @@ test.describe("workflow editor: how it starts", () => {
     await still(page, "starts-event");
   });
 
-  test("without spend limits an trigger asks for no spend amount", async ({ page }) => {
+  test("without spend limits a trigger asks for no spend amount", async ({ page }) => {
     const server = await editor(page, { spendLimits: false });
     await openStart(page);
     await add(page).click();
@@ -634,5 +634,70 @@ test.describe("workflow editor: form and webhook starts", () => {
       keys.length > 0 && keys.every((key) => /^[A-Za-z0-9_-]{24}$/.test(key)),
     )
       .toBe(true);
+  });
+});
+
+const HOSTED = "/forms/" + WORKFLOW.id + "/intake/HostedToken0000000000000000";
+const HOSTED_API = "**/v1/workflow-forms/**";
+
+test.describe("hosted form", () => {
+  test("a form that cannot load says so and offers another try", async ({ page }) => {
+    await installWorkflowEditor(page);
+    await page.route(HOSTED_API, (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ title: "Unavailable", status: 503 }),
+      }));
+    await page.goto(HOSTED);
+    const error = page.getByTestId("hosted-form-error");
+    await expect(error).toContainText("This form couldn't load");
+    await expect(error).toContainText(
+      "Try again in a moment. If it keeps happening, ask whoever sent you the link.",
+    );
+    await expect(page.getByRole("button", { name: "Try again" }))
+      .toBeVisible();
+    await still(page, "hosted-form-error");
+  });
+
+  test("a required yes or no question is marked and says what is wrong", async ({ page }) => {
+    await installWorkflowEditor(page);
+    await page.route(
+      HOSTED_API,
+      (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              title: "Book a demo",
+              fields: [{
+                name: "agree",
+                label: "May we email you?",
+                type: "yesNo",
+                required: true,
+              }],
+            }),
+          })
+          : route.fulfill({
+            status: 422,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              title: "Invalid",
+              status: 422,
+              issues: [{ path: ["values", "agree"], message: "Required" }],
+            }),
+          }),
+    );
+    await page.goto(HOSTED);
+    const question = page.locator("[data-slot='form-field']");
+    await expect(question).toContainText("May we email you?");
+    await expect(question.locator("label > span[aria-hidden='true']"))
+      .toHaveText("*");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(question).toContainText("Fill this in with a valid value.");
+    await expect(page.getByRole("checkbox", { name: "May we email you?" }))
+      .toHaveAttribute("aria-invalid", "true");
+    await still(page, "hosted-form-yes-no-required");
   });
 });

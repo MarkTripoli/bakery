@@ -22,6 +22,8 @@ import {
 import {
   START_DELIVERY_HEADER,
   START_SIGNATURE_HEADER,
+  START_TIMESTAMP_HEADER,
+  START_TIMESTAMP_TOLERANCE_SECONDS,
 } from "./start-address.ts";
 import {
   type AddressKind,
@@ -34,6 +36,7 @@ import {
 export const START_RECEIVE_MAX_BODY_BYTES = 65_536;
 export const START_RECEIVE_DEADLINE_MS = 9_000;
 const DELIVERY_KEY = /^[\x21-\x7e]{1,200}$/;
+const TIMESTAMP = /^\d{1,12}$/;
 
 export type StartReceiveOptions = Readonly<{
   database: PgDatabase;
@@ -63,27 +66,58 @@ function parsedJson(body: Uint8Array): unknown {
   }
 }
 
+function suppliedKeyOf(context: AddressContext): string | undefined {
+  const supplied = context.req.header(START_DELIVERY_HEADER);
+  if (supplied !== undefined && !DELIVERY_KEY.test(supplied)) throw malformed();
+  return supplied;
+}
+
 async function deliveryKeyOf(
-  context: AddressContext,
+  supplied: string | undefined,
   body: Uint8Array<ArrayBuffer>,
 ): Promise<string> {
-  const supplied = context.req.header(START_DELIVERY_HEADER);
-  if (supplied === undefined) return `body:${await sha256Hex(body)}`;
-  if (!DELIVERY_KEY.test(supplied)) throw malformed();
-  return `key:${supplied}`;
+  return supplied === undefined
+    ? `body:${await sha256Hex(body)}`
+    : `key:${supplied}`;
+}
+
+function freshTimestampOf(context: AddressContext): string | null {
+  const stamp = context.req.header(START_TIMESTAMP_HEADER);
+  if (stamp === undefined || !TIMESTAMP.test(stamp)) return null;
+  const drift = Math.abs(Date.now() / 1000 - Number(stamp));
+  return drift <= START_TIMESTAMP_TOLERANCE_SECONDS ? stamp : null;
+}
+
+function signedStartMessage(
+  timestamp: string,
+  deliveryKey: string | undefined,
+  body: Uint8Array,
+): Uint8Array {
+  const head = new TextEncoder().encode(
+    `${timestamp}.${deliveryKey ?? ""}.`,
+  );
+  const message = new Uint8Array(head.byteLength + body.byteLength);
+  message.set(head, 0);
+  message.set(body, head.byteLength);
+  return message;
 }
 
 function signed(
   context: AddressContext,
   signingSecret: string,
+  deliveryKey: string | undefined,
   body: Uint8Array,
 ): boolean {
+  const timestamp = freshTimestampOf(context);
   const presented = parseSignatureHeader(
     context.req.header(START_SIGNATURE_HEADER) ?? null,
   );
-  return presented !== null && equalDigests(
+  return timestamp !== null && presented !== null && equalDigests(
     presented,
-    hmacSha256(new TextEncoder().encode(signingSecret), body),
+    hmacSha256(
+      new TextEncoder().encode(signingSecret),
+      signedStartMessage(timestamp, deliveryKey, body),
+    ),
   );
 }
 
@@ -146,13 +180,14 @@ async function receive(
             submission.data.values,
           );
         }
-        if (!signed(context, found.signingSecret, body)) {
+        const supplied = suppliedKeyOf(context);
+        if (!signed(context, found.signingSecret, supplied, body)) {
           throw new StandardError({ code: "AUTH_INVALID" });
         }
         return await fireAddressedStart(
           transaction,
           found,
-          await deliveryKeyOf(context, body),
+          await deliveryKeyOf(supplied, body),
           parsedJson(body),
         );
       },

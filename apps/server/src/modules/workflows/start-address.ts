@@ -12,6 +12,8 @@ const SIGNING_PURPOSE = "bakery.workflow-start.signing.v1";
 export const SIGNING_SECRET_PREFIX = "bkwhsec_";
 export const START_SIGNATURE_HEADER = "x-bakery-signature";
 export const START_DELIVERY_HEADER = "idempotency-key";
+export const START_TIMESTAMP_HEADER = "x-bakery-timestamp";
+export const START_TIMESTAMP_TOLERANCE_SECONDS = 300;
 
 function derived(secret: string, purpose: string, start: AddressedStart) {
   return createHmac("sha256", secret).update(

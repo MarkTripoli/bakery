@@ -104,8 +104,24 @@ async function send(
   );
 }
 
-function signature(secret: string, body: string): string {
-  return `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
+function now(): string {
+  return String(Math.floor(Date.now() / 1000));
+}
+
+function signedHeaders(
+  secret: string,
+  body: string,
+  options: { key?: string; timestamp?: string } = {},
+): Record<string, string> {
+  const timestamp = options.timestamp ?? now();
+  const digest = createHmac("sha256", secret)
+    .update(`${timestamp}.${options.key ?? ""}.${body}`)
+    .digest("hex");
+  return {
+    "x-bakery-timestamp": timestamp,
+    "x-bakery-signature": `sha256=${digest}`,
+    ...(options.key === undefined ? {} : { "idempotency-key": options.key }),
+  };
 }
 
 test("a hosted form starts one run with the typed values, once per submission", () =>
@@ -188,7 +204,7 @@ test("a signed webhook starts one run with the typed body, and an unsigned one s
       await send(fixture, hookPath, {
         method: "POST",
         body,
-        headers: { "x-bakery-signature": signature("wrong", body) },
+        headers: signedHeaders("wrong", body),
       }),
       401,
     );
@@ -197,10 +213,9 @@ test("a signed webhook starts one run with the typed body, and an unsigned one s
     const signed = {
       method: "POST" as const,
       body,
-      headers: {
-        "x-bakery-signature": signature(address.signingSecret, body),
-        "idempotency-key": "ticket-4521",
-      },
+      headers: signedHeaders(address.signingSecret, body, {
+        key: "ticket-4521",
+      }),
     };
     assertEquals(
       await expectJson(await send(fixture, hookPath, signed), 202),
@@ -217,11 +232,104 @@ test("a signed webhook starts one run with the typed body, and an unsigned one s
       await send(fixture, hookPath, {
         method: "POST",
         body: missing,
-        headers: {
-          "x-bakery-signature": signature(address.signingSecret, missing),
-        },
+        headers: signedHeaders(address.signingSecret, missing),
       }),
       422,
     );
     assertEquals((await s.runs()).length, 1);
+  }));
+
+test("a webhook delivery is bound to its timestamp and key, and a repeat inside the window starts nothing", () =>
+  withWorkerFixture(async (fixture) => {
+    const s = await setUp(fixture, {
+      kind: "webhook",
+      key: KEY,
+      fields: [{ ...FIELD, type: "text" }],
+    });
+    const address = await s.address();
+    const hookPath = pathOf(address.webhookUrl);
+    const body = JSON.stringify({ instructions: "Triage ticket 77" });
+    const original = signedHeaders(address.signingSecret, body, {
+      key: "ticket-77",
+    });
+
+    assertEquals(
+      await expectJson(
+        await send(fixture, hookPath, {
+          method: "POST",
+          body,
+          headers: original,
+        }),
+        202,
+      ),
+      { status: "started" },
+    );
+
+    await expectJson(
+      await send(fixture, hookPath, {
+        method: "POST",
+        body,
+        headers: { ...original, "idempotency-key": "ticket-78" },
+      }),
+      401,
+    );
+
+    const withoutKey = Object.fromEntries(
+      Object.entries(original).filter(([name]) => name !== "idempotency-key"),
+    );
+    await expectJson(
+      await send(fixture, hookPath, {
+        method: "POST",
+        body,
+        headers: withoutKey,
+      }),
+      401,
+    );
+
+    await expectJson(
+      await send(fixture, hookPath, {
+        method: "POST",
+        body,
+        headers: signedHeaders(address.signingSecret, body, {
+          key: "ticket-79",
+          timestamp: String(Math.floor(Date.now() / 1000) - 301),
+        }),
+      }),
+      401,
+    );
+
+    assertEquals(
+      await expectJson(
+        await send(fixture, hookPath, {
+          method: "POST",
+          body,
+          headers: original,
+        }),
+        200,
+      ),
+      { status: "duplicate" },
+    );
+
+    const unkeyed = JSON.stringify({ instructions: "Triage ticket 80" });
+    const once = signedHeaders(address.signingSecret, unkeyed);
+    await expectJson(
+      await send(fixture, hookPath, {
+        method: "POST",
+        body: unkeyed,
+        headers: once,
+      }),
+      202,
+    );
+    assertEquals(
+      await expectJson(
+        await send(fixture, hookPath, {
+          method: "POST",
+          body: unkeyed,
+          headers: signedHeaders(address.signingSecret, unkeyed),
+        }),
+        200,
+      ),
+      { status: "duplicate" },
+    );
+    assertEquals(await s.runs(), ["Triage ticket 77", "Triage ticket 80"]);
   }));

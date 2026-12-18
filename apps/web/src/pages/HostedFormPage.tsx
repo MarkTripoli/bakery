@@ -14,7 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { FormField } from "@/components/form-field";
+import { fieldDescription, FormField } from "@/components/form-field";
 import {
   AuthError,
   AuthFrame,
@@ -128,7 +128,7 @@ export function HostedFormPage() {
           title={translate(
             missing
               ? "library.hostedForm.notFound.title"
-              : "library.hostedForm.error",
+              : "library.hostedForm.errorTitle",
           )}
         />
       </AuthFrame>
@@ -222,15 +222,26 @@ function HostedField(
     : undefined;
   if (field.type === "yesNo") {
     return (
-      <div className="flex items-center gap-2">
-        <Checkbox
-          aria-invalid={invalid || undefined}
-          checked={value === true}
-          id={id}
-          onCheckedChange={(checked) => onChange(checked === true)}
-        />
-        <Label htmlFor={id}>{field.label}</Label>
-      </div>
+      <FormField
+        error={error}
+        htmlFor={id}
+        label={field.label}
+        required={field.required}
+      >
+        <div className="flex items-center gap-2">
+          <Checkbox
+            aria-describedby={fieldDescription(id, error, undefined)}
+            aria-invalid={invalid || undefined}
+            aria-required={field.required || undefined}
+            checked={value === true}
+            id={id}
+            onCheckedChange={(checked) => onChange(checked === true)}
+          />
+          <Label className="font-normal" htmlFor={id}>
+            {translate("library.hostedForm.yes")}
+          </Label>
+        </div>
+      </FormField>
     );
   }
   const text = typeof value === "string" ? value : "";
