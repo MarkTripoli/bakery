@@ -1,42 +1,14 @@
-import { copyFile, mkdir } from "node:fs/promises";
-/**
- * Copies the web app's design tokens and typeface into the desktop window's page, so the app uses
- * the very files the web does and no number is typed twice. Run before the app is built; its
- * output (`web/foundations/` and `web/fonts/`) is generated and not committed.
- *
- * The font faces in the web's `index.css` point at files outside this package, so the five token
- * and theme files are copied and `panel.css` declares the same faces against the copied fonts.
- */
-const FILES = [
-  "tokens.css",
-  "theme.css",
-  "responsive.css",
-  "focus.css",
-  "motion.css",
-];
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  writeFile,
+} from "node:fs/promises";
 
-// Geist, the web's typeface, with its licence: the files the web's own font faces use.
-const FONTS = [
-  "geist-400.ttf",
-  "geist-500.ttf",
-  "geist-600.ttf",
-  "geist-OFL.txt",
-];
-
-const BRAND = [
-  ["mark-32-color-light.svg", "mark-light.svg"],
-  ["mark-32-color-dark.svg", "mark-dark.svg"],
-] as const;
-
-const source = new URL(
-  "../../web/src/styles/foundations/",
-  import.meta.url,
-);
-const target = new URL("../web/foundations/", import.meta.url);
-const fontSource = new URL(
-  "../../../docs/technical-design/enterprise-mocks/fonts/",
-  import.meta.url,
-);
+const styles = new URL("../../web/src/styles/", import.meta.url);
+const fontSource = new URL("fonts/", styles);
+const foundationsTarget = new URL("../web/foundations/", import.meta.url);
 const fontTarget = new URL("../web/fonts/", import.meta.url);
 const brandSource = new URL(
   "../../../assets/brand/logo/mark/",
@@ -44,18 +16,63 @@ const brandSource = new URL(
 );
 const brandTarget = new URL("../web/brand/", import.meta.url);
 
-await mkdir(target, { recursive: true });
-for (const name of FILES) {
-  await copyFile(new URL(name, source), new URL(name, target));
+const BRAND = [
+  ["mark-32-color-light.svg", "mark-light.svg"],
+  ["mark-32-color-dark.svg", "mark-dark.svg"],
+] as const;
+
+const THEME_SELECTORS = [
+  ':root,\n[data-theme="light"] {',
+  '[data-theme="dark"] {',
+];
+
+function themeBlocks(tailwind: string): string {
+  return THEME_SELECTORS.map((selector) => {
+    const start = tailwind.indexOf(`\n${selector}\n`);
+    if (start === -1) {
+      throw new Error(`tailwind.css has no ${selector} block`);
+    }
+    const end = tailwind.indexOf("\n}\n", start);
+    return tailwind.slice(start + 1, end + 3);
+  }).join("\n");
 }
+
+function fontFaces(base: string): string {
+  const faces = base.match(/@font-face \{[^}]*\}/g) ?? [];
+  const webFaces = faces.filter((face) => face.includes('url("./fonts/'));
+  if (webFaces.length === 0) {
+    throw new Error("base.css declares no font faces from ./fonts/");
+  }
+  return `${
+    webFaces.join("\n\n").replaceAll('url("./fonts/', 'url("../fonts/')
+  }\n`;
+}
+
+const [tailwind, base] = await Promise.all([
+  readFile(new URL("tailwind.css", styles), "utf8"),
+  readFile(new URL("base.css", styles), "utf8"),
+]);
+
+await mkdir(foundationsTarget, { recursive: true });
+await writeFile(
+  new URL("shadcn.css", foundationsTarget),
+  themeBlocks(tailwind),
+);
+await writeFile(new URL("fonts.css", foundationsTarget), fontFaces(base));
+
+const fonts = (await readdir(fontSource)).filter(
+  (name) => name.endsWith(".woff2") || name.endsWith("-OFL.txt"),
+);
 await mkdir(fontTarget, { recursive: true });
-for (const name of FONTS) {
+for (const name of fonts) {
   await copyFile(new URL(name, fontSource), new URL(name, fontTarget));
 }
+
 await mkdir(brandTarget, { recursive: true });
 for (const [name, copy] of BRAND) {
   await copyFile(new URL(name, brandSource), new URL(copy, brandTarget));
 }
+
 console.log(
-  `copied ${FILES.length} foundation files, ${FONTS.length} font files and ${BRAND.length} brand marks to apps/desktop/web`,
+  `wrote the web's shadcn theme and font faces, copied ${fonts.length} font files and ${BRAND.length} brand marks to apps/desktop/web`,
 );

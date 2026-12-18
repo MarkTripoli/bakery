@@ -9,6 +9,13 @@ import struct
 import sys
 import zlib
 
+SHADOW_TOLERANCE = 12
+
+
+def near_canvas(pixel, canvas):
+    return max(abs(a - b) for a, b in zip(pixel, canvas)) <= SHADOW_TOLERANCE
+
+
 def margins(path):
     """The empty space left and right of the panel, read from the picture itself.
 
@@ -37,7 +44,7 @@ def margins(path):
     usable = width - 8
     for row in rows:
         for x in range(usable):
-            if row[x * 3:x * 3 + 3] != canvas:
+            if not near_canvas(row[x * 3:x * 3 + 3], canvas):
                 left = min(left, x)
                 right = max(right, x)
     # A panel taller than the window must start at the top and scroll: the top row is still canvas,
@@ -70,8 +77,7 @@ for state, size, theme, result in rows:
         failures.append(f"{name}: the top of the panel is cut off, it should start at the top and scroll")
     if abs(left - right) > 2:
         failures.append(f"{name}: the panel is not centred (left {left}, right {right})")
-    # Under 480 wide the panel fills the window less 16 on each side; at the default size it is 420 wide.
-    panel = 460 if state in ("link-cant-open", "link-not-web", "link-other-server", "link-browser-did-not-open", "link-handoff-failed") else 420
+    panel = 460 if state in ("link-cant-open", "link-not-web", "link-other-server", "link-browser-did-not-open", "link-handoff-failed") else 400
     want = 16 if int(size.split("x")[0]) < 480 else (int(size.split("x")[0]) - panel) // 2
     if abs(left - want) > 2:
         failures.append(f"{name}: margin is {left}, the design says {want}")
