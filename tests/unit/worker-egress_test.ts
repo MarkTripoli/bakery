@@ -4,6 +4,7 @@ import {
   EgressEntryInvalidError,
   endpointKey,
   formatRouteMap,
+  nameServiceWithFileHosts,
   parseEgressEndpoint,
   parseEgressList,
   parseRouteMap,
@@ -35,6 +36,20 @@ test("an egress entry is a lower-cased host or address with a port, and nothing 
   ) {
     assertThrows(() => parseEgressEndpoint(bad), EgressEntryInvalidError, bad);
   }
+});
+
+test("inside the egress boundary names resolve from the planted hosts file only, never a host resolver daemon", () => {
+  assertEquals(
+    nameServiceWithFileHosts(
+      "passwd: files systemd\nhosts: mymachines resolve [!UNAVAIL=return] files myhostname dns\ngroup: files\n",
+    ),
+    "passwd: files systemd\ngroup: files\nhosts: files\n",
+  );
+  assertEquals(
+    nameServiceWithFileHosts("  hosts:\tfiles mdns4_minimal dns\n"),
+    "hosts: files\n",
+  );
+  assertEquals(nameServiceWithFileHosts(""), "hosts: files\n");
 });
 
 test("an egress list drops blanks and repeats and keeps the order", () => {

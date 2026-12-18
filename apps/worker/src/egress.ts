@@ -112,6 +112,13 @@ export function planEgress(endpoints: readonly EgressEndpoint[]): EgressPlan {
   return { routes, hostsFile };
 }
 
+export function nameServiceWithFileHosts(hostConfiguration: string): string {
+  const kept = hostConfiguration.split("\n").filter((line) =>
+    !/^\s*hosts\s*:/.test(line) && line.trim() !== ""
+  );
+  return [...kept, "hosts: files", ""].join("\n");
+}
+
 export function formatRouteMap(plan: EgressPlan): string {
   return plan.routes
     .map((route) =>
