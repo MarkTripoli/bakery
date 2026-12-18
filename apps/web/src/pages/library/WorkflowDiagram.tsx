@@ -279,8 +279,7 @@ export function WorkflowDiagram(
         data-picker-fade-bottom={listFade.bottom ? "true" : undefined}
         data-picker-fade-top={listFade.top ? "true" : undefined}
         data-picker-list="true"
-        onScroll={(event) =>
-          measureListFade(event.currentTarget)}
+        onScroll={(event) => measureListFade(event.currentTarget)}
         ref={setListEl}
       >
         {offered.length === 0

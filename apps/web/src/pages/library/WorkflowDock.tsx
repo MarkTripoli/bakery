@@ -303,7 +303,8 @@ export function WorkflowDock(
                       activeId,
                       workflowOn,
                     )}
-                    onClick={() => onView(dot.version)}
+                    onClick={() =>
+                      onView(dot.version)}
                     variant="ghost"
                   >
                     <span
