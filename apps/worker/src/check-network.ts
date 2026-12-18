@@ -293,7 +293,6 @@ export type CheckSessionRequest = Readonly<{
   worktree: string;
   cacheDirectory: string;
   repository: string;
-  administration?: string;
 }>;
 
 export type CheckNetwork = Readonly<{
@@ -322,27 +321,6 @@ export function gatewayConfigured(netAllow: string | undefined): boolean {
 
 function inside(parent: string, child: string): boolean {
   return child === parent || child.startsWith(`${parent}/`);
-}
-
-async function trustedAdministration(
-  administration: string | undefined,
-  repositoryReal: string,
-): Promise<string | undefined> {
-  if (administration === undefined) return undefined;
-  const real = await realpath(administration).catch(() => undefined);
-  const folders = [
-    join(repositoryReal, ".git", "worktrees"),
-    join(repositoryReal, "worktrees"),
-  ];
-  if (
-    real === undefined ||
-    !folders.some((folder) => real.startsWith(`${folder}/`))
-  ) {
-    throw new CheckNetworkUnavailableError(
-      "the worktree administration folder is not inside the repository",
-    );
-  }
-  return real;
 }
 
 async function listening(server: Server): Promise<void> {
@@ -414,10 +392,6 @@ export function createCheckNetwork(options: CheckNetworkOptions): CheckNetwork {
       }
       const stateReal = await realpath(options.stateDir);
       const repositoryReal = await realpath(request.repository);
-      const administration = await trustedAdministration(
-        request.administration,
-        repositoryReal,
-      );
       const relay = await startRelay(request.hosts);
       const readable = inside(stateReal, repositoryReal)
         ? [repositoryReal]
@@ -425,7 +399,6 @@ export function createCheckNetwork(options: CheckNetworkOptions): CheckNetwork {
       const writable = [
         await realpath(request.attemptRoot),
         await realpath(request.cacheDirectory),
-        ...(administration === undefined ? [] : [administration]),
       ];
       return {
         launch(argv, environment) {

@@ -1,4 +1,13 @@
-import { chmod, lstat, mkdir, readdir, realpath, rm } from "node:fs/promises";
+import {
+  chmod,
+  copyFile,
+  lstat,
+  mkdir,
+  readdir,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { isNotFound } from "@bakery/config/process";
 import { NativeExecutorError } from "./executor.ts";
@@ -306,21 +315,66 @@ export async function addWorktree(
     : { state: "unavailable", added: true };
 }
 
-export async function worktreeAdministrationDirectory(
+export async function addStandaloneCheckout(
   options: AttemptWorktreeOptions,
   layout: AttemptLayout,
+  revision: string,
   signal: AbortSignal,
-): Promise<string | undefined> {
-  const result = await git(
-    layout.worktree,
-    ["rev-parse", "--absolute-git-dir"],
-    options.limits?.gitMs ?? ATTEMPT_WORKTREE_LIMITS.gitMs,
+): Promise<{ state: WorktreeState; added: boolean }> {
+  const gitMs = options.limits?.gitMs ?? ATTEMPT_WORKTREE_LIMITS.gitMs;
+  const checkoutMs = options.limits?.checkoutMs ??
+    ATTEMPT_WORKTREE_LIMITS.checkoutMs;
+  const common = await git(
+    options.repository,
+    ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    gitMs,
     signal,
     options.limits,
   );
-  if (result === "aborted" || result.code !== 0) return undefined;
-  const directory = result.stdout.trim();
-  return directory === "" ? undefined : directory;
+  if (common === "aborted") return { state: "aborted", added: false };
+  if (common.code !== 0) return { state: "unavailable", added: false };
+  const commonDirectory = common.stdout.trim();
+  const sharedObjects = join(commonDirectory, "objects");
+  const initialized = await git(
+    dirname(layout.worktree),
+    ["init", "--quiet", layout.worktree],
+    gitMs,
+    signal,
+    options.limits,
+  );
+  if (initialized === "aborted") return { state: "aborted", added: false };
+  if (initialized.code !== 0) return { state: "unavailable", added: false };
+  const ownGitDirectory = join(layout.worktree, ".git");
+  await writeFile(
+    join(ownGitDirectory, "objects", "info", "alternates"),
+    `${sharedObjects}\n`,
+  );
+  await copyFile(
+    join(commonDirectory, "shallow"),
+    join(ownGitDirectory, "shallow"),
+  ).catch((error: unknown) => {
+    if (!isNotFound(error)) throw error;
+  });
+  const checkedOut = await git(
+    layout.worktree,
+    ["checkout", "--quiet", "--detach", revision],
+    checkoutMs,
+    signal,
+    options.limits,
+  );
+  if (checkedOut === "aborted") return { state: "aborted", added: false };
+  if (checkedOut.code !== 0) return { state: "unavailable", added: false };
+  const head = await git(
+    layout.worktree,
+    ["rev-parse", "--verify", "HEAD"],
+    gitMs,
+    signal,
+    options.limits,
+  );
+  if (head === "aborted") return { state: "aborted", added: false };
+  return head.code === 0 && head.stdout.trim() === revision
+    ? { state: "ready", added: false }
+    : { state: "unavailable", added: false };
 }
 
 export class UnaddressableCheckoutName extends Error {
