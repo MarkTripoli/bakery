@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { ThinkingLoader } from "@/components/ui/thinking-loader-clean";
+import { ThinkingLoader } from "@/components/ui/ai-elements-lazy";
 import type { ConversationTurnResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { Notice } from "./Notice.tsx";

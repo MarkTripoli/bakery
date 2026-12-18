@@ -306,7 +306,7 @@ function blocks(
         );
       }
       case "rule":
-        return <Separator className="w-full" key={index} />;
+        return <Separator className="w-full" decorative={false} key={index} />;
       case "code":
       case "overflow":
         return (

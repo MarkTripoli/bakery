@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { PageHeader, SettingsContent } from "@/components/ui/page-header";
+import { SettingsContent } from "@/components/ui/page-header";
+import { LibraryHero } from "@/components/skills/library-hero";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -83,7 +84,7 @@ export function BuiltInWorkflowPage(
       />
     </ShellSlot>
   );
-  const heading = <PageHeader variant="list" flush title={title} />;
+  const heading = <LibraryHero title={title} />;
 
   if (presets.isPending && !presets.isError) {
     return (
@@ -185,11 +186,9 @@ export function BuiltInWorkflowPage(
     <>
       {breadcrumbs}
       <SettingsContent data-testid="builtin-workflow-page" variant="wide">
-        <PageHeader
-          variant="list"
-          flush
+        <LibraryHero
           title={title}
-          subtitle={
+          lead={
             <div className="flex flex-col gap-2">
               {labels?.description
                 ? (
@@ -211,7 +210,6 @@ export function BuiltInWorkflowPage(
             </div>
           }
           actions={copyButton}
-          heroActions
         />
         <div className="flex flex-col gap-6">
           <ArtifactNotice tone="information">

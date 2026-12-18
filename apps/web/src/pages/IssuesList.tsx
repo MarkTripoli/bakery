@@ -2,8 +2,8 @@ import type { Translator } from "@bakery/i18n";
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Tag } from "@/components/ui/panel";
+import { LoadingRows } from "@/components/ui/list-state";
 import { InlineLink } from "@/components/ui/inline-link";
 import { DataText } from "@/components/page-layout";
 import {
@@ -76,9 +76,9 @@ function StatusBadge(
 
 function InBatchBadge({ translate }: { translate: Translator }) {
   return (
-    <Badge variant="secondary" data-in-batch="true">
-      {translate("issues.batch.inBatch")}
-    </Badge>
+    <span className="inline-flex" data-in-batch="true">
+      <Tag>{translate("issues.batch.inBatch")}</Tag>
+    </span>
   );
 }
 
@@ -132,7 +132,7 @@ function DeliveryCaption(
   const words = deliveryWords(row, translate, repositoryOff);
   return words === null ? null : (
     <p
-      className="text-xs text-muted-foreground"
+      className="text-xs text-subtle"
       data-testid="issue-delivery-line"
     >
       {words}
@@ -148,9 +148,7 @@ function IssueNote(
   },
 ) {
   const note = issueNote(row, translate, repositoryOff);
-  return note === null
-    ? null
-    : <p className="text-sm text-muted-foreground">{note}</p>;
+  return note === null ? null : <p className="text-sm text-subtle">{note}</p>;
 }
 
 function rowName(
@@ -242,20 +240,13 @@ export function IssuesList(
         page
         offlineMessage={translate("shell.states.areaOfflineIssues")}
       >
-        <p className="text-sm text-muted-foreground" role="status">
+        <p className="px-5 pt-4 text-sm text-subtle" role="status">
           {translate("issues.loading")}
         </p>
-        <div
-          className="flex flex-col gap-4"
-          role="list"
-          aria-label={translate("issues.list")}
-          aria-busy="true"
-        >
-          {[0, 1, 2].map((index) => (
-            <div key={index} role="listitem">
-              <Skeleton className="h-9 w-full" />
-            </div>
-          ))}
+        <div role="list" aria-label={translate("issues.list")} aria-busy="true">
+          <div role="listitem">
+            <LoadingRows label={translate("issues.loading")} rows={3} />
+          </div>
         </div>
       </LoadingArea>
     );
@@ -263,7 +254,7 @@ export function IssuesList(
   if (phone) {
     return (
       <div
-        className="flex flex-col divide-y"
+        className="flex flex-col divide-y divide-line"
         role="list"
         aria-label={translate("issues.list")}
       >
@@ -272,7 +263,7 @@ export function IssuesList(
             key={row.id}
             role="listitem"
             data-issue-id={row.id}
-            className="relative flex min-w-0 flex-col gap-1.5 px-4 py-3"
+            className="relative flex min-w-0 flex-col gap-1.5 px-5 py-4"
           >
             <div className="min-w-0 text-sm font-medium break-words">
               <IssueTitle
@@ -331,28 +322,28 @@ export function IssuesList(
         <col />
       </colgroup>
       <thead>
-        <tr className="border-b">
+        <tr className="border-b border-line">
           <th
             scope="col"
-            className="px-4 py-2 font-medium text-muted-foreground"
+            className="px-5 py-3 text-xs font-normal text-subtle"
           >
             {translate("issues.column.issue")}
           </th>
           <th
             scope="col"
-            className="px-4 py-2 font-medium text-muted-foreground"
+            className="px-5 py-3 text-xs font-normal text-subtle"
           >
             {translate("issues.column.repository")}
           </th>
           <th
             scope="col"
-            className="px-4 py-2 font-medium text-muted-foreground"
+            className="px-5 py-3 text-xs font-normal text-subtle"
           >
             {translate("issues.column.status")}
           </th>
           <th
             scope="col"
-            className="px-4 py-2 text-end font-medium text-muted-foreground"
+            className="px-5 py-3 text-end text-xs font-normal text-subtle"
           >
             {translate("issues.column.action")}
           </th>
@@ -362,7 +353,7 @@ export function IssuesList(
         {rows.length === 0
           ? (
             <tr>
-              <td colSpan={4} className="px-4 py-3 text-muted-foreground">
+              <td colSpan={4} className="px-5 py-4 text-subtle">
                 {translate("issues.filter.empty")}
               </td>
             </tr>
@@ -371,9 +362,9 @@ export function IssuesList(
             <tr
               key={row.id}
               data-issue-id={row.id}
-              className="border-b align-top last:border-b-0"
+              className="border-b border-line align-top last:border-b-0 hover:bg-raised/40"
             >
-              <td className="px-4 py-3 font-medium break-words">
+              <td className="px-5 py-3.5 font-medium break-words">
                 <IssueTitle
                   row={row}
                   inBatch={inBatch.has(row.id)}
@@ -381,10 +372,10 @@ export function IssuesList(
                   translate={translate}
                 />
               </td>
-              <td className="px-4 py-3">
+              <td className="px-5 py-3.5">
                 <DataText>{issueSnapshot(row).repository}</DataText>
               </td>
-              <td className="px-4 py-3">
+              <td className="px-5 py-3.5">
                 <div className="flex min-w-0 flex-col gap-1">
                   <IssueBadge
                     row={row}
@@ -404,7 +395,7 @@ export function IssuesList(
                   />
                 </div>
               </td>
-              <td className="px-4 py-1.5 text-end">
+              <td className="px-5 py-2.5 text-end">
                 {offered(row)
                   ? (
                     <StartAction

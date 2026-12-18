@@ -267,11 +267,15 @@ function ReadoutTile(
 ) {
   return (
     <section
-      className="flex min-w-16 flex-col gap-0.5"
+      className="flex min-w-16 flex-col-reverse gap-2"
       data-ui-component="statTile"
     >
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <div className="text-lg font-semibold tabular-nums">{value}</div>
+      <span className="text-[0.6875rem] leading-3.5 tracking-[0.08em] text-muted-foreground uppercase">
+        {label}
+      </span>
+      <div className="text-[1.875rem] leading-none font-light tracking-[-0.03em] tabular-nums">
+        {value}
+      </div>
     </section>
   );
 }
@@ -2752,7 +2756,7 @@ export function WorkflowEditorPage(
   const readouts = showsSteps
     ? (
       <div
-        className="flex flex-wrap items-center gap-6"
+        className="mt-3 flex flex-wrap items-center gap-x-10 gap-y-5"
         data-ui-region="workflow-readouts"
       >
         <ReadoutTile
@@ -2772,7 +2776,7 @@ export function WorkflowEditorPage(
     : loading
     ? (
       <div
-        className="flex flex-wrap items-center gap-6"
+        className="mt-3 flex flex-wrap items-center gap-x-10 gap-y-5"
         data-ui-region="workflow-readouts"
       >
         {(["steps", "agents", "approvals"] as const).map((name) => (

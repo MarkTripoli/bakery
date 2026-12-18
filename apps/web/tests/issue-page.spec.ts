@@ -97,6 +97,13 @@ const RUNNING: Seed = {
   links: { parent: null, subIssuesTotal: 0, blockedBy: [], blockingTotal: 0 },
 };
 const SEEDS = [READY, WAITING, REJECTED, RUNNING];
+const MARKDOWN: Seed = {
+  ...READY,
+  number: 210,
+  title: "Explain the export format",
+  body:
+    '## Why\n\nCustomers want **CSV**.\n\n- one\n- two\n\n<script>window.injected = true</script><img src=x onerror="window.injected = true">',
+};
 const NO_DEFAULT_AGENTS: Seed = {
   number: 207,
   title: "Write the export guide",
@@ -238,6 +245,32 @@ for (
       }
       await page.mouse.move(700, 700);
       await shot(page, "issue-can-start");
+    });
+
+    test("an issue description renders Markdown safely in a readable column", async ({ page }) => {
+      await open(page, MARKDOWN, { open: [...SEEDS, MARKDOWN] });
+      const description = page.getByTestId("issue-description");
+      await expect(description.getByRole("heading", { name: "Why" }))
+        .toBeVisible();
+      await expect(description.getByRole("listitem")).toHaveText([
+        "one",
+        "two",
+      ]);
+      await expect(description.locator("strong")).toHaveText("CSV");
+      await expect(description).not.toContainText("## Why");
+      await expect(description.locator("script, img")).toHaveCount(0);
+      expect(await page.evaluate(() => "injected" in window)).toBe(false);
+      const width = await description.evaluate((element) => {
+        const probe = document.createElement("span");
+        probe.style.font = getComputedStyle(element).font;
+        probe.textContent = "0";
+        document.body.append(probe);
+        const ch = probe.getBoundingClientRect().width;
+        probe.remove();
+        return element.getBoundingClientRect().width / ch;
+      });
+      expect(width).toBeLessThanOrEqual(73);
+      await shot(page, "issue-description-markdown");
     });
 
     test("a dependency on another issue waits, says so and offers Start when ready", async ({ page }) => {

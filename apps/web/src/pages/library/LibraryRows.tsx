@@ -1,7 +1,6 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import { ChevronRightIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { Panel, Tag } from "@/components/ui/panel";
 
 export type LibraryRow = {
   readonly id: string;
@@ -15,11 +14,12 @@ export type LibraryRow = {
   readonly muted?: boolean;
 };
 
-const BADGE_TONE = {
-  neutral: "",
-  success: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200",
-  warning: "bg-amber-500/10 text-amber-900 dark:text-amber-200",
-  information: "bg-sky-500/10 text-sky-900 dark:text-sky-200",
+const TAG_TONE = {
+  neutral: "neutral",
+  success: "success",
+  warning: "warning",
+  danger: "danger",
+  information: "info",
 } as const;
 
 function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
@@ -55,9 +55,9 @@ export function LibraryRows(
   },
 ) {
   return (
-    <Card className="gap-0 py-0">
+    <Panel>
       <div
-        className="flex flex-col px-4"
+        className="flex flex-col"
         role="list"
         aria-label={label}
         onKeyDown={arrowKeys === true ? moveBetweenRows : undefined}
@@ -67,22 +67,13 @@ export function LibraryRows(
             ? null
             : (
               <div className="flex flex-wrap items-center gap-2">
-                {row.tone === "danger"
-                  ? <Badge variant="destructive">{row.badge}</Badge>
-                  : (
-                    <Badge
-                      className={BADGE_TONE[row.tone ?? "neutral"]}
-                      variant="secondary"
-                    >
-                      {row.badge}
-                    </Badge>
-                  )}
+                <Tag tone={TAG_TONE[row.tone ?? "neutral"]}>{row.badge}</Tag>
               </div>
             );
           return (
             <div
               key={row.id}
-              className="border-b border-border last:border-b-0"
+              className="border-b border-line last:border-b-0"
               role="listitem"
               data-arrow-row={arrowKeys === true ? "" : undefined}
               data-library-id={idAttribute === "data-library-id"
@@ -93,7 +84,7 @@ export function LibraryRows(
             >
               <a
                 aria-label={row.openLabel}
-                className="flex min-h-11 items-center gap-3 py-3 text-foreground outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex min-h-14 items-center gap-4 px-5 py-3.5 text-foreground outline-none hover:bg-raised focus-visible:ring-3 focus-visible:ring-ring/50"
                 data-slot="library-row"
                 href={row.href}
                 onClick={(event: MouseEvent<HTMLAnchorElement>) => {
@@ -108,21 +99,21 @@ export function LibraryRows(
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span
                     className={row.muted === true
-                      ? "truncate text-sm font-medium text-foreground/70"
-                      : "truncate text-sm font-medium"}
+                      ? "text-base font-medium wrap-anywhere text-subtle"
+                      : "text-base font-medium wrap-anywhere"}
                   >
                     {row.name}
                   </span>
                   {row.line === ""
                     ? null
                     : (
-                      <span className="text-sm text-muted-foreground">
+                      <span className="text-sm text-subtle">
                         {row.line}
                       </span>
                     )}
                   {phone === true
                     ? (
-                      <span className="flex flex-col gap-1 text-xs text-muted-foreground">
+                      <span className="flex flex-col gap-1 text-xs text-subtle">
                         {row.note === "" ? null : row.note}
                         {badges}
                       </span>
@@ -130,7 +121,7 @@ export function LibraryRows(
                     : row.note === ""
                     ? null
                     : (
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-subtle">
                         {row.note}
                       </span>
                     )}
@@ -138,13 +129,13 @@ export function LibraryRows(
                 {phone === true ? null : badges}
                 <ChevronRightIcon
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground"
+                  className="size-4 shrink-0 text-subtle"
                 />
               </a>
             </div>
           );
         })}
       </div>
-    </Card>
+    </Panel>
   );
 }

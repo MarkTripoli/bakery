@@ -1,5 +1,6 @@
 import type { MouseEvent } from "react";
 import { IconGlyph } from "@/components/icon-glyph";
+import { Tag } from "@/components/ui/panel";
 import { presetTileGlyph } from "../../pages/library/library-state.ts";
 
 export type PresetTile = {
@@ -20,31 +21,35 @@ export function PresetTiles(
   return (
     <ul
       aria-label={label}
-      className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
       data-slot="preset-tiles"
     >
       {tiles.map((tile) => (
         <li key={tile.id} className="flex">
           <a
-            className="flex min-h-11 w-full flex-col gap-1 rounded-xl border border-border bg-card p-4 text-card-foreground outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="frost-card flex min-h-11 w-full flex-col gap-1.5 rounded-lg border bg-card p-4 text-card-foreground shadow-(--shadcn-panel-shadow) outline-none hover:bg-raised focus-visible:ring-3 focus-visible:ring-ring/50 reduced-transparency:bg-solid reduced-transparency:bg-none reduced-transparency:backdrop-filter-none"
             href={tile.href}
             onClick={tile.onClick}
           >
             <span
               aria-hidden="true"
-              className="flex size-8 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+              className="mb-2 flex size-8 items-center justify-center text-subtle"
             >
               <IconGlyph name={presetTileGlyph(tile.id)} size="small" />
             </span>
-            <span className="text-sm font-medium">{tile.title}</span>
+            <span className="text-sm font-medium wrap-anywhere">
+              {tile.title}
+            </span>
             {tile.description
               ? (
-                <span className="text-sm text-muted-foreground">
+                <span className="text-xs text-subtle">
                   {tile.description}
                 </span>
               )
               : null}
-            <span className="text-xs text-muted-foreground">{tile.flag}</span>
+            <span className="mt-auto pt-3">
+              <Tag>{tile.flag}</Tag>
+            </span>
           </a>
         </li>
       ))}

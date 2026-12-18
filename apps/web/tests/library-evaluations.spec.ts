@@ -2,7 +2,7 @@ import { loadFailed } from "./helpers/load-failed.ts";
 import { expect, type Page, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
-import { expectScene } from "./helpers/scene.ts";
+import { expectListState } from "./helpers/list-state.ts";
 import { still } from "./helpers/stills.ts";
 import { evaluationsFixture, IDS } from "./helpers/evaluations-fixture.ts";
 
@@ -530,7 +530,7 @@ for (
       const error = loadFailed(page);
       await expect(error.getByRole("button", { name: "Try again" }))
         .toBeVisible();
-      await expectScene(error, "server-error");
+      await expectListState(error, "error", "server-error");
       await still(page, "evaluations-load-failed");
     });
 
@@ -543,7 +543,7 @@ for (
       await page.goto(LIST);
       const error = loadFailed(page);
       await expect(error).toContainText("You are offline");
-      await expectScene(error, "offline");
+      await expectListState(error, "error", "offline");
     });
 
     test("a run that is not there says so, and a failed read offers Try again", async ({ page }) => {
@@ -561,10 +561,7 @@ for (
       await failing.goto(run(IDS.gaps));
       await expect(failing.getByText("This run could not be loaded."))
         .toBeVisible();
-      await expectScene(
-        loadFailed(failing),
-        "server-error",
-      );
+      await expectListState(loadFailed(failing), "error", "server-error");
       await expect(failing.getByRole("button", { name: "Try again" }))
         .toBeVisible();
       await failing.mouse.move(700, 700);

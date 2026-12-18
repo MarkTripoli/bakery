@@ -2,13 +2,13 @@ import type { ComponentProps, ReactNode } from "react";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Panel } from "@/components/ui/panel";
+import { PageHero } from "@/components/ui/page-hero";
 import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-} from "@/components/ui/empty";
+  EmptyState,
+  ErrorState,
+  NoAccessState,
+} from "@/components/ui/list-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InlineLink } from "@/components/ui/inline-link";
@@ -22,7 +22,6 @@ import { DeliveryChart } from "./delivery/DeliveryChart.tsx";
 import { LoadMore } from "./delivery/load-more.tsx";
 import { SegmentedBar } from "@/components/ui/segmented-bar";
 import { StatTile } from "./settings-kit/stat-tile.tsx";
-import { NoAccess } from "../app/no-access.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -45,7 +44,6 @@ import {
   isDeliveryPeriod,
 } from "./delivery/delivery-window.ts";
 import {
-  LoadFailed,
   LoadingArea,
   OfflineRead,
   useOffline,
@@ -200,7 +198,14 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
     return (
       <div className="flex flex-col gap-8" data-testid="delivery-page">
         <DeliveryHeader />
-        <NoAccess page={translate("delivery.title")} />
+        <div data-testid="no-access">
+          <NoAccessState
+            body={translate("shell.states.noAccessDescription")}
+            title={translate("shell.states.noAccessTitle", {
+              page: translate("delivery.title"),
+            })}
+          />
+        </div>
       </div>
     );
   }
@@ -218,42 +223,32 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         : null}
       {state === "badPeriod" ? null : state === "error"
         ? (
-          <LoadFailed
-            action={
-              <Button onClick={props.onRetry} variant="outline">
-                {translate("delivery.retry")}
-              </Button>
-            }
+          <ErrorState
+            body={translate("delivery.errorBody")}
+            onRetry={props.onRetry}
+            retryLabel={translate("delivery.retry")}
             title={translate("delivery.error")}
           />
         )
         : state === "noRepository"
         ? (
-          <Card>
-            <Empty>
-              <EmptyHeader>
-                <h2 className="m-0 text-lg font-medium tracking-tight text-foreground">
-                  {translate("delivery.empty.none.title")}
-                </h2>
-                <EmptyDescription>
-                  {translate("delivery.empty.none.body")}
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button asChild>
-                  <a
-                    href={props.connectHref}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      props.onNavigate(props.connectHref);
-                    }}
-                  >
-                    {translate("delivery.empty.none.action")}
-                  </a>
-                </Button>
-              </EmptyContent>
-            </Empty>
-          </Card>
+          <EmptyState
+            action={
+              <Button asChild>
+                <a
+                  href={props.connectHref}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    props.onNavigate(props.connectHref);
+                  }}
+                >
+                  {translate("delivery.empty.none.action")}
+                </a>
+              </Button>
+            }
+            body={translate("delivery.empty.none.body")}
+            title={translate("delivery.empty.none.title")}
+          />
         )
         : <Ready {...props} />}
     </div>
@@ -263,14 +258,10 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
 function DeliveryHeader() {
   const { translate } = useI18n();
   return (
-    <header className="flex flex-col gap-2">
-      <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">
-        {translate("delivery.title")}
-      </h1>
-      <p className="m-0 text-sm text-muted-foreground">
-        {translate("delivery.description")}
-      </p>
-    </header>
+    <PageHero
+      lead={translate("delivery.description")}
+      title={translate("delivery.title")}
+    />
   );
 }
 
@@ -427,24 +418,18 @@ function Ready(props: DeliveryScreenProps) {
       <>
         <FreshnessNotice {...props} />
         <OfflineLine {...props} />
-        <Empty>
-          <EmptyHeader>
-            <h2 className="m-0 text-base font-medium text-foreground">
-              {translate("delivery.empty.period.title")}
-            </h2>
-            <EmptyDescription>
-              {translate("delivery.empty.period.body", {
-                from: day(props.window.from),
-                to: day(props.window.to),
-              })}
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
+        <EmptyState
+          action={
             <Button onClick={props.onShowLast30Days} variant="outline">
               {translate("delivery.empty.period.action")}
             </Button>
-          </EmptyContent>
-        </Empty>
+          }
+          body={translate("delivery.empty.period.body", {
+            from: day(props.window.from),
+            to: day(props.window.to),
+          })}
+          title={translate("delivery.empty.period.title")}
+        />
       </>
     );
   }
@@ -462,8 +447,8 @@ function Ready(props: DeliveryScreenProps) {
     <div className="flex flex-col gap-8">
       <FreshnessNotice {...props} />
       <OfflineLine {...props} />
-      <Card className="px-6" data-testid="delivery-figures">
-        <div className="flex flex-col gap-4">
+      <Panel className="px-6 py-5">
+        <div className="flex flex-col gap-4" data-testid="delivery-figures">
           {props.regions.counts === "loading"
             ? (
               <LoadingArea>
@@ -524,7 +509,7 @@ function Ready(props: DeliveryScreenProps) {
             )
             : null}
         </div>
-      </Card>
+      </Panel>
       <OverTime {...props} />
       <SizeAndQualitySection {...props} />
       {props.regions.time === "loading"
@@ -595,16 +580,16 @@ function RegionLoading(
   const title = <PanelTitle>{heading}</PanelTitle>;
   if (offline) {
     return (
-      <Card className="px-6">
+      <Panel className="px-6 py-5">
         <div className="flex flex-col gap-4">
           {title}
           <OfflineRead />
         </div>
-      </Card>
+      </Panel>
     );
   }
   return (
-    <Card className="px-6">
+    <Panel className="px-6 py-5">
       <div
         aria-busy="true"
         aria-label={label}
@@ -616,7 +601,7 @@ function RegionLoading(
         <Skeleton className="motion-reduce:animate-none h-5 w-full" />
         <Skeleton className="motion-reduce:animate-none h-5 w-full" />
       </div>
-    </Card>
+    </Panel>
   );
 }
 
@@ -644,8 +629,8 @@ function SizeAndQualitySection(props: DeliveryScreenProps) {
     );
   }
   return (
-    <Card className="px-6" data-testid="delivery-quality">
-      <div className="flex flex-col gap-4">
+    <Panel className="px-6 py-5">
+      <div className="flex flex-col gap-4" data-testid="delivery-quality">
         <PanelTitle>{translate("delivery.quality.heading")}</PanelTitle>
         <dl className="m-0">
           <DetailRow
@@ -699,7 +684,7 @@ function SizeAndQualitySection(props: DeliveryScreenProps) {
           </DetailRow>
         </dl>
       </div>
-    </Card>
+    </Panel>
   );
 }
 
@@ -810,8 +795,8 @@ function TimeWent({ lead }: { readonly lead: LeadTime }) {
   }));
   const hasUnaccounted = lead.parts.some((part) => part.id === "unaccounted");
   return (
-    <Card className="px-6" data-testid="delivery-time">
-      <div className="flex flex-col gap-4">
+    <Panel className="px-6 py-5">
+      <div className="flex flex-col gap-4" data-testid="delivery-time">
         <PanelTitle
           action={
             <HelpTip label={translate("delivery.time.helpLabel")}>
@@ -896,7 +881,7 @@ function TimeWent({ lead }: { readonly lead: LeadTime }) {
             </p>
           )}
       </div>
-    </Card>
+    </Panel>
   );
 }
 function FreshnessNotice(props: DeliveryScreenProps) {
@@ -1222,8 +1207,8 @@ function RecordsSection(
   ];
 
   return (
-    <Card className="px-6" data-testid="delivery-records">
-      <div className="flex flex-col gap-4">
+    <Panel className="px-6 py-5">
+      <div className="flex flex-col gap-4" data-testid="delivery-records">
         <PanelTitle
           id="delivery-records-heading"
           tabIndex={-1}
@@ -1363,6 +1348,6 @@ function RecordsSection(
             : translate(ruleKey(shown, version), { zone: timeZone, version })}
         </p>
       </div>
-    </Card>
+    </Panel>
   );
 }

@@ -18,16 +18,16 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-} from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { Notice, PageTitle } from "../components/page-layout.tsx";
-import { LoadFailedState, NothingHereState } from "../components/states.tsx";
+import { Notice } from "../components/page-layout.tsx";
+import { PageHero } from "@/components/ui/page-hero";
+import { Panel } from "@/components/ui/panel";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingRows,
+  NoAccessState,
+} from "@/components/ui/list-state";
 import { InlineLink } from "../components/ui/inline-link.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import type { FolderOrder, StorageFolderItem } from "../api/client.ts";
@@ -40,7 +40,7 @@ import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import { useAccessRefusal } from "../app/no-access.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { FileDetails, type FileTab } from "./files/FileDetails.tsx";
 import { FolderCrumbMenu } from "./files/FolderCrumbMenu.tsx";
@@ -158,7 +158,7 @@ export function FilesPage({ path }: { readonly path: string }) {
 }
 
 const QUIET_LINK =
-  "min-w-0 truncate font-medium text-foreground no-underline hover:underline";
+  "line-clamp-2 min-w-0 font-medium wrap-anywhere text-foreground no-underline hover:underline";
 
 const THUMBNAIL_POLL_MS = 8_000;
 const THUMBNAIL_POLL_LIMIT = 40;
@@ -713,12 +713,18 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       <>
         <ShellActiveNavigation id="files" />
         <div className="flex flex-col gap-6" data-testid="files-page">
-          <PageTitle
-            className={phone ? "[&_h1]:sr-only" : undefined}
+          <PageHero
+            lead={translate("files.description")}
             title={translate("files.title")}
-            subtitle={translate("files.description")}
           />
-          <NoAccess page={translate("files.title")} />
+          <div data-testid="no-access">
+            <NoAccessState
+              body={translate("shell.states.noAccessDescription")}
+              title={translate("shell.states.noAccessTitle", {
+                page: translate("files.title"),
+              })}
+            />
+          </div>
         </div>
       </>
     );
@@ -767,14 +773,17 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           })}
         </InlineLink>
       )}
-      {filePage ? null : (
-        <PageTitle
-          className={phone && atTop ? "[&_h1]:sr-only" : undefined}
-          title={atTop ? translate("files.title") : folderTitle}
-          subtitle={atTop ? translate("files.description") : undefined}
-          actions={phone && !emptyFolder ? folderActions("") : undefined}
-        />
-      )}
+      {filePage
+        ? null
+        : (
+          <div className={phone && atTop ? "[&_h1]:sr-only" : undefined}>
+            <PageHero
+              actions={emptyFolder ? undefined : folderActions("")}
+              lead={atTop ? translate("files.description") : undefined}
+              title={atTop ? translate("files.title") : folderTitle}
+            />
+          </div>
+        )}
       {filePage || missing || emptyFolder ? null : (
         <FileSearchControls
           state={searchState}
@@ -928,21 +937,23 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         )
         : missing
         ? (
-          <NothingHereState
-            scene="not-found"
+          <EmptyState
+            action={
+              <Button onClick={goTop} variant="outline">
+                {translate("files.notFound.action")}
+              </Button>
+            }
+            body={translate("files.notFound.description")}
             title={translate("files.notFound.title")}
-            description={translate("files.notFound.description")}
-            action={{
-              label: translate("files.notFound.action"),
-              onClick: goTop,
-            }}
           />
         )
         : failed
         ? (
-          <LoadFailedState
+          <ErrorState
+            body={translate("files.errorBody")}
+            onRetry={retry}
+            retryLabel={translate("files.retry")}
             title={translate("files.error")}
-            action={{ label: translate("files.retry"), onClick: retry }}
           />
         )
         : loading
@@ -951,16 +962,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             page
             offlineMessage={translate("shell.states.areaOfflineFiles")}
           >
-            <div
-              aria-busy="true"
-              aria-label={translate("files.loading")}
-              data-testid="files-loading"
-              className="flex flex-col gap-2"
-              role="status"
-            >
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
+            <div data-testid="files-loading">
+              <LoadingRows label={translate("files.loading")} rows={3} />
             </div>
           </LoadingArea>
         )
@@ -998,23 +1001,15 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           </div>
         )
         : rows.length === 0
-        ? waiting.length > 0
-          ? null
-          : (
-            <Empty data-state="empty" className="gap-4 p-8">
-              <EmptyHeader>
-                <h2 className="m-0 text-lg font-medium tracking-tight text-foreground">
-                  {translate("files.empty.title")}
-                </h2>
-                {emptyDescription === undefined
-                  ? null
-                  : <EmptyDescription>{emptyDescription}</EmptyDescription>}
-              </EmptyHeader>
-              {emptyActions === undefined
-                ? null
-                : <EmptyContent>{emptyActions}</EmptyContent>}
-            </Empty>
-          )
+        ? waiting.length > 0 ? null : (
+          <div data-state="empty">
+            <EmptyState
+              action={emptyActions}
+              body={emptyDescription ?? ""}
+              title={translate("files.empty.title")}
+            />
+          </div>
+        )
         : (
           <div className="flex flex-col gap-4">
             {rowActionFailed
@@ -1026,44 +1021,46 @@ function StorageFilesPage({ path }: { readonly path: string }) {
               : null}
             {phone
               ? (
-                <div
-                  className="flex flex-col divide-y divide-border"
-                  role="list"
-                  aria-label={translate("files.table.caption")}
-                >
-                  {rows.map((row) => (
-                    <div
-                      key={row.id}
-                      role="listitem"
-                      data-entry-id={row.id}
-                    >
-                      <article
-                        data-slot="stacked-row"
-                        className="flex min-w-0 items-center gap-3 py-3"
+                <Panel className="px-4">
+                  <div
+                    className="flex flex-col divide-y divide-border"
+                    role="list"
+                    aria-label={translate("files.table.caption")}
+                  >
+                    {rows.map((row) => (
+                      <div
+                        key={row.id}
+                        role="listitem"
+                        data-entry-id={row.id}
                       >
-                        {poster(row)}
-                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="line-clamp-2 min-w-0 text-sm font-medium break-words">
-                            {name(row)}
+                        <article
+                          data-slot="stacked-row"
+                          className="flex min-w-0 items-center gap-3 py-3"
+                        >
+                          {poster(row)}
+                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="min-w-0 text-sm font-medium wrap-anywhere">
+                              {name(row)}
+                            </span>
+                            <p
+                              data-slot="row-details"
+                              className="m-0 text-xs text-muted-foreground"
+                            >
+                              {phoneLine(row)}
+                            </p>
+                          </div>
+                          <span className="flex shrink-0 items-center gap-2">
+                            {savedBadge(row)}
+                            {rowMenu(row)}
                           </span>
-                          <p
-                            data-slot="row-details"
-                            className="m-0 text-xs text-muted-foreground"
-                          >
-                            {phoneLine(row)}
-                          </p>
-                        </div>
-                        <span className="flex shrink-0 items-center gap-2">
-                          {savedBadge(row)}
-                          {rowMenu(row)}
-                        </span>
-                      </article>
-                    </div>
-                  ))}
-                </div>
+                        </article>
+                      </div>
+                    ))}
+                  </div>
+                </Panel>
               )
               : (
-                <div className="min-w-0 overflow-x-auto">
+                <Panel className="min-w-0 overflow-x-auto px-3 py-1">
                   <table className="w-full table-fixed border-collapse text-sm">
                     <caption className="sr-only">
                       {translate("files.table.caption")}
@@ -1122,13 +1119,13 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                         <tr
                           key={row.id}
                           data-entry-id={row.id}
-                          className="border-b border-border hover:bg-muted/50"
+                          className="border-b border-line last:border-b-0 hover:bg-muted/50"
                         >
                           {columns.map((column) => (
                             <td
                               key={column.id}
                               className={cn(
-                                "min-w-0 truncate px-2 py-2 align-middle",
+                                "min-w-0 px-2 py-2 align-middle wrap-anywhere",
                                 column.align === "end" ? "text-right" : null,
                                 column.nowrap === true
                                   ? "whitespace-nowrap"
@@ -1142,7 +1139,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </Panel>
               )}
             {!atTop && entries.isFetchNextPageError
               ? (
@@ -1174,11 +1171,6 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   return (
     <>
       <ShellActiveNavigation id="files" />
-      {filePage || phone || emptyFolder ? null : (
-        <ShellSlot name="actions">
-          {folderActions("")}
-        </ShellSlot>
-      )}
       {phone ? null : (
         <ShellSlot name="breadcrumbs">
           <Breadcrumb aria-label={translate("files.breadcrumb")}>

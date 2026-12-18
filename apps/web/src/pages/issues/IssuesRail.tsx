@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { InlineLink } from "@/components/ui/inline-link";
-import { Panel } from "@/components/page-layout";
+import { Panel, PanelHead } from "@/components/ui/panel";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { BatchNotice } from "./batch-notice-model.ts";
 import { StatusDot } from "./status-dot.tsx";
@@ -16,13 +16,13 @@ function BatchRow(
   const navigate = useNavigate();
   return (
     <div
-      className="flex min-w-0 flex-col"
+      className="flex min-w-0 flex-col border-t border-line pt-4"
       data-batch-notice={notice.batchId}
       data-batch-state={notice.state}
     >
       {repository === null
         ? null
-        : <p className="text-xs text-muted-foreground">{repository}</p>}
+        : <p className="text-xs text-subtle">{repository}</p>}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-sm font-medium break-words">
@@ -35,7 +35,7 @@ function BatchRow(
           </p>
           {notice.state === "waiting"
             ? (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-subtle">
                 {translate("issues.rail.batch.asks")}
               </p>
             )
@@ -80,89 +80,97 @@ export function IssuesRail(
   const navigate = useNavigate();
   return (
     <div
-      className="flex w-full min-w-0 flex-col gap-4 lg:w-72 lg:shrink-0"
+      className="flex w-full min-w-0 flex-col gap-4 lg:w-80 lg:shrink-0"
       data-testid="issues-rail"
     >
       {batches
         ? (
-          <Panel
-            data-testid="issues-rail-batches"
-            title={translate("issues.rail.batches.title")}
-            action={
-              <InlineLink
-                className="text-sm"
-                href="/tasks/issues/batches"
-                onClick={(event) => {
-                  event.preventDefault();
-                  void navigate({
-                    to: "/tasks/issues/batches",
-                    search: { repository: undefined },
-                  });
-                }}
-              >
-                {translate("issues.rail.batches.viewAll")}
-              </InlineLink>
-            }
-          >
-            {notices.length === 0
-              ? (
-                <div className="flex min-w-0 flex-col gap-2">
-                  <p className="text-sm text-muted-foreground">
-                    {translate("issues.rail.batches.none")}
-                  </p>
+          <div data-testid="issues-rail-batches">
+            <Panel>
+              <PanelHead
+                title={translate("issues.rail.batches.title")}
+                action={
                   <InlineLink
-                    className="w-fit text-sm"
-                    href="/tasks/issues/batches/new"
+                    className="text-sm"
+                    href="/tasks/issues/batches"
                     onClick={(event) => {
                       event.preventDefault();
                       void navigate({
-                        to: "/tasks/issues/batches/new",
+                        to: "/tasks/issues/batches",
                         search: { repository: undefined },
                       });
                     }}
                   >
-                    {translate("issues.rail.batches.start")}
+                    {translate("issues.rail.batches.viewAll")}
                   </InlineLink>
-                </div>
-              )
-              : notices.map((notice) => (
-                <BatchRow
-                  key={notice.batchId}
-                  notice={notice}
-                  repository={repositories?.get(notice.repositoryId) ?? null}
-                />
-              ))}
-          </Panel>
+                }
+              />
+              <div className="flex min-w-0 flex-col gap-4 px-5 pb-5">
+                <p className="text-sm text-subtle">
+                  {translate("issues.rail.batches.lead")}
+                </p>
+                {notices.length === 0
+                  ? (
+                    <div className="flex min-w-0 flex-col gap-2">
+                      <p className="text-sm text-subtle">
+                        {translate("issues.rail.batches.none")}
+                      </p>
+                      <InlineLink
+                        className="w-fit text-sm"
+                        href="/tasks/issues/batches/new"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          void navigate({
+                            to: "/tasks/issues/batches/new",
+                            search: { repository: undefined },
+                          });
+                        }}
+                      >
+                        {translate("issues.rail.batches.start")}
+                      </InlineLink>
+                    </div>
+                  )
+                  : notices.map((notice) => (
+                    <BatchRow
+                      key={notice.batchId}
+                      notice={notice}
+                      repository={repositories?.get(notice.repositoryId) ??
+                        null}
+                    />
+                  ))}
+              </div>
+            </Panel>
+          </div>
         )
         : null}
       {missingHint
         ? (
-          <Panel
-            data-testid="issues-missing-hint"
-            title={translate("issues.rail.missing.title")}
-          >
-            <div className="flex min-w-0 flex-col gap-1">
-              <p className="text-sm text-muted-foreground">
-                {translate("issues.hint.text")}
-              </p>
-              {admin
-                ? (
-                  <InlineLink
-                    className="w-fit text-sm"
-                    href="/settings/organization/integrations"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      void navigate({
-                        to: "/settings/organization/integrations",
-                      });
-                    }}
-                  >
-                    {translate("issues.hint.link")}
-                  </InlineLink>
-                )
-                : null}
-            </div>
-          </Panel>
+          <div data-testid="issues-missing-hint">
+            <Panel>
+              <PanelHead title={translate("issues.rail.missing.title")} />
+              <div className="flex min-w-0 flex-col gap-2 px-5 pb-5">
+                <p className="text-sm text-subtle">
+                  {translate("issues.hint.text")}
+                </p>
+                {admin
+                  ? (
+                    <InlineLink
+                      className="w-fit text-sm"
+                      href="/settings/organization/integrations"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        void navigate({
+                          to: "/settings/organization/integrations",
+                        });
+                      }}
+                    >
+                      {translate("issues.hint.link")}
+                    </InlineLink>
+                  )
+                  : null}
+              </div>
+            </Panel>
+          </div>
         )
         : null}
     </div>
