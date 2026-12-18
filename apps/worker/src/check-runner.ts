@@ -22,14 +22,13 @@ import type {
 } from "../../../packages/contracts/src/repository-rules.ts";
 import { canonicalJson } from "../../../packages/contracts/src/workflow-compiler/canonical.ts";
 import {
-  addWorktree,
+  addStandaloneCheckout,
   ATTEMPT_WORKTREE_LIMITS,
   type AttemptLayout,
   type AttemptScope,
   prepareAttemptRoot,
   removeAttempt,
   sweepAttempts,
-  worktreeAdministrationDirectory,
 } from "./attempt-worktree.ts";
 import {
   type ArtifactRef,
@@ -86,8 +85,8 @@ import type { JobAssignment, JsonValue } from "./types.ts";
 
 /**
  * The worker `quality.check` executor. It checks the candidate
- * revision out into a throwaway detached `git worktree` of the operator
- * repository, runs each selected fixed-policy command there and reports what
+ * revision out into a throwaway standalone repository that borrows the operator
+ * repository's objects read-only and owns its git config, runs each selected fixed-policy command there and reports what
  * the process did. Only the process status, the deadline and the output cap
  * decide a result: stdout and stderr are evidence, never a verdict, so a
  * command that prints `PASS` or forged JSON and exits 1 is still `failed`.
@@ -851,13 +850,14 @@ async function executeCheck(
   }
   let worktreeAdded = false;
   try {
-    const worktree = await addWorktree(options, layout, revision, signal);
+    const worktree = await addStandaloneCheckout(
+      options,
+      layout,
+      revision,
+      signal,
+    );
     worktreeAdded = worktree.added;
     if (worktree.state === "aborted") return provenCanceledOutcome();
-
-    const administration = worktree.state === "ready"
-      ? await worktreeAdministrationDirectory(options, layout, signal)
-      : undefined;
     const cache = await prepareCheckCache(options.stateDir, {
       repositoryId: profile.data.repositoryId,
       revision,
@@ -906,7 +906,6 @@ async function executeCheck(
             worktree: layout.worktree,
             cacheDirectory: cache.directory,
             repository: options.repository,
-            administration,
           });
         } catch (error) {
           if (error instanceof CheckNetworkUnavailableError) {

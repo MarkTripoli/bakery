@@ -310,11 +310,10 @@ export function registerRunnerHostCases(): void {
           assertEquals(request.repository, scratch.dir);
           assertStringIncludes(request.cacheDirectory, "check-caches");
         }
-        const administrations = new Set(
+        assertEquals(
           recorded.opened.map(({ administration }) => administration),
+          [undefined, undefined, undefined],
         );
-        assertEquals(administrations.size, 1);
-        assertStringIncludes([...administrations][0] ?? "", "/.git/worktrees/");
         const argvs = recorded.launched().map(({ argv }) => argv[0]);
         assertEquals(argvs.length, 6);
       } finally {
