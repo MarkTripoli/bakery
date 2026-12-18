@@ -8,7 +8,9 @@ import {
 } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   loadRunProfile,
+  movedTaskPin,
   type ResolveBinding,
+  runCreateAuditDetails,
 } from "../../apps/server/src/modules/work/run-command.ts";
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
@@ -122,6 +124,18 @@ test("a task pinned to an older profile starts a new run on the repository's act
     assertEquals(task.repository_profile_revision, 22);
     assertEquals(taskUpdates.length, 1);
     assertEquals(taskUpdates[0].slice(2, 4), [activeProfileId, 22]);
+    const before = {
+      repositoryProfileId: pinnedProfileId,
+      repositoryProfileRevision: 20,
+    };
+    assertEquals(
+      runCreateAuditDetails("queued", null, movedTaskPin(before, task)),
+      {
+        status: "queued",
+        reason: null,
+        repositoryProfileMovedFrom: before,
+      },
+    );
     assertEquals(taskUpdates[0].slice(8), [
       state.status,
       state.current_run_id,
@@ -187,4 +201,19 @@ test("a task whose run is still going is not repinned", async () => {
   );
   assertEquals(error.params?.reason, "repository_profile_not_current");
   assertEquals(taskUpdates.length, 0);
+});
+
+test("a run that keeps the task's pin records no profile move", () => {
+  const before = {
+    repositoryProfileId: activeProfileId,
+    repositoryProfileRevision: 22,
+  };
+  assertEquals(
+    runCreateAuditDetails(
+      "queued",
+      null,
+      movedTaskPin(before, { repository_profile_id: activeProfileId }),
+    ),
+    { status: "queued", reason: null },
+  );
 });

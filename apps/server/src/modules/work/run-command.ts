@@ -652,6 +652,32 @@ export function toRun(
   };
 }
 
+type MovedPin = {
+  repositoryProfileId: string | null;
+  repositoryProfileRevision: number | null;
+};
+
+export function runCreateAuditDetails(
+  status: RunStatus,
+  reason: string | null,
+  movedPin: MovedPin | null,
+): Record<string, unknown> {
+  return {
+    status,
+    reason,
+    ...(movedPin === null ? {} : { repositoryProfileMovedFrom: movedPin }),
+  };
+}
+
+export function movedTaskPin(
+  before: MovedPin,
+  after: { repository_profile_id: string | null },
+): MovedPin | null {
+  return after.repository_profile_id === before.repositoryProfileId
+    ? null
+    : before;
+}
+
 async function appendRunFacts(
   transaction: PgTransactionClient,
   options: {
@@ -662,10 +688,7 @@ async function appendRunFacts(
     taskVersion: number;
     status: RunStatus;
     reason: string | null;
-    movedPin: {
-      repositoryProfileId: string | null;
-      repositoryProfileRevision: number | null;
-    } | null;
+    movedPin: MovedPin | null;
     /** The agent session that made the call (O50), or null. */
     agentSessionId: string | null;
     requestId: string;
@@ -683,13 +706,9 @@ async function appendRunFacts(
       options.run.id,
       options.requestId,
       options.traceId,
-      JSON.stringify({
-        status: options.status,
-        reason: options.reason,
-        ...(options.movedPin === null
-          ? {}
-          : { repositoryProfileMovedFrom: options.movedPin }),
-      }),
+      JSON.stringify(
+        runCreateAuditDetails(options.status, options.reason, options.movedPin),
+      ),
       options.agentSessionId,
     ],
   );
@@ -908,6 +927,7 @@ export async function repinTaskToCurrentBase(
   task: TaskAdmissionRow,
   restartsEndedRun = false,
   resolveBinding: ResolveBinding = resolveExecutableBinding,
+  resolved?: RepositoryExecutionPins,
 ): Promise<TaskAdmissionRow> {
   const startable = restartsEndedRun ||
     (task.status === "draft" && task.current_run_id === null);
@@ -917,7 +937,7 @@ export async function repinTaskToCurrentBase(
       params: { reason: "repository_profile_not_current" },
     });
   }
-  const current = await resolveBinding(
+  const current = resolved ?? await resolveBinding(
     transaction,
     organizationId,
     requireTaskApplication(task),
@@ -980,6 +1000,7 @@ export async function loadRunProfile(
       task,
       restartsEndedRun,
       resolveBinding,
+      current,
     );
     return await loadRunProfile(
       transaction,
@@ -1864,10 +1885,7 @@ export async function createRunCommand(
     taskVersion: taskUpdate.rows[0].version,
     status,
     reason,
-    movedPin:
-      task.repository_profile_id === pinBeforeAdmission.repositoryProfileId
-        ? null
-        : pinBeforeAdmission,
+    movedPin: movedTaskPin(pinBeforeAdmission, task),
     agentSessionId: await auditAgentSessionId(
       transaction,
       context,
