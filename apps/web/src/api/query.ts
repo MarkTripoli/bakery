@@ -6473,3 +6473,96 @@ export function artifactAccessQueryOptions(
     retry: retryNetworkOnce,
   });
 }
+
+export function tasksCreatedSinceQueryOptions(
+  client: Pick<BakeryApiClient, "listTasks">,
+  scope: ApiScope,
+  from: string,
+) {
+  const since = Date.parse(from);
+  return queryOptions<TaskListResponse["items"], ApiFailure>({
+    queryKey: protectedQueryKey(scope, "tasks.list", { createdSince: from }),
+    queryFn: async ({ signal }) => {
+      const items: TaskListResponse["items"] = [];
+      let cursor: string | undefined;
+      for (;;) {
+        const next = unwrap(
+          await client.listTasks({
+            organizationId: requireOrganization(scope),
+            limit: 100,
+            cursor,
+            signal,
+          }),
+        );
+        items.push(...next.items);
+        const oldest = items.at(-1);
+        if (
+          next.nextCursor === null ||
+          (oldest !== undefined && Date.parse(oldest.createdAt) < since)
+        ) break;
+        cursor = next.nextCursor;
+      }
+      return items;
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+    refetchInterval: 60_000,
+  });
+}
+
+export function tasksInViewQueryOptions(
+  client: Pick<BakeryApiClient, "listTasks">,
+  scope: ApiScope,
+  view: NonNullable<TaskCursorQuery["view"]>,
+) {
+  return queryOptions<TaskListResponse["items"], ApiFailure>({
+    queryKey: protectedQueryKey(scope, "tasks.list", { view, allPages: true }),
+    queryFn: async ({ signal }) => {
+      const items: TaskListResponse["items"] = [];
+      let cursor: string | undefined;
+      for (;;) {
+        const next = unwrap(
+          await client.listTasks({
+            organizationId: requireOrganization(scope),
+            view,
+            limit: 100,
+            cursor,
+            signal,
+          }),
+        );
+        items.push(...next.items);
+        if (next.nextCursor === null) return items;
+        cursor = next.nextCursor;
+      }
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function machineCurrentWorkQueryOptions(
+  client: Pick<BakeryApiClient, "workerAttempts">,
+  scope: ApiScope,
+  workerId: string,
+) {
+  return queryOptions<WorkerAttemptListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workerAttempts.list", {
+      workerId,
+      state: "now",
+      firstPage: true,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.workerAttempts.list({
+          organizationId: requireOrganization(scope),
+          id: workerId,
+          state: "now",
+          limit: 25,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId && workerId),
+    retry: retryNetworkOnce,
+    refetchInterval: 15_000,
+  });
+}

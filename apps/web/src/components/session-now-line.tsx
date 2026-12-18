@@ -8,8 +8,8 @@ export type SessionNowLineTone = "active" | "idle" | "danger" | "warning";
 const MARK_TONE: Record<SessionNowLineTone, string> = {
   active: "text-primary",
   idle: "text-muted-foreground",
-  danger: "text-destructive",
-  warning: "text-amber-600 dark:text-amber-400",
+  danger: "text-(--status-red)",
+  warning: "text-(--status-amber)",
 };
 
 export function SessionNowLine(
@@ -25,16 +25,20 @@ export function SessionNowLine(
   const text = (
     <span
       className={cn(
-        "ui-session-now__text min-w-0 flex-1",
+        "min-w-0 flex-[1_1_min-content] break-words",
         tone === "active" && "motion-safe:animate-pulse",
       )}
+      data-part="now-text"
     >
       {children}
     </span>
   );
   return (
     <p
-      className="ui-session-now flex min-h-8 items-center gap-2 font-sans text-sm text-muted-foreground"
+      className={cn(
+        "m-0 flex min-h-8 flex-wrap items-center gap-2 px-1 [font:var(--text-small)] text-(--ink-secondary)",
+        tone === "danger" && "items-start py-2 text-(--ink-primary)",
+      )}
       data-tone={tone}
       data-variant={tone}
       data-state="default"
@@ -45,7 +49,7 @@ export function SessionNowLine(
     >
       <span
         className={cn(
-          "ui-session-now__mark inline-flex size-4 shrink-0 items-center justify-center",
+          "inline-flex size-4 flex-none items-center justify-center",
           MARK_TONE[tone],
         )}
         aria-hidden="true"
@@ -60,7 +64,7 @@ export function SessionNowLine(
             type="button"
             variant="ghost"
             size="sm"
-            className="ui-session-now__select h-auto min-w-0 flex-1 justify-start px-0 py-0 text-start font-normal whitespace-normal text-inherit hover:bg-transparent hover:underline"
+            className="h-auto min-w-0 flex-[1_1_min-content] cursor-pointer justify-start border-0 bg-transparent p-0 text-start font-[inherit] whitespace-normal text-inherit hover:bg-transparent hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent) pointer-coarse:min-h-(--target-coarse)"
             onClick={onSelect}
           >
             {text}
@@ -70,7 +74,8 @@ export function SessionNowLine(
       {edge
         ? (
           <span
-            className="ui-session-now__elapsed shrink-0 text-xs tabular-nums"
+            className="flex-none [font:var(--text-small)] text-(--ink-secondary) tabular-nums"
+            data-part="elapsed"
             aria-hidden="true"
           >
             {edge}

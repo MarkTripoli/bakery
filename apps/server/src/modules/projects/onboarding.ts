@@ -24,7 +24,8 @@ import {
 } from "./repository-inspect.ts";
 import {
   type ConnectedRepositoryDependencies,
-  fetchConnectedRepositorySnapshot,
+  fetchConnectedSnapshot,
+  readConnectedSource,
 } from "./connected-source.ts";
 import {
   encodedByteLength,
@@ -44,6 +45,10 @@ import {
 import { recordCheckHostDefaults } from "./check-hosts.ts";
 import { detectPreviewCommandDefault } from "./preview-command-rules.ts";
 import { recordPreviewCommandDefault } from "./preview-command.ts";
+import {
+  BAKERY_PRINCIPAL_ID,
+  ensureBakeryPrincipal,
+} from "../catalog/bakery-principal.ts";
 
 type LockedRepository = {
   id: string;
@@ -196,28 +201,69 @@ function startBranchRefusal(reason: string): never {
   throw new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 }
 
-async function onboardRepository(
-  context: ActionContext,
-  dependencies: ConnectedRepositoryDependencies,
-  requestedBranch: string | undefined,
-) {
-  const { transaction, organizationId, principalId } = requireWorkTransaction(
-    context,
+export type OnboardingTransact = <T>(
+  work: (transaction: PgTransactionClient) => Promise<T>,
+) => Promise<T>;
+
+type OnboardingRequest = {
+  organizationId: string;
+  repositoryId: string;
+  principalId: string;
+  requestedBranch: string | undefined;
+  signal: AbortSignal;
+  requestId: string;
+  traceId: string;
+};
+
+type OnboardingPlan = {
+  repository: LockedRepository;
+  baseline: { id: string; revision: number; digest: string };
+  config: z.output<typeof RepositoryVersionedProfileConfigSchema>;
+  branch: string | undefined;
+  operatorMapped: boolean;
+  scope: {
+    organizationId: string;
+    applicationId: string;
+    repositoryId: string;
+  };
+  trustedScope: {
+    organizationId: string;
+    applicationId: string;
+    repositoryUuid: string;
+  };
+};
+
+type InspectedSource = {
+  envelope: Awaited<ReturnType<typeof inspectTrustedRepositorySource>>;
+  registryFiles: PackageFile[];
+};
+
+export type OnboardingStages<Plan, Inspected, Recorded> = {
+  plan(transaction: PgTransactionClient): Promise<Plan>;
+  inspect(plan: Plan): Promise<Inspected>;
+  record(
+    transaction: PgTransactionClient,
+    plan: Plan,
+    inspected: Inspected,
+  ): Promise<Recorded>;
+};
+
+export async function runOnboardingStages<Plan, Inspected, Recorded>(
+  transact: OnboardingTransact,
+  stages: OnboardingStages<Plan, Inspected, Recorded>,
+): Promise<Recorded> {
+  const plan = await transact((transaction) => stages.plan(transaction));
+  const inspected = await stages.inspect(plan);
+  return await transact((transaction) =>
+    stages.record(transaction, plan, inspected)
   );
-  const repositoryId = pathId(context);
-  const repository = await lockInspectionRepository(
-    transaction,
-    organizationId,
-    repositoryId,
-  );
-  if (
-    requestedBranch !== undefined &&
-    (!START_BRANCH_NAME.test(requestedBranch) ||
-      requestedBranch.endsWith("/") || requestedBranch.endsWith(".lock"))
-  ) startBranchRefusal("branch_name_invalid");
-  const branch = requestedBranch === repository.default_branch
-    ? undefined
-    : requestedBranch;
+}
+
+async function refuseInspectionInFlight(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string,
+): Promise<void> {
   const inflight = await transaction.query<{ id: string }>(
     `select o.id from bakery.repository_onboardings o
        join bakery.jobs j on j.organization_id = o.organization_id and j.id = o.job_id
@@ -234,6 +280,58 @@ async function onboardRepository(
       },
     });
   }
+}
+
+export async function claimInspectionSlot(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  planned: Pick<LockedRepository, "id" | "version" | "active_profile_id">,
+): Promise<{ repository: LockedRepository; nextRevision: number }> {
+  const repository = await lockInspectionRepository(
+    transaction,
+    organizationId,
+    planned.id,
+  );
+  if (
+    repository.version !== planned.version ||
+    repository.active_profile_id !== planned.active_profile_id
+  ) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "baseline_stale" },
+    });
+  }
+  await refuseInspectionInFlight(transaction, organizationId, planned.id);
+  const maximum = await transaction.query<{ max: number }>(
+    `select coalesce(max(revision), 0) as max from bakery.repository_profiles
+      where organization_id = $1 and repository_id = $2`,
+    [organizationId, planned.id],
+  );
+  return {
+    repository,
+    nextRevision: (maximum.rows[0]?.max ?? 0) + 1,
+  };
+}
+
+async function planOnboarding(
+  transaction: PgTransactionClient,
+  request: OnboardingRequest,
+): Promise<OnboardingPlan> {
+  const { organizationId, repositoryId, requestedBranch } = request;
+  const repository = await lockInspectionRepository(
+    transaction,
+    organizationId,
+    repositoryId,
+  );
+  if (
+    requestedBranch !== undefined &&
+    (!START_BRANCH_NAME.test(requestedBranch) ||
+      requestedBranch.endsWith("/") || requestedBranch.endsWith(".lock"))
+  ) startBranchRefusal("branch_name_invalid");
+  const branch = requestedBranch === repository.default_branch
+    ? undefined
+    : requestedBranch;
+  await refuseInspectionInFlight(transaction, organizationId, repositoryId);
   if (repository.active_profile_id === null) {
     throw new StandardError({
       code: "STATE_CONFLICT",
@@ -269,16 +367,6 @@ async function onboardRepository(
       params: { reason: "baseline_stale" },
     });
   }
-  const maximum = await transaction.query<{ max: number }>(
-    `select coalesce(max(revision), 0) as max from bakery.repository_profiles
-      where organization_id = $1 and repository_id = $2`,
-    [organizationId, repositoryId],
-  );
-  const scope = {
-    organizationId,
-    applicationId: repository.application_id,
-    repositoryId,
-  };
   const trustedScope = {
     organizationId,
     applicationId: repository.application_id,
@@ -289,23 +377,65 @@ async function onboardRepository(
   if (branch !== undefined && operatorMapped) {
     startBranchRefusal("branch_source_not_connected");
   }
+  return {
+    repository,
+    baseline: {
+      id: baseline.id,
+      revision: baseline.revision,
+      digest: baseline.digest,
+    },
+    config: config.data,
+    branch,
+    operatorMapped,
+    scope: {
+      organizationId,
+      applicationId: repository.application_id,
+      repositoryId,
+    },
+    trustedScope,
+  };
+}
+
+async function inspectPlannedSource(
+  transact: OnboardingTransact,
+  dependencies: ConnectedRepositoryDependencies,
+  plan: OnboardingPlan,
+  signal: AbortSignal,
+): Promise<InspectedSource> {
   const registryFiles: PackageFile[] = [];
-  const envelope = operatorMapped
+  const envelope = plan.operatorMapped
     ? await inspectTrustedRepositorySource(
-      scope,
-      await createTrustedRepositoryResolver().resolve(trustedScope),
-      context.signal,
+      plan.scope,
+      await createTrustedRepositoryResolver().resolve(plan.trustedScope),
+      signal,
       "full",
       registryFiles,
     )
     : await inspectConnectedRepository(
-      transaction,
+      transact,
       dependencies,
-      scope,
-      context.signal,
-      branch,
+      plan.scope,
+      signal,
+      plan.branch,
       registryFiles,
     );
+  return { envelope, registryFiles };
+}
+
+async function recordOnboarding(
+  transaction: PgTransactionClient,
+  plan: OnboardingPlan,
+  inspected: InspectedSource,
+  request: OnboardingRequest,
+): Promise<string> {
+  const { organizationId, repositoryId, principalId } = request;
+  const { branch, baseline, scope } = plan;
+  const { repository, nextRevision } = await claimInspectionSlot(
+    transaction,
+    organizationId,
+    plan.repository,
+  );
+  const { envelope, registryFiles } = inspected;
   if (branch === undefined) {
     const packageFiles = sourcePackageFiles({
       entries: envelope.entries,
@@ -326,8 +456,8 @@ async function onboardRepository(
   }
   const observedConfig = deriveObservedConfig(
     branch === undefined
-      ? config.data
-      : { ...config.data, branches: { ...config.data.branches, base: branch } },
+      ? plan.config
+      : { ...plan.config, branches: { ...plan.config.branches, base: branch } },
     envelope,
   );
   const id = crypto.randomUUID();
@@ -346,7 +476,7 @@ async function onboardRepository(
     ...(branch === undefined ? {} : { branch }),
     profile: {
       id: crypto.randomUUID(),
-      revision: (maximum.rows[0]?.max ?? 0) + 1,
+      revision: nextRevision,
       digest: await profileDigest(observedConfig),
       config: observedConfig,
     },
@@ -410,7 +540,7 @@ async function onboardRepository(
     aggregateId: id,
     aggregateVersion: 1,
     payload: { resourceId: id, resourceVersion: 1 },
-    traceId: context.traceId,
+    traceId: request.traceId,
   });
   await appendAudit(transaction, {
     organizationId,
@@ -418,9 +548,66 @@ async function onboardRepository(
     operation: "repositories.onboard",
     resourceType: "repository_onboarding",
     resourceId: id,
+    requestId: request.requestId,
+    traceId: request.traceId,
+    details: { repositoryId, jobId },
+  });
+  return id;
+}
+
+export async function startDefaultBranchCheck(
+  transact: OnboardingTransact,
+  dependencies: ConnectedRepositoryDependencies,
+  target: {
+    organizationId: string;
+    repositoryId: string;
+    signal: AbortSignal;
+  },
+): Promise<string> {
+  const trace = crypto.randomUUID();
+  const request: OnboardingRequest = {
+    ...target,
+    principalId: BAKERY_PRINCIPAL_ID,
+    requestedBranch: undefined,
+    requestId: trace,
+    traceId: trace,
+  };
+  return await runOnboardingStages(transact, {
+    plan: async (transaction) => {
+      await ensureBakeryPrincipal(transaction);
+      return await planOnboarding(transaction, request);
+    },
+    inspect: (plan) =>
+      inspectPlannedSource(transact, dependencies, plan, request.signal),
+    record: (transaction, plan, inspected) =>
+      recordOnboarding(transaction, plan, inspected, request),
+  });
+}
+
+async function onboardRepository(
+  context: ActionContext,
+  dependencies: ConnectedRepositoryDependencies,
+  requestedBranch: string | undefined,
+) {
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
+  const request: OnboardingRequest = {
+    organizationId,
+    repositoryId: pathId(context),
+    principalId,
+    requestedBranch,
+    signal: context.signal,
     requestId: context.requestId,
     traceId: context.traceId,
-    details: { repositoryId, jobId },
+  };
+  const transact: OnboardingTransact = (work) => work(transaction);
+  const id = await runOnboardingStages(transact, {
+    plan: (current) => planOnboarding(current, request),
+    inspect: (plan) =>
+      inspectPlannedSource(transact, dependencies, plan, request.signal),
+    record: (current, plan, inspected) =>
+      recordOnboarding(current, plan, inspected, request),
   });
   return await getRepositoryOnboarding({
     ...context,
@@ -429,7 +616,7 @@ async function onboardRepository(
 }
 
 async function inspectConnectedRepository(
-  transaction: PgTransactionClient,
+  transact: OnboardingTransact,
   dependencies: ConnectedRepositoryDependencies,
   scope: {
     organizationId: string;
@@ -440,8 +627,11 @@ async function inspectConnectedRepository(
   branch: string | undefined,
   registryFiles: PackageFile[],
 ) {
-  const snapshot = await fetchConnectedRepositorySnapshot(
-    transaction,
+  const source = await transact((transaction) =>
+    readConnectedSource(transaction, dependencies, scope, signal)
+  );
+  const snapshot = await fetchConnectedSnapshot(
+    source,
     dependencies,
     scope,
     signal,

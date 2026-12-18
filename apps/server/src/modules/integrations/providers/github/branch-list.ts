@@ -14,7 +14,7 @@ const BRANCHES_QUERY =
   `query($owner: String!, $name: String!, $first: Int!, $query: String) {
   repository(owner: $owner, name: $name) {
     refs(refPrefix: "refs/heads/", first: $first, query: $query) {
-      nodes { name target { ... on Commit { committedDate } } }
+      nodes { name target { ... on Commit { oid committedDate } } }
     }
   }
 }`;
@@ -27,6 +27,9 @@ const BranchesResponseSchema = z.object({
           z.object({
             name: z.string().describe("Branch name without refs/heads/."),
             target: z.object({
+              oid: z.string().optional().describe(
+                "Commit id the branch points to.",
+              ),
               committedDate: z.string().optional().describe(
                 "When the newest commit of the branch was made.",
               ),
@@ -74,6 +77,7 @@ export function createGitHubBranchLister(
     return (parsed.data.data.repository?.refs.nodes ?? []).map((node) => ({
       name: node.name,
       committedAt: node.target?.committedDate ?? null,
+      headSha: node.target?.oid ?? null,
     }));
   };
 }

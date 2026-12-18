@@ -76,7 +76,13 @@ test("a step with no pinned inputs is left exactly as it was", async () => {
         return Promise.resolve({ inputs: [], facts: null });
       },
     });
-    assertEquals(result, { ok: true, promptSection: "", skillDirectories: [] });
+    assertEquals(result, {
+      ok: true,
+      promptSection: "",
+      documentSection: "",
+      skillSection: "",
+      skillDirectories: [],
+    });
     assertEquals(reads, 0, "nothing is read for a step with no pins");
     assertEquals(
       [...readdirSync(root, { withFileTypes: true })],

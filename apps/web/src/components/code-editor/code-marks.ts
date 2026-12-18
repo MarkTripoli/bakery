@@ -8,7 +8,7 @@ export function codeMarks() {
       const mark = document.createElement("span");
       const label = markLabel(String.fromCodePoint(code));
       mark.className =
-        "ui-invisible-mark whitespace-nowrap rounded-sm border border-border bg-amber-500/15 px-1 not-italic text-foreground";
+        "whitespace-nowrap rounded-(--radius-sm) border border-(--border) bg-(--bg-amber-soft) px-1 not-italic text-(--ink-primary)";
       mark.dataset.mark = "";
       mark.textContent = label;
       mark.title = description ?? label;

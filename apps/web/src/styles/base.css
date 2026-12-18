@@ -1,8 +1,8 @@
-@import "./tokens.css";
-@import "./theme.css";
-@import "./responsive.css";
-@import "./focus.css";
-@import "./motion.css";
+@import "./foundations/tokens.css";
+@import "./foundations/theme.css";
+@import "./foundations/responsive.css";
+@import "./foundations/focus.css";
+@import "./foundations/motion.css";
 
 body {
   margin: 0;
@@ -16,7 +16,7 @@ body {
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("../../../../../../docs/technical-design/enterprise-mocks/fonts/geist-400.ttf")
+  src: url("../../../../docs/technical-design/enterprise-mocks/fonts/geist-400.ttf")
     format("truetype");
 }
 @font-face {
@@ -24,7 +24,7 @@ body {
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("../../../../../../docs/technical-design/enterprise-mocks/fonts/geist-500.ttf")
+  src: url("../../../../docs/technical-design/enterprise-mocks/fonts/geist-500.ttf")
     format("truetype");
 }
 @font-face {
@@ -32,7 +32,7 @@ body {
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("../../../../../../docs/technical-design/enterprise-mocks/fonts/geist-600.ttf")
+  src: url("../../../../docs/technical-design/enterprise-mocks/fonts/geist-600.ttf")
     format("truetype");
 }
 @font-face {
@@ -40,7 +40,7 @@ body {
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("../../../../../../docs/technical-design/enterprise-mocks/fonts/geist-mono-400.ttf")
+  src: url("../../../../docs/technical-design/enterprise-mocks/fonts/geist-mono-400.ttf")
     format("truetype");
 }
 
@@ -355,4 +355,25 @@ body {
     U+2215,
     U+FEFF,
     U+FFFD;
+}
+
+select:where(:not([data-slot])),
+textarea:where(:not([data-slot])),
+input:not([type="hidden"], [type="radio"], [type="checkbox"]):where(:not([data-slot])) {
+  min-block-size: var(--target-min);
+  min-inline-size: var(--target-min);
+}
+
+[data-landed="true"],
+[data-landed="true"]:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--space-2);
+}
+
+[data-landing-step] {
+  scroll-margin-block-start: var(--space-16);
+}
+
+[data-landed="true"] [data-landing-focus]:focus-visible {
+  outline-width: var(--border-none);
 }

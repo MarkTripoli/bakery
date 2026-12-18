@@ -2833,16 +2833,17 @@ export function WorkflowEditorPage(
       {reading ? null : publishButton}
     </div>
   );
-  const titleActions = viewed !== null
-    ? moreMenu
-    : (
-      <div className="bakery-page-header__actions flex flex-wrap items-center gap-2">
-        <p className="m-0 text-sm text-foreground/70" role="status">
-          {stateWord}
-        </p>
-        {titleButtons}
-      </div>
-    );
+  const titleActions = viewed !== null ? moreMenu : (
+    <div
+      className="flex flex-wrap items-center gap-3"
+      data-part="header-actions"
+    >
+      <p className="m-0 text-sm text-foreground/70" role="status">
+        {stateWord}
+      </p>
+      {titleButtons}
+    </div>
+  );
   const eyebrow = (
     <p
       className="m-0 text-xs tracking-(--tracking-eyebrow) text-muted-foreground uppercase"

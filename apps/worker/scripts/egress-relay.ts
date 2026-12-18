@@ -1,7 +1,8 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
   formatRouteMap,
   loopbackPrefix,
+  nameServiceWithFileHosts,
   parseEgressList,
   parseRouteMap,
   planEgress,
@@ -11,6 +12,7 @@ import {
 import { newGatewayNonce } from "../src/egress-gateway.ts";
 
 const PARENT_POLL_MS = 500;
+const HOST_NAME_SERVICE = "/etc/nsswitch.conf";
 
 function exitWithParent(parentPid: number): void {
   setInterval(() => {
@@ -25,7 +27,7 @@ function exitWithParent(parentPid: number): void {
 const [mode, ...args] = process.argv.slice(2);
 
 if (mode === "plan") {
-  const [allowList, hostsPath, mapPath, addressesPath] = args;
+  const [allowList, hostsPath, mapPath, addressesPath, nameServicePath] = args;
   const plan = planEgress(parseEgressList(allowList));
   writeFileSync(hostsPath, plan.hostsFile);
   writeFileSync(mapPath, formatRouteMap(plan));
@@ -35,6 +37,16 @@ if (mode === "plan") {
       .map((route) => `${route.address}/${loopbackPrefix(route.address)}\n`)
       .join(""),
   );
+  if (nameServicePath !== undefined) {
+    writeFileSync(
+      nameServicePath,
+      nameServiceWithFileHosts(
+        existsSync(HOST_NAME_SERVICE)
+          ? readFileSync(HOST_NAME_SERVICE, "utf8")
+          : "",
+      ),
+    );
+  }
 } else if (mode === "outer") {
   const [socketPath, allowList, parentPid, readyPath, noncePath] = args;
   exitWithParent(Number(parentPid));

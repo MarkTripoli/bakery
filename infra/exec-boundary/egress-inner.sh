@@ -35,7 +35,7 @@ while [ ! -e "$runtime/inner.ready" ]; do
   "$SLEEP" 0.1
 done
 
-"$launcher" --hosts "$runtime/hosts" --uid "$uid" --gid "$gid" "$@" &
+"$launcher" --hosts "$runtime/hosts" --name-service "$runtime/nsswitch.conf" --uid "$uid" --gid "$gid" "$@" &
 sandbox=$!
 trap 'kill -s TERM "$sandbox" 2> /dev/null || true' TERM
 trap 'kill -s INT "$sandbox" 2> /dev/null || true' INT

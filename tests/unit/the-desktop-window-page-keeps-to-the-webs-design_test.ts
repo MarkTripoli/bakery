@@ -9,9 +9,9 @@ const css = await readFile(`${page}/panel.css`, "utf8");
 const html = await readFile(`${page}/index.html`, "utf8");
 const js = await readFile(`${page}/panel.js`, "utf8");
 const tokens =
-  await readFile("apps/web/src/styles/legacy/foundations/tokens.css", "utf8") +
-  await readFile("apps/web/src/styles/legacy/foundations/theme.css", "utf8") +
-  await readFile("apps/web/src/styles/legacy/foundations/focus.css", "utf8");
+  await readFile("apps/web/src/styles/foundations/tokens.css", "utf8") +
+  await readFile("apps/web/src/styles/foundations/theme.css", "utf8") +
+  await readFile("apps/web/src/styles/foundations/focus.css", "utf8");
 
 function rule(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

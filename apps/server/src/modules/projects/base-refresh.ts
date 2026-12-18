@@ -1,0 +1,427 @@
+import { StandardError } from "@bakery/contracts/http";
+import {
+  type PgDatabase,
+  type PgTransactionClient,
+  withPgTransaction,
+} from "@bakery/persistence";
+import {
+  type ConnectedRepositoryDependencies,
+  type ConnectedRepositoryRow,
+  findConnectedRepository,
+} from "./connected-source.ts";
+import { startDefaultBranchCheck } from "./onboarding.ts";
+
+export const BRANCH_HEAD_TIMEOUT_MS = 3_000;
+export const BASE_REFRESH_INTERVAL_MS = 30_000;
+const BASE_REFRESH_BATCH = 50;
+
+export type BaseRefreshOutcome =
+  | "not_connected"
+  | "not_observed"
+  | "check_running"
+  | "head_unknown"
+  | "current"
+  | "check_started"
+  | "check_refused";
+
+export type BaseRefreshSteps = {
+  observedBase(): Promise<string | null>;
+  checkRunning(): Promise<boolean>;
+  readHead(): Promise<string | null>;
+  startCheck(): Promise<void>;
+};
+
+function refusal(error: unknown): boolean {
+  return error instanceof StandardError;
+}
+
+export async function refreshStaleBase(
+  steps: BaseRefreshSteps,
+): Promise<BaseRefreshOutcome> {
+  const observed = await steps.observedBase();
+  if (observed === null) return "not_observed";
+  if (await steps.checkRunning()) return "check_running";
+  let head: string | null;
+  try {
+    head = await steps.readHead();
+  } catch (error) {
+    if (refusal(error)) return "head_unknown";
+    throw error;
+  }
+  if (head === null) return "head_unknown";
+  if (head === observed) return "current";
+  try {
+    await steps.startCheck();
+  } catch (error) {
+    if (refusal(error)) return "check_refused";
+    throw error;
+  }
+  return "check_started";
+}
+
+async function latestDefaultBranchBase(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string,
+): Promise<string | null> {
+  const result = await transaction.query<{ base_sha: string }>(
+    `select o.base_sha
+       from bakery.repositories r
+       join bakery.repository_profile_observations o
+         on o.organization_id = r.organization_id and o.repository_id = r.id
+       join bakery.repository_profiles p
+         on p.organization_id = o.organization_id and p.id = o.profile_id
+      where r.organization_id = $1 and r.id = $2 and r.archived_at is null
+        and r.active_profile_id is not null
+        and p.config->'branches'->>'base' = r.default_branch
+      order by o.observed_at desc, o.id desc
+      limit 1`,
+    [organizationId, repositoryId],
+  );
+  return result.rows[0]?.base_sha ?? null;
+}
+
+async function checkInFlight(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string,
+): Promise<boolean> {
+  const result = await transaction.query<{ id: string }>(
+    `select o.id from bakery.repository_onboardings o
+       join bakery.jobs j on j.organization_id = o.organization_id and j.id = o.job_id
+      where o.organization_id = $1 and o.repository_id = $2
+        and j.status not in ('completed', 'failed', 'canceled') limit 1`,
+    [organizationId, repositoryId],
+  );
+  return result.rows.length !== 0;
+}
+
+export type Transact = <T>(
+  work: (transaction: PgTransactionClient) => Promise<T>,
+) => Promise<T>;
+
+export type BaseRefreshDependencies = {
+  transact: Transact;
+  connected: ConnectedRepositoryDependencies;
+  headTimeoutMs?: number;
+};
+
+export type RepositoryScope = {
+  organizationId: string;
+  repositoryId: string;
+};
+
+type Prepared = {
+  source: ConnectedRepositoryRow;
+  observed: string | null;
+  running: boolean;
+  token: string;
+};
+
+async function prepare(
+  transaction: PgTransactionClient,
+  dependencies: ConnectedRepositoryDependencies,
+  scope: RepositoryScope,
+  signal: AbortSignal,
+): Promise<Prepared | null> {
+  const source = await findConnectedRepository(
+    transaction,
+    scope.organizationId,
+    scope.repositoryId,
+  );
+  const readToken = dependencies.readToken;
+  if (
+    source === undefined || source.connectionStatus !== "enabled" ||
+    source.installationStatus !== "enabled" || readToken === null ||
+    dependencies.listBranches === undefined
+  ) return null;
+  const observed = await latestDefaultBranchBase(
+    transaction,
+    scope.organizationId,
+    scope.repositoryId,
+  );
+  const running = await checkInFlight(
+    transaction,
+    scope.organizationId,
+    scope.repositoryId,
+  );
+  const token = observed === null || running
+    ? ""
+    : await readToken(transaction, source, signal);
+  return { source, observed, running, token };
+}
+
+export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
+  const connected = dependencies.connected;
+  const timeoutMs = dependencies.headTimeoutMs ?? BRANCH_HEAD_TIMEOUT_MS;
+  return async (scope: RepositoryScope): Promise<BaseRefreshOutcome> => {
+    const signal = new AbortController().signal;
+    const prepared = await dependencies.transact((transaction) =>
+      prepare(transaction, connected, scope, signal)
+    );
+    const listBranches = connected.listBranches;
+    if (prepared === null || listBranches === undefined) {
+      return "not_connected";
+    }
+    return await refreshStaleBase({
+      observedBase: () => Promise.resolve(prepared.observed),
+      checkRunning: () => Promise.resolve(prepared.running),
+      readHead: async () => {
+        const deadline = new AbortController();
+        const timer = setTimeout(() => deadline.abort(), timeoutMs);
+        try {
+          const branches = await listBranches(
+            {
+              token: prepared.token,
+              owner: prepared.source.owner,
+              name: prepared.source.name,
+            },
+            { query: prepared.source.defaultBranch, limit: 100 },
+            deadline.signal,
+          );
+          return branches.find((branch) =>
+            branch.name === prepared.source.defaultBranch
+          )?.headSha ?? null;
+        } catch (error) {
+          if (deadline.signal.aborted) return null;
+          throw error;
+        } finally {
+          clearTimeout(timer);
+        }
+      },
+      startCheck: async () => {
+        await startDefaultBranchCheck(dependencies.transact, connected, {
+          ...scope,
+          signal,
+        });
+      },
+    });
+  };
+}
+
+export type BaseRefresh = ReturnType<typeof createBaseRefresh>;
+
+export type BaseRefreshWatcher = Readonly<{
+  tick(): Promise<void>;
+  start(): void;
+  stop(): void;
+}>;
+
+export const BASE_REFRESH_LEASE_MS = 600_000;
+export const BASE_REFRESH_MAX_PAGES = 20;
+const RETRY_BACKOFF_LIMIT = 5;
+
+type SweepCursor = { updatedAt: Date; id: string };
+
+type ChangedTask = {
+  id: string;
+  updated_at: Date;
+  organization_id: string;
+  repository_id: string;
+};
+
+type DueRepository = { organization_id: string; repository_id: string };
+
+const UNFINISHED: ReadonlySet<BaseRefreshOutcome> = new Set([
+  "head_unknown",
+  "check_refused",
+]);
+
+export function retryDelayMs(intervalMs: number, attempts: number): number {
+  return intervalMs *
+    2 ** Math.min(Math.max(attempts - 1, 0), RETRY_BACKOFF_LIMIT);
+}
+
+async function takeLease(
+  transaction: PgTransactionClient,
+  scope: RepositoryScope,
+  owner: string,
+  leaseMs: number,
+): Promise<number | null> {
+  const result = await transaction.query<{ attempts: number }>(
+    `insert into bakery.repository_base_refreshes as r (
+       organization_id, repository_id, lease_owner, leased_until,
+       next_attempt_at, attempts)
+     values ($1, $2, $3,
+       clock_timestamp() + $4::double precision * interval '1 millisecond',
+       clock_timestamp() + $4::double precision * interval '1 millisecond', 1)
+     on conflict (organization_id, repository_id) do update
+       set lease_owner = excluded.lease_owner,
+           leased_until = excluded.leased_until,
+           next_attempt_at = excluded.leased_until,
+           attempts = r.attempts + 1,
+           updated_at = clock_timestamp()
+     where r.leased_until is null or r.leased_until < clock_timestamp()
+     returning r.attempts`,
+    [scope.organizationId, scope.repositoryId, owner, leaseMs],
+  );
+  return result.rows[0]?.attempts ?? null;
+}
+
+async function releaseLease(
+  transaction: PgTransactionClient,
+  scope: RepositoryScope,
+  owner: string,
+  failure: { code: string; retryInMs: number } | null,
+): Promise<void> {
+  await transaction.query(
+    `update bakery.repository_base_refreshes
+        set lease_owner = null,
+            leased_until = null,
+            attempts = case when $4::text is null then 0 else attempts end,
+            next_attempt_at = case when $4::text is null then null
+              else clock_timestamp() + $5::double precision * interval '1 millisecond' end,
+            last_error_code = $4::text,
+            updated_at = clock_timestamp()
+      where organization_id = $1 and repository_id = $2 and lease_owner = $3`,
+    [
+      scope.organizationId,
+      scope.repositoryId,
+      owner,
+      failure?.code ?? null,
+      failure?.retryInMs ?? 0,
+    ],
+  );
+}
+
+export function createBaseRefreshWatcher(options: {
+  transact: Transact;
+  refresh: (scope: RepositoryScope) => Promise<BaseRefreshOutcome>;
+  intervalMs?: number;
+  batch?: number;
+  maxPages?: number;
+  leaseMs?: number;
+  owner?: string;
+}): BaseRefreshWatcher {
+  const intervalMs = options.intervalMs ?? BASE_REFRESH_INTERVAL_MS;
+  const batch = options.batch ?? BASE_REFRESH_BATCH;
+  const maxPages = options.maxPages ?? BASE_REFRESH_MAX_PAGES;
+  const leaseMs = options.leaseMs ?? BASE_REFRESH_LEASE_MS;
+  const owner = options.owner ?? crypto.randomUUID();
+  let cursor: SweepCursor | null = null;
+  let running: Promise<void> | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  const keyOf = (scope: RepositoryScope) =>
+    `${scope.organizationId}/${scope.repositoryId}`;
+
+  const refreshOne = async (scope: RepositoryScope): Promise<void> => {
+    const attempts = await options.transact((transaction) =>
+      takeLease(transaction, scope, owner, leaseMs)
+    );
+    if (attempts === null) return;
+    let failure: { code: string; retryInMs: number } | null = null;
+    const retryInMs = retryDelayMs(intervalMs, attempts);
+    try {
+      const outcome = await options.refresh(scope);
+      if (UNFINISHED.has(outcome)) failure = { code: outcome, retryInMs };
+      console.info(JSON.stringify({
+        component: "projects",
+        event: "repository_base_refresh",
+        outcome,
+        repositoryId: scope.repositoryId,
+      }));
+    } catch (error) {
+      failure = { code: "refresh_failed", retryInMs };
+      console.warn(JSON.stringify({
+        component: "projects",
+        event: "repository_base_refresh_failed",
+        repositoryId: scope.repositoryId,
+        errorClass: error instanceof Error ? error.name : typeof error,
+      }));
+    }
+    await options.transact((transaction) =>
+      releaseLease(transaction, scope, owner, failure)
+    );
+  };
+
+  const changedRepositories = async (): Promise<RepositoryScope[]> => {
+    const claimed = new Map<string, RepositoryScope>();
+    const highWater = await options.transact(async (transaction) =>
+      (await transaction.query<{ high_water: Date }>(
+        "select clock_timestamp() as high_water",
+      )).rows[0]?.high_water ?? null
+    );
+    if (highWater === null) return [];
+    for (let page = 0; page < maxPages; page += 1) {
+      const rows = await options.transact(async (transaction) =>
+        (await transaction.query<ChangedTask>(
+          `select t.id, t.updated_at, t.organization_id, t.repository_id
+             from bakery.tasks t
+            where t.repository_id is not null
+              and t.updated_at <= $5::timestamptz
+              and (t.updated_at, t.id) > (
+                coalesce($1::timestamptz,
+                  $5::timestamptz - $3::double precision * interval '1 millisecond'),
+                coalesce($2::uuid, '00000000-0000-0000-0000-000000000000'::uuid))
+            order by t.updated_at, t.id
+            limit $4`,
+          [
+            cursor?.updatedAt ?? null,
+            cursor?.id ?? null,
+            intervalMs,
+            batch,
+            highWater,
+          ],
+        )).rows
+      );
+      for (const row of rows) {
+        const scope = {
+          organizationId: row.organization_id,
+          repositoryId: row.repository_id,
+        };
+        claimed.set(keyOf(scope), scope);
+        cursor = { updatedAt: row.updated_at, id: row.id };
+      }
+      if (rows.length < batch) break;
+    }
+    return [...claimed.values()];
+  };
+
+  const dueRetries = (): Promise<RepositoryScope[]> =>
+    options.transact(async (transaction) =>
+      (await transaction.query<DueRepository>(
+        `select organization_id, repository_id
+           from bakery.repository_base_refreshes
+          where next_attempt_at <= clock_timestamp()
+            and (leased_until is null or leased_until < clock_timestamp())
+          order by next_attempt_at, organization_id, repository_id
+          limit $1`,
+        [batch],
+      )).rows.map((row) => ({
+        organizationId: row.organization_id,
+        repositoryId: row.repository_id,
+      }))
+    );
+
+  const sweep = async (): Promise<void> => {
+    const due = new Map<string, RepositoryScope>();
+    for (const scope of await changedRepositories()) {
+      due.set(keyOf(scope), scope);
+    }
+    for (const scope of await dueRetries()) due.set(keyOf(scope), scope);
+    for (const scope of due.values()) await refreshOne(scope);
+  };
+
+  const tick = (): Promise<void> => {
+    running ??= sweep().catch(() => {}).finally(() => {
+      running = undefined;
+    });
+    return running;
+  };
+
+  return {
+    tick,
+    start() {
+      timer ??= setInterval(() => void tick(), intervalMs);
+    },
+    stop() {
+      if (timer !== undefined) clearInterval(timer);
+      timer = undefined;
+    },
+  };
+}
+
+export function transactOn(database: PgDatabase): Transact {
+  return (work) => withPgTransaction(database, work);
+}

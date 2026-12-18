@@ -90,14 +90,15 @@ const OUTLINE_MS = 2_500;
 
 const STEP_TONE: Record<SessionThreadStepTone, string> = {
   neutral: "text-muted-foreground",
-  danger: "text-destructive",
-  success: "text-emerald-600 dark:text-emerald-400",
+  danger: "text-(--status-red)",
+  success: "text-(--status-green)",
 };
 
 function CodeName({ text }: { text: string }) {
   return (
     <code
-      className="ui-data-text rounded-sm bg-muted px-1 font-mono text-[0.92em] text-foreground"
+      className="inline max-w-full min-w-0 rounded-sm bg-muted px-1 [font:var(--type-data)] text-(--ink-primary) tabular-nums wrap-anywhere"
+      data-part="data-text"
       dir="ltr"
       translate="no"
     >
@@ -112,7 +113,8 @@ function PathText({ path }: { path: string }) {
   const name = slash < 0 ? path : path.slice(slash + 1);
   return (
     <span
-      className="ui-session-path inline-flex max-w-full min-w-0 items-baseline align-baseline font-mono text-[0.92em] text-foreground"
+      className="inline-flex max-w-full min-w-0 flex-[1_1_96px] items-baseline align-bottom whitespace-nowrap [font:var(--type-data)] text-foreground"
+      data-part="path"
       dir="ltr"
       translate="no"
       title={path}
@@ -120,14 +122,14 @@ function PathText({ path }: { path: string }) {
       {folder
         ? (
           <span
-            className="ui-session-path__folder min-w-0 overflow-clip text-ellipsis whitespace-nowrap"
+            className="min-w-0 flex-[0_1_auto] overflow-hidden text-ellipsis whitespace-nowrap"
             data-rail="truncation-allowed"
           >
             {folder}
           </span>
         )
         : null}
-      <span className="ui-session-path__name shrink-0">{name}</span>
+      <span className="flex-none">{name}</span>
     </span>
   );
 }
@@ -175,9 +177,10 @@ function StepLine({ step }: { step: SessionThreadStep }) {
         ? (
           <span
             className={cn(
-              "ui-activity-line__icon inline-flex shrink-0 self-center",
+              "inline-flex flex-none self-center",
               STEP_TONE[tone],
             )}
+            data-part="icon"
           >
             <IconGlyph name={step.icon} size="small" />
           </span>
@@ -185,7 +188,7 @@ function StepLine({ step }: { step: SessionThreadStep }) {
         : null}
       <span
         className={cn(
-          "ui-activity-line__text min-w-0 flex-1 !items-baseline !whitespace-normal [overflow-wrap:anywhere]",
+          "min-w-0 flex-[0_1_auto] !items-baseline !whitespace-normal wrap-anywhere has-[[data-part=path]]:flex has-[[data-part=path]]:flex-[1_1_96px] has-[[data-part=path]]:flex-wrap has-[[data-part=path]]:gap-1",
           tone === "danger" && "text-destructive",
         )}
       >
@@ -193,7 +196,7 @@ function StepLine({ step }: { step: SessionThreadStep }) {
       </span>
       {output
         ? (
-          <span className="ui-activity-line__chevron inline-flex shrink-0 self-center text-muted-foreground">
+          <span className="inline-flex flex-none self-center text-(--ink-muted)">
             <IconGlyph
               name={open ? "chevron-down" : "chevron-right"}
               size="small"
@@ -204,7 +207,8 @@ function StepLine({ step }: { step: SessionThreadStep }) {
       {step.time
         ? (
           <time
-            className="ui-activity-line__time shrink-0 text-xs text-muted-foreground tabular-nums"
+            className="ms-auto min-w-12 flex-none text-end whitespace-nowrap [font:var(--text-small)] text-(--ink-secondary) tabular-nums"
+            data-part="time"
             dateTime={step.timeTitle}
             title={step.timeTitle}
           >
@@ -215,10 +219,10 @@ function StepLine({ step }: { step: SessionThreadStep }) {
     </>
   );
   const rowClass =
-    "ui-activity-line__row flex min-h-8 w-full min-w-0 items-baseline gap-2 text-start text-sm text-foreground";
+    "box-border flex min-h-7 w-full min-w-0 flex-wrap items-center gap-2 rounded-(--radius-sm) border-0 bg-transparent p-1 text-start [font:var(--text-small)] text-(--ink-secondary) group-data-[tone=danger]/line:text-(--ink-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent) pointer-coarse:min-h-(--target-coarse)";
   const line = (
     <li
-      className="ui-activity-line flex flex-col"
+      className="group/line m-0 flex list-none flex-col"
       data-tone={tone}
       data-variant={tone}
       data-state={output ? (open ? "expanded" : "collapsed") : undefined}
@@ -230,18 +234,23 @@ function StepLine({ step }: { step: SessionThreadStep }) {
           <Button
             type="button"
             variant="ghost"
-            className={cn(rowClass, "h-auto justify-start px-1 font-normal")}
+            className={cn(
+              rowClass,
+              "h-auto cursor-pointer justify-start font-normal hover:bg-(--bg-subtle) hover:text-(--ink-primary)",
+            )}
+            data-part="row"
             aria-expanded={open}
             onClick={() => setOpen((value) => !value)}
           >
             {row}
           </Button>
         )
-        : <span className={cn(rowClass, "px-1")}>{row}</span>}
+        : <span className={rowClass} data-part="row">{row}</span>}
       {output && open
         ? (
           <pre
-            className="ui-session-thread__terminal mt-1 mb-2 max-h-80 overflow-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="mt-1 mb-2 ms-6 box-border max-h-60 overflow-auto rounded-(--radius-md) border border-(--border-hairline) bg-(--bg-subtle) p-3 [font:var(--type-data)] whitespace-pre-wrap wrap-anywhere text-(--ink-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent) focus-visible:ring-3 focus-visible:ring-ring/50"
+            data-part="terminal"
             dir="ltr"
             translate="no"
             tabIndex={0}
@@ -255,7 +264,10 @@ function StepLine({ step }: { step: SessionThreadStep }) {
   return step.body === undefined ? line : (
     <>
       {line}
-      <li className="ui-session-thread__body ps-7 pb-2 text-sm" dir="auto">
+      <li
+        className="ms-6 mb-2 min-w-0 ps-7 pb-2 text-sm wrap-anywhere"
+        dir="auto"
+      >
         {step.body}
       </li>
     </>
@@ -267,31 +279,45 @@ function MessageView({ message }: { message: SessionThreadMessage }) {
   return (
     <article
       className={cn(
-        "ui-conversation-message",
-        `ui-conversation-message--${message.kind}`,
-        "flex flex-col gap-1 text-sm",
-        card && "rounded-lg border bg-card p-3 text-card-foreground",
+        "flex flex-col gap-1 [font:var(--text-body)] text-(--ink-primary)",
+        card
+          ? "rounded-(--radius-md) border border-(--border-hairline) bg-(--bg-workspace) px-4 py-3 in-data-[slot=task-run]:ms-auto in-data-[slot=task-run]:w-fit in-data-[slot=task-run]:max-w-[80%] in-data-[slot=task-run]:rounded-(--radius-sheet) in-data-[slot=task-run]:border-0 in-data-[slot=task-run]:bg-(--muted)"
+          : "p-0",
       )}
       data-state="sent"
       data-variant={message.kind}
       data-appearance={card ? "card" : "plain"}
       data-ui-component="conversationMessage"
     >
-      <header className="flex items-baseline gap-2">
-        <strong className="font-medium">{message.author}</strong>
+      <header
+        className={cn(
+          "flex flex-wrap items-center gap-2 *:min-w-0 *:wrap-anywhere",
+          card ? "justify-between" : "justify-start",
+        )}
+      >
+        <strong
+          className={card ? "font-medium" : "[font:var(--text-small-medium)]"}
+        >
+          {message.author}
+        </strong>
         <time
-          className="text-xs text-muted-foreground"
+          className="[font:var(--text-small)] text-(--ink-secondary)"
           dateTime={message.timeTitle}
           title={message.timeTitle}
         >
           {message.time}
         </time>
       </header>
-      <div className="ui-conversation-message__body flex flex-col gap-1">
+      <div
+        className={cn(
+          "mt-3 flex flex-col gap-1 wrap-anywhere",
+          !card && "max-w-(--layout-measure-prose)",
+        )}
+      >
         <p className="whitespace-pre-wrap" dir="auto">{message.body}</p>
         {message.receipt
           ? (
-            <p className="ui-session-thread__receipt text-xs text-muted-foreground">
+            <p className="mt-2 mb-0 [font:var(--text-small)] text-(--ink-secondary)">
               {message.receipt}
             </p>
           )
@@ -331,11 +357,13 @@ function TurnView(
   return (
     <li
       className={cn(
-        "ui-session-thread__turn flex flex-col gap-2 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "flex flex-col gap-2 rounded-(--radius-md) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent) focus-visible:ring-3 focus-visible:ring-ring/50",
         position >= FAR_TURN_FROM &&
-          "[content-visibility:auto] [contain-intrinsic-size:auto_6rem]",
-        outlined && "ring-2 ring-primary",
+          "[content-visibility:auto] [contain-intrinsic-size:auto_var(--space-16)]",
+        outlined &&
+          "ring-2 ring-primary outline-2 -outline-offset-2 outline-(--accent)",
       )}
+      data-part="turn"
       data-position={position < FAR_TURN_FROM ? "near" : "far"}
       data-turn={turn.key}
       data-highlighted={outlined ? "true" : undefined}
@@ -347,32 +375,33 @@ function TurnView(
         ? <MessageView message={message} />
         : turn.startedLabel
         ? (
-          <p className="ui-session-thread__started text-sm text-muted-foreground">
+          <p className="m-0 [font:var(--text-small)] text-(--ink-secondary)">
             {turn.startedLabel}
           </p>
         )
         : null}
       {hasWork
         ? (
-          <div className="ui-session-thread__work flex flex-col gap-1">
+          <div className="ms-2 mt-2 flex flex-col gap-1 border-s border-(--border-hairline) ps-3 in-data-[slot=task-run]:ms-0 in-data-[slot=task-run]:border-s-0 in-data-[slot=task-run]:ps-0">
             {turn.summary
               ? (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="ui-session-thread__summary w-fit justify-start px-1 font-normal text-muted-foreground"
+                  className="flex min-h-7 w-fit cursor-pointer items-center justify-start gap-2 rounded-(--radius-sm) border-0 bg-transparent px-1 text-start [font:var(--text-small)] text-(--ink-secondary) hover:bg-(--bg-subtle) hover:text-(--ink-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent) pointer-coarse:min-h-(--target-coarse)"
+                  data-part="summary"
                   aria-expanded={open}
                   aria-controls={workId}
                   onClick={onToggle}
                 >
-                  <span className="ui-session-thread__chevron inline-flex">
+                  <span className="inline-flex text-(--ink-muted)">
                     <IconGlyph
                       name={open ? "chevron-down" : "chevron-right"}
                       size="small"
                     />
                   </span>
-                  <span className="ui-session-thread__summary-text">
+                  <span className="min-w-0 wrap-anywhere">
                     {turn.summary}
                   </span>
                 </Button>
@@ -380,7 +409,7 @@ function TurnView(
               : null}
             {turn.reason
               ? (
-                <p className="ui-session-thread__reason text-sm text-destructive">
+                <p className="m-0 px-1 [font:var(--text-small)] text-(--status-red) wrap-anywhere">
                   {turn.reason}
                 </p>
               )
@@ -388,7 +417,7 @@ function TurnView(
             {open || !turn.summary
               ? (
                 <div id={workId} className="flex flex-col gap-1">
-                  <ul className="ui-session-thread__steps flex flex-col">
+                  <ul className="m-0 flex list-none flex-col p-0">
                     {visible.map((step) => (
                       <StepLine key={step.key} step={step} />
                     ))}
@@ -408,7 +437,10 @@ function TurnView(
                     : null}
                   {turn.usage
                     ? (
-                      <p className="ui-session-thread__usage px-1 text-xs text-muted-foreground">
+                      <p
+                        className="mt-1 mb-0 px-1 [font:var(--text-small)] text-(--ink-secondary) tabular-nums"
+                        data-part="usage"
+                      >
                         {turn.usage}
                       </p>
                     )
@@ -554,7 +586,7 @@ export function SessionThreadView(
     ? (end.outcome === "failed" ? "failed" : "finished")
     : "running";
   const rootClass =
-    "ui-session-thread relative flex min-w-0 flex-col gap-4 font-sans text-foreground";
+    "relative flex w-full min-w-0 flex-col gap-4 font-sans text-foreground";
   if (turns.length === 0 && empty) {
     return (
       <div
@@ -566,7 +598,7 @@ export function SessionThreadView(
         ref={rootRef}
       >
         {empty}
-        <div ref={bottomRef} className="ui-session-thread__bottom h-px" />
+        <div ref={bottomRef} className="h-px" />
         {children}
       </div>
     );
@@ -583,7 +615,10 @@ export function SessionThreadView(
       >
         {onLoadEarlier
           ? (
-            <div className="ui-session-thread__bar flex justify-center">
+            <div
+              className="flex items-center justify-between"
+              data-part="bar"
+            >
               <Button
                 type="button"
                 variant="ghost"
@@ -605,7 +640,10 @@ export function SessionThreadView(
             </div>
           )
           : null}
-        <div className="ui-session-thread__help absolute end-0 top-0 pointer-coarse:hidden">
+        <div
+          className="absolute end-0 top-0 pointer-coarse:hidden"
+          data-part="help"
+        >
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -621,7 +659,7 @@ export function SessionThreadView(
             <TooltipContent>{labels.shortcutHelp.join(" · ")}</TooltipContent>
           </Tooltip>
         </div>
-        <ol className="ui-session-thread__turns flex flex-col gap-4 pe-8">
+        <ol className="m-0 flex list-none flex-col gap-5 p-0 [&>[data-part=turn]:first-child_header]:pe-8 pointer-coarse:[&>[data-part=turn]:first-child_header]:pe-0">
           {turns.map((turn, index) => (
             <TurnView
               key={turn.key}
@@ -645,19 +683,15 @@ export function SessionThreadView(
         {end
           ? (
             <div
-              className={cn(
-                "ui-session-thread__end flex items-center gap-2 text-sm",
-                end.outcome === "failed"
-                  ? "text-destructive"
-                  : "text-muted-foreground",
-              )}
+              className="flex flex-wrap items-center gap-2 border-t border-(--border-hairline) pt-3 [font:var(--text-small)] text-(--ink-primary) data-[outcome=cancelled]:[&_svg]:text-(--ink-secondary) data-[outcome=completed]:[&_svg]:text-(--status-green) data-[outcome=failed]:[&_svg]:text-(--status-red)"
               data-outcome={end.outcome}
+              data-part="end"
             >
               <IconGlyph name={END_ICON[end.outcome]} size="small" />
               <span>{end.label}</span>
               {end.reason
                 ? (
-                  <span className="ui-session-thread__reason text-muted-foreground">
+                  <span className="m-0 px-1 text-(--ink-secondary) wrap-anywhere">
                     {end.reason}
                   </span>
                 )
@@ -665,10 +699,10 @@ export function SessionThreadView(
             </div>
           )
           : null}
-        <div ref={bottomRef} className="ui-session-thread__bottom h-px" />
+        <div ref={bottomRef} className="h-px" />
         {unseen > 0
           ? (
-            <div className="ui-session-thread__jump sticky bottom-2 flex justify-center">
+            <div className="sticky bottom-0 z-(--layer-sticky) flex justify-center bg-(--bg-workspace) py-4">
               <Button type="button" variant="secondary" onClick={jumpToLatest}>
                 <IconGlyph name="chevron-down" size="small" />
                 {labels.jumpToLatest}

@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { connect, createServer, type Server } from "node:net";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   assert,
@@ -149,6 +149,18 @@ test("inside the egress boundary the worker and its children reach a listed endp
     listed.server.close();
     unlisted.server.close();
   }
+});
+
+test("a listed name the host resolver also knows still resolves to its planned loopback address", async () => {
+  const name = hostname().toLowerCase();
+  const result = await runInside(
+    `${name}:443`,
+    `console.log(require("node:child_process").execFileSync("/usr/bin/getent", ["ahosts", ${
+      JSON.stringify(name)
+    }], { encoding: "utf8" }).split("\\n")[0].split(/\\s+/)[0]);`,
+  );
+  assertEquals(result.code, 0, result.err);
+  assertEquals(result.out.trim(), "127.77.0.1");
 });
 
 function ownBwrap(): { directory: string; path: string; log: string } {

@@ -253,7 +253,7 @@ function listFiles(directory: string, extensions: string[]): string[] {
 
 test("fonts are self-hosted: every face points at a committed file and no stylesheet or page names a font service", () => {
   const faces = readFileSync(
-    join(root, "apps/web/src/styles/legacy/foundations/index.css"),
+    join(root, "apps/web/src/styles/base.css"),
     "utf8",
   );
   const sources = [...faces.matchAll(/url\("\.\/(fonts\/[^"]+)"\)/g)].map((m) =>
@@ -262,7 +262,7 @@ test("fonts are self-hosted: every face points at a committed file and no styles
   assertEquals(sources.length, 12);
   for (const source of sources) {
     assert(
-      statSync(join(root, "apps/web/src/styles/legacy/foundations", source))
+      statSync(join(root, "apps/web/src/styles", source))
         .size > 1000,
       source,
     );
