@@ -229,7 +229,11 @@ export function StatusDot(
     danger: "text-danger",
   }[tone];
   return (
-    <span className="inline-flex items-center gap-2.5" data-slot="status-dot">
+    <span
+      className="inline-flex items-center gap-2.5"
+      data-slot="status-dot"
+      data-tone={tone}
+    >
       <span
         aria-hidden
         className={cn("size-1.5 shrink-0 rounded-full bg-current", color)}
