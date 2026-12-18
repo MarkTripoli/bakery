@@ -142,7 +142,10 @@ function repositoryAnswers(sql: string): unknown[] {
   return [];
 }
 
-const scope = { organizationId: "org-1", repositoryId: "repo-1" };
+const scope = {
+  organizationId: "0f5c2b1e-6a4d-4c8e-9b7a-1d2e3f4a5b6c",
+  repositoryId: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+};
 
 test("the branch head is read with no transaction open, and a check is requested by Bakery", async () => {
   const fake = fakeTransact(repositoryAnswers);
@@ -201,29 +204,86 @@ test("a repository without a working GitHub connection is left alone", async () 
   assertEquals(await refresh(scope), "not_connected");
 });
 
-test("the watcher refreshes every repository with task activity, whatever created the task", async () => {
+test("a branch head read that fails for another reason than the timeout is not hidden", async () => {
+  const fake = fakeTransact(repositoryAnswers);
+  const refresh = createBaseRefresh({
+    transact: fake.transact,
+    connected: {
+      readToken: () => Promise.resolve("token"),
+      gitOrigin: "http://127.0.0.1:1",
+      listBranches: () => Promise.reject(new TypeError("bad answer")),
+    },
+  });
+  await assertRejects(() => refresh(scope), TypeError);
+});
+
+type TaskRow = {
+  id: string;
+  updated_at: Date;
+  organization_id: string;
+  repository_id: string;
+};
+
+function taskRow(at: number, id: string, repositoryId: string): TaskRow {
+  return {
+    id,
+    updated_at: new Date(at),
+    organization_id: "org-1",
+    repository_id: repositoryId,
+  };
+}
+
+function sweepDatabase(tasks: TaskRow[]) {
+  const pages: unknown[][] = [];
+  let holder: number | null = null;
+  let transactions = 0;
+  const transact: Transact = async (work) => {
+    transactions += 1;
+    const id = transactions;
+    try {
+      return await work({
+        query: (sql: string, values?: unknown[]) => {
+          const given = values ?? [];
+          if (sql.includes("pg_try_advisory_xact_lock")) {
+            const locked = holder === null || holder === id;
+            if (locked) holder = id;
+            return Promise.resolve({ rows: [{ locked }] });
+          }
+          pages.push(given);
+          const [at, after, , limit] = given as [
+            Date | null,
+            string | null,
+            number,
+            number,
+          ];
+          const rows = tasks.filter((row) =>
+            at === null || row.updated_at > at ||
+            (row.updated_at.getTime() === at.getTime() &&
+              row.id > (after ?? ""))
+          ).slice(0, limit);
+          return Promise.resolve({ rows });
+        },
+      } as unknown as PgTransactionClient);
+    } finally {
+      if (holder === id) holder = null;
+    }
+  };
+  return { transact, pages };
+}
+
+test("the watcher pages through every changed task and resumes after the last one it handled", async () => {
+  const tasks = [
+    taskRow(1, "a", "repo-1"),
+    taskRow(1, "b", "repo-2"),
+    taskRow(2, "c", "repo-1"),
+    taskRow(3, "d", "repo-3"),
+    taskRow(3, "e", "repo-2"),
+  ];
+  const database = sweepDatabase(tasks);
   const seen: string[] = [];
-  const sweeps: unknown[][] = [];
   const watcher = createBaseRefreshWatcher({
-    database: {
-      query: (_sql: string, values?: unknown[]) => {
-        sweeps.push(values ?? []);
-        return Promise.resolve({
-          rows: [
-            {
-              organization_id: "org-1",
-              repository_id: "repo-1",
-              seen_at: new Date(1),
-            },
-            {
-              organization_id: "org-1",
-              repository_id: "repo-2",
-              seen_at: new Date(1),
-            },
-          ],
-        });
-      },
-    } as never,
+    transact: database.transact,
+    batch: 2,
     refresh: (target) => {
       seen.push(target.repositoryId);
       return target.repositoryId === "repo-1"
@@ -232,10 +292,47 @@ test("the watcher refreshes every repository with task activity, whatever create
     },
   });
   await watcher.tick();
+  assertEquals(seen, ["repo-1", "repo-2", "repo-3"]);
+  assertEquals(database.pages.map((page) => page[1]), [null, "b", "d"]);
+  tasks.push(taskRow(4, "f", "repo-1"));
   await watcher.tick();
-  assertEquals(seen, ["repo-1", "repo-2", "repo-1", "repo-2"]);
-  assertEquals(sweeps[0]?.[0], null);
-  assertEquals(sweeps[1]?.[0], new Date(1));
+  assertEquals(seen, ["repo-1", "repo-2", "repo-3", "repo-1"]);
+  assertEquals(database.pages[3]?.slice(0, 2), [new Date(3), "e"]);
+});
+
+test("a second server sweeping at the same time starts no duplicate check", async () => {
+  const database = sweepDatabase([taskRow(1, "a", "repo-1")]);
+  const seen: string[] = [];
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let entered = () => {};
+  const inside = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const first = createBaseRefreshWatcher({
+    transact: database.transact,
+    refresh: async (target) => {
+      seen.push(`first:${target.repositoryId}`);
+      entered();
+      await held;
+      return "check_started";
+    },
+  });
+  const second = createBaseRefreshWatcher({
+    transact: database.transact,
+    refresh: (target) => {
+      seen.push(`second:${target.repositoryId}`);
+      return Promise.resolve("check_started");
+    },
+  });
+  const sweeping = first.tick();
+  await inside;
+  await second.tick();
+  release();
+  await sweeping;
+  assertEquals(seen, ["first:repo-1"]);
 });
 
 test("a repin that changes no task row is refused", async () => {

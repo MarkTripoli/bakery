@@ -1,10 +1,15 @@
-import type { ActionContext } from "@bakery/contracts/action-registry";
+import {
+  organizationId as toOrganizationId,
+  principalId as toPrincipalId,
+  PrincipalType,
+} from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import {
   type PgDatabase,
   type PgTransactionClient,
   withPgTransaction,
 } from "@bakery/persistence";
+import type { AuthorizedActionContext } from "../auth/application/authority.ts";
 import { BAKERY_PRINCIPAL_ID } from "../catalog/bakery-principal.ts";
 import {
   type ConnectedRepositoryDependencies,
@@ -117,19 +122,27 @@ function systemContext(
   transaction: PgTransactionClient,
   scope: RepositoryScope,
   signal: AbortSignal,
-): ActionContext {
+): AuthorizedActionContext {
   const id = crypto.randomUUID();
+  const subject = {
+    principalId: toPrincipalId(BAKERY_PRINCIPAL_ID),
+    principalType: PrincipalType.Service,
+    displayName: "Bakery",
+  };
   return {
+    request: new Request("https://internal.invalid/repository-base-refresh"),
     params: { id: scope.repositoryId },
     signal,
     requestId: id,
     traceId: id,
-    transaction,
+    principal: subject,
     authority: {
-      organizationId: scope.organizationId,
-      subject: { principalId: BAKERY_PRINCIPAL_ID },
+      subject,
+      organizationId: toOrganizationId(scope.organizationId),
+      capabilities: [],
     },
-  } as unknown as ActionContext;
+    transaction,
+  };
 }
 
 type Prepared = {
@@ -203,8 +216,9 @@ export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
           return branches.find((branch) =>
             branch.name === prepared.source.defaultBranch
           )?.headSha ?? null;
-        } catch {
-          return null;
+        } catch (error) {
+          if (deadline.signal.aborted) return null;
+          throw error;
         } finally {
           clearTimeout(timer);
         }
@@ -236,53 +250,83 @@ export type BaseRefreshWatcher = Readonly<{
   stop(): void;
 }>;
 
+export const BASE_REFRESH_LOCK = "bakery.repository_base_refresh";
+
+type SweepCursor = { updatedAt: Date; id: string };
+
+type ChangedTask = {
+  id: string;
+  updated_at: Date;
+  organization_id: string;
+  repository_id: string;
+};
+
 export function createBaseRefreshWatcher(options: {
-  database: Pick<PgDatabase, "query">;
+  transact: Transact;
   refresh: (scope: RepositoryScope) => Promise<BaseRefreshOutcome>;
   intervalMs?: number;
+  batch?: number;
 }): BaseRefreshWatcher {
   const intervalMs = options.intervalMs ?? BASE_REFRESH_INTERVAL_MS;
-  let since: Date | null = null;
+  const batch = options.batch ?? BASE_REFRESH_BATCH;
+  let cursor: SweepCursor | null = null;
   let running: Promise<void> | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  const sweep = async (): Promise<void> => {
-    const found = await options.database.query<{
-      organization_id: string;
-      repository_id: string;
-      seen_at: Date;
-    }>(
-      `select distinct t.organization_id, t.repository_id, clock_timestamp() as seen_at
-         from bakery.tasks t
-        where t.repository_id is not null
-          and t.updated_at > coalesce($1::timestamptz,
-                clock_timestamp() - $2::double precision * interval '1 millisecond')
-        limit $3`,
-      [since, intervalMs, BASE_REFRESH_BATCH],
-    );
-    since = found.rows[0]?.seen_at ?? since;
-    for (const row of found.rows) {
-      try {
-        const outcome = await options.refresh({
-          organizationId: row.organization_id,
-          repositoryId: row.repository_id,
-        });
-        console.info(JSON.stringify({
-          component: "projects",
-          event: "repository_base_refresh",
-          outcome,
-          repositoryId: row.repository_id,
-        }));
-      } catch (error) {
-        console.warn(JSON.stringify({
-          component: "projects",
-          event: "repository_base_refresh_failed",
-          repositoryId: row.repository_id,
-          errorClass: error instanceof Error ? error.name : typeof error,
-        }));
-      }
+  const refreshOne = async (row: ChangedTask): Promise<void> => {
+    try {
+      const outcome = await options.refresh({
+        organizationId: row.organization_id,
+        repositoryId: row.repository_id,
+      });
+      console.info(JSON.stringify({
+        component: "projects",
+        event: "repository_base_refresh",
+        outcome,
+        repositoryId: row.repository_id,
+      }));
+    } catch (error) {
+      console.warn(JSON.stringify({
+        component: "projects",
+        event: "repository_base_refresh_failed",
+        repositoryId: row.repository_id,
+        errorClass: error instanceof Error ? error.name : typeof error,
+      }));
     }
   };
+
+  const sweep = (): Promise<void> =>
+    options.transact(async (transaction) => {
+      const lock = await transaction.query<{ locked: boolean }>(
+        "select pg_try_advisory_xact_lock(hashtextextended($1::text, 0)) as locked",
+        [BASE_REFRESH_LOCK],
+      );
+      if (lock.rows[0]?.locked !== true) return;
+      const done = new Set<string>();
+      for (;;) {
+        const page = await transaction.query<ChangedTask>(
+          `select t.id, t.updated_at, t.organization_id, t.repository_id
+             from bakery.tasks t
+            where t.repository_id is not null
+              and (t.updated_at, t.id) > (
+                coalesce($1::timestamptz,
+                  clock_timestamp() - $3::double precision * interval '1 millisecond'),
+                coalesce($2::uuid, '00000000-0000-0000-0000-000000000000'::uuid))
+            order by t.updated_at, t.id
+            limit $4`,
+          [cursor?.updatedAt ?? null, cursor?.id ?? null, intervalMs, batch],
+        );
+        for (const row of page.rows) {
+          const key = `${row.organization_id}/${row.repository_id}`;
+          if (!done.has(key)) {
+            done.add(key);
+            await refreshOne(row);
+          }
+          cursor = { updatedAt: row.updated_at, id: row.id };
+        }
+        if (page.rows.length < batch) return;
+      }
+    });
 
   const tick = (): Promise<void> => {
     running ??= sweep().catch(() => {}).finally(() => {

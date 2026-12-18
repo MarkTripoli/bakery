@@ -270,7 +270,7 @@ async function runServer(config: RuntimeConfig): Promise<void> {
     secretsKey: config.secretsKey,
   });
   const baseRefreshWatcher = createBaseRefreshWatcher({
-    database: pgDatabase,
+    transact: transactOn(pgDatabase),
     refresh: createBaseRefresh({
       transact: transactOn(pgDatabase),
       connected: githubConnectedRepositories(installationTokenBroker),
