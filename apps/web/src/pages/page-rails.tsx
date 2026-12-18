@@ -41,7 +41,11 @@ import {
 } from "../screens/delivery/delivery-display.ts";
 import { relativeTime } from "./session-thread-model.ts";
 import { STAGE_ROWS, stageOf } from "./task-list/rows.ts";
-import { byName, definitionBadge } from "./library/library-state.ts";
+import {
+  byName,
+  definitionBadge,
+  type DefinitionBadge,
+} from "./library/library-state.ts";
 import { displayAgentName } from "./library/agent-state.ts";
 
 const INBOX_PAGE_SIZE = 30;
@@ -389,6 +393,12 @@ export function NewTaskRail(
 
 const LIBRARY_RAIL_ROWS = 5;
 
+const AGENT_BADGE_KEYS = {
+  inUse: "library.badge.inUse",
+  turnedOff: "library.badge.turnedOff",
+  noVersionInUse: "library.badge.noVersionInUse",
+} as const satisfies Record<DefinitionBadge, string>;
+
 export function LibraryRail() {
   const { translate: t } = useI18n();
   const api = useBakeryApi();
@@ -403,7 +413,7 @@ export function LibraryRail() {
     ...skillsQueryOptions(api, scope, {}, LIBRARY_RAIL_ROWS),
     enabled,
   });
-  const unnamed = t("library.agent.unnamed" as never);
+  const unnamed = t("library.agent.unnamed");
   const agentRows = byName(agents.data?.items ?? []).slice(
     0,
     LIBRARY_RAIL_ROWS,
@@ -449,9 +459,7 @@ export function LibraryRail() {
                       {displayAgentName(agent.name, unnamed)}
                     </RowLink>
                   }
-                  meta={t(
-                    `library.badge.${definitionBadge(agent)}` as never,
-                  )}
+                  meta={t(AGENT_BADGE_KEYS[definitionBadge(agent)])}
                 />
               ))}
             </RailList>
