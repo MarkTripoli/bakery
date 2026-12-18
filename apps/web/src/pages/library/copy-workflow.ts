@@ -52,7 +52,7 @@ export type CopySource = {
   /** What the copy says it is for. */
   readonly description: string;
   /** The version the copy starts from, shown to the person. */
-  readonly revision: number;
+  readonly revision?: number;
   readonly definition: WorkflowVersionCreate["definition"];
   readonly sourceYaml?: string;
   readonly starts?: WorkflowVersionCreate["starts"];
