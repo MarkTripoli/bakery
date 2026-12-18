@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { MoveIcon } from "lucide-react";
 import { type HTMLAttributes, useLayoutEffect, useRef } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -11,7 +12,20 @@ export type CanvasFrameProps = HTMLAttributes<HTMLDivElement> & {
   height?: number;
   loading?: boolean;
   settling?: boolean;
+  pans?: boolean;
 };
+
+export function CanvasPanHint({ children }: { readonly children: string }) {
+  return (
+    <p
+      className="mx-auto mt-2 flex w-fit items-center gap-2 rounded-full border border-border px-3 py-1 text-sm text-muted-foreground"
+      data-ui-region="canvas-pan-hint"
+    >
+      <MoveIcon aria-hidden="true" className="size-4" />
+      {children}
+    </p>
+  );
+}
 
 const FILL_MIN = 480;
 const FILL_GAP = 24;
@@ -55,6 +69,7 @@ export function CanvasFrame(
     className,
     height,
     loading = false,
+    pans = false,
     settling = false,
     variant = "page",
     ...props
@@ -123,8 +138,10 @@ export function CanvasFrame(
         variant === "fill"
           ? "bg-transparent bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] bg-size-[1.5rem_1.5rem] [&_.react-flow]:bg-transparent"
           : "rounded-md border border-border bg-muted/40",
+        pans && "touch-pan-y mask-x-from-90% mask-x-to-100%",
         className,
       )}
+      data-pan={pans ? "" : undefined}
       data-state={loading || settling ? "loading" : "default"}
       data-ui-component="canvasFrame"
       data-variant={variant}

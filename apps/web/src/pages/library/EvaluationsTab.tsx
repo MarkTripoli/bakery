@@ -2,17 +2,17 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { FailedState, LoadingRows } from "@/components/ui/list-state";
 import { NothingHereState } from "@/components/states";
 import type { EvaluationBatch } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { evaluationBatchesQueryOptions } from "../../api/query.ts";
 import { asyncKindForError } from "../../app/async-state.ts";
-import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
+import { ListNoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { useBuiltInNames } from "./built-in-names.ts";
 import { gateLine, pinTitle, runBadge } from "./evaluations-state.ts";
 import { LibraryRows } from "./LibraryRows.tsx";
@@ -45,41 +45,28 @@ export function EvaluationsTab() {
     });
 
   if (runs.isError && refuses(runs.error)) {
-    return <NoAccess page={translate("library.title")} />;
+    return <ListNoAccess page={translate("library.title")} />;
   }
   if (runs.isError) {
     const offline = asyncKindForError(runs.error) === "offline";
     return (
-      <LoadFailed
-        error={runs.error}
+      <FailedState
+        body={translate(
+          offline ? "library.offlineDescription" : "library.error.description",
+        )}
+        kind={offline ? "offline" : "server-error"}
+        onRetry={() => void runs.refetch()}
+        retryLabel={translate("library.retry")}
         title={translate(
           offline ? "library.offlineTitle" : "library.error.title",
         )}
-        description={translate(
-          offline ? "library.offlineDescription" : "library.error.description",
-        )}
-        action={
-          <Button
-            variant="outline"
-            onClick={() => void runs.refetch()}
-          >
-            {translate("library.retry")}
-          </Button>
-        }
       />
     );
   }
   if (runs.isPending) {
     return (
       <LoadingArea page>
-        <div className="flex flex-col gap-4" aria-busy="true">
-          <p className="text-sm text-foreground/70" role="status">
-            {translate("library.loading")}
-          </p>
-          <Skeleton className="h-9 w-full motion-reduce:animate-none" />
-          <Skeleton className="h-9 w-full motion-reduce:animate-none" />
-          <Skeleton className="h-9 w-full motion-reduce:animate-none" />
-        </div>
+        <LoadingRows label={translate("library.loading")} />
       </LoadingArea>
     );
   }
@@ -104,7 +91,7 @@ export function EvaluationsTab() {
 
   return (
     <div className="flex flex-col gap-6" data-testid="library-evaluations">
-      <p className="text-sm text-foreground/70">
+      <p className="text-base text-subtle">
         {translate("library.evaluations.intro")}
       </p>
       <LibraryRows

@@ -1839,7 +1839,10 @@ test.describe("the editor header on a phone", () => {
     await page.mouse.move(5, 5);
     await still(page, "editor-phone-bottom-menu");
     await menu.click();
-    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(
+      page.locator('[data-slot="bottom-nav"] button[aria-haspopup="dialog"]'),
+    ).toHaveAttribute("aria-expanded", "true");
   });
 
   test("a failed save puts Try again beside the state in the title row", async ({ page }) => {

@@ -18,7 +18,7 @@ import {
 import {
   ToolCallCard,
   type ToolCallStatus,
-} from "@/components/ui/tool-call-card-clean";
+} from "@/components/ui/ai-elements-lazy";
 import { ENTER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 

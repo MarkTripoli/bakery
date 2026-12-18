@@ -36,7 +36,7 @@ function IssueLine(
       className="flex flex-wrap items-center gap-x-2 gap-y-0 text-sm"
       data-ui-region="issue-line"
     >
-      <span className="text-muted-foreground">
+      <span className="text-subtle">
         {translate(`tasks.fromIssue.${label}` as never)}
       </span>
       <InlineLink
@@ -48,7 +48,7 @@ function IssueLine(
         <OpensInNewTab />
       </InlineLink>
       <InlineLink
-        className="font-normal text-muted-foreground no-underline hover:underline"
+        className="font-normal text-subtle no-underline hover:underline"
         href={row.safeUrl}
         target="_blank"
         rel="noreferrer"

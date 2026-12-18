@@ -571,7 +571,7 @@ function FilePanel(
               <ArrowLeftIcon aria-hidden="true" />
             </Button>
             <FileKindIcon kind={icon} />
-            <h2 className="m-0 min-w-0 truncate text-base font-medium">
+            <h2 className="m-0 min-w-0 text-base font-medium wrap-anywhere">
               {heading}
             </h2>
           </div>

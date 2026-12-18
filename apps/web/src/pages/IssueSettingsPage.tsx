@@ -26,13 +26,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { fieldDescription, FormField } from "@/components/form-field";
-import {
-  DataText,
-  Notice,
-  PageFrame,
-  PageTitle,
-} from "@/components/page-layout";
-import { NothingHereState } from "@/components/states";
+import { DataText, Notice, PageFrame } from "@/components/page-layout";
+import { PageHero } from "@/components/ui/page-hero";
+import { IssueEmpty } from "./issues/issue-states.tsx";
 import { InlineRouterLink } from "../app/router-link.tsx";
 import type {
   TicketSourcePersonResponse,
@@ -379,9 +375,9 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
   return (
     <>
       <PageFrame data-testid="issue-settings-page">
-        <PageTitle
+        <PageHero
+          lead={translate("issues.settings.page.subtitle")}
           title={translate("issues.settings.page.title")}
-          subtitle={translate("issues.settings.page.subtitle")}
         />
         {isAdmin === false
           ? (
@@ -416,9 +412,9 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
           )
           : shown === null || saved === null
           ? (
-            <NothingHereState
+            <IssueEmpty
               title={translate("issues.settings.page.missing.title")}
-              description={translate(
+              body={translate(
                 "issues.settings.page.missing.description",
               )}
               action={{
@@ -495,7 +491,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                     {translate("issues.settings.taking.label")}
                   </Label>
                 </div>
-                <p className="m-0 text-sm text-muted-foreground">
+                <p className="m-0 text-sm text-subtle">
                   {translate(
                     shown.enabled
                       ? "issues.settings.taking.on"
@@ -562,7 +558,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                       label={
                         <>
                           {translate("issues.settings.labels.planOnly")}
-                          <span className="font-normal text-muted-foreground">
+                          <span className="font-normal text-subtle">
                             {translate("issues.settings.labels.optional")}
                           </span>
                         </>
@@ -622,14 +618,14 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                 {problems.sameLabels
                   ? (
                     <p
-                      className="m-0 text-sm text-muted-foreground"
+                      className="m-0 text-sm text-subtle"
                       role="alert"
                     >
                       {translate("issues.settings.labels.same")}
                     </p>
                   )
                   : null}
-                <p className="m-0 text-sm text-muted-foreground">
+                <p className="m-0 text-sm text-subtle">
                   {translate("issues.settings.labels.plainText")}
                 </p>
               </section>
@@ -653,7 +649,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                     {translate("issues.settings.before.criteria")}
                   </Label>
                 </div>
-                <p className="m-0 text-sm text-muted-foreground">
+                <p className="m-0 text-sm text-subtle">
                   {translate("issues.settings.before.criteria.hint")}
                 </p>
                 <RadioGroup
@@ -679,7 +675,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                         {translate("issues.settings.before.human")}
                       </Label>
                       <p
-                        className="m-0 text-sm text-muted-foreground"
+                        className="m-0 text-sm text-subtle"
                         id={`${id}-approval-human-description`}
                       >
                         {translate("issues.settings.before.human.description")}
@@ -702,7 +698,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                         )}
                       </Label>
                       <p
-                        className="m-0 text-sm text-muted-foreground"
+                        className="m-0 text-sm text-subtle"
                         id={`${id}-approval-automatic-description`}
                       >
                         {translate(
@@ -724,7 +720,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                 {isAdmin
                   ? (
                     <>
-                      <p className="m-0 text-sm text-muted-foreground">
+                      <p className="m-0 text-sm text-subtle">
                         {translate("issues.settings.workflow.help")}
                       </p>
                       <Label className="sr-only" htmlFor={`${id}-workflow`}>
@@ -792,7 +788,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                           </p>
                         )
                         : null}
-                      <p className="m-0 text-xs text-muted-foreground">
+                      <p className="m-0 text-xs text-subtle">
                         {shown.preset === null
                           ? translate("issues.settings.workflow.noneHint")
                           : shown.preset === "content-factory"
@@ -805,7 +801,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                     </>
                   )
                   : (
-                    <p className="m-0 text-sm text-muted-foreground">
+                    <p className="m-0 text-sm text-subtle">
                       {shown.preset === null
                         ? translate("issues.settings.workflow.runsNone")
                         : translate("issues.settings.workflow.runs", {
@@ -865,7 +861,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                 {shown.automatic
                   ? (
                     <>
-                      <p className="m-0 text-sm text-muted-foreground">
+                      <p className="m-0 text-sm text-subtle">
                         {since === null
                           ? translate("issues.settings.automatic.unsaved")
                           : translate("issues.settings.automatic.since", {
@@ -878,7 +874,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                         </span>
                         {shown.people.length === 0
                           ? (
-                            <p className="m-0 text-sm text-muted-foreground">
+                            <p className="m-0 text-sm text-subtle">
                               {translate(
                                 "issues.settings.automatic.people.none",
                               )}
@@ -952,7 +948,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                         {personProblem === null
                           ? (
                             <p
-                              className="m-0 text-sm text-muted-foreground"
+                              className="m-0 text-sm text-subtle"
                               id={`${id}-person-hint`}
                             >
                               {translate(
@@ -962,7 +958,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                           )
                           : (
                             <p
-                              className="m-0 text-sm text-muted-foreground"
+                              className="m-0 text-sm text-subtle"
                               id={`${id}-person-hint`}
                               role="alert"
                             >
@@ -991,7 +987,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                           ))}
                         </NativeSelect>
                         <p
-                          className="m-0 text-sm text-muted-foreground"
+                          className="m-0 text-sm text-subtle"
                           id={`${id}-runs-as-hint`}
                         >
                           {translate("issues.settings.automatic.runsAs.hint")}
@@ -1029,7 +1025,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                 <h2 className="m-0 text-base font-medium">
                   {translate("issues.settings.preview.title")}
                 </h2>
-                <p className="m-0 text-sm text-muted-foreground">
+                <p className="m-0 text-sm text-subtle">
                   {dirty
                     ? translate("issues.settings.preview.saveFirst")
                     : translate("issues.settings.preview.saved")}
@@ -1077,13 +1073,13 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                             <DataText className="text-base">
                               {String(count)}
                             </DataText>
-                            <span className="text-sm text-muted-foreground">
+                            <span className="text-sm text-subtle">
                               {translate(`issues.settings.preview.${key}`)}
                             </span>
                           </div>
                         ))}
                       </div>
-                      <p className="m-0 text-sm text-muted-foreground">
+                      <p className="m-0 text-sm text-subtle">
                         {previewCounts.evaluatedAt === null
                           ? translate("issues.settings.preview.neverRead")
                           : translate("issues.settings.preview.readAt", {
@@ -1109,7 +1105,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                           </p>
                         )
                         : null}
-                      <p className="m-0 text-sm text-muted-foreground">
+                      <p className="m-0 text-sm text-subtle">
                         {translate("issues.settings.preview.nothingStarts")}
                       </p>
                     </div>
@@ -1164,7 +1160,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                       <span className="text-sm font-medium">
                         {translate("issues.settings.draft.summary")}
                       </span>
-                      <span className="text-sm text-muted-foreground">
+                      <span className="text-sm text-subtle">
                         {translate("issues.settings.draft.detail")}
                       </span>
                     </div>

@@ -1,21 +1,16 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Scene } from "@/components/brand/scene";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon, SearchXIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-} from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
+  EmptyState,
+  FailedState,
+  LoadingRows,
+} from "@/components/ui/list-state";
 import { SearchField } from "@/components/search-field";
-import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type { SkillResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -23,7 +18,7 @@ import {
   skillsQueryOptions,
 } from "../../api/query.ts";
 import { asyncKindForError } from "../../app/async-state.ts";
-import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
+import { ListNoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -170,41 +165,29 @@ export function SkillsTab(
     );
 
   if (skills.isError && refuses(skills.error)) {
-    return <NoAccess page={translate("library.title")} />;
+    return <ListNoAccess page={translate("library.title")} />;
   }
 
   let body;
   if (skills.isError) {
     const offline = asyncKindForError(skills.error) === "offline";
     body = (
-      <LoadFailedState
-        scene={offline ? "offline" : "server-error"}
+      <FailedState
+        body={translate(
+          offline ? "library.offlineDescription" : "library.error.description",
+        )}
+        kind={offline ? "offline" : "server-error"}
+        onRetry={() => void skills.refetch()}
+        retryLabel={translate("library.retry")}
         title={translate(
           offline ? "library.offlineTitle" : "library.skills.error",
         )}
-        description={translate(
-          offline ? "library.offlineDescription" : "library.error.description",
-        )}
-        action={
-          <LoadFailedAction
-            onClick={() => void skills.refetch()}
-          >
-            {translate("library.retry")}
-          </LoadFailedAction>
-        }
       />
     );
   } else if (skills.isPending) {
     body = (
       <LoadingArea page>
-        <div className="flex flex-col gap-4" aria-busy="true">
-          <p className="text-sm text-foreground/70" role="status">
-            {translate("library.skills.loading")}
-          </p>
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-        </div>
+        <LoadingRows label={translate("library.skills.loading")} />
       </LoadingArea>
     );
   } else if (rows.length === 0) {
@@ -217,27 +200,14 @@ export function SkillsTab(
       ? undefined
       : words(empty.description);
     body = (
-      <Empty
-        className="gap-4 p-8 font-sans text-foreground md:p-8"
+      <div
+        data-slot="empty"
         data-state="empty"
         data-variant={q === undefined ? "firstUse" : "filtered"}
       >
-        <EmptyHeader>
-          {q === undefined ? null : (
-            <EmptyMedia>
-              <Scene scene="empty-search" />
-            </EmptyMedia>
-          )}
-          <h2 className="text-lg font-medium tracking-tight text-foreground">
-            {words(empty.title)}
-          </h2>
-          {description === undefined
-            ? null
-            : <EmptyDescription>{description}</EmptyDescription>}
-        </EmptyHeader>
-        {q !== undefined
-          ? (
-            <EmptyContent>
+        <EmptyState
+          action={q !== undefined
+            ? (
               <Button
                 type="button"
                 variant="outline"
@@ -248,11 +218,9 @@ export function SkillsTab(
               >
                 {translate("library.skills.clearSearch")}
               </Button>
-            </EmptyContent>
-          )
-          : mayStart
-          ? (
-            <EmptyContent>
+            )
+            : mayStart
+            ? (
               <Button
                 type="button"
                 variant="default"
@@ -261,10 +229,13 @@ export function SkillsTab(
               >
                 {translate("library.skills.new")}
               </Button>
-            </EmptyContent>
-          )
-          : null}
-      </Empty>
+            )
+            : undefined}
+          body={description ?? ""}
+          icon={q === undefined ? undefined : <SearchXIcon />}
+          title={words(empty.title)}
+        />
+      </div>
     );
   } else {
     body = (

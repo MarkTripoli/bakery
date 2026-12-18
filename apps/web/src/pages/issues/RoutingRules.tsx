@@ -139,7 +139,7 @@ export function RoutingRules(
           : null}
         {rows.length === 0
           ? (
-            <p className="m-0 text-sm text-muted-foreground">
+            <p className="m-0 text-sm text-subtle">
               {translate("issues.settings.routing.none" as never)}
             </p>
           )
@@ -230,7 +230,7 @@ export function RoutingRules(
                           ))}
                         </NativeSelect>
                       </div>
-                      <span className="text-sm text-muted-foreground md:pb-2">
+                      <span className="text-sm text-subtle md:pb-2">
                         {role === null
                           ? ""
                           : translate("issues.settings.routing.role" as never, {
@@ -309,7 +309,7 @@ export function RoutingRules(
           </Button>
           {full
             ? (
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm text-subtle">
                 {translate("issues.settings.routing.full" as never, {
                   max: MAX_RULES,
                 })}
@@ -317,7 +317,7 @@ export function RoutingRules(
             )
             : null}
         </div>
-        <p className="m-0 text-sm text-muted-foreground">
+        <p className="m-0 text-sm text-subtle">
           {translate("issues.settings.routing.help" as never, {
             repository: home,
           })}

@@ -1,24 +1,21 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronLeftIcon } from "lucide-react";
-import { PageHeader, SettingsContent } from "@/components/ui/page-header";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { SettingsContent } from "@/components/ui/page-header";
+import { LibraryHero } from "@/components/skills/library-hero";
 import { Button } from "@/components/ui/button";
 import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty";
+  EmptyState,
+  ErrorState,
+  LoadingRows,
+} from "@/components/ui/list-state";
 import { InlineLink } from "@/components/ui/inline-link";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ListSection } from "@/components/ui/list-section";
 import { PresetTiles } from "@/components/ui/preset-tiles";
 import { SearchField } from "@/components/search-field";
 import { SkillCrumbs, SkillNotice } from "@/components/skills/skill-layout";
-import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { useTabStrip } from "@/hooks/use-tab-strip";
 import type {
   AgentDefinitionResponse,
@@ -40,7 +37,7 @@ import {
 } from "../api/query.ts";
 import { asyncKindForError, failureStatus } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
-import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import { ListNoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
@@ -289,16 +286,8 @@ export function LibraryPage() {
       title={title}
     >
       <LoadingArea>
-        <div
-          aria-busy="true"
-          aria-label={translate("library.loading" as never)}
-          className="flex flex-col gap-2"
-          data-testid={`${id}-loading`}
-          role="status"
-        >
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
+        <div data-testid={`${id}-loading`}>
+          <LoadingRows label={translate("library.loading" as never)} rows={3} />
         </div>
       </LoadingArea>
     </ListSection>
@@ -314,16 +303,10 @@ export function LibraryPage() {
         data-testid={id}
         title={title}
       >
-        <LoadFailedState
-          size="panel"
-          action={
-            <LoadFailedAction
-              onClick={() => void query.refetch()}
-            >
-              {translate("library.retry" as never)}
-            </LoadFailedAction>
-          }
-          description={translate(
+        <ErrorState
+          onRetry={() => void query.refetch()}
+          retryLabel={translate("library.retry" as never)}
+          body={translate(
             (offlineRegion
               ? "library.offlineDescription"
               : "library.error.description") as never,
@@ -341,15 +324,7 @@ export function LibraryPage() {
     title: string,
     description: string,
     action?: React.ReactNode,
-  ) => (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
-      </EmptyHeader>
-      {action ? <EmptyContent>{action}</EmptyContent> : null}
-    </Empty>
-  );
+  ) => <EmptyState action={action} body={description} title={title} />;
 
   const ownWorkflows = (workflows.data?.items ?? []).filter((row) =>
     row.origin.kind !== "catalog"
@@ -453,39 +428,26 @@ export function LibraryPage() {
     : tab === "skills"
     ? <SkillsTab onNewSkill={openNewSkill} offline={offlineNow} />
     : forbidden
-    ? <NoAccess page={translate("library.title" as never)} />
+    ? <ListNoAccess page={translate("library.title" as never)} />
     : loading
     ? (
       <LoadingArea page>
-        <div className="flex flex-col gap-4" aria-busy="true">
-          <p className="text-sm text-foreground/70" role="status">
-            {translate("library.loading" as never)}
-          </p>
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
+        <LoadingRows label={translate("library.loading" as never)} />
       </LoadingArea>
     )
     : failure !== undefined && !regionsLoadAlone
     ? (
-      <LoadFailedState
-        scene={offline ? "offline" : "server-error"}
+      <ErrorState
         title={translate(
           (offline ? "library.offlineTitle" : "library.error.title") as never,
         )}
-        description={translate(
+        body={translate(
           (offline
             ? "library.offlineDescription"
             : "library.error.description") as never,
         )}
-        action={
-          <LoadFailedAction
-            onClick={() => active.forEach((query) => void query.refetch())}
-          >
-            {translate("library.retry" as never)}
-          </LoadFailedAction>
-        }
+        onRetry={() => active.forEach((query) => void query.refetch())}
+        retryLabel={translate("library.retry" as never)}
       />
     )
     : (
@@ -584,28 +546,22 @@ export function LibraryPage() {
                         />
                       )
                       : (
-                        <Empty>
-                          <EmptyHeader>
-                            <EmptyTitle>
-                              {translate("library.workflows.noMatch.title", {
-                                text: searchText.trim(),
-                              })}
-                            </EmptyTitle>
-                            <EmptyDescription>
-                              {translate(
-                                "library.workflows.noMatch.description",
-                              )}
-                            </EmptyDescription>
-                          </EmptyHeader>
-                          <EmptyContent>
+                        <EmptyState
+                          action={
                             <Button
                               variant="outline"
                               onClick={() => setSearchText("")}
                             >
                               {translate("library.workflows.clearSearch")}
                             </Button>
-                          </EmptyContent>
-                        </Empty>
+                          }
+                          body={translate(
+                            "library.workflows.noMatch.description",
+                          )}
+                          title={translate("library.workflows.noMatch.title", {
+                            text: searchText.trim(),
+                          })}
+                        />
                       )}
                   </ListSection>
                 )
@@ -781,13 +737,10 @@ export function LibraryPage() {
         {factPage ? content : null}
         {factPage ? null : (
           <>
-            <PageHeader
-              variant="list"
-              flush
+            <LibraryHero
               title={translate("library.title" as never)}
-              subtitle={translate("library.description" as never)}
+              lead={translate("library.description" as never)}
               actions={heroActions}
-              heroActions
             />
             <Tabs
               value={tab}
@@ -804,22 +757,34 @@ export function LibraryPage() {
                   replace: true,
                 })}
             >
-              <TabsList
-                {...tabStrip}
-                aria-label={translate("library.tabs.label" as never)}
-                className="w-full max-w-full justify-start overflow-x-auto [scrollbar-width:none] data-[fade-left=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-12))] data-[fade-right=true]:[mask-image:linear-gradient(to_left,transparent,black_var(--space-12))] data-[fade-left=true]:data-[fade-right=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-12),black_calc(100%-var(--space-12)),transparent)]"
-                variant="line"
-              >
-                {libraryTabs.map((item) => (
-                  <TabsTrigger
-                    className="flex-none"
-                    key={item.id}
-                    value={item.id}
-                  >
-                    {item.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
+              <div className="relative">
+                <TabsList
+                  {...tabStrip}
+                  aria-label={translate("library.tabs.label" as never)}
+                  className="peer w-full max-w-full justify-start overflow-x-auto [scrollbar-width:none] data-[fade-left=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-16))] data-[fade-right=true]:[mask-image:linear-gradient(to_left,transparent,black_var(--space-16))] data-[fade-left=true]:data-[fade-right=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-16),black_calc(100%-var(--space-16)),transparent)]"
+                  variant="line"
+                >
+                  {libraryTabs.map((item) => (
+                    <TabsTrigger
+                      className="flex-none"
+                      key={item.id}
+                      value={item.id}
+                    >
+                      {item.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                <ChevronLeftIcon
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-0 hidden size-4 -translate-y-1/2 text-muted-foreground peer-data-[fade-left=true]:block"
+                  data-slot="tab-strip-more"
+                />
+                <ChevronRightIcon
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 right-0 hidden size-4 -translate-y-1/2 text-muted-foreground peer-data-[fade-right=true]:block"
+                  data-slot="tab-strip-more"
+                />
+              </div>
               {libraryTabs.map((item) => (
                 <TabsContent key={item.id} value={item.id}>
                   {tab === item.id ? content : null}

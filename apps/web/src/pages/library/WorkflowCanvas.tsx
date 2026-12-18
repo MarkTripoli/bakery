@@ -25,7 +25,7 @@ import {
 } from "@xyflow/react";
 import ELK from "elkjs/lib/elk-api.js";
 import { useFocusThroughRedraws } from "./use-focus-through-redraws.ts";
-import { CanvasFrame } from "@/components/workflow/canvas-frame";
+import { CanvasFrame, CanvasPanHint } from "@/components/workflow/canvas-frame";
 import {
   type CanvasBlock,
   type CanvasGraph,
@@ -52,7 +52,13 @@ export type WorkflowCanvasProps = Readonly<{
   onClear?: (() => void) | undefined;
   view?: string | undefined;
   labels: Readonly<
-    { canvas: string; zoomIn: string; zoomOut: string; fit: string }
+    {
+      canvas: string;
+      zoomIn: string;
+      zoomOut: string;
+      fit: string;
+      drag: string;
+    }
   >;
 }>;
 
@@ -65,6 +71,8 @@ const RenderContext = createContext<Render>({
 const PAD = 16;
 const PANEL_CLEARANCE = 24;
 const PAGE_MIN_ZOOM = 0.6;
+const FIT_FLOOR = 0.75;
+const PAN_ZOOM = 0.9;
 
 const isContainer = (block: CanvasBlock) =>
   block.kind === "box" || block.kind === "if" || block.kind === "arm" ||
@@ -271,9 +279,13 @@ function Surface(props: WorkflowCanvasProps) {
     return { w, h };
   }, [graph, placed]);
 
-  const zoom = mode === "page" && width > 0 && bounds.w + 2 * PAD > width
-    ? Math.max(PAGE_MIN_ZOOM, width / (bounds.w + 2 * PAD))
-    : 1;
+  const pageFit = bounds.w === 0 ? 1 : width / (bounds.w + 2 * PAD);
+  const pans = mode === "page" && width > 0 && pageFit < FIT_FLOOR;
+  const zoom = mode !== "page" || width === 0 || pageFit >= 1
+    ? 1
+    : pans
+    ? PAN_ZOOM
+    : pageFit;
 
   const centred = useRef(false);
   const centredFor = useRef(view);
@@ -284,11 +296,18 @@ function Surface(props: WorkflowCanvasProps) {
     if (changed && !settled) return;
     centred.current = true;
     centredFor.current = view;
-    flow.setViewport({
-      x: Math.max(PAD, (width - bounds.w * zoom) / 2),
-      y: PAD,
-      zoom,
-    });
+    const focus = pans && selectedId !== null
+      ? placed.get(selectedId)
+      : undefined;
+    flow.setViewport(
+      focus === undefined
+        ? { x: Math.max(PAD, (width - bounds.w * zoom) / 2), y: PAD, zoom }
+        : {
+          x: Math.min(PAD, width / 2 - (focus.x + focus.width / 2) * zoom),
+          y: PAD,
+          zoom,
+        },
+    );
   }, [laid, width, bounds.w, zoom, mode, view, settled]);
 
   const panelOpen = selectedId !== null;
@@ -380,7 +399,7 @@ function Surface(props: WorkflowCanvasProps) {
 
   const wider = (bounds.w + 2 * PAD) * zoom > width;
   const larger = (bounds.h + 2 * PAD) * zoom > height || wider;
-  const sideways = mode === "page" && width > 0 && wider;
+  const sideways = pans || (mode === "page" && width > 0 && wider);
   const fitted = mode === "page"
     ? Math.min(1, (width - 2 * PAD) / bounds.w)
     : Math.min(
@@ -398,6 +417,7 @@ function Surface(props: WorkflowCanvasProps) {
         className="[--xy-background-color:var(--bg-panel)] [--xy-controls-box-shadow:var(--shadow-card)] [--xy-controls-button-background-color-hover:var(--bg-subtle)] [--xy-controls-button-background-color:var(--bg-workspace)] [--xy-controls-button-border-color:var(--border-hairline)] [--xy-controls-button-color:var(--ink-primary)] [--xy-edge-stroke-width:var(--border-default)] [--xy-edge-stroke:var(--border-input)] data-[layout=settling]:[&_.react-flow]:opacity-0"
         data-layout={settled ? "ready" : "settling"}
         data-popover-boundary="true"
+        pans={pans}
         data-ui-region="workflow-canvas"
         height={frameHeight}
         settling={!revealed}
@@ -487,6 +507,7 @@ function Surface(props: WorkflowCanvasProps) {
             : null}
         </ReactFlow>
       </CanvasFrame>
+      {pans && revealed ? <CanvasPanHint>{labels.drag}</CanvasPanHint> : null}
     </RenderContext.Provider>
   );
 }

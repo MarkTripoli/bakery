@@ -1,9 +1,10 @@
 import { loadFailed } from "./helpers/load-failed.ts";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { expectListState } from "./helpers/list-state.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 
@@ -103,7 +104,26 @@ for (const { path, name } of LINKED) {
   });
 }
 
-async function expectNoAccess(page: Page, name: string) {
+const LOCK_STATE_PAGES: ReadonlySet<string> = new Set([
+  "/tasks/issues",
+  "/files",
+  "/delivery",
+  "/library",
+  "/library?tab=agents",
+  "/library?tab=skills",
+  "/library?tab=memory",
+  "/library?tab=evaluations",
+]);
+
+async function expectNoAccessLook(state: Locator, path: string) {
+  if (LOCK_STATE_PAGES.has(path)) {
+    await expectListState(state, "no-access");
+    return;
+  }
+  await expectScene(state, "forbidden");
+}
+
+async function expectNoAccess(page: Page, name: string, path: string) {
   const state = page.getByTestId("no-access");
   await expect(state).toBeVisible();
   await expect(state).toHaveCount(1);
@@ -112,7 +132,7 @@ async function expectNoAccess(page: Page, name: string) {
     "Your role in this organization doesn’t include it. Ask an organization administrator if you need it.",
   );
   await expect(state.getByRole("button")).toHaveCount(0);
-  await expectScene(state, "forbidden");
+  await expectNoAccessLook(state, path);
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
   await expect(loadFailed(page))
     .toHaveCount(0);
@@ -125,14 +145,14 @@ for (const { path, name } of PAGES) {
   test(`a guest opening ${path} is told they have no access`, async ({ page }) => {
     await refuseEverything(page, "guest", 404);
     await page.goto(path);
-    await expectNoAccess(page, name);
+    await expectNoAccess(page, name, path);
     await still(page, `no-access${path.replaceAll(/[^a-z]+/g, "-")}`);
   });
 
   test(`a 403 on ${path} shows the same no-access state`, async ({ page }) => {
     await refuseEverything(page, "developer", 403);
     await page.goto(path);
-    await expectNoAccess(page, name);
+    await expectNoAccess(page, name, path);
   });
 }
 
