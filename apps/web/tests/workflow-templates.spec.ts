@@ -92,6 +92,38 @@ for (
       await still(page, "templates-made-editor");
     });
 
+    test("while access loads, no member notice or disabled buttons flash", async ({ page }) => {
+      await libraryFixture(page);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route("**/effective-access", async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.goto(PATH);
+      await expect(cards(page)).toHaveCount(8);
+      await expect(
+        page.getByText(
+          "An organization administrator can turn a template into a workflow.",
+        ),
+      ).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /^Use the / }))
+        .toHaveCount(0);
+      release();
+      await expect(
+        page.getByRole("button", {
+          name: "Use the Triage new tickets template",
+        }),
+      ).toBeEnabled();
+      await expect(
+        page.getByText(
+          "An organization administrator can turn a template into a workflow.",
+        ),
+      ).toHaveCount(0);
+    });
+
     test("a member sees the templates but cannot use one, and is told why", async ({ page }) => {
       await open(page, { role: "developer" });
       await expect(

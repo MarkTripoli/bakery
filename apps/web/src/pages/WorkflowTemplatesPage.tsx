@@ -92,6 +92,7 @@ export function WorkflowTemplatesPage() {
   useRestoreOrganizationScope();
   const offline = useConnectivity() === "offline";
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const accessKnown = access.data !== undefined;
   const canManage = access.data?.role === "admin";
   const [team, setTeam] = useState<TemplateTeamFilter>("all");
   const [query, setQuery] = useState("");
@@ -130,11 +131,13 @@ export function WorkflowTemplatesPage() {
           lead={translate("library.templates.lead" as never)}
         />
         <div className="flex flex-col gap-4">
-          {canManage ? null : (
-            <ArtifactNotice tone="information">
-              {translate("library.templates.memberNotice" as never)}
-            </ArtifactNotice>
-          )}
+          {!accessKnown || canManage
+            ? null
+            : (
+              <ArtifactNotice tone="information">
+                {translate("library.templates.memberNotice" as never)}
+              </ArtifactNotice>
+            )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="max-w-full overflow-x-auto">
               <Segmented
@@ -221,26 +224,31 @@ export function WorkflowTemplatesPage() {
                               : null}
                           </span>
                         </CardContent>
-                        <CardFooter>
-                          <Button
-                            aria-label={translate(
-                              "library.templates.useLabel" as never,
-                              { name: title },
-                            )}
-                            disabled={!canManage || offline}
-                            onClick={() => {
-                              opener.current =
-                                document.activeElement instanceof HTMLElement
-                                  ? document.activeElement
-                                  : null;
-                              setUsing(template);
-                            }}
-                            size="sm"
-                            variant="outline"
-                          >
-                            {translate("library.templates.use" as never)}
-                          </Button>
-                        </CardFooter>
+                        {accessKnown
+                          ? (
+                            <CardFooter>
+                              <Button
+                                aria-label={translate(
+                                  "library.templates.useLabel" as never,
+                                  { name: title },
+                                )}
+                                disabled={!canManage || offline}
+                                onClick={() => {
+                                  opener.current =
+                                    document.activeElement instanceof
+                                        HTMLElement
+                                      ? document.activeElement
+                                      : null;
+                                  setUsing(template);
+                                }}
+                                size="sm"
+                                variant="outline"
+                              >
+                                {translate("library.templates.use" as never)}
+                              </Button>
+                            </CardFooter>
+                          )
+                          : null}
                       </Card>
                     </li>
                   );
@@ -261,7 +269,6 @@ export function WorkflowTemplatesPage() {
           source={{
             name: titleOf(using),
             description: lineOf(using),
-            revision: 1,
             definition: using.definition as WorkflowVersionCreate["definition"],
           }}
           onClose={() => {

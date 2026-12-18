@@ -43,12 +43,20 @@ export function MakeCopyDialog(
       empty: "library.templates.dialog.empty",
       note: "library.templates.dialog.note",
       submit: "library.templates.dialog.submit",
+      failed: "library.templates.dialog.failed",
+      forbidden: "library.templates.dialog.forbidden",
+      stepsFailed: "library.templates.dialog.stepsFailed",
+      locked: "library.templates.dialog.locked",
     }
     : {
       title: "library.copy.title",
       empty: "library.copy.empty",
       note: "library.copy.note",
       submit: "library.copy.submit",
+      failed: "library.copy.failed",
+      forbidden: "library.copy.forbidden",
+      stepsFailed: "library.copy.stepsFailed",
+      locked: "library.copy.locked",
     };
   const [name, setName] = useState(
     use === "template"
@@ -82,9 +90,7 @@ export function MakeCopyDialog(
     : failure === "nameTaken" || failure === "nameRejected"
     ? translate(`library.draft.${failure}` as never)
     : undefined;
-  const nameHint = made !== null
-    ? translate("library.copy.locked" as never)
-    : undefined;
+  const nameHint = made !== null ? translate(words.locked as never) : undefined;
 
   return (
     <Dialog open onOpenChange={closeIfIdle}>
@@ -157,12 +163,12 @@ export function MakeCopyDialog(
                 <Notice tone="error">
                   {translate(
                     (failure === "stepsFailed"
-                      ? "library.copy.stepsFailed"
+                      ? words.stepsFailed
                       : failure === "offline"
                       ? "library.copy.offline"
                       : failure === "forbidden"
-                      ? "library.copy.forbidden"
-                      : "library.copy.failed") as never,
+                      ? words.forbidden
+                      : words.failed) as never,
                     { name: made?.name ?? name.trim() },
                   )}
                 </Notice>
