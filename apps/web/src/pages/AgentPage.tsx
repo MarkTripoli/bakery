@@ -260,7 +260,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
       mastra: "Mastra",
     } as Record<string, string>)[harness] ?? harness;
   const helpLabel = (key: "tools" | "prompts") => (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className="flex flex-wrap items-center gap-2" data-hung-tip>
       {translate(`library.agent.${key}` as never)}
       <HelpTip label={translate(`library.agent.${key}` as never)}>
         {translate(`library.agent.${key}.help` as never)}

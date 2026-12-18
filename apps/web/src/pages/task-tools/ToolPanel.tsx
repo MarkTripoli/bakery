@@ -123,7 +123,7 @@ export function ToolPanel({ content, onClose, onTool, tool }: ToolPanelProps) {
         onEscapeKeyDown={(event) => {
           if (
             document.querySelector(
-              '[data-ui-region="tool-panel"] .ui-popover__content, [data-ui-region="answering-agent-picker"]',
+              '[data-slot="popover-content"], [data-ui-region="answering-agent-picker"]',
             )
           ) event.preventDefault();
         }}

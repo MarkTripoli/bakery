@@ -65,7 +65,11 @@ export function ActionMenu(
           {trigger}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align={align} className="w-auto min-w-48 max-w-80 p-1">
+      <PopoverContent
+        align={align}
+        aria-label={label}
+        className="w-auto min-w-48 max-w-80 p-1"
+      >
         {message ?? null}
         {message ? null : (
           <nav aria-label={label}>
