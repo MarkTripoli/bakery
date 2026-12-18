@@ -5,6 +5,7 @@ import {
   type ReviewPins,
 } from "../../../apps/server/src/modules/delivery/index.ts";
 import { readPlanHost } from "../../../apps/server/src/modules/delivery/plan-host.ts";
+import { readVerificationBrief } from "../../../apps/server/src/modules/delivery/verification-evidence.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import type { PgDatabase } from "../../../apps/server/src/platform/database.ts";
 import {
@@ -465,11 +466,11 @@ export async function openLoopWorld(
   const org = fixture.organizationId;
   const database: PgDatabase = fixture.pgDatabase;
   const engine = createBakeryPostgresWorkflowRepository({
-    database,
+    database: fixture.runtimePgDatabase,
     maxAttempts: 3,
     budgetPolicy: presetBudgetPolicy,
-    // The host's view of a plan run, composed here as the server composes it.
     planHost: readPlanHost,
+    verificationEvidence: readVerificationBrief,
   });
   const firstOwner = await engine.acquireEngineOwner(
     run.id,

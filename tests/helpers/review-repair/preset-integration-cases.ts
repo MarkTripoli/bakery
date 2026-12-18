@@ -927,6 +927,7 @@ function registerIterationCases(): void {
           {
             repositoryId: repository.repositoryId,
             revision: HEAD_ONE,
+            bakeryRunId: run.id,
             findings: [blocker],
             failedChecks: [{
               checkRunId: failed.checkRunId,

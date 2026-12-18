@@ -838,6 +838,9 @@ async function assertAppRolePreservesPublishedWorkflowVersions(): Promise<
              'bakery_app', 'bakery.run_steps', 'input', 'UPDATE'
            ) as step_input,
            has_column_privilege(
+             'bakery_app', 'bakery.run_steps', 'dispatch', 'UPDATE'
+           ) as step_dispatch,
+           has_column_privilege(
              'bakery_app', 'bakery.run_steps', 'created_at', 'UPDATE'
            ) as step_created_at`,
     );
@@ -871,6 +874,7 @@ async function assertAppRolePreservesPublishedWorkflowVersions(): Promise<
       step_position: false,
       step_iteration: true,
       step_input: false,
+      step_dispatch: true,
       step_created_at: false,
     });
     const readable = await admin.query(

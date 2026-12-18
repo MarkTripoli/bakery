@@ -279,13 +279,17 @@ async function withVerificationEvidence(
   });
   await transaction.query(
     `update bakery.run_steps
-        set dispatch = dispatch || jsonb_build_object('verificationGaps', $4::jsonb)
+        set dispatch = dispatch || jsonb_build_object(
+              'verificationGaps', $4::jsonb,
+              'verificationEvidence', $5::text
+            )
       where organization_id = $1 and run_id = $2 and id = $3`,
     [
       options.organizationId,
       options.runId,
       options.runStepId,
       JSON.stringify(evidence.gaps),
+      evidence.prompt,
     ],
   );
   return { ...value, prompt: `${value.prompt}\n\n${evidence.prompt}` };
