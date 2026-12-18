@@ -23,7 +23,7 @@ export type AppLinkProps =
   };
 
 const TEXT_LINK =
-  "rounded-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+  "rounded-sm font-medium text-link underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 const VARIANT_CLASS: Record<AppLinkVariant, string> = {
   internal: TEXT_LINK,

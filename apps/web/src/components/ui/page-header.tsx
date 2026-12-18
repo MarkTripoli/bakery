@@ -283,7 +283,9 @@ export function Breadcrumbs(
                   ? (
                     <span
                       aria-current={last ? "page" : undefined}
-                      className={cn(last && "text-foreground")}
+                      className={cn(
+                        last && "block max-w-80 truncate text-foreground",
+                      )}
                     >
                       {item.label}
                     </span>

@@ -95,6 +95,7 @@ export function AppShell(
   const sheet = variant === "sheet";
   const rail = variant === "rail";
   const sized = inspectorWidth !== undefined && !inspectorMinimized;
+  const windowed = !sheet && !(variant === "pane" && inspector);
   const root = useRef<HTMLDivElement>(null);
   const [toastRegion, setToastRegion] = useState<HTMLElement | null>(null);
   useToastStackSize(toastRegion);
@@ -116,7 +117,11 @@ export function AppShell(
       data-state={state}
       data-variant={variant}
       ref={root}
-      className="relative isolate flex min-h-dvh min-w-0 flex-wrap items-stretch bg-background bg-ambient font-sans text-foreground"
+      className={cn(
+        "relative isolate flex min-h-dvh min-w-0 flex-wrap items-stretch bg-background bg-ambient font-sans text-foreground",
+        windowed &&
+          "has-[[data-slot=task-page]]:h-dvh has-[[data-slot=task-page]]:flex-nowrap",
+      )}
     >
       {sheet
         ? (
@@ -149,7 +154,11 @@ export function AppShell(
         )}
       <div
         data-slot="app-shell-column"
-        className="flex min-w-0 flex-1 basis-96 flex-col"
+        className={cn(
+          "flex min-w-0 flex-1 basis-96 flex-col",
+          windowed &&
+            "has-[[data-slot=task-page]]:min-h-0 has-[[data-slot=task-page]]:overflow-hidden",
+        )}
       >
         <header
           data-slot="app-shell-header"
@@ -163,7 +172,10 @@ export function AppShell(
         </header>
         <div
           data-slot="app-shell-body"
-          className="flex min-w-0 flex-1 max-[1279px]:block"
+          className={cn(
+            "flex min-w-0 flex-1 max-[1279px]:block",
+            windowed && "has-[[data-slot=task-page]]:min-h-0",
+          )}
         >
           {sectionNavigation}
           <main
@@ -175,7 +187,10 @@ export function AppShell(
                 (sheet
                   ? "px-[max(1rem,env(safe-area-inset-left))] py-4"
                   : "p-6"),
-              sheet && "pb-[calc(4.75rem+env(safe-area-inset-bottom))]",
+              sheet && bottomNavigation &&
+                "pb-[calc(4.75rem+env(safe-area-inset-bottom))]",
+              windowed &&
+                "has-[[data-slot=task-page]]:min-h-0 has-[[data-slot=task-page]]:h-full",
             )}
           >
             {children}

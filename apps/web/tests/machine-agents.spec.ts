@@ -2253,7 +2253,7 @@ test.describe("the Accounts tab, Everyone view", () => {
     for (
       const [action, variant] of [["Sign out", "destructive"], [
         "Turn off",
-        "primary",
+        "default",
       ]]
     ) {
       await page.getByRole("button", {

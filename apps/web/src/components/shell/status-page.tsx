@@ -29,9 +29,10 @@ export function StatusPage(
         <Scene scene={scene} size="page" />
       </div>
       <h1
-        className="m-0 text-[1.375rem]/7 font-medium wrap-anywhere text-foreground outline-none"
+        className="m-0 text-[1.375rem]/7 font-medium wrap-anywhere text-foreground outline-hidden outline-transparent"
         ref={heading}
         tabIndex={-1}
+        data-slot="status-title"
       >
         {title}
       </h1>

@@ -141,7 +141,7 @@ function inline(
 ): ReactNode[] {
   const anchor = (key: number, href: string, text: ReactNode) => (
     <a
-      className="text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+      className="text-link underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
       href={href}
       key={key}
       rel="noopener noreferrer"

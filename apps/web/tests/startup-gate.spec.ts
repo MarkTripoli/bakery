@@ -200,12 +200,22 @@ for (
       ).first();
       await expect(skeleton).toBeVisible();
       const [fill, ground] = await skeleton.evaluate((node) => {
+        const pixel = document.createElement("canvas").getContext("2d", {
+          willReadFrequently: true,
+        })!;
+        const asRgba = (color: string) => {
+          pixel.clearRect(0, 0, 1, 1);
+          pixel.fillStyle = color;
+          pixel.fillRect(0, 0, 1, 1);
+          const [r = 0, g = 0, b = 0, alpha = 0] =
+            pixel.getImageData(0, 0, 1, 1)
+              .data;
+          return { r, g, b, a: alpha / 255 };
+        };
         const layersUnder = (element: Element | null) => {
           const layers: { r: number; g: number; b: number; a: number }[] = [];
           for (let up = element; up; up = up.parentElement) {
-            const [r = 0, g = 0, b = 0, a = 1] = (
-              getComputedStyle(up).backgroundColor.match(/[\d.]+/g) ?? []
-            ).map(Number);
+            const { r, g, b, a } = asRgba(getComputedStyle(up).backgroundColor);
             if (a > 0) layers.push({ r, g, b, a });
             if (a === 1) break;
           }

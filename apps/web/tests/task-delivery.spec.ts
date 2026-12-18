@@ -2282,6 +2282,7 @@ async function openApproved(page: Page, scenario: Scenario) {
   await mockRun(page);
   await mockDelivery(page, { ...CLEAN, ...scenario });
   await mockApprovals(page, [approvedRow()]);
+  await stubSidePanel(page);
   await page.goto(`/tasks/${id}`);
   await expect(nowCard(page)).toBeVisible();
 }
@@ -2292,6 +2293,7 @@ test("before approval no pull request line and no merge sentence are drawn", asy
     ...CLEAN,
     pullRequests: [pullRequestRow(482)],
   });
+  await stubSidePanel(page);
   await page.goto(`/tasks/${id}`);
   // A clean candidate with no approval asked: the trace ends at review, so
   // nothing about a pull request stands yet.
@@ -2549,6 +2551,7 @@ async function openMerge(
   await mockDelivery(page, scenario);
   await answers.stub?.(page);
   await mockApprovals(page, [approvedRow()]);
+  await stubSidePanel(page);
   // Queuing a merge is a POST to the queue; the list above is a GET.
   await page.route("**/v1/merge-entries", async (route) => {
     if (route.request().method() !== "POST") return await route.fallback();

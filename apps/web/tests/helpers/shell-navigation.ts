@@ -15,7 +15,7 @@ export async function revealShellNavigation(page: Page): Promise<void> {
 
 export async function switchOrganization(page: Page, name: string) {
   await revealShellNavigation(page);
-  await page.getByRole("button", { name: /Switch organization$/ }).click();
+  await page.getByRole("button", { name: /Switch organization/ }).click();
   await page.getByRole("menu", { name: "Switch organization" })
     .getByRole("menuitem", { name }).click();
 }

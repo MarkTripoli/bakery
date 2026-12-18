@@ -136,8 +136,7 @@ async function emptyInstallation(page: Page) {
 
 async function openShell(page: Page, path: string) {
   const read = page.waitForResponse((response) =>
-    new URL(response.url()).pathname ===
-      `/v1/organizations/${MOCK_ORGANIZATION_ID}`
+    new URL(response.url()).pathname === "/v1/organizations"
   );
   await page.goto(path);
   await read;

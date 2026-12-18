@@ -79,6 +79,7 @@ export function MediaCutPlayer(
         </div>
       );
   const earlier = media.data!.cuts.slice(1);
+  const cutLabel = t("tasks.video.cut", { number: latest.number });
   return (
     <div className="flex flex-col gap-2" data-video-cut={latest.number}>
       {load === "failed" ? failedCut : version
@@ -86,8 +87,8 @@ export function MediaCutPlayer(
           <ArtifactPreviewBody
             frame="bare"
             version={version}
-            label={t("tasks.video.cut", { number: latest.number })}
-            factsLine={facts(latest)}
+            label={cutLabel}
+            factsLine={[cutLabel, facts(latest)].join(" · ")}
             onPlayFailed={() => onPlayFailed?.(latest.artifactVersionId)}
           />
         )
