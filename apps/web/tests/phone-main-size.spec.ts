@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 
 const regions = [
-  { path: "/settings/security/passkeys", size: { width: 390, height: 389 } },
-  { path: "/settings/security", size: { width: 390, height: 1088 } },
-  { path: "/settings/sessions", size: { width: 390, height: 301 } },
-  { path: "/settings/security/password", size: { width: 390, height: 533 } },
+  { path: "/settings/security/passkeys", size: { width: 390, height: 468 } },
+  { path: "/settings/security", size: { width: 390, height: 1071 } },
+  { path: "/settings/sessions", size: { width: 390, height: 325 } },
+  { path: "/settings/security/password", size: { width: 390, height: 470 } },
 ] as const;
 
 test.use({ viewport: { width: 390, height: 844 } });

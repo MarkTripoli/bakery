@@ -149,7 +149,10 @@ export function WorkflowDock(
     ? "neutral"
     : "success";
   const statusLines = (
-    <span data-ui-region="workflow-dock-status">
+    <span
+      className="flex min-w-0 flex-col text-start"
+      data-ui-region="workflow-dock-status"
+    >
       <span className="inline-flex items-center gap-2 text-sm font-medium">
         <span
           aria-hidden="true"
@@ -174,6 +177,7 @@ export function WorkflowDock(
     return (
       <section
         aria-label={translate("library.editor.dock.label")}
+        className="box-border flex min-h-[calc(var(--target-coarse)+var(--space-3))] w-full flex-wrap items-center justify-between gap-4 bg-background sticky bottom-0 border-t border-border px-4 py-2"
         data-state="error"
         data-testid="editor-dock"
         data-ui-region="workflow-dock"
@@ -200,7 +204,7 @@ export function WorkflowDock(
     return (
       <section
         aria-label={translate("library.editor.dock.label")}
-        className="sticky! bottom-[calc(var(--shell-bottom-inset,0px)+0.5rem)]! z-10"
+        className="box-border flex min-h-[calc(var(--target-coarse)+var(--space-3))] w-full flex-wrap items-center justify-between gap-4 bg-background sticky! bottom-[calc(var(--shell-bottom-inset,0px)+0.5rem)]! z-10 rounded-md border border-border p-0"
         data-layout="phone"
         data-state="ready"
         data-testid="editor-dock"
@@ -214,7 +218,11 @@ export function WorkflowDock(
           variant="secondary"
         >
           {statusLines}
-          <span aria-hidden="true" data-ui-region="workflow-dock-dots">
+          <span
+            aria-hidden="true"
+            className="flex min-w-0 flex-none items-center justify-center gap-1"
+            data-ui-region="workflow-dock-dots"
+          >
             {[...newest, ...(draft === undefined ? [] : [draft])].map((dot) => (
               <span
                 data-dock-mark=""
@@ -254,6 +262,7 @@ export function WorkflowDock(
     <TooltipProvider>
       <section
         aria-label={translate("library.editor.dock.label")}
+        className="box-border flex min-h-[calc(var(--target-coarse)+var(--space-3))] w-full flex-wrap items-center justify-between gap-4 bg-background sticky bottom-0 border-t border-border px-4 py-2"
         data-state="ready"
         data-testid="editor-dock"
         data-ui-region="workflow-dock"
@@ -261,7 +270,7 @@ export function WorkflowDock(
         {statusLines}
         <div
           aria-label={translate("library.editor.dock.dots")}
-          className="flex flex-wrap items-center gap-2"
+          className="flex min-w-0 flex-auto flex-wrap items-center justify-center gap-1"
           data-ui-region="workflow-dock-dots"
           role="list"
         >
@@ -279,7 +288,7 @@ export function WorkflowDock(
             </Button>
           )}
           {dots.map((dot) => (
-            <span key={dot.version.id} role="listitem">
+            <span className="flex" key={dot.version.id} role="listitem">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -294,7 +303,8 @@ export function WorkflowDock(
                       activeId,
                       workflowOn,
                     )}
-                    onClick={() => onView(dot.version)}
+                    onClick={() =>
+                      onView(dot.version)}
                     variant="ghost"
                   >
                     <span
@@ -311,7 +321,7 @@ export function WorkflowDock(
           ))}
         </div>
         <div
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-none flex-wrap items-center gap-2"
           data-ui-region="workflow-dock-actions"
         >
           <Popover onOpenChange={onOpenChange} open={open}>
@@ -323,10 +333,10 @@ export function WorkflowDock(
             <PopoverContent
               align="end"
               aria-label={translate("library.workflow.versions.title")}
-              className="max-h-(--radix-popover-content-available-height) w-80"
+              className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col"
             >
               <div
-                className="flex flex-col gap-2"
+                className="flex min-h-0 flex-col gap-2 overflow-y-auto"
                 data-testid="editor-versions-list"
                 data-ui-region="workflow-versions-list"
               >
