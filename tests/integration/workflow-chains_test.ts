@@ -407,16 +407,12 @@ test("publishing a chain that would start itself is refused with a plain reason"
       ),
       201,
     );
-    const current = await expectJson<{ version: number }>(
-      await apiCall(fixture, scope, "GET", `/v1/workflows/${first.workflowId}`),
-      200,
-    );
     const refused = await apiCall(
       fixture,
       scope,
       "POST",
       `/v1/workflows/${first.workflowId}/versions/${draft.id}/publish`,
-      { body: {}, headers: { "If-Match": `"${current.version}"` } },
+      { body: {}, headers: { "If-Match": '"1"' } },
     );
     assertEquals(refused.status, 422);
     const body = await refused.text();
