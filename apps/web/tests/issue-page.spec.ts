@@ -270,6 +270,7 @@ for (
         return element.getBoundingClientRect().width / ch;
       });
       expect(width).toBeLessThanOrEqual(73);
+      await shot(page, "issue-description-markdown");
     });
 
     test("a dependency on another issue waits, says so and offers Start when ready", async ({ page }) => {
