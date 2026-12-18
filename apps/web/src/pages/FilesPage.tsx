@@ -713,12 +713,10 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       <>
         <ShellActiveNavigation id="files" />
         <div className="flex flex-col gap-6" data-testid="files-page">
-          <div className={phone ? "[&_h1]:sr-only" : undefined}>
-            <PageHero
-              lead={translate("files.description")}
-              title={translate("files.title")}
-            />
-          </div>
+          <PageHero
+            lead={translate("files.description")}
+            title={translate("files.title")}
+          />
           <div data-testid="no-access">
             <NoAccessState
               body={translate("shell.states.noAccessDescription")}

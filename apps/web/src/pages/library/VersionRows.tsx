@@ -24,7 +24,7 @@ export function VersionStateBadge(
       ? translate("library.workflow.versions.paused")
       : translate("library.workflow.versions.inUse");
     return (
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex h-5 items-center gap-2">
         <Badge variant={state === "inUse" ? "default" : "secondary"}>
           {name}
         </Badge>

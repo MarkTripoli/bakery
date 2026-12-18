@@ -760,7 +760,7 @@ export function LibraryPage() {
               <TabsList
                 {...tabStrip}
                 aria-label={translate("library.tabs.label" as never)}
-                className="w-full max-w-full justify-start overflow-x-auto [scrollbar-width:none] data-[fade-left=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-12))] data-[fade-right=true]:[mask-image:linear-gradient(to_left,transparent,black_var(--space-12))] data-[fade-left=true]:data-[fade-right=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-12),black_calc(100%-var(--space-12)),transparent)]"
+                className="w-full max-w-full justify-start overflow-x-auto [scrollbar-width:none] data-[fade-left=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-16))] data-[fade-right=true]:[mask-image:linear-gradient(to_left,transparent,black_var(--space-16))] data-[fade-left=true]:data-[fade-right=true]:[mask-image:linear-gradient(to_right,transparent,black_var(--space-16),black_calc(100%-var(--space-16)),transparent)]"
                 variant="line"
               >
                 {libraryTabs.map((item) => (
