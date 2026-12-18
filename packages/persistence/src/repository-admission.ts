@@ -1844,6 +1844,23 @@ async function wasContinuedTo(
   return continued.rows.length > 0;
 }
 
+function withoutRecordedVerificationEvidence(
+  jobInput: object,
+  stepDispatch: unknown,
+): object {
+  const evidence = stepDispatch !== null && typeof stepDispatch === "object"
+    ? (stepDispatch as { verificationEvidence?: unknown }).verificationEvidence
+    : undefined;
+  const { prompt } = jobInput as { prompt?: unknown };
+  if (typeof evidence !== "string" || typeof prompt !== "string") {
+    return jobInput;
+  }
+  const suffix = `\n\n${evidence}`;
+  return prompt.endsWith(suffix)
+    ? { ...jobInput, prompt: prompt.slice(0, -suffix.length) }
+    : jobInput;
+}
+
 async function jobInputMatchesFrozen(
   transaction: PgTransactionClient,
   input: {
@@ -1856,11 +1873,15 @@ async function jobInputMatchesFrozen(
 ): Promise<boolean> {
   const matches = (jobInput: object) =>
     storedInputMatches(input.step, jobInput, ADMISSION_ADDED_ROOT_KEYS);
-  if (matches(input.jobInput)) return true;
-  const { model } = input.jobInput as { model?: unknown };
+  const jobInput = withoutRecordedVerificationEvidence(
+    input.jobInput,
+    input.step.stepDispatch,
+  );
+  if (matches(jobInput)) return true;
+  const { model } = jobInput as { model?: unknown };
   const pinned = (input.frozenInput as { model?: unknown }).model;
   return typeof model === "string" && typeof pinned === "string" &&
-    matches({ ...input.jobInput, model: pinned }) &&
+    matches({ ...jobInput, model: pinned }) &&
     await wasContinuedTo(transaction, {
       organizationId: input.organizationId,
       jobId: input.jobId,
