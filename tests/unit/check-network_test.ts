@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   readdirSync,
   realpathSync,
   rmSync,
@@ -12,8 +13,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { connect, type Socket } from "node:net";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   CHECK_CACHE_DIRECTORY,
@@ -65,7 +68,65 @@ test("a check with no hosts runs in a namespace with no network and no relay", (
   for (const flag of ["--node", "--script", "--allow", "--relay-socket"]) {
     assertEquals(launch.args.includes(flag), false, flag);
   }
-  assertEquals(launch.args.slice(-3), ["--", "pnpm", "install"]);
+  assertEquals(launch.args.slice(-5), [
+    "--",
+    "/usr/bin/env",
+    "--",
+    "pnpm",
+    "install",
+  ]);
+});
+
+test("a check names its tool by PATH and keeps an absolute tool as it is", () => {
+  const bare = checkLaunch({ ...baseInput, hosts: [] });
+  const absolute = checkLaunch({
+    ...baseInput,
+    hosts: [],
+    argv: ["/bin/sh", "-c", "true"],
+  });
+  assertEquals(absolute.args.slice(-4), ["--", "/bin/sh", "-c", "true"]);
+  assertEquals(bare.args.slice(-5), [
+    "--",
+    "/usr/bin/env",
+    "--",
+    "pnpm",
+    "install",
+  ]);
+});
+
+test("the real launcher accepts the arguments a check builds for a bare tool name", () => {
+  const directory = temporary("check-launch-");
+  try {
+    const recorded = join(directory, "recorded");
+    const fakeBwrap = join(directory, "bwrap");
+    writeFileSync(
+      fakeBwrap,
+      `#!/bin/sh\nprintf '%s\\n' "$@" > ${recorded}\n`,
+      { mode: 0o755 },
+    );
+    const launch = checkLaunch({
+      ...baseInput,
+      launcher: fileURLToPath(
+        new URL("../../infra/exec-boundary/launch.sh", import.meta.url),
+      ),
+      bwrap: fakeBwrap,
+      hosts: [],
+      hidden: [directory],
+      writable: [directory],
+      cwd: directory,
+    });
+    execFileSync(launch.executable, launch.args, { stdio: "pipe" });
+    const forwarded = readFileSync(recorded, "utf8").trim().split("\n");
+    assertEquals(forwarded.slice(-5), [
+      "--",
+      "/usr/bin/env",
+      "--",
+      "pnpm",
+      "install",
+    ]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("a check with hosts runs behind the egress launcher with exactly those hosts on 443", () => {
@@ -88,7 +149,13 @@ test("a check with hosts runs behind the egress launcher with exactly those host
   ]);
   assertEquals(launch.args.includes("--no-net"), false);
   assertEquals(launch.args.join(" ").includes(EGRESS_GATEWAY_KEY), false);
-  assertEquals(launch.args.slice(-3), ["--", "pnpm", "install"]);
+  assertEquals(launch.args.slice(-5), [
+    "--",
+    "/usr/bin/env",
+    "--",
+    "pnpm",
+    "install",
+  ]);
 });
 
 test("the sandbox hides the state folder, then binds only the attempt, the cache and the worktree admin back", () => {
