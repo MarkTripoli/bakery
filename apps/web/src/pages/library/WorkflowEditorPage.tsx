@@ -1525,7 +1525,8 @@ export function WorkflowEditorPage(
   );
   const repositories = useQuery({
     ...repositoriesAllQueryOptions(api, scope),
-    enabled: scope.organizationId !== null && editor.starts.length > 0,
+    enabled: scope.organizationId !== null &&
+      (editor.starts.length > 0 || steps.length === 0),
   });
   const startIssues = useMemo(
     () =>
