@@ -175,8 +175,10 @@ export function DetailRow(
     <div
       {...props}
       className={cn(
-        "flex items-baseline gap-3 py-1 text-sm",
-        stackOnPhone && "max-sm:flex-col max-sm:gap-0.5",
+        "flex items-baseline gap-3 py-1 text-sm pointer-coarse:min-h-11",
+        stackOnPhone
+          ? "max-sm:flex-col max-sm:gap-0.5 sm:pointer-coarse:items-center"
+          : "pointer-coarse:items-center",
       )}
       data-label-width={labelWidth === "wide" ? "wide" : undefined}
       data-stack={stackOnPhone ? "phone" : undefined}
