@@ -835,11 +835,11 @@ for (
       await pluginsFixture(page);
       await page.route("**/v1/plugin-packages?**", hang);
       await page.goto("/settings/organization/plugins");
-      const skeleton = page.locator(".ui-skeleton").first();
+      const skeleton = page.locator('[data-slot="skeleton"]').first();
       await expect(skeleton).toBeVisible();
       await expect(skeleton).toHaveCSS(
         "background-color",
-        await resolved("background-color", "var(--input)"),
+        await resolved("background-color", "var(--shadcn-input)"),
       );
       await page.unroute("**/v1/plugin-packages?**", hang);
       await page.goto("/settings/organization/plugins");

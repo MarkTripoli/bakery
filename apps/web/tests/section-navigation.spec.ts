@@ -109,7 +109,7 @@ test("Cancel on a settings form is a Quiet button beside the main action", async
   await mockAuthenticatedSession(page);
   await page.goto("/settings/security/password");
   await expect(page.getByRole("button", { name: "Cancel" }))
-    .toHaveClass(/ui-button--quiet/);
+    .toHaveAttribute("data-variant", "ghost");
 });
 
 test.describe("coarse Settings targets", () => {

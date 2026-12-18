@@ -23,15 +23,16 @@ export function StatusPage(
       {...props}
       data-slot="status-page"
       data-scene={scene}
-      className="mx-auto box-border flex max-w-[32.5rem] min-w-0 flex-col items-center gap-4 px-4 py-6 text-center font-sans md:px-6 md:py-10"
+      className="mx-auto box-border flex max-w-[32.5rem] min-w-0 flex-col items-center gap-4 py-6 text-center font-sans md:px-6 md:py-10"
     >
       <div className="w-60 md:w-90 [&_img]:h-auto [&_img]:w-full">
         <Scene scene={scene} size="page" />
       </div>
       <h1
-        className="m-0 text-[1.375rem]/7 font-medium wrap-anywhere text-foreground outline-none"
+        className="m-0 text-[1.375rem]/7 font-medium wrap-anywhere text-foreground outline-hidden outline-transparent"
         ref={heading}
         tabIndex={-1}
+        data-slot="status-title"
       >
         {title}
       </h1>

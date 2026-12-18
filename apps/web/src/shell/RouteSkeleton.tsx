@@ -93,14 +93,11 @@ function Heading({ head }: { readonly head: PageSkeletonHead }) {
   }
   if (head.frame === "settings" && head.subtitle !== undefined) {
     return (
-      <div className="flex flex-col gap-1 pt-6 pb-4 max-[743px]:border-b max-[743px]:border-border max-[743px]:pt-3">
-        <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">
-          {translate(head.title)}
-        </h1>
-        <p className="m-0 text-sm text-muted-foreground">
-          {translate(head.subtitle)}
-        </p>
-      </div>
+      <PageTitle
+        bordered
+        subtitle={translate(head.subtitle)}
+        title={translate(head.title)}
+      />
     );
   }
   return (
@@ -158,7 +155,7 @@ export function RouteSkeleton({ pathname }: { readonly pathname: string }) {
   );
   return head?.frame === "settings"
     ? (
-      <div className="flex min-w-0 max-w-[47.5rem] flex-col gap-7">
+      <div className="flex w-full min-w-0 flex-col gap-6 md:gap-7">
         {skeleton}
       </div>
     )

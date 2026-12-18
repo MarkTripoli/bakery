@@ -1321,13 +1321,13 @@ function ReadyView(
             busy={working}
             extra={blockedOutput.length === 0 ? null : (
               <Collapsible>
-                <CollapsibleTrigger className="text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11">
+                <CollapsibleTrigger className="text-sm font-medium text-link underline-offset-4 hover:underline pointer-coarse:min-h-11">
                   {t("tasks.checks.blockedHost.output" as never)}
                 </CollapsibleTrigger>
                 <CollapsibleContent className="flex flex-col gap-1 pt-2">
                   {blockedOutput.map((output) => (
                     <a
-                      className="inline-flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
+                      className="inline-flex items-center gap-1 text-sm text-link underline-offset-4 hover:underline"
                       key={output.versionId}
                       href={`/files/versions/${output.versionId}`}
                       {...IN_NEW_TAB}

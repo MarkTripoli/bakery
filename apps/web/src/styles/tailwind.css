@@ -139,6 +139,7 @@
   --color-primary: var(--shadcn-primary);
   --color-primary-foreground: var(--shadcn-primary-foreground);
   --color-primary-hover: var(--shadcn-primary-hover);
+  --color-link: var(--shadcn-link);
   --color-secondary: var(--shadcn-secondary);
   --color-secondary-foreground: var(--shadcn-secondary-foreground);
   --color-muted: var(--shadcn-muted);
@@ -202,6 +203,7 @@
   --shadcn-primary: oklch(0.567 0.159 275.2);
   --shadcn-primary-foreground: oklch(1 0 0);
   --shadcn-primary-hover: oklch(0.511 0.16 274.7);
+  --shadcn-link: oklch(0.5 0.16 275);
   --shadcn-secondary: oklch(1 0 0 / 80%);
   --shadcn-secondary-foreground: oklch(0.285 0.011 271);
   --shadcn-muted: oklch(0 0 0 / 3.9%);
@@ -325,6 +327,7 @@
   --shadcn-primary: oklch(0.567 0.159 275.2);
   --shadcn-primary-foreground: oklch(1 0 0);
   --shadcn-primary-hover: oklch(0.611 0.15 276.3);
+  --shadcn-link: oklch(0.68 0.13 276);
   --shadcn-secondary: oklch(1 0 0 / 5.1%);
   --shadcn-secondary-foreground: oklch(0.978 0 0);
   --shadcn-muted: oklch(1 0 0 / 5.1%);

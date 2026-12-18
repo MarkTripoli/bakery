@@ -18,19 +18,19 @@ export function ShellBreadcrumbs(
 ) {
   return (
     <Breadcrumb aria-label={label}>
-      <BreadcrumbList className="flex-nowrap gap-1.5 text-[1.03125rem]/6 font-medium whitespace-nowrap">
+      <BreadcrumbList className="min-w-0 flex-nowrap gap-1.5 text-[1.03125rem]/6 font-medium whitespace-nowrap">
         {items.map((item, index) => {
           const last = index === items.length - 1;
           return (
             <Fragment key={index}>
-              <BreadcrumbItem>
+              <BreadcrumbItem className="min-w-0">
                 {last || !item.href
                   ? (
                     <BreadcrumbPage
                       aria-current={last ? "page" : undefined}
                       aria-disabled={undefined}
                       role={undefined}
-                      className="max-w-80 truncate font-medium"
+                      className="block max-w-80 min-w-0 truncate font-medium"
                     >
                       {item.label}
                     </BreadcrumbPage>
@@ -86,7 +86,7 @@ export function TopBar(
         : null}
       <div
         className={search
-          ? "order-1 min-w-max flex-1 basis-0 [&_[data-slot=breadcrumb-list]]:flex-nowrap [&_[data-slot=breadcrumb-list]]:whitespace-nowrap"
+          ? "order-1 min-w-0 flex-1 basis-0 [&_[data-slot=breadcrumb-item]:last-child]:min-w-0 [&_[data-slot=breadcrumb-list]]:flex-nowrap [&_[data-slot=breadcrumb-list]]:whitespace-nowrap [&_[data-slot=breadcrumb-page]]:truncate"
           : "order-1 min-w-0 flex-1"}
       >
         {variant === "title"

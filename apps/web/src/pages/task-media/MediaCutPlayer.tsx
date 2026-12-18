@@ -87,7 +87,10 @@ export function MediaCutPlayer(
             frame="bare"
             version={version}
             label={t("tasks.video.cut", { number: latest.number })}
-            factsLine={facts(latest)}
+            factsLine={[
+              t("tasks.video.cut", { number: latest.number }),
+              facts(latest),
+            ].join(" · ")}
             onPlayFailed={() => onPlayFailed?.(latest.artifactVersionId)}
           />
         )

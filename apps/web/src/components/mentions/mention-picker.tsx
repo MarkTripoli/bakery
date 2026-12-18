@@ -131,7 +131,12 @@ export function MentionPicker(
             <span>{message}</span>
             {state === "error" && retry !== undefined
               ? (
-                <Button onClick={retry.onRetry} size="sm" variant="ghost">
+                <Button
+                  onClick={retry.onRetry}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
                   {retry.label}
                 </Button>
               )
