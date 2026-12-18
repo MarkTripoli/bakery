@@ -682,7 +682,7 @@ test("a developer may create and start tasks but cannot start a readiness check 
   assertEquals(roleHasPermission("admin", check), true);
 });
 
-test("a task that already ran keeps the base its runs were admitted on", async () => {
+test("a repin outside a restart leaves a task that already ran on its base", async () => {
   const transaction = {
     query: () => {
       throw new Error("no query expected");

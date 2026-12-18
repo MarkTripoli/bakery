@@ -662,6 +662,10 @@ async function appendRunFacts(
     taskVersion: number;
     status: RunStatus;
     reason: string | null;
+    movedPin: {
+      repositoryProfileId: string | null;
+      repositoryProfileRevision: number | null;
+    } | null;
     /** The agent session that made the call (O50), or null. */
     agentSessionId: string | null;
     requestId: string;
@@ -679,7 +683,13 @@ async function appendRunFacts(
       options.run.id,
       options.requestId,
       options.traceId,
-      JSON.stringify({ status: options.status, reason: options.reason }),
+      JSON.stringify({
+        status: options.status,
+        reason: options.reason,
+        ...(options.movedPin === null
+          ? {}
+          : { repositoryProfileMovedFrom: options.movedPin }),
+      }),
       options.agentSessionId,
     ],
   );
@@ -847,19 +857,27 @@ export async function loadActiveWorkflowVersionId(
   return row.active_version_id;
 }
 
+export type TaskStartState = {
+  status: string;
+  currentRunId: string | null;
+};
+
+const DRAFT_TASK: TaskStartState = { status: "draft", currentRunId: null };
+
 export async function writeTaskBasePins(
   transaction: PgTransactionClient,
   organizationId: string,
   taskId: string,
   pins: RepositoryExecutionPins,
+  expected: TaskStartState = DRAFT_TASK,
 ): Promise<void> {
   const updated = await transaction.query(
     `update bakery.tasks
         set repository_profile_id = $3, repository_profile_revision = $4,
             repository_profile_digest = $5, observation_id = $6,
             observation_digest = $7, base_revision = $8, updated_at = now()
-      where organization_id = $1 and id = $2 and status = 'draft'
-        and current_run_id is null
+      where organization_id = $1 and id = $2 and status = $9
+        and current_run_id is not distinct from $10
       returning id`,
     [
       organizationId,
@@ -870,6 +888,8 @@ export async function writeTaskBasePins(
       pins.observationId,
       pins.observationDigest,
       pins.baseSha,
+      expected.status,
+      expected.currentRunId,
     ],
   );
   if (updated.rows.length !== 1) {
@@ -880,21 +900,24 @@ export async function writeTaskBasePins(
   }
 }
 
+export type ResolveBinding = typeof resolveExecutableBinding;
+
 export async function repinTaskToCurrentBase(
   transaction: PgTransactionClient,
   organizationId: string,
   task: TaskAdmissionRow,
+  restartsEndedRun = false,
+  resolveBinding: ResolveBinding = resolveExecutableBinding,
 ): Promise<TaskAdmissionRow> {
-  if (
-    task.status !== "draft" || task.current_run_id !== null ||
-    task.repository_id === null
-  ) {
+  const startable = restartsEndedRun ||
+    (task.status === "draft" && task.current_run_id === null);
+  if (!startable || task.repository_id === null) {
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "repository_profile_not_current" },
     });
   }
-  const current = await resolveExecutableBinding(
+  const current = await resolveBinding(
     transaction,
     organizationId,
     requireTaskApplication(task),
@@ -906,7 +929,10 @@ export async function repinTaskToCurrentBase(
       params: { reason: "repository_profile_not_current" },
     });
   }
-  await writeTaskBasePins(transaction, organizationId, task.id, current);
+  await writeTaskBasePins(transaction, organizationId, task.id, current, {
+    status: task.status,
+    currentRunId: task.current_run_id,
+  });
   return Object.assign(task, {
     repository_profile_id: current.repositoryProfileId,
     repository_profile_revision: current.repositoryProfileRevision,
@@ -917,11 +943,13 @@ export async function repinTaskToCurrentBase(
   });
 }
 
-async function loadProfile(
+export async function loadRunProfile(
   transaction: PgTransactionClient,
   organizationId: string,
   task: TaskAdmissionRow,
   requestedProfileId: string | undefined,
+  restartsEndedRun: boolean,
+  resolveBinding: ResolveBinding = resolveExecutableBinding,
 ): Promise<ProfileRow> {
   if (task.repository_id === null) {
     throw new StandardError({
@@ -933,14 +961,34 @@ async function loadProfile(
     throw unprocessable(["repositoryProfileId"], "repository_profile_required");
   }
   const profileId = requestedProfileId.toLowerCase();
-  if (
-    task.repository_profile_id === null ||
-    profileId !== task.repository_profile_id
-  ) {
-    throw new StandardError({
-      code: "STATE_CONFLICT",
-      params: { reason: "repository_profile_mismatch" },
-    });
+  if (profileId !== task.repository_profile_id) {
+    const current = await resolveBinding(
+      transaction,
+      organizationId,
+      requireTaskApplication(task),
+      task.repository_id,
+    );
+    if (current.repositoryProfileId !== profileId) {
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "repository_profile_mismatch" },
+      });
+    }
+    const repinned = await repinTaskToCurrentBase(
+      transaction,
+      organizationId,
+      task,
+      restartsEndedRun,
+      resolveBinding,
+    );
+    return await loadRunProfile(
+      transaction,
+      organizationId,
+      repinned,
+      profileId,
+      restartsEndedRun,
+      resolveBinding,
+    );
   }
   const result = await transaction.query<PersistedProfileRow>(
     `select p.id, p.repository_id, r.application_id, p.revision, p.digest,
@@ -978,12 +1026,16 @@ async function loadProfile(
       transaction,
       organizationId,
       task,
+      restartsEndedRun,
+      resolveBinding,
     );
-    return await loadProfile(
+    return await loadRunProfile(
       transaction,
       organizationId,
       repinned,
       repinned.repository_profile_id ?? undefined,
+      restartsEndedRun,
+      resolveBinding,
     );
   }
   if (
@@ -1397,13 +1449,18 @@ export async function createRunCommand(
     versionIds: input.attachmentVersionIds ?? [],
   });
 
+  const pinBeforeAdmission = {
+    repositoryProfileId: task.repository_profile_id,
+    repositoryProfileRevision: task.repository_profile_revision,
+  };
   let profile: ProfileRow | null = null;
   if (input.executionMode === "repository") {
-    profile = await loadProfile(
+    profile = await loadRunProfile(
       transaction,
       organizationId,
       task,
       input.repositoryProfileId,
+      restartsEndedRun,
     );
   } else if (input.repositoryProfileId !== undefined) {
     // A repository profile is the code form of a scope profile, so it has no
@@ -1807,6 +1864,10 @@ export async function createRunCommand(
     taskVersion: taskUpdate.rows[0].version,
     status,
     reason,
+    movedPin:
+      task.repository_profile_id === pinBeforeAdmission.repositoryProfileId
+        ? null
+        : pinBeforeAdmission,
     agentSessionId: await auditAgentSessionId(
       transaction,
       context,
