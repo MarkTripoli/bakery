@@ -1,8 +1,4 @@
-import {
-  type CheckKind,
-  type CheckReason,
-  isUncountedCheckReason,
-} from "@bakery/contracts/check-evidence";
+import type { CheckKind, CheckReason } from "@bakery/contracts/check-evidence";
 import { StandardError } from "@bakery/contracts/http";
 import type { RepositoryRuleMode } from "@bakery/contracts/repository-rules";
 import type { RequirementStatus } from "../review-loop/evidence.ts";
@@ -185,14 +181,6 @@ function evaluateOne(
   // candidate has moved since: it blocks either way, and `failed` and
   // `unavailable` have to stay visible. A row that recorded no digest because
   // its metadata was unavailable must not read as `stale`.
-  if (row.result !== "passed" && isUncountedCheckReason(row.reason)) {
-    return {
-      status: "not_blocking",
-      reason: row.reason,
-      rowId: row.id,
-      changed: [],
-    };
-  }
   if (row.result !== "passed") {
     return {
       status: row.result === "failed" ? "failed" : "unavailable",
@@ -246,8 +234,7 @@ export function evaluateCandidateChecks(input: {
       return {
         requirement,
         ...outcome,
-        blocking: requirement.mode === "require" &&
-          outcome.status !== "passed" && outcome.status !== "not_blocking",
+        blocking: requirement.mode === "require" && outcome.status !== "passed",
       };
     },
   );

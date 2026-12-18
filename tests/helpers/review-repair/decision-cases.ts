@@ -2,7 +2,6 @@ import { test } from "node:test";
 import { assert, assertEquals, assertThrows } from "../assert.ts";
 import {
   CHECK_REASON_RESULTS,
-  isUncountedCheckReason,
   CHECK_REASONS,
   type CheckReason,
   type CheckResult,
@@ -1866,7 +1865,7 @@ export function registerDecisionCases(): void {
         checks: [{ id: "unit", outcome: "pass", reason }],
       });
       const decision = decideDelivery(built.input);
-      const expected = result === "passed" || isUncountedCheckReason(reason)
+      const expected = result === "passed"
         ? ["proceed", "clean"]
         : result === "failed"
         ? ["repair", "repair_selected"]

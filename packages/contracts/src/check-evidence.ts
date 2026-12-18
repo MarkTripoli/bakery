@@ -121,14 +121,7 @@ export type CheckVerdictObservation = {
   readonly checkRunId: string;
   readonly checkId: string;
   readonly result: CheckResult;
-  readonly reason?: CheckReason;
 };
-
-export function isUncountedCheckReason(
-  reason: string | undefined,
-): boolean {
-  return reason === "command_missing";
-}
 
 /** One fixed policy decision: how a command's result is enforced. */
 export type CheckVerdictDecision = {
@@ -143,15 +136,6 @@ export type CheckVerdict = {
   readonly failedCheckIds: readonly string[];
 };
 
-/**
- * Derives the verdict from observed results and the fixed policy decisions.
- * A `require` command counts only as `passed`: `failed`, `unavailable`,
- * `pending` and `canceled` all block, except an `unavailable` whose reason is
- * `command_missing`, which neither passes nor blocks, and a required command with no
- * observation blocks too. `warn` and `guide` never block and never appear in
- * `failedCheckIds`. A check with no decision fails closed as required.
- * Command output text is not an input, so it cannot change the verdict.
- */
 export function deriveCheckVerdict(
   observations: readonly CheckVerdictObservation[],
   decisions: readonly CheckVerdictDecision[],
@@ -166,10 +150,7 @@ export function deriveCheckVerdict(
   for (const observation of observations) {
     observed.add(observation.checkId);
     const mode = modes.get(observation.checkId) ?? "require";
-    if (
-      mode !== "require" || observation.result === "passed" ||
-      isUncountedCheckReason(observation.reason)
-    ) continue;
+    if (mode !== "require" || observation.result === "passed") continue;
     allRequired = false;
     failedCheckIds.push(observation.checkRunId);
   }

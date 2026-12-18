@@ -1,7 +1,4 @@
-import {
-  deriveCheckVerdict,
-  isCheckReason,
-} from "../../../packages/contracts/src/check-evidence.ts";
+import { deriveCheckVerdict } from "../../../packages/contracts/src/check-evidence.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import {
   OrganizationRepositoryRulesSchema,
@@ -290,15 +287,7 @@ export function reportFrom(
   pins: CheckPins,
   observations: readonly ObservationFixture[],
 ) {
-  const verdict = deriveCheckVerdict(
-    observations.map(({ checkRunId, checkId, result, reason }) => ({
-      checkRunId,
-      checkId,
-      result,
-      reason: isCheckReason(reason) ? reason : undefined,
-    })),
-    pins.decisions,
-  );
+  const verdict = deriveCheckVerdict(observations, pins.decisions);
   return {
     allRequired: verdict.allRequired,
     checkRunIds: observations.map(({ checkRunId }) => checkRunId),

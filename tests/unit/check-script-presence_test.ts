@@ -79,63 +79,43 @@ test("an unreadable package.json flags nothing", async () => {
   assertFalse(await isGonePnpmScript(["pnpm", "run", "gone"], presence(null)));
 });
 
-test("command_missing is unavailable, never passed, and does not block the verdict", () => {
+test("command_missing is unavailable, never passed, and blocks a required check", () => {
   assertEquals(CHECK_REASON_RESULTS.command_missing, "unavailable");
   const decisions = [
     { commandId: "ui-rules", mode: "require" as const },
     { commandId: "unit", mode: "require" as const },
   ];
-  const skipped = {
-    checkRunId: "skipped-row",
-    checkId: "ui-rules",
-    result: "unavailable" as const,
-    reason: "command_missing" as const,
-  };
-  const passed = {
-    checkRunId: "passed-row",
-    checkId: "unit",
-    result: "passed" as const,
-    reason: "verified" as const,
-  };
-  assertEquals(deriveCheckVerdict([skipped, passed], decisions), {
-    allRequired: true,
-    failedCheckIds: [],
-  });
   assertEquals(
-    deriveCheckVerdict([skipped, {
-      ...passed,
-      result: "failed" as const,
-      reason: "exit_nonzero" as const,
-    }], decisions),
-    { allRequired: false, failedCheckIds: ["passed-row"] },
-  );
-  assertFalse(
     deriveCheckVerdict([
-      { ...skipped, reason: "tool_missing" as const },
-      passed,
-    ], decisions).allRequired,
+      { checkRunId: "gone-row", checkId: "ui-rules", result: "unavailable" },
+      { checkRunId: "passed-row", checkId: "unit", result: "passed" },
+    ], decisions),
+    { allRequired: false, failedCheckIds: ["gone-row"] },
   );
 });
 
-test("the delivery verdict shows a gone command as not blocking with its reason", () => {
-  const row = {
-    id: "row-1",
-    kind: "command" as const,
-    checkId: "ui-rules",
-    result: "unavailable" as const,
-    reason: "command_missing" as const,
-  };
+test("the delivery verdict blocks on a gone command and keeps its reason", () => {
   const verdict = evaluateCandidateChecks({
     requirements: [{ kind: "command", checkId: "ui-rules", mode: "require" }],
-    rows: [row as never],
+    rows: [
+      {
+        id: "row-1",
+        kind: "command",
+        checkId: "ui-rules",
+        result: "unavailable",
+        reason: "command_missing",
+      } as never,
+    ],
     current: {} as never,
   });
-  assertFalse(verdict.blocked);
+  assert(verdict.blocked);
   assertEquals(
-    verdict.evaluations.map((
-      { status, reason, blocking },
-    ) => [status, reason, blocking]),
-    [["not_blocking", "command_missing", false]],
+    verdict.evaluations.map(({ status, reason, blocking }) => [
+      status,
+      reason,
+      blocking,
+    ]),
+    [["unavailable", "command_missing", true]],
   );
 });
 
@@ -144,6 +124,6 @@ test("the check row says the command is gone in plain words", () => {
   assert(sentence !== null);
   assertEquals(
     (en as Record<string, string>)[sentence.key],
-    "This check's command is gone from the repository.",
+    "This check's command is gone from the repository. Update the check in Settings > Repository rules.",
   );
 });

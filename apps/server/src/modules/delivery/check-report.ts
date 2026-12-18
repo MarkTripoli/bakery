@@ -171,7 +171,6 @@ export function expectedVerdict(
       checkRunId: string;
       checkId: string;
       result: CheckReportObservation["result"];
-      reason?: CheckReportObservation["reason"];
     }
   >,
   decisions: CheckPins["decisions"] | null | undefined,

@@ -464,7 +464,7 @@ export function registerRunnerCases(): void {
   });
 
   test(
-    "a pnpm script gone from package.json is skipped as command_missing and does not block",
+    "a pnpm script gone from package.json is not run, is command_missing and blocks",
     async () => {
       const scratch = await committedScratch({
         "package.json": JSON.stringify({
@@ -499,8 +499,11 @@ export function registerRunnerCases(): void {
             ["present", "passed", "verified", 0],
           ],
         );
-        assertEquals(result.allRequired, true);
-        assertEquals(result.failedCheckIds, []);
+        assertEquals(result.allRequired, false);
+        assertEquals(result.failedCheckIds, [
+          result.observations[0]!.checkRunId,
+          result.observations[1]!.checkRunId,
+        ]);
         const evidence = evidenceOf(run.publications, "ui-rules");
         assertEquals(
           [evidence.result, evidence.reason],

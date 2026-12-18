@@ -1,7 +1,6 @@
 import {
   CHECK_REASON_RESULTS,
   type CheckReason,
-  isUncountedCheckReason,
   type CheckResult,
 } from "@bakery/contracts/check-evidence";
 import {
@@ -309,9 +308,7 @@ function validateEvaluation(evaluation: EvidenceEvaluation): void {
     (evaluation.status === "passed" || evaluation.status === "not_blocking")
   ) invalid("evaluation_blocking_status");
   const blocking = evaluation.requirement.mode === "require" &&
-    evaluation.status !== "passed" &&
-    !(evaluation.status === "not_blocking" &&
-      isUncountedCheckReason(evaluation.reason));
+    evaluation.status !== "passed";
   if (evaluation.blocking !== blocking) invalid("evaluation_blocking_mismatch");
 }
 

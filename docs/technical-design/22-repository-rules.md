@@ -298,12 +298,12 @@ policy command is `pnpm <script>`, `pnpm run <script>` or either behind
 the short form, no `node_modules/.bin` entry by that name), the worker does not
 start it and reports `unavailable/command_missing` with no exit code and zero
 duration. pnpm's own commands (`install`, `exec`, `dlx` and the rest), flags
-before the script and an unreadable `package.json` are never flagged. This is
-the one unavailable reason that does not block: the verdict leaves it out of
-`allRequired` and `failedCheckIds`, the delivery verdict reports it as
-`not_blocking` with reason `command_missing`, and repair never receives it. It
-never counts as passed; the check row says "This check's command is gone from
-the repository." so the policy can be corrected.
+before the script and an unreadable `package.json` are never flagged. Like any
+other unavailable reason it blocks a required check: `allRequired` is false,
+the delivery stops with `checks_unavailable` and repair never receives it,
+because no agent can fix a policy. The check row names the check and says "This
+check's command is gone from the repository. Update the check in Settings >
+Repository rules."
 
 _Magic-value rules use an existing command._ There is no bundled checker. When
 exactly one enabled pinned rule names a command in `checkBinding`, the worker
