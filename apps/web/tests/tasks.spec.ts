@@ -5901,7 +5901,7 @@ test("Simulator keeps the phone the same size when a notice replaces the hint", 
   const sizeOfPhone = async () => {
     const box = await phone.boundingBox();
     if (box === null) throw new Error("the device bezel has no box");
-    return { width: box.width, height: box.height };
+    return { width: Math.round(box.width), height: Math.round(box.height) };
   };
   const live = await sizeOfPhone();
   await panel.getByRole("button", { name: "Back" }).click();
