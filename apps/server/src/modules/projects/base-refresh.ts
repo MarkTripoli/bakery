@@ -240,12 +240,16 @@ async function takeLease(
 ): Promise<number | null> {
   const result = await transaction.query<{ attempts: number }>(
     `insert into bakery.repository_base_refreshes as r (
-       organization_id, repository_id, lease_owner, leased_until)
+       organization_id, repository_id, lease_owner, leased_until,
+       next_attempt_at, attempts)
      values ($1, $2, $3,
-       clock_timestamp() + $4::double precision * interval '1 millisecond')
+       clock_timestamp() + $4::double precision * interval '1 millisecond',
+       clock_timestamp() + $4::double precision * interval '1 millisecond', 1)
      on conflict (organization_id, repository_id) do update
        set lease_owner = excluded.lease_owner,
            leased_until = excluded.leased_until,
+           next_attempt_at = excluded.leased_until,
+           attempts = r.attempts + 1,
            updated_at = clock_timestamp()
      where r.leased_until is null or r.leased_until < clock_timestamp()
      returning r.attempts`,
@@ -264,7 +268,7 @@ async function releaseLease(
     `update bakery.repository_base_refreshes
         set lease_owner = null,
             leased_until = null,
-            attempts = case when $4::text is null then 0 else attempts + 1 end,
+            attempts = case when $4::text is null then 0 else attempts end,
             next_attempt_at = case when $4::text is null then null
               else clock_timestamp() + $5::double precision * interval '1 millisecond' end,
             last_error_code = $4::text,
@@ -307,7 +311,7 @@ export function createBaseRefreshWatcher(options: {
     );
     if (attempts === null) return;
     let failure: { code: string; retryInMs: number } | null = null;
-    const retryInMs = retryDelayMs(intervalMs, attempts + 1);
+    const retryInMs = retryDelayMs(intervalMs, attempts);
     try {
       const outcome = await options.refresh(scope);
       if (UNFINISHED.has(outcome)) failure = { code: outcome, retryInMs };

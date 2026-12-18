@@ -289,6 +289,8 @@ function sweepDatabase(tasks: TaskRow[], start = 1_000) {
       if (row.leasedUntil !== null && row.leasedUntil >= clock.now) return [];
       row.owner = owner;
       row.leasedUntil = clock.now + leaseMs;
+      row.nextAttemptAt = row.leasedUntil;
+      row.attempts += 1;
       leases.set(key, row);
       return [{ attempts: row.attempts }];
     }
@@ -304,7 +306,7 @@ function sweepDatabase(tasks: TaskRow[], start = 1_000) {
       if (row === undefined || row.owner !== owner) return [];
       row.owner = null;
       row.leasedUntil = null;
-      row.attempts = code === null ? 0 : row.attempts + 1;
+      row.attempts = code === null ? 0 : row.attempts;
       row.nextAttemptAt = code === null ? null : clock.now + retryInMs;
       row.lastError = code;
       return [];
@@ -479,6 +481,39 @@ test("a timed-out repository is retried after a restart with no new task activit
   database.clock.now += 10_000;
   await server().tick();
   assertEquals(seen, [1_000, 1_100, 1_300]);
+  assertEquals(database.leases.get("org-1/repo-1")?.attempts, 0);
+});
+
+test("a repository whose lease was never released is retried once the lease expires", async () => {
+  const database = sweepDatabase([taskRow(940, "a", "repo-1")]);
+  const seen: number[] = [];
+  const crashed = createBaseRefreshWatcher({
+    transact: database.transact,
+    intervalMs: 100,
+    leaseMs: 500,
+    refresh: () => {
+      seen.push(database.clock.now);
+      return new Promise<BaseRefreshOutcome>(() => {});
+    },
+  });
+  void crashed.tick();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assertEquals(database.leases.get("org-1/repo-1")?.nextAttemptAt, 1_500);
+  const restarted = () =>
+    createBaseRefreshWatcher({
+      transact: database.transact,
+      intervalMs: 100,
+      refresh: () => {
+        seen.push(database.clock.now);
+        return Promise.resolve("current");
+      },
+    });
+  database.clock.now = 1_400;
+  await restarted().tick();
+  database.clock.now = 1_501;
+  await restarted().tick();
+  assertEquals(seen, [1_000, 1_501]);
+  assertEquals(database.leases.get("org-1/repo-1")?.nextAttemptAt, null);
   assertEquals(database.leases.get("org-1/repo-1")?.attempts, 0);
 });
 
