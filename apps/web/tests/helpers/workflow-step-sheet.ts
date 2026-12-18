@@ -14,7 +14,7 @@ export async function openStepSheet(page: Page): Promise<void> {
   await stepPanel(page).evaluate(async (panel) => {
     const sheet = panel.closest("[data-slot='sheet-content']") ?? panel;
     await Promise.all(
-      sheet.getAnimations({ subtree: true }).map((motion) => motion.finished),
+      sheet.getAnimations().map((motion) => motion.finished),
     );
   });
 }
