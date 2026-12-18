@@ -872,7 +872,7 @@ async function unbundleBase(
   return false;
 }
 
-export function baseRefusalOf(error: unknown): string {
+function baseRefusalOf(error: unknown): string {
   if (!(error instanceof WorkerRequestError)) {
     return "BASE_BUNDLE_REQUEST_FAILED";
   }
