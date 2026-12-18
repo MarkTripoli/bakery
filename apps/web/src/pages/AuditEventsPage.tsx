@@ -51,6 +51,7 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { AuditExportDialog } from "./AuditExportDialog.tsx";
+import { RailPanel } from "@/components/page-rail/page-rail";
 import { AuditRetentionControl } from "./AuditRetentionControl.tsx";
 
 export type AuditScope = "organization" | "installation";
@@ -691,8 +692,20 @@ export function AuditEventsPage({ scope: audience }: {
     <>
       <SettingsPage
         claimBreadcrumbs={false}
-        actions={audience === "organization" && organizationId && !forbidden
-          ? <AuditExportDialog organizationId={organizationId} />
+        rail={audience === "organization" && organizationId && !forbidden
+          ? (
+            <RailPanel
+              phone={phone}
+              title={translate("settings.audit.rail.title")}
+            >
+              <p className="text-sm leading-6 text-subtle">
+                {translate("settings.audit.rail.body")}
+              </p>
+              <div className="mt-3 pb-1">
+                <AuditExportDialog organizationId={organizationId} />
+              </div>
+            </RailPanel>
+          )
           : undefined}
         data-testid={`audit-${audience}`}
         description={audience === "organization"

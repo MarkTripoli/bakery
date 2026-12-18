@@ -189,7 +189,13 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
       )}
       {announced
         ? (
-          <div data-testid="returned-notice" ref={returned} tabIndex={-1}>
+          <div
+            className="outline-0"
+            data-slot="returned-notice"
+            data-testid="returned-notice"
+            ref={returned}
+            tabIndex={-1}
+          >
             {(props.removedName ?? null) !== null
               ? (
                 <Notice
