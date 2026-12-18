@@ -16,6 +16,8 @@ import { createSplitStepRunner } from "./modules/work/coordination-split-step.ts
 import { createArtifactPublishStepRunner } from "./modules/work/artifact-publish-step.ts";
 import { createMemoryPromoteStepRunner } from "./modules/knowledge/memory-promote-step.ts";
 import { createPeopleTagStepRunner } from "./modules/work/people-tag-step.ts";
+import { createHumanAskStepRunner } from "./modules/work/human-ask-step.ts";
+import { createWorkflowStartStepRunner } from "./modules/work/workflow-start-step.ts";
 import { createLocalDeliveryTargets } from "./modules/delivery/local-delivery-targets.ts";
 import {
   createSkillObjectStore,
@@ -911,6 +913,8 @@ export function createApp(options: {
         // started the run (#422).
         createSplitStepRunner({ database: options.pgDatabase }),
         createPeopleTagStepRunner({ database: options.pgDatabase }),
+        createHumanAskStepRunner({ database: options.pgDatabase }),
+        createWorkflowStartStepRunner({ database: options.pgDatabase }),
         createArtifactPublishStepRunner({
           database: options.pgDatabase,
           ...(skillFileStore

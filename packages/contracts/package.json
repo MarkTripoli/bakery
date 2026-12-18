@@ -38,6 +38,7 @@
     "./health-app": "./src/health-app.ts",
     "./http": "./src/http.ts",
     "./human-approval": "./src/human-approval.ts",
+    "./workflow-chains": "./src/workflow-chains.ts",
     "./deliver-templates": "./src/deliver-templates.ts",
     "./implemented-actions": "./src/implemented-actions.ts",
     "./installation-settings": "./src/installation-settings.ts",

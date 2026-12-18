@@ -2227,6 +2227,50 @@ const actionSpecs: Record<
         "The outputs the child workflow declares, as its run ended with them.",
     },
   },
+  WorkflowStartOutput: {
+    fields: {
+      runId: "uuid",
+      workflowId: "uuid",
+      versionId: "uuid",
+      status: "enum(started|completed)",
+      outputs: "json",
+    },
+    meanings: {
+      runId:
+        "The child run the step started, linked to this run as its parent.",
+      workflowId: "The workflow the step started.",
+      versionId: "The version of that workflow the child run runs.",
+      status:
+        "started when the step carried on once the child run began; completed when it waited and the child run finished.",
+      outputs:
+        "The outputs the started workflow declares, as its run ended with them; empty when the step did not wait.",
+    },
+  },
+  HumanAskOutput: {
+    fields: {
+      answer: "string",
+      answerLabel: "string",
+      timedOut: "boolean",
+      answeredBy: "uuid?",
+      answeredAt: "timestamp?",
+      questionId: "uuid",
+    },
+    bounds: {
+      answer: { minLength: 1, maxLength: 40 },
+      answerLabel: { minLength: 1, maxLength: 100 },
+    },
+    meanings: {
+      answer:
+        "Key of the answer the run follows: the one the person chose, or the default when nobody answered in time.",
+      answerLabel: "Words of that answer as the person saw them.",
+      timedOut:
+        "True when nobody answered before the timeout and the step took the default answer.",
+      answeredBy: "The person who answered; absent when the step timed out.",
+      answeredAt: "UTC instant of the answer; absent when the step timed out.",
+      questionId:
+        "The question shown in the Inbox, which the answer was given on.",
+    },
+  },
   PeopleTagOutput: {
     fields: {
       outcome: "enum(sent|responded|expired)",
