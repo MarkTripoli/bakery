@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
+import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+
+const PUBLISHED_DIGEST_BY_PRESET_REVISION: Readonly<Record<string, string>> = {
+  "fixed-coding@3":
+    "4a63e08a69d0d7f2aefaea23a85646302f886d65c21f0fb8601d8275c9e6e1be",
+  "fixed-coding-reviewed@2":
+    "4d58f2ae7bf98aa4fa7a51b2e087266e0e4c6985baa785eb2bdb985e4908b4b2",
+  "deliver-oneshot@11":
+    "32e83f806d06cbed6f148495e9bd43861357ad36baa7b90bc35d778dff7fdb7f",
+  "deliver-lean@11":
+    "08fb81bbec54fe922c3fbcd8b830516ac86dbda05c8a4c92a8558a4dd3bc2238",
+  "deliver-full@11":
+    "a3e54edf9aef2d2f6a08eb4132349c1ebccfb08ebc57ed6149b9e231c587dcc0",
+  "deliver-prd@11":
+    "15737f80d1135f3ebbc19164b642bb437cc47af0fde9d6ede971bc1be6651714",
+  "content-factory@4":
+    "6f6bd5e023e1810e216254c4fa4b6d29a7a734069ac3f48d2e9ca7c58f78be81",
+  "video-factory@2":
+    "3c03160440e5bc745096a5fc6ec1118f117d4a186aa532905fc27a937498f45a",
+  "deliver-oneshot@10":
+    "1afc6d3aeef0a0f3dbc6c32da3aa609ca8d9ce3f0d023244fa0469ef74947e7b",
+  "deliver-lean@10":
+    "3c35096fdee20789ddc8c3b439e24b515bf6836f05f5a53581e565d2939214ed",
+  "deliver-full@10":
+    "f05cc0bc26af112ffa1313c34a4435d96a21e564278f507756af74296d335e4b",
+  "deliver-prd@10":
+    "60a1a08073d2fb3d0521a6f3c3e06c9b368bbd7385e326add20836870cec666f",
+};
+
+for (const preset of WORKFLOW_PRESETS) {
+  test(`preset ${preset.id} revision ${preset.revision} keeps the digest it was published with`, () => {
+    const published =
+      PUBLISHED_DIGEST_BY_PRESET_REVISION[`${preset.id}@${preset.revision}`];
+    assertEquals(
+      preset.digest,
+      published,
+      `Preset ${preset.id} revision ${preset.revision} has digest ${preset.digest}, but that revision was published as ${
+        published ?? "nothing pinned"
+      }. A server keeps one version per revision and refuses a changed digest, so a changed preset needs a new revision pinned here.`,
+    );
+  });
+}

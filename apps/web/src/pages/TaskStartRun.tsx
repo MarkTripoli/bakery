@@ -81,6 +81,7 @@ export type RestartSettings = Readonly<{
 const EXPLAINED_REFUSALS = {
   source_policy_changed: "tasks.startRun.refused.sourcePolicyChanged",
   requirements_changed: "tasks.startRun.refused.requirementsChanged",
+  preset_digest_mismatch: "tasks.startRun.refused.workflowChanged",
   brief_required: "tasks.startRun.refused.briefRequired",
   attachments_failed: "tasks.startRun.refused.attachmentsFailed",
   attachment_unavailable: "tasks.startRun.refused.attachmentUnavailable",
