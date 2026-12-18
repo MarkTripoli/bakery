@@ -430,8 +430,9 @@ for (
         () => undefined,
       );
       await page.goto("/files/projects/web-app");
-      await expect(page.locator('[data-slot="skeleton"]'))
-        .toHaveCount(3);
+      await expect(
+        page.locator('[data-slot="loading-rows"]').locator(":scope > div"),
+      ).toHaveCount(3);
       await expect(page.getByText("This folder is empty")).toHaveCount(0);
       if (viewport.name === "phone") {
         await expect(page.getByRole("link", { name: "Projects", exact: true }))

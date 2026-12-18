@@ -90,6 +90,7 @@ import {
   type Said,
   sizeWords,
   SKILL_ENTRY_FILE,
+  splitName,
   textToBase64,
 } from "./library/skill-draft-state.ts";
 import {
@@ -733,8 +734,12 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         onClick={() => chooseFile(file)}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 leading-5 font-medium wrap-anywhere">
-            {file.path}
+          <span
+            className="flex h-4 min-w-0 leading-4 font-medium"
+            title={file.path}
+          >
+            <span className="truncate">{splitName(file.path).head}</span>
+            <span className="shrink-0">{splitName(file.path).end}</span>
           </span>
           {problemFiles.has(file.path)
             ? (

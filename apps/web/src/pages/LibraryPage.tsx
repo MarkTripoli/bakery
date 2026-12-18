@@ -508,26 +508,6 @@ export function LibraryPage() {
           : tab === "workflows"
           ? (
             <>
-              {presets.isPending
-                ? regionLoading(
-                  "library-built-in",
-                  translate("library.builtIn.title" as never),
-                )
-                : presets.isError
-                ? regionFailed(
-                  "library-built-in",
-                  translate("library.builtIn.title" as never),
-                  presets,
-                )
-                : (
-                  <ListSection
-                    data-testid="library-built-in"
-                    title={translate("library.builtIn.title")}
-                    description={translate("library.builtIn.description")}
-                  >
-                    {builtInTiles}
-                  </ListSection>
-                )}
               {workflows.isPending
                 ? regionLoading(
                   "library-organization",
@@ -596,6 +576,26 @@ export function LibraryPage() {
                       translate("library.workflows.emptyDescription" as never),
                       canManage ? newWorkflowButton("default") : undefined,
                     )}
+                  </ListSection>
+                )}
+              {presets.isPending
+                ? regionLoading(
+                  "library-built-in",
+                  translate("library.builtIn.title" as never),
+                )
+                : presets.isError
+                ? regionFailed(
+                  "library-built-in",
+                  translate("library.builtIn.title" as never),
+                  presets,
+                )
+                : (
+                  <ListSection
+                    data-testid="library-built-in"
+                    title={translate("library.builtIn.title")}
+                    description={translate("library.builtIn.description")}
+                  >
+                    {builtInTiles}
                   </ListSection>
                 )}
             </>

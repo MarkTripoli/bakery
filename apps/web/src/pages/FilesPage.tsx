@@ -158,7 +158,7 @@ export function FilesPage({ path }: { readonly path: string }) {
 }
 
 const QUIET_LINK =
-  "min-w-0 font-medium wrap-anywhere text-foreground no-underline hover:underline";
+  "line-clamp-2 min-w-0 font-medium wrap-anywhere text-foreground no-underline hover:underline";
 
 const THUMBNAIL_POLL_MS = 8_000;
 const THUMBNAIL_POLL_LIMIT = 40;
@@ -1127,7 +1127,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                             <td
                               key={column.id}
                               className={cn(
-                                "min-w-0 px-2 py-3 align-middle wrap-anywhere",
+                                "min-w-0 px-2 py-2 align-middle wrap-anywhere",
                                 column.align === "end" ? "text-right" : null,
                                 column.nowrap === true
                                   ? "whitespace-nowrap"

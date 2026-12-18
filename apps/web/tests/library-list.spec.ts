@@ -206,7 +206,7 @@ for (
       );
       const name = page.getByRole("tabpanel").getByText("Unnamed agent");
       await expect(name).toBeVisible();
-      await expect(name).toHaveClass(/text-foreground\/70/);
+      await expect(name).toHaveClass(/text-subtle/);
       await shot(page, "library-agents-unnamed");
       await expect(
         page.getByRole("link", { name: "Open Unnamed agent" }),
