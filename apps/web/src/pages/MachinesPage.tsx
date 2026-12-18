@@ -143,13 +143,16 @@ export function MachinesPage() {
     retryingFirst === null && rows.length === 0 && !workers.isPending;
   const connectivityKind = asyncKindForConnectivity(connectivity);
   const working = rows.filter((row) => machineBadge(row) !== "retired");
+  const online = working.filter((row) => row.connectivity === "online").length;
+  const used = working.reduce((sum, row) => sum + row.activeAttemptCount, 0);
+  const slots = working.reduce((sum, row) => sum + row.slots, 0);
   const lead = working.length === 0 || workers.isPending
     ? translate("machines.description")
     : translate("machines.lead.counts" as never, {
-      online: working.filter((row) => row.connectivity === "online").length,
+      online,
       total: working.length,
-      used: working.reduce((sum, row) => sum + row.activeAttemptCount, 0),
-      slots: working.reduce((sum, row) => sum + row.slots, 0),
+      used,
+      slots,
     });
   const phone = useShellViewport() === "phone";
   const capacity = working.length === 0 || workers.isPending ? null : (
@@ -162,19 +165,15 @@ export function MachinesPage() {
           icon={<GaugeIcon />}
           label={translate("machines.rail.slots" as never)}
           value={translate("machines.rail.ofTotal" as never, {
-            count: working.reduce(
-              (sum, row) => sum + row.activeAttemptCount,
-              0,
-            ),
-            total: working.reduce((sum, row) => sum + row.slots, 0),
+            count: used,
+            total: slots,
           })}
         />
         <RailStat
           icon={<ServerIcon />}
           label={translate("machines.rail.online" as never)}
           value={translate("machines.rail.ofTotal" as never, {
-            count: working.filter((row) => row.connectivity === "online")
-              .length,
+            count: online,
             total: working.length,
           })}
         />
