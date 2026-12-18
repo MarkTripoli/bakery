@@ -62,6 +62,7 @@ export const CHECK_REASONS = Object.freeze(
     "rule_violation",
     "description_placeholder",
     "tool_missing",
+    "command_missing",
     "unsupported_checker",
     "revision_unavailable",
     "blocked_host",
@@ -96,6 +97,7 @@ export const CHECK_REASON_RESULTS: Readonly<Record<CheckReason, CheckResult>> =
     rule_violation: "failed",
     description_placeholder: "failed",
     tool_missing: "unavailable",
+    command_missing: "unavailable",
     unsupported_checker: "unavailable",
     revision_unavailable: "unavailable",
     blocked_host: "failed",
@@ -137,14 +139,6 @@ export type CheckVerdict = {
   readonly failedCheckIds: readonly string[];
 };
 
-/**
- * Derives the verdict from observed results and the fixed policy decisions.
- * A `require` command counts only as `passed`: `failed`, `unavailable`,
- * `pending` and `canceled` all block, and a required command with no
- * observation blocks too. `warn` and `guide` never block and never appear in
- * `failedCheckIds`. A check with no decision fails closed as required.
- * Command output text is not an input, so it cannot change the verdict.
- */
 export function deriveCheckVerdict(
   observations: readonly CheckVerdictObservation[],
   decisions: readonly CheckVerdictDecision[],

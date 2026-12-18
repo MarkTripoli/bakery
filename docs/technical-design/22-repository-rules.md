@@ -292,6 +292,19 @@ merge or revert commit a rule exempts); the delivery verdict adds
 `policy_missing` when no requirement reaches it. `pending` and `canceled` never
 satisfy a required check either.
 
+_A command gone from the repository is skipped, not failed._ When a fixed
+policy command is `pnpm <script>`, `pnpm run <script>` or either behind
+`corepack`, and the checkout's root `package.json` has no such script (and, for
+the short form, no `node_modules/.bin` entry by that name), the worker does not
+start it and reports `unavailable/command_missing` with no exit code and zero
+duration. pnpm's own commands (`install`, `exec`, `dlx` and the rest), flags
+before the script and an unreadable `package.json` are never flagged. Like any
+other unavailable reason it blocks a required check: `allRequired` is false,
+the delivery stops with `checks_unavailable` and repair never receives it,
+because no agent can fix a policy. The check row names the check and says "This
+check's command is gone from the repository. Update the check in Settings >
+Repository rules."
+
 _Magic-value rules use an existing command._ There is no bundled checker. When
 exactly one enabled pinned rule names a command in `checkBinding`, the worker
 adds two variables to that command's environment and to no other:

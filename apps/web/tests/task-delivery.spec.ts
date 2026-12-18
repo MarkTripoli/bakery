@@ -3490,6 +3490,39 @@ async function openDelivery(page: Page, scenario: Scenario) {
   return section;
 }
 
+const GONE_COMMAND: Scenario = {
+  ...CLEAN,
+  checks: [
+    {
+      name: "ui-rules",
+      head: NEW,
+      result: "unavailable",
+      minute: 1,
+      reason: "command_missing",
+      exitCode: null,
+      durationMs: 0,
+    },
+    { name: "lint", head: NEW, result: "passed", minute: 1 },
+  ],
+};
+
+test(
+  "a check whose command is gone from the repository says so and points to the repository rules",
+  async ({ page, isMobile }, testInfo) => {
+    test.skip(isMobile, "One desktop still is the evidence for this row.");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const section = await openDelivery(page, GONE_COMMAND);
+    const attention = section.getByTestId("delivery-attention");
+    await expect(rowsOf(page, attention).filter({ hasText: "ui-rules" }))
+      .toContainText(
+        "This check's command is gone from the repository. Update the check in Settings > Repository rules.",
+      );
+    await section.screenshot({
+      path: testInfo.outputPath("check-command-gone.png"),
+    });
+  },
+);
+
 test("what needs attention lists each check that did not pass with its reason, and everything settled is counted", async ({ page }) => {
   const section = await openDelivery(page, REASONS);
   const now = section.getByTestId("delivery-now");

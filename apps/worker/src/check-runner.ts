@@ -59,6 +59,10 @@ import {
   prepareCheckCache,
 } from "./check-network.ts";
 import {
+  checkoutScriptPresence,
+  isGonePnpmScript,
+} from "./check-script-presence.ts";
+import {
   enforceWorkerFixedPolicy,
   type ExecutionOutcome,
   NativeExecutorError,
@@ -846,6 +850,7 @@ async function executeCheck(
       );
     }
 
+    const scriptPresence = await checkoutScriptPresence(layout.worktree);
     const observations: CheckObservation[] = [];
     for (const planned of plan) {
       if (signal.aborted) return provenCanceledOutcome();
@@ -861,6 +866,10 @@ async function executeCheck(
       } else if (remainingMs() <= 0) {
         // The attempt budget is spent: nothing more may start.
         observed = notRun("skipped");
+      } else if (
+        await isGonePnpmScript(planned.argv!, scriptPresence)
+      ) {
+        observed = notRun("command_missing");
       } else {
         const argv = planned.argv!;
         const left = Math.max(1, Math.floor(remainingMs()));
