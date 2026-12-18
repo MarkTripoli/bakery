@@ -1,4 +1,9 @@
-import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
+import {
+  type ComponentProps,
+  Fragment,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import {
   CircleAlertIcon,
@@ -304,20 +309,22 @@ export function PageCrumbs(
         {items.map((item, index) => {
           const last = index === items.length - 1;
           return (
-            <BreadcrumbItem key={crumbKey(item, index)}>
-              {last || item.href === undefined
-                ? (
-                  <BreadcrumbPage aria-current={last ? "page" : undefined}>
-                    {item.label}
-                  </BreadcrumbPage>
-                )
-                : (
-                  <BreadcrumbLink asChild>
-                    <Link to={item.href}>{item.label}</Link>
-                  </BreadcrumbLink>
-                )}
+            <Fragment key={crumbKey(item, index)}>
+              <BreadcrumbItem>
+                {last || item.href === undefined
+                  ? (
+                    <BreadcrumbPage aria-current={last ? "page" : undefined}>
+                      {item.label}
+                    </BreadcrumbPage>
+                  )
+                  : (
+                    <BreadcrumbLink asChild>
+                      <Link to={item.href}>{item.label}</Link>
+                    </BreadcrumbLink>
+                  )}
+              </BreadcrumbItem>
               {last ? null : <BreadcrumbSeparator />}
-            </BreadcrumbItem>
+            </Fragment>
           );
         })}
       </BreadcrumbList>
