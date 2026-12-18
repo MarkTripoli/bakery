@@ -6,8 +6,7 @@ import { Crumb, CrumbSep, Hero, Page, SectionTitle } from '@/components/bk/page'
 import { Panel, PanelHead, Tag, TextLink } from '@/components/bk/panel'
 import { Button } from '@/components/ui/button'
 import { cx } from '@/lib/cx'
-import { rail, to } from '../bakery/shell'
-import { BakeryShell } from '../bakery/shell'
+import { BakeryShell, rail, to } from '../bakery/shell'
 
 const rem = (px: number) => px / 16 + 'rem'
 const STEP_W = 280
@@ -79,7 +78,7 @@ function LeadWorld({ selected, phase = 'edit', picker }: { selected?: 'if' | 'as
         <path d="M280 38 H336" className={wireDone} />
         <path d="M616 38 H672" className={wireDone} />
         <path d="M812 76 V104 Q812 116 800 116 H656 Q644 116 644 128 V160" className={wireDone} />
-        <path d="M812 104 Q812 116 824 116 H968 Q980 116 980 128 V160" className={run ? undefined : undefined} strokeDasharray={run ? '2 5' : undefined} />
+        <path d="M812 104 Q812 116 824 116 H968 Q980 116 980 128 V160" strokeDasharray={run ? '2 5' : undefined} />
         <path d="M644 236 V264 Q644 276 632 276 H488 Q476 276 476 288 V320" className={phase === 'failed' ? wireDone : undefined} strokeDasharray={phase === 'run' ? '2 5' : undefined} />
         <path d="M644 264 Q644 276 656 276 H800 Q812 276 812 288 V320" strokeDasharray={run ? '2 5' : undefined} />
       </Wires>
@@ -87,7 +86,7 @@ function LeadWorld({ selected, phase = 'edit', picker }: { selected?: 'if' | 'as
       <Step x={336} y={0} kind="Agent" icon={<Bot />} title="Research the company" sub={run ? 'Done in 2 min · $0.18' : 'Researcher · Claude Sonnet 5.5'} dot={run ? 'ok' : undefined} />
       <Step x={672} y={0} kind="If" icon={<Split />} title="Deal looks over $10,000" sub={run ? 'Yes: about $48,000' : '2 paths · Yes, No'} state={pick('if', 'plain')} dot={run ? 'ok' : undefined} focus={selected === 'if'} />
       <Step x={504} y={160} kind="Ask a person" icon={<UserRound />} title="Ask Dana: take this lead?" sub={phase === 'run' ? 'Waiting for Dana · 22 h left' : phase === 'failed' ? 'Dana said Yes · 10:41' : 'Yes or No · default No in 1 day'} state={phase === 'run' ? 'needs' : pick('ask', 'plain')} dot={phase === 'run' ? 'needs' : phase === 'failed' ? 'ok' : undefined} focus={selected === 'ask' || phase === 'run'} />
-      <Step x={840} y={160} kind="App" icon={<Globe />} title="Add to HubSpot newsletter" sub={run ? 'Skipped: the deal was big' : 'Connect HubSpot to finish this'} state={run ? 'off' : 'problem'} dot={run ? undefined : undefined} />
+      <Step x={840} y={160} kind="App" icon={<Globe />} title="Add to HubSpot newsletter" sub={run ? 'Skipped: the deal was big' : 'Connect HubSpot to finish this'} state={run ? 'off' : 'problem'} />
       <Step x={336} y={320} kind="Start a workflow" icon={<Workflow />} title="Start Enterprise onboarding" sub={phase === 'failed' ? 'Could not start: no access' : run ? 'Next if Dana says Yes' : 'Customer Success · waits for it'} state={phase === 'failed' ? 'problem' : run ? 'pending' : pick('start', 'plain')} focus={selected === 'start' || phase === 'failed'} />
       <Step x={672} y={320} kind="Message" icon={<Mail />} title="Send the nurture email" sub={run ? (phase === 'failed' ? 'Skipped: Dana said Yes' : 'Next if Dana says No') : 'Email · from sales@'} state={phase === 'failed' ? 'off' : run ? 'pending' : 'plain'} />
       <CanvasLabel x={680} y={104}>Yes</CanvasLabel>
