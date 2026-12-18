@@ -4,11 +4,16 @@ import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   type BaseRefreshSteps,
   createBaseRefresh,
+  type BaseRefreshOutcome,
   createBaseRefreshWatcher,
   refreshStaleBase,
   type Transact,
 } from "../../apps/server/src/modules/projects/base-refresh.ts";
 import { BAKERY_PRINCIPAL_ID } from "../../apps/server/src/modules/catalog/bakery-principal.ts";
+import {
+  claimInspectionSlot,
+  runOnboardingStages,
+} from "../../apps/server/src/modules/projects/onboarding.ts";
 import { permissionForAction } from "../../apps/server/src/modules/auth/application/authorize.ts";
 import { roleHasPermission } from "../../apps/server/src/modules/auth/application/permissions.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
@@ -237,8 +242,10 @@ function sweepDatabase(tasks: TaskRow[]) {
   const pages: unknown[][] = [];
   let holder: number | null = null;
   let transactions = 0;
+  let open = 0;
   const transact: Transact = async (work) => {
     transactions += 1;
+    open += 1;
     const id = transactions;
     try {
       return await work({
@@ -265,10 +272,25 @@ function sweepDatabase(tasks: TaskRow[]) {
         },
       } as unknown as PgTransactionClient);
     } finally {
+      open -= 1;
       if (holder === id) holder = null;
     }
   };
-  return { transact, pages };
+  const holdLock = async (work: () => Promise<void>): Promise<void> => {
+    holder = -1;
+    try {
+      await work();
+    } finally {
+      holder = null;
+    }
+  };
+  return {
+    transact,
+    pages,
+    holdLock,
+    open: () => open,
+    locked: () => holder !== null,
+  };
 }
 
 test("the watcher pages through every changed task and resumes after the last one it handled", async () => {
@@ -300,39 +322,167 @@ test("the watcher pages through every changed task and resumes after the last on
   assertEquals(database.pages[3]?.slice(0, 2), [new Date(3), "e"]);
 });
 
-test("a second server sweeping at the same time starts no duplicate check", async () => {
+test("a sweep that cannot take the claim lock claims nothing", async () => {
   const database = sweepDatabase([taskRow(1, "a", "repo-1")]);
   const seen: string[] = [];
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let entered = () => {};
-  const inside = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
-  const first = createBaseRefreshWatcher({
-    transact: database.transact,
-    refresh: async (target) => {
-      seen.push(`first:${target.repositoryId}`);
-      entered();
-      await held;
-      return "check_started";
-    },
-  });
-  const second = createBaseRefreshWatcher({
+  const watcher = createBaseRefreshWatcher({
     transact: database.transact,
     refresh: (target) => {
-      seen.push(`second:${target.repositoryId}`);
+      seen.push(target.repositoryId);
+      return Promise.resolve("current");
+    },
+  });
+  await database.holdLock(() => watcher.tick());
+  assertEquals(seen, []);
+  assertEquals(database.pages.length, 0);
+});
+
+test("no transaction or lock is held while a repository is refreshed", async () => {
+  const database = sweepDatabase([taskRow(1, "a", "repo-1")]);
+  let openDuringRefresh = -1;
+  let lockedDuringRefresh = true;
+  const watcher = createBaseRefreshWatcher({
+    transact: database.transact,
+    refresh: () => {
+      openDuringRefresh = database.open();
+      lockedDuringRefresh = database.locked();
       return Promise.resolve("check_started");
     },
   });
-  const sweeping = first.tick();
-  await inside;
-  await second.tick();
-  release();
-  await sweeping;
-  assertEquals(seen, ["first:repo-1"]);
+  await watcher.tick();
+  assertEquals(openDuringRefresh, 0);
+  assertEquals(lockedDuringRefresh, false);
+});
+
+test("a repository whose head read timed out is retried with no new task activity", async () => {
+  const database = sweepDatabase([taskRow(1, "a", "repo-1")]);
+  let clock = 0;
+  const outcomes: BaseRefreshOutcome[] = [
+    "head_unknown",
+    "head_unknown",
+    "current",
+  ];
+  const seen: number[] = [];
+  const watcher = createBaseRefreshWatcher({
+    transact: database.transact,
+    intervalMs: 100,
+    now: () => clock,
+    refresh: () => {
+      seen.push(clock);
+      return Promise.resolve(outcomes.shift() ?? "current");
+    },
+  });
+  await watcher.tick();
+  clock = 50;
+  await watcher.tick();
+  clock = 100;
+  await watcher.tick();
+  clock = 250;
+  await watcher.tick();
+  clock = 300;
+  await watcher.tick();
+  clock = 10_000;
+  await watcher.tick();
+  assertEquals(seen, [0, 100, 300]);
+});
+
+test("the readiness check is inspected with no transaction open", async () => {
+  const fake = fakeTransact(() => []);
+  const order: string[] = [];
+  const recorded = await runOnboardingStages(fake.transact, {
+    plan: () => {
+      order.push(`plan:${fake.open()}`);
+      return Promise.resolve("plan");
+    },
+    inspect: (plan) => {
+      order.push(`inspect:${fake.open()}`);
+      return Promise.resolve(`${plan}+source`);
+    },
+    record: (_transaction, _plan, inspected) => {
+      order.push(`record:${fake.open()}`);
+      return Promise.resolve(inspected);
+    },
+  });
+  assertEquals(recorded, "plan+source");
+  assertEquals(order, ["plan:1", "inspect:0", "record:1"]);
+});
+
+function slotTransaction(answers: {
+  version: number;
+  activeProfileId: string;
+  inFlight: boolean;
+}): PgTransactionClient {
+  return {
+    query: (sql: string) => {
+      if (sql.includes("from bakery.applications a")) {
+        return Promise.resolve({ rows: [{ id: "app", archived_at: null }] });
+      }
+      if (sql.includes("from bakery.repositories")) {
+        return Promise.resolve({
+          rows: [{
+            id: "repo-1",
+            application_id: "app",
+            default_branch: "main",
+            active_profile_id: answers.activeProfileId,
+            archived_at: null,
+            version: answers.version,
+          }],
+        });
+      }
+      if (sql.includes("repository_onboardings")) {
+        return Promise.resolve({
+          rows: answers.inFlight ? [{ id: "onboarding-1" }] : [],
+        });
+      }
+      return Promise.resolve({ rows: [] });
+    },
+  } as unknown as PgTransactionClient;
+}
+
+const planned = { id: "repo-1", version: 3, active_profile_id: "profile-1" };
+
+test("a second server recording a check that already started records no duplicate", async () => {
+  const error = await assertRejects(
+    () =>
+      claimInspectionSlot(
+        slotTransaction({
+          version: 3,
+          activeProfileId: "profile-1",
+          inFlight: true,
+        }),
+        "org-1",
+        planned,
+      ),
+    StandardError,
+  );
+  assertEquals(error.params?.reason, "inspection_in_flight");
+});
+
+test("a check whose repository changed while it was inspected is not recorded", async () => {
+  const error = await assertRejects(
+    () =>
+      claimInspectionSlot(
+        slotTransaction({
+          version: 4,
+          activeProfileId: "profile-1",
+          inFlight: false,
+        }),
+        "org-1",
+        planned,
+      ),
+    StandardError,
+  );
+  assertEquals(error.params?.reason, "baseline_stale");
+  const free = await claimInspectionSlot(
+    slotTransaction({
+      version: 3,
+      activeProfileId: "profile-1",
+      inFlight: false,
+    }),
+    "org-1",
+    planned,
+  );
+  assertEquals(free.version, 3);
 });
 
 test("a repin that changes no task row is refused", async () => {

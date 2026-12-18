@@ -1,16 +1,9 @@
-import {
-  organizationId as toOrganizationId,
-  principalId as toPrincipalId,
-  PrincipalType,
-} from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import {
   type PgDatabase,
   type PgTransactionClient,
   withPgTransaction,
 } from "@bakery/persistence";
-import type { AuthorizedActionContext } from "../auth/application/authority.ts";
-import { BAKERY_PRINCIPAL_ID } from "../catalog/bakery-principal.ts";
 import {
   type ConnectedRepositoryDependencies,
   type ConnectedRepositoryRow,
@@ -118,33 +111,6 @@ export type RepositoryScope = {
   repositoryId: string;
 };
 
-function systemContext(
-  transaction: PgTransactionClient,
-  scope: RepositoryScope,
-  signal: AbortSignal,
-): AuthorizedActionContext {
-  const id = crypto.randomUUID();
-  const subject = {
-    principalId: toPrincipalId(BAKERY_PRINCIPAL_ID),
-    principalType: PrincipalType.Service,
-    displayName: "Bakery",
-  };
-  return {
-    request: new Request("https://internal.invalid/repository-base-refresh"),
-    params: { id: scope.repositoryId },
-    signal,
-    requestId: id,
-    traceId: id,
-    principal: subject,
-    authority: {
-      subject,
-      organizationId: toOrganizationId(scope.organizationId),
-      capabilities: [],
-    },
-    transaction,
-  };
-}
-
 type Prepared = {
   source: ConnectedRepositoryRow;
   observed: string | null;
@@ -223,21 +189,12 @@ export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
           clearTimeout(timer);
         }
       },
-      startCheck: () =>
-        dependencies.transact(async (transaction) => {
-          if (
-            await checkInFlight(
-              transaction,
-              scope.organizationId,
-              scope.repositoryId,
-            )
-          ) return;
-          await startDefaultBranchCheck(
-            systemContext(transaction, scope, signal),
-            connected,
-            scope.repositoryId,
-          );
-        }),
+      startCheck: async () => {
+        await startDefaultBranchCheck(dependencies.transact, connected, {
+          ...scope,
+          signal,
+        });
+      },
     });
   };
 }
@@ -251,6 +208,7 @@ export type BaseRefreshWatcher = Readonly<{
 }>;
 
 export const BASE_REFRESH_LOCK = "bakery.repository_base_refresh";
+const RETRY_BACKOFF_LIMIT = 5;
 
 type SweepCursor = { updatedAt: Date; id: string };
 
@@ -261,48 +219,68 @@ type ChangedTask = {
   repository_id: string;
 };
 
+type Retry = { scope: RepositoryScope; attempts: number; dueAt: number };
+
+const UNFINISHED: ReadonlySet<BaseRefreshOutcome> = new Set([
+  "head_unknown",
+  "check_refused",
+]);
+
 export function createBaseRefreshWatcher(options: {
   transact: Transact;
   refresh: (scope: RepositoryScope) => Promise<BaseRefreshOutcome>;
   intervalMs?: number;
   batch?: number;
+  now?: () => number;
 }): BaseRefreshWatcher {
   const intervalMs = options.intervalMs ?? BASE_REFRESH_INTERVAL_MS;
   const batch = options.batch ?? BASE_REFRESH_BATCH;
+  const now = options.now ?? Date.now;
+  const retries = new Map<string, Retry>();
   let cursor: SweepCursor | null = null;
   let running: Promise<void> | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  const refreshOne = async (row: ChangedTask): Promise<void> => {
+  const keyOf = (scope: RepositoryScope) =>
+    `${scope.organizationId}/${scope.repositoryId}`;
+
+  const scheduleRetry = (scope: RepositoryScope): void => {
+    const key = keyOf(scope);
+    const attempts = (retries.get(key)?.attempts ?? 0) + 1;
+    const delay = intervalMs * 2 ** Math.min(attempts - 1, RETRY_BACKOFF_LIMIT);
+    retries.set(key, { scope, attempts, dueAt: now() + delay });
+  };
+
+  const refreshOne = async (scope: RepositoryScope): Promise<void> => {
     try {
-      const outcome = await options.refresh({
-        organizationId: row.organization_id,
-        repositoryId: row.repository_id,
-      });
+      const outcome = await options.refresh(scope);
+      if (UNFINISHED.has(outcome)) scheduleRetry(scope);
+      else retries.delete(keyOf(scope));
       console.info(JSON.stringify({
         component: "projects",
         event: "repository_base_refresh",
         outcome,
-        repositoryId: row.repository_id,
+        repositoryId: scope.repositoryId,
       }));
     } catch (error) {
+      scheduleRetry(scope);
       console.warn(JSON.stringify({
         component: "projects",
         event: "repository_base_refresh_failed",
-        repositoryId: row.repository_id,
+        repositoryId: scope.repositoryId,
         errorClass: error instanceof Error ? error.name : typeof error,
       }));
     }
   };
 
-  const sweep = (): Promise<void> =>
+  const claim = (): Promise<RepositoryScope[]> =>
     options.transact(async (transaction) => {
       const lock = await transaction.query<{ locked: boolean }>(
         "select pg_try_advisory_xact_lock(hashtextextended($1::text, 0)) as locked",
         [BASE_REFRESH_LOCK],
       );
-      if (lock.rows[0]?.locked !== true) return;
-      const done = new Set<string>();
+      if (lock.rows[0]?.locked !== true) return [];
+      const claimed = new Map<string, RepositoryScope>();
       for (;;) {
         const page = await transaction.query<ChangedTask>(
           `select t.id, t.updated_at, t.organization_id, t.repository_id
@@ -317,16 +295,25 @@ export function createBaseRefreshWatcher(options: {
           [cursor?.updatedAt ?? null, cursor?.id ?? null, intervalMs, batch],
         );
         for (const row of page.rows) {
-          const key = `${row.organization_id}/${row.repository_id}`;
-          if (!done.has(key)) {
-            done.add(key);
-            await refreshOne(row);
-          }
+          const scope = {
+            organizationId: row.organization_id,
+            repositoryId: row.repository_id,
+          };
+          claimed.set(keyOf(scope), scope);
           cursor = { updatedAt: row.updated_at, id: row.id };
         }
-        if (page.rows.length < batch) return;
+        if (page.rows.length < batch) return [...claimed.values()];
       }
     });
+
+  const sweep = async (): Promise<void> => {
+    const due = new Map<string, RepositoryScope>();
+    for (const scope of await claim()) due.set(keyOf(scope), scope);
+    for (const [key, retry] of retries) {
+      if (retry.dueAt <= now()) due.set(key, retry.scope);
+    }
+    for (const scope of due.values()) await refreshOne(scope);
+  };
 
   const tick = (): Promise<void> => {
     running ??= sweep().catch(() => {}).finally(() => {
