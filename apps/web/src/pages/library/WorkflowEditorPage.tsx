@@ -2395,10 +2395,10 @@ export function WorkflowEditorPage(
           </span>
         </div>
         <div
-          className="flex flex-wrap items-center gap-4"
+          className="flex flex-wrap items-start gap-4 [&>.ui-side-panel]:sticky [&>.ui-side-panel]:top-[calc(var(--crumb-h)+var(--space-2-5))] [&>.ui-side-panel]:max-h-[calc(100dvb-var(--crumb-h)-var(--gutter)-var(--space-5)-var(--border-default))] [&>.ui-side-panel]:self-start"
           data-ui-region="editor-work-surface"
         >
-          <div className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-[1_1_var(--layout-section-rail)] flex-col gap-4">
             <div data-ui-region="workflow-diagram">
               <CanvasFrame loading variant="fill" />
             </div>
@@ -2426,11 +2426,11 @@ export function WorkflowEditorPage(
     : (
       <EditorPanelContext.Provider value={panelHost}>
         <div
-          className="flex flex-wrap items-center gap-4"
+          className="flex flex-wrap items-start gap-4 [&>.ui-side-panel]:sticky [&>.ui-side-panel]:top-[calc(var(--crumb-h)+var(--space-2-5))] [&>.ui-side-panel]:max-h-[calc(100dvb-var(--crumb-h)-var(--gutter)-var(--space-5)-var(--border-default))] [&>.ui-side-panel]:self-start"
           data-ui-region="editor-work-surface"
         >
           <div
-            className="flex flex-col gap-4"
+            className="flex min-w-0 flex-[1_1_var(--layout-section-rail)] flex-col gap-4"
             data-canvas-column=""
             ref={shellBottomInset}
           >
@@ -2519,7 +2519,7 @@ export function WorkflowEditorPage(
                   aria-controls="editor-step-panel"
                   aria-haspopup="dialog"
                   data-testid="editor-step-bar"
-                  className="bottom-[calc(var(--shell-bottom-inset,0px)+0.75rem)]!"
+                  className="sticky mt-5 min-h-(--target-coarse) w-full justify-between bottom-[calc(var(--shell-bottom-inset,0px)+0.75rem)]!"
                   data-ui-region="workflow-step-bar"
                   onClick={() => setStepSheetOpen(true)}
                   variant="outline"
@@ -2726,7 +2726,7 @@ export function WorkflowEditorPage(
   );
   const eyebrow = (
     <p
-      className="m-0 text-xs text-foreground/70"
+      className="m-0 text-xs tracking-(--tracking-eyebrow) text-muted-foreground uppercase"
       data-testid="editor-eyebrow"
       data-ui-region="workflow-eyebrow"
     >
@@ -3069,7 +3069,10 @@ export function WorkflowEditorPage(
               if (!open) setProblemsOpen(false);
             }}
           >
-            <DialogContent aria-describedby={undefined}>
+            <DialogContent
+              aria-describedby={undefined}
+              className="w-(--layout-session-pane) sm:max-w-[calc(100%-2rem)]"
+            >
               <DialogHeader>
                 <DialogTitle>
                   {translate("library.editor.problem.list" as never)}

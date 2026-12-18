@@ -18,6 +18,7 @@ export function LogoMark() {
       <img
         alt=""
         className="size-[var(--size-dismiss)] object-contain"
+        data-logo-variant={dark ? "color-dark" : "color-light"}
         src={dark ? markDark : markLight}
       />
     </span>

@@ -78,7 +78,7 @@ export function OutlineRow(
       {...props}
       className={cn(
         "ui-outline__item flex min-w-0 flex-col",
-        needsSetup && "outline-2 outline-offset-1 outline-(--status-red)",
+        needsSetup && "outline-none!",
         faded && "opacity-60",
         className,
       )}

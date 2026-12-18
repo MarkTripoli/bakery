@@ -291,19 +291,50 @@ function Surface(props: WorkflowCanvasProps) {
     });
   }, [laid, width, bounds.w, zoom, mode, view, settled]);
 
+  const panelOpen = selectedId !== null;
+  const panelWasOpen = useRef(panelOpen);
+  const userZoom = useRef<number | null>(null);
+  const refitPending = useRef(false);
+  useEffect(() => {
+    if (mode !== "editor" || panelWasOpen.current === panelOpen) {
+      panelWasOpen.current = panelOpen;
+      return;
+    }
+    panelWasOpen.current = panelOpen;
+    if (panelOpen) {
+      userZoom.current = stores.viewportStore.getState().transform[2];
+    }
+    refitPending.current = true;
+  }, [panelOpen]);
+
   const lastWidth = useRef(0);
   useEffect(() => {
     const before = lastWidth.current;
     lastWidth.current = width;
-    if (mode !== "editor" || before === 0 || width === 0 || before === width) {
+    if (
+      mode !== "editor" || before === 0 || before === width ||
+      bounds.w === 0 || width <= 2 * PAD
+    ) {
       return;
     }
     const [viewX, viewY, scale] = stores.viewportStore.getState().transform;
-    flow.setViewport({
-      x: viewX + (width - before) / 2,
-      y: viewY,
-      zoom: scale,
-    });
+    const shifted = viewX + (width - before) / 2;
+    const clampX = (graphWidth: number) =>
+      graphWidth + 2 * PAD > width
+        ? PAD
+        : Math.min(Math.max(shifted, PAD), width - PAD - graphWidth);
+    if (!refitPending.current) {
+      flow.setViewport({ x: clampX(bounds.w * scale), y: viewY, zoom: scale });
+      return;
+    }
+    refitPending.current = false;
+    const wanted = userZoom.current ?? scale;
+    if (!panelOpen) {
+      userZoom.current = null;
+    }
+    const fit = (width - 2 * PAD) / bounds.w;
+    const zoom = Math.max(Math.min(0.5, fit), Math.min(wanted, fit));
+    flow.setViewport({ x: clampX(bounds.w * zoom), y: viewY, zoom });
   }, [width]);
 
   const rest = useRef<CanvasRest | null>(null);
@@ -364,6 +395,7 @@ function Surface(props: WorkflowCanvasProps) {
   return (
     <RenderContext.Provider value={{ renderBlock, renderAdd }}>
       <CanvasFrame
+        className="[--xy-background-color:var(--bg-panel)] [--xy-controls-box-shadow:var(--shadow-card)] [--xy-controls-button-background-color-hover:var(--bg-subtle)] [--xy-controls-button-background-color:var(--bg-workspace)] [--xy-controls-button-border-color:var(--border-hairline)] [--xy-controls-button-color:var(--ink-primary)] [--xy-edge-stroke-width:var(--border-default)] [--xy-edge-stroke:var(--border-input)] data-[layout=settling]:[&_.react-flow]:opacity-0"
         data-layout={settled ? "ready" : "settling"}
         data-popover-boundary="true"
         data-ui-region="workflow-canvas"
