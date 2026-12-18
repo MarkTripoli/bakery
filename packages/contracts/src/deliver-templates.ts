@@ -624,7 +624,7 @@ function tail(planStep: string, afterSignoff: string): Json[] {
     writer(
       "verification",
       ["build_result"],
-      "Re-run every check and acceptance item from the brief against the candidate and record the observed output next to each expected result.",
+      "Verify every check and acceptance item from the brief against the candidate and record the observed evidence next to each expected result. Bakery's own check and review results for this exact head follow; use them for the checks instead of running them.",
       [["brief", BRIEF_REF], ["plan", artifactOf(planStep)]],
       "verification",
       { maxTurns: 50, timeout: "60m", maxCostUsd: 6 },

@@ -1,0 +1,127 @@
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
+import {
+  type VerificationEvidence,
+  verificationEvidenceGaps,
+  verificationEvidencePrompt,
+} from "../../apps/server/src/modules/delivery/verification-evidence.ts";
+import { deliverTemplateDefinition } from "../../packages/contracts/src/deliver-templates.ts";
+import { stepOutputKind } from "../../packages/contracts/src/workflow-compiler/mod.ts";
+import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
+import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
+
+const HEAD = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const OTHER = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const TOOLS = ["Read", "Grep", "Glob"] as const;
+
+function passing(revision = HEAD): VerificationEvidence {
+  return {
+    revision,
+    candidateHeadSha: HEAD,
+    checksHeadSha: HEAD,
+    checksBlocked: false,
+    checks: ["install", "format", "lint", "typecheck"].map((checkId) => ({
+      checkId,
+      mode: "require",
+      status: "passed",
+      reason: "passed",
+      exitCode: 0,
+      blocking: false,
+    })),
+    review: { headSha: HEAD, status: "approved", blockingFindings: 0 },
+  };
+}
+
+test("passing Bakery checks and an approved review at the same head let verification pass without running them", () => {
+  const evidence = passing();
+  assertEquals(verificationEvidenceGaps(evidence), []);
+  const prompt = verificationEvidencePrompt(evidence, TOOLS);
+  assert(prompt.includes("You have only these tools: Read, Grep, Glob."));
+  assert(prompt.includes(`Bakery already ran its checks`));
+  assert(
+    prompt.includes(
+      "- typecheck (require): passed, reason passed, exit code 0",
+    ),
+  );
+  assert(
+    prompt.includes(
+      `Independent review at ${HEAD}: approved, 0 blocking findings`,
+    ),
+  );
+  assert(prompt.includes("counts as met"));
+  assert(!prompt.includes("must be changes"));
+});
+
+test("evidence recorded for another head is not met and the verdict must be changes", () => {
+  const evidence = passing(OTHER);
+  const gaps = verificationEvidenceGaps(evidence);
+  assert(
+    gaps.some((gap) =>
+      gap.includes(`not the head you are checking (${OTHER})`)
+    ),
+  );
+  assert(gaps.some((gap) => gap.includes(`no independent review of ${OTHER}`)));
+  const prompt = verificationEvidencePrompt(evidence, TOOLS);
+  assert(prompt.includes("So your verdict must be changes"));
+  assert(!prompt.includes("counts as met"));
+});
+
+test("a required check that failed at the head is not met and the verdict must be changes", () => {
+  const base = passing();
+  const evidence: VerificationEvidence = {
+    ...base,
+    checksBlocked: true,
+    checks: base.checks.map((check) =>
+      check.checkId === "lint"
+        ? {
+          ...check,
+          status: "failed",
+          reason: "failed",
+          exitCode: 1,
+          blocking: true,
+        }
+        : check
+    ),
+  };
+  assertEquals(verificationEvidenceGaps(evidence), [
+    "The required check lint is failed.",
+  ]);
+  const prompt = verificationEvidencePrompt(evidence, TOOLS);
+  assert(
+    prompt.includes("- lint (require): failed, reason failed, exit code 1"),
+  );
+  assert(prompt.includes("So your verdict must be changes"));
+});
+
+test("no recorded checks or a review asking for changes is not met", () => {
+  assert(
+    verificationEvidenceGaps({ ...passing(), checks: [], checksHeadSha: null })
+      .length > 0,
+  );
+  assert(
+    verificationEvidenceGaps({
+      ...passing(),
+      review: {
+        headSha: HEAD,
+        status: "changes_requested",
+        blockingFindings: 2,
+      },
+    }).length > 0,
+  );
+});
+
+test("the Deliver verification step is found by its output kind", async () => {
+  const { result } = await compileWorkflowDocumentDetailed(
+    deliverTemplateDefinition("deliver-oneshot"),
+    { catalog: defaultWorkflowCompilerCatalog() },
+  );
+  assert(result.ok);
+  assertEquals(
+    stepOutputKind(result.document, "verification"),
+    "bakery-verification",
+  );
+  assertEquals(
+    stepOutputKind(result.document, "pr_description"),
+    "bakery-pr-description",
+  );
+});

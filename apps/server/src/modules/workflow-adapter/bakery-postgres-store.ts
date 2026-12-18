@@ -26,8 +26,14 @@ import { isEngineProjectionAction } from "@bakery/contracts/workflow-action-regi
 import {
   isReviewerStep,
   parseStepKey,
+  stepOutputKind,
   type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
+import { DELIVER_OUTPUT_KINDS } from "@bakery/contracts/deliver-templates";
+import {
+  readVerificationEvidence,
+  verificationEvidencePrompt,
+} from "../delivery/verification-evidence.ts";
 import { StandardError } from "@bakery/contracts/http";
 import { workerActionOutputCarriesSession } from "@bakery/contracts/contracts";
 import {
@@ -222,6 +228,46 @@ function reviewerDispatch(snapshot: unknown, stepKey: string): boolean {
       document as WorkflowSemanticDocument,
       parseStepKey(stepKey).qualifiedId,
     );
+}
+
+function verificationDispatch(snapshot: unknown, stepKey: string): boolean {
+  const document = jsonRecord(jsonRecord(snapshot)?.runtime)?.document;
+  return document !== undefined &&
+    stepOutputKind(
+        document as WorkflowSemanticDocument,
+        parseStepKey(stepKey).qualifiedId,
+      ) === DELIVER_OUTPUT_KINDS.verification;
+}
+
+async function withVerificationEvidence(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    runId: string;
+    action: string;
+    verification: boolean;
+    value: JsonRecord;
+  },
+): Promise<JsonRecord> {
+  const { value } = options;
+  if (
+    !options.verification || options.action !== "agent.freeform" ||
+    typeof value.prompt !== "string" || typeof value.revision !== "string"
+  ) return value;
+  const evidence = await readVerificationEvidence(transaction, {
+    organizationId: options.organizationId,
+    runId: options.runId,
+    revision: value.revision,
+  });
+  const tools = Array.isArray(value.allowedTools)
+    ? value.allowedTools.filter((tool): tool is string =>
+      typeof tool === "string"
+    )
+    : [];
+  return {
+    ...value,
+    prompt: `${value.prompt}\n\n${verificationEvidencePrompt(evidence, tools)}`,
+  };
 }
 
 function eventPayload(data: unknown): JsonRecord {
@@ -3174,14 +3220,23 @@ export function createBakeryPostgresWorkflowRepository(options: {
             agent,
           ),
         );
-        const value = jsonRecord(resolvedInput);
+        const declaredValue = jsonRecord(resolvedInput);
         if (
-          !value || Object.hasOwn(value, "repositoryProfile") ||
-          (Object.hasOwn(value, "repositoryId") &&
-            value.repositoryId !== row.runRepositoryId)
+          !declaredValue ||
+          Object.hasOwn(declaredValue, "repositoryProfile") ||
+          (Object.hasOwn(declaredValue, "repositoryId") &&
+            declaredValue.repositoryId !== row.runRepositoryId)
         ) {
           throw new StandardError({ code: "STATE_CONFLICT" });
         }
+        const value = await withVerificationEvidence(transaction, {
+          organizationId: row.organizationId,
+          runId: row.runId,
+          action,
+          verification: planDispatch !== null &&
+            verificationDispatch(row.runSnapshot, row.stepKey),
+          value: declaredValue,
+        });
         assertActionInput(action, value);
         const input = profileContext.success
           ? { ...value, repositoryProfile: profileContext.data }
