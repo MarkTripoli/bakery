@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -76,12 +76,14 @@ function SessionBreadcrumbs(
     <Breadcrumb>
       <BreadcrumbList>
         {items.map((item, index) => (
-          <BreadcrumbItem key={`${index}-${item.label}`}>
+          <Fragment key={`${index}-${item.label}`}>
             {index > 0 ? <BreadcrumbSeparator /> : null}
-            {item.href && index < items.length - 1
-              ? <BreadcrumbLink href={item.href}>{item.label}</BreadcrumbLink>
-              : <BreadcrumbPage>{item.label}</BreadcrumbPage>}
-          </BreadcrumbItem>
+            <BreadcrumbItem>
+              {item.href && index < items.length - 1
+                ? <BreadcrumbLink href={item.href}>{item.label}</BreadcrumbLink>
+                : <BreadcrumbPage>{item.label}</BreadcrumbPage>}
+            </BreadcrumbItem>
+          </Fragment>
         ))}
       </BreadcrumbList>
     </Breadcrumb>

@@ -111,7 +111,7 @@ export function ArtifactLayout({
       <div
         className={cn(
           "grid grid-cols-[minmax(0,1fr)] items-start gap-6",
-          "lg:has-[>aside]:grid-cols-[minmax(0,1fr)_var(--layout-inspector)]",
+          "lg:has-[>aside]:grid-cols-[minmax(0,1fr)_20rem]",
         )}
       >
         <div className="flex min-w-0 flex-col gap-4">

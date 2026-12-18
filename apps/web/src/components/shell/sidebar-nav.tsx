@@ -158,11 +158,11 @@ export function SidebarNav(
       data-variant={variant}
       className={cn(
         "box-border flex min-h-full max-w-full min-w-0 flex-col font-sans wrap-anywhere text-sidebar-foreground",
-        drawer ? "w-auto p-0" : "backdrop-blur-xl backdrop-saturate-150",
+        drawer ? "w-auto p-0" : "h-dvh",
         variant === "labelled" &&
-          "w-[calc(var(--layout-sidebar)+2.5rem)] px-2.5 pt-2.5 pb-2",
+          "w-(--shell-menu-w,15.25rem) px-2.5 pt-2.5 pb-2",
         compact &&
-          "w-[var(--layout-sidebar-collapsed)] min-w-[var(--layout-sidebar-collapsed)] items-stretch px-1.5 pt-2.5 pb-2",
+          "w-14 min-w-14 items-stretch px-1.5 pt-2.5 pb-2",
       )}
     >
       {workspace || collapse

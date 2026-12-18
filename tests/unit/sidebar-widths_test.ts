@@ -5,13 +5,20 @@ import {
   DEFAULT_SIDEBARS,
   MENU_RAIL,
   parseSidebars,
+  sidebarsForOrganization,
   TOOLS_DEFAULT,
 } from "../../apps/web/src/shell/sidebar-widths.ts";
 
 test("saved widths restore from storage and fall back on bad data", () => {
   assertEquals(
     parseSidebars('{"menu":300,"menuCollapsed":true,"tools":600}'),
-    { menu: 300, menuCollapsed: true, tools: 600 },
+    { menu: 300, menuCollapsed: true, tools: 600, toolsMinimized: false },
+  );
+  assertEquals(
+    parseSidebars(
+      '{"menu":300,"menuCollapsed":false,"tools":600,"toolsMinimized":true}',
+    ),
+    { menu: 300, menuCollapsed: false, tools: 600, toolsMinimized: true },
   );
   assertEquals(parseSidebars("not json"), DEFAULT_SIDEBARS);
   assertEquals(parseSidebars(null).tools, TOOLS_DEFAULT);
@@ -43,5 +50,28 @@ test("the menu becomes the icon rail at 1024-1099 and when collapsed", () => {
     applySidebars({ ...DEFAULT_SIDEBARS, menuCollapsed: true }, 1440).menu
       .width,
     MENU_RAIL,
+  );
+});
+
+test("switching organization resets panes the new organization never saved", () => {
+  const previous = {
+    menu: 360,
+    menuCollapsed: true,
+    tools: 700,
+    toolsMinimized: true,
+  };
+  assertEquals(sidebarsForOrganization([], previous, true), DEFAULT_SIDEBARS);
+  const onlyPanels = sidebarsForOrganization(
+    [{ pane: "panels", width: 30, minimized: false }],
+    previous,
+    true,
+  );
+  assertEquals(
+    [onlyPanels.menu, onlyPanels.menuCollapsed, onlyPanels.toolsMinimized],
+    [DEFAULT_SIDEBARS.menu, false, false],
+  );
+  assertEquals(
+    sidebarsForOrganization([], previous, false),
+    previous,
   );
 });

@@ -22,7 +22,16 @@ export type SavedSidebars = Readonly<{
   menu: number;
   menuCollapsed: boolean;
   tools: number;
+  toolsMinimized: boolean;
 }>;
+
+export type ServerPane = Readonly<{
+  pane: "nav" | "rail" | "panels";
+  width: number;
+  minimized: boolean;
+}>;
+
+const PX_PER_REM = 16;
 
 export type SideWidth = Readonly<{
   width: number;
@@ -33,14 +42,53 @@ export type SideWidth = Readonly<{
 
 export type AppliedSidebars = Readonly<{
   menu: SideWidth & { collapsed: boolean };
-  tools: SideWidth;
+  tools: SideWidth & { minimized: boolean };
 }>;
 
 export const DEFAULT_SIDEBARS: SavedSidebars = {
   menu: MENU_DEFAULT,
   menuCollapsed: false,
   tools: TOOLS_DEFAULT,
+  toolsMinimized: false,
 };
+
+export function sidebarsFromPanes(
+  panes: readonly ServerPane[],
+  base: SavedSidebars,
+): SavedSidebars {
+  return panes.reduce<SavedSidebars>((next, pane) =>
+    pane.pane === "nav"
+      ? {
+        ...next,
+        menu: Math.round(pane.width * PX_PER_REM),
+        menuCollapsed: pane.minimized,
+      }
+      : pane.pane === "panels"
+      ? {
+        ...next,
+        tools: Math.round(pane.width * PX_PER_REM),
+        toolsMinimized: pane.minimized,
+      }
+      : next, base);
+}
+
+const remWidth = (px: number) =>
+  Math.min(64, Math.max(8, Math.round((px / PX_PER_REM) * 100) / 100));
+
+export function panesFromSidebars(saved: SavedSidebars): ServerPane[] {
+  return [
+    {
+      pane: "nav",
+      width: remWidth(saved.menu),
+      minimized: saved.menuCollapsed,
+    },
+    {
+      pane: "panels",
+      width: remWidth(saved.tools),
+      minimized: saved.toolsMinimized,
+    },
+  ];
+}
 
 const clamp = (value: number, min: number, max: number) =>
   Math.round(Math.min(Math.max(min, max), Math.max(min, value)));
@@ -59,6 +107,7 @@ export function parseSidebars(raw: string | null): SavedSidebars {
       tools: typeof value.tools === "number" && Number.isFinite(value.tools)
         ? value.tools
         : TOOLS_DEFAULT,
+      toolsMinimized: value.toolsMinimized === true,
     };
   } catch {
     return DEFAULT_SIDEBARS;
@@ -88,14 +137,16 @@ export function applySidebars(
         min: TOOLS_MIN,
         max: windowWidth,
         resizable: false,
+        minimized: false,
       },
     };
   }
-  const sheetTools: SideWidth = {
+  const sheetTools = {
     width: clamp(saved.tools, TOOLS_MIN, sheetMax),
     min: TOOLS_MIN,
     max: Math.max(TOOLS_MIN, sheetMax),
     resizable: true,
+    minimized: false,
   };
   if (windowWidth < MENU_DRAWER_BELOW) {
     return {
@@ -149,6 +200,7 @@ export function applySidebars(
       min: TOOLS_MIN,
       max: Math.max(TOOLS_MIN, toolsMax),
       resizable: true,
+      minimized: saved.toolsMinimized,
     },
   };
 }
@@ -167,8 +219,37 @@ let saved: SavedSidebars = readStorage();
 let windowWidth = globalThis.innerWidth ?? SIDE_BY_SIDE_FROM;
 let snapshot = { saved, windowWidth };
 const listeners = new Set<() => void>();
+const changeListeners = new Set<(next: SavedSidebars) => void>();
+
+export function onSidebarsChanged(
+  listener: (next: SavedSidebars) => void,
+): () => void {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
+}
+
+export function currentSidebars(): SavedSidebars {
+  return saved;
+}
+
+export function sidebarsForOrganization(
+  panes: readonly ServerPane[],
+  current: SavedSidebars,
+  switched: boolean,
+): SavedSidebars {
+  return sidebarsFromPanes(panes, switched ? DEFAULT_SIDEBARS : current);
+}
+
+export function adoptSidebars(next: SavedSidebars) {
+  store(next);
+}
 
 function publish(next: SavedSidebars) {
+  store(next);
+  changeListeners.forEach((listener) => listener(next));
+}
+
+function store(next: SavedSidebars) {
   saved = next;
   snapshot = { saved, windowWidth };
   listeners.forEach((listener) => listener());
@@ -216,7 +297,10 @@ export function useSidebars() {
       publish({ ...saved, menuCollapsed: !saved.menuCollapsed }),
     resetMenu: () =>
       publish({ ...saved, menu: MENU_DEFAULT, menuCollapsed: false }),
-    resizeTools: (width: number) => publish({ ...saved, tools: width }),
+    resizeTools: (width: number) =>
+      publish({ ...saved, tools: width, toolsMinimized: false }),
     resetTools: () => publish({ ...saved, tools: TOOLS_DEFAULT }),
+    toggleTools: () =>
+      publish({ ...saved, toolsMinimized: !saved.toolsMinimized }),
   };
 }

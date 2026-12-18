@@ -145,7 +145,14 @@ function RedesignParts() {
   const [period, setPeriod] = useState<"week" | "month" | "quarter">("week");
   const [filtersOpen, setFiltersOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-6" data-slot="redesign-parts">
+    <section
+      aria-labelledby="redesign-parts-title"
+      className="flex flex-col gap-6"
+      data-slot="redesign-parts"
+    >
+      <h2 id="redesign-parts-title" className="text-sm font-medium">
+        Shared parts
+      </h2>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={<ActivityIcon />} label="Runs this week" value="128">
           <Delta direction="up">12%</Delta> since last week
@@ -254,7 +261,7 @@ function RedesignParts() {
         />
         <LoadingRows label="Loading tasks" />
       </div>
-    </div>
+    </section>
   );
 }
 

@@ -198,7 +198,7 @@ export function SectionNavigation(
       <nav
         aria-label={label}
         className={cn(
-          "w-(--layout-section-rail) min-w-(--layout-section-rail) border-e max-[1279px]:hidden [&_[data-slot=section-navigation-group]:first-of-type>[data-slot=section-navigation-heading]]:pt-0",
+          "w-56 min-w-56 border-e max-[1279px]:hidden [&_[data-slot=section-navigation-group]:first-of-type>[data-slot=section-navigation-heading]]:pt-0",
           surface === "page"
             ? "box-border bg-background dark:bg-card"
             : "box-content bg-muted",

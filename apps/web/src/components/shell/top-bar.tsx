@@ -18,7 +18,7 @@ export function ShellBreadcrumbs(
 ) {
   return (
     <Breadcrumb aria-label={label}>
-      <BreadcrumbList className="gap-1.5 text-[1.03125rem]/6 font-medium">
+      <BreadcrumbList className="flex-nowrap gap-1.5 text-[1.03125rem]/6 font-medium whitespace-nowrap">
         {items.map((item, index) => {
           const last = index === items.length - 1;
           return (
@@ -60,7 +60,8 @@ export function ShellBreadcrumbs(
 }
 
 export function TopBar(
-  { actions, breadcrumbs, title, variant }: {
+  { actions, breadcrumbs, search, title, variant }: {
+    readonly search?: ReactNode;
     readonly breadcrumbs?: ReactNode;
     readonly title?: ReactNode;
     readonly actions?: ReactNode;
@@ -71,9 +72,23 @@ export function TopBar(
     <div
       data-slot="top-bar"
       data-variant={variant}
-      className="box-border flex h-full w-full min-w-0 flex-wrap items-center gap-3 font-sans wrap-anywhere"
+      className="box-border flex h-full w-full min-w-0 flex-wrap items-center gap-3 font-sans"
     >
-      <div className="min-w-0 flex-1">
+      {search
+        ? (
+          <div
+            data-slot="top-bar-search"
+            className="order-2 flex max-w-[26rem] min-w-48 flex-[1_1_12rem] justify-center max-lg:hidden"
+          >
+            {search}
+          </div>
+        )
+        : null}
+      <div
+        className={search
+          ? "order-1 min-w-max flex-1 basis-0 [&_[data-slot=breadcrumb-list]]:flex-nowrap [&_[data-slot=breadcrumb-list]]:whitespace-nowrap"
+          : "order-1 min-w-0 flex-1"}
+      >
         {variant === "title"
           ? (
             <p
@@ -87,7 +102,11 @@ export function TopBar(
       </div>
       {actions
         ? (
-          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-3">
+          <div
+            className={search
+              ? "order-3 flex max-w-full min-w-max flex-1 basis-0 flex-wrap items-center justify-end gap-3"
+              : "order-3 flex max-w-full shrink-0 flex-wrap items-center gap-3"}
+          >
             {actions}
           </div>
         )

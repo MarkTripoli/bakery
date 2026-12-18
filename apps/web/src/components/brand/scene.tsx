@@ -80,7 +80,7 @@ export function Scene(
             className={cn(
               "h-auto max-w-full",
               size === "area" &&
-                "w-[calc(var(--layout-inspector)/2)] max-[743px]:w-32",
+                "w-40 max-[743px]:w-32",
               className,
             )}
             data-scene={scene}

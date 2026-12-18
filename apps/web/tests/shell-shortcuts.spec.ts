@@ -101,11 +101,9 @@ for (const scheme of ["light", "dark"] as const) {
     await openWork(page, scheme);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-    const sheet = page.locator("dialog[open]");
-    await expect(sheet).toBeVisible();
-    expect(await sheet.evaluate(veilBrightness, "::backdrop")).toBeLessThan(
-      200,
-    );
+    await expect(page.locator("[data-slot=app-shell-drawer]")).toBeVisible();
+    const scrim = page.locator('[data-slot="sheet-overlay"]');
+    expect(await scrim.evaluate(veilBrightness, "")).toBeLessThan(200);
   });
 }
 
