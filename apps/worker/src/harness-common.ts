@@ -1966,7 +1966,7 @@ export function harnessBundleFits(
   return Number.isSafeInteger(size) && size >= 0 && size <= limit;
 }
 
-async function renderHarnessBundle(
+export async function renderHarnessBundle(
   repository: string,
   baseSha: string,
   headSha: string,

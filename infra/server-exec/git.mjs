@@ -35,6 +35,7 @@ export const BASE_BUNDLE_BYTES = 268435456;
 const MAX_TOKEN_BYTES = 1024;
 const TOKEN_CHARACTERS = /^[\x21-\x7e]+$/;
 export const PUSH_TOKEN_VARIABLE = "BAKERY_PUSH_TOKEN";
+export const READ_HEADER = "read-header";
 const CREDENTIAL_HELPER =
   `credential.helper=!f() { echo username=x-access-token; echo "password=$${PUSH_TOKEN_VARIABLE}"; }; f`;
 const TREE_PATH_REFUSED =
@@ -164,6 +165,20 @@ function checkedRemote(url, pin) {
   const address = pin.slice(authority.length + 1);
   if (!PIN_ADDRESS.test(address)) refuse();
   return { protocols, pin };
+}
+
+function withReadHeader(plan) {
+  return { ...plan, token: READ_HEADER };
+}
+
+export function readHeaderEnvironment(token) {
+  return {
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: "http.extraHeader",
+    GIT_CONFIG_VALUE_0: `Authorization: Basic ${
+      Buffer.from(`x-access-token:${token}`).toString("base64")
+    }`,
+  };
 }
 
 function authenticated(plan) {
@@ -298,7 +313,7 @@ function operation(name, directory, operands) {
       const [url, pin, revision] = operands;
       const remote = checkedRemote(url, pin);
       checkSnapshotRevision(revision);
-      return remoteGit(
+      return withReadHeader(remoteGit(
         directory,
         remote,
         `${SNAPSHOT_PACK_BYTES}:${SNAPSHOT_PACK_BYTES}`,
@@ -311,7 +326,7 @@ function operation(name, directory, operands) {
           url,
           revision,
         ],
-      );
+      ));
     }
     case "ls-remote": {
       requireCount(operands, (n) => n === 3);
@@ -347,12 +362,12 @@ function operation(name, directory, operands) {
       const [url, pin, sha] = operands;
       const remote = checkedRemote(url, pin);
       checkCommitSha(sha);
-      return remoteGit(
+      return withReadHeader(remoteGit(
         directory,
         remote,
         `${BASE_BUNDLE_BYTES}:${BASE_BUNDLE_BYTES}`,
         ["fetch", "--no-tags", "--depth=1", "--", url, sha],
-      );
+      ));
     }
     case "bundle-base": {
       requireCount(operands, (n) => n === 0);
@@ -451,6 +466,9 @@ export function withToken(plan, input) {
   const token = input.endsWith("\n") ? input.slice(0, -1) : input;
   if (!TOKEN_CHARACTERS.test(token)) return { refused: REFUSED };
   const { token: variable, ...rest } = plan;
+  if (variable === READ_HEADER) {
+    return { ...rest, env: { ...plan.env, ...readHeaderEnvironment(token) } };
+  }
   return { ...rest, env: { ...plan.env, [variable]: token } };
 }
 

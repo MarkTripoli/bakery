@@ -8,6 +8,10 @@ import {
 } from "../../apps/server/src/modules/delivery/run-branch-push.ts";
 import { runBranchName } from "../../apps/server/src/modules/delivery/push-run-branch-step.ts";
 import { gitText } from "../helpers/harness.ts";
+import {
+  renderHarnessBundle,
+  startFreshFromPinnedBase,
+} from "../../apps/worker/src/harness-common.ts";
 import { writeFile, stat, rm, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { makeTempDir as makeScratchDir } from "../helpers/temp.ts";
@@ -587,3 +591,101 @@ test("a push step that names no branch pushes to bakery/run- and the run's id, a
   assertEquals(runBranchName(runId), `bakery/run-${runId}`);
   assert(isGitBranchName(runBranchName(runId)));
 });
+
+async function shallowCopyAtBase(root: string, upstream: string, base: string) {
+  const copy = `${root}/copy`;
+  await gitText(root, ["init", "-q", "-b", "main", copy]);
+  await gitText(copy, ["config", "user.email", "push@bakery.local"]);
+  await gitText(copy, ["config", "user.name", "Push"]);
+  await commit(copy, "unrelated.txt");
+  const bare = `${root}/server-side.git`;
+  await gitText(root, ["init", "-q", "--bare", bare]);
+  await gitText(bare, [
+    "fetch",
+    "-q",
+    "--no-tags",
+    "--depth=1",
+    `file://${upstream}`,
+    base,
+  ]);
+  const outcome = await startFreshFromPinnedBase(
+    copy,
+    { startFresh: true, repositoryProfile: { baseSha: base } },
+    "attempt-shallow-push",
+    "TEST_HARNESS",
+    async (sha, destination) => {
+      await gitText(bare, [
+        "bundle",
+        "create",
+        "-q",
+        destination,
+        "FETCH_HEAD",
+      ]);
+      return sha === base;
+    },
+  );
+  assertEquals(outcome, null);
+  assertEquals(
+    await gitText(copy, ["rev-parse", "--is-shallow-repository"]),
+    "true",
+  );
+  return copy;
+}
+
+for (const remoteHasHistory of [true, false]) {
+  test(`a run built on a copy made shallow at its base pushes to a remote ${remoteHasHistory ? "with" : "without"} the base's parents`, async () => {
+    const root = await makeScratchDir({ prefix: "push-run-branch-shallow-" });
+    try {
+      const upstream = `${root}/upstream`;
+      await gitText(root, ["init", "-q", "-b", "main", upstream]);
+      await gitText(upstream, ["config", "user.email", "push@bakery.local"]);
+      await gitText(upstream, ["config", "user.name", "Push"]);
+      await commit(upstream, "old.txt");
+      const base = await commit(upstream, "base.txt");
+      const remote = `${root}/remote.git`;
+      if (remoteHasHistory) {
+        await gitText(root, ["clone", "-q", "--bare", upstream, remote]);
+      } else {
+        await gitText(root, ["init", "-q", "--bare", "-b", "main", remote]);
+        await gitText(remote, [
+          "fetch",
+          "-q",
+          "--depth=1",
+          `file://${upstream}`,
+          "main:main",
+        ]);
+        assertEquals(
+          await gitText(remote, ["rev-parse", "--is-shallow-repository"]),
+          "true",
+        );
+      }
+      const copy = await shallowCopyAtBase(root, upstream, base);
+      const headSha = await commit(copy, "work.txt");
+      const bundleBytes = await renderHarnessBundle(
+        copy,
+        base,
+        headSha,
+        "TEST_HARNESS",
+      );
+      assertEquals(bundlePrerequisites(bundleBytes), [base]);
+      const remoteUrl = `file://${remote}`;
+      const record = recording(remoteUrl);
+      const pushed = await pushRunBranch({
+        bundleBytes,
+        headSha,
+        branch: "bakery/run-shallow",
+        remoteUrl,
+        token: TOKEN,
+      }, record.deps);
+      assertEquals(pushed, { kind: "pushed" });
+      const tip = await gitText(remote, [
+        "rev-parse",
+        "refs/heads/bakery/run-shallow",
+      ]);
+      assertEquals(tip, headSha);
+      assertEquals(await gitText(remote, ["rev-parse", `${tip}^`]), base);
+    } finally {
+      await rm(root, { recursive: true });
+    }
+  });
+}

@@ -463,8 +463,22 @@ test("the base bundle operations fetch one commit and bundle it under a file siz
     assert(broker.argumentsAllowed("git", mapped), mapped.join(" "));
     const plan = gitLauncher.gitPlan(mapped);
     assert(plan.args.includes(bound), mapped.join(" "));
-    assert(!("token" in plan));
   }
+  assertEquals(gitLauncher.gitPlan(fetchMapped).token, gitLauncher.READ_HEADER);
+  assert(!("token" in gitLauncher.gitPlan(bundleMapped)));
+  const ready = gitLauncher.withToken(
+    gitLauncher.gitPlan(fetchMapped),
+    "ghs_readToken\n",
+  );
+  assertEquals(ready.env.GIT_CONFIG_COUNT, "1");
+  assertEquals(ready.env.GIT_CONFIG_KEY_0, "http.extraHeader");
+  assertEquals(
+    ready.env.GIT_CONFIG_VALUE_0,
+    `Authorization: Basic ${btoa("x-access-token:ghs_readToken")}`,
+  );
+  assert(!ready.args.some((arg: string) => arg.includes("ghs_readToken")));
+  assert(!ready.args.some((arg: string) => /extraheader/i.test(arg)));
+  assertEquals(ready.env[gitLauncher.PUSH_TOKEN_VARIABLE], undefined);
   const fetched = gitLauncher.gitPlan(fetchMapped);
   assertEquals(fetched.args.slice(-6), [
     "fetch",

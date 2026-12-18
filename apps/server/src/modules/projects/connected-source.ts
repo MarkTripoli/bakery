@@ -1,11 +1,4 @@
-import {
-  readdir,
-  readFile,
-  realpath,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
@@ -149,6 +142,7 @@ async function runLauncher(
   directory: string,
   args: string[],
   signal: AbortSignal,
+  readToken?: string,
 ): Promise<string> {
   signal.throwIfAborted();
   const child = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
@@ -156,10 +150,15 @@ async function runLauncher(
     cwd: directory,
     clearEnv: true,
     env: {},
-    stdin: "null",
+    stdin: readToken === undefined ? "null" : "piped",
     stdout: "piped",
     stderr: "null",
   }).spawn();
+  if (readToken !== undefined) {
+    const writer = child.stdin.getWriter();
+    await writer.write(new TextEncoder().encode(`${readToken}\n`));
+    await writer.close();
+  }
   let stopped = false;
   const kill = () => {
     stopped = true;
@@ -204,10 +203,6 @@ function sourceTooLarge(): never {
     code: "STATE_CONFLICT",
     params: { reason: "source_too_large" },
   });
-}
-
-function basicAuthorization(token: string): string {
-  return btoa(`x-access-token:${token}`);
 }
 
 export type ConnectedSource = {
@@ -259,24 +254,13 @@ function connectedUrl(origin: string, row: ConnectedRepositoryRow): string {
   }.git`;
 }
 
-async function fetchWithReadHeader(
+function fetchWithReadHeader(
   directory: string,
   token: string,
-  fetch: () => Promise<string>,
-): Promise<void> {
-  const configPath = `${directory}/config`;
-  const config = await readFile(configPath, "utf8");
-  await writeFile(
-    configPath,
-    `${config}[http]\n\textraHeader = Authorization: Basic ${
-      basicAuthorization(token)
-    }\n`,
-  );
-  try {
-    await fetch();
-  } finally {
-    await writeFile(configPath, config);
-  }
+  args: string[],
+  signal: AbortSignal,
+): Promise<string> {
+  return runLauncher(directory, args, signal, token);
 }
 
 export async function fetchConnectedBaseBundle(
@@ -299,22 +283,22 @@ export async function fetchConnectedBaseBundle(
     await fetchWithReadHeader(
       directory,
       token,
-      () =>
-        runLauncher(directory, [
-          ...FETCH_CONFIG,
-          "-c",
-          `http.curloptResolve=${approved.curlResolve}`,
-          "fetch",
-          "--no-tags",
-          "--depth=1",
-          "--",
-          url,
-          baseSha,
-        ], signal).catch(async (error) => {
-          if (await packReachedSizeCap(directory)) sourceTooLarge();
-          throw error;
-        }),
-    );
+      [
+        ...FETCH_CONFIG,
+        "-c",
+        `http.curloptResolve=${approved.curlResolve}`,
+        "fetch",
+        "--no-tags",
+        "--depth=1",
+        "--",
+        url,
+        baseSha,
+      ],
+      signal,
+    ).catch(async (error) => {
+      if (await packReachedSizeCap(directory)) sourceTooLarge();
+      throw error;
+    });
     const fetched = await runLauncher(
       directory,
       ["rev-parse", "--verify", "FETCH_HEAD^{commit}"],
@@ -357,10 +341,7 @@ export async function fetchConnectedSnapshot(
   branch?: string,
 ): Promise<ConnectedRepositorySnapshot> {
   const { row, token } = source;
-  const origin = dependencies.gitOrigin;
-  const url = `${origin}/${encodeURIComponent(row.owner)}/${
-    encodeURIComponent(row.name)
-  }.git`;
+  const url = connectedUrl(dependencies.gitOrigin, row);
   const approved = await approveAddress(
     { resolveHost: nodeResolver, publicAddressesOnly: false },
     url,
@@ -370,41 +351,29 @@ export async function fetchConnectedSnapshot(
   const cleanup = () => rm(directory, { recursive: true });
   try {
     await runLauncher(directory, ["init", "--bare"], signal);
-    const configPath = `${directory}/config`;
-    const config = await readFile(configPath, "utf8");
-    await writeFile(
-      configPath,
-      `${config}[http]\n\textraHeader = Authorization: Basic ${
-        basicAuthorization(token)
-      }\n`,
-    );
-    try {
-      await runLauncher(directory, [
-        ...FETCH_CONFIG,
-        "-c",
-        `http.curloptResolve=${approved.curlResolve}`,
-        "fetch",
-        "--no-tags",
-        "--depth=1",
-        "--",
-        url,
-        `refs/heads/${branch ?? row.defaultBranch}`,
-      ], signal).catch(async (error) => {
-        if (await packReachedSizeCap(directory)) sourceTooLarge();
-        if (
-          branch !== undefined && error instanceof StandardError &&
-          error.params?.reason === "source_unreadable"
-        ) {
-          throw new StandardError({
-            code: "STATE_CONFLICT",
-            params: { reason: "branch_not_found" },
-          });
-        }
-        throw error;
-      });
-    } finally {
-      await writeFile(configPath, config);
-    }
+    await fetchWithReadHeader(directory, token, [
+      ...FETCH_CONFIG,
+      "-c",
+      `http.curloptResolve=${approved.curlResolve}`,
+      "fetch",
+      "--no-tags",
+      "--depth=1",
+      "--",
+      url,
+      `refs/heads/${branch ?? row.defaultBranch}`,
+    ], signal).catch(async (error) => {
+      if (await packReachedSizeCap(directory)) sourceTooLarge();
+      if (
+        branch !== undefined && error instanceof StandardError &&
+        error.params?.reason === "source_unreadable"
+      ) {
+        throw new StandardError({
+          code: "STATE_CONFLICT",
+          params: { reason: "branch_not_found" },
+        });
+      }
+      throw error;
+    });
     const snapshotSha = await runLauncher(
       directory,
       ["rev-parse", "--verify", "FETCH_HEAD^{commit}"],
