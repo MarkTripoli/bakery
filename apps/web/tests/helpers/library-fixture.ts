@@ -83,7 +83,7 @@ export type Options = {
   versions?: VersionRow[];
   agentVersions?: AgentVersionRow[];
   /** The agents and their versions are read slowly (until `seen.releaseAgents()`) or fail. */
-  agentReads?: "hold" | "fail";
+  agentReads?: "hold" | "fail" | "forbidden";
   /** Every workflow versions page says there is another, two versions to a page. */
   endlessVersions?: boolean;
   /** What the checker says about a definition: fine (default), with problems, with only warnings, or it cannot answer. */
@@ -114,7 +114,7 @@ export type Options = {
   /** What the skills read answers for any version: its items, or "fail" for a read that cannot be answered. */
   skills?: { items: unknown[] } | "fail";
   /** The skills the picker may offer (the skills list read): the skills, or "fail". Empty by default. */
-  catalog?: unknown[] | "fail";
+  catalog?: unknown[] | "fail" | "forbidden" | "hold";
   editorLoad?: "hold" | "fail";
   /** Milliseconds the draft save takes to answer, so a test can edit while one is in flight. */
   saveDelayMs?: number;
@@ -501,8 +501,15 @@ export async function libraryFixture(page: Page, options: Options = {}) {
       if (seen.catalogAnswer === "fail") {
         return route.fulfill(problem(500, "INTERNAL_ERROR"));
       }
+      if (seen.catalogAnswer === "forbidden") {
+        return route.fulfill(problem(403, "AUTH_FORBIDDEN"));
+      }
+      if (seen.catalogAnswer === "hold") return new Promise<void>(() => {});
       return route.fulfill(
-        json({ items: seen.catalogAnswer ?? [], nextCursor: null }),
+        json({
+          items: Array.isArray(seen.catalogAnswer) ? seen.catalogAnswer : [],
+          nextCursor: null,
+        }),
       );
     },
   );
@@ -804,6 +811,9 @@ export async function libraryFixture(page: Page, options: Options = {}) {
       seen.agentReads += 1;
       if (options.agentReads === "fail") {
         return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
+      if (options.agentReads === "forbidden") {
+        return route.fulfill(problem(403, "AUTH_FORBIDDEN"));
       }
       if (options.agentReads === "hold") await agentsHeld;
       return answer("agents", agents.map(body))(route);

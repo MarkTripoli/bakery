@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { SettingsContent } from "@/components/ui/page-header";
 import { LibraryHero } from "@/components/skills/library-hero";
+import { PageWithRail } from "@/components/page-rail/page-rail";
 import { Button } from "@/components/ui/button";
 import {
   EmptyState,
@@ -43,6 +44,7 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
+import { LibraryRail } from "./page-rails.tsx";
 import {
   byName,
   definitionBadge,
@@ -72,6 +74,14 @@ import {
 import { presetCopy } from "./task-composer-labels.ts";
 import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 import { changedWhen } from "./library/skills-state.ts";
+
+function LibraryFrame(
+  { children, rail }: { readonly children: ReactNode; readonly rail: boolean },
+) {
+  return rail
+    ? <PageWithRail rail={<LibraryRail />}>{children}</PageWithRail>
+    : <>{children}</>;
+}
 
 export function LibraryPage() {
   const api = useBakeryApi();
@@ -744,7 +754,7 @@ export function LibraryPage() {
       <SettingsContent data-testid="library-page" variant="wide">
         {factPage ? content : null}
         {factPage ? null : (
-          <>
+          <LibraryFrame rail={tab === "workflows"}>
             <LibraryHero
               title={translate("library.title" as never)}
               lead={translate("library.description" as never)}
@@ -799,7 +809,7 @@ export function LibraryPage() {
                 </TabsContent>
               ))}
             </Tabs>
-          </>
+          </LibraryFrame>
         )}
       </SettingsContent>
       {newSkill
