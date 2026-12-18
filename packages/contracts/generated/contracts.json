@@ -25860,6 +25860,8 @@
                   "workflow.stop",
                   "human.approval",
                   "workflow.child_run",
+                  "workflow.start",
+                  "human.ask",
                   "people.tag",
                   "artifact.publish",
                   "memory.promote",
@@ -93650,6 +93652,8 @@
                 "workflow.stop",
                 "human.approval",
                 "workflow.child_run",
+                "workflow.start",
+                "human.ask",
                 "people.tag",
                 "artifact.publish",
                 "memory.promote",
@@ -104918,6 +104922,367 @@
           ],
           "additionalProperties": false,
           "description": "One input a person sends to the Android emulator of a task from the Simulator tab: a tap, a key press or typed text. The server passes it to the emulator on the task's machine and keeps nothing of it."
+        },
+        "HumanAskInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "description": "The question, shown in the Inbox as written. HumanAskInput.prompt must contain at least 1 characters. HumanAskInput.prompt must contain at most 2000 characters."
+            },
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Who is asked: one member's principal id, or @ and a role or group handle such as @finance. Every active member it names gets the question in their Inbox and the first answer counts. HumanAskInput.to must contain at least 1 characters. HumanAskInput.to must contain at most 200 characters."
+            },
+            "answers": {
+              "description": "The two to eight answers offered, in the order shown, each an object with an id (a lower-case key a later step branches on) and a label (the words on the button). HumanAskInput.answers must contain at most 4096 UTF-8 bytes.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HumanAskInput____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/HumanAskInput____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "x-utf8-max-bytes": 4096
+            },
+            "defaultAnswer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "description": "Id of the answer the step takes when nobody answers before the timeout; it must be one of the answers. HumanAskInput.defaultAnswer must contain at least 1 characters. HumanAskInput.defaultAnswer must contain at most 40 characters."
+            },
+            "timeoutHours": {
+              "description": "Hours to wait for an answer before the default is taken, at most 168; 72 when left out. HumanAskInput.timeoutHours must be at least 1. HumanAskInput.timeoutHours must be at most 168.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 168
+            }
+          },
+          "required": [
+            "prompt",
+            "to",
+            "answers",
+            "defaultAnswer"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the human.ask workflow action: a question put to one member or to everyone holding a role or group, with two to eight answers that each become a path. The question waits in the Inbox; the first answer counts, and when nobody answers before the timeout the step takes the default answer."
+        },
+        "HumanAskInput____schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HumanAskInput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/HumanAskInput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HumanAskInput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/HumanAskInput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "WorkflowStartInput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "workflow": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The workflow to start, by its id. The version it has in use when the step runs is the one started."
+            },
+            "with": {
+              "description": "Value for each input the started workflow declares, by input name; checked against the declared input types when the child run starts. WorkflowStartInput.with must contain at most 65536 UTF-8 bytes.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowStartInput____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/WorkflowStartInput____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "x-utf8-max-bytes": 65536
+            },
+            "wait": {
+              "description": "True waits for the child run to end and hands its declared outputs on; false, the default, carries on as soon as it has started.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "workflow"
+          ],
+          "additionalProperties": false,
+          "description": "Input to the workflow.start workflow action: start another published workflow of this organization as a child run, with typed inputs, and either carry on or wait for it. The child runs as its own workflow's owner, a chain is at most five runs deep, and a workflow that would start itself is refused when it is published."
+        },
+        "WorkflowStartInput____schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkflowStartInput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkflowStartInput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkflowStartInput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkflowStartInput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
         },
         "applications": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -212310,6 +212675,8 @@
                 "workflow.stop",
                 "human.approval",
                 "workflow.child_run",
+                "workflow.start",
+                "human.ask",
                 "people.tag",
                 "artifact.publish",
                 "memory.promote",
@@ -212478,6 +212845,8 @@
                       "workflow.stop",
                       "human.approval",
                       "workflow.child_run",
+                      "workflow.start",
+                      "human.ask",
                       "people.tag",
                       "artifact.publish",
                       "memory.promote",
@@ -212699,6 +213068,8 @@
                 "workflow.stop",
                 "human.approval",
                 "workflow.child_run",
+                "workflow.start",
+                "human.ask",
                 "people.tag",
                 "artifact.publish",
                 "memory.promote",
@@ -212979,6 +213350,8 @@
                       "workflow.stop",
                       "human.approval",
                       "workflow.child_run",
+                      "workflow.start",
+                      "human.ask",
                       "people.tag",
                       "artifact.publish",
                       "memory.promote",
@@ -338604,6 +338977,245 @@
           ],
           "description": "JSON value node."
         },
+        "WorkflowStartOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "runId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The child run the step started, linked to this run as its parent."
+            },
+            "workflowId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The workflow the step started."
+            },
+            "versionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The version of that workflow the child run runs."
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "started",
+                "completed"
+              ],
+              "description": "started when the step carried on once the child run began; completed when it waited and the child run finished."
+            },
+            "outputs": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowStartOutput____schema0"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/WorkflowStartOutput____schema0"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "description": "The outputs the started workflow declares, as its run ended with them; empty when the step did not wait."
+            }
+          },
+          "required": [
+            "runId",
+            "workflowId",
+            "versionId",
+            "status",
+            "outputs"
+          ],
+          "additionalProperties": false,
+          "description": "WorkflowStartOutput is the pinned worker action output contract."
+        },
+        "WorkflowStartOutput____schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkflowStartOutput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkflowStartOutput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkflowStartOutput____schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkflowStartOutput____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "HumanAskOutput": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "answer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "description": "Key of the answer the run follows: the one the person chose, or the default when nobody answered in time. HumanAskOutput.answer must contain at least 1 characters. HumanAskOutput.answer must contain at most 40 characters."
+            },
+            "answerLabel": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Words of that answer as the person saw them. HumanAskOutput.answerLabel must contain at least 1 characters. HumanAskOutput.answerLabel must contain at most 100 characters."
+            },
+            "timedOut": {
+              "type": "boolean",
+              "description": "True when nobody answered before the timeout and the step took the default answer."
+            },
+            "answeredBy": {
+              "description": "The person who answered; absent when the step timed out. HumanAskOutput.answeredBy output may be omitted by adapters that do not expose it.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "answeredAt": {
+              "description": "UTC instant of the answer; absent when the step timed out. HumanAskOutput.answeredAt output may be omitted by adapters that do not expose it.",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "questionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The question shown in the Inbox, which the answer was given on."
+            }
+          },
+          "required": [
+            "answer",
+            "answerLabel",
+            "timedOut",
+            "questionId"
+          ],
+          "additionalProperties": false,
+          "description": "HumanAskOutput is the pinned worker action output contract."
+        },
         "PeopleTagOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -366661,6 +367273,8 @@
             "workflow.stop",
             "human.approval",
             "workflow.child_run",
+            "workflow.start",
+            "human.ask",
             "people.tag",
             "artifact.publish",
             "memory.promote",
@@ -377957,6 +378571,371 @@
       ],
       "additionalProperties": false,
       "description": "One input a person sends to the Android emulator of a task from the Simulator tab: a tap, a key press or typed text. The server passes it to the emulator on the task's machine and keeps nothing of it."
+    },
+    "HumanAskInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "The question, shown in the Inbox as written. HumanAskInput.prompt must contain at least 1 characters. HumanAskInput.prompt must contain at most 2000 characters."
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Who is asked: one member's principal id, or @ and a role or group handle such as @finance. Every active member it names gets the question in their Inbox and the first answer counts. HumanAskInput.to must contain at least 1 characters. HumanAskInput.to must contain at most 200 characters."
+        },
+        "answers": {
+          "description": "The two to eight answers offered, in the order shown, each an object with an id (a lower-case key a later step branches on) and a label (the words on the button). HumanAskInput.answers must contain at most 4096 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 4096
+        },
+        "defaultAnswer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Id of the answer the step takes when nobody answers before the timeout; it must be one of the answers. HumanAskInput.defaultAnswer must contain at least 1 characters. HumanAskInput.defaultAnswer must contain at most 40 characters."
+        },
+        "timeoutHours": {
+          "description": "Hours to wait for an answer before the default is taken, at most 168; 72 when left out. HumanAskInput.timeoutHours must be at least 1. HumanAskInput.timeoutHours must be at most 168.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 168
+        }
+      },
+      "required": [
+        "prompt",
+        "to",
+        "answers",
+        "defaultAnswer"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the human.ask workflow action: a question put to one member or to everyone holding a role or group, with two to eight answers that each become a path. The question waits in the Inbox; the first answer counts, and when nobody answers before the timeout the step takes the default answer.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
+    },
+    "WorkflowStartInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "workflow": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The workflow to start, by its id. The version it has in use when the step runs is the one started."
+        },
+        "with": {
+          "description": "Value for each input the started workflow declares, by input name; checked against the declared input types when the child run starts. WorkflowStartInput.with must contain at most 65536 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 65536
+        },
+        "wait": {
+          "description": "True waits for the child run to end and hands its declared outputs on; false, the default, carries on as soon as it has started.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "workflow"
+      ],
+      "additionalProperties": false,
+      "description": "Input to the workflow.start workflow action: start another published workflow of this organization as a child run, with typed inputs, and either carry on or wait for it. The child runs as its own workflow's owner, a chain is at most five runs deep, and a workflow that would start itself is refused when it is published.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
     },
     "applications": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -485641,6 +486620,8 @@
             "workflow.stop",
             "human.approval",
             "workflow.child_run",
+            "workflow.start",
+            "human.ask",
             "people.tag",
             "artifact.publish",
             "memory.promote",
@@ -485809,6 +486790,8 @@
                   "workflow.stop",
                   "human.approval",
                   "workflow.child_run",
+                  "workflow.start",
+                  "human.ask",
                   "people.tag",
                   "artifact.publish",
                   "memory.promote",
@@ -486030,6 +487013,8 @@
             "workflow.stop",
             "human.approval",
             "workflow.child_run",
+            "workflow.start",
+            "human.ask",
             "people.tag",
             "artifact.publish",
             "memory.promote",
@@ -486310,6 +487295,8 @@
                   "workflow.stop",
                   "human.approval",
                   "workflow.child_run",
+                  "workflow.start",
+                  "human.ask",
                   "people.tag",
                   "artifact.publish",
                   "memory.promote",
@@ -612086,6 +613073,247 @@
           "description": "JSON value node."
         }
       }
+    },
+    "WorkflowStartOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The child run the step started, linked to this run as its parent."
+        },
+        "workflowId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The workflow the step started."
+        },
+        "versionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The version of that workflow the child run runs."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "started",
+            "completed"
+          ],
+          "description": "started when the step carried on once the child run began; completed when it waited and the child run finished."
+        },
+        "outputs": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "The outputs the started workflow declares, as its run ended with them; empty when the step did not wait."
+        }
+      },
+      "required": [
+        "runId",
+        "workflowId",
+        "versionId",
+        "status",
+        "outputs"
+      ],
+      "additionalProperties": false,
+      "description": "WorkflowStartOutput is the pinned worker action output contract.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
+    },
+    "HumanAskOutput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Key of the answer the run follows: the one the person chose, or the default when nobody answered in time. HumanAskOutput.answer must contain at least 1 characters. HumanAskOutput.answer must contain at most 40 characters."
+        },
+        "answerLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Words of that answer as the person saw them. HumanAskOutput.answerLabel must contain at least 1 characters. HumanAskOutput.answerLabel must contain at most 100 characters."
+        },
+        "timedOut": {
+          "type": "boolean",
+          "description": "True when nobody answered before the timeout and the step took the default answer."
+        },
+        "answeredBy": {
+          "description": "The person who answered; absent when the step timed out. HumanAskOutput.answeredBy output may be omitted by adapters that do not expose it.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "answeredAt": {
+          "description": "UTC instant of the answer; absent when the step timed out. HumanAskOutput.answeredAt output may be omitted by adapters that do not expose it.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "questionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The question shown in the Inbox, which the answer was given on."
+        }
+      },
+      "required": [
+        "answer",
+        "answerLabel",
+        "timedOut",
+        "questionId"
+      ],
+      "additionalProperties": false,
+      "description": "HumanAskOutput is the pinned worker action output contract."
     },
     "PeopleTagOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

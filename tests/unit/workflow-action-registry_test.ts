@@ -39,7 +39,7 @@ function registration(
 }
 
 test("workflow registry exposes the exact documented metadata allowlist", () => {
-  assertEquals(WORKFLOW_ACTION_NAMES.length, 29);
+  assertEquals(WORKFLOW_ACTION_NAMES.length, 31);
   assertEquals(WORKFLOW_ACTION_METADATA["delivery.push_run_branch"], {
     input: "PushRunBranchInput",
     output: "PushRunBranchOutput",
@@ -322,6 +322,7 @@ test("workflow runtime registers the exact runtime set with strict schemas", () 
       "harness.implement",
       "harness.repair",
       "human.approval",
+      "human.ask",
       "memory.promote",
       "people.tag",
       "quality.check",
@@ -334,6 +335,7 @@ test("workflow runtime registers the exact runtime set with strict schemas", () 
       "tool.call",
       "workflow.child_run",
       "workflow.noop",
+      "workflow.start",
       "workflow.stop",
     ],
   );

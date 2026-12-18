@@ -10242,7 +10242,7 @@ const transportSchemas = {
       "fields": [
         {
           "name": "actionId",
-          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
           "required": true,
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -18055,6 +18055,86 @@ const transportSchemas = {
         }
       ],
       "description": "One input a person sends to the Android emulator of a task from the Simulator tab: a tap, a key press or typed text. The server passes it to the emulator on the task's machine and keeps nothing of it."
+    },
+    "HumanAskInput": {
+      "description": "Input to the human.ask workflow action: a question put to one member or to everyone holding a role or group, with two to eight answers that each become a path. The question waits in the Inbox; the first answer counts, and when nobody answers before the timeout the step takes the default answer.",
+      "fields": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "description": "The question, shown in the Inbox as written."
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "Who is asked: one member's principal id, or @ and a role or group handle such as @finance. Every active member it names gets the question in their Inbox and the first answer counts."
+        },
+        {
+          "name": "answers",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 4096
+          },
+          "description": "The two to eight answers offered, in the order shown, each an object with an id (a lower-case key a later step branches on) and a label (the words on the button)."
+        },
+        {
+          "name": "defaultAnswer",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "description": "Id of the answer the step takes when nobody answers before the timeout; it must be one of the answers."
+        },
+        {
+          "name": "timeoutHours",
+          "type": "positiveInteger",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 168
+          },
+          "description": "Hours to wait for an answer before the default is taken, at most 168; 72 when left out."
+        }
+      ]
+    },
+    "WorkflowStartInput": {
+      "description": "Input to the workflow.start workflow action: start another published workflow of this organization as a child run, with typed inputs, and either carry on or wait for it. The child runs as its own workflow's owner, a chain is at most five runs deep, and a workflow that would start itself is refused when it is published.",
+      "fields": [
+        {
+          "name": "workflow",
+          "type": "uuid",
+          "required": true,
+          "description": "The workflow to start, by its id. The version it has in use when the step runs is the one started."
+        },
+        {
+          "name": "with",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 65536
+          },
+          "description": "Value for each input the started workflow declares, by input name; checked against the declared input types when the child run starts."
+        },
+        {
+          "name": "wait",
+          "type": "boolean",
+          "required": false,
+          "description": "True waits for the child run to end and hands its declared outputs on; false, the default, carries on as soon as it has started."
+        }
+      ]
     }
   },
   "projections": {
@@ -30035,7 +30115,7 @@ const transportSchemas = {
         "modelBillingRequired"
       ],
       "fieldTypes": {
-        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
         "version": "integer",
         "input": "string",
         "output": "string",
@@ -30080,7 +30160,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "stepId": "string",
-        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|workflow.child_run|workflow.start|human.ask|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
         "source": "enum(step|workflow|profile|none)",
         "agentVersionId": "uuid|null",
         "revision": "integer|null",

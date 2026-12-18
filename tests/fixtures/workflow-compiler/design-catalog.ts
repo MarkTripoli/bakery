@@ -357,6 +357,33 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
     }, ["to", "summary"]),
     outputs: jsonValue(),
   }, ["handoff", "outputs"]),
+  WorkflowStartInput: obj({
+    workflow: uuid(),
+    with: jsonValue(),
+    wait: bool(),
+  }, ["workflow"]),
+  WorkflowStartOutput: obj({
+    runId: uuid(),
+    workflowId: uuid(),
+    versionId: uuid(),
+    status: enumOf("started", "completed"),
+    outputs: jsonValue(),
+  }, ["runId", "workflowId", "versionId", "status", "outputs"]),
+  HumanAskInput: obj({
+    prompt: nonEmpty({ maxLength: 2000 }),
+    to: nonEmpty({ maxLength: 200 }),
+    answers: jsonValue(),
+    defaultAnswer: nonEmpty({ maxLength: 40 }),
+    timeoutHours: int(),
+  }, ["prompt", "to", "answers", "defaultAnswer"]),
+  HumanAskOutput: obj({
+    answer: nonEmpty({ maxLength: 40 }),
+    answerLabel: nonEmpty({ maxLength: 100 }),
+    timedOut: bool(),
+    answeredBy: uuid(),
+    answeredAt: str({ format: "date-time" }),
+    questionId: uuid(),
+  }, ["answer", "answerLabel", "timedOut", "questionId"]),
 });
 
 /** Check names of the design set (doc 06 specimen `checks` lists). */

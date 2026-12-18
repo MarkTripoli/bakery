@@ -53,6 +53,7 @@ import {
 import { createPackageHandlers, type PackageDependencies } from "./packages.ts";
 import { assertWorkflowSatisfiesRepositoryRules } from "./rule-guard.ts";
 import { loadCalledWorkflows, ownCalledVersions } from "./called-workflows.ts";
+import { workflowChainIssues } from "./start-loops.ts";
 import { readStarts } from "./start-read.ts";
 import { attributeAction } from "../auth/application/action-attribution.ts";
 import {
@@ -1467,6 +1468,14 @@ export async function publishWorkflowVersion(
       definition: draft.definition,
     })
     : { issues: [], pins: [] };
+  const chainErrors = report.valid
+    ? await workflowChainIssues(transaction, {
+      organizationId,
+      principalId,
+      workflowId,
+      definition: draft.definition,
+    })
+    : [];
   const issues = [
     ...report.errors,
     ...bindingErrors,
@@ -1474,6 +1483,7 @@ export async function publishWorkflowVersion(
     ...toolPins.issues,
     ...sectionPins.issues,
     ...sourceErrors,
+    ...chainErrors,
   ];
   if (!report.valid || issues.length > 0 || report.normalizedDigest === null) {
     throw new StandardError({
@@ -1623,6 +1633,24 @@ export async function activateWorkflowVersion(
     organizationId,
     target.normalized_spec,
   );
+  const chainErrors = await workflowChainIssues(transaction, {
+    organizationId,
+    principalId,
+    workflowId,
+    definition: target.normalized_spec,
+  });
+  if (chainErrors.length > 0) {
+    throw new StandardError({
+      code: "UNPROCESSABLE",
+      params: {
+        issues: chainErrors.slice(0, PUBLISH_ISSUE_MAX).map((item) => ({
+          path: jsonPointerToSegments(item.path),
+          code: item.code,
+          message: item.message,
+        })),
+      },
+    });
+  }
   const updated = await boundedMutation(() =>
     transaction.query<WorkflowDefinitionRow>(
       `update bakery.workflow_definitions
@@ -1828,11 +1856,20 @@ export async function validateWorkflowDocument(
       definition,
     })).issues
     : [];
+  const chainErrors = report.valid
+    ? await workflowChainIssues(transaction, {
+      organizationId,
+      principalId,
+      workflowId: null,
+      definition,
+    })
+    : [];
   const bindingErrors = [
     ...bindingResult.errors,
     ...skillErrors,
     ...toolErrors,
     ...sectionErrors,
+    ...chainErrors,
   ];
   const failed = !report.valid || bindingErrors.length > 0;
   const { graph, requiresRepository, registryVersion, registryDigest } = report;
