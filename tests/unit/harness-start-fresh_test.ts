@@ -3,7 +3,11 @@ import { assertEquals } from "../helpers/assert.ts";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startFreshFromPinnedBase } from "../../apps/worker/src/harness-common.ts";
+import {
+  claimCopyForRun,
+  releaseRunClaim,
+  startFreshFromPinnedBase,
+} from "../../apps/worker/src/harness-common.ts";
 import { withRunIdentity } from "../../apps/server/src/modules/workflow-adapter/run-identity.ts";
 import { runIdMatchesRun } from "../../packages/persistence/src/repository-admission.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
@@ -137,7 +141,7 @@ test("a run's first build starts from its pinned commit even when the copy holds
       earlier,
     );
     assertEquals(
-      await gitText(repo.dir, ["rev-parse", `refs/bakery/owner/${RUN}`]),
+      await gitText(repo.dir, ["rev-parse", `refs/bakery/owner/${RUN}^1`]),
       repo.baseSha,
     );
   } finally {
@@ -206,8 +210,8 @@ test("another run takes the copy back to its own pinned commit and the first run
   }
 });
 
-test("a pinned commit the copy lacks is fetched from the copy's origin remote", async () => {
-  const repo = await prepareScratchRepository("start-fresh-fetch-");
+test("a pinned commit the copy lacks is not fetched from the copy's remote; the refusal names the command", async () => {
+  const repo = await prepareScratchRepository("start-fresh-no-fetch-");
   const upstream = await mkdtemp(join(tmpdir(), "start-fresh-upstream-"));
   try {
     await gitText(upstream, ["clone", "--quiet", repo.dir, "."]);
@@ -228,11 +232,116 @@ test("a pinned commit the copy lacks is fetched from the copy's origin remote", 
       ATTEMPT,
       PREFIX,
     );
-    assertEquals(outcome, null);
-    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), later);
+    assertEquals(faultCode(outcome), "TEST_HARNESS_START_FRESH_BASE_MISSING");
+    assertEquals(
+      outcome !== null && outcome.status === "failed" &&
+        outcome.fault.detail.includes(`fetch origin ${later}`),
+      true,
+    );
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
+    assertEquals(
+      await gitText(repo.dir, ["cat-file", "-t", later]).catch(() => "absent"),
+      "absent",
+    );
   } finally {
     await rm(repo.dir, { recursive: true });
     await rm(upstream, { recursive: true });
+  }
+});
+
+test("a run whose copy was taken over resumes from its own parked work", async () => {
+  const repo = await prepareScratchRepository("start-fresh-parked-");
+  try {
+    await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(repo.baseSha, RUN),
+      ATTEMPT,
+      PREFIX,
+    );
+    const firstRunWork = await commitEarlierChange(repo.dir, repo.notesPath);
+    assertEquals(
+      await startFreshFromPinnedBase(
+        repo.dir,
+        runInput(repo.baseSha, OTHER_RUN),
+        "attempt-b",
+        PREFIX,
+      ),
+      null,
+    );
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), repo.baseSha);
+    await writeFile(join(repo.dir, "other.txt"), "other run\n");
+    await gitText(repo.dir, ["add", "other.txt"]);
+    await gitText(repo.dir, ["commit", "--quiet", "-m", "other run"]);
+    const otherRunWork = await gitText(repo.dir, ["rev-parse", "HEAD"]);
+    assertEquals(
+      await startFreshFromPinnedBase(
+        repo.dir,
+        runInput(repo.baseSha, RUN),
+        "attempt-a-resumed",
+        PREFIX,
+      ),
+      null,
+    );
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), firstRunWork);
+    assertEquals(
+      await gitText(repo.dir, ["rev-parse", `refs/bakery/parked/${OTHER_RUN}`]),
+      otherRunWork,
+    );
+    assertEquals(
+      await gitText(repo.dir, [
+        "for-each-ref",
+        "--format=%(refname)",
+        `refs/bakery/parked/${RUN}`,
+      ]),
+      "",
+    );
+    assertEquals(
+      await startFreshFromPinnedBase(
+        repo.dir,
+        runInput(repo.baseSha, OTHER_RUN),
+        "attempt-b-resumed",
+        PREFIX,
+      ),
+      null,
+    );
+    assertEquals(await gitText(repo.dir, ["rev-parse", "HEAD"]), otherRunWork);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("releasing a claim leaves a newer claim of the same run in place", async () => {
+  const repo = await prepareScratchRepository("start-fresh-claims-");
+  try {
+    const first = await claimCopyForRun(
+      repo.dir,
+      RUN,
+      repo.baseSha,
+      "attempt-1",
+    );
+    const second = await claimCopyForRun(
+      repo.dir,
+      RUN,
+      repo.baseSha,
+      "attempt-2",
+    );
+    assertEquals(first !== null && second !== null && first !== second, true);
+    await releaseRunClaim(repo.dir, RUN, first!);
+    assertEquals(
+      await gitText(repo.dir, ["rev-parse", `refs/bakery/owner/${RUN}`]),
+      second,
+    );
+    await releaseRunClaim(repo.dir, RUN, second!);
+    assertEquals(
+      await gitText(repo.dir, [
+        "for-each-ref",
+        "--format=%(refname)",
+        "refs/bakery/owner/",
+      ]),
+      "",
+    );
+  } finally {
+    await rm(repo.dir, { recursive: true });
   }
 });
 
