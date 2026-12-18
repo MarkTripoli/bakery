@@ -2,23 +2,20 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronLeftIcon } from "lucide-react";
-import { PageHeader, SettingsContent } from "@/components/ui/page-header";
+import { SettingsContent } from "@/components/ui/page-header";
+import { LibraryHero } from "@/components/skills/library-hero";
 import { Button } from "@/components/ui/button";
 import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty";
+  EmptyState,
+  ErrorState,
+  LoadingRows,
+} from "@/components/ui/list-state";
 import { InlineLink } from "@/components/ui/inline-link";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ListSection } from "@/components/ui/list-section";
 import { PresetTiles } from "@/components/ui/preset-tiles";
 import { SearchField } from "@/components/search-field";
 import { SkillCrumbs, SkillNotice } from "@/components/skills/skill-layout";
-import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import { useTabStrip } from "@/hooks/use-tab-strip";
 import type {
   AgentDefinitionResponse,
@@ -289,16 +286,8 @@ export function LibraryPage() {
       title={title}
     >
       <LoadingArea>
-        <div
-          aria-busy="true"
-          aria-label={translate("library.loading" as never)}
-          className="flex flex-col gap-2"
-          data-testid={`${id}-loading`}
-          role="status"
-        >
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
+        <div data-testid={`${id}-loading`}>
+          <LoadingRows label={translate("library.loading" as never)} rows={3} />
         </div>
       </LoadingArea>
     </ListSection>
@@ -314,16 +303,10 @@ export function LibraryPage() {
         data-testid={id}
         title={title}
       >
-        <LoadFailedState
-          size="panel"
-          action={
-            <LoadFailedAction
-              onClick={() => void query.refetch()}
-            >
-              {translate("library.retry" as never)}
-            </LoadFailedAction>
-          }
-          description={translate(
+        <ErrorState
+          onRetry={() => void query.refetch()}
+          retryLabel={translate("library.retry" as never)}
+          body={translate(
             (offlineRegion
               ? "library.offlineDescription"
               : "library.error.description") as never,
@@ -341,15 +324,7 @@ export function LibraryPage() {
     title: string,
     description: string,
     action?: React.ReactNode,
-  ) => (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
-      </EmptyHeader>
-      {action ? <EmptyContent>{action}</EmptyContent> : null}
-    </Empty>
-  );
+  ) => <EmptyState action={action} body={description} title={title} />;
 
   const ownWorkflows = (workflows.data?.items ?? []).filter((row) =>
     row.origin.kind !== "catalog"
@@ -457,35 +432,22 @@ export function LibraryPage() {
     : loading
     ? (
       <LoadingArea page>
-        <div className="flex flex-col gap-4" aria-busy="true">
-          <p className="text-sm text-foreground/70" role="status">
-            {translate("library.loading" as never)}
-          </p>
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
+        <LoadingRows label={translate("library.loading" as never)} />
       </LoadingArea>
     )
     : failure !== undefined && !regionsLoadAlone
     ? (
-      <LoadFailedState
-        scene={offline ? "offline" : "server-error"}
+      <ErrorState
         title={translate(
           (offline ? "library.offlineTitle" : "library.error.title") as never,
         )}
-        description={translate(
+        body={translate(
           (offline
             ? "library.offlineDescription"
             : "library.error.description") as never,
         )}
-        action={
-          <LoadFailedAction
-            onClick={() => active.forEach((query) => void query.refetch())}
-          >
-            {translate("library.retry" as never)}
-          </LoadFailedAction>
-        }
+        onRetry={() => active.forEach((query) => void query.refetch())}
+        retryLabel={translate("library.retry" as never)}
       />
     )
     : (
@@ -546,6 +508,26 @@ export function LibraryPage() {
           : tab === "workflows"
           ? (
             <>
+              {presets.isPending
+                ? regionLoading(
+                  "library-built-in",
+                  translate("library.builtIn.title" as never),
+                )
+                : presets.isError
+                ? regionFailed(
+                  "library-built-in",
+                  translate("library.builtIn.title" as never),
+                  presets,
+                )
+                : (
+                  <ListSection
+                    data-testid="library-built-in"
+                    title={translate("library.builtIn.title")}
+                    description={translate("library.builtIn.description")}
+                  >
+                    {builtInTiles}
+                  </ListSection>
+                )}
               {workflows.isPending
                 ? regionLoading(
                   "library-organization",
@@ -584,28 +566,22 @@ export function LibraryPage() {
                         />
                       )
                       : (
-                        <Empty>
-                          <EmptyHeader>
-                            <EmptyTitle>
-                              {translate("library.workflows.noMatch.title", {
-                                text: searchText.trim(),
-                              })}
-                            </EmptyTitle>
-                            <EmptyDescription>
-                              {translate(
-                                "library.workflows.noMatch.description",
-                              )}
-                            </EmptyDescription>
-                          </EmptyHeader>
-                          <EmptyContent>
+                        <EmptyState
+                          action={
                             <Button
                               variant="outline"
                               onClick={() => setSearchText("")}
                             >
                               {translate("library.workflows.clearSearch")}
                             </Button>
-                          </EmptyContent>
-                        </Empty>
+                          }
+                          body={translate(
+                            "library.workflows.noMatch.description",
+                          )}
+                          title={translate("library.workflows.noMatch.title", {
+                            text: searchText.trim(),
+                          })}
+                        />
                       )}
                   </ListSection>
                 )
@@ -620,26 +596,6 @@ export function LibraryPage() {
                       translate("library.workflows.emptyDescription" as never),
                       canManage ? newWorkflowButton("default") : undefined,
                     )}
-                  </ListSection>
-                )}
-              {presets.isPending
-                ? regionLoading(
-                  "library-built-in",
-                  translate("library.builtIn.title" as never),
-                )
-                : presets.isError
-                ? regionFailed(
-                  "library-built-in",
-                  translate("library.builtIn.title" as never),
-                  presets,
-                )
-                : (
-                  <ListSection
-                    data-testid="library-built-in"
-                    title={translate("library.builtIn.title")}
-                    description={translate("library.builtIn.description")}
-                  >
-                    {builtInTiles}
                   </ListSection>
                 )}
             </>
@@ -781,13 +737,10 @@ export function LibraryPage() {
         {factPage ? content : null}
         {factPage ? null : (
           <>
-            <PageHeader
-              variant="list"
-              flush
+            <LibraryHero
               title={translate("library.title" as never)}
-              subtitle={translate("library.description" as never)}
+              lead={translate("library.description" as never)}
               actions={heroActions}
-              heroActions
             />
             <Tabs
               value={tab}

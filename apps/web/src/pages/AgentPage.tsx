@@ -27,11 +27,8 @@ import {
 import { InlineLink } from "@/components/ui/inline-link";
 import { DescriptionList, DetailRow } from "@/components/ui/description-list";
 import { Input } from "@/components/ui/input";
-import {
-  Breadcrumbs,
-  PageHeader,
-  SettingsContent,
-} from "@/components/ui/page-header";
+import { Breadcrumbs, SettingsContent } from "@/components/ui/page-header";
+import { LibraryHero } from "@/components/skills/library-hero";
 import {
   Popover,
   PopoverContent,
@@ -382,9 +379,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     </ShellSlot>
   );
   const heading = (
-    <PageHeader
-      variant="list"
-      flush
+    <LibraryHero
       title={translate("library.agent.breadcrumb" as never)}
     />
   );
@@ -549,12 +544,10 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     <>
       {breadcrumbs}
       <SettingsContent data-testid="agent-page" variant="wide">
-        <PageHeader
-          variant="list"
-          flush
+        <LibraryHero
           title={shownAs(current.name)}
-          titleTone={current.name.trim() === "" ? "muted" : undefined}
-          subtitle={
+          muted={current.name.trim() === ""}
+          lead={
             <div className="flex flex-col gap-2">
               <p className="text-sm text-foreground/70">
                 {current.description === null ||
@@ -580,7 +573,6 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
             </div>
           }
           actions={moreMenu}
-          heroActions
         />
         <div className="flex flex-col gap-6">
           {!canManage

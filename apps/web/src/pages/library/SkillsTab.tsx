@@ -13,7 +13,7 @@ import {
   EmptyHeader,
   EmptyMedia,
 } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingRows } from "@/components/ui/list-state";
 import { SearchField } from "@/components/search-field";
 import { LoadFailedAction, LoadFailedState } from "@/components/load-failed";
 import type { SkillResponse } from "../../api/client.ts";
@@ -197,14 +197,7 @@ export function SkillsTab(
   } else if (skills.isPending) {
     body = (
       <LoadingArea page>
-        <div className="flex flex-col gap-4" aria-busy="true">
-          <p className="text-sm text-foreground/70" role="status">
-            {translate("library.skills.loading")}
-          </p>
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-        </div>
+        <LoadingRows label={translate("library.skills.loading")} />
       </LoadingArea>
     );
   } else if (rows.length === 0) {

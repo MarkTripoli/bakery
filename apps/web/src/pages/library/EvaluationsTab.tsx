@@ -2,7 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingRows } from "@/components/ui/list-state";
 import { NothingHereState } from "@/components/states";
 import type { EvaluationBatch } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -72,14 +72,7 @@ export function EvaluationsTab() {
   if (runs.isPending) {
     return (
       <LoadingArea page>
-        <div className="flex flex-col gap-4" aria-busy="true">
-          <p className="text-sm text-foreground/70" role="status">
-            {translate("library.loading")}
-          </p>
-          <Skeleton className="h-9 w-full motion-reduce:animate-none" />
-          <Skeleton className="h-9 w-full motion-reduce:animate-none" />
-          <Skeleton className="h-9 w-full motion-reduce:animate-none" />
-        </div>
+        <LoadingRows label={translate("library.loading")} />
       </LoadingArea>
     );
   }
@@ -104,7 +97,7 @@ export function EvaluationsTab() {
 
   return (
     <div className="flex flex-col gap-6" data-testid="library-evaluations">
-      <p className="text-sm text-foreground/70">
+      <p className="text-base text-subtle">
         {translate("library.evaluations.intro")}
       </p>
       <LibraryRows

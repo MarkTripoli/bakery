@@ -126,7 +126,7 @@ for (
         page.getByRole("heading", { name: "Built in" }),
       );
       const rowTitle = await left(
-        page.getByTestId("library-organization").locator("[data-slot=card]"),
+        page.getByTestId("library-organization").locator("[data-slot=panel]"),
       );
       const own = await left(page.getByRole("heading", {
         name: "Your workflows",

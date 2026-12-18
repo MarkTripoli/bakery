@@ -12,11 +12,8 @@ import {
   type DataTableColumn,
   StackedRow,
 } from "@/components/ui/data-table";
-import {
-  Breadcrumbs,
-  PageHeader,
-  SettingsContent,
-} from "@/components/ui/page-header";
+import { Breadcrumbs, SettingsContent } from "@/components/ui/page-header";
+import { LibraryHero } from "@/components/skills/library-hero";
 import {
   Empty,
   EmptyContent,
@@ -345,9 +342,7 @@ export function EvaluationComparePage(
     </ShellSlot>
   );
   const heading = (
-    <PageHeader
-      variant="list"
-      flush
+    <LibraryHero
       title={translate("library.compare.crumb")}
     />
   );
@@ -467,7 +462,7 @@ export function EvaluationComparePage(
       <>
         {breadcrumbs}
         <SettingsContent data-testid="evaluation-compare" variant="wide">
-          <PageHeader variant="list" flush title={heading2} />
+          <LibraryHero title={heading2} />
           <EvaluationComparePicker
             current={first}
             onOpenChange={setPicking}
@@ -566,11 +561,9 @@ export function EvaluationComparePage(
     <>
       {breadcrumbs}
       <SettingsContent data-testid="evaluation-compare" variant="wide">
-        <PageHeader
-          variant="list"
-          flush
+        <LibraryHero
           title={heading2}
-          subtitle={translate("library.compare.subtitle", {
+          lead={translate("library.compare.subtitle", {
             set: first.datasetName,
             cases: sharedCaseCount(result),
             scorers: measures.length,

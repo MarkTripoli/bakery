@@ -15,11 +15,8 @@ import {
   DescriptionItem,
   DescriptionList,
 } from "@/components/ui/description-list";
-import {
-  Breadcrumbs,
-  PageHeader,
-  SettingsContent,
-} from "@/components/ui/page-header";
+import { Breadcrumbs, SettingsContent } from "@/components/ui/page-header";
+import { LibraryHero } from "@/components/skills/library-hero";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -670,9 +667,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     </ShellSlot>
   );
   const heading = (
-    <PageHeader
-      variant="list"
-      flush
+    <LibraryHero
       title={translate("library.evaluation.back")}
     />
   );
@@ -1042,11 +1037,9 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
         open={picking}
       />
       <SettingsContent data-testid="evaluation-page" variant="wide">
-        <PageHeader
-          variant="list"
-          flush
+        <LibraryHero
           title={words(pinTitle(batch.candidate, batch.candidateDefinition))}
-          subtitle={
+          lead={
             <div className="flex flex-col gap-2">
               <p className="text-sm text-foreground/70">
                 {translate("library.evaluation.measuredOn", { set: setName })}
@@ -1062,7 +1055,6 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
             </div>
           }
           actions={headerActions}
-          heroActions
         />
         {stopFailure === "changed"
           ? (
