@@ -795,17 +795,20 @@ function SkillPicker(
       <PopoverContent
         align="start"
         aria-label={t("picker.label")}
-        className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto"
+        className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col overflow-hidden"
         inline
         role="dialog"
       >
-        <div className="flex flex-col gap-2" data-testid="skill-picker">
+        <div className="flex min-h-0 flex-col gap-2" data-testid="skill-picker">
           <SearchField
             label={t("picker.find")}
             onChange={setQuery}
             value={query}
           />
-          <div className="flex flex-col gap-2" data-picker-list="true">
+          <div
+            className="flex min-h-0 flex-[0_1_auto] flex-col gap-2 overflow-y-auto"
+            data-picker-list="true"
+          >
             {organization.length === 0 && personal.length === 0
               ? (
                 <p className="text-sm text-foreground/70">

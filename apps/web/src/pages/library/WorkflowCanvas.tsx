@@ -299,10 +299,15 @@ function Surface(props: WorkflowCanvasProps) {
       return;
     }
     const [viewX, viewY, scale] = stores.viewportStore.getState().transform;
+    const zoom = Math.min(scale, (width - 2 * PAD) / bounds.w);
+    const graphWidth = bounds.w * zoom;
+    const shifted = viewX + (width - before) / 2;
     flow.setViewport({
-      x: viewX + (width - before) / 2,
+      x: graphWidth + 2 * PAD > width
+        ? PAD
+        : Math.min(Math.max(shifted, PAD), width - PAD - graphWidth),
       y: viewY,
-      zoom: scale,
+      zoom,
     });
   }, [width]);
 
@@ -364,6 +369,7 @@ function Surface(props: WorkflowCanvasProps) {
   return (
     <RenderContext.Provider value={{ renderBlock, renderAdd }}>
       <CanvasFrame
+        className="[--xy-background-color:var(--bg-panel)] [--xy-controls-box-shadow:var(--shadow-card)] [--xy-controls-button-background-color-hover:var(--bg-subtle)] [--xy-controls-button-background-color:var(--bg-workspace)] [--xy-controls-button-border-color:var(--border-hairline)] [--xy-controls-button-color:var(--ink-primary)] [--xy-edge-stroke-width:var(--border-default)] [--xy-edge-stroke:var(--border-input)] data-[layout=settling]:[&_.react-flow]:opacity-0"
         data-layout={settled ? "ready" : "settling"}
         data-popover-boundary="true"
         data-ui-region="workflow-canvas"

@@ -6,6 +6,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -257,7 +258,10 @@ export function WorkflowDiagram(
   }, [measureListFade]);
 
   const pickerBody = (
-    <div className="flex flex-col gap-2" data-testid="step-picker">
+    <div
+      className="flex max-h-full min-h-0 flex-col gap-2"
+      data-testid="step-picker"
+    >
       {offer === undefined
         ? null
         : (
@@ -271,7 +275,7 @@ export function WorkflowDiagram(
         value={pickQuery}
       />
       <div
-        className="flex flex-col gap-2"
+        className="flex min-h-0 flex-[0_1_auto] flex-col gap-2 overflow-y-auto data-[picker-fade-bottom=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-var(--space-6)),transparent)] data-[picker-fade-top=true]:[mask-image:linear-gradient(to_bottom,transparent,black_var(--space-6))] data-[picker-fade-top=true]:data-[picker-fade-bottom=true]:[mask-image:linear-gradient(to_bottom,transparent,black_var(--space-6),black_calc(100%-var(--space-6)),transparent)]"
         data-picker-fade-bottom={listFade.bottom ? "true" : undefined}
         data-picker-fade-top={listFade.top ? "true" : undefined}
         data-picker-list="true"
@@ -452,7 +456,7 @@ export function WorkflowDiagram(
           <PopoverContent
             align="start"
             aria-label={addLabel}
-            className="max-h-(--radix-popover-content-available-height) w-80 overflow-hidden"
+            className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col overflow-hidden"
             collisionBoundary={open
               ? document.querySelector('[data-ui-region="workflow-canvas"]')
               : undefined}
@@ -610,21 +614,7 @@ export function WorkflowDiagram(
   );
 
   const codeMark = (): ReactNode =>
-    editedInCode === undefined
-      ? undefined
-      : (
-        <span className="group/code relative inline-flex">
-          <span aria-label={editedInCode} role="img">
-            <IconGlyph name={"code" as never} size="small" />
-          </span>
-          <span
-            className="pointer-events-none invisible absolute top-full right-0 z-50 mt-1 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background group-hover/code:visible"
-            role="tooltip"
-          >
-            {editedInCode}
-          </span>
-        </span>
-      );
+    editedInCode === undefined ? undefined : <CodeMark label={editedInCode} />;
 
   const loopLimit = (loop: TreeLoop): string => {
     const ask = loop.allow === null
@@ -1217,4 +1207,22 @@ function treeStepUses(tree: Tree, id: string): string | null {
     return null;
   };
   return walk(tree.nodes);
+}
+
+function CodeMark({ label }: { label: string }) {
+  const tip = useId();
+  return (
+    <span className="group/code relative inline-flex">
+      <span aria-describedby={tip} aria-label={label} role="img">
+        <IconGlyph name={"code" as never} size="small" />
+      </span>
+      <span
+        className="pointer-events-none invisible absolute top-full right-0 z-50 mt-1 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background group-hover/code:visible"
+        id={tip}
+        role="tooltip"
+      >
+        {label}
+      </span>
+    </span>
+  );
 }
