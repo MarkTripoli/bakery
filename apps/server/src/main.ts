@@ -20,6 +20,16 @@ import {
 } from "./modules/execution/control.ts";
 import { createApp } from "./app.ts";
 import {
+  createFetchGitHubAppClient,
+  createInstallationTokenBroker,
+} from "./modules/integrations/index.ts";
+import { githubConnectedRepositories } from "./modules/integrations/callbacks.ts";
+import {
+  createBaseRefresh,
+  createBaseRefreshWatcher,
+  transactOn,
+} from "./modules/projects/base-refresh.ts";
+import {
   createServerTelemetryFromConfig,
   SERVER_TELEMETRY_CLOSE_MS,
 } from "./platform/telemetry.ts";
@@ -254,7 +264,22 @@ async function runServer(config: RuntimeConfig): Promise<void> {
     // here, because a metric write from inside the sink is refused as reentrant.
     sink: telemetry.sink,
   });
+  const githubAppClient = createFetchGitHubAppClient();
+  const installationTokenBroker = createInstallationTokenBroker({
+    github: githubAppClient,
+    secretsKey: config.secretsKey,
+  });
+  const baseRefreshWatcher = createBaseRefreshWatcher({
+    database: pgDatabase,
+    refresh: createBaseRefresh({
+      transact: transactOn(pgDatabase),
+      connected: githubConnectedRepositories(installationTokenBroker),
+    }),
+  });
+  baseRefreshWatcher.start();
   const app = createApp({
+    githubAppClient,
+    installationTokenBroker,
     telemetryDestinations: {
       registry: telemetryRegistry,
       fanout: destinationFanout,
@@ -308,6 +333,7 @@ async function runServer(config: RuntimeConfig): Promise<void> {
         } finally {
           destinationLoader.stop();
           alertEvaluator.stop();
+          baseRefreshWatcher.stop();
           // Stop sampling before the final flush, so the last metric record is
           // the last sample rather than a reading of a database already closing.
           await stopSamplingThenCloseTelemetry({

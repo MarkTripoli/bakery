@@ -205,9 +205,7 @@ import {
   createTaskActionRegistry,
   type TaskActionHandlers,
 } from "./task-actions.ts";
-import { setRepositoryBaseRefresh } from "./modules/work/base-refresh-hook.ts";
 import {
-  createBaseRefresh,
   createProjectsActionRegistry,
   createProjectsHandlers,
 } from "./modules/projects/index.ts";
@@ -605,9 +603,6 @@ export function createApp(options: {
       fetch: options.referenceFetch,
     }),
   };
-  setRepositoryBaseRefresh(
-    createBaseRefresh(githubConnectedRepositories(installationTokenBroker)),
-  );
   const taskRegistry = createTaskActionRegistry(
     options.taskHandlers ??
       createWorkTaskHandlers(options.config.auth.secret, {

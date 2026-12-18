@@ -1,23 +1,21 @@
 import { test } from "node:test";
-import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   type BaseRefreshSteps,
   createBaseRefresh,
+  createBaseRefreshWatcher,
   refreshStaleBase,
+  type Transact,
 } from "../../apps/server/src/modules/projects/base-refresh.ts";
-import {
-  refreshRepositoryBase,
-  refreshStartedTaskBase,
-  setRepositoryBaseRefresh,
-} from "../../apps/server/src/modules/work/base-refresh-hook.ts";
-import { createTaskCommand } from "../../apps/server/src/modules/work/postgres.ts";
 import { BAKERY_PRINCIPAL_ID } from "../../apps/server/src/modules/catalog/bakery-principal.ts";
 import { permissionForAction } from "../../apps/server/src/modules/auth/application/authorize.ts";
 import { roleHasPermission } from "../../apps/server/src/modules/auth/application/permissions.ts";
-import { readFile } from "node:fs/promises";
-import { repinTaskToCurrentBase } from "../../apps/server/src/modules/work/run-command.ts";
+import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
+import {
+  repinTaskToCurrentBase,
+  writeTaskBasePins,
+} from "../../apps/server/src/modules/work/run-command.ts";
 
 const observed = "1".repeat(40);
 const moved = "2".repeat(40);
@@ -94,156 +92,181 @@ test("a fault that is not a refusal still fails the request", async () => {
   );
 });
 
-function authorizedContext(
-  answer: (sql: string, values: unknown[]) => unknown[] = () => [],
-  params: Record<string, string> = {},
-): ActionContext {
-  return {
-    params,
-    transaction: {
-      query: (sql: string, values: unknown[]) =>
-        Promise.resolve({ rows: answer(sql, values) }),
-    },
-    authority: {
-      organizationId: "org-1",
-      subject: { principalId: "developer-1" },
-    },
-  } as unknown as ActionContext;
+const connectedRow = {
+  owner: "acme",
+  name: "shop",
+  defaultBranch: "main",
+  providerRepoId: "1",
+  connectionId: "c",
+  connectionStatus: "enabled",
+  installationStatus: "enabled",
+  installationExternalId: "2",
+  registrationId: "r",
+};
+
+type Query = { sql: string; values: unknown[]; inTransaction: number };
+
+function fakeTransact(
+  answer: (sql: string) => unknown[],
+): { transact: Transact; queries: Query[]; open: () => number } {
+  const queries: Query[] = [];
+  let transactions = 0;
+  let open = 0;
+  const transact: Transact = async (work) => {
+    transactions += 1;
+    open += 1;
+    const id = transactions;
+    try {
+      return await work({
+        query: (sql: string, values?: unknown[]) => {
+          queries.push({ sql, values: values ?? [], inTransaction: id });
+          return Promise.resolve({ rows: answer(sql) });
+        },
+      } as unknown as PgTransactionClient);
+    } finally {
+      open -= 1;
+    }
+  };
+  return { transact, queries, open: () => open };
 }
 
-class Refreshed extends Error {
-  constructor(readonly repositoryId: string) {
-    super("refreshed");
+function repositoryAnswers(sql: string): unknown[] {
+  if (sql.includes("integration_connections")) return [connectedRow];
+  if (sql.includes("o.base_sha")) return [{ base_sha: observed }];
+  if (sql.includes("from bakery.applications a")) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "repository_unavailable" },
+    });
   }
+  return [];
 }
 
-function recordRefreshes(): string[] {
-  const seen: string[] = [];
-  setRepositoryBaseRefresh((_context, repositoryId) => {
-    seen.push(repositoryId);
-    return Promise.reject(new Refreshed(repositoryId));
-  });
-  return seen;
-}
+const scope = { organizationId: "org-1", repositoryId: "repo-1" };
 
-test("every task creation path refreshes the base of the repository it names first", async () => {
-  const seen = recordRefreshes();
-  try {
-    const error = await assertRejects(
-      () =>
-        createTaskCommand(authorizedContext(), {
-          title: "x",
-          taskType: "feature",
-          applicationId: "app-1",
-          repositoryId: "repo-1",
-        }),
-      Refreshed,
-    );
-    assertEquals(error.repositoryId, "repo-1");
-    await refreshRepositoryBase(authorizedContext(), null);
-    assertEquals(seen, ["repo-1"]);
-  } finally {
-    setRepositoryBaseRefresh(undefined);
-  }
-});
-
-test("automations, ticket admission and child tasks create their tasks through the refreshing command", async () => {
-  const callers = [
-    "apps/server/src/modules/workflows/automations/start.ts",
-    "apps/server/src/modules/workflows/start-firing.ts",
-    "apps/server/src/modules/work/ticket-admission.ts",
-    "apps/server/src/modules/work/child-run-admission.ts",
-    "apps/server/src/modules/work/coordination-command.ts",
-  ];
-  for (const path of callers) {
-    const source = await readFile(
-      new URL(`../../${path}`, import.meta.url),
-      "utf8",
-    );
-    assertEquals(source.includes("createTaskCommand("), true, path);
-    assertEquals(
-      source.includes("INSERT INTO bakery.tasks".toLowerCase()),
-      false,
-      path,
-    );
-  }
-});
-
-test("starting a draft task refreshes the base of its repository first", async () => {
-  const seen = recordRefreshes();
-  try {
-    await assertRejects(
-      () =>
-        refreshStartedTaskBase(
-          authorizedContext((sql) =>
-            sql.includes("from bakery.tasks")
-              ? [{ repository_id: "repo-2" }]
-              : []
-          ),
-          "task-1",
-        ),
-      Refreshed,
-    );
-    assertEquals(seen, ["repo-2"]);
-  } finally {
-    setRepositoryBaseRefresh(undefined);
-  }
-});
-
-test("without a connected source nothing is refreshed and no query runs", async () => {
-  setRepositoryBaseRefresh(undefined);
-  await refreshStartedTaskBase(
-    authorizedContext(() => {
-      throw new Error("no query expected");
-    }),
-    "task-1",
-  );
-});
-
-test("the refresh records the check as Bakery and takes nothing from the caller but the repository", async () => {
-  const writes: { sql: string; values: unknown[] }[] = [];
+test("the branch head is read with no transaction open, and a check is requested by Bakery", async () => {
+  const fake = fakeTransact(repositoryAnswers);
+  let openWhileReading = -1;
   const refresh = createBaseRefresh({
-    readToken: () => Promise.resolve("token"),
-    gitOrigin: "http://127.0.0.1:1",
-    listBranches: () =>
-      Promise.resolve([{ name: "main", committedAt: null, headSha: moved }]),
+    transact: fake.transact,
+    connected: {
+      readToken: () => Promise.resolve("token"),
+      gitOrigin: "http://127.0.0.1:1",
+      listBranches: () => {
+        openWhileReading = fake.open();
+        return Promise.resolve([
+          { name: "main", committedAt: null, headSha: moved },
+        ]);
+      },
+    },
   });
-  const context = authorizedContext((sql, values) => {
-    writes.push({ sql, values: values ?? [] });
-    if (sql.includes("integration_connections")) {
-      return [{
-        owner: "acme",
-        name: "shop",
-        defaultBranch: "main",
-        providerRepoId: "1",
-        connectionId: "c",
-        connectionStatus: "enabled",
-        installationStatus: "enabled",
-        installationExternalId: "2",
-        registrationId: "r",
-      }];
-    }
-    if (sql.includes("o.base_sha")) return [{ base_sha: observed }];
-    if (sql.includes("from bakery.applications a")) {
-      throw new StandardError({
-        code: "STATE_CONFLICT",
-        params: { reason: "repository_unavailable" },
-      });
-    }
-    return [];
-  }, { id: "task-9" });
-  assertEquals(await refresh(context, "repo-1"), "check_refused");
-  const principal = writes.find((write) =>
-    write.sql.includes("insert into bakery.principals")
+  assertEquals(await refresh(scope), "check_refused");
+  assertEquals(openWhileReading, 0);
+  const principal = fake.queries.find((query) =>
+    query.sql.includes("insert into bakery.principals")
   );
   assertEquals(principal?.values, [BAKERY_PRINCIPAL_ID]);
+  assertEquals(principal?.inTransaction, 2);
+});
+
+test("a slow branch head read gives up after the timeout and keeps the current base", async () => {
+  const fake = fakeTransact(repositoryAnswers);
+  const refresh = createBaseRefresh({
+    transact: fake.transact,
+    headTimeoutMs: 20,
+    connected: {
+      readToken: () => Promise.resolve("token"),
+      gitOrigin: "http://127.0.0.1:1",
+      listBranches: (_repository, _search, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason));
+        }),
+    },
+  });
+  const started = Date.now();
+  assertEquals(await refresh(scope), "head_unknown");
+  assertEquals(Date.now() - started < 2_000, true);
   assertEquals(
-    writes.some((write) => write.values.includes("developer-1")),
+    fake.queries.some((query) => query.inTransaction > 1),
     false,
   );
-  assertEquals(
-    writes.some((write) => write.sql.includes("rollback to savepoint")),
-    true,
+});
+
+test("a repository without a working GitHub connection is left alone", async () => {
+  const fake = fakeTransact(() => []);
+  const refresh = createBaseRefresh({
+    transact: fake.transact,
+    connected: { readToken: null, gitOrigin: "" },
+  });
+  assertEquals(await refresh(scope), "not_connected");
+});
+
+test("the watcher refreshes every repository with task activity, whatever created the task", async () => {
+  const seen: string[] = [];
+  const sweeps: unknown[][] = [];
+  const watcher = createBaseRefreshWatcher({
+    database: {
+      query: (_sql: string, values?: unknown[]) => {
+        sweeps.push(values ?? []);
+        return Promise.resolve({
+          rows: [
+            {
+              organization_id: "org-1",
+              repository_id: "repo-1",
+              seen_at: new Date(1),
+            },
+            {
+              organization_id: "org-1",
+              repository_id: "repo-2",
+              seen_at: new Date(1),
+            },
+          ],
+        });
+      },
+    } as never,
+    refresh: (target) => {
+      seen.push(target.repositoryId);
+      return target.repositoryId === "repo-1"
+        ? Promise.reject(new Error("offline"))
+        : Promise.resolve("current");
+    },
+  });
+  await watcher.tick();
+  await watcher.tick();
+  assertEquals(seen, ["repo-1", "repo-2", "repo-1", "repo-2"]);
+  assertEquals(sweeps[0]?.[0], null);
+  assertEquals(sweeps[1]?.[0], new Date(1));
+});
+
+test("a repin that changes no task row is refused", async () => {
+  const transaction = {
+    query: () => Promise.resolve({ rows: [] }),
+  } as unknown as PgTransactionClient;
+  const error = await assertRejects(
+    () =>
+      writeTaskBasePins(transaction, "org-1", "task-1", {
+        repositoryProfileId: "p",
+        repositoryProfileRevision: 2,
+        repositoryProfileDigest: "d",
+        observationId: "o",
+        observationDigest: "od",
+        baseSha: moved,
+      }),
+    StandardError,
+  );
+  assertEquals(error.code, "STATE_CONFLICT");
+  await writeTaskBasePins(
+    { query: () => Promise.resolve({ rows: [{ id: "task-1" }] }) } as never,
+    "org-1",
+    "task-1",
+    {
+      repositoryProfileId: "p",
+      repositoryProfileRevision: 2,
+      repositoryProfileDigest: "d",
+      observationId: "o",
+      observationDigest: "od",
+      baseSha: moved,
+    },
   );
 });
 

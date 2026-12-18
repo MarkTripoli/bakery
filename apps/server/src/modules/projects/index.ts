@@ -26,8 +26,6 @@ export {
 } from "./actions.ts";
 export { projectsBakeryMigrationSource } from "./migrations.ts";
 export { resolveExecutableBinding } from "./binding.ts";
-export { createBaseRefresh } from "./base-refresh.ts";
-
 import {
   createApplication,
   createApplicationsListHandler,

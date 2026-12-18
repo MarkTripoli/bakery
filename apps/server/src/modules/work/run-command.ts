@@ -1,5 +1,4 @@
 import { toRunEnvironment } from "./run-environment.ts";
-import { refreshStartedTaskBase } from "./base-refresh-hook.ts";
 import { z } from "zod";
 import { type ActionContext } from "@bakery/contracts/action-registry";
 import {
@@ -33,6 +32,7 @@ import {
   spendLimitsEnforced,
 } from "@bakery/persistence";
 import type {
+  RepositoryExecutionPins,
   ReviewLoopLimits,
   StepSkillPin,
   TaskSkillPin,
@@ -847,6 +847,39 @@ export async function loadActiveWorkflowVersionId(
   return row.active_version_id;
 }
 
+export async function writeTaskBasePins(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  taskId: string,
+  pins: RepositoryExecutionPins,
+): Promise<void> {
+  const updated = await transaction.query(
+    `update bakery.tasks
+        set repository_profile_id = $3, repository_profile_revision = $4,
+            repository_profile_digest = $5, observation_id = $6,
+            observation_digest = $7, base_revision = $8, updated_at = now()
+      where organization_id = $1 and id = $2 and status = 'draft'
+        and current_run_id is null
+      returning id`,
+    [
+      organizationId,
+      taskId,
+      pins.repositoryProfileId,
+      pins.repositoryProfileRevision,
+      pins.repositoryProfileDigest,
+      pins.observationId,
+      pins.observationDigest,
+      pins.baseSha,
+    ],
+  );
+  if (updated.rows.length !== 1) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "repository_profile_not_current" },
+    });
+  }
+}
+
 export async function repinTaskToCurrentBase(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -873,24 +906,7 @@ export async function repinTaskToCurrentBase(
       params: { reason: "repository_profile_not_current" },
     });
   }
-  await transaction.query(
-    `update bakery.tasks
-        set repository_profile_id = $3, repository_profile_revision = $4,
-            repository_profile_digest = $5, observation_id = $6,
-            observation_digest = $7, base_revision = $8, updated_at = now()
-      where organization_id = $1 and id = $2 and status = 'draft'
-        and current_run_id is null`,
-    [
-      organizationId,
-      task.id,
-      current.repositoryProfileId,
-      current.repositoryProfileRevision,
-      current.repositoryProfileDigest,
-      current.observationId,
-      current.observationDigest,
-      current.baseSha,
-    ],
-  );
+  await writeTaskBasePins(transaction, organizationId, task.id, current);
   return Object.assign(task, {
     repository_profile_id: current.repositoryProfileId,
     repository_profile_revision: current.repositoryProfileRevision,
@@ -1182,7 +1198,6 @@ export async function createRunCommand(
   requireCommandMetadata(context);
   const taskId = context.params.id;
   if (!taskId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  await refreshStartedTaskBase(context, taskId);
   const taskScope = await loadTaskScope(
     transaction,
     organizationId,

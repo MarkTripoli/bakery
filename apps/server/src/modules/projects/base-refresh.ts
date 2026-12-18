@@ -1,12 +1,21 @@
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { StandardError } from "@bakery/contracts/http";
-import type { PgTransactionClient } from "@bakery/persistence";
-import { requireWorkTransaction } from "../work/work-transaction.ts";
+import {
+  type PgDatabase,
+  type PgTransactionClient,
+  withPgTransaction,
+} from "@bakery/persistence";
+import { BAKERY_PRINCIPAL_ID } from "../catalog/bakery-principal.ts";
 import {
   type ConnectedRepositoryDependencies,
+  type ConnectedRepositoryRow,
   findConnectedRepository,
 } from "./connected-source.ts";
 import { startDefaultBranchCheck } from "./onboarding.ts";
+
+export const BRANCH_HEAD_TIMEOUT_MS = 3_000;
+export const BASE_REFRESH_INTERVAL_MS = 30_000;
+const BASE_REFRESH_BATCH = 50;
 
 export type BaseRefreshOutcome =
   | "not_connected"
@@ -89,74 +98,211 @@ async function checkInFlight(
   return result.rows.length !== 0;
 }
 
-async function inSavepoint(
+export type Transact = <T>(
+  work: (transaction: PgTransactionClient) => Promise<T>,
+) => Promise<T>;
+
+export type BaseRefreshDependencies = {
+  transact: Transact;
+  connected: ConnectedRepositoryDependencies;
+  headTimeoutMs?: number;
+};
+
+export type RepositoryScope = {
+  organizationId: string;
+  repositoryId: string;
+};
+
+function systemContext(
   transaction: PgTransactionClient,
-  work: () => Promise<void>,
-): Promise<void> {
-  await transaction.query("savepoint base_refresh");
-  try {
-    await work();
-    await transaction.query("release savepoint base_refresh");
-  } catch (error) {
-    await transaction.query("rollback to savepoint base_refresh");
-    await transaction.query("release savepoint base_refresh");
-    throw error;
-  }
+  scope: RepositoryScope,
+  signal: AbortSignal,
+): ActionContext {
+  const id = crypto.randomUUID();
+  return {
+    params: { id: scope.repositoryId },
+    signal,
+    requestId: id,
+    traceId: id,
+    transaction,
+    authority: {
+      organizationId: scope.organizationId,
+      subject: { principalId: BAKERY_PRINCIPAL_ID },
+    },
+  } as unknown as ActionContext;
 }
 
-export function createBaseRefresh(
+type Prepared = {
+  source: ConnectedRepositoryRow;
+  observed: string | null;
+  running: boolean;
+  token: string;
+};
+
+async function prepare(
+  transaction: PgTransactionClient,
   dependencies: ConnectedRepositoryDependencies,
-) {
-  return async (
-    context: ActionContext,
-    repositoryId: string,
-  ): Promise<BaseRefreshOutcome> => {
-    const { transaction, organizationId } = requireWorkTransaction(context);
-    const source = await findConnectedRepository(
-      transaction,
-      organizationId,
-      repositoryId,
+  scope: RepositoryScope,
+  signal: AbortSignal,
+): Promise<Prepared | null> {
+  const source = await findConnectedRepository(
+    transaction,
+    scope.organizationId,
+    scope.repositoryId,
+  );
+  const readToken = dependencies.readToken;
+  if (
+    source === undefined || source.connectionStatus !== "enabled" ||
+    source.installationStatus !== "enabled" || readToken === null ||
+    dependencies.listBranches === undefined
+  ) return null;
+  const observed = await latestDefaultBranchBase(
+    transaction,
+    scope.organizationId,
+    scope.repositoryId,
+  );
+  const running = await checkInFlight(
+    transaction,
+    scope.organizationId,
+    scope.repositoryId,
+  );
+  const token = observed === null || running
+    ? ""
+    : await readToken(transaction, source, signal);
+  return { source, observed, running, token };
+}
+
+export function createBaseRefresh(dependencies: BaseRefreshDependencies) {
+  const connected = dependencies.connected;
+  const timeoutMs = dependencies.headTimeoutMs ?? BRANCH_HEAD_TIMEOUT_MS;
+  return async (scope: RepositoryScope): Promise<BaseRefreshOutcome> => {
+    const signal = new AbortController().signal;
+    const prepared = await dependencies.transact((transaction) =>
+      prepare(transaction, connected, scope, signal)
     );
-    const readToken = dependencies.readToken;
-    const listBranches = dependencies.listBranches;
-    if (
-      source === undefined || source.connectionStatus !== "enabled" ||
-      source.installationStatus !== "enabled" || readToken === null ||
-      listBranches === undefined
-    ) return "not_connected";
-    const outcome = await refreshStaleBase({
-      observedBase: () =>
-        latestDefaultBranchBase(transaction, organizationId, repositoryId),
-      checkRunning: () =>
-        checkInFlight(transaction, organizationId, repositoryId),
+    const listBranches = connected.listBranches;
+    if (prepared === null || listBranches === undefined) {
+      return "not_connected";
+    }
+    return await refreshStaleBase({
+      observedBase: () => Promise.resolve(prepared.observed),
+      checkRunning: () => Promise.resolve(prepared.running),
       readHead: async () => {
-        const branches = await listBranches(
-          {
-            token: await readToken(transaction, source, context.signal),
-            owner: source.owner,
-            name: source.name,
-          },
-          { query: source.defaultBranch, limit: 100 },
-          context.signal,
-        );
-        return branches.find((branch) => branch.name === source.defaultBranch)
-          ?.headSha ?? null;
+        const deadline = new AbortController();
+        const timer = setTimeout(() => deadline.abort(), timeoutMs);
+        try {
+          const branches = await listBranches(
+            {
+              token: prepared.token,
+              owner: prepared.source.owner,
+              name: prepared.source.name,
+            },
+            { query: prepared.source.defaultBranch, limit: 100 },
+            deadline.signal,
+          );
+          return branches.find((branch) =>
+            branch.name === prepared.source.defaultBranch
+          )?.headSha ?? null;
+        } catch {
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
       },
       startCheck: () =>
-        inSavepoint(transaction, async () => {
-          await startDefaultBranchCheck(context, dependencies, repositoryId);
+        dependencies.transact(async (transaction) => {
+          if (
+            await checkInFlight(
+              transaction,
+              scope.organizationId,
+              scope.repositoryId,
+            )
+          ) return;
+          await startDefaultBranchCheck(
+            systemContext(transaction, scope, signal),
+            connected,
+            scope.repositoryId,
+          );
         }),
     });
-    console.info(JSON.stringify({
-      component: "projects",
-      event: "repository_base_refresh",
-      outcome,
-      repositoryId,
-      requestId: context.requestId,
-      traceId: context.traceId,
-    }));
-    return outcome;
   };
 }
 
 export type BaseRefresh = ReturnType<typeof createBaseRefresh>;
+
+export type BaseRefreshWatcher = Readonly<{
+  tick(): Promise<void>;
+  start(): void;
+  stop(): void;
+}>;
+
+export function createBaseRefreshWatcher(options: {
+  database: Pick<PgDatabase, "query">;
+  refresh: (scope: RepositoryScope) => Promise<BaseRefreshOutcome>;
+  intervalMs?: number;
+}): BaseRefreshWatcher {
+  const intervalMs = options.intervalMs ?? BASE_REFRESH_INTERVAL_MS;
+  let since: Date | null = null;
+  let running: Promise<void> | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  const sweep = async (): Promise<void> => {
+    const found = await options.database.query<{
+      organization_id: string;
+      repository_id: string;
+      seen_at: Date;
+    }>(
+      `select distinct t.organization_id, t.repository_id, clock_timestamp() as seen_at
+         from bakery.tasks t
+        where t.repository_id is not null
+          and t.updated_at > coalesce($1::timestamptz,
+                clock_timestamp() - $2::double precision * interval '1 millisecond')
+        limit $3`,
+      [since, intervalMs, BASE_REFRESH_BATCH],
+    );
+    since = found.rows[0]?.seen_at ?? since;
+    for (const row of found.rows) {
+      try {
+        const outcome = await options.refresh({
+          organizationId: row.organization_id,
+          repositoryId: row.repository_id,
+        });
+        console.info(JSON.stringify({
+          component: "projects",
+          event: "repository_base_refresh",
+          outcome,
+          repositoryId: row.repository_id,
+        }));
+      } catch (error) {
+        console.warn(JSON.stringify({
+          component: "projects",
+          event: "repository_base_refresh_failed",
+          repositoryId: row.repository_id,
+          errorClass: error instanceof Error ? error.name : typeof error,
+        }));
+      }
+    }
+  };
+
+  const tick = (): Promise<void> => {
+    running ??= sweep().catch(() => {}).finally(() => {
+      running = undefined;
+    });
+    return running;
+  };
+
+  return {
+    tick,
+    start() {
+      timer ??= setInterval(() => void tick(), intervalMs);
+    },
+    stop() {
+      if (timer !== undefined) clearInterval(timer);
+      timer = undefined;
+    },
+  };
+}
+
+export function transactOn(database: PgDatabase): Transact {
+  return (work) => withPgTransaction(database, work);
+}
