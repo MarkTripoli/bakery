@@ -16,7 +16,6 @@ concurrency:
 
 jobs:
   issue:
-    # Maintainers only: nobody outside the repository's collaborators triggers CI.
     if: github.event_name == 'issues'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -24,16 +23,23 @@ jobs:
       contents: read
       issues: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .tool-versions
       - name: Maintainers only
         id: maintainer
         env:
           GH_TOKEN: ${{ github.token }}
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: ""
           AUTHOR: ${{ github.event.issue.user.login }}
+          AUTHOR_TYPE: ${{ github.event.issue.user.type }}
+          AUTHOR_ID: ${{ github.event.issue.user.id }}
         run: |
-          # The event's author_association reads CONTRIBUTOR for a private
-          # organization member, so ask the repository who may write to it. A
-          # lookup that fails for any reason but "not a user with access" fails the
-          # job, so a broken gate shows red instead of silently skipping.
           err="$RUNNER_TEMP/maintainer.err"
           if level=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .permission 2>"$err"); then
             :
@@ -43,19 +49,15 @@ jobs:
             cat "$err" >&2
             exit 1
           fi
-          case "$level" in
-            admin|maintain|write) echo "allowed=true" >> "$GITHUB_OUTPUT" ;;
-            *) echo "allowed=false" >> "$GITHUB_OUTPUT"; echo "Skipped: $AUTHOR has $level access." ;;
-          esac
-      - if: steps.maintainer.outputs.allowed == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - if: steps.maintainer.outputs.allowed == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: .tool-versions
+          decision=$(LEVEL="$level" TRUSTED_APPS=.github/trusted-apps.json node --permission --allow-fs-read=scripts/authoring --allow-fs-read=.github/trusted-apps.json --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/maintainer-gate.ts)
+          why=$(jq -r .why <<<"$decision")
+          if [ "$(jq -r .allowed <<<"$decision")" = true ]; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+            echo "Allowed: $why"
+          else
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "Skipped: $why"
+          fi
       - name: Validate live issue metadata
         if: steps.maintainer.outputs.allowed == 'true'
         env:
@@ -78,16 +80,23 @@ jobs:
     outputs:
       open: ${{ steps.metadata.outputs.open }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .tool-versions
       - name: Maintainers only
         id: maintainer
         env:
           GH_TOKEN: ${{ github.token }}
+          NODE_OPTIONS: --import=./scripts/deploy/net-fence.mjs
+          BAKERY_NET_ALLOW: ""
           AUTHOR: ${{ github.event.pull_request.user.login }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
         run: |
-          # The event's author_association reads CONTRIBUTOR for a private
-          # organization member, so ask the repository who may write to it. A
-          # lookup that fails for any reason but "not a user with access" fails the
-          # job, so a broken gate shows red instead of silently skipping.
           err="$RUNNER_TEMP/maintainer.err"
           if level=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .permission 2>"$err"); then
             :
@@ -97,25 +106,16 @@ jobs:
             cat "$err" >&2
             exit 1
           fi
-          case "$level" in
-            admin|maintain|write) echo "allowed=true" >> "$GITHUB_OUTPUT" ;;
-            *)
-              echo "allowed=false" >> "$GITHUB_OUTPUT"
-              # A required check must never read green unvalidated: an outside
-              # contributor's PR fails here until a maintainer takes it over.
-              echo "::error::outside contributor ($AUTHOR has $level access): a maintainer must take this PR over"
-              exit 1
-              ;;
-          esac
-      - if: steps.maintainer.outputs.allowed == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          persist-credentials: false
-      - if: steps.maintainer.outputs.allowed == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: .tool-versions
+          decision=$(LEVEL="$level" TRUSTED_APPS=.github/trusted-apps.json node --permission --allow-fs-read=scripts/authoring --allow-fs-read=.github/trusted-apps.json --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/maintainer-gate.ts)
+          why=$(jq -r .why <<<"$decision")
+          if [ "$(jq -r .allowed <<<"$decision")" = true ]; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+            echo "Allowed: $why"
+          else
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "::error::$why"
+            exit 1
+          fi
       - name: Validate live PR and owning issue metadata
         id: metadata
         if: steps.maintainer.outputs.allowed == 'true'

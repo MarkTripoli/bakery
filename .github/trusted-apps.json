@@ -1,0 +1,10 @@
+{
+  "apps": [
+    {
+      "slug": "bakery-mini1-omarchy-tail3a2c06-ts",
+      "appId": 5974097,
+      "botUserId": 362558651,
+      "reason": "Bakery's own GitHub App, which opens Bakery's pull requests and issues"
+    }
+  ]
+}
