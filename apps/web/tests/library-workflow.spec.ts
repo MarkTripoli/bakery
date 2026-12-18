@@ -2126,7 +2126,7 @@ for (
         0,
       );
       if (viewport.name === "desktop") {
-        await expect.poll(async () => {
+        const ifInsideCanvas = async () => {
           const canvas = await page.locator(
             '[data-ui-region="workflow-canvas"]',
           )
@@ -2134,6 +2134,28 @@ for (
           const box = await page.locator("[data-group='if']").boundingBox();
           return canvas !== null && box !== null && box.x >= canvas.x &&
             box.x + box.width <= canvas.x + canvas.width;
+        };
+        await expect.poll(ifInsideCanvas).toBe(true);
+        const ifBox = page.locator("[data-group='if']");
+        const widthBeforeDrag = (await ifBox.boundingBox())?.width;
+        const handle = page.getByRole("separator", { name: "Resize panel" });
+        const grip = await handle.boundingBox();
+        if (grip === null) throw new Error("resize handle has no box");
+        const startX = grip.x + grip.width / 2;
+        const startY = grip.y + grip.height / 2;
+        await page.mouse.move(startX, startY);
+        await page.mouse.down();
+        await page.mouse.move(startX - 80, startY, { steps: 8 });
+        await page.mouse.up();
+        await expect.poll(async () => {
+          const canvas = await page.locator(
+            '[data-ui-region="workflow-canvas"]',
+          )
+            .boundingBox();
+          const box = await ifBox.boundingBox();
+          return canvas !== null && box !== null && box.x >= canvas.x &&
+            box.x < canvas.x + canvas.width &&
+            Math.abs(box.width - (widthBeforeDrag ?? 0)) < 1;
         }).toBe(true);
       }
       await page.mouse.move(600, 700);

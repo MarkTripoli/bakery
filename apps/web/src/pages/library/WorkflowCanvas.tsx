@@ -312,28 +312,29 @@ function Surface(props: WorkflowCanvasProps) {
     const before = lastWidth.current;
     lastWidth.current = width;
     if (
-      !refitPending.current || mode !== "editor" || before === 0 ||
-      before === width || bounds.w === 0 || width <= 2 * PAD
+      mode !== "editor" || before === 0 || before === width ||
+      bounds.w === 0 || width <= 2 * PAD
     ) {
       return;
     }
-    refitPending.current = false;
     const [viewX, viewY, scale] = stores.viewportStore.getState().transform;
+    const shifted = viewX + (width - before) / 2;
+    const clampX = (graphWidth: number) =>
+      graphWidth + 2 * PAD > width
+        ? PAD
+        : Math.min(Math.max(shifted, PAD), width - PAD - graphWidth);
+    if (!refitPending.current) {
+      flow.setViewport({ x: clampX(bounds.w * scale), y: viewY, zoom: scale });
+      return;
+    }
+    refitPending.current = false;
     const wanted = userZoom.current ?? scale;
     if (!panelOpen) {
       userZoom.current = null;
     }
     const fit = (width - 2 * PAD) / bounds.w;
     const zoom = Math.max(Math.min(0.5, fit), Math.min(wanted, fit));
-    const graphWidth = bounds.w * zoom;
-    const shifted = viewX + (width - before) / 2;
-    flow.setViewport({
-      x: graphWidth + 2 * PAD > width
-        ? PAD
-        : Math.min(Math.max(shifted, PAD), width - PAD - graphWidth),
-      y: viewY,
-      zoom,
-    });
+    flow.setViewport({ x: clampX(bounds.w * zoom), y: viewY, zoom });
   }, [width]);
 
   const rest = useRef<CanvasRest | null>(null);
