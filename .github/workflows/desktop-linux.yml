@@ -9,15 +9,17 @@ on:
     branches: [main]
     paths:
       - "apps/desktop/**"
-      - "apps/web/src/styles/legacy/foundations/**"
-      - "docs/technical-design/enterprise-mocks/fonts/**"
+      - "apps/web/src/styles/tailwind.css"
+      - "apps/web/src/styles/base.css"
+      - "apps/web/src/styles/fonts/**"
       - ".github/workflows/desktop-linux.yml"
   push:
     branches: [main]
     paths:
       - "apps/desktop/**"
-      - "apps/web/src/styles/legacy/foundations/**"
-      - "docs/technical-design/enterprise-mocks/fonts/**"
+      - "apps/web/src/styles/tailwind.css"
+      - "apps/web/src/styles/base.css"
+      - "apps/web/src/styles/fonts/**"
       - ".github/workflows/desktop-linux.yml"
   workflow_dispatch:
 
@@ -55,7 +57,7 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt,clippy
           rustup default stable
-      - name: Copy the web's tokens and typeface into the window page
+      - name: Copy the web's shadcn theme and typeface into the window page
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/desktop/scripts/sync-foundations.ts
       - name: Format and lint the Rust
         working-directory: apps/desktop

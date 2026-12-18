@@ -251,13 +251,20 @@ export function checkFailed(
   return { ...record, failed: input };
 }
 
-export type ProblemChip = "hidden" | "clean" | "problems" | "unchecked";
+export type ProblemChip =
+  | "hidden"
+  | "clean"
+  | "problems"
+  | "unchecked"
+  | "empty";
 
 export function problemChipOf(
   problemCount: number,
   unsent: boolean,
   check: CheckState,
+  stepless = false,
 ): ProblemChip {
+  if (stepless) return "empty";
   if (problemCount > 0) return "problems";
   if (check === "failed") return "unchecked";
   return unsent || check !== "answered" ? "hidden" : "clean";

@@ -240,7 +240,7 @@ export function RoutingRules(
                       {phone
                         ? (
                           <Button
-                            className="pointer-coarse:h-11"
+                            className="self-start pointer-coarse:h-11"
                             data-ui-region="routing-rule-remove"
                             aria-label={removeLabel}
                             disabled={disabled}

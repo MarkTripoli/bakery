@@ -76,6 +76,8 @@ const GIT_OPERATIONS = {
   "fetch-blobs": (o) =>
     o.length >= 3 && o.length <= MAX_FETCH_BLOBS + 2 && remote(o) &&
     o.slice(2).every((object) => OBJECT_ID.test(object)),
+  "fetch-base": (o) => o.length === 3 && remote(o) && COMMIT_SHA.test(o[2]),
+  "bundle-base": (o) => o.length === 0,
   "bundle-heads": (o) => o.length === 0,
   "fetch-bundle": (o) => o.length === 0,
   "ls-remote-auth": (o) =>

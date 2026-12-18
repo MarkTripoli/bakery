@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { connect, createServer, type Server } from "node:net";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   assert,
@@ -30,6 +30,8 @@ const relayScript = new URL(
   "../../apps/worker/scripts/egress-relay.ts",
   import.meta.url,
 ).pathname;
+
+const EGRESS_SCRATCH = "/tmp";
 
 type Result = { code: number | null; out: string; err: string };
 
@@ -151,6 +153,18 @@ test("inside the egress boundary the worker and its children reach a listed endp
   }
 });
 
+test("a listed name the host resolver also knows still resolves to its planned loopback address", async () => {
+  const name = hostname().toLowerCase();
+  const result = await runInside(
+    `${name}:443`,
+    `console.log(require("node:child_process").execFileSync("/usr/bin/getent", ["ahosts", ${
+      JSON.stringify(name)
+    }], { encoding: "utf8" }).split("\\n")[0].split(/\\s+/)[0]);`,
+  );
+  assertEquals(result.code, 0, result.err);
+  assertEquals(result.out.trim(), "127.77.0.1");
+});
+
 function ownBwrap(): { directory: string; path: string; log: string } {
   const directory = mkdtempSync("/var/tmp/bakery-own-bwrap-");
   const path = join(directory, "bwrap");
@@ -261,11 +275,13 @@ test("a bad allowlist stops the launch before the command runs", async () => {
 
 test("the relay and its scratch directory are gone when the command ends", async () => {
   const before = new Set(
-    readdirSync(tmpdir()).filter((name) => name.startsWith("bakery-egress-")),
+    readdirSync(EGRESS_SCRATCH).filter((name) =>
+      name.startsWith("bakery-egress-")
+    ),
   );
   const result = await runInside("127.0.0.1:9", "process.exit(3)");
   assertEquals(result.code, 3, result.err);
-  const after = readdirSync(tmpdir()).filter((name) =>
+  const after = readdirSync(EGRESS_SCRATCH).filter((name) =>
     name.startsWith("bakery-egress-") && !before.has(name)
   );
   assertEquals(after, []);

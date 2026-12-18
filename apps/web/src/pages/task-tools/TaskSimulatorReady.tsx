@@ -78,7 +78,10 @@ export function SimulatorReady(
     frames.restart();
   };
   return (
-    <div className="flex flex-col gap-2" data-ui-region="tool-simulator-ready">
+    <div
+      className="flex min-h-0 flex-auto flex-col gap-2"
+      data-ui-region="tool-simulator-ready"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <SmartphoneIcon aria-hidden="true" className="size-4" />
@@ -116,10 +119,8 @@ export function SimulatorReady(
         onError={frames.onError}
         onTap={inputOn ? input.tap : undefined}
         tabIndex={inputOn ? 0 : undefined}
-        onFocus={() =>
-          setFocused(true)}
-        onBlur={() =>
-          setFocused(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onKeyDown={inputOn ? (event) => forwardKey(event, input) : undefined}
         onPaste={inputOn ? (event) => forwardPaste(event, input) : undefined}
       />
@@ -146,7 +147,7 @@ export function SimulatorReady(
         )
         : null}
       <div
-        className="flex flex-col gap-2"
+        className="flex h-28 flex-none flex-col gap-2 overflow-y-auto"
         data-ui-region="tool-simulator-message"
       >
         {unanswered && !stopping

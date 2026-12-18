@@ -158,13 +158,11 @@ export function NavRail(
               {group}
             </span>
           )}
-        <ul
-          aria-label={group}
-          role="group"
-          className="m-0 grid list-none grid-cols-1 gap-[0.21875rem] p-0"
-        >
-          {run.map(row)}
-        </ul>
+        <div role="group" aria-label={group}>
+          <ul className="m-0 grid list-none grid-cols-1 gap-[0.21875rem] p-0">
+            {run.map(row)}
+          </ul>
+        </div>
       </li>,
     );
   }

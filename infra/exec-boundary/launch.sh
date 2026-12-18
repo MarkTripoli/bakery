@@ -9,11 +9,12 @@ RESTRICTION=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
 
 usage() {
   printf '%s\n' \
-    'usage: launch.sh [--bwrap PATH] (--exec PATH)... | --ro-root [--hide PATH]... [--ro PATH]... [--rw PATH]... [--symlink TARGET PATH]... [--env NAME]... [--no-net] [--kvm] [--hosts FILE] [--uid N] [--gid N] [--hostname NAME] [--proc] [--cwd DIR] -- COMMAND [ARG]...' \
+    'usage: launch.sh [--bwrap PATH] (--exec PATH)... | --ro-root [--hide PATH]... [--ro PATH]... [--rw PATH]... [--symlink TARGET PATH]... [--env NAME]... [--no-net] [--kvm] [--hosts FILE] [--name-service FILE] [--uid N] [--gid N] [--hostname NAME] [--proc] [--cwd DIR] -- COMMAND [ARG]...' \
     '--proc gives the command its own pid namespace and a fresh /proc; the launcher then stays as its parent, forwards TERM, INT and HUP to it and returns its exit status' \
     '--exec binds a binary and its libraries read-only; nothing else of the host tree is visible, so a listed shell script also needs its interpreter listed' \
     '--ro-root binds / read-only; --hide empties a path, then --ro and --rw rebind what must stay readable or writable' \
     '--kvm binds the host /dev/kvm into the private /dev when the host has it; no other host device is ever bound' \
+    '--hosts and --name-service replace /etc/hosts and /etc/nsswitch.conf, so a host resolver daemon cannot answer for a name the hosts file maps' \
     '--env passes one variable of the caller through; every other variable is cleared' \
     'exit 64 on bad usage, exit 70 when the boundary cannot be set up; the command never runs without it' >&2
   exit 64
@@ -47,6 +48,7 @@ proc=0
 hostname_value=
 cwd=
 hosts=
+name_service=
 uid=
 gid=
 while [ "$#" -gt 0 ]; do
@@ -79,6 +81,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --cwd) [ "$#" -ge 2 ] || usage; absolute "$2"; cwd=$2; shift 2 ;;
     --hosts) [ "$#" -ge 2 ] || usage; absolute "$2"; hosts=$2; shift 2 ;;
+    --name-service) [ "$#" -ge 2 ] || usage; absolute "$2"; name_service=$2; shift 2 ;;
     --uid | --gid)
       [ "$#" -ge 2 ] || usage
       case "$2" in
@@ -199,6 +202,10 @@ done
 if [ -n "$hosts" ]; then
   [ -f "$hosts" ] || refuse "missing $hosts"
   args+=(--ro-bind "$hosts" /etc/hosts)
+fi
+if [ -n "$name_service" ]; then
+  [ -f "$name_service" ] || refuse "missing $name_service"
+  args+=(--ro-bind "$name_service" /etc/nsswitch.conf)
 fi
 
 trial=("$TRUE")

@@ -1242,6 +1242,8 @@ export const WorkflowRuntimeImplementedAction = Object.freeze(
     CoordinationSplit: "coordination.split",
     PeopleTag: "people.tag",
     ChildRun: "workflow.child_run",
+    WorkflowStart: "workflow.start",
+    HumanAsk: "human.ask",
     ArtifactPublish: "artifact.publish",
     MemoryPromote: "memory.promote",
   } as const satisfies Record<string, WorkflowActionName>,
@@ -1269,6 +1271,8 @@ export const ENGINE_SETTLED_STEP_ACTIONS = Object.freeze(
     WorkflowRuntimeImplementedAction.ArtifactPublish,
     WorkflowRuntimeImplementedAction.MemoryPromote,
     WorkflowRuntimeImplementedAction.ChildRun,
+    WorkflowRuntimeImplementedAction.WorkflowStart,
+    WorkflowRuntimeImplementedAction.HumanAsk,
   ] as const,
 );
 

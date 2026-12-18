@@ -88,6 +88,8 @@ import {
   repairDisputeResult,
   repairRevisionMismatch,
   requireCleanHarnessWorktree,
+  baseSupplierFor,
+  type BaseBundleReader,
   startFreshFromPinnedBase,
   sha256Hex,
   spawnHarnessProcess,
@@ -193,6 +195,7 @@ export type PiHarnessOptions = {
   readonly repositoryFor: (
     assignment: JobAssignment,
   ) => string | Promise<string>;
+  readonly readBaseBundle?: BaseBundleReader;
   readonly timeLimitMs?: number;
   readonly piExecutable?: string;
   /** Model pattern passed as --model; pi folds the effort into the pattern suffix. */
@@ -1836,6 +1839,7 @@ async function executePiHarness(
     assignment.input,
     assignment.attemptId,
     "PI_HARNESS",
+    baseSupplierFor(options.readBaseBundle, assignment),
   );
   if (fresh) return fresh;
   const baseSha = await harnessHeadRevision(worktree, "PI_HARNESS");

@@ -36,9 +36,9 @@ const STATES = [
     name: "lost",
     marker: '[data-ui-component="sessionNowLine"][data-tone="warning"]',
   },
-  { name: "finished", marker: ".ui-session-thread__turn" },
+  { name: "finished", marker: '[data-part="turn"]' },
   { name: "empty", marker: '[data-ui-component="emptyState"]' },
-  { name: "wide", marker: ".ui-session-thread__usage" },
+  { name: "wide", marker: '[data-part="usage"]' },
   { name: "loading", marker: '[data-ui-component="skeleton"]' },
   { name: "error", marker: '[data-ui-component="inlineNotice"]' },
 ] as const;

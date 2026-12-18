@@ -4,6 +4,7 @@ import {
   SYSTEMD_UNIT_PROPERTIES,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import {
+  gitLauncherArgs,
   SERVER_DISPATCH_LAUNCHER,
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
   runBranchLauncherArgs,
@@ -425,6 +426,98 @@ test("the bundle operations read only run.bundle inside the git directory", () =
     "refs/bakery/candidate",
   ]);
   assertEquals(verified.args.at(-1), "refs/bakery/candidate^{commit}");
+});
+
+test("the base bundle operations fetch one commit and bundle it under a file size bound", () => {
+  const fetchArgs = [
+    "-c",
+    "credential.helper=",
+    "-c",
+    "core.askPass=",
+    "-c",
+    "http.followRedirects=false",
+    "-c",
+    "protocol.version=2",
+    "-c",
+    `http.curloptResolve=${pushPin}`,
+    "fetch",
+    "--no-tags",
+    "--depth=1",
+    "--",
+    pushUrl,
+    oid,
+  ];
+  const fetchMapped = gitLauncherArgs("/r.git", fetchArgs);
+  assertEquals(fetchMapped, ["fetch-base", "/r.git", pushUrl, pushPin, oid]);
+  const bundleMapped = gitLauncherArgs("/r.git", [
+    "bundle",
+    "create",
+    "--quiet",
+    "base.bundle",
+    "FETCH_HEAD",
+  ]);
+  assertEquals(bundleMapped, ["bundle-base", "/r.git"]);
+  const bound =
+    `--fsize=${gitLauncher.BASE_BUNDLE_BYTES}:${gitLauncher.BASE_BUNDLE_BYTES}`;
+  for (const mapped of [fetchMapped, bundleMapped]) {
+    assert(broker.argumentsAllowed("git", mapped), mapped.join(" "));
+    const plan = gitLauncher.gitPlan(mapped);
+    assert(plan.args.includes(bound), mapped.join(" "));
+  }
+  assertEquals(gitLauncher.gitPlan(fetchMapped).token, gitLauncher.READ_HEADER);
+  assert(!("token" in gitLauncher.gitPlan(bundleMapped)));
+  const ready = gitLauncher.withToken(
+    gitLauncher.gitPlan(fetchMapped),
+    "ghs_readToken\n",
+  );
+  assertEquals(ready.env.GIT_CONFIG_COUNT, "1");
+  assertEquals(ready.env.GIT_CONFIG_KEY_0, "http.extraHeader");
+  assertEquals(
+    ready.env.GIT_CONFIG_VALUE_0,
+    `Authorization: Basic ${btoa("x-access-token:ghs_readToken")}`,
+  );
+  assert(!ready.args.some((arg: string) => arg.includes("ghs_readToken")));
+  assert(!ready.args.some((arg: string) => /extraheader/i.test(arg)));
+  assertEquals(ready.env[gitLauncher.PUSH_TOKEN_VARIABLE], undefined);
+  const fetched = gitLauncher.gitPlan(fetchMapped);
+  assertEquals(fetched.args.slice(-6), [
+    "fetch",
+    "--no-tags",
+    "--depth=1",
+    "--",
+    pushUrl,
+    oid,
+  ]);
+  const bundled = gitLauncher.gitPlan(bundleMapped);
+  assertEquals(bundled.args.slice(-5), [
+    "bundle",
+    "create",
+    "--quiet",
+    "/r.git/base.bundle",
+    "FETCH_HEAD",
+  ]);
+  assertEquals(bundled.env, gitLauncher.environment(""));
+  for (
+    const argv of [
+      ["fetch-base", "/r.git", pushUrl, pushPin, "main"],
+      ["fetch-base", "/r.git", pushUrl, pushPin, "a".repeat(39)],
+      ["fetch-base", "/r.git", "file:///r.git", pushPin, oid],
+      ["fetch-base", "/r.git", pushUrl, "evil.test:443:1.2.3.4", oid],
+      ["bundle-base", "/r.git", "HEAD"],
+    ]
+  ) {
+    assertEquals(gitLauncher.gitPlan(argv), { refused: 64 }, argv.join(" "));
+  }
+  assert(
+    !broker.argumentsAllowed("git", [
+      "fetch-base",
+      "/r.git",
+      pushUrl,
+      pushPin,
+      "main",
+    ]),
+  );
+  assert(!broker.argumentsAllowed("git", ["bundle-base", "/r.git", "HEAD"]));
 });
 
 test("the authenticated operations take the token from stdin, never argv", () => {

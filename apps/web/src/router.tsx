@@ -127,6 +127,7 @@ import { InstallationRestorePage } from "./pages/InstallationRestorePage.tsx";
 import { InstallationUpdatesPage } from "./pages/InstallationUpdatesPage.tsx";
 import { InstallationUsagePage } from "./pages/InstallationUsagePage.tsx";
 import { DeliveryPage } from "./pages/DeliveryPage.tsx";
+import { OverviewPage } from "./pages/overview/OverviewPage.tsx";
 import { AccessPage } from "./pages/AccessPage.tsx";
 import { SettingsIndexPage } from "./pages/SettingsIndexPage.tsx";
 import { ProfilePage } from "./pages/ProfilePage.tsx";
@@ -259,6 +260,18 @@ export const routeCoverage = [
       "stale",
       "offline",
       "long-copy",
+    ],
+  },
+  {
+    id: "overview",
+    path: "/overview",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "offline",
     ],
   },
   {
@@ -1886,6 +1899,15 @@ function validateFilesSearch(
       : {}),
   };
 }
+
+const overviewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/overview",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <OverviewPage />,
+  errorComponent: ProtectedRouteError,
+});
 
 const deliveryRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -3748,6 +3770,7 @@ const routeTree = rootRoute.addChildren([
   installationBackupsRoute,
   installationBackupsSettingsRoute,
   deliveryRoute,
+  overviewRoute,
   installationAuditRoute,
   installationIntegrationsRoute,
   organizationAccessLayoutRoute.addChildren([

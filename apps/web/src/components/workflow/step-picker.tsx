@@ -29,6 +29,7 @@ export type StepPickerLabels = Readonly<{
   move: string;
   add: string;
   chips: string;
+  list: string;
 }>;
 
 export type StepPickerProps = Readonly<{
@@ -181,7 +182,7 @@ export function StepPicker(
       {chips.length > 2 && (
         <div
           aria-label={labels.chips}
-          className="-mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]"
+          className="flex shrink-0 flex-wrap gap-1.5"
           data-picker-chips="true"
           role="group"
         >
@@ -210,7 +211,7 @@ export function StepPicker(
         </div>
       )}
       <div
-        aria-label={labels.search}
+        aria-label={labels.list}
         className="flex min-h-24 flex-[0_1_auto] flex-col gap-1 overflow-y-auto data-[picker-fade-bottom=true]:[mask-image:linear-gradient(to_bottom,black_calc(100%-var(--space-6)),transparent)] data-[picker-fade-top=true]:[mask-image:linear-gradient(to_bottom,transparent,black_var(--space-6))] data-[picker-fade-top=true]:data-[picker-fade-bottom=true]:[mask-image:linear-gradient(to_bottom,transparent,black_var(--space-6),black_calc(100%-var(--space-6)),transparent)]"
         data-picker-fade-bottom={fade.bottom ? "true" : undefined}
         data-picker-fade-top={fade.top ? "true" : undefined}

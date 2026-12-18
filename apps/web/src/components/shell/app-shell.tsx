@@ -189,7 +189,7 @@ export function AppShell(
           )
           : null}
         <div
-          className="ui-toast-region"
+          className="pointer-events-none sticky bottom-[calc(var(--space-6)+env(safe-area-inset-bottom))] z-(--layer-tooltip) flex h-0 flex-col items-center justify-end gap-2 px-4 max-[743px]:bottom-[calc(var(--space-16)+var(--space-3)+env(safe-area-inset-bottom))] max-[743px]:[body:has([data-slot=inbox-frame][data-state=selecting])_&]:bottom-[calc(var(--space-16)+var(--space-12)+var(--space-3)+env(safe-area-inset-bottom))]"
           data-slot="toast-region"
           ref={setToastRegion}
         />

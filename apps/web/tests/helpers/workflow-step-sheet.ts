@@ -11,6 +11,12 @@ export async function openStepSheet(page: Page): Promise<void> {
   if (!onPhone(page) || await stepPanel(page).isVisible()) return;
   await page.getByTestId("editor-step-bar").click();
   await expect(stepPanel(page)).toBeVisible();
+  await stepPanel(page).evaluate(async (panel) => {
+    const sheet = panel.closest("[data-slot='sheet-content']") ?? panel;
+    await Promise.all(
+      sheet.getAnimations().map((motion) => motion.finished),
+    );
+  });
 }
 
 export async function selectStep(page: Page, id: string): Promise<void> {

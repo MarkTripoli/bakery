@@ -69,6 +69,8 @@ import {
   repairDisputeResult,
   repairRevisionMismatch,
   requireCleanHarnessWorktree,
+  baseSupplierFor,
+  type BaseBundleReader,
   startFreshFromPinnedBase,
   runBoundedHarness,
   traceEnvironment,
@@ -226,6 +228,7 @@ export type ClaudeHarnessOptions = {
   readonly repositoryFor: (
     assignment: JobAssignment,
   ) => string | Promise<string>;
+  readonly readBaseBundle?: BaseBundleReader;
   readonly timeLimitMs?: number;
   /** Time limit of one coordinator turn; defaults to 180000 ms. */
   readonly coordinatorTimeLimitMs?: number;
@@ -1499,7 +1502,7 @@ function claudeFinalText(
   return typeof result === "string" ? result : state.answerText.join("\n\n");
 }
 
-function claudeAddedDirectories(
+export function claudeAddedDirectories(
   context: Extract<HarnessContext, { ok: true }>,
 ): string[] {
   const directories = [
@@ -1509,7 +1512,9 @@ function claudeAddedDirectories(
   return directories.flatMap((directory) => ["--add-dir", directory]);
 }
 
-function claudeSkillEditDenials(directories: readonly string[]): string[] {
+export function claudeSkillEditDenials(
+  directories: readonly string[],
+): string[] {
   return directories.map((directory) => `Edit(/${directory}/**)`);
 }
 
@@ -1563,6 +1568,7 @@ async function executeClaudeHarness(
     assignment.input,
     assignment.attemptId,
     "CLAUDE_HARNESS",
+    baseSupplierFor(options.readBaseBundle, assignment),
   );
   if (fresh) return fresh;
   const baseSha = await harnessHeadRevision(worktree, "CLAUDE_HARNESS");

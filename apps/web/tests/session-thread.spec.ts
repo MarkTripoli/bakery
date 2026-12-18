@@ -7,7 +7,7 @@ import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 async function open(page: Page, state: string) {
   await mockAuthenticatedSession(page);
   await page.goto(`/__fixtures__/session-thread/${state}`);
-  await expect(page.locator('[data-ui-component="sessionThread"]')).toBeVisible(
+  await expect(page.locator("[data-ui-component=sessionThread]")).toBeVisible(
     {
       timeout: 15_000,
     },
@@ -16,7 +16,7 @@ async function open(page: Page, state: string) {
 
 test("a turn's work folds under a counts-only summary that is a real button", async ({ page }) => {
   await open(page, "running");
-  const summaries = page.locator(".ui-session-thread__summary");
+  const summaries = page.locator("[data-part=summary]");
   // The newest turn of a running session opens, and so does any turn with a failure.
   const newest = summaries.last();
   await expect(newest).toHaveAttribute("aria-expanded", "true");
@@ -24,14 +24,14 @@ test("a turn's work folds under a counts-only summary that is a real button", as
   // The chevron is part of the control, at its start, with its own space below
   // the message above it.
   const box = await newest.boundingBox();
-  const above = await page.locator(".ui-session-thread__turn").last()
-    .locator(".ui-conversation-message").boundingBox();
+  const above = await page.locator("[data-part=turn]").last()
+    .locator("[data-ui-component=conversationMessage]").boundingBox();
   expect(box!.y - (above!.y + above!.height)).toBeGreaterThanOrEqual(8);
   await newest.click();
   await expect(newest).toHaveAttribute("aria-expanded", "false");
   await expect(
-    page.locator(".ui-session-thread__turn").last().locator(
-      ".ui-activity-line",
+    page.locator("[data-part=turn]").last().locator(
+      "[data-ui-component=activityLine]",
     ),
   ).toHaveCount(0);
   await newest.click();
@@ -40,7 +40,9 @@ test("a turn's work folds under a counts-only summary that is a real button", as
 
 test("a failed step opens itself, shows its output and is not red alone", async ({ page }) => {
   await open(page, "running");
-  const failed = page.locator('.ui-activity-line[data-tone="danger"]').first();
+  const failed = page.locator(
+    "[data-ui-component=activityLine][data-tone=danger]",
+  ).first();
   await expect(failed).toBeVisible();
   // A different icon from a step that went well, and text in the full ink.
   const colors = await page.evaluate(() => {
@@ -49,12 +51,12 @@ test("a failed step opens itself, shows its output and is not red alone", async 
     return {
       failed: ink(
         document.querySelector(
-          '.ui-activity-line[data-tone="danger"] .ui-activity-line__row',
+          "[data-ui-component=activityLine][data-tone=danger] [data-part=row]",
         ),
       ),
       ok: ink(
         document.querySelector(
-          '.ui-activity-line[data-tone="neutral"] .ui-activity-line__row',
+          "[data-ui-component=activityLine][data-tone=neutral] [data-part=row]",
         ),
       ),
     };
@@ -62,17 +64,17 @@ test("a failed step opens itself, shows its output and is not red alone", async 
   expect(colors.failed).not.toBe(colors.ok);
   const shapes = await page.evaluate(() => {
     const shape = (selector: string) =>
-      document.querySelector(`${selector} .ui-activity-line__icon svg`)
+      document.querySelector(`${selector} [data-part=icon] svg`)
         ?.innerHTML ?? "";
     return {
-      failed: shape('.ui-activity-line[data-tone="danger"]'),
-      ok: shape('.ui-activity-line[data-tone="neutral"]'),
+      failed: shape("[data-ui-component=activityLine][data-tone=danger]"),
+      ok: shape("[data-ui-component=activityLine][data-tone=neutral]"),
     };
   });
   expect(shapes.failed).not.toBe("");
   expect(shapes.failed).not.toBe(shapes.ok);
   // The output of the failure is open and capped at 240px, scrolling inside.
-  const output = page.locator(".ui-session-thread__terminal").first();
+  const output = page.locator("[data-part=terminal]").first();
   await expect(output).toBeVisible();
   const height = await output.evaluate((node) =>
     node.getBoundingClientRect().height
@@ -82,7 +84,7 @@ test("a failed step opens itself, shows its output and is not red alone", async 
 
 test("usage ends the turn as fine print, formatted, with no icon and no time", async ({ page }) => {
   await open(page, "running");
-  const usage = page.locator(".ui-session-thread__usage");
+  const usage = page.locator("[data-part=usage]");
   await expect(usage).toHaveText("1,240 tokens in, 860 out, $0.0042");
   await expect(usage.locator("svg")).toHaveCount(0);
   await expect(usage.locator("time")).toHaveCount(0);
@@ -90,13 +92,13 @@ test("usage ends the turn as fine print, formatted, with no icon and no time", a
 
 test("every time shares one right-hand edge, and a path never wraps", async ({ page }) => {
   await open(page, "running");
-  const edges = await page.locator(".ui-activity-line__time").evaluateAll(
+  const edges = await page.locator("[data-part=time]").evaluateAll(
     (nodes) =>
       nodes.map((node) => Math.round(node.getBoundingClientRect().right)),
   );
   expect(edges.length).toBeGreaterThan(3);
   expect(new Set(edges).size, JSON.stringify(edges)).toBe(1);
-  const path = page.locator(".ui-session-path").first();
+  const path = page.locator("[data-part=path]").first();
   const height = await path.evaluate((node) =>
     node.getBoundingClientRect().height
   );
@@ -105,7 +107,7 @@ test("every time shares one right-hand edge, and a path never wraps", async ({ p
 
 test("names and paths are monospace, left to right and not translated", async ({ page }) => {
   await open(page, "running");
-  const attributes = await page.locator(".ui-session-path").first().evaluate(
+  const attributes = await page.locator("[data-part=path]").first().evaluate(
     (node) => ({
       dir: node.getAttribute("dir"),
       translate: node.getAttribute("translate"),
@@ -117,19 +119,21 @@ test("names and paths are monospace, left to right and not translated", async ({
     translate: "no",
     title: "apps/server/src/modules/upload/retry.ts",
   });
-  const family = await page.locator(".ui-activity-line .ui-data-text").first()
+  const family = await page.locator(
+    "[data-ui-component=activityLine] [data-part=data-text]",
+  ).first()
     .evaluate((node) => getComputedStyle(node).fontFamily);
   expect(family.toLowerCase()).toContain("mono");
 });
 
 test("every line is at least 28px tall, and the author's name is a label, not a heading", async ({ page }) => {
   await open(page, "running");
-  const heights = await page.locator(".ui-activity-line__row").evaluateAll(
+  const heights = await page.locator("[data-part=row]").evaluateAll(
     (nodes) => nodes.map((node) => node.getBoundingClientRect().height),
   );
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(28);
   const weight = await page.locator(
-    '.ui-conversation-message[data-appearance="plain"] strong',
+    "[data-ui-component=conversationMessage][data-appearance=plain] strong",
   ).first().evaluate((node) => getComputedStyle(node).fontWeight);
   expect(weight).toBe("500");
 });
@@ -137,7 +141,7 @@ test("every line is at least 28px tall, and the author's name is a label, not a 
 test("only a person's message is boxed", async ({ page }) => {
   await open(page, "running");
   const borders = await page.locator(
-    ".ui-session-thread .ui-conversation-message",
+    "[data-ui-component=sessionThread] [data-ui-component=conversationMessage]",
   )
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
@@ -154,7 +158,7 @@ test("only a person's message is boxed", async ({ page }) => {
 
 test("J and K move between messages, Enter folds the work, End jumps to the latest", async ({ page }) => {
   await open(page, "running");
-  const first = page.locator(".ui-session-thread__summary").first();
+  const first = page.locator("[data-part=summary]").first();
   await first.focus();
   await page.keyboard.press("j");
   const focused = () =>
@@ -168,7 +172,7 @@ test("J and K move between messages, Enter folds the work, End jumps to the late
   expect(afterK).not.toBe(afterJ);
   // Enter on a focused message folds or opens its work.
   const turn = page.locator(`[data-turn="${afterK}"]`);
-  const summary = turn.locator(".ui-session-thread__summary");
+  const summary = turn.locator("[data-part=summary]");
   if (await summary.count()) {
     const before = await summary.getAttribute("aria-expanded");
     await page.keyboard.press("Enter");
@@ -183,12 +187,16 @@ test("J and K move between messages, Enter folds the work, End jumps to the late
 
 test("past 30 lines a turn shows the first 30 and Show N more", async ({ page }) => {
   await open(page, "wide");
-  const turn = page.locator(".ui-session-thread__turn").nth(1);
-  await expect(turn.locator(".ui-activity-line")).toHaveCount(30);
+  const turn = page.locator("[data-part=turn]").nth(1);
+  await expect(turn.locator("[data-ui-component=activityLine]")).toHaveCount(
+    30,
+  );
   const more = turn.getByRole("button", { name: "Show 12 more" });
   await expect(more).toBeVisible();
   await more.click();
-  await expect(turn.locator(".ui-activity-line")).toHaveCount(42);
+  await expect(turn.locator("[data-ui-component=activityLine]")).toHaveCount(
+    42,
+  );
   await expect(more).toHaveCount(0);
 });
 
@@ -207,15 +215,15 @@ test("the now line is the only live region, and it names what is running", async
   await open(page, "running");
   await expect(
     page.locator(
-      ".ui-session-thread [aria-live]:not([data-ui-component=sessionNowLine])",
+      "[data-ui-component=sessionThread] [aria-live]:not([data-ui-component=sessionNowLine])",
     ),
   ).toHaveCount(0);
-  const now = page.locator('[data-ui-component="sessionNowLine"]');
+  const now = page.locator("[data-ui-component=sessionNowLine]");
   await expect(now).toHaveCount(1);
   await expect(now).toHaveAttribute("role", "status");
   await expect(now).toContainText("Running run_tests…");
   // The elapsed time at the edge is never announced.
-  await expect(now.locator(".ui-session-now__elapsed")).toHaveAttribute(
+  await expect(now.locator("[data-part=elapsed]")).toHaveAttribute(
     "aria-hidden",
     "true",
   );
@@ -223,26 +231,28 @@ test("the now line is the only live region, and it names what is running", async
 
 test("a failed session says so once, in the now line, and has no second row", async ({ page }) => {
   await open(page, "failed");
-  const now = page.locator('[data-ui-component="sessionNowLine"]');
+  const now = page.locator("[data-ui-component=sessionNowLine]");
   await expect(now).toContainText("Session failed.");
   await expect(now).toContainText("The signing key expired on 2026-11-02.");
   await expect(page.getByText("Session failed", { exact: false })).toHaveCount(
     1,
   );
-  await expect(page.locator(".ui-session-thread__end")).toHaveCount(0);
+  await expect(page.locator("[data-part=end]")).toHaveCount(0);
 });
 
 test(
   "there is no bar above the thread, and the shortcuts button takes no height",
   async ({ page }, testInfo) => {
     await open(page, "running");
-    await expect(page.locator(".ui-session-thread__bar")).toHaveCount(0);
+    await expect(page.locator("[data-part=bar]")).toHaveCount(0);
     const gap = await page.evaluate(() => {
-      const thread = document.querySelector(".ui-session-thread")!
+      const thread = document.querySelector(
+        "[data-ui-component=sessionThread]",
+      )!
         .getBoundingClientRect();
-      const first = document.querySelector(".ui-session-thread__turn")!
+      const first = document.querySelector("[data-part=turn]")!
         .getBoundingClientRect();
-      const help = document.querySelector(".ui-session-thread__help")!
+      const help = document.querySelector("[data-part=help]")!
         .getBoundingClientRect();
       return {
         top: first.top - thread.top,
@@ -254,7 +264,7 @@ test(
     expect(gap.top).toBeLessThanOrEqual(1);
     if (testInfo.project.name === "mobile") {
       // A touch screen has no keys, and a tooltip cannot be opened there.
-      await expect(page.locator(".ui-session-thread__help")).toBeHidden();
+      await expect(page.locator("[data-part=help]")).toBeHidden();
       return;
     }
     expect(Math.abs(gap.helpRight - gap.threadRight)).toBeLessThanOrEqual(1);
@@ -269,9 +279,9 @@ test("the message box, the times and the thread share one right-hand edge", asyn
         document.querySelector(selector)!.getBoundingClientRect().right,
       );
     return [
-      right(".ui-conversation-message[data-appearance=card]"),
-      right(".ui-activity-line__row"),
-      right(".ui-session-thread"),
+      right("[data-ui-component=conversationMessage][data-appearance=card]"),
+      right("[data-part=row]"),
+      right("[data-ui-component=sessionThread]"),
     ];
   });
   expect(new Set(edges).size, JSON.stringify(edges)).toBe(1);
@@ -279,7 +289,7 @@ test("the message box, the times and the thread share one right-hand edge", asyn
 
 test("a lost connection offers Try now and keeps the thread", async ({ page }) => {
   await open(page, "lost");
-  const now = page.locator('[data-ui-component="sessionNowLine"]');
+  const now = page.locator("[data-ui-component=sessionNowLine]");
   await expect(now).toContainText(
     "Connection lost. Reconnecting… Last update 2 min ago.",
   );
@@ -291,33 +301,33 @@ test("a lost connection offers Try now and keeps the thread", async ({ page }) =
       return box.top + box.height / 2;
     };
     return [
-      mid(node.querySelector(".ui-session-now__text")!),
+      mid(node.querySelector("[data-part=now-text]")!),
       mid(node.querySelector("button")!),
     ];
   });
   expect(Math.abs(centres[0] - centres[1])).toBeLessThanOrEqual(2);
-  await expect(page.locator(".ui-session-thread__turn").first()).toBeVisible();
+  await expect(page.locator("[data-part=turn]").first()).toBeVisible();
 });
 
 test("a finished session folds to one line per message and ends in a completed row", async ({ page }) => {
   await open(page, "finished");
   for (
-    const summary of await page.locator(".ui-session-thread__summary").all()
+    const summary of await page.locator("[data-part=summary]").all()
   ) {
     await expect(summary).toHaveAttribute("aria-expanded", "false");
   }
-  await expect(page.locator(".ui-session-thread__end")).toHaveAttribute(
+  await expect(page.locator("[data-part=end]")).toHaveAttribute(
     "data-outcome",
     "completed",
   );
-  await expect(page.locator('[data-ui-component="sessionNowLine"]'))
+  await expect(page.locator("[data-ui-component=sessionNowLine]"))
     .toHaveCount(0);
 });
 
 test("the loading, empty and error states say what to do", async ({ page }) => {
   await mockAuthenticatedSession(page);
   await page.goto("/__fixtures__/session-thread/loading");
-  await expect(page.locator('[data-ui-component="skeleton"]').first())
+  await expect(page.locator("[data-ui-component=skeleton]").first())
     .toBeVisible({
       timeout: 15_000,
     });
@@ -336,7 +346,7 @@ test("the loading, empty and error states say what to do", async ({ page }) => {
 test("the shimmer stops under reduced motion and the ellipsis stays", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, "running");
-  const text = page.locator(".ui-session-now__text");
+  const text = page.locator("[data-part=now-text]");
   const animation = await text.evaluate((node) =>
     getComputedStyle(node).animationName
   );

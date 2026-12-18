@@ -5,6 +5,7 @@ SLEEP=/usr/bin/sleep
 READLINK=/usr/bin/readlink
 ID=/usr/bin/id
 LN=/usr/bin/ln
+SCRATCH=/tmp
 
 usage() {
   printf '%s\n' \
@@ -47,7 +48,7 @@ if [ -n "$bwrap" ]; then
 fi
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P) || refuse "unreadable launcher directory"
-runtime=$("$MKTEMP" -d -t bakery-egress-XXXXXXXX) || refuse "no scratch directory"
+runtime=$("$MKTEMP" -d -p "$SCRATCH" bakery-egress-XXXXXXXX) || refuse "no scratch directory"
 outer=
 sandbox=
 
@@ -57,7 +58,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-"$node" "$script" plan "$allow" "$runtime/hosts" "$runtime/map" "$runtime/addresses" || refuse "bad egress allowlist"
+"$node" "$script" plan "$allow" "$runtime/hosts" "$runtime/map" "$runtime/addresses" "$runtime/nsswitch.conf" || refuse "bad egress allowlist"
 if [ -n "$relay_socket" ]; then
   [[ $relay_socket == /* && -S $relay_socket ]] || refuse "no relay socket"
   "$LN" -s "$relay_socket" "$runtime/relay.sock" || refuse "cannot link the relay socket"

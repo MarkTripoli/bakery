@@ -351,6 +351,17 @@
         "contains": "repository-source"
       }
     },
+    "worker.repositoryBaseBundle": {
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/execution/routes.ts",
+        "literal": "/v1/job-attempts/:id/repository-base-bundle"
+      },
+      "test": {
+        "file": "tests/unit/repository-base-bundle-route_test.ts",
+        "contains": "repository-base-bundle"
+      }
+    },
     "worker.result": {
       "state": "served-outside-registry",
       "route": {
@@ -880,6 +891,10 @@
       "repair_allowances": {
         "module": "delivery",
         "migration": "apps/server/src/modules/delivery/migrations/bakery/0330_repair_allowances.sql"
+      },
+      "repository_base_refreshes": {
+        "module": "projects",
+        "migration": "apps/server/src/modules/projects/migrations/bakery/0454_repository_base_refreshes.sql"
       },
       "repository_onboardings": {
         "module": "projects",

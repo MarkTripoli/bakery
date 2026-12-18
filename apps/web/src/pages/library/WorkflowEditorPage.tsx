@@ -27,6 +27,12 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -234,6 +240,7 @@ import {
   canUse,
   newestFirst,
   newestPublished,
+  readoutCounts,
   stepName,
 } from "./workflow-state.ts";
 import {
@@ -1708,14 +1715,23 @@ export function WorkflowEditorPage(
   >(null);
 
   const problemCount = rows.length;
-  const fixRow = rows.find((row): row is ProblemRow & { stepId: string } =>
-    row.stepId !== null
+  const firstFlagged = stepsOfTree(tree).find((one) =>
+    problemsByStep.has(one.id)
   );
-  const selectStep = (id: string) => {
+  const stepless = steps.length === 0 && rawSteps !== null &&
+    rawSteps.length === 0;
+  const counts = readoutCounts(
+    stepsOfTree(tree),
+    new Set(problemsByStep.keys()),
+  );
+  const openStep = (id: string) => {
     setHistoryOpen(false);
     selectedFromCard.current = true;
     setStepSheetOpen(viewport === "tablet");
     setSelectedId(id);
+  };
+  const selectStep = (id: string) => {
+    openStep(id);
     focusBlock(id);
   };
   const [startChosen, setStartChosen] = useState(false);
@@ -2620,12 +2636,7 @@ export function WorkflowEditorPage(
                     ? {}
                     : { addAfter, addBefore, offer: GROUP_STEP_TYPES })}
                   onAdd={(afterId) => setPickerAfter(afterId)}
-                  onSelect={reading ? () => undefined : (id) => {
-                    setHistoryOpen(false);
-                    selectedFromCard.current = true;
-                    setStepSheetOpen(viewport === "tablet");
-                    setSelectedId(id);
-                  }}
+                  onSelect={reading ? () => undefined : openStep}
                   {...(reading ? {} : { onClear: closePanel })}
                   onViewAsCode={() => setCodeOpen(true)}
                   pickerAt={pickerAfter}
@@ -2755,7 +2766,12 @@ export function WorkflowEditorPage(
       : null
   );
   const notSaved = unsent;
-  const chip = problemChipOf(problemCount, notSaved, checkState);
+  const chip = problemChipOf(
+    problemCount,
+    notSaved,
+    checkState,
+    stepless,
+  );
   const checkAgain = () => checkNow(steps, editor.edits);
   const problems = viewed !== null || chip === "hidden"
     ? null
@@ -2775,6 +2791,14 @@ export function WorkflowEditorPage(
         </Button>
       </div>
     )
+    : chip === "empty"
+    ? (
+      <span data-testid="editor-problems">
+        <ToneDot tone="neutral">
+          {translate("library.editor.emptyToPublish" as never)}
+        </ToneDot>
+      </span>
+    )
     : chip === "clean"
     ? (
       <span data-testid="editor-problems">
@@ -2789,9 +2813,14 @@ export function WorkflowEditorPage(
         onClick={() => setProblemsOpen(true)}
       >
         <ToneDot tone="warning">
-          {translate("library.editor.check.fix" as never, {
-            count: problemCount,
-          })}
+          {counts.toFix > 0 && counts.toFix < problemCount
+            ? translate("library.editor.check.fixInSteps" as never, {
+              count: problemCount,
+              steps: counts.toFix,
+            })
+            : translate("library.editor.check.fix" as never, {
+              count: problemCount,
+            })}
         </ToneDot>
         <ChevronDownIcon aria-hidden="true" />
       </Button>
@@ -2865,7 +2894,7 @@ export function WorkflowEditorPage(
       </PopoverContent>
     </Popover>
   );
-  const publishButton = (
+  const publishReady = (
     <Button
       aria-busy={publishAfterSave || undefined}
       disabled={publishAfterSave}
@@ -2877,6 +2906,25 @@ export function WorkflowEditorPage(
       {translate("library.editor.publish" as never)}
     </Button>
   );
+  const publishButton = !stepless ? publishReady : (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            data-testid="editor-publish-empty"
+            tabIndex={0}
+          >
+            <Button disabled>
+              {translate("library.editor.publish" as never)}
+            </Button>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>
+          {translate("library.editor.publish.emptyWhy" as never)}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
 
   const titleButtons = (
     <div className="flex flex-wrap items-center gap-2">
@@ -2885,16 +2933,17 @@ export function WorkflowEditorPage(
       {reading ? null : publishButton}
     </div>
   );
-  const titleActions = viewed !== null
-    ? moreMenu
-    : (
-      <div className="bakery-page-header__actions flex flex-wrap items-center gap-2">
-        <p className="m-0 text-sm text-foreground/70" role="status">
-          {stateWord}
-        </p>
-        {titleButtons}
-      </div>
-    );
+  const titleActions = viewed !== null ? moreMenu : (
+    <div
+      className="flex flex-wrap items-center gap-3"
+      data-part="header-actions"
+    >
+      <p className="m-0 text-sm text-foreground/70" role="status">
+        {stateWord}
+      </p>
+      {titleButtons}
+    </div>
+  );
   const eyebrow = (
     <p
       className="m-0 text-xs tracking-(--tracking-eyebrow) text-muted-foreground uppercase"
@@ -2915,12 +2964,6 @@ export function WorkflowEditorPage(
         })}
     </p>
   );
-  const agentSteps =
-    steps.filter((one) =>
-      one.uses !== APPROVAL_ACTION && one.uses !== NOTIFY_ACTION
-    ).length;
-  const approvalSteps = steps.filter((one) => one.uses === APPROVAL_ACTION)
-    .length;
   const readouts = showsSteps
     ? (
       <div
@@ -2929,22 +2972,22 @@ export function WorkflowEditorPage(
       >
         <ReadoutTile
           label={translate("library.editor.readout.steps" as never)}
-          value={steps.length}
+          value={counts.steps}
         />
         <ReadoutTile
           label={translate("library.editor.readout.agents" as never)}
-          value={agentSteps}
+          value={counts.agents}
         />
         <ReadoutTile
           label={translate("library.editor.readout.approvals" as never)}
-          value={approvalSteps}
+          value={counts.approvals}
         />
-        {fixRow === undefined || viewed !== null ? null : (
+        {firstFlagged === undefined || viewed !== null ? null : (
           <ReadoutButton
             label={translate("library.editor.readout.needsSetup" as never)}
-            onClick={() => selectStep(fixRow.stepId)}
+            onClick={() => selectStep(firstFlagged.id)}
             unit={translate("library.editor.readout.toFix" as never)}
-            value={problemCount}
+            value={counts.toFix}
           />
         )}
       </div>

@@ -180,6 +180,19 @@ function handlerFor(
       });
     };
   }
+  if (
+    action === WorkflowRuntimeImplementedAction.WorkflowStart ||
+    action === WorkflowRuntimeImplementedAction.HumanAsk
+  ) {
+    const { input } = WORKFLOW_ACTION_METADATA[action];
+    return (value) => {
+      parser(schemas, input).parse(value);
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "workflow_chain_step_settled_by_engine" },
+      });
+    };
+  }
   if (action === WorkflowRuntimeImplementedAction.ArtifactPublish) {
     const { input } = WORKFLOW_ACTION_METADATA[action];
     return (value) => {

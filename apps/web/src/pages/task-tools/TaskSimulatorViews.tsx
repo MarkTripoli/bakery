@@ -128,7 +128,10 @@ function HowToToggle(
 function HowToList({ machine }: Readonly<{ machine: string }>) {
   const message = useSimulatorMessage();
   return (
-    <div className="flex flex-col gap-2" data-ui-region="tool-simulator-howto">
+    <div
+      className="flex flex-col gap-2 justify-self-center text-start"
+      data-ui-region="tool-simulator-howto"
+    >
       <p className="text-sm text-foreground/70">
         {message("howto.title", { machine })}
       </p>

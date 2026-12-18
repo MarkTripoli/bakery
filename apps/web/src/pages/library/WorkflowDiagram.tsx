@@ -6,6 +6,7 @@ import {
   Suspense,
   useId,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { IconGlyph } from "@/components/icon-glyph";
@@ -223,7 +224,11 @@ export function WorkflowDiagram(
   };
   const pickerHeading = (afterId: string | null): string =>
     afterId === null
-      ? translate("library.editor.picker.atStart" as never)
+      ? translate(
+        (tree.nodes.length === 0
+          ? "library.editor.picker.atStart"
+          : "library.editor.picker.title") as never,
+      )
       : translate("library.editor.picker.after" as never, {
         after: title(treeStepUses(tree, afterId) ?? afterId),
       });
@@ -255,6 +260,7 @@ export function WorkflowDiagram(
         move: translate("library.editor.picker.keysMove" as never),
         add: translate("library.editor.picker.keysAdd" as never),
         chips: translate("library.editor.picker.chips" as never),
+        list: translate("library.editor.picker.list" as never),
       }}
       {...(offer === undefined
         ? {}
@@ -373,6 +379,7 @@ export function WorkflowDiagram(
     );
 
   const [pickerRoom, setPickerRoom] = useState<number | null>(null);
+  const addTriggers = useRef(new Map<string | null, HTMLButtonElement>());
   const addControl = (afterId: string | null): ReactNode => {
     if (!editable || !canManage) return null;
     if (addAfter !== undefined && !addAfter.has(afterId)) return null;
@@ -399,6 +406,10 @@ export function WorkflowDiagram(
               aria-label={addLabel}
               onClick={(event) =>
                 setPickerRoom(roomAround(event.currentTarget))}
+              ref={(node: HTMLButtonElement | null) => {
+                if (node === null) addTriggers.current.delete(afterId);
+                else addTriggers.current.set(afterId, node);
+              }}
               className="size-11 rounded-full hover:bg-transparent"
               size="icon"
               variant="ghost"
@@ -414,7 +425,7 @@ export function WorkflowDiagram(
           <PopoverContent
             align="start"
             aria-label={addLabel}
-            className="flex max-h-(--radix-popover-content-available-height) w-80 backdrop-blur-xl flex-col overflow-hidden"
+            className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col overflow-hidden bg-background bg-[linear-gradient(var(--popover),var(--popover))] data-closed:hidden"
             collisionBoundary={open
               ? document.querySelector('[data-ui-region="workflow-canvas"]')
               : undefined}
@@ -422,11 +433,9 @@ export function WorkflowDiagram(
             style={pickerRoom === null ? undefined : { maxHeight: pickerRoom }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              globalThis.document.querySelector<HTMLElement>(
-                `[data-connector="${CSS.escape(afterId ?? "")}"] button`,
-              )?.focus();
+              addTriggers.current.get(afterId)?.focus();
             }}
-            onKeyDown={(event) => {
+            onKeyDownCapture={(event) => {
               if (event.key !== "Tab" || event.shiftKey) return;
               const reachable = [
                 ...event.currentTarget.querySelectorAll<HTMLElement>(
@@ -441,6 +450,7 @@ export function WorkflowDiagram(
                 return;
               }
               event.preventDefault();
+              addTriggers.current.get(afterId)?.focus();
               onPickClose();
             }}
           >
@@ -1200,7 +1210,7 @@ function CodeMark({ label }: { label: string }) {
         <IconGlyph name={"code" as never} size="small" />
       </span>
       <span
-        className="pointer-events-none invisible absolute top-full right-0 z-50 mt-1 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background group-hover/code:visible"
+        className="pointer-events-none invisible absolute top-full right-0 z-50 mt-1 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background group-[:hover]/code:visible"
         id={tip}
         role="tooltip"
       >

@@ -59,7 +59,7 @@ test("unknown sources and shared authority always retain exhaustive coverage", (
       "apps/web/src/api/client.ts",
       "apps/web/src/auth/session.ts",
       "apps/server/src/modules/artifacts/operations.ts",
-      "apps/web/src/styles/legacy/foundations/theme.css",
+      "apps/web/src/styles/foundations/theme.css",
       "packages/i18n/src/index.ts",
       "apps/web/tests/helpers/mock-session.ts",
       "apps/web/tests/auth-journey.spec.ts",

@@ -561,6 +561,7 @@ const runtimeSet = [
   "harness.implement",
   "harness.repair",
   "human.approval",
+  "human.ask",
   "memory.promote",
   "people.tag",
   "quality.check",
@@ -573,6 +574,7 @@ const runtimeSet = [
   "tool.call",
   "workflow.child_run",
   "workflow.noop",
+  "workflow.start",
   "workflow.stop",
 ];
 const validImplement = {
@@ -614,6 +616,7 @@ test("worker-dispatched declarations pin outputSchema to the registry and the wo
       name === "tool.call" || name === "coordination.split" ||
       name === "people.tag" || name === "artifact.publish" ||
       name === "memory.promote" || name === "workflow.child_run" ||
+      name === "workflow.start" || name === "human.ask" ||
       name.startsWith("delivery.")
     ) continue;
     const metadata = WORKFLOW_ACTION_METADATA[name as "quality.check"];

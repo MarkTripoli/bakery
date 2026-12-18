@@ -4,7 +4,10 @@
 // alias, no upload-pack, no other transport, no environment.
 import { test } from "node:test";
 import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
-import { serveGitRepositories } from "../helpers/git-http-server.ts";
+import {
+  serveChallengedGitRepositories,
+  serveGitRepositories,
+} from "../helpers/git-http-server.ts";
 import { serveRefusingGit } from "../helpers/git-refusing-server.ts";
 import {
   gitLauncherArgs,
@@ -23,11 +26,16 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { execFile, execFileSync, spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { once } from "node:events";
 import { text as readText } from "node:stream/consumers";
 import { promisify } from "node:util";
 import { serve as serveHttp } from "../../apps/server/src/platform/http-serve.ts";
 import process from "node:process";
+
+const READ_TOKEN = "ghs_readTokenForTheLauncherTest0123456789";
+const READ_TOKEN_BASE64 = btoa(`x-access-token:${READ_TOKEN}`);
+const READ_AUTHORIZATION = `Basic ${READ_TOKEN_BASE64}`;
 
 function fetchBlobs(objects: string[]) {
   return [
@@ -175,7 +183,10 @@ async function objectFiles(gitDirectory: string) {
 
 test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byte more", async () => {
   const root = await makeTempDir({ prefix: "bakery-git-blob-limit-" });
-  const served = await serveGitRepositories(`${root}/served`, null);
+  const served = await serveGitRepositories(
+    `${root}/served`,
+    READ_AUTHORIZATION,
+  );
   try {
     await mkdir(`${root}/w`);
     await mkdir(`${root}/served`);
@@ -205,7 +216,7 @@ test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byte mor
       `${served.origin}/r.git`,
       `${new URL(served.origin).host}:127.0.0.1`,
       "refs/heads/main",
-    ]);
+    ], { stdin: READ_TOKEN });
     assertEquals(fetched.code, 0);
     assertEquals((await launch(["cat-file-size", destination, exact])).code, 0);
     assert((await launch(["cat-file-size", destination, over])).code !== 0);
@@ -217,7 +228,10 @@ test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byte mor
 
 test("a snapshot fetch leaves its objects in place: git does not repack them in the background", async () => {
   const root = await makeTempDir({ prefix: "bakery-git-maintenance-" });
-  const served = await serveGitRepositories(`${root}/served`, null);
+  const served = await serveGitRepositories(
+    `${root}/served`,
+    READ_AUTHORIZATION,
+  );
   try {
     await mkdir(`${root}/w`);
     await mkdir(`${root}/served`);
@@ -236,12 +250,96 @@ test("a snapshot fetch leaves its objects in place: git does not repack them in 
       `${served.origin}/r.git`,
       `${new URL(served.origin).host}:127.0.0.1`,
       "refs/heads/main",
-    ]);
+    ], { stdin: READ_TOKEN });
     assertEquals(fetched.code, 0);
     const afterFetch = await objectFiles(destination);
     assert(afterFetch.length > 0);
     await new Promise((resolve) => setTimeout(resolve, 3000));
     assertEquals(await objectFiles(destination), afterFetch);
+  } finally {
+    await served.close();
+    await rm(root, { recursive: true });
+  }
+});
+
+test("the base operations fetch one pinned commit with its files and bundle it", async () => {
+  const root = await makeTempDir({ prefix: "bakery-git-base-" });
+  const configs: string[] = [];
+  const served = await serveChallengedGitRepositories(
+    `${root}/served`,
+    (authorization) => {
+      configs.push(readFileSync(`${root}/fetched.git/config`, "utf8"));
+      return authorization === READ_AUTHORIZATION;
+    },
+  );
+  try {
+    await mkdir(`${root}/w`);
+    await mkdir(`${root}/served`);
+    await git(`${root}/w`, "init", "-q", "-b", "main");
+    await writeFile(`${root}/w/first`, "first\n");
+    await git(`${root}/w`, "add", ".");
+    await git(`${root}/w`, "commit", "-qm", "first");
+    await writeFile(`${root}/w/second`, "second\n");
+    await git(`${root}/w`, "add", ".");
+    await git(`${root}/w`, "commit", "-qm", "second");
+    const pinned = execFileSync(
+      "git",
+      ["-C", `${root}/w`, "rev-parse", "HEAD"],
+      {
+        encoding: "utf8",
+      },
+    ).trim();
+    await git(root, "clone", "-q", "--bare", "w", "served/r.git");
+    await git(
+      `${root}/served/r.git`,
+      "config",
+      "uploadpack.allowReachableSHA1InWant",
+      "true",
+    );
+    const destination = `${root}/fetched.git`;
+    assertEquals((await launch(["init-bare", destination])).code, 0);
+    const fetched = await launch([
+      "fetch-base",
+      destination,
+      `${served.origin}/r.git`,
+      `${new URL(served.origin).host}:127.0.0.1`,
+      pinned,
+    ], { stdin: READ_TOKEN });
+    assertEquals(fetched.code, 0);
+    assert(configs.length > 0);
+    configs.push(await readFile(`${destination}/config`, "utf8"));
+    for (const config of configs) {
+      assert(
+        !config.includes(READ_TOKEN_BASE64),
+        "read header written to config",
+      );
+      assert(!config.toLowerCase().includes("extraheader"), "header in config");
+    }
+    assertEquals((await launch(["bundle-base", destination])).code, 0);
+    const heads = execFileSync(
+      "git",
+      ["bundle", "list-heads", `${destination}/base.bundle`],
+      { encoding: "utf8" },
+    ).trim();
+    assertEquals(heads, `${pinned} FETCH_HEAD`);
+    await git(root, "init", "-q", "copy");
+    await git(
+      `${root}/copy`,
+      "bundle",
+      "unbundle",
+      `${destination}/base.bundle`,
+    );
+    assertEquals(
+      execFileSync("git", [
+        "-C",
+        `${root}/copy`,
+        "ls-tree",
+        "-r",
+        "--name-only",
+        pinned,
+      ], { encoding: "utf8" }).trim(),
+      "first\nsecond",
+    );
   } finally {
     await served.close();
     await rm(root, { recursive: true });

@@ -108,6 +108,46 @@ async function killGroup(pidFile: string): Promise<void> {
 
 export function registerRunnerBoundaryCases(): void {
   test(
+    "an install script that writes git config succeeds while the operator repository is read-only",
+    async () => {
+      const scratch = await committedScratch();
+      const sharedGit = join(scratch.dir, ".git");
+      const sharedConfig = await readFile(join(sharedGit, "config"), "utf8");
+      await chmod(sharedGit, 0o555);
+      try {
+        const run = await runCheckExecutor({
+          scratch,
+          commands: [{
+            id: "install",
+            argv: sh(
+              'git config core.hooksPath .githooks && test "$(git config core.hooksPath)" = .githooks',
+            ),
+          }],
+        });
+        try {
+          const result = completedResult(run.outcome);
+          assertEquals(
+            result.observations.map(({ checkId, result, reason }) =>
+              `${checkId}:${result}/${reason}`
+            ),
+            ["install:passed/verified"],
+          );
+          assertEquals(
+            await readFile(join(sharedGit, "config"), "utf8"),
+            sharedConfig,
+          );
+          await assertCleanedUp(run);
+        } finally {
+          await chmod(sharedGit, 0o755);
+          await disposeRun(run);
+        }
+      } finally {
+        await chmod(sharedGit, 0o755).catch(() => undefined);
+      }
+    },
+  );
+
+  test(
     "commands run in the candidate worktree at the candidate revision, never in the operator checkout",
     async () => {
       // The operator checkout stays on commit A; the candidate is commit B and
