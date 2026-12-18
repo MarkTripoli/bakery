@@ -1499,7 +1499,7 @@ function claudeFinalText(
   return typeof result === "string" ? result : state.answerText.join("\n\n");
 }
 
-function claudeAddedDirectories(
+export function claudeAddedDirectories(
   context: Extract<HarnessContext, { ok: true }>,
 ): string[] {
   const directories = [
@@ -1509,7 +1509,9 @@ function claudeAddedDirectories(
   return directories.flatMap((directory) => ["--add-dir", directory]);
 }
 
-function claudeSkillEditDenials(directories: readonly string[]): string[] {
+export function claudeSkillEditDenials(
+  directories: readonly string[],
+): string[] {
   return directories.map((directory) => `Edit(/${directory}/**)`);
 }
 

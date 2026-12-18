@@ -945,18 +945,6 @@ export function registerWorkerReviewerCases(): void {
           Error,
           "FIXED_REPOSITORY_POLICY_REJECTED",
         );
-        // The reviewer runs no skills.
-        await assertRejects(
-          async () =>
-            await review.execute(
-              reviewAssignment(rig.repository, rig.profile, {
-                skillRefs: [{ skillId: crypto.randomUUID() }],
-              } as never),
-              signal,
-            ),
-          Error,
-          "PREPARED_SKILL_ROOTS_UNSUPPORTED:review.independent",
-        );
         assertFalse(await exists(fake.ranPath));
         await assertCleanedUp(rig);
       });

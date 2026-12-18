@@ -26,7 +26,9 @@ import {
 import {
   CLAUDE_EFFORT_LEVELS,
   CLAUDE_UUID_PATTERN,
+  claudeAddedDirectories,
   claudeAuthSourceAvailable,
+  claudeSkillEditDenials,
   ClaudeStreamParser,
   type JsonObject,
   prepareClaudeAuth,
@@ -64,6 +66,7 @@ import { provenCanceledOutcome } from "./task-brief.ts";
 import type {
   JobAssignment,
   JsonValue,
+  PreparedSkillContext,
   WorkerInventoryCheck,
 } from "./types.ts";
 import {
@@ -490,6 +493,7 @@ async function executeReview(
   output: NativeOutputSink | undefined,
   options: ReviewerExecutorOptions,
   limits: ReviewerLimits,
+  preparedSkills: PreparedSkillContext | undefined,
 ): Promise<ExecutionOutcome> {
   await enforceWorkerFixedPolicy(assignment);
   const raw = assignment.input !== null &&
@@ -689,6 +693,8 @@ async function executeReview(
       goal: "Review the candidate change against the documents given.",
       workDir: layout.worktree,
       readAttemptContext: options.readAttemptContext,
+      stateDir: options.stateDir,
+      preparedSkills,
     });
     if (!context.ok) {
       return context.retryable ? unavailable(context.detail) : reviewerFault(
@@ -728,19 +734,16 @@ async function executeReview(
       REVIEWER_TOOLS,
       "--allowedTools",
       REVIEWER_TOOLS,
-      // Deny wins over the allow list: the model's file tools never open the
-      // attempt config dir that holds the credential copy.
       "--disallowedTools",
       ...denied,
+      ...claudeSkillEditDenials(context.skillDirectories),
       "--permission-prompts",
       "none",
       "--json-schema",
       JSON.stringify(reviewerOutputJsonSchema()),
       ...(claude.model === undefined ? [] : ["--model", claude.model]),
       ...(claude.effort === undefined ? [] : ["--effort", claude.effort]),
-      ...(context.contextDir === undefined
-        ? []
-        : ["--add-dir", context.contextDir]),
+      ...claudeAddedDirectories(context),
     ];
     const parser = new ClaudeStreamParser();
     const run = await runBoundedHarness({
@@ -1018,15 +1021,14 @@ export function createReviewerExecutor(
       if (assignment.action !== REVIEW_ACTION) {
         return inner.execute(assignment, signal, output, preparedSkills);
       }
-      if (
-        assignment.skillRefs.length > 0 ||
-        (preparedSkills?.roots.length ?? 0) > 0
-      ) {
-        throw new NativeExecutorError(
-          "PREPARED_SKILL_ROOTS_UNSUPPORTED:review.independent",
-        );
-      }
-      return executeReview(assignment, signal, output, options, limits);
+      return executeReview(
+        assignment,
+        signal,
+        output,
+        options,
+        limits,
+        preparedSkills,
+      );
     },
   };
 }
