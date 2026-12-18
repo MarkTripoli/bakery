@@ -16,6 +16,7 @@ import {
 import { withRunIdentity } from "../../apps/server/src/modules/workflow-adapter/run-identity.ts";
 import { runIdMatchesRun } from "../../packages/persistence/src/repository-admission.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
+import { WorkerRequestError } from "../../apps/worker/src/client.ts";
 
 const PREFIX = "TEST_HARNESS";
 const ATTEMPT = "attempt-start-fresh";
@@ -792,6 +793,41 @@ test("when the server cannot supply the base the refusal stands and nothing chan
         "absent",
       );
     }
+  } finally {
+    await rm(repo.dir, { recursive: true });
+    await rm(upstream, { recursive: true });
+  }
+});
+
+test("a server refusal names its code and reason in the base-missing fault", async () => {
+  const repo = await prepareScratchRepository("start-fresh-bundle-reason-");
+  const { upstream, later } = await upstreamAhead(repo.dir, 1);
+  try {
+    const outcome = await startFreshFromPinnedBase(
+      repo.dir,
+      runInput(later, RUN),
+      ATTEMPT,
+      PREFIX,
+      () =>
+        Promise.reject(
+          new WorkerRequestError("STATE_CONFLICT", 409, false, undefined, {
+            serverProblem: true,
+            reason: "source_unreadable",
+          }),
+        ),
+    );
+    assertEquals(faultCode(outcome), "TEST_HARNESS_START_FRESH_BASE_MISSING");
+    const detail = outcome !== null && outcome.status === "failed"
+      ? outcome.fault.detail
+      : "";
+    assertEquals(
+      detail.includes(
+        "server did not supply it (STATE_CONFLICT: source_unreadable)",
+      ),
+      true,
+      detail,
+    );
+    assertEquals(detail.includes(`fetch origin ${later}`), true);
   } finally {
     await rm(repo.dir, { recursive: true });
     await rm(upstream, { recursive: true });

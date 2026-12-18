@@ -1,4 +1,4 @@
-import type { ArtifactRef } from "./client.ts";
+import { type ArtifactRef, WorkerRequestError } from "./client.ts";
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import type { Stats } from "node:fs";
@@ -872,24 +872,42 @@ async function unbundleBase(
   return false;
 }
 
+export function baseRefusalOf(error: unknown): string {
+  if (!(error instanceof WorkerRequestError)) {
+    return "BASE_BUNDLE_REQUEST_FAILED";
+  }
+  return error.reason === undefined
+    ? error.code
+    : `${error.code}: ${error.reason}`;
+}
+
+const BASE_NOT_OFFERED = "no worker session to ask with";
+const BASE_BUNDLE_UNUSABLE = "its bundle did not hold the commit";
+
 async function takeBaseFromServer(
   cwd: string,
   pinned: string,
   supply: PinnedBaseSupplier,
-): Promise<boolean> {
+): Promise<string | null> {
   const directory = await mkdtemp(joinPath(tmpdir(), "bakery-base-"));
   try {
     const bundle = joinPath(directory, "base.bundle");
-    if (!await supply(pinned, bundle).catch(() => false)) return false;
+    const supplied = await supply(pinned, bundle).then(
+      (taken) => taken ? null : BASE_NOT_OFFERED,
+      baseRefusalOf,
+    );
+    if (supplied !== null) return supplied;
     if (
       (await lockedGit(cwd, ["bundle", "verify", "--quiet", bundle])).code !== 0
-    ) return false;
+    ) return BASE_BUNDLE_UNUSABLE;
     const heads = await lockedGit(cwd, ["bundle", "list-heads", bundle]);
     if (heads.code !== 0 || gitLine(heads) !== `${pinned} FETCH_HEAD`) {
-      return false;
+      return BASE_BUNDLE_UNUSABLE;
     }
     return await unbundleBase(cwd, bundle, pinned) &&
-      await copyHasCommit(cwd, pinned);
+        await copyHasCommit(cwd, pinned)
+      ? null
+      : BASE_BUNDLE_UNUSABLE;
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -1110,17 +1128,18 @@ export async function startFreshFromPinnedBase(
       `The machine's copy at ${cwd} has uncommitted or untracked changes, so it was left as it is. Commit or remove them there, then retry the run.`,
     );
   }
-  if (
-    !await copyHasCommit(cwd, pinned) &&
-    (supplyBase === undefined ||
-      !await takeBaseFromServer(cwd, pinned, supplyBase))
-  ) {
+  const missing = await copyHasCommit(cwd, pinned)
+    ? null
+    : supplyBase === undefined
+    ? "this worker cannot ask the server for it"
+    : await takeBaseFromServer(cwd, pinned, supplyBase);
+  if (missing !== null) {
     return startFreshFault(
       failurePrefix,
       "BASE_MISSING",
       `The machine's copy at ${cwd} does not have commit ${
         pinned.slice(0, 12)
-      }. On that machine run "git -C ${cwd} fetch origin ${pinned}", then retry the run.`,
+      }, and the server did not supply it (${missing}). On that machine run "git -C ${cwd} fetch origin ${pinned}", then retry the run.`,
     );
   }
   const parked = ownedRun === null

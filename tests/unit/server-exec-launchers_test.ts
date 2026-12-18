@@ -12,7 +12,9 @@ import {
   systemdLauncherArgs,
   UnsupportedSystemdInvocationError,
 } from "../../apps/server/src/platform/server-exec.ts";
-import { readFile, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { availableParallelism, tmpdir } from "node:os";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import process from "node:process";
 
@@ -599,5 +601,93 @@ test("the git launcher and broker refuse malformed push operations", () => {
     ]
   ) {
     assert(!broker.argumentsAllowed("git", argv), argv.join(" "));
+  }
+});
+
+async function looseObjectRepository(): Promise<
+  { root: string; gitDir: string }
+> {
+  const root = await mkdtemp(join(tmpdir(), "base-bundle-threads-"));
+  const git = (...args: string[]) => {
+    const ran = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    if (ran.status !== 0) {
+      throw new Error(`git ${args[0]} failed: ${ran.stderr}`);
+    }
+    return ran.stdout.trim();
+  };
+  git("init", "--quiet");
+  for (let file = 0; file < 400; file++) {
+    const bytes = new Uint8Array(1500);
+    crypto.getRandomValues(bytes);
+    await writeFile(
+      join(root, `f${file}`),
+      Buffer.from(bytes).toString("base64"),
+    );
+  }
+  git("add", ".");
+  git(
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@bakery.local",
+    "commit",
+    "--quiet",
+    "-m",
+    "base",
+  );
+  const gitDir = join(root, ".git");
+  await writeFile(join(gitDir, "FETCH_HEAD"), `${git("rev-parse", "HEAD")}\n`);
+  return { root, gitDir };
+}
+
+function runUnderLargeThreadStacks(
+  plan: { command: string; args: string[]; env: Record<string, string> },
+) {
+  return spawnSync("/usr/bin/prlimit", [
+    "--stack=134217728",
+    "--",
+    plan.command,
+    ...plan.args,
+  ], { env: plan.env, encoding: "utf8" });
+}
+
+test("the base bundle is packed on one thread, so it fits the local address-space limit", async () => {
+  const { root, gitDir } = await looseObjectRepository();
+  try {
+    const plan = gitLauncher.gitPlan(["bundle-base", gitDir]);
+    const threads = plan.args.indexOf("pack.threads=1");
+    assert(threads > 0 && plan.args[threads - 1] === "-c");
+    assert(threads < plan.args.indexOf("bundle"));
+    const bundled = runUnderLargeThreadStacks(plan);
+    assertEquals(bundled.status, 0, bundled.stderr);
+    assert((await stat(join(gitDir, "base.bundle"))).size > 0);
+    if (availableParallelism() > 1) {
+      await rm(join(gitDir, "base.bundle"));
+      const unbounded = runUnderLargeThreadStacks({
+        ...plan,
+        args: plan.args.filter((arg: string, index: number) =>
+          arg !== "pack.threads=1" && plan.args[index + 1] !== "pack.threads=1"
+        ),
+      });
+      assertEquals(unbounded.status, 1);
+      assert(unbounded.stderr.includes("unable to create thread"));
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("every local git plan caps pack threads", () => {
+  for (
+    const argv of [
+      ["bundle-base", "/r.git"],
+      ["bundle-heads", "/r.git"],
+      ["init-bare", "/r.git"],
+      ["verify-commit", "/r.git", "FETCH_HEAD"],
+    ]
+  ) {
+    const plan = gitLauncher.gitPlan(argv);
+    assertEquals(plan.command, "/usr/bin/prlimit", argv.join(" "));
+    assert(plan.args.includes("pack.threads=1"), argv.join(" "));
   }
 });
