@@ -5755,6 +5755,7 @@
   "tasks.delivery.check.reason.rule_violation": "Does not follow the repository's rule.",
   "tasks.delivery.check.reason.description_placeholder": "The description still has placeholder text.",
   "tasks.delivery.check.reason.tool_missing": "The tool it needs is not on the machine.",
+  "tasks.delivery.check.reason.command_missing": "This check's command is gone from the repository.",
   "tasks.delivery.check.reason.not_configured": "The repository's rules do not say how to run it.",
   "tasks.delivery.check.reason.revision_unavailable": "The commit could not be fetched.",
   "tasks.delivery.check.reason.metadata_unreadable": "Bakery could not read the pull request's title or description.",

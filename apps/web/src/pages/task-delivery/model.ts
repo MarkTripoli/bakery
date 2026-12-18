@@ -35,6 +35,7 @@ export type CheckReason =
   | "rule_violation"
   | "description_placeholder"
   | "tool_missing"
+  | "command_missing"
   | "unsupported_checker"
   | "revision_unavailable"
   | "blocked_host"

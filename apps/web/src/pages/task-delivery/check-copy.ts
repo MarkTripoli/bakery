@@ -16,6 +16,7 @@ const REASON_KEY: Readonly<
   description_placeholder:
     "tasks.delivery.check.reason.description_placeholder",
   tool_missing: "tasks.delivery.check.reason.tool_missing",
+  command_missing: "tasks.delivery.check.reason.command_missing",
   unsupported_checker: "tasks.delivery.check.reason.not_configured",
   rule_unbound: "tasks.delivery.check.reason.not_configured",
   rule_binding_ambiguous: "tasks.delivery.check.reason.not_configured",

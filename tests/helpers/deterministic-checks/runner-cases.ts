@@ -464,6 +464,56 @@ export function registerRunnerCases(): void {
   });
 
   test(
+    "a pnpm script gone from package.json is skipped as command_missing and does not block",
+    async () => {
+      const scratch = await committedScratch({
+        "package.json": JSON.stringify({
+          name: "scratch",
+          private: true,
+          scripts: { present: "node -e 0" },
+        }),
+      });
+      const run = await runCheckExecutor({
+        scratch,
+        commands: [
+          {
+            id: "ui-rules",
+            argv: ["corepack", "pnpm", "ui:architecture:check"],
+          },
+          { id: "gone-run", argv: ["pnpm", "run", "gone"] },
+          { id: "present", argv: ["pnpm", "run", "present"] },
+        ],
+      });
+      try {
+        const result = completedResult(run.outcome);
+        assertEquals(
+          result.observations.map(({ checkId, result, reason, exitCode }) => [
+            checkId,
+            result,
+            reason,
+            exitCode,
+          ]),
+          [
+            ["ui-rules", "unavailable", "command_missing", null],
+            ["gone-run", "unavailable", "command_missing", null],
+            ["present", "passed", "verified", 0],
+          ],
+        );
+        assertEquals(result.allRequired, true);
+        assertEquals(result.failedCheckIds, []);
+        const evidence = evidenceOf(run.publications, "ui-rules");
+        assertEquals(
+          [evidence.result, evidence.reason],
+          ["unavailable", "command_missing"],
+        );
+        await assertCleanedUp(run);
+      } finally {
+        await disposeRun(run);
+      }
+    },
+  );
+
+  test(
     "a missing, tree or tag revision is unavailable/revision_unavailable and runs nothing",
     async () => {
       const scratch = await committedScratch();

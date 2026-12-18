@@ -82,6 +82,10 @@ import {
   publishFailureOutcome,
 } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
+import {
+  checkoutScriptPresence,
+  isGonePnpmScript,
+} from "./check-script-presence.ts";
 
 const CHECK_ACTION = "quality.check";
 /** Where the runner keeps its attempt roots and how it names an unsafe one. */
@@ -861,6 +865,13 @@ async function executeCheck(
       } else if (remainingMs() <= 0) {
         // The attempt budget is spent: nothing more may start.
         observed = notRun("skipped");
+      } else if (
+        await isGonePnpmScript(
+          planned.argv!,
+          await checkoutScriptPresence(layout.worktree),
+        )
+      ) {
+        observed = notRun("command_missing");
       } else {
         const argv = planned.argv!;
         const left = Math.max(1, Math.floor(remainingMs()));

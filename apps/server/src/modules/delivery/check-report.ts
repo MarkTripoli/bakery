@@ -53,6 +53,7 @@ export const COMMAND_CHECK_REASONS: readonly CheckReason[] = Object.freeze([
   "deadline",
   "output_limit",
   "tool_missing",
+  "command_missing",
   "unsupported_checker",
   "revision_unavailable",
   "blocked_host",
@@ -170,6 +171,7 @@ export function expectedVerdict(
       checkRunId: string;
       checkId: string;
       result: CheckReportObservation["result"];
+      reason?: CheckReportObservation["reason"];
     }
   >,
   decisions: CheckPins["decisions"] | null | undefined,

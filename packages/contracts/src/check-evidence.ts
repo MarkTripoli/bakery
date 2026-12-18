@@ -59,6 +59,7 @@ export const CHECK_REASONS = Object.freeze(
     "rule_violation",
     "description_placeholder",
     "tool_missing",
+    "command_missing",
     "unsupported_checker",
     "revision_unavailable",
     "blocked_host",
@@ -93,6 +94,7 @@ export const CHECK_REASON_RESULTS: Readonly<Record<CheckReason, CheckResult>> =
     rule_violation: "failed",
     description_placeholder: "failed",
     tool_missing: "unavailable",
+    command_missing: "unavailable",
     unsupported_checker: "unavailable",
     revision_unavailable: "unavailable",
     blocked_host: "failed",
@@ -119,7 +121,14 @@ export type CheckVerdictObservation = {
   readonly checkRunId: string;
   readonly checkId: string;
   readonly result: CheckResult;
+  readonly reason?: CheckReason;
 };
+
+export function isUncountedCheckReason(
+  reason: string | undefined,
+): boolean {
+  return reason === "command_missing";
+}
 
 /** One fixed policy decision: how a command's result is enforced. */
 export type CheckVerdictDecision = {
@@ -137,7 +146,8 @@ export type CheckVerdict = {
 /**
  * Derives the verdict from observed results and the fixed policy decisions.
  * A `require` command counts only as `passed`: `failed`, `unavailable`,
- * `pending` and `canceled` all block, and a required command with no
+ * `pending` and `canceled` all block, except an `unavailable` whose reason is
+ * `command_missing`, which neither passes nor blocks, and a required command with no
  * observation blocks too. `warn` and `guide` never block and never appear in
  * `failedCheckIds`. A check with no decision fails closed as required.
  * Command output text is not an input, so it cannot change the verdict.
@@ -156,7 +166,10 @@ export function deriveCheckVerdict(
   for (const observation of observations) {
     observed.add(observation.checkId);
     const mode = modes.get(observation.checkId) ?? "require";
-    if (mode !== "require" || observation.result === "passed") continue;
+    if (
+      mode !== "require" || observation.result === "passed" ||
+      isUncountedCheckReason(observation.reason)
+    ) continue;
     allRequired = false;
     failedCheckIds.push(observation.checkRunId);
   }
