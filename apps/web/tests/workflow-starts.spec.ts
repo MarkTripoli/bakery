@@ -99,7 +99,7 @@ test.describe("workflow editor: how it starts", () => {
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(
-      "Trigger 1: choose a repository.",
+      "Trigger: choose a repository.",
     );
     await expect(dialog.getByRole("button", { name: "Publish and use" }))
       .toHaveCount(0);
@@ -350,7 +350,7 @@ test.describe("workflow editor: a published workflow", () => {
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(
-      "Trigger 1: fix the spend limit.",
+      "Trigger: fix the spend limit.",
     );
     await expect(dialog).toContainText("How it starts");
     await expect(dialog).not.toContainText("Started by hand");
@@ -473,6 +473,20 @@ test.describe("workflow editor: a published workflow", () => {
     await expect(startCard(page)).toContainText("1 trigger");
     await expect(page.getByText("Started by hand")).toHaveCount(0);
     await still(page, "starts-workflow-page");
+  });
+
+  test("with several triggers a problem names the trigger by number", async ({ page }) => {
+    await editor(page, {
+      starts: [
+        { ...SCHEDULE, id: "nightly-1", inputs: { repositoryId: API.id } },
+        { ...SCHEDULE, id: "nightly-2" },
+      ],
+    });
+    await openStart(page);
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("Trigger 2: choose a repository.");
+    await expect(dialog).not.toContainText("Trigger 1:");
   });
 });
 

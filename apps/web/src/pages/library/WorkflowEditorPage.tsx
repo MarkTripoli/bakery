@@ -1541,7 +1541,14 @@ export function WorkflowEditorPage(
         ...problem,
         sentence: translate(
           `library.editor.start.problem.row.${problem.kind}`,
-          { number: problem.number, name: inputLabel(problem.name) },
+          {
+            trigger: editor.starts.length === 1
+              ? translate("library.editor.start.headingOnly")
+              : translate("library.editor.start.named", {
+                number: problem.number,
+              }),
+            name: inputLabel(problem.name),
+          },
         ),
         target: {
           startId: problem.startId,
